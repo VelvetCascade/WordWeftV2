@@ -1,0 +1,44 @@
+/* Give small-screen visitors a direct route past the FAQ to the contact form. */
+.ww-app .wv-help-form-jump {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .ww-app .wv-help-form-jump {
+    display: inline-flex;
+    margin: 0 0 16px;
+  }
+
+  .ww-app .wv-contact-form > h2 {
+    scroll-margin-top: 88px;
+  }
+}
+
+/* Keep features shortcuts large enough to tap without crowding adjacent links. */
+@media (max-width: 600px) {
+  .ww-app .wv-features .wv-feature-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  .ww-app .wv-features .wv-feature-nav > a {
+    min-height: 44px;
+    justify-content: space-between;
+    padding-inline: 10px;
+    border: 1px solid var(--support-line);
+    border-radius: 7px;
+  }
+}
+
+/* Long feature names must wrap without pushing the remove action off screen. */
+.ww-app .wv-feedback-tags > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ww-app .wv-feedback-tags > span > button {
+  flex-shrink: 0;
+}

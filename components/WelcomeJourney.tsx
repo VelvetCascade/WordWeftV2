@@ -1,7 +1,7 @@
 import '../styles/account-v2.css';
-import { BookOpen, Feather, Library, Palette, EyeOff, Users, Drama, Map, CheckCircle, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
+import { BookOpen, Feather, Library, Palette, EyeOff, Users, Drama, Map, Check, CheckCircle, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import { firstRoleStep, onboardingSteps } from '../utils/onboarding';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
@@ -32,11 +32,11 @@ const WelcomeScreen: React.FC<{ userName: string }> = ({ userName }) => (
             <div className="wj-welcome-logo">
                 <BookOpen size={36} strokeWidth={1.5} />
             </div>
-            <h1 className="wj-welcome-title">
+            <h1 data-wj-step-heading="0" tabIndex={-1} className="wj-welcome-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                 Welcome to <span className="wj-welcome-brand">WordWeft</span>
             </h1>
             <p className="wj-welcome-name">
-                Hi, <strong>{userName}</strong>! Make yourself at home.
+                Hi, <strong><bdi dir="auto">{userName}</bdi></strong>! Make yourself at home.
             </p>
             <p className="wj-welcome-sub">
                 Keep your stories, characters, and reading together. A quick tour will help you find your way.
@@ -46,7 +46,7 @@ const WelcomeScreen: React.FC<{ userName: string }> = ({ userName }) => (
 );
 
 // ─── Step 2: Role Selection ────────────────────────────────────
-const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both') => void }> = ({ onSelect }) => (
+const RoleSelection: React.FC<{ selectedRole?: 'reader' | 'writer' | 'both'; onSelect: (role: 'reader' | 'writer' | 'both', event: React.MouseEvent<HTMLButtonElement>) => void }> = ({ onSelect, selectedRole }) => (
     <motion.div
         className="wj-screen wj-screen-role"
         initial={{ opacity: 0, x: 60 }}
@@ -54,14 +54,15 @@ const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both') =
         exit={{ opacity: 0, x: -60 }}
         transition={{ duration: 0.5 }}
     >
-        <h2 className="wj-role-title">What brings you here?</h2>
-        <p className="wj-role-sub">Choose your path — you can always explore both later.</p>
+        <h2 data-wj-step-heading="1" tabIndex={-1} className="wj-role-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">What brings you here?</h2>
+        <p className="wj-role-sub">Pick what you’d like to see in the tour. Your account can always read and write.</p>
+        {selectedRole && <p className="wj-role-sub" role="status">Current tour: {selectedRole === 'both' ? 'Reader and Writer' : selectedRole === 'reader' ? 'Reader' : 'Writer'}</p>}
         <div className="wj-role-cards">
             <motion.button
                 className="wj-role-card"
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => onSelect('reader')}
+                onClick={event => onSelect('reader', event)}
             >
                 <div className="wj-role-card-icon"><BookOpen size={28} strokeWidth={1.5} /></div>
                 <h3>I'm a Reader</h3>
@@ -73,19 +74,19 @@ const RoleSelection: React.FC<{ onSelect: (role: 'reader' | 'writer' | 'both') =
                 className="wj-role-card"
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => onSelect('writer')}
+                onClick={event => onSelect('writer', event)}
             >
                 <div className="wj-role-card-icon"><Feather size={28} strokeWidth={1.5} /></div>
                 <h3>I'm a Writer</h3>
                 <p>Powerful tools: @mentions, mood engine, world building, spoilers & more.</p>
-                <span className="wj-role-card-cta">Start Writing →</span>
+                <span className="wj-role-card-cta">See writing tools →</span>
             </motion.button>
 
             <motion.button
                 className="wj-role-card wj-role-card-both"
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => onSelect('both')}
+                onClick={event => onSelect('both', event)}
             >
                 <div className="wj-role-card-icon"><Library size={28} strokeWidth={1.5} /></div>
                 <h3>Both!</h3>
@@ -131,22 +132,24 @@ const WriterFeatures: React.FC = () => {
             transition={{ duration: 0.5 }}
         >
             <span className="wj-features-badge">Writer Tools</span>
-            <h2 className="wj-features-title">A place for your writing</h2>
+            <h2 data-wj-step-heading="2" tabIndex={-1} className="wj-features-title focus:outline focus:outline-2 focus:outline-offset-4">A place for your writing</h2>
 
             <div className="wj-features-showcase">
                 <div className="wj-features-tabs">
                     {features.map((f, i) => (
                         <button
                             key={i}
+                            type="button" aria-pressed={i === activeFeature}
                             className={`wj-features-tab ${i === activeFeature ? 'wj-features-tab-active' : ''}`}
                             onClick={() => setActiveFeature(i)}
                         >
                             <span className="wj-features-tab-icon">{f.icon}</span>
-                            <span className="wj-features-tab-title">{f.title}</span>
+                            <span className="wj-features-tab-title">{f.title}</span>{i === activeFeature && <Check size={13} aria-hidden="true" />}
                         </button>
                     ))}
                 </div>
 
+                <p role="status" className="text-xs font-medium">Showing example: {features[activeFeature].title}</p>
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={activeFeature}
@@ -204,22 +207,24 @@ const ReaderFeatures: React.FC = () => {
             transition={{ duration: 0.5 }}
         >
             <span className="wj-features-badge wj-features-badge-reader">Reader Experience</span>
-            <h2 className="wj-features-title">Make the story your own</h2>
+            <h2 data-wj-step-heading="3" tabIndex={-1} className="wj-features-title focus:outline focus:outline-2 focus:outline-offset-4">Make the story your own</h2>
 
             <div className="wj-features-showcase">
                 <div className="wj-features-tabs">
                     {features.map((f, i) => (
                         <button
                             key={i}
+                            type="button" aria-pressed={i === activeFeature}
                             className={`wj-features-tab ${i === activeFeature ? 'wj-features-tab-active' : ''}`}
                             onClick={() => setActiveFeature(i)}
                         >
                             <span className="wj-features-tab-icon">{f.icon}</span>
-                            <span className="wj-features-tab-title">{f.title}</span>
+                            <span className="wj-features-tab-title">{f.title}</span>{i === activeFeature && <Check size={13} aria-hidden="true" />}
                         </button>
                     ))}
                 </div>
 
+                <p role="status" className="text-xs font-medium">Showing example: {features[activeFeature].title}</p>
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={activeFeature}
@@ -259,7 +264,7 @@ const ReadyScreen: React.FC<{ role: string }> = ({ role }) => (
             className="wj-ready-content"
         >
             <div className="wj-ready-icon"><CheckCircle size={48} strokeWidth={1.5} /></div>
-            <h2 className="wj-ready-title">You're Ready!</h2>
+            <h2 data-wj-step-heading="4" tabIndex={-1} className="wj-ready-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">You're Ready!</h2>
             <p className="wj-ready-sub">
                 {role === 'reader'
                     ? 'Find a story to settle into and make the reader your own.'
@@ -384,10 +389,13 @@ const ReaderThemeDemo: React.FC = () => {
                 {themes.map((t, i) => (
                     <button
                         key={t.name}
-                        className={`wj-theme-btn ${i === active ? 'wj-theme-btn-active' : ''}`}
+                        type="button"
+                        className={`wj-theme-btn inline-flex items-center justify-center gap-1 !px-2.5 ${i === active ? 'wj-theme-btn-active' : ''}`}
+                        aria-pressed={i === active}
                         style={{ background: t.bg, color: t.text }}
                         onClick={() => setActive(i)}
                     >
+                        <Check size={12} aria-hidden="true" className={i === active ? 'shrink-0' : 'invisible shrink-0'} />
                         {t.name}
                     </button>
                 ))}
@@ -398,42 +406,59 @@ const ReaderThemeDemo: React.FC = () => {
 
 const ReaderSpoilerDemo: React.FC = () => {
     const [revealed, setRevealed] = useState(false);
+    const revealStatus = React.useId();
+    const spoiler = "He was the villain all along";
     return (
         <div className="wj-mini-demo wj-mini-spoiler">
             <p className="wj-spoiler-text">
                 The hero finally confessed: "
-                <span
-                    className={`wj-spoiler-word ${revealed ? 'wj-spoiler-revealed' : ''}`}
-                    onClick={() => setRevealed(!revealed)}
+                <button
+                    type="button"
+                    className={`wj-spoiler-word min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${revealed ? 'wj-spoiler-revealed' : ''}`}
+                    aria-expanded={revealed}
+                    aria-controls={revealStatus}
+                    aria-label={revealed ? 'Hide example spoiler' : 'Reveal example spoiler'}
+                    onClick={() => setRevealed(value => !value)}
                 >
-                    He was the villain all along
-                </span>
+                    <span aria-hidden="true">{spoiler}</span>
+                </button>
+                <span id={revealStatus} aria-live="polite" className="sr-only">{revealed ? spoiler : ''}</span>
                 ," she whispered.
             </p>
             <small className="wj-spoiler-hint">
-                {revealed ? '✓ Revealed! Click again to re-hide' : '← Click the blurred text to reveal'}
+                {revealed ? '✓ Revealed. Activate again to hide.' : '← Select the blurred text to reveal it.'}
             </small>
         </div>
     );
 };
 
 const ReaderCharacterDemo: React.FC = () => {
-    const [showCard, setShowCard] = useState(false);
+    const [characterOpen, setCharacterOpen] = useState(false);
+    const [characterHovered, setCharacterHovered] = useState(false);
+    const characterNote = React.useId();
+    const showCard = characterOpen || characterHovered;
     return (
         <div className="wj-mini-demo wj-mini-character">
             <p className="wj-char-text">
                 "You can't be serious," said{' '}
-                <span
-                    className="wj-char-mention"
-                    onMouseEnter={() => setShowCard(true)}
-                    onMouseLeave={() => setShowCard(false)}
-                    onClick={() => setShowCard(!showCard)}
+                <button
+                    type="button"
+                    className="wj-char-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    aria-expanded={showCard}
+                    aria-controls={characterNote}
+                    onPointerEnter={event => { if (event.pointerType === 'mouse') setCharacterHovered(true); }}
+                    onPointerLeave={() => setCharacterHovered(false)}
+                    onClick={() => {
+                        setCharacterHovered(false);
+                        setCharacterOpen(value => !value);
+                    }}
                 >
                     @Elara Nightshade
-                </span>
+                </button>
                 , drawing her blade.
             </p>
-            <AnimatePresence>
+            <div id={characterNote}>
+                <AnimatePresence>
                 {showCard && (
                     <motion.div
                         initial={{ opacity: 0, y: 8 }}
@@ -449,8 +474,9 @@ const ReaderCharacterDemo: React.FC = () => {
                         </div>
                     </motion.div>
                 )}
-            </AnimatePresence>
-            <small className="wj-char-hint">Hover or tap the character name above</small>
+                </AnimatePresence>
+            </div>
+            <small className="wj-char-hint">Select the character name to open or close the note.</small>
         </div>
     );
 };
@@ -460,6 +486,8 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     const [step, setStep] = useState(0);
     const [role, setRole] = useState<'reader' | 'writer' | 'both'>('both');
     const [isVisible, setIsVisible] = useState(true);
+    const journeyContent = useRef<HTMLDivElement>(null);
+    const stepFocus = useRef<{ step: number; trigger: HTMLButtonElement } | null>(null);
 
     useEffect(() => {
         if (readOptionalValue(STORAGE_KEY)) {
@@ -468,9 +496,13 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     }, []);
 
 
-    const handleRoleSelect = (selectedRole: 'reader' | 'writer' | 'both') => {
+    const [roleWasChosen, setRoleWasChosen] = useState(false);
+    const handleRoleSelect = (selectedRole: 'reader' | 'writer' | 'both', event: React.MouseEvent<HTMLButtonElement>) => {
+        const targetStep = firstRoleStep(selectedRole);
+        stepFocus.current = event.detail === 0 ? { step: targetStep, trigger: event.currentTarget } : null;
+        setRoleWasChosen(true);
         setRole(selectedRole);
-        setStep(firstRoleStep(selectedRole));
+        setStep(targetStep);
     };
 
     const handleComplete = () => {
@@ -481,6 +513,27 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     };
 
     const dialogRef = useDialog(isVisible, handleComplete);
+    useLayoutEffect(() => {
+        if (journeyContent.current) journeyContent.current.scrollTop = 0;
+    }, [step]);
+    useEffect(() => {
+        const content = journeyContent.current;
+        const pending = stepFocus.current;
+        if (!isVisible || !content || !pending || pending.step !== step) return;
+        const focusNewHeading = () => {
+            if (stepFocus.current !== pending) return;
+            const heading = content.querySelector<HTMLElement>(`[data-wj-step-heading="${step}"]`);
+            if (!heading) return;
+            stepFocus.current = null;
+            const active = document.activeElement;
+            if (active === pending.trigger || active === document.body || active === dialogRef.current) heading.focus();
+        };
+        // The previous screen animates out before the next heading enters the DOM.
+        const observer = new MutationObserver(focusNewHeading);
+        observer.observe(content, { childList: true, subtree: true });
+        focusNewHeading();
+        return () => observer.disconnect();
+    }, [dialogRef, isVisible, step]);
     if (!isVisible) return null;
 
     // Determine total steps based on role
@@ -489,28 +542,32 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     const isLast = currentStepInSequence === stepSequence.length - 1;
     const isFirst = currentStepInSequence === 0;
 
-    const goNext = () => {
+    const moveStep = (targetStep: number, event: React.MouseEvent<HTMLButtonElement>) => {
+        stepFocus.current = event.detail === 0 ? { step: targetStep, trigger: event.currentTarget } : null;
+        setStep(targetStep);
+    };
+
+    const goNext = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (isLast) {
+            stepFocus.current = null;
             handleComplete();
         } else {
-            setStep(stepSequence[currentStepInSequence + 1]);
+            moveStep(stepSequence[currentStepInSequence + 1], event);
         }
     };
 
-    const goBack = () => {
-        if (!isFirst) {
-            setStep(stepSequence[currentStepInSequence - 1]);
-        }
+    const goBack = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (!isFirst) moveStep(stepSequence[currentStepInSequence - 1], event);
     };
 
     return (
         <MotionConfig reducedMotion="user"><div className="account-v2-welcome wj-overlay">
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Welcome to WordWeft" className="wj-container">
                 {/* Content */}
-                <div className="wj-content">
+                <div ref={journeyContent} className="wj-content">
                     <AnimatePresence mode="wait">
                         {step === 0 && <WelcomeScreen key="welcome" userName={userName} />}
-                        {step === 1 && <RoleSelection key="role" onSelect={handleRoleSelect} />}
+                        {step === 1 && <RoleSelection key="role" selectedRole={roleWasChosen ? role : undefined} onSelect={handleRoleSelect} />}
                         {step === 2 && <WriterFeatures key="writer" />}
                         {step === 3 && <ReaderFeatures key="reader" />}
                         {step === 4 && <ReadyScreen key="ready" role={role} />}
@@ -519,29 +576,30 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
 
                 {/* Navigation */}
                 <div className="wj-nav">
-                    <div className="wj-nav-dots">
-                        {stepSequence.map((s, i) => (
-                            <span
-                                key={s}
-                                className={`wj-nav-dot ${i === currentStepInSequence ? 'wj-nav-dot-active' : ''} ${i < currentStepInSequence ? 'wj-nav-dot-done' : ''}`}
-                            />
-                        ))}
+                    <div className="wj-nav-progress flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium" style={{ color: 'var(--account-ink)' }}>
+                        <span aria-live="polite" aria-atomic="true">Step {(currentStepInSequence + 1).toLocaleString()}{step >= 2 ? ` of ${stepSequence.length.toLocaleString()}` : ''}</span>
+                        <div className="wj-nav-dots" aria-hidden="true">
+                            {stepSequence.map((s, i) => (
+                                <span
+                                    key={s}
+                                    className={`wj-nav-dot ${i === currentStepInSequence ? 'wj-nav-dot-active' : ''} ${i < currentStepInSequence ? 'wj-nav-dot-done' : ''}`}
+                                />
+                            ))}
+                        </div>
                     </div>
                     <div className="wj-nav-buttons">
-                        {step !== 1 && (
-                            <button className="wj-nav-skip" onClick={handleComplete}>
-                                Skip
-                            </button>
-                        )}
+                        <button type="button" className="wj-nav-skip min-h-11" onClick={handleComplete}>
+                            Skip tour
+                        </button>
                         <div className="wj-nav-arrows">
-                            {!isFirst && step !== 1 && (
+                            {!isFirst && (
                                 <button className="wj-nav-back" onClick={goBack}>
                                     <ArrowLeft size={16} /> Back
                                 </button>
                             )}
                             {step !== 1 && (
                                 <button className="wj-nav-next" onClick={goNext}>
-                                    {isLast ? 'Start exploring' : 'Next'} <ArrowRight size={16} />
+                                    {isLast ? 'Start exploring' : step === 2 && role === 'both' ? 'Next: Reader examples' : 'Next'} <ArrowRight size={16} />
                                 </button>
                             )}
                         </div>

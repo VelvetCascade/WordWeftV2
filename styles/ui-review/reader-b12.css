@@ -1,0 +1,22 @@
+/* A long compound chapter title must not be cut off in the chapter picker. */
+.reader-experience.reader-v2 .reader-toc-title > strong {
+  overflow-wrap: anywhere;
+}
+
+/* Turn the quiet-controls label into a real touch target with theme-aware
+   checked state, without changing the setting or its explanatory copy. */
+.reader-experience.reader-v2 .reader-setting-group > label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--reader-line);
+  border-radius: 8px;
+}
+
+.reader-experience.reader-v2 .reader-setting-group > label > input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--reader-accent);
+}

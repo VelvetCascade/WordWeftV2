@@ -1,87 +1,342 @@
-import React, { useState } from 'react';
+import { manuscriptPlainText } from '../../utils/manuscriptText';
+import { releaseRatingLabel } from '../../utils/publishing';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Heart, Bookmark, MessageCircle, MoreHorizontal, Pin, LockKeyhole, BookOpen, ArrowUpRight, ShieldAlert, Share2, Check } from 'lucide-react';
 import * as api from '../../api/community';
 import type { CommunityPost, PostModerationAction } from '../../types/community';
-import { canShowCommunityContent, communityError, optimisticReaction, POST_LABELS, WARNING_LABELS } from '../../utils/community';
+import { readCommunityCount, communityVisibleWarnings, canShowCommunityContent, communityError, optimisticReaction, POST_LABELS, WARNING_LABELS } from '../../utils/community';
 import { ReportModal } from '../ReportModal';
 import { CommunityAuthor, CommunityModal, useCommunitySession } from './CommunityShared';
 import { CommunityComposer } from './CommunityComposer';
 import { ResilientImage } from '../ResilientImage';
+import { bookPath, chapterPath } from '../../seo/metadata.mjs';
 
-export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost) => void; onDelete: (id: string) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, detail = false, onWarningRevealChange }) => {
+const pollPercentage = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
+const communityCardLabel = (value: unknown) => typeof value === 'string'
+  ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
+  : '';
+
+const pollCountLabel = (value: number) => `${value.toLocaleString()} ${value === 1 ? 'vote' : 'votes'}`;
+
+export const communityWarningKey = (warnings: unknown) => JSON.stringify([...new Set(communityVisibleWarnings(warnings))].sort());
+
+export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
   const { user, requireAuth } = useCommunitySession();
-  const [revealed, setRevealed] = useState(false);
+  const postLikeTotal = readCommunityCount(post.likeCount);
+  const postReplyTotal = readCommunityCount(post.commentCount);
+  const attachedChapterUnavailable = !!post.attachment?.chapterId
+    && post.attachment.chapterIndex === null && post.attachment.chapterTitle === null;
+  const attachedChapterIndex = readCommunityCount(post.attachment?.chapterIndex);
+  const storedChapterLabel = communityCardLabel(post.attachment?.chapterTitle);
+  const attachedChapterLabel = storedChapterLabel
+    ? storedChapterLabel
+    : post.attachment?.chapterId && !attachedChapterUnavailable && typeof attachedChapterIndex === 'number'
+      && Number.isSafeInteger(attachedChapterIndex) && attachedChapterIndex >= 0
+      ? `Chapter ${(attachedChapterIndex + 1).toLocaleString()}` : null;
+  const warningKey = communityWarningKey(post.contentWarnings);
+  const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
+  const revealed = revealedWarningKey === warningKey;
+  useEffect(() => { setRevealedWarningKey(saved => saved === warningKey ? saved : null); }, [warningKey]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [action, setAction] = useState<'DELETE' | PostModerationAction | null>(null);
   const [reason, setReason] = useState('');
+  const [actionError, setActionError] = useState('');
+  const dismissAction = () => { setAction(null); setActionError(''); };
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainer = useRef<HTMLDivElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const prepareAction = (next: 'DELETE' | PostModerationAction, event: React.MouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+      menuTrigger.current?.focus({ preventScroll: true });
+    }
+    setMenuOpen(false);
+    setReason('');
+    setAction(next);
+  };
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuContainer.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [menuOpen]);
   const [shared, setShared] = useState(false);
-  const href = `#/community/post/${encodeURIComponent(post.id)}`;
-  const own = post.author.id === user?.id;
+  const copyReceiptTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyReceiptTimer.current), []);
+  const href = `/community/post/${encodeURIComponent(post.id)}`;
+  const postLiked = post.liked === true;
+  const postSaved = post.saved === true;
+  const rawLock: unknown = post.locked;
+  const postLocked = rawLock === true || rawLock === 'true';
+  const rawPinned: unknown = post.pinned;
+  const postPinned = rawPinned === true || rawPinned === 'true';
+  const own = !!user?.id && post.author?.id === user.id;
+  const authorName = communityCardLabel(post.author?.name);
+  const postTitle = communityCardLabel(post.title);
+  const readableBody = typeof post.body === 'string'
+    ? (post.body.trim() ? post.body : !post.attachment && post.type === 'UPDATE' ? 'Post text unavailable.' : '')
+    : post.body == null && (post.attachment || post.type !== 'UPDATE') ? '' : 'Post text unavailable.';
   const showResults = !!post.votedOptionId || post.canEdit;
-  const hidden = post.contentWarnings.length > 0 && !revealed;
+  const contentWarnings = communityVisibleWarnings(post.contentWarnings);
+  const hidden = contentWarnings.length > 0 && !revealed;
+  const postLikeCountId = React.useId();
   const active = post.status === 'ACTIVE';
   const showContent = canShowCommunityContent(post.status, post.canModerate);
-  const setWarningRevealed = (next: boolean) => { setRevealed(next); onWarningRevealChange?.(next); };
-  const react = async (kind: 'like' | 'save') => {
-    if (!requireAuth() || pending) return;
-    const active = kind === 'like' ? !post.liked : !post.saved;
-    setPending(true); setError(''); onUpdate(optimisticReaction(post, kind, active));
-    try { onUpdate(await api.setReaction(post.id, kind, active)); } catch (err) { onUpdate(post); setError(communityError(err)); } finally { setPending(false); }
+  const warningToggle = useRef<HTMLButtonElement>(null);
+  const restoreWarningToggle = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreWarningToggle.current) return;
+    restoreWarningToggle.current = false;
+    warningToggle.current?.focus({ preventScroll: true });
+  }, [revealed]);
+  const setWarningRevealed = (next: boolean, event: React.MouseEvent<HTMLButtonElement>) => {
+    restoreWarningToggle.current = event.detail === 0 && document.activeElement === event.currentTarget;
+    setRevealedWarningKey(next ? warningKey : null);
+    onWarningRevealChange?.(next);
   };
-  const vote = async (optionId: string) => {
+  const react = async (kind: 'like' | 'save', keyboardTrigger?: HTMLButtonElement) => {
     if (!requireAuth() || pending) return;
+    const active = kind === 'like' ? !postLiked : !postSaved;
+    const reactionCommentCount = postReplyTotal ?? undefined;
+    const removeFromSaved = kind === 'save' && !active ? onConfirmedUnsave : undefined;
     setPending(true); setError('');
-    try { onUpdate(await api.vote(post.id, optionId)); } catch (err) { setError(communityError(err)); } finally { setPending(false); }
-  };
-  const share = async () => {
-    const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
+    if (!removeFromSaved) onUpdate(optimisticReaction({ ...post, ...(postLikeTotal !== null ? { likeCount: postLikeTotal } : {}), liked: postLiked, saved: postSaved }, kind, active));
     try {
-      if (navigator.share) await navigator.share({ title: post.title || `Conversation by ${post.author.name}`, url });
-      else { await navigator.clipboard.writeText(url); setShared(true); window.setTimeout(() => setShared(false), 2500); }
-    } catch (failure) { if (!(failure instanceof DOMException && failure.name === 'AbortError')) setError('This link could not be shared. Open the discussion to copy its address.'); }
+      const updated = await api.setReaction(post.id, kind, active);
+      if (!updated || updated.id !== post.id || (kind === 'save' ? updated.saved : updated.liked) !== active) {
+        throw new Error(kind === 'save'
+          ? 'WordWeft didn’t confirm this save change. Check your Saved conversations before trying again.'
+          : 'WordWeft didn’t confirm this like change. Check the post before trying again.');
+      }
+      if (removeFromSaved && updated.saved === false) removeFromSaved(post.id, keyboardTrigger);
+      else onUpdate(updated, reactionCommentCount);
+    } catch (err) { onUpdate(post, reactionCommentCount); setError(communityError(err)); } finally { setPending(false); }
+  };
+  const [pendingVoteId, setPendingVoteId] = useState<string | null>(null);
+  const voteSummary = useRef<HTMLElement>(null);
+  const keyboardVoteTrigger = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const trigger = keyboardVoteTrigger.current;
+    if (!trigger || !post.votedOptionId) return;
+    keyboardVoteTrigger.current = null;
+    if (document.activeElement === document.body || document.activeElement === trigger) voteSummary.current?.focus();
+  }, [post.votedOptionId]);
+  const vote = async (optionId: string, keyboardTrigger: HTMLButtonElement | null) => {
+    if (!requireAuth() || pending) return;
+    setPending(true); setPendingVoteId(optionId); setError('');
+    try {
+      const updated = await api.vote(post.id, optionId);
+      if (!updated || updated.id !== post.id || updated.votedOptionId !== optionId
+          || !Array.isArray(updated.pollOptions) || !updated.pollOptions.some(option => option?.id === optionId)
+          || !updated.pollOptions.every(option => option && typeof option.id === 'string' && typeof option.text === 'string')) {
+        throw new Error('WordWeft didn’t confirm this vote. Check the poll before trying again.');
+      }
+      keyboardVoteTrigger.current = keyboardTrigger;
+      onUpdate(updated);
+    } catch (err) { setError(communityError(err)); } finally { setPendingVoteId(null); setPending(false); }
+  };
+  const [manualShareUrl, setManualShareUrl] = useState('');
+  const manualShareLink = useRef<HTMLInputElement>(null);
+  const shareButton = useRef<HTMLButtonElement>(null);
+  const manualShareTrigger = useRef<HTMLButtonElement | null>(null);
+  const shareAttempt = useRef(0);
+  const shareInFlight = useRef(false);
+  const [sharing, setSharing] = useState(false);
+  useLayoutEffect(() => {
+    if (!manualShareUrl) return;
+    const trigger = manualShareTrigger.current;
+    manualShareTrigger.current = null;
+    if (trigger && document.activeElement === trigger) manualShareLink.current?.focus();
+  }, [manualShareUrl]);
+  const share = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (shareInFlight.current) return;
+    shareInFlight.current = true;
+    setSharing(true);
+    window.clearTimeout(copyReceiptTimer.current);
+    setShared(false);
+    const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+    const attempt = ++shareAttempt.current;
+    manualShareTrigger.current = null;
+    const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
+    setManualShareUrl('');
+    try {
+      if (navigator.share) await navigator.share({ title: postTitle || (authorName ? `Conversation by ${authorName}` : 'Community discussion'), url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+        copyReceiptTimer.current = window.setTimeout(() => setShared(false), 2500);
+      }
+    } catch (failure) {
+      if (attempt === shareAttempt.current && !(failure instanceof DOMException && failure.name === 'AbortError')) {
+        manualShareTrigger.current = trigger;
+        setManualShareUrl(url);
+      }
+    } finally {
+      shareInFlight.current = false;
+      setSharing(false);
+    }
   };
   const confirmAction = async (event: React.FormEvent) => {
     event.preventDefault(); if (!action || pending) return;
-    setPending(true); setError('');
+    setPending(true); setActionError('');
     try {
       if (action === 'DELETE') { await api.deletePost(post.id); onDelete(post.id); }
-      else onUpdate(await api.moderatePost(post.id, action, reason.trim() || undefined));
-      setAction(null); setReason('');
-    } catch (err) { setError(communityError(err)); } finally { setPending(false); }
+      else {
+        const updated = await api.moderatePost(post.id, action, reason.trim() || undefined);
+        const confirmed = updated?.id === post.id && (
+          action === 'PIN' ? updated.pinned === true :
+          action === 'UNPIN' ? updated.pinned === false :
+          action === 'LOCK' ? updated.locked === true :
+          action === 'UNLOCK' ? updated.locked === false :
+          action === 'REMOVE' ? updated.status === 'REMOVED' :
+          updated.status === 'ACTIVE'
+        );
+        if (!confirmed) throw new Error('WordWeft didn’t confirm this moderation change. Check the post before trying again.');
+        onUpdate(updated);
+      }
+      dismissAction(); setReason('');
+    } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
   };
-  return <article className={`community-post community-post-${post.type.toLowerCase()} ${detail ? '' : 'ww-arrive-quiet'}`}>
-    <header className="community-post-header"><CommunityAuthor author={post.author} date={post.createdAt} /><div className="community-post-menu"><button className="community-icon-button" aria-label="Post actions" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu">
-      {post.canEdit && post.status === 'ACTIVE' && <><button onClick={() => { setMenuOpen(false); setEditing(true); }}>Edit post</button><button onClick={() => { setMenuOpen(false); setAction('DELETE'); }}>Delete post</button></>}
-      {!own && post.status === 'ACTIVE' && <button onClick={() => { setMenuOpen(false); if (requireAuth()) setReporting(true); }}>Report post</button>}
-      {post.canModerate && <>{(post.status === 'ACTIVE' ? [post.pinned ? 'UNPIN' : 'PIN', post.locked ? 'UNLOCK' : 'LOCK', 'REMOVE'] : ['RESTORE']).map(value => <button key={value} disabled={pending} onClick={() => { setMenuOpen(false); setAction(value as PostModerationAction); }}>{value === 'PIN' ? 'Pin in circle' : value === 'UNPIN' ? 'Unpin post' : value === 'LOCK' ? 'Lock discussion' : value === 'UNLOCK' ? 'Unlock discussion' : value === 'REMOVE' ? 'Remove post' : 'Restore post'}</button>)}</>}
-      <a href={href}>Open discussion</a>
+  const labelsByPollOptionId = new Map<string, string>();
+  const ambiguousPollOptionIds = new Set<string>();
+  for (const option of Array.isArray(post.pollOptions) ? post.pollOptions : []) {
+    const id = typeof option?.id === 'string' ? option.id.trim() : '';
+    const label = typeof option?.text === 'string' ? option.text.trim().normalize('NFC') : '';
+    if (!id || !label) continue;
+    const previous = labelsByPollOptionId.get(id);
+    if (previous !== undefined && previous !== label) ambiguousPollOptionIds.add(id);
+    else labelsByPollOptionId.set(id, label);
+  }
+  const seenPollOptions = new Set<string>();
+  const readablePollOptions = Array.isArray(post.pollOptions) ? post.pollOptions.filter(option => {
+    const id = typeof option?.id === 'string' ? option.id.trim() : '';
+    if (!id || ambiguousPollOptionIds.has(id) || seenPollOptions.has(id) || typeof option.text !== 'string' || !option.text.trim()) return false;
+    seenPollOptions.add(id);
+    return true;
+  }) : [];
+  const optionCounts = new Map<string, number | null>();
+  const conflictingOptionIds = new Set<string>();
+  for (const option of Array.isArray(post.pollOptions) ? post.pollOptions : []) {
+    if (!option || typeof option.id !== 'string' || !option.id.trim()) continue;
+    const count = readCommunityCount(option.voteCount);
+    if (count === null) continue;
+    if (optionCounts.has(option.id) && optionCounts.get(option.id) !== count) conflictingOptionIds.add(option.id);
+    else optionCounts.set(option.id, count);
+  }
+  const totalVotes = readCommunityCount(post.voteCount);
+  const optionVoteSum = readablePollOptions.reduce((sum, option) =>
+    sum + (conflictingOptionIds.has(option.id) ? 0 : optionCounts.get(option.id) ?? 0), 0);
+  const currentVoteLabel = readablePollOptions.find(option => option.id === post.votedOptionId)?.text;
+  const mismatchedVoteTotal = totalVotes !== null && optionVoteSum > totalVotes;
+  const incompletePollOptions = !Array.isArray(post.pollOptions) || readablePollOptions.length < post.pollOptions.length;
+  const attachedBookId = typeof post.attachment?.bookId === 'string' && post.attachment.bookId.trim() ? post.attachment.bookId.trim() : null;
+  const attachedChapterId = typeof post.attachment?.chapterId === 'string' && post.attachment.chapterId.trim() ? post.attachment.chapterId.trim() : null;
+  const attachedStoryTitle = typeof post.attachment?.title === "string" && post.attachment.title.trim() ? post.attachment.title.trim() : "Untitled story";
+  const postActionTitleId = React.useId();
+  const warningSummaryId = React.useId();
+  const visiblePostTitleId = showContent && !hidden && postTitle ? postActionTitleId : undefined;
+  const circle = post.circle;
+  const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
+  const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
+  const openConversationOnThisPage = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const heading = document.getElementById('community-conversation');
+    if (!heading) return;
+    event.preventDefault();
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
+    const destination = new URL(window.location.href);
+    destination.hash = 'community-conversation';
+    if (window.location.hash !== destination.hash) window.history.replaceState(window.history.state, '', destination);
+  };
+  const menuOpensConversationHere = detail && showContent && !hidden;
+  return <article className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>
+    <header className="community-post-header"><CommunityAuthor author={post.author && authorName ? { ...post.author, name: authorName } : post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
+      if (event.key !== 'Escape' || !menuOpen || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMenuOpen(false);
+      menuTrigger.current?.focus({ preventScroll: true });
+    }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu"><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for <bdi dir="auto" className="[overflow-wrap:anywhere]">{post.title}</bdi></> : "Post actions"}</p>
+      {post.canEdit && post.status === 'ACTIVE' && <>{circle && Array.isArray(post.contentWarnings) && <button onClick={event => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+          menuTrigger.current?.focus({ preventScroll: true });
+        }
+        setMenuOpen(false);
+        setEditing(true);
+      }}>Edit post</button>}<button onClick={event => prepareAction('DELETE', event)}>Delete post</button></>}
+      {!own && post.status === 'ACTIVE' && <button onClick={event => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+          menuTrigger.current?.focus({ preventScroll: true });
+        }
+        setMenuOpen(false);
+        if (requireAuth()) setReporting(true);
+      }}>Report post</button>}
+      {post.canModerate && <>{(post.status === 'ACTIVE' ? [postPinned ? 'UNPIN' : 'PIN', postLocked ? 'UNLOCK' : 'LOCK', 'REMOVE'] : post.status === 'REMOVED' ? ['RESTORE'] : []).map(value => <button key={value} disabled={pending} onClick={event => prepareAction(value as PostModerationAction, event)}>{value === 'PIN' ? 'Pin in circle' : value === 'UNPIN' ? 'Unpin post' : value === 'LOCK' ? 'Lock discussion' : value === 'UNLOCK' ? 'Unlock discussion' : value === 'REMOVE' ? 'Remove post' : 'Restore post'}</button>)}</>}
+      <a href={menuOpensConversationHere ? '#community-conversation' : href} onClick={menuOpensConversationHere ? openConversationOnThisPage : undefined}>Open discussion</a>
     </div>}</div></header>
-    <div className="community-post-meta"><a href={`/community/circle/${encodeURIComponent(post.circle.slug)}`}>{post.circle.name}</a><span className="community-format-label">{POST_LABELS[post.type]}</span>{post.pinned && <span><Pin size={12} /> Pinned</span>}{post.locked && <span><LockKeyhole size={12} /> Locked</span>}</div>
-    {!showContent ? <p className="community-tombstone">This post has been {post.status === 'DELETED' ? 'deleted by its author' : 'removed by moderation'}.</p> : <>
+    <div className="community-post-meta">{circleSlug ? <a className="max-w-full [overflow-wrap:anywhere]" dir="auto" href={`/community/circle/${encodeURIComponent(circleSlug)}`}>{typeof circle?.name === "string" && circle.name.trim() ? circle.name : "Open this circle"}</a> : <span>Circle unavailable</span>}<span className="community-format-label">{POST_LABELS[post.type] || "Community post"}</span>{postPinned && <span><Pin size={12} /> Pinned</span>}{postLocked && <span><LockKeyhole size={12} /> Locked</span>}</div>
+    {!showContent ? <p className="community-tombstone">{post.status === 'DELETED' ? 'This post has been deleted by its author.' : post.status === 'REMOVED' ? 'This post has been removed by moderation.' : 'This post is currently unavailable.'}</p> : <>
       {!active && <p className="community-moderation-preview">Removed post · visible to moderators only</p>}
-      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><p>{post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(' · ')}</p><button className="community-button" onClick={() => setWarningRevealed(true)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
-        {post.contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle" onClick={() => setWarningRevealed(false)} aria-expanded={true}>Hide content · {post.contentWarnings.map(warning => WARNING_LABELS[warning] || warning).join(', ')}</button>}
-        {post.title && (detail ? <h1 className="community-post-title">{post.title}</h1> : <h2 className="community-post-title"><a href={href}>{post.title}</a></h2>)}
-        <p className="community-post-body">{post.body}</p>
+      {hidden && detail && <h1 className="community-post-title">Discussion with a content warning</h1>}
+      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{contentWarnings.map((warning, i) => <li key={i}>{WARNING_LABELS[warning] || 'Content note unavailable'}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
+        {contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle min-h-11" aria-describedby={visiblePostTitleId} ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content</button>}
+        {!detail && !postTitle && post.type === 'UPDATE' && <h2 className="community-post-title"><a href={href}>Community update</a></h2>}
+        {detail && !postTitle && post.type !== 'UPDATE' && post.type !== 'RECOMMENDATION' && <h1 className="community-post-title">{post.type === 'POLL' ? 'Community poll' : post.type === 'WORKSHOP' ? 'Writing workshop' : post.type === 'RELEASE' ? 'New release' : 'Community discussion'}</h1>}
+        {detail && !postTitle && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
+          ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : typeof post.attachment?.title === 'string' && post.attachment.title.trim() ? <>Recommendation: <bdi dir="auto">{post.attachment.title.trim()}</bdi></> : "Reading recommendation"}</h1>
+          : postTitle && (detail ? <h1 id={visiblePostTitleId} dir="auto" className="community-post-title">{postTitle}</h1> : <h2 id={visiblePostTitleId} dir="auto" className="community-post-title"><a href={href}>{postTitle}</a></h2>)}
+        <p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{readableBody}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
-        {post.attachment && <a className="community-book-attachment" href={post.attachment.chapterId && post.attachment.chapterIndex !== null ? `#/read/book/${encodeURIComponent(post.attachment.bookId)}/chapter/${post.attachment.chapterIndex}` : `#/book/${encodeURIComponent(post.attachment.bookId)}`}>
-          <ResilientImage src={post.attachment.coverUrl} alt="" fallbackLabel={post.attachment.title} variant="cover" className="community-book-placeholder" />
-          <span><small>{post.type === 'RELEASE' ? 'New release' : post.type === 'RECOMMENDATION' ? 'Recommended reading' : post.attachment.chapterTitle ? 'Chapter conversation' : 'On the bookshelf'} · {post.attachment.ageRating.replaceAll('_', ' ')}</small><strong>{post.attachment.title}</strong><span>{post.attachment.chapterTitle || `by ${post.attachment.authorName}`}</span></span><ArrowUpRight size={18} aria-hidden="true" />
+        {post.attachment && !attachedBookId && <p className="community-muted">Attached story unavailable.</p>}
+        {post.attachment && attachedBookId && <a className="community-book-attachment" href={attachedChapterId && !attachedChapterUnavailable ? chapterPath(attachedBookId, attachedChapterId) : bookPath(attachedBookId)}>
+          <ResilientImage src={post.attachment.coverUrl} alt="" fallbackLabel={attachedStoryTitle} variant="cover" className="community-book-placeholder" />
+          <span><small>{post.type === 'RELEASE' ? 'New release' : post.type === 'RECOMMENDATION' ? 'Recommended reading' : attachedChapterLabel ? 'Chapter conversation' : 'On the bookshelf'} · {(['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(post.attachment.ageRating ?? '') ? releaseRatingLabel(post.attachment.ageRating!) : 'Rating unavailable')}</small><strong><bdi dir="auto">{attachedStoryTitle}</bdi></strong><span>{attachedChapterUnavailable ? 'Attached chapter unavailable · Open story' : attachedChapterLabel || (typeof post.attachment.authorName === "string" && post.attachment.authorName.trim() ? <>by <bdi dir="auto">{post.attachment.authorName.trim()}</bdi></> : "Author unavailable")}</span></span><ArrowUpRight size={18} aria-hidden="true" />
         </a>}
-        {post.type === 'POLL' && <div className="community-poll" role="group" aria-label={post.title || 'Community poll'}>{post.pollOptions.map(option => {
-          const percentage = post.voteCount ? Math.round(option.voteCount / post.voteCount * 100) : 0;
-          return showResults ? <div key={option.id} className={`community-poll-result ${post.votedOptionId === option.id ? 'selected' : ''}`}><span className="community-poll-bar" style={{ width: `${percentage}%` }} /><span>{option.text}{post.votedOptionId === option.id && <Check size={15} aria-label="Your vote" />}</span><strong>{percentage}% <small>({option.voteCount})</small></strong></div> : <button key={option.id} className="community-poll-option" disabled={pending || own || post.locked} onClick={() => vote(option.id)}>{option.text}</button>;
-        })}<small>{showResults ? `${post.voteCount} ${post.voteCount === 1 ? 'vote' : 'votes'}${post.votedOptionId ? ` · Your vote: ${post.pollOptions.find(option => option.id === post.votedOptionId)?.text || 'Recorded'}` : ' · Results'}` : post.locked ? 'Voting is closed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
+        {post.type === 'POLL' && <div className="community-poll" role="group" aria-label={postTitle || 'Community poll'}>{incompletePollOptions && <p role="status" className="community-muted">{ambiguousPollOptionIds.size > 0 ? 'Some options had conflicting labels and can’t be chosen.' : 'Some poll options couldn’t be shown.'}</p>}{showResults && conflictingOptionIds.size > 0 && <p role="status" className="community-muted">Some vote counts disagree. Those counts are unavailable.</p>}{showResults && mismatchedVoteTotal && <p role="status" className="community-muted">Option counts exceed the vote total, so percentages are unavailable.</p>}{readablePollOptions.map(option => {
+          const optionCount = conflictingOptionIds.has(option.id) ? null : optionCounts.get(option.id) ?? null;
+          const total = totalVotes;
+          const percentage = !mismatchedVoteTotal && optionCount !== null && total !== null && optionCount <= total
+            ? (total ? optionCount / total * 100 : 0) : null;
+          const rounded = percentage === null ? null : Math.round(percentage);
+          const percentageLabel = rounded === null ? null : rounded === 0 && (optionCount ?? 0) > 0 ? `<${pollPercentage.format(0.01)}`
+            : rounded === 100 && optionCount !== null && total !== null && optionCount < total ? `>${pollPercentage.format(0.99)}` : pollPercentage.format(rounded / 100);
+          return showResults ? <div key={option.id} className={`community-poll-result ${post.votedOptionId === option.id ? 'selected' : ''}`}>
+            {percentage !== null && <span className="community-poll-bar" style={{ width: `${percentage}%` }} />}
+            <span className="flex-wrap"><bdi dir="auto">{option.text}</bdi>{post.votedOptionId === option.id && <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold"><Check size={14} aria-hidden="true" /> Your vote</span>}</span>
+            <strong>{percentageLabel === null ? <small>{optionCount === null ? 'Votes unavailable' : pollCountLabel(optionCount)}</small>
+              : <>{percentageLabel} <small>({optionCount?.toLocaleString()})</small></>}</strong>
+          </div> : <button key={option.id} className="community-poll-option aria-disabled:opacity-70" disabled={own || postLocked || (pending && pendingVoteId !== option.id)} aria-disabled={pendingVoteId === option.id || undefined} aria-busy={pendingVoteId === option.id || undefined} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}><bdi dir="auto">{option.text}</bdi></button>;
+        })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{mismatchedVoteTotal ? 'Vote total unconfirmed' : totalVotes !== null ? pollCountLabel(totalVotes) : 'Vote total unavailable'}{post.votedOptionId ? currentVoteLabel ? <> · Your vote: <bdi dir="auto">{currentVoteLabel}</bdi></> : ' · Your vote is recorded. The chosen option is unavailable.' : ' · Results'}{postLocked && ' · Voting is closed'}</> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
-      {active && <footer className="community-post-actions"><button aria-label={post.liked ? 'Unlike post' : 'Like post'} aria-pressed={post.liked} disabled={pending || own} onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /><span>{post.likeCount}</span></button><a href={href}><MessageCircle size={17} /><span>{post.commentCount} <span className="community-action-word">{post.commentCount === 1 ? 'reply' : 'replies'}</span></span></a><button className="community-save" aria-pressed={post.saved} disabled={pending} onClick={() => react('save')}><Bookmark size={17} fill={post.saved ? 'currentColor' : 'none'} /><span>{post.saved ? 'Saved' : 'Save'}</span></button><button onClick={share} aria-label={shared ? 'Link copied' : 'Share discussion'}><Share2 size={17} /><span>{shared ? 'Copied' : 'Share'}</span></button></footer>}
+      {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label="Share discussion"><Share2 size={17} /><span>{sharing ? 'Sharing…' : 'Share'}</span></button></footer>}
+      {active && <p role="status" aria-atomic="true" className={shared ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{shared ? 'Discussion link copied.' : ''}</p>}
     </>}
+    {manualShareUrl && <div className="px-4 pb-4" onKeyDown={event => {
+      if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      shareAttempt.current++;
+      setManualShareUrl('');
+      shareButton.current?.focus();
+    }}>
+      <label className="community-field">
+        <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
+        <input ref={manualShareLink} aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
+      </label>
+      <button type="button" className="community-button min-h-11" onClick={() => {
+        shareAttempt.current++;
+        setManualShareUrl('');
+        shareButton.current?.focus();
+      }}>Hide link</button>
+    </div>}
     {error && !action && <p className="community-error" role="alert">{error}</p>}
-    {editing && <CommunityComposer circles={[post.circle]} editing={post} onClose={() => setEditing(false)} onSaved={onUpdate} />}
-    <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={post.title || `Post by ${post.author.name}`} />
-    {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={() => { setAction(null); setError(''); }} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea required={action === 'REMOVE'} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>}{error && <p className="community-error" role="alert">{error}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={() => setAction(null)}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
+    {editing && circle && <CommunityComposer circles={[circle]} editing={post} onClose={() => setEditing(false)} onSaved={updated => onUpdate(updated)} />}
+    <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={postTitle || (authorName ? `Post by ${authorName}` : 'Community post')} />
+    {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea required={action === 'REMOVE'} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
   </article>;
 };

@@ -1,0 +1,23 @@
+/* A wide but vertically split browser still shows the desktop outline.
+   Reserve enough room to see and scroll chapter rows in that window. */
+@media (min-width: 1500px) and (max-height: 440px) {
+  html .reader-experience.reader-v2 .reader-outline-rail {
+    top: 98px;
+    bottom: 12px;
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  html .reader-experience.reader-v2 .reader-outline-rail h2 {
+    margin-top: 3px;
+    font-size: 19px;
+  }
+
+  html .reader-experience.reader-v2 .reader-outline-rail footer {
+    padding-top: 6px;
+  }
+
+  html .reader-experience.reader-v2 .reader-outline-rail progress {
+    margin-top: 6px;
+  }
+}

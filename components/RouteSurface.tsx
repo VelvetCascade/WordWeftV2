@@ -35,6 +35,21 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
         if (document.documentElement.scrollHeight - window.innerHeight < position.y) return;
         window.scrollTo(position.x, position.y); settled = true; observer?.disconnect();
       } else {
+        const { pathname, hash } = window.location;
+        const policyFragment = (pathname === '/safety' && /^#safety-(?:[1-9]|1[0-6])$/.test(hash))
+          || (pathname === '/privacy' && /^#privacy-(?:[1-9]|1[0-4])$/.test(hash))
+          || (pathname === '/terms' && /^#terms-[a-z]+(?:-[a-z]+)*$/.test(hash));
+        const policySection = policyFragment && !window.history.state?.wordWeftScroll
+          ? ref.current?.querySelector<HTMLElement>(`section${hash}`) : null;
+        const targetHeading = policySection?.querySelector<HTMLElement>('h2[tabindex="-1"]');
+        if (policySection && targetHeading) {
+          // A fresh tab can process the fragment before the lazy policy mounts.
+          settled = true;
+          observer?.disconnect();
+          policySection.scrollIntoView({ block: 'start', behavior: 'instant' });
+          targetHeading.focus({ preventScroll: true });
+          return;
+        }
         window.scrollTo(0, 0);
         const heading = ref.current?.querySelector<HTMLElement>('h1');
         if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); settled = true; observer?.disconnect(); }
@@ -56,36 +71,91 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
 
 const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: boolean; onRetry: () => void }> = ({ details, assetFailure, onRetry }) => {
   const [copyStatus, setCopyStatus] = useState('');
+  const recoveryHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) recoveryHeading.current?.focus({ preventScroll: true });
+  }, []);
   const [copying, setCopying] = useState(false);
+  const copyInFlight = useRef(false);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const incidentReference = useRef<HTMLSpanElement>(null);
+  const referenceInFlight = useRef(false);
+  const [referenceStatus, setReferenceStatus] = useState('');
+  const copyReference = async () => {
+    if (!details || referenceInFlight.current) return;
+    referenceInFlight.current = true;
+    setReferenceStatus('Copying incident reference…');
+    try {
+      await navigator.clipboard.writeText(details.incidentId);
+      setReferenceStatus('Incident reference copied. Error details were not copied.');
+    } catch {
+      const reference = incidentReference.current;
+      if (reference) {
+        const range = document.createRange();
+        range.selectNodeContents(reference);
+        window.getSelection()?.removeAllRanges();
+        window.getSelection()?.addRange(range);
+      }
+      setReferenceStatus('Copy the selected incident reference yourself.');
+    } finally { referenceInFlight.current = false; }
+  };
+  const copyFallback = useRef<HTMLPreElement>(null);
+  const [blockedReload, setBlockedReload] = useState(false);
   const reload = () => {
     if (isNavigationLocked()) {
+      setBlockedReload(true);
       window.dispatchEvent(new CustomEvent('wordweft:navigation-blocked', { detail: 'Save your changes before reloading.' }));
       return;
     }
     window.location.reload();
   };
   const copyDetails = async () => {
-    if (!details || copying) return;
+    if (!details || copyInFlight.current) return;
+    copyInFlight.current = true;
     setCopying(true);
     try {
       await navigator.clipboard.writeText(JSON.stringify(details, null, 2));
       setCopyStatus('Error details copied.');
-    } catch { setCopyStatus('Select the details below to copy them.'); }
-    finally { setCopying(false); }
+    } catch {
+      setCopyStatus('Automatic copy isn’t available. The details below are ready to copy.');
+      const target = copyFallback.current;
+      const active = document.activeElement;
+      if (target && (active === copyButton.current || active === document.body)) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'nearest' });
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    }
+    finally { copyInFlight.current = false; setCopying(false); }
   };
   return <section className="v2-load-state ww-error-recovery" role="alert">
-    <h1>Let’s get you back to your story.</h1>
+    <h1 ref={recoveryHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Let’s get you back to your story.</h1>
     <p>{assetFailure ? 'The connection interrupted this screen. Reload to load the latest app.' : 'This screen could not open. Try again, or return to your stories.'}</p>
     <div className="v2-hero-actions">
       <button type="button" className="v2-button" onClick={assetFailure ? reload : onRetry}>{assetFailure ? 'Reload screen' : 'Try again'}</button>
       <a href="/category" className="v2-button secondary">Browse stories</a>
+      <a href="/contact" className="v2-button secondary">Get help from WordWeft</a>
       {!assetFailure && <button type="button" className="ww-recovery-reload" onClick={reload}>Reload page</button>}
     </div>
-    {details && <details className="ww-error-details"><summary>Error details</summary>
-      <p>Incident {details.incidentId}. Includes the screen, app version and anonymous interaction timing. Review before sharing.</p>
-      <button type="button" className="v2-button secondary" onClick={() => void copyDetails()} disabled={copying}>Copy error details</button>
+    {blockedReload && <p role="status">The page wasn’t reloaded. Save your changes before reloading.</p>}
+    {details && <details className="ww-error-details" onKeyDown={event => {
+      if (event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      event.currentTarget.open = false;
+      const summary = event.currentTarget.querySelector('summary');
+      summary?.focus({ preventScroll: true });
+      summary?.scrollIntoView({ block: 'nearest' });
+    }}><summary>Error details</summary>
+      <p>Incident <span ref={incidentReference} className="select-text">{details.incidentId}</span>. The diagnostics include the screen, app version and recent interaction timing. Nothing is sent automatically. Review the details before sharing.</p>
+      <button type="button" className="v2-button secondary" onClick={() => void copyReference()}>Copy incident reference only</button>
+      {referenceStatus && <p role="status">{referenceStatus}</p>}
+      <button ref={copyButton} type="button" className="v2-button secondary" onClick={() => void copyDetails()} aria-disabled={copying || undefined} aria-busy={copying || undefined}>{copying ? 'Copying error details…' : 'Copy error details'}</button>
       {copyStatus && <p role="status">{copyStatus}</p>}
-      <pre tabIndex={0}>{JSON.stringify(details, null, 2)}</pre>
+      <pre ref={copyFallback} tabIndex={0} aria-label="Error details text">{JSON.stringify(details, null, 2)}</pre>
     </details>}
   </section>;
 };

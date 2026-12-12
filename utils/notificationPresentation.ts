@@ -1,26 +1,62 @@
-import type { AppNotification } from '../types';
+/** Show the recorded time rather than claiming a future-dated notice happened just now. */
+export function futureNotificationTime(date: Date, now = Date.now()): string | null {
+    return date.getTime() > now + 60_000
+        ? date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : null;
+}
 
 /** Older notifications include the actor in the message; newer ones send it as metadata. */
-export function notificationCopy(notification: Pick<AppNotification, 'message' | 'metadata'>) {
-    const actor = notification.metadata?.actorName?.trim() || '';
-    const message = notification.message?.trim() || '';
-    const alreadyNamed = actor && message.toLocaleLowerCase().startsWith(`${actor.toLocaleLowerCase()} `);
-    return { actor, message: alreadyNamed ? message.slice(actor.length).trimStart() : message };
+export function notificationCopy(notification: { message?: unknown; metadata?: { actorName?: unknown } | null }) {
+    const rawActor = notification.metadata?.actorName;
+    const actor = typeof rawActor === 'string' ? rawActor.trim() : '';
+    const text = typeof notification.message === 'string' ? notification.message.trim() : '';
+    const message = text || 'Notification details unavailable';
+    const afterActor = actor && text.slice(0, actor.length).toLocaleLowerCase() === actor.toLocaleLowerCase()
+        ? text.slice(actor.length) : '';
+    const remainder = /^(?:\s|[:：])/u.test(afterActor) ? afterActor.replace(/^\s*[:：]?\s*/u, '') : '';
+    return { actor, message: remainder || message };
 }
+
+export function notificationTimestamp(value: unknown): number {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (!text || /^\d+$/u.test(text)) return NaN;
+    const day = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(text)?.[0];
+    if (day) {
+        const calendar = new Date(day + 'T00:00:00Z');
+        if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) return NaN;
+    }
+    return Date.parse(text);
+}
+
+export const notificationCalendarDay = (value: unknown) =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value.trim()) ? value.trim() : null;
 
 export function groupNotificationDays<T extends {createdAt: string}>(notifications: T[]): Array<{day: string; items: T[]}> {
     const groups = new Map<string, T[]>();
-    for (const notification of [...notifications].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
-        const date = new Date(notification.createdAt);
-        const day = Number.isNaN(date.getTime()) ? 'Earlier activity' : date.toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'});
+    const byDate = notifications
+        .map(notification => ({ notification, timestamp: notificationTimestamp(notification.createdAt) }))
+        .sort((a, b) => {
+            if (Number.isNaN(a.timestamp)) return Number.isNaN(b.timestamp) ? 0 : 1;
+            if (Number.isNaN(b.timestamp)) return -1;
+            return b.timestamp - a.timestamp;
+        });
+    for (const { notification, timestamp } of byDate) {
+        const day = Number.isNaN(timestamp) ? 'Date unavailable' : new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', ...(notificationCalendarDay(notification.createdAt) ? { timeZone: 'UTC' } : {}) });
         groups.set(day, [...(groups.get(day) || []), notification]);
     }
     return [...groups].map(([day, items]) => ({day, items}));
 }
-export function notificationAction(type: string): string {
+export function notificationAction(rawType: unknown): string {
+    const type = typeof rawType === 'string' ? rawType : '';
     if (type.startsWith('COMMUNITY_')) return 'View thread';
     if (type.includes('COMMENT') || type.includes('REPLY')) return 'View discussion';
     if (type === 'AUTHOR_NEW_CHAPTER') return 'Read chapter';
     if (type === 'NEW_FOLLOWER') return 'View profile';
     return 'View story';
 }
+
+export const notificationEntityId = (value: unknown): string | undefined =>
+    typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+export const notificationDestinationExpected = (type: string): boolean =>
+    ['NEW_FOLLOWER', 'NEW_COMMENT', 'COMMENT_REPLY', 'AUTHOR_NEW_CHAPTER', 'AUTHOR_NEW_STORY', 'BOOK_UPDATE', 'COMMUNITY_COMMENT', 'COMMUNITY_REPLY', 'COMMUNITY_RELEASE'].includes(type);

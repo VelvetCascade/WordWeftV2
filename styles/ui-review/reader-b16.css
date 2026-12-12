@@ -1,0 +1,6 @@
+/* This many minimum-height rows always exceed the rail's scroll cap.
+   Contain a wheel/trackpad gesture there so the surrounding story does not
+   jump when a reader reaches the first or last displayed chapter. */
+.ww-story-page.ww-story-v2 .ww-story-contents-scroll:has(> .ww-chapter-timeline-row:nth-child(7)) {
+  overscroll-behavior-y: contain;
+}

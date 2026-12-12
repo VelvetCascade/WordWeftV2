@@ -1,0 +1,6 @@
+/* The final chapter returns to the parent story instead of advancing.
+   Give that action a leading back arrow; keep next-chapter arrows as-is. */
+.reader-experience.reader-v2 .reader-chapter-end:has(> .reader-ending-context) .reader-end-primary-actions > .reader-return-story-link > svg {
+  order: -1;
+  transform: rotate(180deg);
+}

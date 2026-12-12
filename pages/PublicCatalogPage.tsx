@@ -1,39 +1,226 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
-import { parseRoute, metadataFor, bookPath, authorPath, safeImage } from '../seo/metadata.mjs';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories } from '../seo/metadata.mjs';
+import { manuscriptPlainText } from '../utils/manuscriptText';
+import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import '../styles/support-v2.css';
+
+function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
+    const rawSummary = typeof book.summary === 'string' ? book.summary.trim() : '';
+    const summary = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawSummary) ? manuscriptPlainText(rawSummary)
+        : /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(rawSummary) ? manuscriptPlainText(rawSummary.replaceAll('<', '&lt;')) : rawSummary;
+    if (summary) return summary;
+    return typeof book.description === 'string' ? excerpt(book.description) : '';
+}
+
+function catalogDisplayTitle(book: { title?: unknown }) {
+    return manuscriptPlainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story';
+}
+
+function CatalogByline({ book }: { book: { author?: { id?: unknown; name?: unknown } | null; authorId?: unknown } }) {
+    const author = publicBookAuthor(book);
+    const id = author?.id;
+    const name = author?.name && manuscriptPlainText(author.name.replaceAll('<', '&lt;')) || 'Author unavailable';
+    return id ? <a dir="auto" className="wv-catalog-author" href={authorPath(id)}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
+}
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [data, setData] = useState<any>(null);
-    const [error, setError] = useState('');
+    const [error, setError] = useState(false);
+    const [wrongPage, setWrongPage] = useState(false);
     const [retry, setRetry] = useState(0);
+    const [refreshingPartial, setRefreshingPartial] = useState(false);
+    const [partialOutcome, setPartialOutcome] = useState<'failed' | 'still-incomplete' | null>(null);
+    const refreshPath = useRef<string | null>(null);
+    const [jumpError, setJumpError] = useState(false);
+    const [alreadyThere, setAlreadyThere] = useState(false);
+    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState(false);
+    useEffect(() => { setReturnedStoryUnavailable(false); setJumpError(false); setAlreadyThere(false); }, [path]);
+    const catalog = useRef<HTMLDivElement>(null);
+    const catalogHeading = useRef<HTMLHeadingElement>(null);
+    const retryPathFromKeyboard = useRef<string | null>(null);
+    useEffect(() => {
+        if (retryPathFromKeyboard.current !== path || (!data && !error)) return;
+        retryPathFromKeyboard.current = null;
+        if (document.activeElement !== catalogHeading.current) return;
+        const destination = catalog.current?.querySelector<HTMLElement>(error ? '[data-catalog-retry]' : '.wv-catalog-story-link, [data-catalog-empty]');
+        destination?.focus();
+    }, [path, data, error]);
+    useEffect(() => {
+        if (!data || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const destination = state.wordWeftCatalogReturn;
+        if (!destination || destination.entryId !== state.wordWeftEntryId || destination.path !== path ||
+            typeof destination.bookId !== 'string') return;
+        const target = catalog.current?.querySelector<HTMLAnchorElement>(`a[data-catalog-story="${CSS.escape(destination.bookId)}"]`);
+        const visibleCards = catalog.current?.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]');
+        const fallbackCard = visibleCards?.length && Number.isSafeInteger(destination.position) && destination.position >= 0
+            ? visibleCards[Math.min(visibleCards.length - 1, destination.position)] : null;
+        const nextFocus = target ?? fallbackCard ?? catalog.current?.querySelector<HTMLElement>('[data-catalog-empty]') ?? catalogHeading.current;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftCatalogReturn: null });
+            if (!target) setReturnedStoryUnavailable(true);
+            if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
+            nextFocus.focus({ preventScroll: true });
+            const bounds = nextFocus.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.top >= window.innerHeight) nextFocus.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [data, path]);
+    useEffect(() => {
+        if (data?.loadedCatalogPath !== path || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftCatalogPaginationReturn;
+        if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || (saved.control !== 'page-number' && typeof saved.href !== 'string')) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftCatalogPaginationReturn: null });
+            if (document.activeElement !== document.body && document.activeElement !== catalogHeading.current) return;
+            const links = catalog.current?.querySelectorAll<HTMLAnchorElement>('[data-catalog-pagination] a[href]');
+            const destination = (saved.control === 'page-number'
+                ? catalog.current?.querySelector<HTMLInputElement>('[data-catalog-pagination] input[name="page"]')
+                : Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href))
+                ?? catalogHeading.current;
+            if (!destination) return;
+            destination.focus({ preventScroll: true });
+            const rect = destination.getBoundingClientRect();
+            if (rect.top < 96 || rect.bottom > window.innerHeight - 56) {
+                destination.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [data, path]);
     const route = parseRoute(path);
     useEffect(() => {
+        if (route.page === 0) return;
         const controller = new AbortController();
-        setData(null); setError('');
+        const preserveCards = refreshPath.current === path;
+        if (!preserveCards) {
+            setData(null);
+            setRefreshingPartial(false);
+        }
+        setError(false);
+        setWrongPage(false);
+        setPartialOutcome(null);
         const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
         fetch(`${base}/public/seo/catalog?page=${route.page}${route.filter ? `&${route.filter}=${encodeURIComponent(route.value)}` : ''}`, { signal: controller.signal })
             .then(response => { if (!response.ok) throw new Error('Stories could not be loaded. Please try again.'); return response.json(); })
             .then(result => {
                 if (controller.signal.aborted) return;
-                setData(result);
-                const meta = metadataFor(route, result);
-                if (route.filter === 'tag' && route.page === 1 && result.books.length < 3) meta.index = false;
+                if (!Array.isArray(result?.books)) throw new Error('Stories could not be loaded. Please try again.');
+                const responsePage = typeof result.page === 'string' && /^\d+$/.test(result.page.trim()) ? Number(result.page) : result.page;
+                if (result.page != null && responsePage !== route.page) {
+                    if (!preserveCards) setWrongPage(true);
+                    throw new Error('The response didn’t match the requested page.');
+                }
+                const books = catalogStoryRows(result.books.map((book: any) =>
+                    typeof book?.id === 'string' && book.id !== book.id.trim() ? { ...book, id: book.id.trim() } : book));
+                if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
+                const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
+                const hasMore = result.hasMore === 'true' ? true : result.hasMore === 'false' ? false : result.hasMore;
+                const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
+                setData(visible);
+                if (preserveCards && visible.incompleteStories) setPartialOutcome('still-incomplete');
+                const meta = metadataFor(route, visible);
+                if (route.filter === 'tag' && route.page === 1 && books.length < 3) meta.index = false;
                 applyMetadata(meta);
-            }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+                if (restoreFocus && !visible.incompleteStories) catalog.current?.querySelector<HTMLElement>('[data-catalog-count]')?.focus();
+                setRefreshingPartial(false);
+                refreshPath.current = null;
+            }).catch(() => {
+                if (controller.signal.aborted) return;
+                if (preserveCards) {
+                    setPartialOutcome('failed');
+                    setRefreshingPartial(false);
+                    refreshPath.current = null;
+                } else setError(true);
+            });
         return () => controller.abort();
     }, [path, retry]);
+    const canOpenNextPage = !error && data?.hasMore === true && route.page < 100000;
+    const canCheckNextPage = !error && data?.books.length > 0 && typeof data.hasMore !== 'boolean' && route.page < 100000;
+    const lastKnownPage = !error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories ? route.page : null;
+    const jumpPageLimit = lastKnownPage ?? 100000;
     return <div className="wv-support">
-        <main className="wv-support-shell wv-public-catalog">
-            <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1>{route.value ? `${route.value} stories` : 'Stories and novels'}</h1><p className="wv-lead">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
-            {error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2>Stories couldn’t be loaded.</h2><p>{error}</p><button className="wv-button" type="button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint">Loading stories…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
-                <div className="wv-catalog-grid">{data.books.map(book => <article key={book.id} className="ww-arrive"><a className="wv-catalog-cover" href={bookPath(book.id)}><ResilientImage src={safeImage(book.coverUrl)} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" width={200} height={300} loading="lazy" /></a><h2><a href={bookPath(book.id)}>{book.title}</a></h2><a className="wv-catalog-author" href={authorPath(book.author.id)}>{book.author.name}</a><p>{book.summary}</p></article>)}</div>
-                {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" /><h2>No published stories here yet.</h2><p>Explore the catalogue to find another story.</p><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a></section>}
-                {(route.page > 1 || data.hasMore) && <nav className="wv-catalog-pagination" aria-label="Pagination">{route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous page</a>}<span>Page {route.page}</span>{data.hasMore && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next page <ArrowRight size={16} /></a>}</nav>}
+        <div ref={catalog} className="wv-support-shell wv-public-catalog">
+            <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? <><bdi dir="auto">{route.value}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
+            <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} ${data.incompleteStories ? 'shown on this page' : 'on this page'}` : null}</p>
+            {route.page === 0 ? <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
+                <h2>This catalogue page number is invalid.</h2>
+                <p>Open the first page to browse this collection.</p>
+                <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
+            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>{wrongPage ? 'WordWeft returned the wrong page. Try again to load the requested results.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
+                    if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
+                    setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint [overflow-wrap:anywhere]">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
+                {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{partialOutcome === 'failed' ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : partialOutcome === 'still-incomplete' ? 'Some stories are still unavailable after retrying. The stories already loaded are below.' : 'Some stories on this page could not be shown.'}</p><button type="button" data-catalog-retry-partial className="wv-button" aria-disabled={refreshingPartial} aria-describedby="catalog-partial-notice" onClick={() => {
+                    if (refreshingPartial) return;
+                    refreshPath.current = path;
+                    setRefreshingPartial(true);
+                    setRetry(value => value + 1);
+                }}>{refreshingPartial ? 'Retrying missing stories…' : 'Retry missing stories'}</button></div>}
+                {returnedStoryUnavailable && <p className="wv-hint" role="status">That story is no longer listed on this page.</p>}
+                <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
+                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const entryId = readHistoryState().wordWeftEntryId;
+                    updateHistoryState({ wordWeftCatalogReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId
+                        ? { entryId, path, bookId: book.id, position } : null });
+                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={catalogDisplayTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{catalogDisplayTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
+                {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
+                    <h2 tabIndex={-1} data-catalog-empty>{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
+                    <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
+                    <a href={route.page > 1 ? route.path : '/category'} className="wv-button wv-button-primary">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
+                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button mt-2">Search for <bdi dir="auto">{route.value}</bdi> <ArrowRight size={16} aria-hidden="true" /></a>}
+                </section>}
             </>}
-        </main><Footer />
+            {(route.page > 1 || canOpenNextPage || canCheckNextPage) && (
+                <nav className="wv-catalog-pagination [&_a:focus-visible]:outline [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2" aria-label="Pagination" data-catalog-pagination onClick={event => {
+                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+                    if (!link) return;
+                    const entryId = readHistoryState().wordWeftEntryId;
+                    updateHistoryState({ wordWeftCatalogPaginationReturn: event.detail === 0 && document.activeElement === link && entryId
+                        ? { entryId, path, href: link.getAttribute('href') } : null });
+                }}>
+                    {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous: page {(route.page - 1).toLocaleString()}</a>}
+                    <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}{!error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories && <small className="block text-xs font-normal">Last page</small>}</span>
+                    {canCheckNextPage && <><p id="public-catalogue-more-unknown" className="wv-hint">The end of this collection hasn’t been confirmed.</p><a aria-describedby="public-catalogue-more-unknown" className="wv-button" href={`${route.path}?page=${route.page + 1}`}>Check page {(route.page + 1).toLocaleString()} <ArrowRight size={16} aria-hidden="true" /></a></>}
+                    {canOpenNextPage && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
+                    {route.page === 100000 && !error && data?.books.length > 0 && data.hasMore !== false && <div className="w-full text-center"><p className="wv-hint">{data.hasMore === true ? "You’ve reached the browsing limit, but there are more stories in this collection." : "You’ve reached the browsing limit. WordWeft couldn’t confirm whether this is the end of the collection."}</p><a className="wv-button" href={route.value ? `/search?q=${encodeURIComponent(route.value)}` : '/search'}>Search for more stories <ArrowRight size={16} aria-hidden="true" /></a></div>}
+                    {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
+                    <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2" onSubmit={event => {
+                        event.preventDefault();
+                        const value = new FormData(event.currentTarget).get('page');
+                        const separator = new Intl.NumberFormat().formatToParts(1000).find(part => part.type === 'group')?.value;
+                        const pageText = typeof value === 'string' ? value.trim() : '';
+                        const normalizedPage = separator && separator !== ',' ? pageText.replaceAll(separator, ',') : pageText;
+                        const wantedPage = /^[\p{Decimal_Number},]{1,12}$/u.test(normalizedPage) ? chapterSearchNumber(normalizedPage) : NaN;
+                        if (!Number.isInteger(wantedPage) || wantedPage < 1 || wantedPage > jumpPageLimit) {
+                            setJumpError(true);
+                            const field = event.currentTarget.querySelector<HTMLInputElement>('input[name=page]');
+                            field?.focus();
+                            field?.select();
+                            return;
+                        }
+                        setJumpError(false);
+                        if (wantedPage === route.page) { setAlreadyThere(true); return; }
+                        setAlreadyThere(false);
+                        const entryId = readHistoryState().wordWeftEntryId;
+                        const field = event.currentTarget.elements.namedItem('page');
+                        updateHistoryState({ wordWeftCatalogPaginationReturn: entryId && document.activeElement === field
+                            ? { entryId, path, control: 'page-number' } : null });
+                        navigatePath(wantedPage === 1 ? route.path : `${route.path}?page=${wantedPage}`);
+                    }}>
+                        <label className="grid gap-1 text-xs font-semibold">Page number
+                            <input defaultValue={route.page.toLocaleString(undefined, { useGrouping: false })} key={path} name="page" type="text" inputMode="numeric" onChange={() => { setJumpError(false); setAlreadyThere(false); }} aria-invalid={jumpError || undefined} aria-describedby={jumpError ? "catalog-page-jump-error" : undefined} title={`Enter a page number from ${(1).toLocaleString()} to ${jumpPageLimit.toLocaleString()}`} className="h-11 w-24 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" />
+                        </label>
+                        <button className="wv-button" type="submit">Go to page</button>{jumpError && <p id="catalog-page-jump-error" role="alert" className="w-full text-center text-sm">Enter a whole page number from {(1).toLocaleString()} to {jumpPageLimit.toLocaleString()}.</p>}{alreadyThere && !jumpError && <p role="status" className="w-full text-center text-sm">You’re already on page {route.page.toLocaleString()}.</p>}
+                    </form>
+                </nav>
+            )}
+        </div><Footer />
     </div>;
 };

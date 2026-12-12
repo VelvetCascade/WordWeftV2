@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -10,82 +10,268 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import AdUnit from '../components/AdUnit';
 import '../styles/support-v2.css';
 
-const Options: React.FC<{ name: string; choices: Array<[string, string]>; value: string; onChange: (value: string) => void }> = ({ name, choices, value, onChange }) => <div className="wv-feedback-options">{choices.map(([id, label]) => <label key={id} className={value === id ? 'is-selected' : ''}><input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} /><span>{label}</span></label>)}</div>;
+const Options: React.FC<{ name: string; clearLabel: string; choices: Array<[string, string]>; value: string; onChange: (value: string) => void }> = ({ name, clearLabel, choices, value, onChange }) => {
+    const choicesRef = useRef<HTMLDivElement>(null);
+    return <>
+        <div ref={choicesRef} className="wv-feedback-options">{choices.map(([id, label]) => <label key={id} className={value === id ? 'is-selected' : ''}><input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} /><span>{label}</span></label>)}</div>
+        {value && <button type="button" className="wv-button justify-self-start" onClick={event => {
+            if (document.activeElement === event.currentTarget) {
+                choicesRef.current?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
+            }
+            onChange('');
+        }}>{clearLabel}</button>}
+    </>;
+};
 const CheckOption: React.FC<{ label: string; checked: boolean; onChange: (value: boolean) => void }> = ({ label, checked, onChange }) => <label className={`wv-feedback-check ${checked ? 'is-selected' : ''}`}><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} /><span>{label}</span></label>;
-const Group: React.FC<{ number: number; title: string; subtitle?: string; children: React.ReactNode }> = ({ number, title, subtitle, children }) => <fieldset className="wv-feedback-group"><legend><span>{String(number).padStart(2, '0')}</span>{title}</legend>{subtitle && <p className="wv-hint">{subtitle}</p>}<div className="wv-feedback-group-fields">{children}</div></fieldset>;
+const Group: React.FC<{ number: number; title: string; subtitle?: string; children: React.ReactNode }> = ({ number, title, subtitle, children }) => <fieldset className="wv-feedback-group" aria-describedby={subtitle ? `feedback-question-${number}-hint` : undefined}><legend><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span>{title}</legend>{subtitle && <p id={`feedback-question-${number}-hint`} className="wv-hint">{subtitle}</p>}<div className="wv-feedback-group-fields">{children}</div></fieldset>;
 
-const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void }> = ({ tags, onChange }) => {
-    const [input, setInput] = useState('');
-    const add = () => { const value = input.trim(); if (value && !tags.includes(value)) { onChange([...tags, value]); setInput(''); } };
-    return <div><div className="wv-feedback-tags">{tags.map(tag => <span key={tag}>{tag}<button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter(item => item !== tag))}><X size={14} /></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input id="feedback-feature" value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={add} className="wv-button"><Plus size={16} /> Add</button></div></div>;
+const ideaKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
+
+const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; input: string; setInput: (value: string) => void; missingIdea: boolean }> = ({ tags, onChange, input, setInput, missingIdea }) => {
+    const [alreadyAdded, setAlreadyAdded] = useState(false);
+    const [ideaUpdate, setIdeaUpdate] = useState<{ action: "added" | "removed"; name: string } | null>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+    const remove = (tag: string, index: number, event: React.MouseEvent<HTMLButtonElement>) => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            const neighbor = tags[index + 1] ?? tags[index - 1];
+            (neighbor ? removeButtons.current.get(neighbor) ?? inputRef.current : inputRef.current)?.focus();
+        }
+        onChange(tags.filter(item => item !== tag));
+        setIdeaUpdate({ action: "removed", name: tag });
+    };
+    const matchesExistingTag = tags.some(tag => ideaKey(tag) === ideaKey(input));
+    const add = (returnToInput = false) => {
+        const value = input.trim();
+        if (!value) return;
+        if (matchesExistingTag) {
+            setAlreadyAdded(true);
+            if (returnToInput) inputRef.current?.focus();
+            return;
+        }
+        onChange([...tags, value]); setInput(''); setAlreadyAdded(false);
+        setIdeaUpdate({ action: "added", name: value });
+        if (returnToInput) inputRef.current?.focus();
+    };
+    return <div><div className="wv-feedback-tags">{tags.map((tag, index) => <span key={tag} className="max-w-full"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{tag}</bdi><button type="button" aria-label={`Remove ${tag}`} ref={node => {
+        if (node) removeButtons.current.set(tag, node);
+        else removeButtons.current.delete(tag);
+    }} className="shrink-0 gap-1 px-2" onClick={event => remove(tag, index, event)}><X size={14} aria-hidden="true" /><span>Remove</span></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input dir="auto" ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={[missingIdea && "feedback-feature-unsaved", alreadyAdded && matchesExistingTag && "feedback-feature-duplicate"].filter(Boolean).join(" ") || undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={event => add(event.detail === 0 && document.activeElement === event.currentTarget)} disabled={!input.trim()} className="wv-button shrink-0 whitespace-nowrap disabled:!cursor-not-allowed"><Plus size={16} aria-hidden="true" /> Add idea</button></div>{input && <button type="button" aria-label="Clear feature idea" className="!min-h-[44px] !min-w-[44px] rounded px-1 text-xs font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+        setInput(''); setAlreadyAdded(false); inputRef.current?.focus({ preventScroll: true });
+    }}>Clear idea</button>}<p id="feedback-ideas-update" role="status" className="wv-hint [overflow-wrap:anywhere]">{ideaUpdate && <><bdi dir="auto">{ideaUpdate.name}</bdi>{ideaUpdate.action === "added" ? " added to your ideas." : " removed from your ideas."}</>}</p>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add idea to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p id="feedback-feature-duplicate" role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
-export const FeedbackPage: React.FC = () => {
+type FeedbackReceipt = 'pending' | 'sent' | 'failed';
+const feedbackReceipts = new Map<string, FeedbackReceipt>();
+const feedbackReceiptListeners = new Set<() => void>();
+const subscribeFeedbackReceipts = (listener: () => void) => {
+    feedbackReceiptListeners.add(listener);
+    return () => { feedbackReceiptListeners.delete(listener); };
+};
+const feedbackReceiptKey = (owner: string | null) => {
+    if (typeof window === 'undefined' || window.location.pathname !== '/feedback') return null;
+    const entryId = readHistoryState().wordWeftEntryId;
+    return entryId ? JSON.stringify([entryId, owner]) : null;
+};
+const updateFeedbackReceipt = (key: string, status: FeedbackReceipt) => {
+    if (!feedbackReceipts.has(key) && feedbackReceipts.size >= 24) {
+        const settled = [...feedbackReceipts].find(([, value]) => value !== 'pending')?.[0];
+        if (!settled) return false;
+        feedbackReceipts.delete(settled);
+    }
+    feedbackReceipts.set(key, status);
+    for (const listener of feedbackReceiptListeners) listener();
+    return true;
+};
+
+export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwner }) => {
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('support', 'feedback_view'); }, []);
-    const [initialDraft] = useState<Record<string, any>>(() => typeof window !== 'undefined' ? readHistoryState()?.wordWeftFeedback || {} : {});
+    const [initialDraft] = useState<Record<string, any>>(() => {
+        const saved = typeof window !== 'undefined' ? readHistoryState()?.wordWeftFeedback : undefined;
+        return saved?.owner === draftOwner && saved?.form ? saved.form : {};
+    });
+    const initialSnapshot = useRef('');
     const textDraft = (field: string) => typeof initialDraft[field] === 'string' ? initialDraft[field] : '';
     const [userType, setUserType] = useState(() => textDraft('userType'));
+    const ratingButtons = useRef<Array<HTMLButtonElement | null>>([]);
     const [overallRating, setOverallRating] = useState(() => Number.isInteger(initialDraft.overallRating) ? Math.max(0, Math.min(5, initialDraft.overallRating)) : 0);
     const [triedFeatures, setTriedFeatures] = useState<Record<string, boolean>>(() => Object.fromEntries(Object.entries(initialDraft.triedFeatures || {}).filter(([, value]) => typeof value === 'boolean')) as Record<string, boolean>);
     const [otherFeature, setOtherFeature] = useState(() => textDraft('otherFeature'));
     const [whatFeltGood, setWhatFeltGood] = useState(() => textDraft('whatFeltGood'));
     const [whatWasFrustrating, setWhatWasFrustrating] = useState(() => textDraft('whatWasFrustrating'));
     const [missingFeatures, setMissingFeatures] = useState<string[]>(() => Array.isArray(initialDraft.missingFeatures) ? initialDraft.missingFeatures.filter((item: unknown) => typeof item === 'string') : []);
+    const [featureIdea, setFeatureIdea] = useState(() => textDraft('featureIdea'));
+    const [missingIdea, setMissingIdea] = useState(false);
     const [performanceIssue, setPerformanceIssue] = useState(() => textDraft('performanceIssue'));
     const [performanceDetails, setPerformanceDetails] = useState(() => textDraft('performanceDetails'));
     const [usageFrequency, setUsageFrequency] = useState(() => textDraft('usageFrequency'));
     const [usageWhy, setUsageWhy] = useState(() => textDraft('usageWhy'));
     const [openThoughts, setOpenThoughts] = useState(() => textDraft('openThoughts'));
     const [contactPermission, setContactPermission] = useState(initialDraft.contactPermission === true);
+    const contactPrompt = useRef<HTMLParagraphElement>(null);
     const [contactEmail, setContactEmail] = useState(() => textDraft('contactEmail'));
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitted, setSubmitted] = useState(false);
+    const [localSubmitting, setLocalSubmitting] = useState(false);
+    const [localSubmitted, setLocalSubmitted] = useState(false);
+    const receiptKey = feedbackReceiptKey(draftOwner);
+    const receipt = useSyncExternalStore(subscribeFeedbackReceipts, () => receiptKey ? feedbackReceipts.get(receiptKey) : undefined, () => undefined);
+    const isSubmitting = receiptKey ? receipt === 'pending' : localSubmitting;
+    const submitted = receiptKey ? receipt === 'sent' : localSubmitted;
+    const confirmationHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (!submitted) return;
+        if (feedbackReceiptKey(draftOwner) === receiptKey && readHistoryState().wordWeftFeedback?.owner === draftOwner) {
+            updateHistoryState({ wordWeftFeedback: undefined });
+        }
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active !== document.body && !active.closest('main.wv-support-shell')) {
+            active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            return;
+        }
+        confirmationHeading.current?.focus();
+    }, [submitted, draftOwner, receiptKey]);
     const [incidentId] = useState(latestSupportIncident);
-    const [includeIncident, setIncludeIncident] = useState(false);
+    const [incidentChoice, setIncidentChoice] = useState<{ owner: string | null; id: string } | null>(() =>
+        draftOwner && incidentId && initialDraft.includedIncidentId === incidentId ? { owner: draftOwner, id: incidentId } : null);
+    const includeIncident = incidentChoice?.owner === draftOwner && incidentChoice?.id === incidentId;
+    const setIncludeIncident = (selected: boolean) => setIncidentChoice(selected && incidentId ? { owner: draftOwner, id: incidentId } : null);
     const [error, setError] = useState('');
+    const [showMinimumResponse, setShowMinimumResponse] = useState(false);
+    const minimumResponseNotice = useRef<HTMLParagraphElement>(null);
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    const submitRef = useRef<HTMLButtonElement>(null);
+    const keyboardSubmit = useRef(false);
+    const focusError = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        const trigger = focusError.current;
+        if (!error || isSubmitting || !trigger) return;
+        focusError.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            errorRef.current?.focus();
+        }
+    }, [error, isSubmitting]);
     const features = ['Writing a story', 'Reading stories', 'Comments/discussions', 'Library/shelves', 'Searching for stories', 'Profile', 'Notifications'];
+    const sendsPerformanceDetails = !!performanceIssue && performanceIssue !== 'no';
+    const hasFeedback = Boolean(userType || overallRating || performanceIssue || usageFrequency ||
+        Object.values(triedFeatures).some(Boolean) ||
+        [otherFeature, whatFeltGood, whatWasFrustrating, usageWhy, openThoughts, ...missingFeatures].some(value => value.trim()) ||
+        (includeIncident && incidentId));
     const ratingLabels = ['Very confusing', 'Somewhat confusing', 'Neutral', 'Easy to use', 'Extremely smooth'];
+    const ratingKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
+        const count = ratingLabels.length;
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1
+            : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? (index + 1) % count
+            : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? (index + count - 1) % count : -1;
+        if (next < 0) return;
+        event.preventDefault();
+        setOverallRating(next + 1);
+        ratingButtons.current[next]?.focus();
+    };
 
     useEffect(() => {
         if (window.location.pathname !== '/feedback' || submitted) return;
-        updateHistoryState({ wordWeftFeedback: { userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail } });
-    }, [userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted]);
+        const form = { userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, includedIncidentId: draftOwner && includeIncident ? incidentId : undefined };
+        const snapshot = JSON.stringify(form);
+        if (!initialSnapshot.current) initialSnapshot.current = snapshot;
+        const saved = readHistoryState().wordWeftFeedback;
+        // Viewing this entry as someone else must not replace its draft with a blank form.
+        if (saved?.owner !== draftOwner && snapshot === initialSnapshot.current) return;
+        updateHistoryState({ wordWeftFeedback: { owner: draftOwner, form } });
+    }, [draftOwner, userType, overallRating, triedFeatures, otherFeature, whatFeltGood, whatWasFrustrating, missingFeatures, featureIdea, performanceIssue, performanceDetails, usageFrequency, usageWhy, openThoughts, contactPermission, contactEmail, submitted, includeIncident, incidentId]);
 
     const handleSubmit = async (event: React.FormEvent) => {
-        event.preventDefault(); setError(''); setIsSubmitting(true);
+        event.preventDefault();
+        if (isSubmitting || (receiptKey && feedbackReceipts.get(receiptKey) === 'pending')) return;
+        const typedIdea = featureIdea.trim();
+        if (typedIdea && !missingFeatures.some(idea => ideaKey(idea) === ideaKey(typedIdea))) {
+            setMissingIdea(true);
+            const field = document.getElementById('feedback-feature');
+            field?.focus({ preventScroll: true });
+            field?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        setMissingIdea(false);
+        const trigger = keyboardSubmit.current ? submitRef.current : null;
+        keyboardSubmit.current = false;
+        if (!hasFeedback) {
+            setError('');
+            setShowMinimumResponse(true);
+            if (trigger) requestAnimationFrame(() => minimumResponseNotice.current?.focus());
+            return;
+        }
+        setShowMinimumResponse(false);
+        if (receiptKey && !updateFeedbackReceipt(receiptKey, 'pending')) {
+            setError('Other feedback is still sending. Wait before trying again.');
+            return;
+        }
+        setError('');
+        if (!receiptKey) setLocalSubmitting(true);
         try {
-            await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${performanceDetails}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
-            updateHistoryState({ wordWeftFeedback: undefined });
-            setSubmitted(true);
-            window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        } catch (failure) { setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again.'); }
-        finally { setIsSubmitting(false); }
+            const receipt = await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${sendsPerformanceDetails ? performanceDetails : ''}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
+            if (typeof receipt?.id !== 'string' || !receipt.id.trim()) {
+                throw new Error('WordWeft couldn’t confirm your feedback. Your draft is still here.');
+            }
+            if (receiptKey) updateFeedbackReceipt(receiptKey, 'sent');
+            else setLocalSubmitted(true);
+        } catch (failure) {
+            if (receiptKey) updateFeedbackReceipt(receiptKey, 'failed');
+            focusError.current = trigger;
+            setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again.');
+        }
+        finally { if (!receiptKey) setLocalSubmitting(false); }
     };
 
     return <div className="wv-support">
-        {submitted ? <main className="wv-support-shell wv-feedback-success"><ReturnNavigation /><div className="wv-notice wv-success" role="status"><Check size={30} /><h1>Thank you.</h1><p>Thanks for helping shape WordWeft. Your feedback helps us decide what to improve next.</p><a href="/" className="wv-button wv-button-primary">Back to WordWeft <ArrowRight size={18} /></a></div></main> : <main className="wv-support-shell">
+        {submitted ? <div className="wv-support-shell wv-feedback-success"><ReturnNavigation /><div className="wv-notice wv-success" role="status"><Check size={30} /><h1 ref={confirmationHeading} tabIndex={-1}>Feedback sent</h1><p>Thanks for helping shape WordWeft. Your feedback helps us decide what to improve next.</p><a href="/" className="wv-button wv-button-primary">Back to WordWeft <ArrowRight size={18} /></a></div></div> : <div className="wv-support-shell">
             <ReturnNavigation />
-            <header className="wv-pagehead"><p className="wv-eyebrow">Your experience matters</p><h1>Help shape WordWeft.</h1><p className="wv-lead">Tell us what worked, what felt difficult, and what you wish existed. Answer the questions that are useful to you.</p></header>
+            <header className="wv-pagehead"><p className="wv-eyebrow">Your experience matters</p><h1 id="feedback-page-heading" tabIndex={-1} className="scroll-mt-24 focus-visible:outline focus-visible:outline-2">Help shape WordWeft.</h1><p className="wv-lead">Tell us what worked, what felt difficult, and what you wish existed. One answer is enough. You can skip the rest.</p><a className="wv-button mt-4" href="#feedback-first-answer">Start answering</a></header>
             <div className="wv-feedback-layout">
-                <aside className="wv-feedback-aside"><h2>A better place for stories.</h2><p>You’re using an early version of WordWeft. Reader and writer feedback helps us choose what to build next.</p><p>Need help with an account or want to report content?</p><a href="/contact" className="wv-button">Help and contact <ArrowRight size={17} /></a><a href="/privacy" className="wv-feedback-privacy">Read our Privacy Policy</a></aside>
-                <form className="wv-feedback-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
-                    <Group number={1} title="What describes you best?"><Options name="userType" choices={[["writer", "Mainly a writer"], ["reader", "Mainly a reader"], ["both", "Both"]]} value={userType} onChange={setUserType} /></Group>
-                    <Group number={2} title="Overall experience" subtitle="How would you rate your experience so far?"><div className="wv-feedback-rating" role="group" aria-label="Overall experience rating">{ratingLabels.map((label, index) => <button key={label} type="button" aria-pressed={overallRating === index + 1} aria-label={`${index + 1}: ${label}`} className={overallRating === index + 1 ? 'is-selected' : ''} onClick={() => setOverallRating(index + 1)}>{index + 1}</button>)}</div><div className="wv-feedback-rating-labels"><span>{ratingLabels[0]}</span><span>{overallRating ? ratingLabels[overallRating - 1] : ratingLabels[4]}</span></div></Group>
-                    <Group number={3} title="What did you try?" subtitle="Select all that apply."><div className="wv-feedback-options">{features.map(feature => <CheckOption key={feature} label={feature} checked={!!triedFeatures[feature]} onChange={selected => setTriedFeatures(previous => ({ ...previous, [feature]: selected }))} />)}</div><label className="wv-field">Other feature <span className="wv-hint">Optional</span><input value={otherFeature} onChange={event => setOtherFeature(event.target.value)} placeholder="Anything else you tried" /></label></Group>
-                    <Group number={4} title="What felt good?"><label className="wv-field">What you enjoyed<textarea value={whatFeltGood} onChange={event => setWhatFeltGood(event.target.value)} rows={4} placeholder="Anything you enjoyed, even small things." /></label></Group>
-                    <Group number={5} title="What was frustrating?"><label className="wv-field">What could work better<textarea value={whatWasFrustrating} onChange={event => setWhatWasFrustrating(event.target.value)} rows={4} placeholder="Confusing steps, missing features, or bugs." /></label></Group>
-                    <Group number={6} title="Missing features" subtitle="What do you wish existed? Add as many as you like."><TagInput tags={missingFeatures} onChange={setMissingFeatures} /></Group>
-                    <Group number={7} title="Performance" subtitle="Did anything feel slow?"><Options name="performance" choices={[["no", "No"], ["sometimes", "Sometimes"], ["often", "Often"], ["very_often", "Very often"]]} value={performanceIssue} onChange={setPerformanceIssue} />{performanceIssue && performanceIssue !== 'no' && <label className="wv-field">Where did it happen? <span className="wv-hint">Optional</span><input value={performanceDetails} onChange={event => setPerformanceDetails(event.target.value)} placeholder="A page or action that felt slow" /></label>}</Group>
-                    <Group number={8} title="Would you use this regularly?"><Options name="usage" choices={[["daily", "Yes, daily"], ["few_times_week", "Few times a week"], ["occasionally", "Occasionally"], ["probably_not", "Probably not yet"]]} value={usageFrequency} onChange={setUsageFrequency} /><label className="wv-field">Why? <span className="wv-hint">Optional</span><input value={usageWhy} onChange={event => setUsageWhy(event.target.value)} placeholder="What would bring you back?" /></label></Group>
-                    <Group number={9} title="Open thoughts" subtitle="If WordWeft could improve one thing, what would it be?"><label className="wv-field">Your thoughts<textarea value={openThoughts} onChange={event => setOpenThoughts(event.target.value)} rows={4} placeholder="Write freely…" /></label></Group>
-                    <Group number={10} title="Can we follow up?" subtitle="Only if you’re open to it."><CheckOption label="Allow us to contact you for clarification" checked={contactPermission} onChange={setContactPermission} />{contactPermission && <label className="wv-field">Email address<input type="email" autoComplete="email" value={contactEmail} onChange={event => setContactEmail(event.target.value)} placeholder="you@example.com" /></label>}</Group>
+                <aside className="wv-feedback-aside"><h2>A better place for stories.</h2><p>You’re using an early version of WordWeft. Reader and writer feedback helps us choose what to build next.</p><p>Need help with an account or want to report content?</p><a href="/contact" className="wv-button">Help and contact <ArrowRight size={17} /></a><a href="/privacy" target="_blank" rel="noopener" className="wv-feedback-privacy">Read our Privacy Policy (new tab)</a></aside>
+                <form className="wv-feedback-form" aria-labelledby="feedback-page-heading" onSubmit={handleSubmit} aria-busy={isSubmitting}>
+                    <fieldset disabled={isSubmitting} className="m-0 min-w-0 border-0 p-0">
+                    <h2 id="feedback-first-answer" tabIndex={-1} className="scroll-mt-24 rounded text-base font-semibold focus-visible:outline focus-visible:outline-2">Your answers</h2>
+                    <Group number={1} title="What describes you best?"><Options name="userType" clearLabel="Clear reader or writer answer" choices={[["writer", "Mainly a writer"], ["reader", "Mainly a reader"], ["both", "Both"]]} value={userType} onChange={setUserType} /></Group>
+                    <Group number={2} title="Overall experience" subtitle="How would you rate your experience so far?"><div className="wv-feedback-rating max-[360px]:!gap-1" role="radiogroup" aria-label="Overall experience rating">{ratingLabels.map((label, index) => <button key={label} ref={element => { ratingButtons.current[index] = element; }} type="button" role="radio" aria-checked={overallRating === index + 1} tabIndex={index === Math.max(0, overallRating - 1) ? 0 : -1} aria-label={`${(index + 1).toLocaleString()}: ${label}`} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${overallRating === index + 1 ? 'is-selected' : ''}`} onKeyDown={event => ratingKeyDown(event, index)} onClick={() => setOverallRating(index + 1)}>{(index + 1).toLocaleString()}</button>)}</div><div className="wv-feedback-rating-labels"><span>{ratingLabels[0]}</span><span>{ratingLabels[4]}</span></div><p className="ww-feedback-selected-rating m-0 text-center text-xs font-semibold" aria-live="polite">{overallRating > 0 ? `Selected: ${overallRating.toLocaleString()} of ${ratingLabels.length.toLocaleString()}. ${ratingLabels[overallRating - 1]}` : 'No rating selected.'}</p>{overallRating > 0 && <button type="button" className="wv-button mx-auto" onClick={event => {
+                        if (event.currentTarget === document.activeElement) ratingButtons.current[0]?.focus();
+                        setOverallRating(0);
+                    }}>Clear rating</button>}</Group>
+                    <Group number={3} title="What did you try?" subtitle="Select all that apply."><div className="wv-feedback-options">{features.map(feature => <CheckOption key={feature} label={feature} checked={!!triedFeatures[feature]} onChange={selected => setTriedFeatures(previous => ({ ...previous, [feature]: selected }))} />)}</div><label className="wv-field"><span id="feedback-other-feature-label">Other feature</span> <span className="wv-hint" id="feedback-other-feature-optional">Optional</span><input dir="auto" aria-labelledby="feedback-other-feature-label" aria-describedby="feedback-other-feature-optional" value={otherFeature} onChange={event => setOtherFeature(event.target.value)} placeholder="Anything else you tried" /></label></Group>
+                    <Group number={4} title="What felt good?"><label className="wv-field">What you enjoyed<textarea dir="auto" value={whatFeltGood} onChange={event => setWhatFeltGood(event.target.value)} rows={4} placeholder="Anything you enjoyed, even small things." /></label></Group>
+                    <Group number={5} title="What was frustrating?"><label className="wv-field">What could work better<textarea dir="auto" value={whatWasFrustrating} onChange={event => setWhatWasFrustrating(event.target.value)} rows={4} placeholder="Confusing steps, missing features, or bugs." /></label></Group>
+                    <Group number={6} title="Missing features" subtitle="What do you wish existed? Add as many as you like."><TagInput tags={missingFeatures} onChange={setMissingFeatures} input={featureIdea} setInput={value => { setFeatureIdea(value); setMissingIdea(false); }} missingIdea={missingIdea} /></Group>
+                    <Group number={7} title="Performance" subtitle="Did anything feel slow?"><Options name="performance" clearLabel="Clear performance answer" choices={[["no", "No"], ["sometimes", "Sometimes"], ["often", "Often"], ["very_often", "Very often"]]} value={performanceIssue} onChange={setPerformanceIssue} />{!sendsPerformanceDetails && performanceDetails.trim() && <><p className="wv-hint" role="status">{performanceIssue === 'no' ? 'Earlier speed details won’t be included with No selected.' : 'Your earlier speed details are still in this draft. Choose Sometimes, Often, or Very often to include them.'}</p><button type="button" className="wv-button" onClick={event => { const group = event.currentTarget.closest('fieldset'); if (event.detail === 0) (group?.querySelector<HTMLInputElement>('input[type="radio"]:checked') ?? group?.querySelector<HTMLInputElement>('input[type="radio"]'))?.focus({ preventScroll: true }); setPerformanceDetails(''); }}>Remove speed details from draft</button></>}{sendsPerformanceDetails && <label className="wv-field"><span id="feedback-performance-details-label">Where did it happen?</span> <span className="wv-hint" id="feedback-performance-details-optional">Optional</span><input dir="auto" aria-labelledby="feedback-performance-details-label" aria-describedby="feedback-performance-details-optional" value={performanceDetails} onChange={event => setPerformanceDetails(event.target.value)} placeholder="A page or action that felt slow" /></label>}</Group>
+                    <Group number={8} title="Would you use this regularly?"><Options name="usage" clearLabel="Clear usage answer" choices={[["daily", "Yes, daily"], ["few_times_week", "Few times a week"], ["occasionally", "Occasionally"], ["probably_not", "Probably not yet"]]} value={usageFrequency} onChange={setUsageFrequency} /><label className="wv-field"><span id="feedback-usage-why-label">Why?</span> <span className="wv-hint" id="feedback-usage-why-optional">Optional</span><input dir="auto" aria-labelledby="feedback-usage-why-label" aria-describedby="feedback-usage-why-optional" value={usageWhy} onChange={event => setUsageWhy(event.target.value)} placeholder="What would bring you back?" /></label></Group>
+                    <Group number={9} title="Open thoughts" subtitle="If WordWeft could improve one thing, what would it be?"><label className="wv-field">Your thoughts<textarea dir="auto" value={openThoughts} onChange={event => setOpenThoughts(event.target.value)} rows={4} placeholder="Write freely…" /></label></Group>
+                    <Group number={10} title="Can we follow up?" subtitle="Only if you’re open to it."><CheckOption label="Allow us to contact you for clarification" checked={contactPermission} onChange={setContactPermission} />{contactPermission && <label className="wv-field"><span id="feedback-email-label">Email address</span> <span aria-hidden="true">*</span><input type="email" aria-labelledby="feedback-email-label" autoComplete="email" value={contactEmail} onChange={event => setContactEmail(event.target.value)} placeholder="you@example.com" aria-describedby="feedback-follow-up-email" required /><span className="wv-hint" id="feedback-follow-up-email">Required only if you allow follow-up.</span></label>}{!contactPermission && <div><p ref={contactPrompt} tabIndex={-1} className="wv-hint" role="status">{contactEmail.trim() ? "Your email stays in this draft but won’t be sent while follow-up is off." : "Follow-up is off."}</p>{contactEmail.trim() && <button type="button" className="wv-button" onClick={event => { if (event.detail === 0) contactPrompt.current?.focus({ preventScroll: true }); setContactEmail(""); }}>Remove email from draft</button>}</div>}</Group>
                     <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
-                    {error && <p className="wv-error" role="alert">{error}</p>}
-                    <div className="wv-feedback-submit"><p className="wv-hint">Your responses are shared with the WordWeft team.</p><button type="submit" disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Submitting…' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
+                    </fieldset>
+                    {showMinimumResponse && !hasFeedback && <div><p ref={minimumResponseNotice} tabIndex={-1} className="wv-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">Answer at least one question about WordWeft before sending.</p><button type="button" className="wv-button mt-2" onClick={event => {
+                        const firstAnswer = event.currentTarget.closest('form')?.querySelector<HTMLInputElement>('input[name="userType"]');
+                        firstAnswer?.focus({ preventScroll: true });
+                        firstAnswer?.scrollIntoView({ block: 'center' });
+                    }}>Go to the first question</button></div>}
+                    {(error || receipt === 'failed') && <p id="feedback-send-error" ref={errorRef} tabIndex={-1} dir="auto" className="wv-error text-start [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error || 'Your feedback wasn’t sent. Your answers are still here.'}</p>}
+                    <div className="wv-feedback-submit"><p id="feedback-send-guidance" role={isSubmitting ? "status" : undefined} className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : !hasFeedback && !showMinimumResponse ? 'Answer at least one question before sending. Your responses are shared with the WordWeft team.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" aria-describedby={(error || receipt === 'failed') ? 'feedback-send-error feedback-send-guidance' : 'feedback-send-guidance'} aria-busy={isSubmitting || undefined} onClick={event => {
+                        if (isSubmitting) { event.preventDefault(); return; }
+                        // Enter in a single-line answer can implicitly click this button,
+                        // even while an input method is still selecting a word.
+                        const active = document.activeElement;
+                        if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form
+                            && (active.type === 'text' || active.type === 'email')) {
+                            event.preventDefault();
+                            return;
+                        }
+                        keyboardSubmit.current = event.detail === 0;
+                    }} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Submitting…' : (error || receipt === 'failed') ? 'Retry sending feedback' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
+                    <button type="button" className="wv-button" onClick={() => {
+                        const heading = document.getElementById('feedback-page-heading');
+                        heading?.focus({ preventScroll: true });
+                        heading?.scrollIntoView({ block: 'start' });
+                    }}>Back to the top of feedback</button>
                 </form>
             </div>
-        </main>}
+        </div>}
         <AdUnit format="horizontal" /><Footer />
     </div>;
 };

@@ -1,4 +1,4 @@
-import React, { useState, useId } from 'react';
+import React, { useState, useId, useRef, useLayoutEffect } from 'react';
 import type { ReaderComment } from '../utils/writerComments';
 import type { Comment } from '../types';
 import * as api from '../api/client';
@@ -6,18 +6,56 @@ import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { FormDraftNotice } from './FormDraftNotice';
 import { ArrowRight } from 'lucide-react';
 const initialReply = { text: '' };
+const REPLY_LIMIT = 2000;
 const validReply = (value:unknown):value is typeof initialReply => !!value && typeof value==='object' && typeof (value as typeof initialReply).text==='string';
-export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCancel:()=>void;onSent:(reply:Comment)=>void}>=({ownerId,thread,onCancel,onSent})=>{
+export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCancel:React.MouseEventHandler<HTMLButtonElement>;onSent:(reply:Comment, restoreFocus:boolean)=>void}>=({ownerId,thread,onCancel,onSent})=>{
     const recovery=useRecoverableForm(ownerId,`writer-reply:${thread.bookId}:${thread.chapterId}:${thread.id}`,initialReply,validReply);
     const [sending,setSending]=useState(false);
     const [error,setError]=useState('');
+    const [pasteWarning,setPasteWarning]=useState(false);
     const id=useId();
+    const formRef=useRef<HTMLFormElement>(null);
+    const errorRef=useRef<HTMLParagraphElement>(null);
+    const keyboardAttempt=useRef(false);
+    useLayoutEffect(()=>{
+        if(sending||!keyboardAttempt.current)return;
+        keyboardAttempt.current=false;
+        const alert = errorRef.current;
+        if (error && alert && document.activeElement === formRef.current) {
+            alert.focus({ preventScroll: true });
+            const rect = alert.getBoundingClientRect();
+            const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+            if (rect.top < 72 || rect.bottom > visibleHeight - 64) {
+                alert.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        }
+    },[sending,error]);
+    const replyLength = recovery.value.text.length;
+    const atLimit = replyLength === REPLY_LIMIT;
+    const overLimit = replyLength > REPLY_LIMIT;
     const send=async(event:React.FormEvent)=>{
-        event.preventDefault();if(!recovery.value.text.trim()||sending)return;
+        event.preventDefault();if(!recovery.value.text.trim()||sending||overLimit)return;
+        if(keyboardAttempt.current)formRef.current?.focus({preventScroll:true});
         setSending(true);setError('');
-        try{const reply=await api.addChapterComment(thread.bookId,thread.chapterId,thread.paragraphIndex,recovery.value.text.trim(),thread.id);recovery.clear();onSent(reply);}
+        try {
+            const text = recovery.value.text.trim();
+            const reply = await api.addChapterComment(thread.bookId, thread.chapterId, thread.paragraphIndex, text, thread.id);
+            if (!reply || typeof reply.id !== 'string' || !reply.id.trim() || reply.bookId !== thread.bookId
+                || reply.chapterId !== thread.chapterId || reply.parentId !== thread.id || reply.userId !== ownerId || reply.content !== text) {
+                throw new Error('WordWeft couldn’t confirm the reply in this thread. Your draft is still here.');
+            }
+            recovery.clear();
+            onSent(reply, keyboardAttempt.current && document.activeElement === formRef.current);
+        }
         catch(failure){setError(failure instanceof Error?failure.message:'Your reply could not be sent. Your draft is kept here.');}
         finally{setSending(false);}
     };
-    return <form onSubmit={send}><fieldset className="ww-planning-edit-fields" disabled={sending} aria-busy={sending}><label htmlFor={id}>Your reply</label><textarea id={id} value={recovery.value.text} onChange={event=>recovery.setValue({text:event.target.value})} rows={3} maxLength={2000} autoFocus required/>{error&&<p role="alert" className="ww-studio-alert">{error}</p>}<FormDraftNotice {...recovery} onDiscard={recovery.discard}/></fieldset><div><button type="button" onClick={onCancel} disabled={sending}>Cancel</button><button className="ww-studio-primary" disabled={sending||!recovery.value.text.trim()}>{sending?'Sending…':'Post reply'}<ArrowRight size={16}/></button></div></form>;
+    return <form ref={formRef} tabIndex={-1} aria-label="Thread reply" aria-busy={sending || undefined} aria-describedby={sending ? `${id}-sending` : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onSubmit={send}>{sending && <p id={`${id}-sending`} role="status" className="text-sm text-text-body dark:text-dark-text-body">Posting your reply. If it doesn’t go through, your draft stays here.</p>}{error&&<p id={`${id}-error`} ref={errorRef} tabIndex={-1} role="alert" dir="auto" className="ww-studio-alert min-w-0 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}<fieldset className="ww-planning-edit-fields" disabled={sending} aria-busy={sending}><label htmlFor={id}>Your reply</label><p id={`${id}-destination`} className="text-sm text-text-body dark:text-dark-text-body">Your reply appears in <bdi dir="auto">{thread.chapterTitle}</bdi> in <bdi dir="auto">{thread.bookTitle}</bdi>, not as a private message.</p><textarea id={id} dir="auto" value={recovery.value.text} onChange={event=>{setPasteWarning(false);if(error)setError('');recovery.setValue({text:event.target.value});}} onPaste={event=>{
+        const field=event.currentTarget;
+        const inserted=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n');
+        if(field.value.length-(field.selectionEnd-field.selectionStart)+inserted.length>REPLY_LIMIT){
+            event.preventDefault();
+            setPasteWarning(true);
+        }else setPasteWarning(false);
+    }} rows={3} maxLength={REPLY_LIMIT} aria-invalid={overLimit || undefined} aria-describedby={`${id}-destination ${id}-length ${atLimit || overLimit ? ` ${id}-limit` : ''}${pasteWarning ? ` ${id}-paste-warning` : ''}${error ? ` ${id}-error` : ''}`} autoFocus required/><small id={`${id}-length`} className="block text-text-body dark:text-dark-text-body">{replyLength.toLocaleString()} / {REPLY_LIMIT.toLocaleString()} characters</small>{(atLimit || overLimit) && <p id={`${id}-limit`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">{overLimit ? `Remove ${(replyLength - REPLY_LIMIT).toLocaleString()} ${replyLength - REPLY_LIMIT === 1 ? "character" : "characters"} before posting. Your full reply is still here.` : "Reply limit reached. Remove text to add more."}</p>}{pasteWarning&&<p id={`${id}-paste-warning`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Shorten what you copied or free up space in your reply first.</p>}<FormDraftNotice {...recovery} onDiscard={recovery.discard}/></fieldset><div><button type="button" onClick={onCancel} disabled={sending}>{recovery.value.text.trim() ? 'Keep draft' : 'Cancel'}</button><button className="ww-studio-primary" aria-describedby={error ? `${id}-error` : undefined} disabled={sending||overLimit||!recovery.value.text.trim()} onClick={event=>{keyboardAttempt.current=event.detail===0&&document.activeElement===event.currentTarget;}}>{sending?'Sending…':'Post reply'}<ArrowRight size={16}/></button></div></form>;
 };

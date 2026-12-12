@@ -1,0 +1,20 @@
+/* Give a failed statistics request a clear, tappable recovery action. */
+.ww-writer-v2 .ww-analytics-feedback > p[role="alert"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px;
+  border: 1px solid var(--studio-warning-line);
+  border-radius: 7px;
+  background: var(--studio-warning-soft);
+  color: var(--studio-warning);
+}
+
+.ww-writer-v2 .ww-analytics-feedback > p[role="alert"] > button {
+  min-height: 44px;
+  padding-inline: 12px;
+  margin: 0;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}

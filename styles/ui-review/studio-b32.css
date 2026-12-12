@@ -1,0 +1,16 @@
+/* Show the entire Writer Studio checklist on narrow screens without a sideways swipe. */
+@media (max-width: 560px) {
+  .ww-writer-v2 .writer-qs-rail {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 360px) {
+  .ww-writer-v2 .writer-qs-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -10,12 +10,12 @@
 .v2-notifications-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--ww-line); }
 .v2-notification-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 18px 20px; text-align: left; border-bottom: 1px solid var(--ww-line); background: transparent; transition: background .15s; }
 .v2-notification-item.is-unread { background: color-mix(in srgb, var(--ww-brand-soft) 60%, var(--ww-paper)); }
-.v2-notification-item:hover { background: var(--ww-paper-soft); }
+button.v2-notification-item:hover { background: var(--ww-paper-soft); }
 .v2-notification-icon, .v2-notification-avatar { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--ww-brand-soft); color: var(--ww-brand); }
 .v2-notification-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .v2-notification-copy > span { display: block; font-size: 13px; line-height: 1.6; }
 .v2-notification-copy strong { font-weight: 600; }
-.v2-notification-copy time { display: block; margin-top: 6px; color: var(--ww-muted); font-size: 12px; }
+.v2-notification-copy :is(time, .v2-notification-date-unavailable) { display: block; margin-top: 6px; color: var(--ww-muted); font-size: 12px; }
 .v2-notification-unread { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--ww-brand); margin-top: 8px; }
 .v2-notifications-empty { display: grid; justify-items: center; gap: 12px; padding: 36px 26px; text-align: center; color: var(--ww-muted); }
 .v2-notifications-empty > svg { color: var(--ww-brand); }
@@ -26,9 +26,14 @@
 .v2-notifications-footer:hover, .v2-notifications-load:hover { background: var(--ww-paper-soft); }
 .v2-notifications-panel button:disabled { opacity: .5; cursor: wait; }
 .v2-notifications-error { display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 12px 20px; background: color-mix(in srgb, #a5403b 8%, var(--ww-paper)); color: #a5403b; font-size: 13px; }
+.dark .v2-notifications-error { color: #f3b7b1; }
 .v2-notifications-error button { flex-shrink: 0; min-height: 44px; text-decoration: underline; }
 @media (max-width: 760px) {
   .v2-notifications-panel { top: auto; bottom: 0; right: 0; width: 100%; max-height: 85dvh; border-radius: 16px 16px 0 0; animation: v2-notification-fade .15s ease-out; }
   .v2-notifications-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 @keyframes v2-notification-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 761px) and (max-height: 360px) {
+  .v2-notifications-panel { top: 12px; max-height: calc(100dvh - 24px); }
+  .v2-notifications-heading { padding-block: 10px 8px; }
+}

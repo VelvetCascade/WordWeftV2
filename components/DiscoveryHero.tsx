@@ -4,6 +4,7 @@ import type { Book } from '../types';
 import { ResilientImage } from './ResilientImage';
 import { DISCOVERY_HERO_GROUPS, groupDiscoveryBooks, nextDiscoveryGroup, normalizeDiscoveryGroups } from '../utils/discoveryHero';
 import type { DiscoveryHeroGroup, DiscoveryHeroGroups } from '../utils/discoveryHero';
+import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 interface DiscoveryHeroProps {
   groups?: Partial<DiscoveryHeroGroups>;
@@ -15,6 +16,8 @@ interface DiscoveryHeroProps {
   onWrite?: () => void;
 }
 const emptyBooks: Book[] = [];
+const rotationPreferenceKey = 'ww_featured_books_rotation';
+const pausedFormatKey = 'ww_featured_books_paused_format';
 const hasInteractiveFocus = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('a,button,input,select,textarea,[role="button"]');
 
 /** Shared by the live discovery screen and its public, crawlable entry. */
@@ -22,19 +25,48 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   const catalog = useMemo(() => groups ? normalizeDiscoveryGroups(groups) : groupDiscoveryBooks(books), [groups, books]);
   const available = DISCOVERY_HERO_GROUPS.filter(group => catalog[group].length > 0);
   const availableKey = available.join(',');
-  const [activeGroup, setActiveGroup] = useState<DiscoveryHeroGroup>(() => available[0] || 'stories');
+  const [activeGroup, setActiveGroup] = useState<DiscoveryHeroGroup>(() => {
+    const savedFormat = readOptionalSessionValue(rotationPreferenceKey) === 'paused' ? readOptionalSessionValue(pausedFormatKey) : null;
+    return DISCOVERY_HERO_GROUPS.find(group => group === savedFormat) ?? available[0] ?? 'stories';
+  });
   const [pendingGroup, setPendingGroup] = useState<DiscoveryHeroGroup | null>(null);
   const [entering, setEntering] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [rotationPaused, setRotationPaused] = useState(() => readOptionalSessionValue(rotationPreferenceKey) === 'paused');
+  const rememberRotation = (paused: boolean, group: DiscoveryHeroGroup) => {
+    setRotationPaused(paused);
+    writeOptionalSessionValue(pausedFormatKey, paused ? group : '');
+    writeOptionalSessionValue(rotationPreferenceKey, paused ? 'paused' : 'playing');
+  };
   const [focused, setFocused] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [inView, setInView] = useState(true);
   const [visible, setVisible] = useState(true);
+  const [retryRequested, setRetryRequested] = useState(false);
+  const retrySeenLoading = useRef(false);
+  const keyboardRetryTrigger = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!retryRequested) return;
+    if (isLoading) retrySeenLoading.current = true;
+    else if (retrySeenLoading.current) {
+      retrySeenLoading.current = false;
+      setRetryRequested(false);
+      const trigger = keyboardRetryTrigger.current;
+      keyboardRetryTrigger.current = null;
+      if (!loadError && trigger && (document.activeElement === trigger || document.activeElement === document.body)) {
+        section.current?.querySelector<HTMLElement>(".v2-hero-book[href], [data-hero-empty-focus]")?.focus({ preventScroll: true });
+      }
+    }
+  }, [isLoading, loadError, retryRequested]);
   const section = useRef<HTMLElement>(null);
   const currentBooks = catalog[activeGroup];
+  const coverLabels = currentBooks.map(book => {
+    const author = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+    return `Read ${book.title}${currentBooks.some(other => other.id !== book.id && other.title === book.title) && author ? ` by ${author}` : ''}`;
+  });
   const canRotate = available.length > 1 && !isLoading && !reducedMotion;
-  const autoRotate = canRotate && !hovered && !focused && !pressed && inView && visible;
+  const autoRotate = canRotate && !rotationPaused && !hovered && !focused && !pressed && inView && visible;
   const phase = pendingGroup ? 'exit' : entering ? 'enter' : 'idle';
 
   useEffect(() => {
@@ -48,6 +80,25 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
     if (section.current) observer?.observe(section.current);
     return () => { media.removeEventListener('change', updateMotion); document.removeEventListener('visibilitychange', updateVisibility); observer?.disconnect(); };
   }, []);
+
+  useEffect(() => {
+    if (!pressed) return;
+    let frame = 0;
+    const releasePress = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => setPressed(false));
+    };
+    // Pointerup can occur outside the covers if the reader drags away.
+    window.addEventListener('pointerup', releasePress);
+    window.addEventListener('pointercancel', releasePress);
+    window.addEventListener('blur', releasePress);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('pointerup', releasePress);
+      window.removeEventListener('pointercancel', releasePress);
+      window.removeEventListener('blur', releasePress);
+    };
+  }, [pressed]);
 
   useEffect(() => {
     if (available.length && !catalog[activeGroup].length) {
@@ -82,15 +133,50 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
       <p className="v2-hero-description">Discover stories from real people.<br />Find your next chapter, or write your own.</p>
       <div className="v2-hero-actions"><a className="v2-button" href="/category" onClick={onRead}>Read stories <ArrowRight size={18} /></a><a className="v2-button secondary" href="/write" onClick={onWrite}>Start writing <ArrowRight size={18} /></a></div>
     </div>
-    <div className="v2-hero-showcase">
-      <div className="v2-hero-books" data-count={currentBooks.length} aria-label={`Featured published ${activeGroup}`} aria-busy={isLoading}
+    <div className="v2-hero-showcase"
+      onFocusCapture={event => setFocused(hasInteractiveFocus(event.target))}
+      onBlurCapture={event => setFocused(event.currentTarget.contains(event.relatedTarget as Node) && hasInteractiveFocus(event.relatedTarget))}>
+      <div id="home-featured-books" role="region" className="v2-hero-books" data-count={currentBooks.length} aria-label={`Featured published ${activeGroup}`} aria-busy={isLoading}
         onPointerDown={() => setPressed(true)} onPointerUp={() => requestAnimationFrame(() => setPressed(false))} onPointerCancel={() => setPressed(false)}
-        onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }} onPointerLeave={() => setHovered(false)}
-        onFocusCapture={event => setFocused(hasInteractiveFocus(event.target))} onBlurCapture={event => setFocused(event.currentTarget.contains(event.relatedTarget as Node) && hasInteractiveFocus(event.relatedTarget))}>
-        {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={`Read ${book.title}`}>
-          <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong>{book.title}</strong><span>{book.author?.name}</span></span></div>
-        </a>) : isLoading ? <div className="v2-hero-cover-skeletons" aria-label="Loading featured books">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} aria-hidden="true" />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{loadError && onRetry && <button type="button" onClick={onRetry} aria-label="Reload featured books"><RefreshCw size={14} />Try again</button>}</div>}
+        onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }} onPointerLeave={() => setHovered(false)}>
+        {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={coverLabels.filter(label => label === coverLabels[index]).length > 1
+          ? `${coverLabels[index]} (featured book ${new Intl.NumberFormat().format(index + 1)})` : coverLabels[index]}>
+          <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong dir="auto">{book.title}</strong><span dir="auto">{typeof book.author?.name === 'string' && book.author.name.trim() ? book.author.name : 'Author unavailable'}</span></span></div>
+        </a>) : isLoading && !retryRequested ? <div className="v2-hero-cover-skeletons" aria-hidden="true">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p tabIndex={-1} data-hero-empty-focus>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{(loadError || retryRequested) && onRetry && <button type="button" aria-disabled={retryRequested || undefined} aria-busy={retryRequested || undefined} onClick={event => {
+            if (retryRequested) return;
+            keyboardRetryTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+            setRetryRequested(true);
+            onRetry();
+          }} aria-label="Reload featured books"><RefreshCw size={14} aria-hidden="true" />{retryRequested ? 'Retrying featured books…' : 'Try again'}</button>}</div>}
       </div>
+      {isLoading && !currentBooks.length && !retryRequested && <p role="status" className="mt-2 text-center text-xs text-[var(--ww-muted)]">Loading featured books…</p>}
+      {!isLoading && available.length > 1 && (
+        <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1" onKeyDown={event => {
+          if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+            !(event.target instanceof HTMLButtonElement)) return;
+          const choices = [...event.currentTarget.querySelectorAll('button')];
+          const current = choices.indexOf(event.target);
+          if (current < 0) return;
+          const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+          const offset = event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : offset ? (current + offset + choices.length) % choices.length : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          choices[next].focus();
+        }}>
+          {available.map(group => (
+            <button key={group} type="button" aria-controls="home-featured-books" aria-pressed={activeGroup === group}
+              className={`min-h-11 px-2 text-xs capitalize underline-offset-4 ${activeGroup === group ? 'font-semibold underline text-[var(--ww-brand)]' : 'text-[var(--ww-muted)] hover:underline'}`}
+              onClick={() => { rememberRotation(true, group); setPendingGroup(null); setEntering(false); setActiveGroup(group); }}>
+              {group}
+            </button>
+          ))}
+        </div>
+      )}
+      {canRotate && !rotationPaused && focused && <p role="status" className="text-end text-xs text-[var(--ww-muted)]">Featured books stay still while you use these controls.</p>}
+      {canRotate && <div className="flex justify-end"><button type="button" className="min-h-11 px-2 text-xs font-semibold text-[var(--ww-muted)] underline underline-offset-4" onClick={() => {
+        rememberRotation(!rotationPaused, activeGroup);
+      }}>{rotationPaused ? 'Resume featured books' : 'Pause featured books'}</button></div>}
     </div>
   </section>;
 }

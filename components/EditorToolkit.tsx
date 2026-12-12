@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { Plugin, PluginKey, TextSelection, NodeSelection } from '@tiptap/pm/state';
@@ -6,6 +6,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Search, ListTree, Link as LinkIcon, NotebookPen, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import { editorOutline, findEditorMatches, replaceEditorMatches, removeEditorBlockFormatting, continueAfterEditorBlock } from '../utils/editorTools';
 import { useWriterEditorState } from '../hooks/useWriterEditorState';
 import { mapEditorEntryTarget, type EditorEntryTarget } from '../utils/editorEntryTarget';
@@ -46,6 +47,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     const selection = useRef<EditorEntryTarget>({ from: 0, to: 0, notePosition: null, deleted: false });
     const formOpen = useRef(false);
     const [editingNote, setEditingNote] = useState(false);
+    const [editingLink, setEditingLink] = useState(false);
     const id = useId();
     const close = () => { formOpen.current = false; setOpen(false); };
     const dialog = useDialog(open, close);
@@ -54,7 +56,9 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         const note = kind === 'footnote' && selected instanceof NodeSelection && selected.node.type.name === 'footnote' ? selected.node : null;
         selection.current = { from: selected.from, to: selected.to, notePosition: note ? selected.from : null, deleted: false };
         setEditingNote(!!note);
-        setValue(kind === 'link' ? editor.getAttributes('link').href || '' : note?.attrs.note || '');
+        const existingLink = kind === 'link' ? editor.getAttributes('link').href || '' : '';
+        setEditingLink(Boolean(existingLink));
+        setValue(kind === 'link' ? existingLink : note?.attrs.note || '');
         setError(''); formOpen.current = true; setOpen(true);
     };
     useEffect(() => {
@@ -76,13 +80,28 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         if (selection.current.deleted) { setError('The selected content changed while this form was open. Close it and select the content again.'); return; }
         const input = value.trim();
         if (kind === 'link' && input) {
+            if (!editingLink && selection.current.from === selection.current.to) {
+                setError('No link was added. Close this form and select the words you want to link.');
+                return;
+            }
             const candidate = /^(https?:|mailto:|tel:|\/|#)/i.test(input) ? input : `https://${input}`;
             if (!/^(https?:\/\/[^\s/]+[^\s]*|mailto:[^\s@]+@[^\s@]+|tel:[+\d\s()-]+|\/[^\s]*|#[^\s]*)$/i.test(candidate)) {
                 setError('Enter a valid web address, email link, or page anchor.'); return;
             }
-            editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').setLink({ href: candidate }).run();
+            if (/^https?:/i.test(candidate)) {
+                try { new URL(candidate); } catch {
+                    setError('Enter a valid web address, email link, or page anchor.'); return;
+                }
+            }
+            const chain = editor.chain().focus().setTextSelection(selection.current);
+            // Expand a caret to its existing link, but respect an explicit text selection.
+            if (selection.current.from === selection.current.to) chain.extendMarkRange('link');
+            chain.setLink({ href: candidate }).run();
         } else if (kind === 'link') {
-            editor.chain().focus().setTextSelection(selection.current).extendMarkRange('link').unsetLink().run();
+            if (!editingLink) return;
+            const chain = editor.chain().focus().setTextSelection(selection.current);
+            if (selection.current.from === selection.current.to) chain.extendMarkRange('link');
+            chain.unsetLink().run();
         } else {
             if (!input) { setError('Write a note before adding it.'); return; }
             if (selection.current.notePosition !== null) {
@@ -106,13 +125,13 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         {open && createPortal(<div className="rte-mood-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}>
             <div ref={dialog} className="rte-mood-dialog rte-entry-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}>
                 <header><h2 id={`${id}-title`}>{kind === 'link' ? 'Add a link' : editingNote ? 'Edit footnote' : 'Add a footnote'}</h2><button type="button" onClick={close} aria-label="Close"><X size={20} /></button></header>
-                <p>{kind === 'link' ? 'Link the selected words. Leave the address empty to remove an existing link.' : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
+                <p>{kind === 'link' ? (editingLink ? 'Link the selected words. Leave the address empty to remove the existing link.' : 'Enter an address to link the selected words.') : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
                 <form onSubmit={submit}>
                     <label htmlFor={`${id}-value`}>{kind === 'link' ? 'Web address' : 'Note text'}</label>
                     {kind === 'link' ? <input id={`${id}-value`} data-dialog-focus value={value} onChange={event => setValue(event.target.value)} placeholder="https://example.com" inputMode="url" autoComplete="url" aria-describedby={error ? `${id}-error` : undefined} aria-invalid={!!error} />
                         : <textarea id={`${id}-value`} data-dialog-focus rows={4} value={value} onChange={event => setValue(event.target.value)} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={!!error} />}
                     {error && <p id={`${id}-error`} role="alert" className="rte-tool-error">{error}</p>}
-                    <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit">{kind === 'link' ? value.trim() ? 'Save link' : 'Remove link' : editingNote ? 'Save note' : 'Add note'}</button></div>
+                    <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit" disabled={kind === 'link' && !editingLink && !value.trim()}>{kind === 'link' ? editingLink && !value.trim() ? 'Remove link' : 'Save link' : editingNote ? 'Save note' : 'Add note'}</button></div>
                 </form>
             </div>
         </div>, document.body)}
@@ -121,15 +140,50 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
 
 export function EditorFootnoteActions({ editor }: { editor: Editor }) {
     const context = useWriterEditorState(editor);
-    if (!context?.footnote) return null;
-    return <div className="rte-atmosphere-context rte-footnote-context" role="group" aria-label="Selected footnote">
-        <span>Footnote {context.footnote.index}</span>
-        <EditorEntryButton editor={editor} kind="footnote">Edit footnote</EditorEntryButton>
-        <button type="button" onPointerDown={preserveEditorSelection} onClick={() => {
-            editor.chain().focus().command(({ tr }) => { closeHistory(tr); return true; }).deleteSelection().run();
-        }}>Remove footnote</button>
-        <small>Your words stay unchanged</small>
-    </div>;
+    const [removeTarget, setRemoveTarget] = useState<{ doc: typeof editor.state.doc; position: number; index: number } | null>(null);
+    const [removeError, setRemoveError] = useState('');
+    const openRemove = () => {
+        const { selection, doc } = editor.state;
+        if (!(selection instanceof NodeSelection) || selection.node.type.name !== 'footnote') return;
+        setRemoveError('');
+        setRemoveTarget({ doc, position: selection.from, index: selection.node.attrs.index });
+    };
+    const remove = () => {
+        const { selection, doc } = editor.state;
+        if (!removeTarget || editor.isDestroyed || !editor.isEditable || doc !== removeTarget.doc ||
+            !(selection instanceof NodeSelection) || selection.from !== removeTarget.position || selection.node.type.name !== 'footnote') {
+            setRemoveError('The selected footnote changed. Keep it, then select the footnote again.');
+            return;
+        }
+        editor.view.dispatch(closeHistory(editor.state.tr).deleteSelection());
+        setRemoveTarget(null);
+        requestAnimationFrame(() => { if (!editor.isDestroyed) editor.commands.focus(); });
+    };
+    return <>
+        {context?.footnote && <div className="rte-atmosphere-context rte-footnote-context" role="group" aria-label="Selected footnote">
+            <span>Footnote {context.footnote.index}</span>
+            <EditorEntryButton editor={editor} kind="footnote">Edit footnote</EditorEntryButton>
+            <button type="button" onPointerDown={preserveEditorSelection} onClick={openRemove}>Remove footnote</button>
+            <small>Your words stay unchanged</small>
+        </div>}
+        {removeTarget && createPortal(
+            <ConfirmDialog isOpen title={`Remove footnote ${removeTarget.index}?`} message="This removes its marker and note text. The words in your chapter stay unchanged." confirmLabel="Remove footnote" cancelLabel="Keep footnote" error={removeError} onConfirm={remove} onCancel={() => setRemoveTarget(null)} />,
+            document.body
+        )}
+    </>;
+}
+
+function collapsedEditorSummary(editor: Editor, position: number) {
+    const node = editor.view.domAtPos(position).node;
+    const origin = node instanceof Element ? node : node.parentElement;
+    let summary: Element | null = null;
+    for (let element = origin; element && editor.view.dom.contains(element); element = element.parentElement) {
+        if (!(element instanceof HTMLDetailsElement) || element.open) continue;
+        const candidate = element.querySelector(':scope > summary');
+        // A closed section's summary is still visible unless another outer section hides it.
+        if (candidate && !candidate.contains(origin)) summary = candidate;
+    }
+    return summary;
 }
 
 export function EditorNavigation({ editor }: { editor: Editor }) {
@@ -141,13 +195,40 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const [current, setCurrent] = useState(0);
     const [confirmAll, setConfirmAll] = useState(false);
     const [message, setMessage] = useState('');
+    const [outlineNotice, setOutlineNotice] = useState('');
+    const [findNotice, setFindNotice] = useState('');
     const input = useRef<HTMLInputElement>(null);
+    const replaceAllButton = useRef<HTMLButtonElement>(null);
+    const singleReplaceTrigger = useRef<HTMLButtonElement>(null);
+    const confirmCancelButton = useRef<HTMLButtonElement>(null);
+    const focusConfirmation = useRef(false);
+    useEffect(() => {
+        if (!confirmAll || !focusConfirmation.current) return;
+        focusConfirmation.current = false;
+        confirmCancelButton.current?.focus();
+    }, [confirmAll]);
     const region = useRef<HTMLDivElement>(null);
     const id = useId();
     const highlightKey = useMemo(() => new PluginKey('manuscriptFind'), []);
     const lastHighlights = useRef('');
     const matches = useMemo(() => findEditorMatches(editor.state.doc, query, caseSensitive), [editor, query, caseSensitive, revision]);
+    const replaceableMatches = useMemo(() => {
+        if (caseSensitive && query === replacement) return [];
+        return matches.filter(({ from, to }) => {
+            // Find ranges stay inside one textblock. Avoid walking the entire
+            // chapter for each match when replacement text changes.
+            const start = editor.state.doc.resolve(from);
+            return start.parent.textBetween(start.parentOffset, start.parentOffset + to - from, '', '\uFFFC') !== replacement;
+        });
+    }, [caseSensitive, editor, matches, query, replacement]);
     const outline = useMemo(() => editorOutline(editor.state.doc), [editor, revision]);
+    useLayoutEffect(() => {
+        const trigger = singleReplaceTrigger.current;
+        singleReplaceTrigger.current = null;
+        if (!trigger || panel !== 'find' || matches.length) return;
+        if (document.activeElement === trigger || document.activeElement === document.body) input.current?.focus();
+    }, [matches.length, panel, revision]);
+
     useEffect(() => {
         const listener = ({ transaction }: { transaction: { docChanged: boolean } }) => { if (transaction.docChanged) { setRevision(value => value + 1); setConfirmAll(false); setMessage(''); } };
         editor.on('transaction', listener);
@@ -173,15 +254,29 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         const decorations = panel === 'find' ? matches.map((match, i) => Decoration.inline(match.from, match.to, { class: i === index ? 'rte-find-match rte-find-current' : 'rte-find-match' })) : [];
         editor.view.dispatch(editor.state.tr.setMeta(highlightKey, DecorationSet.create(editor.state.doc, decorations)).setMeta('addToHistory', false));
     }, [editor, highlightKey, matches, current, panel]);
+    const showFindMatch = useCallback((match: ReturnType<typeof findEditorMatches>[number]) => {
+        const summary = collapsedEditorSummary(editor, match.from);
+        if (summary) {
+            setFindNotice(`This match is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Your writing cursor hasn’t moved.`);
+            summary.scrollIntoView({ block: 'nearest' });
+            return;
+        }
+        setFindNotice('');
+        editor.commands.setTextSelection(match);
+        editor.view.dispatch(editor.state.tr.scrollIntoView());
+    }, [editor]);
     useEffect(() => {
         if (editor.isDestroyed || panel !== 'find') return;
         setCurrent(0);
         const first = findEditorMatches(editor.state.doc, query, caseSensitive)[0];
-        if (first) { editor.commands.setTextSelection(first); editor.view.dispatch(editor.state.tr.scrollIntoView()); }
-    }, [editor, query, caseSensitive, panel]);
+        if (first) showFindMatch(first);
+        else setFindNotice('');
+    }, [editor, query, caseSensitive, panel, showFindMatch]);
     useEffect(() => {
         if (panel === 'find') input.current?.focus();
+        else setConfirmAll(false);
         if (panel === 'outline') region.current?.querySelector<HTMLButtonElement>('button')?.focus();
+        else setOutlineNotice('');
     }, [panel]);
     useEffect(() => {
         const keydown = (event: KeyboardEvent) => {
@@ -190,8 +285,13 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             if (!editor.view.dom.closest('.rte-wrapper')?.contains(target)) return;
             if ((event.ctrlKey || event.metaKey) && !event.altKey) {
                 const key = event.key.toLowerCase();
-                if (key === 'f' || key === 'h') { event.preventDefault(); setPanel('find'); requestAnimationFrame(() => input.current?.focus()); }
-                if (key === 'k') { event.preventDefault(); signalsFor(editor).dispatchEvent(new Event('add-link')); }
+                if (!event.shiftKey && (key === 'f' || key === 'h')) { event.preventDefault(); setPanel('find'); requestAnimationFrame(() => input.current?.focus()); }
+                if (key === 'k') {
+                    const outsideManuscriptField = target.closest('input, textarea, select, [contenteditable="true"]') && !editor.view.dom.contains(target);
+                    if (outsideManuscriptField) return;
+                    event.preventDefault();
+                    signalsFor(editor).dispatchEvent(new Event('add-link'));
+                }
             }
         };
         document.addEventListener('keydown', keydown);
@@ -202,12 +302,36 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         if (!matches.length) return;
         const index = (Math.min(current, matches.length - 1) + step + matches.length) % matches.length;
         setCurrent(index);
-        editor.commands.setTextSelection(matches[index]);
-        editor.view.dispatch(editor.state.tr.scrollIntoView());
+        showFindMatch(matches[index]);
     };
-    const replace = (all: boolean) => {
-        const selected = all ? matches : matches.slice(Math.min(current, matches.length - 1), Math.min(current, matches.length - 1) + 1);
-        if (!selected.length) return;
+    const jumpToOutlineEntry = (item: (typeof outline)[number]) => {
+        const node = editor.view.domAtPos(item.position).node;
+        let element = node instanceof Element ? node : node.parentElement;
+        let collapsed: HTMLDetailsElement | null = null;
+        while (element && editor.view.dom.contains(element)) {
+            if (element instanceof HTMLDetailsElement && !element.open) collapsed = element;
+            element = element.parentElement;
+        }
+        const summary = collapsed?.querySelector(':scope > summary');
+        if (summary) {
+            setOutlineNotice(`“${item.label}” is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Its section start is shown in the editor.`);
+            summary.scrollIntoView({ block: 'nearest' });
+            return;
+        }
+        setOutlineNotice('');
+        const selection = TextSelection.near(editor.state.doc.resolve(item.position));
+        editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
+        editor.commands.focus();
+    };
+    const replace = (all: boolean, keyboardTrigger?: HTMLButtonElement) => {
+        const activeMatch = matches[Math.min(current, matches.length - 1)];
+        const selected = all ? replaceableMatches : activeMatch && replaceableMatches.includes(activeMatch) ? [activeMatch] : [];
+        if (!selected.length) {
+            setConfirmAll(false);
+            setMessage('No text changed. The replacement is already an exact match.');
+            return;
+        }
+        if (keyboardTrigger) singleReplaceTrigger.current = keyboardTrigger;
         editor.view.dispatch(replaceEditorMatches(editor.state, selected, replacement));
         setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced. Undo restores your words.`);
         setConfirmAll(false);
@@ -217,20 +341,18 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             <button type="button" onPointerDown={preserveEditorSelection} onClick={() => setPanel(panel === 'find' ? null : 'find')} aria-label="Find and replace" aria-expanded={panel === 'find'} aria-controls={`${id}-panel`} title="Find and replace (Ctrl/Cmd+F)"><Search size={16} /><span>Find</span></button>
             <button type="button" onPointerDown={preserveEditorSelection} onClick={() => setPanel(panel === 'outline' ? null : 'outline')} aria-label="Outline" aria-expanded={panel === 'outline'} aria-controls={`${id}-panel`}><ListTree size={16} /><span>Outline</span></button>
         </div>
-        {panel && <div id={`${id}-panel`} ref={region} className="rte-tool-panel" role="region" aria-label={panel === 'find' ? 'Find and replace' : 'Chapter outline'} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); close(); } }}>
+        {panel && <div id={`${id}-panel`} ref={region} className="rte-tool-panel" role="region" aria-label={panel === 'find' ? 'Find and replace' : 'Chapter outline'} onKeyDown={event => { if (event.key !== 'Escape') return; if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) { event.stopPropagation(); return; } event.preventDefault(); close(); }}>
             <header><strong>{panel === 'find' ? 'Find and replace' : 'Chapter outline'}</strong><button type="button" onClick={close} aria-label={`Close ${panel === 'find' ? 'find and replace' : 'outline'}`}><X size={18} /></button></header>
             {panel === 'find' ? <>
-                <div className="rte-find-row"><label htmlFor={`${id}-query`}>Find</label><input ref={input} id={`${id}-query`} value={query} onChange={event => { setQuery(event.target.value); setCurrent(0); setConfirmAll(false); setMessage(''); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); navigate(event.shiftKey ? -1 : 1); } }} placeholder="Word or phrase" />
+                <div className="rte-find-row"><label htmlFor={`${id}-query`}>Find</label><input ref={input} id={`${id}-query`} value={query} onChange={event => { setQuery(event.target.value); setCurrent(0); setConfirmAll(false); setMessage(''); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); navigate(event.shiftKey ? -1 : 1); } }} placeholder="Word or phrase" />
                     <button type="button" onClick={() => navigate(-1)} disabled={!matches.length} aria-label="Previous match"><ChevronUp size={18} /></button><button type="button" onClick={() => navigate(1)} disabled={!matches.length} aria-label="Next match"><ChevronDown size={18} /></button>
                 </div>
                 <div className="rte-find-options"><span role="status" aria-live="polite">{query ? matches.length ? `${Math.min(current + 1, matches.length)} of ${matches.length} matches` : 'No matches' : 'Search this chapter'}</span><label><input type="checkbox" checked={caseSensitive} onChange={event => { setCaseSensitive(event.target.checked); setCurrent(0); setConfirmAll(false); }} /> Match case</label></div>
-                <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!matches.length} onClick={() => setConfirmAll(true)}>Replace all</button></div>
-                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace all {matches.length} matches{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" onClick={() => setConfirmAll(false)}>Cancel</button><button type="button" onClick={() => replace(true)}>Confirm replace all</button></div>}
+                {findNotice && matches.length > 0 && <p role="status">{findNotice}</p>}
+                <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={event => replace(false, event.detail === 0 ? event.currentTarget : undefined)}>Replace</button><button type="button" disabled={!matches.length} ref={replaceAllButton} onClick={event => { if (replaceableMatches.length) { setMessage(''); focusConfirmation.current = event.detail === 0; setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
+                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" ref={confirmCancelButton} onClick={event => { if (event.detail === 0) replaceAllButton.current?.focus(); setConfirmAll(false); }}>Cancel</button><button type="button" onClick={event => { if (event.detail === 0) input.current?.focus(); replace(true); }}>Confirm replace all</button></div>}
                 {message && <p role="status">{message}</p>}
-            </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={() => {
-                const selection = TextSelection.near(editor.state.doc.resolve(item.position));
-                editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView()); editor.commands.focus();
-            }}><span>{item.kind === 'scene' ? '— ' : ''}{item.label}</span><small>{item.kind === 'heading' ? `H${item.level}` : 'Scene break'}</small></button></li>)}</ol> : <p>Add headings or scene breaks to navigate your chapter here.</p>}</>}
+            </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={() => jumpToOutlineEntry(item)}><span>{item.kind === 'scene' ? '— ' : ''}{item.label}</span><small>{item.kind === 'heading' ? `H${item.level}` : 'Scene break'}</small></button></li>)}</ol> : <p>Add headings or scene breaks to navigate your chapter here.</p>}{outlineNotice && <p role="status">{outlineNotice}</p>}</>}
         </div>}
     </div>;
 }

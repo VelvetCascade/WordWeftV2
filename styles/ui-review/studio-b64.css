@@ -1,0 +1,9 @@
+/* Make exiting an inbox reply as easy to tap as posting it. */
+.ww-writer-v2 .ww-studio-comment form > div > button[type="button"] {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--studio-line);
+  border-radius: 6px;
+  color: var(--studio-ink);
+}

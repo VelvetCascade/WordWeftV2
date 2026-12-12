@@ -1,0 +1,54 @@
+/* Public HTML must also work before JavaScript starts. */
+.seo-landing {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .seo-landing .seo-pagination[aria-label="Pagination"] {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+
+  .seo-landing .seo-pagination[aria-label="Pagination"] > a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.seo-landing .seo-missing-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: 1rem;
+  border: 1px solid var(--ww-line);
+  border-radius: 12px;
+  background: var(--ww-paper);
+  color: var(--ww-muted);
+  text-align: center;
+  font-size: 0.875rem;
+}
+.seo-book-grid .seo-missing-cover { margin-bottom: 1rem; }
+.seo-book-header .seo-missing-cover { width: min(100%, 240px); flex: 0 0 auto; }
+
+@media (max-width: 700px) {
+  .seo-chapters a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.seo-content-notes {
+  margin-block: 1rem;
+  padding: 0.75rem 1rem;
+  border-inline-start: 3px solid var(--ww-brand-strong);
+  background: var(--ww-paper);
+}
+.seo-content-notes > div + div { margin-top: 0.375rem; }
+
+.seo-content-notes p:last-child { margin-bottom: 0; }

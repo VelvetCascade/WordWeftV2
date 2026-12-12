@@ -1,0 +1,4 @@
+/* Writers need to see whether a draft is saved to the server or only on this device. */
+.dark .ww-writer-v2 :is(.ww-editor-save-state, .ww-editor-mobile-save).unsaved {
+  color: #ffd58f;
+}

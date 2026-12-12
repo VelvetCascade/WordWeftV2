@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { manuscriptPlainText } from '../utils/manuscriptText';
+import { storyUnpublishScheduleNotice } from '../utils/publishing';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Cloud, Heart, MessageCircle, NotebookPen, Plus, Search, Share2, Users } from 'lucide-react';
 import type { User, Book, Chapter } from '../types';
 import * as api from '../api/client';
@@ -9,77 +11,362 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
 import { DisclosureMenu } from '../components/DisclosureMenu';
 import { navigatePath } from '../utils/navigation';
-import { loadWriterComments, writerCommentTargets, filterWriterComments, writerCommentPath, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
+import { loadWriterComments, writerCommentTimestamp, writerCommentTargets, filterWriterComments, writerThreadReplies, writerCommentPath, isWriterCommentPassage, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
 
 import { WriterReplyForm } from '../components/WriterReplyForm';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/planning.css';
 import '../styles/writer-experience.css';
 import { readerConversationStats } from '../utils/writerExperience';
 
 interface WriterDashboardProps { currentUser: User; onUserUpdate: (user: User) => void; }
+import { readerPassageExcerpt } from '../utils/readingTools';
+
 type StudioView = 'overview' | 'stories' | 'comments';
+const storyStatusFilters = ['all', 'published', 'draft', 'unknown'] as const;
+type StoryStatusFilter = typeof storyStatusFilters[number];
+function InboxReaderMessage({ text, context }: { text: string; context: string }) {
+    const [expanded, setExpanded] = useState(false);
+    const messageId = React.useId();
+    const shortened = text.length > 1200;
+    const displayText = shortened && !expanded ? readerPassageExcerpt(text, 1199) : text;
+    return <>
+        <p id={messageId} dir="auto" className={`ww-studio-comment-content ${shortened && !expanded ? 'line-clamp-6' : ''}`}>{displayText}</p>
+        {shortened && <button type="button" aria-expanded={expanded} aria-controls={messageId} aria-describedby={context} onClick={() => setExpanded(value => !value)} className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{expanded ? 'Show less of this comment' : 'Read full comment'}</button>}
+    </>;
+}
+
+function InboxCommentDate({ value }: { value: string | null | undefined }) {
+    const timestamp = writerCommentTimestamp(value);
+    if (!Number.isFinite(timestamp) || typeof value !== 'string') return <span className="ww-studio-comment-date">Date unavailable</span>;
+    const date = new Date(timestamp);
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+    const displayed = date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', ...(dateOnly ? { timeZone: 'UTC' } : {}) });
+    const exact = dateOnly ? undefined : date.toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+    });
+    return <time dateTime={value} title={exact}>{exact ? <><span aria-hidden="true">{displayed}</span><span className="sr-only">{exact}</span></> : displayed}</time>;
+}
 const inboxLabels: Record<WriterInboxFilter, string> = { all: 'All comments', new: 'New', unanswered: 'Unanswered', replied: 'Replied' };
 const readView = (): StudioView => {
     const value = new URLSearchParams(window.location.search).get('view');
     return value === 'stories' || value === 'comments' ? value : 'overview';
 };
-const studioPath = (book: Book) => `/write/book/${book.id}/manage`;
-const editPath = (book: Book, chapter?: Chapter) => `/write/book/${book.id}/chapter/${chapter?.id || 'new'}/edit`;
+const readInboxThread = () => window.location.pathname === '/write' && readView() === 'comments'
+    ? new URLSearchParams(window.location.search).get('thread') || ''
+    : '';
+type InboxControls = { ownerId: string; filter: WriterInboxFilter; bookId: string };
+const inboxControlsState = (ownerId: string): InboxControls => {
+    const defaults: InboxControls = { ownerId, filter: 'all', bookId: '' };
+    const saved = readHistoryState().wordWeftWriterInbox;
+    if (window.location.pathname !== '/write' || readView() !== 'comments' || readInboxThread() || saved?.ownerId !== ownerId) return defaults;
+    return {
+        ownerId,
+        filter: typeof saved.filter === 'string' && Object.hasOwn(inboxLabels, saved.filter) ? saved.filter as WriterInboxFilter : 'all',
+        bookId: typeof saved.bookId === 'string' ? saved.bookId.slice(0, 200) : '',
+    };
+};
+const storyShelfState = (ownerId: string): { filter: StoryStatusFilter; search: string } => {
+    const saved = readHistoryState().wordWeftStudioStories;
+    if (window.location.pathname !== '/write' || readView() !== 'stories' || saved?.ownerId !== ownerId) {
+        return { filter: 'all', search: '' };
+    }
+    return {
+        filter: storyStatusFilters.includes(saved.filter) ? saved.filter : 'all',
+        search: typeof saved.search === 'string' ? saved.search : '',
+    };
+};
+const inboxCommentContextId = (comment: ReaderComment) => encodeURIComponent(JSON.stringify([comment.bookId, comment.chapterId, comment.id]));
+const studioReaderName = (comment: ReaderComment): string =>
+    typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name.trim() : 'Reader unavailable';
+
+const studioReaderInitials = (comment: ReaderComment): string => {
+    const label = studioReaderName(comment);
+    return label === 'Reader unavailable' ? 'R' : label.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('');
+};
+
+const studioReadableLabel = (value: unknown) => typeof value === 'string'
+    ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
+    : '';
+const studioStoryTitle = (title: unknown) => studioReadableLabel(title) || 'Untitled story';
+// Ignore Latin accents without collapsing distinct spellings in other scripts.
+const normalizeStorySearch = (text: string) => text.trim()
+    .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
+    .replace(/[\u2010\u2011]/gu, '-').toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/ς/gu, 'σ');
+const studioOverviewCount = (value: unknown) => {
+    const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+    return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
+};
+const studioPath = (book: Book) => `/write/book/${encodeURIComponent(book.id)}/manage`;
+const hasChapterDestination = (chapter: Chapter) => typeof chapter.id === 'string' && Boolean(chapter.id.trim()) && chapter.id !== 'new';
+const isDraftToResume = (chapter: Chapter) => chapter.status === 'draft' || chapter.hasUnpublishedChanges === true;
+const editPath = (book: Book, chapter?: Chapter) => `/write/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(chapter?.id || 'new')}/edit`;
 
 export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUser, onUserUpdate }) => {
     const [view, setView] = useState<StudioView>(readView);
-    const [filter, setFilter] = useState<'all' | 'draft' | 'published'>('all');
-    const [search, setSearch] = useState('');
+    const [inboxThread, setInboxThread] = useState(readInboxThread);
+    const [returnedThreadUnavailable, setReturnedThreadUnavailable] = useState(false);
+    const positionedThread = useRef('');
+    const [filter, setFilter] = useState<StoryStatusFilter>(() => storyShelfState(currentUser.id).filter);
+    const [search, setSearch] = useState(() => storyShelfState(currentUser.id).search);
+    const [storySearchPasteWarning, setStorySearchPasteWarning] = useState(false);
+    const storySearchLimit = 200;
+    const [storySearchComposition, setStorySearchComposition] = useState<string | null>(null);
+    const composingStorySearch = useRef(false);
+    const resetStorySearchComposition = () => {
+        composingStorySearch.current = false;
+        setStorySearchPasteWarning(false);
+        setStorySearchComposition(null);
+    };
+    useEffect(() => { resetStorySearchComposition(); }, [view, currentUser.id]);
     const [shareBook, setShareBook] = useState<Book | null>(null);
     const [unpublishTarget, setUnpublishTarget] = useState<Book | null>(null);
     const [pendingBookId, setPendingBookId] = useState<string | null>(null);
-    const [actionError, setActionError] = useState('');
+    const [unpublishError, setUnpublishError] = useState('');
+    const [unpublishReceipt, setUnpublishReceipt] = useState<Book | null>(null);
+    const storiesSection = useRef<HTMLElement>(null);
+    const noStorySearchResults = useRef<HTMLHeadingElement>(null);
+    const unpublishFocus = useRef<{ owner: string; storyId: string; index: number; query: string; button: HTMLButtonElement } | null>(null);
     const [comments, setComments] = useState<ReaderComment[]>([]);
     const [commentsLoading, setCommentsLoading] = useState(false);
+    const [resolvedConversationSource, setResolvedConversationSource] = useState<string | null>(null);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
-    const [replyTarget, setReplyTarget] = useState<ReaderComment | null>(null);
-    const [inboxFilter, setInboxFilter] = useState<WriterInboxFilter>('all');
-    const [inboxBookId, setInboxBookId] = useState('');
+    // Each opening owns its own composer, even when reopening the same thread.
+    const [replyTarget, setReplyTarget] = useState<{ id: string } | null>(null);
+    const inboxSection = useRef<HTMLElement>(null);
+    const replyReturnThread = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        const threadId = replyReturnThread.current;
+        replyReturnThread.current = null;
+        if (threadId === null || replyTarget || view !== 'comments') return;
+        const buttons = inboxSection.current?.querySelectorAll<HTMLButtonElement>('button[data-writer-reply-thread]') || [];
+        Array.from(buttons).find(button => button.dataset.writerReplyThread === threadId)?.focus();
+    }, [replyTarget, view]);
+    const [inboxControls, setInboxControls] = useState(() => inboxControlsState(currentUser.id));
+    const inboxFilter = inboxControls.ownerId === currentUser.id ? inboxControls.filter : 'all';
+    const inboxBookId = inboxControls.ownerId === currentUser.id && currentUser.writtenBooks?.some(book =>
+        book.id === inboxControls.bookId && book.publicationStatus === 'published') ? inboxControls.bookId : '';
+    const setInboxFilter = (next: WriterInboxFilter) => setInboxControls(previous => ({
+        ownerId: currentUser.id,
+        filter: next,
+        bookId: previous.ownerId === currentUser.id ? previous.bookId : '',
+    }));
+    const setInboxBookId = (next: string) => setInboxControls(previous => ({
+        ownerId: currentUser.id,
+        filter: previous.ownerId === currentUser.id ? previous.filter : 'all',
+        bookId: next,
+    }));
+    const [movedReply, setMovedReply] = useState<{ scope: string; threadId: string } | null>(null);
+    const pendingRepliedFocus = useRef<{ threadId: string; trigger: HTMLButtonElement } | null>(null);
+    useLayoutEffect(() => {
+        const pending = pendingRepliedFocus.current;
+        pendingRepliedFocus.current = null;
+        if (!pending || view !== 'comments' || inboxFilter !== 'replied') return;
+        if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
+        const section = inboxSection.current;
+        const replies = section?.querySelectorAll<HTMLButtonElement>('button[data-writer-reply-thread]') || [];
+        const target = Array.from(replies).find(button => button.dataset.writerReplyThread === pending.threadId)
+            ?? section?.querySelector<HTMLButtonElement>('button[data-writer-inbox-filter="replied"]');
+        target?.focus();
+    }, [inboxFilter, view]);
+    const replyScope = JSON.stringify([currentUser.id, view, inboxBookId, inboxFilter]);
+    const activeReplyScope = useRef(replyScope);
+    useLayoutEffect(() => { activeReplyScope.current = replyScope; }, [replyScope]);
+    const successfulInboxRead = useRef<string | null>(null);
     const [lastInboxVisit, setLastInboxVisit] = useState<string|null>(()=>readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
     const { trackEvent } = useAnalytics();
-    const allBooks = currentUser.writtenBooks || [];
+    const allBooks = useMemo(() => {
+        const ids = new Set<string>();
+        return (currentUser.writtenBooks || []).filter(book => {
+            if (!book || typeof book.id !== 'string' || !book.id.trim() || ids.has(book.id)) return false;
+            ids.add(book.id);
+            return true;
+        });
+    }, [currentUser.writtenBooks]);
+    const storyRecordsIncomplete = Array.isArray(currentUser.writtenBooks) && currentUser.writtenBooks.some(book =>
+        !book || typeof book.id !== 'string' || !book.id.trim(),
+    );
     const published = allBooks.filter(book => book.publicationStatus === 'published');
+    const inboxStory = published.find(book => book.id === inboxBookId);
+    const inboxStoryTitle = inboxStory ? studioStoryTitle(inboxStory.title) : null;
     const commentTargets = writerCommentTargets(allBooks);
-    const commentsSourceKey = JSON.stringify(commentTargets);
+    const commentsSourceKey = JSON.stringify([currentUser.id, commentTargets]);
     const drafts = allBooks.filter(book => book.publicationStatus === 'draft');
-    const totalViews = published.reduce((total, book) => total + (book.viewCount || 0), 0);
-    const conversationStats = readerConversationStats(comments, currentUser.id);
+    const unknownPublication = allBooks.length - drafts.length - published.length;
+    const reportedViews = published.map(book => studioOverviewCount(book.viewCount)).filter((count): count is number => count !== null);
+    const totalViews = reportedViews.reduce((total, count) => total + count, 0);
+    const followerCountLabel = studioOverviewCount(currentUser.followersCount)?.toLocaleString() ?? 'Unavailable';
+    const incompleteViews = reportedViews.length !== published.length || unknownPublication > 0 || storyRecordsIncomplete;
+    const canShowTotalViews = ((!published.length && !incompleteViews) || reportedViews.length > 0) && Number.isSafeInteger(totalViews);
+    const repliesByThread = useMemo(() => writerThreadReplies(comments), [comments]);
+    const conversationStats = readerConversationStats(comments, currentUser.id, repliesByThread);
     const totalComments = conversationStats.conversations;
-    const publishedChapterCount = published.reduce((total, book) => total + book.chapters.filter(chapter => chapter.status === 'published').length, 0);
-    const recentDraft = useMemo(() => {
-        const available = allBooks.flatMap(book => book.chapters.filter(chapter => chapter.status === 'draft' || chapter.hasUnpublishedChanges).map(chapter => ({ book, chapter })));
+    const overviewConversationsLoading = commentsLoading || (commentTargets.length > 0 && resolvedConversationSource !== commentsSourceKey);
+    const overviewConversationCount = overviewConversationsLoading ? '…'
+        : commentsError && !totalComments ? '—'
+        : `${totalComments.toLocaleString()}${commentsError ? '+' : ''}`;
+    const overviewConversationHeading = overviewConversationsLoading ? 'Checking reader conversations…'
+        : commentsError && !totalComments ? 'Reader conversations are unavailable.'
+        : totalComments ? `${commentsError ? 'At least ' : ''}${conversationStats.unanswered.toLocaleString()} unanswered ${conversationStats.unanswered === 1 ? 'conversation' : 'conversations'}`
+        : 'Stories start conversations.';
+    const overviewConversationHeadingRef = useRef<HTMLHeadingElement>(null);
+    const overviewRetryButton = useRef<HTMLButtonElement>(null);
+    const overviewRetryFocus = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        const requested = overviewRetryFocus.current;
+        if (!requested) return;
+        if (view !== 'overview' || requested !== commentsSourceKey) {
+            overviewRetryFocus.current = null;
+            return;
+        }
+        if (overviewConversationsLoading) return;
+        overviewRetryFocus.current = null;
+        if (commentsError && document.activeElement === overviewConversationHeadingRef.current) {
+            overviewRetryButton.current?.focus();
+        }
+    }, [view, commentsSourceKey, overviewConversationsLoading, commentsError]);
+
+    const incompleteChapterCount = storyRecordsIncomplete || unknownPublication > 0 || published.some(book =>
+        book.chapters.some(chapter => !chapter || (chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled')
+            || chapter.status === 'published' && (typeof chapter.id !== 'string' || !chapter.id.trim())));
+    const publishedChapterCount = published.reduce((total, book) => {
+        const ids = new Set(book.chapters.flatMap(chapter =>
+            chapter?.status === 'published' && typeof chapter.id === 'string' && chapter.id.trim() ? [chapter.id.trim()] : [],
+        ));
+        return total + ids.size;
+    }, 0);
+    const recentWriting = useMemo(() => {
         try {
             const recent = JSON.parse(localStorage.getItem(`ww:last-writing:${currentUser.id}`) || 'null');
-            const matched = available.find(item => item.book.id === recent?.bookId && item.chapter.id === recent?.chapterId);
-            if (matched) return matched;
+            if (typeof recent?.bookId === 'string' && typeof recent?.chapterId === 'string') {
+                return { bookId: recent.bookId, chapterId: recent.chapterId };
+            }
         } catch { /* The studio can still resume a server draft when browser storage is unavailable. */ }
-        return available[available.length - 1] || (drafts.length ? { book: drafts[drafts.length - 1], chapter: undefined } : undefined);
-    }, [allBooks, currentUser.id]);
-    const visibleBooks = allBooks.filter(book => (filter === 'all' || book.publicationStatus === filter) && book.title.toLowerCase().includes(search.toLowerCase()));
+        return null;
+    }, [allBooks, currentUser.id, view]);
+    const unopenableDraftBook = allBooks.find(book => book.chapters.some(chapter => isDraftToResume(chapter) && !hasChapterDestination(chapter)));
+    const recentDraft = useMemo(() => {
+        const available = allBooks.flatMap(book => book.chapters.filter(chapter => isDraftToResume(chapter) && hasChapterDestination(chapter)).map(chapter => ({ book, chapter })));
+        const matched = available.find(item => item.book.id === recentWriting?.bookId && item.chapter.id === recentWriting?.chapterId);
+        const scheduledBook = allBooks.find(book => book.id === recentWriting?.bookId && book.publicationStatus === 'published');
+        const scheduledChapter = scheduledBook?.chapters.find(chapter => chapter.id === recentWriting?.chapterId && chapter.status === 'scheduled' && hasChapterDestination(chapter));
+        const scheduledMatch = scheduledBook && scheduledChapter ? { book: scheduledBook, chapter: scheduledChapter } : undefined;
+        return matched || scheduledMatch || available[available.length - 1] || (!unopenableDraftBook && drafts.length ? { book: drafts[drafts.length - 1], chapter: undefined } : undefined);
+    }, [allBooks, drafts, recentWriting, unopenableDraftBook]);
+    const resumeShowsChapterList = !!recentDraft && !recentDraft.chapter && recentDraft.book.chapters.length > 0;
+    const resumedSchedule = recentDraft?.chapter?.status === 'scheduled' ? writerCommentTimestamp(recentDraft.chapter.scheduledAt) : NaN;
+    const rawResumeSchedule: unknown = recentDraft?.chapter?.scheduledAt;
+    const resumeScheduleText = typeof rawResumeSchedule === 'string' ? rawResumeSchedule.trim() : '';
+    const resumeDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(resumeScheduleText);
+    const resumeFloatingTime = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(resumeScheduleText);
+    const resumeCalendarDay = resumeDateOnly || resumeFloatingTime ? resumeScheduleText.slice(0, 10) : '';
+    const resumeCalendarTimestamp = resumeCalendarDay ? writerCommentTimestamp(resumeCalendarDay) : NaN;
+    const resumeSchedulePassed = !resumeCalendarDay && Number.isFinite(resumedSchedule) && resumedSchedule <= Date.now();
+    const resumeCalendarDate = Number.isFinite(resumeCalendarTimestamp) ? new Date(resumeCalendarTimestamp).toLocaleDateString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+    }) : null;
+    const resumedWordCount = studioOverviewCount(recentDraft?.chapter?.wordCount);
+    const resumedWordLabel = typeof resumedWordCount === 'number' && Number.isSafeInteger(resumedWordCount) && resumedWordCount >= 0
+        ? `${resumedWordCount.toLocaleString()} ${resumedWordCount === 1 ? 'word' : 'words'}`
+        : 'Word count unavailable';
+    const rawResumedTitle = recentDraft?.chapter?.title;
+    const resumedChapterTitle = studioReadableLabel(rawResumedTitle);
+    const resumedChapterNumber = recentDraft?.chapter ? recentDraft.book.chapters.indexOf(recentDraft.chapter) + 1 : null;
+    const resumedChapterNumberLabel = resumedChapterNumber?.toLocaleString();
+    const storySearchInput = useRef<HTMLInputElement>(null);
+    const storySearchQuery = normalizeStorySearch(search);
+    const matchingStoryTitles = allBooks.filter(book => normalizeStorySearch(studioStoryTitle(book.title)).includes(storySearchQuery));
+    const visibleStatusFilters: readonly StoryStatusFilter[] = unknownPublication > 0 || filter === 'unknown' ? storyStatusFilters : storyStatusFilters.filter(value => value !== 'unknown');
+    const hasStoryStatus = (book: Book, value: StoryStatusFilter) => value === 'unknown'
+        ? book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'
+        : book.publicationStatus === value;
+    const visibleBooks = filter === 'all' ? matchingStoryTitles : matchingStoryTitles.filter(book => hasStoryStatus(book, filter));
+    const matchesUnderOtherStatus = storySearchQuery && filter !== 'all' && visibleBooks.length === 0 ? matchingStoryTitles.length : 0;
+    const showAllStoryStatuses = (event: React.MouseEvent<HTMLButtonElement>) => {
+        const keyboard = event.detail === 0;
+        setFilter('all');
+        if (keyboard) requestAnimationFrame(() => {
+            if (document.activeElement !== document.body) return;
+            storiesSection.current?.querySelector<HTMLAnchorElement>('.ww-studio-story-copy a[href]')?.focus();
+        });
+    };
+    const emptyStatusFilter = !storySearchQuery && filter !== 'all' && allBooks.length > 0;
+
+    const handleStoryStatusKey = (event: React.KeyboardEvent<HTMLButtonElement>, current: StoryStatusFilter) => {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        const index = visibleStatusFilters.indexOf(current);
+        const length = visibleStatusFilters.length;
+        const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+        const inlineStep = rtl ? -1 : 1;
+        const nextIndex = event.key === 'ArrowRight' ? (index + inlineStep + length) % length
+            : event.key === 'ArrowLeft' ? (index - inlineStep + length) % length
+            : event.key === 'Home' ? 0
+            : event.key === 'End' ? length - 1
+            : -1;
+        if (nextIndex < 0) return;
+        event.preventDefault();
+        const next = visibleStatusFilters[nextIndex];
+        setFilter(next);
+        event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-story-status="${next}"]`)?.focus();
+    };
 
     useEffect(() => { trackEvent('writing', 'writer_dashboard_view'); }, []);
     useEffect(() => {
-        const sync = () => setView(readView());
+        const sync = () => {
+            setReturnedThreadUnavailable(false);
+            const nextView = readView();
+            setView(nextView);
+            positionedThread.current = '';
+            setInboxThread(readInboxThread());
+            if (window.location.pathname === '/write' && nextView === 'comments') setInboxControls(inboxControlsState(currentUser.id));
+            if (window.location.pathname === '/write' && nextView === 'stories') {
+                resetStorySearchComposition();
+                const saved = storyShelfState(currentUser.id);
+                setFilter(saved.filter);
+                setSearch(saved.search);
+            }
+        };
         window.addEventListener('wordweft:navigate', sync);
         window.addEventListener('popstate', sync);
         window.addEventListener('hashchange', sync);
         return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
-    }, []);
+    }, [currentUser.id]);
+    useEffect(() => {
+        if (view !== 'stories' || window.location.pathname !== '/write' || readView() !== 'stories') return;
+        updateHistoryState({ wordWeftStudioStories: { ownerId: currentUser.id, filter, search } });
+    }, [view, currentUser.id, filter, search]);
+    useLayoutEffect(() => {
+        if (view !== 'comments' || window.location.pathname !== '/write' || readView() !== 'comments' || readInboxThread() || inboxControls.ownerId !== currentUser.id) return;
+        updateHistoryState({ wordWeftWriterInbox: { ownerId: currentUser.id, filter: inboxFilter, bookId: inboxBookId } });
+    }, [view, currentUser.id, inboxControls.ownerId, inboxFilter, inboxBookId]);
     useEffect(() => {
         if (view === 'stories') return;
         let active = true;
+        const requestedAt = new Date().toISOString();
         setCommentsLoading(true);
         setCommentsError('');
-        loadWriterComments(commentTargets, api.getChapterComments, () => active).then(result => {
+        const incompleteChapters = new Set<string>();
+        const keepEarlier = resolvedConversationSource === commentsSourceKey;
+        loadWriterComments(commentTargets, api.getChapterComments, () => active, (bookId, chapterId) => {
+            incompleteChapters.add(JSON.stringify([bookId, chapterId]));
+        }).then(result => {
             if (!active) return;
-            setComments(result.comments);
+            setComments(previous => {
+                if (!keepEarlier || !result.partialFailure) return result.comments;
+                const refreshed = new Set(result.comments.map(inboxCommentContextId));
+                const kept = previous.filter(comment => incompleteChapters.has(JSON.stringify([comment.bookId, comment.chapterId]))
+                    && !refreshed.has(inboxCommentContextId(comment)));
+                return [...result.comments, ...kept].sort((left, right) => {
+                    const a = writerCommentTimestamp(left.createdAt), b = writerCommentTimestamp(right.createdAt);
+                    if (Number.isFinite(a) && Number.isFinite(b)) return b - a;
+                    return Number(Number.isFinite(b)) - Number(Number.isFinite(a));
+                });
+            });
+            setResolvedConversationSource(commentsSourceKey);
+            if (view === 'comments' && !result.partialFailure) successfulInboxRead.current = requestedAt;
             if (result.partialFailure) setCommentsError('Some chapter comments could not load. Try again to fetch the rest.');
             setCommentsLoading(false);
         });
@@ -87,58 +374,267 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     }, [view, currentUser.id, commentsSourceKey, commentsRefresh]);
 
     useEffect(()=>{
-        setReplyTarget(null); setInboxBookId(''); setInboxFilter('all'); setComments([]); setCommentsError('');
+        setReplyTarget(null); setInboxControls(inboxControlsState(currentUser.id)); setComments([]); setCommentsError('');
         setLastInboxVisit(readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
     },[currentUser.id]);
     useEffect(()=>{
         if(view!=='comments')return;
-        setLastInboxVisit(readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
-        return()=>writeOptionalValue(`ww:writer-inbox:${currentUser.id}`,new Date().toISOString());
+        const key = `ww:writer-inbox:${currentUser.id}`;
+        successfulInboxRead.current = null;
+        setLastInboxVisit(readOptionalValue(key));
+        return () => {
+            if (successfulInboxRead.current) writeOptionalValue(key, successfulInboxRead.current);
+            successfulInboxRead.current = null;
+        };
     },[view,currentUser.id]);
-    const inboxComments = filterWriterComments(comments,currentUser.id,inboxFilter,inboxBookId,lastInboxVisit);
+    const inboxComments = filterWriterComments(comments,currentUser.id,inboxFilter,inboxBookId,lastInboxVisit,repliesByThread);
+    useLayoutEffect(() => {
+        if (view !== 'comments' || readView() !== 'comments' || readInboxThread() || commentsLoading || resolvedConversationSource !== commentsSourceKey) return;
+        const saved = readHistoryState().wordWeftWriterInboxReturn;
+        if (saved?.ownerId !== currentUser.id || typeof saved.path !== 'string') return;
+        const section = inboxSection.current;
+        const links = Array.from(section?.querySelectorAll<HTMLAnchorElement>('[data-writer-inbox-thread-link]') || []);
+        const target = links.find(link => link.getAttribute('href') === saved.path);
+        if (!target && commentsError) return;
+        updateHistoryState({ wordWeftWriterInboxReturn: undefined });
+        const heading = section?.closest('.ww-writer-dashboard')?.querySelector('.ww-studio-pagehead h1');
+        if (!target) setReturnedThreadUnavailable(true);
+        if (document.activeElement === document.body || document.activeElement === heading) (target ?? heading as HTMLElement | null)?.focus();
+    }, [view, commentsLoading, resolvedConversationSource, commentsSourceKey, commentsError, inboxComments, currentUser.id]);
+    const threadScope = new URLSearchParams(window.location.search);
+    const threadBook = threadScope.get('threadBook');
+    const threadChapter = threadScope.get('threadChapter');
+    const inboxThreadKey = inboxThread ? JSON.stringify([currentUser.id, inboxThread, threadBook, threadChapter]) : '';
+    const linkedThread = inboxThread && resolvedConversationSource === commentsSourceKey
+        ? filterWriterComments(comments, currentUser.id, 'all', '', null, repliesByThread).find(comment => comment.id === inboxThread && (!threadBook || comment.bookId === threadBook) && (!threadChapter || comment.chapterId === threadChapter))
+        : undefined;
+    useLayoutEffect(() => {
+        if (view !== 'comments' || commentsLoading || !linkedThread || positionedThread.current === inboxThreadKey) return;
+        if (inboxBookId && inboxBookId !== linkedThread.bookId) { setInboxBookId(''); return; }
+        if (!inboxComments.some(comment => inboxCommentContextId(comment) === inboxCommentContextId(linkedThread))) { setInboxFilter('all'); return; }
+        positionedThread.current = inboxThreadKey;
+        const routeHeading = inboxSection.current?.closest('.ww-writer-dashboard')?.querySelector('.ww-studio-pagehead h1');
+        if (document.activeElement !== document.body && document.activeElement !== routeHeading) return;
+        const links = inboxSection.current?.querySelectorAll<HTMLButtonElement>('button[data-writer-reply-thread]') || [];
+        const reply = Array.from(links).find(button => button.closest('article')?.id === `inbox-thread-${inboxCommentContextId(linkedThread)}`);
+        reply?.closest('article')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        reply?.focus({ preventScroll: true });
+    }, [view, commentsLoading, linkedThread, inboxThreadKey, inboxBookId, inboxComments]);
+    const inboxHeading = useRef<HTMLHeadingElement>(null);
+    const inboxRetryButton = useRef<HTMLButtonElement>(null);
+    const inboxRetryFocus = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (inboxRetryFocus.current === null || commentsLoading) return;
+        const requestedScope = inboxRetryFocus.current;
+        inboxRetryFocus.current = null;
+        if (view !== 'comments' || requestedScope !== replyScope || document.activeElement !== inboxHeading.current) return;
+        const destination = commentsError ? inboxRetryButton.current
+            : inboxSection.current?.querySelector<HTMLElement>('[data-writer-inbox-thread-link]')
+                ?? inboxSection.current?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter][aria-pressed="true"]');
+        destination?.focus();
+    }, [commentsLoading, commentsError, replyScope, view]);
+    const keepChosenInboxFocus = () => { positionedThread.current = inboxThreadKey; setReturnedThreadUnavailable(false); };
+    useEffect(() => { setMovedReply(null); }, [replyScope]);
 
-    const handleUnpublish = async () => {
+    useEffect(() => {
+        const request = unpublishFocus.current;
+        if (!request || unpublishTarget) return;
+        unpublishFocus.current = null;
+        if (view !== 'stories' || readView() !== 'stories' || filter !== 'published' || currentUser.id !== request.owner
+            || request.query !== storySearchQuery || visibleBooks.some(book => book.id === request.storyId)) return;
+        if (document.activeElement !== document.body && document.activeElement !== request.button) return;
+        const list = storiesSection.current;
+        const titles = list?.querySelectorAll<HTMLAnchorElement>('.ww-studio-story-copy > a');
+        const target = titles?.length ? titles[Math.min(request.index, titles.length - 1)] : list?.querySelector<HTMLButtonElement>('[data-story-status="published"]');
+        target?.focus();
+    }, [unpublishTarget, view, filter, visibleBooks, storySearchQuery, currentUser.id]);
+
+    const unpublishRequests = useRef(new Set<string>());
+    const handleUnpublish = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!unpublishTarget || pendingBookId) return;
+        const targetKey = JSON.stringify([currentUser.id, unpublishTarget.id]);
+        if (unpublishRequests.current.has(targetKey)) return;
+        unpublishRequests.current.add(targetKey);
         setPendingBookId(unpublishTarget.id);
-        setActionError('');
-        try { onUserUpdate(await api.unpublishBook(currentUser.id, unpublishTarget.id)); setUnpublishTarget(null); }
-        catch (failure) { setActionError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
-        finally { setPendingBookId(null); }
+        setUnpublishError('');
+        setUnpublishReceipt(null);
+        const index = filter === 'published' && event.detail === 0 && document.activeElement === event.currentTarget
+            ? visibleBooks.findIndex(book => book.id === unpublishTarget.id) : -1;
+        const focus = index < 0 ? null : { owner: currentUser.id, storyId: unpublishTarget.id, index, query: storySearchQuery, button: event.currentTarget };
+        try {
+            const updatedUser = await api.unpublishBook(currentUser.id, unpublishTarget.id);
+            const changedStory = updatedUser?.id === currentUser.id && updatedUser.writtenBooks?.find(item => item.id === unpublishTarget.id);
+            if (!changedStory || changedStory.publicationStatus !== 'draft') {
+                throw new Error('WordWeft didn’t confirm that this story returned to draft. Check its status before retrying.');
+            }
+            unpublishFocus.current = focus;
+            setUnpublishReceipt(changedStory);
+            onUserUpdate(updatedUser);
+            setUnpublishTarget(null);
+        }
+        catch (failure) { setUnpublishError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
+        finally { unpublishRequests.current.delete(targetKey); setPendingBookId(null); }
     };
-    const renderStory = (book: Book) => <article key={book.id} className="ww-studio-story-row ww-arrive">
-        <a className="ww-studio-story-cover" href={studioPath(book)}><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" className="ww-studio-row-cover" /></a>
-        <div className="ww-studio-story-copy"><a href={studioPath(book)}><h3>{book.title}</h3></a><p>{book.genres[0] || book.category || 'Story'} · {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
-        <span className={`ww-studio-status ${book.publicationStatus}`}>{book.publicationStatus === 'published' ? 'Published' : 'Private draft'}</span>
-        <DisclosureMenu label={`Actions for ${book.title}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a><a href={editPath(book, [...book.chapters].reverse().find(chapter => chapter.status === 'draft'))}><Plus size={16} />{book.chapters.some(chapter => chapter.status === 'draft') ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => setUnpublishTarget(book)} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
-    </article>;
+    const renderStory = (book: Book) => {
+        const storyTitle = studioStoryTitle(book.title);
+        const latestFirst = [...book.chapters].reverse();
+        const lastEditedDraft = recentWriting?.bookId === book.id
+            ? book.chapters.find(chapter => chapter.id === recentWriting.chapterId && chapter.status === 'draft')
+            : undefined;
+        const draft = lastEditedDraft || latestFirst.find(chapter => chapter.status === 'draft');
+        const lastEditedPublishedUpdate = recentWriting?.bookId === book.id
+            ? book.chapters.find(chapter => chapter.id === recentWriting.chapterId && chapter.status === 'published' && chapter.hasUnpublishedChanges === true)
+            : undefined;
+        const unpublishedEdits = lastEditedPublishedUpdate || latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges === true);
+        return <article key={book.id} className="ww-studio-story-row ww-arrive">
+        <a className="ww-studio-story-cover" href={studioPath(book)} tabIndex={-1} aria-hidden="true"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={storyTitle} variant="cover" className="ww-studio-row-cover" /></a>
+        <div className="ww-studio-story-copy"><a href={studioPath(book)} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><h3 dir="auto">{storyTitle}</h3></a><p><bdi dir="auto">{book.genres[0] || book.category || 'Story'}</bdi> · {book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
+        <span className={`ww-studio-status ${book.publicationStatus === 'published' || book.publicationStatus === 'draft' ? book.publicationStatus : 'unknown'}`}>{book.publicationStatus === 'published' ? 'Published' : book.publicationStatus === 'draft' ? 'Private draft' : 'Publication status unavailable'}</span>
+        <DisclosureMenu label={`Actions for ${storyTitle}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a>{unpublishedEdits && <a href={editPath(book, unpublishedEdits)}><NotebookPen size={16} />Continue unpublished edits</a>}<a href={editPath(book, draft)}><Plus size={16} />{draft ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => { setUnpublishError(''); setUnpublishTarget(book); }} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
+        </article>;
+    };
 
+    const firstName = typeof currentUser.name === 'string' ? currentUser.name.trim().split(/\s+/u)[0] : '';
     return (
         <div className="ww-writer-dashboard" data-view={view}>
             <header className="ww-studio-pagehead">
                 <span className="ww-studio-eyebrow">{view === 'comments' ? 'Reader conversation' : 'Your writing'}</span>
-                <div><div><h1>{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p>{view === 'overview' ? `Welcome back, ${currentUser.name.split(' ')[0]}. Pick up your draft, or start something new.` : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
+                <div><div><h1 ref={view === 'comments' ? inboxHeading : undefined} tabIndex={view === 'comments' ? -1 : undefined} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-4">{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p className="[overflow-wrap:anywhere]">{view === 'overview' ? <>Welcome back{firstName ? <>, <bdi dir="auto">{firstName}</bdi></> : null}. Pick up your draft, or start something new.</> : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
             </header>
-            {actionError && <p className="ww-studio-alert" role="alert">{actionError}</p>}
 
+            {view !== 'comments' && unpublishReceipt && drafts.some(book => book.id === unpublishReceipt.id) && <div role="status" className="mb-5 rounded-lg border p-3 [overflow-wrap:anywhere]">
+                “<bdi dir="auto">{studioStoryTitle(unpublishReceipt.title)}</bdi>” is now a private draft.
+                {' '}<a href={studioPath(unpublishReceipt)} className="ww-studio-text-link">View private draft <ArrowRight size={16} aria-hidden="true" /></a>
+            </div>}
             {view === 'overview' && <>
-                {recentDraft ? <section className="ww-studio-resume" aria-label="Continue your draft"><ResilientImage src={recentDraft.book.coverUrl} alt="" fallbackLabel={recentDraft.book.title} variant="cover" className="ww-studio-resume-cover" loading="eager" /><div><span className="ww-studio-eyebrow">Continue your draft</span><h2>{recentDraft.chapter?.title || recentDraft.book.title}</h2><p>{recentDraft.book.title}{recentDraft.chapter ? ` · Chapter ${recentDraft.book.chapters.indexOf(recentDraft.chapter) + 1} · ${recentDraft.chapter.wordCount.toLocaleString()} words` : ' · Ready for its first chapter'}</p><span className="ww-studio-private"><Cloud size={16} />{recentDraft.chapter?.status === 'published' ? 'New edits stay private until published' : recentDraft.chapter?.status === 'scheduled' ? 'Private until its scheduled release' : 'Private until you publish'}</span></div><a href={editPath(recentDraft.book, recentDraft.chapter)} className="ww-studio-primary">Continue writing <ArrowRight size={19} /></a></section> : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
-                <section className="ww-studio-metrics" aria-label="Writing overview"><article><BookOpen size={20} /><span>Chapter views</span><strong>{totalViews.toLocaleString()}</strong><small>All-time opens · {publishedChapterCount} published chapters</small></article><article><Users size={20} /><span>Followers</span><strong>{(currentUser.followersCount || 0).toLocaleString()}</strong><small>Your writing community</small></article><article><MessageCircle size={20} /><span>Reader conversations</span><strong>{commentsLoading ? '…' : `${totalComments.toLocaleString()}${commentsError ? '+' : ''}`}</strong><a href="/write?view=comments">Open reader conversations <ArrowRight size={14} /></a></article></section>
-                <div className="ww-studio-overview-grid"><section className="ww-studio-stories"><header><h2>Your stories</h2><a href="/write?view=stories">View all <ArrowRight size={18} /></a></header>{allBooks.length ? allBooks.slice(0, 4).map(renderStory) : <div className="ww-studio-empty"><BookOpen size={30} /><h3>Your first story is waiting.</h3><p>Add a title, a little context, and the opening chapter.</p><a href="/write/book/create" className="ww-studio-text-link">Create your first story <ArrowRight size={17} /></a></div>}</section><aside className="ww-studio-conversation"><span className="ww-studio-eyebrow">Reader conversation</span><h3>{totalComments ? `${conversationStats.unanswered.toLocaleString()} unanswered ${conversationStats.unanswered === 1 ? 'conversation' : 'conversations'}` : 'Stories start conversations.'}</h3><p>{totalComments ? `${conversationStats.conversations} reader threads · ${conversationStats.readerMessages} reader messages. Your own replies are excluded.` : 'When readers respond to a published chapter, their comments will be here.'}</p><a href="/write?view=comments" className="ww-studio-text-link">Open comments <ArrowRight size={18} /></a>{commentsLoading && <p role="status">Loading reader conversations…</p>}{commentsError && <p role="alert">{commentsError}<button className="ww-studio-text-link" onClick={() => setCommentsRefresh(value => value + 1)}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered').slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={comment.id}><small>{comment.user.name} · {comment.bookTitle}</small><p>{comment.content.length > 140 ? `${comment.content.slice(0, 140)}…` : comment.content}</p><a href="/write?view=comments" className="ww-studio-text-link">Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{drafts.length} private {drafts.length === 1 ? 'story' : 'stories'} · {published.length} published</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
+                {recentDraft ? <section className="ww-studio-resume" aria-label="Continue your draft"><ResilientImage src={recentDraft.book.coverUrl} alt="" fallbackLabel={studioStoryTitle(recentDraft.book.title)} variant="cover" className="ww-studio-resume-cover" loading="eager" /><div><span className="ww-studio-eyebrow">Continue your draft</span><h2 id="studio-resume-destination" dir="auto" className="text-start">{resumedChapterNumber ? resumedChapterTitle || `Chapter ${resumedChapterNumberLabel}` : studioStoryTitle(recentDraft.book.title)}</h2><p id="studio-resume-story-context">{recentDraft.chapter ? <><bdi dir="auto">{studioStoryTitle(recentDraft.book.title)}</bdi>{`${resumedChapterTitle ? ` · Chapter ${resumedChapterNumberLabel}` : ''} · ${resumedWordLabel}`}</> : resumeShowsChapterList ? 'This story already has chapters.' : 'Ready for its first chapter'}</p><span className="ww-studio-private"><Cloud size={16} />{recentDraft.chapter?.status === 'published' ? 'New edits stay private until published' : recentDraft.chapter?.status === 'scheduled' ? resumeCalendarDate ? <span className="min-w-0">Scheduled date: <time dateTime={resumeCalendarDay}>{resumeCalendarDate}</time> · {resumeFloatingTime ? 'Release time zone unavailable' : 'Release time unavailable'}</span> : !Number.isFinite(resumedSchedule) ? 'Release time unavailable. Publication hasn’t been confirmed.' : resumeSchedulePassed ? 'Release time passed. Publication hasn’t been confirmed.' : 'Private until its scheduled release' : recentDraft.chapter && recentDraft.chapter.status !== 'draft' ? 'Chapter release status unavailable. Check before publishing.' : 'Private until you publish'}</span></div><a href={resumeShowsChapterList ? studioPath(recentDraft.book) : editPath(recentDraft.book, recentDraft.chapter)} aria-describedby="studio-resume-destination studio-resume-story-context" className="ww-studio-primary">{resumeShowsChapterList ? 'Open story studio' : 'Continue writing'} <ArrowRight size={19} /></a></section> : unopenableDraftBook ? <section className="ww-studio-resume" aria-label="Draft link unavailable"><ResilientImage src={unopenableDraftBook.coverUrl} alt="" fallbackLabel={studioStoryTitle(unopenableDraftBook.title)} variant="cover" className="ww-studio-resume-cover" /><div><span className="ww-studio-eyebrow">Draft link unavailable</span><h2 dir="auto" className="text-start">{studioStoryTitle(unopenableDraftBook.title)}</h2><p>WordWeft couldn’t confirm a link to this draft.</p></div><a href={studioPath(unopenableDraftBook)} className="ww-studio-primary">Open story studio <ArrowRight size={19} aria-hidden="true" /></a></section> : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
+                <section className="ww-studio-metrics" aria-label="Writing overview"><article><BookOpen size={20} /><span>{incompleteViews && canShowTotalViews ? 'Known story views' : 'Story views'}</span><strong>{canShowTotalViews ? totalViews.toLocaleString() : 'Unavailable'}</strong><small>{incompleteViews ? 'Some story totals unavailable' : 'All-time story opens'} · {incompleteChapterCount ? 'At least ' : ''}{publishedChapterCount.toLocaleString()} published {publishedChapterCount === 1 ? 'chapter' : 'chapters'}</small></article><article><Users size={20} /><span>Followers</span><strong>{followerCountLabel}</strong><small>Your writing community</small></article><article><MessageCircle size={20} /><span>Reader conversations</span><strong>{overviewConversationCount}</strong>{commentsError && !totalComments && <small>Count unavailable</small>}<a href="/write?view=comments">Open reader conversations <ArrowRight size={14} /></a></article></section>
+                <div className="ww-studio-overview-grid"><section className="ww-studio-stories"><header><h2>Your stories</h2><a href="/write?view=stories">View all stories <ArrowRight size={18} aria-hidden="true" /></a></header>{allBooks.length ? allBooks.slice(0, 4).map(renderStory) : <div className="ww-studio-empty"><BookOpen size={30} /><h3>Your first story is waiting.</h3><p>Add a title, a little context, and the opening chapter.</p><a href="/write/book/create" className="ww-studio-text-link">Create your first story <ArrowRight size={17} /></a></div>}</section><aside className="ww-studio-conversation min-w-0"><span className="ww-studio-eyebrow">Reader conversation</span><h3 ref={overviewConversationHeadingRef} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-live="polite">{overviewConversationHeading}</h3>{!overviewConversationsLoading && (totalComments > 0 || !commentsError) && <p>{totalComments ? `${conversationStats.conversations.toLocaleString()} reader ${conversationStats.conversations === 1 ? 'thread' : 'threads'} · ${conversationStats.readerMessages.toLocaleString()} reader ${conversationStats.readerMessages === 1 ? 'message' : 'messages'}${commentsError ? ' loaded so far' : ''}. Your own replies are excluded.` : 'When readers respond to a published chapter, their comments will be here.'}</p>}<a href="/write?view=comments" className="ww-studio-text-link">Open comments <ArrowRight size={18} /></a>{commentsError && <p role="alert"><span id="studio-overview-comments-error" dir="auto" className="[overflow-wrap:anywhere]">{commentsError}</span><button type="button" ref={overviewRetryButton} aria-describedby="studio-overview-comments-error" className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    if (event.detail === 0 && event.currentTarget === document.activeElement) {
+                        overviewRetryFocus.current = commentsSourceKey;
+                        overviewConversationHeadingRef.current?.focus({ preventScroll: true });
+                    }
+                    setCommentsRefresh(value => value + 1);
+                }}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered', '', null, repliesByThread).slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={inboxCommentContextId(comment)}><small id={`studio-preview-${inboxCommentContextId(comment)}`} className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(comment)}</bdi> · <bdi dir="auto">{comment.bookTitle}</bdi> · <bdi dir="auto">{comment.chapterTitle}</bdi></small><small><InboxCommentDate value={comment.createdAt} /></small><p dir="auto" className="text-start">{readerPassageExcerpt(comment.content, 140)}</p><a href={`/write?view=comments&thread=${encodeURIComponent(comment.id)}&threadBook=${encodeURIComponent(comment.bookId)}&threadChapter=${encodeURIComponent(comment.chapterId)}`} className="ww-studio-text-link" aria-describedby={`studio-preview-${inboxCommentContextId(comment)}`}>Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{drafts.length.toLocaleString()} private {drafts.length === 1 ? 'story' : 'stories'} · {published.length.toLocaleString()} published{unknownPublication > 0 && <> · {unknownPublication.toLocaleString()} with publication status unavailable</>}</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
                 <div className="ww-studio-quickstart"><WriterQuickStart currentUser={currentUser} /></div>
             </>}
 
-            {view === 'stories' && <section><div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status">{(['all', 'published', 'draft'] as const).map(value => <button role="tab" aria-selected={filter === value} className={filter === value ? 'active' : ''} key={value} onClick={() => setFilter(value)}>{value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : 'Published'}<small>{value === 'all' ? allBooks.length : value === 'draft' ? drafts.length : published.length}</small></button>)}</div><label><Search size={17} /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search your stories" aria-label="Search your stories" /></label></div><div className="ww-studio-stories is-story-library">{visibleBooks.length ? visibleBooks.map(renderStory) : <div className="ww-studio-empty"><NotebookPen size={32} /><h3>{search ? 'No matching stories.' : 'A blank page is a beginning.'}</h3><p>{search ? 'Try another title or change the status filter.' : 'Your stories stay private until you choose to publish.'}</p>{!search && <a className="ww-studio-primary" href="/write/book/create">Create a story <Plus size={18} /></a>}</div>}</div></section>}
+            {view === 'stories' && <section ref={storiesSection}>{storyRecordsIncomplete && <p role="status" className="mb-3 text-sm text-[var(--studio-muted)]">Some story records couldn’t be shown. Your available stories are still here.</p>}<div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status" className="flex-wrap">{visibleStatusFilters.map(value => {
+                    const label = value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : value === 'unknown' ? 'Status unavailable' : 'Published';
+                    const count = value === 'all' ? matchingStoryTitles.length : matchingStoryTitles.filter(book => hasStoryStatus(book, value)).length;
+                    const descriptionId = `studio-story-status-count-${value}`;
+                    return <button type="button" role="tab" aria-label={label} aria-describedby={descriptionId} id={`studio-story-status-${value}`} aria-controls="studio-stories-panel" aria-selected={filter === value} tabIndex={filter === value ? 0 : -1} data-story-status={value} className={filter === value ? 'active' : ''} key={value} onKeyDown={event => handleStoryStatusKey(event, value)} onClick={() => setFilter(value)}>{label}<small id={descriptionId}><span aria-hidden="true">{count.toLocaleString()}</span><span className="sr-only">{count.toLocaleString()} {count === 1 ? 'story' : 'stories'}</span></small></button>;
+                })}</div><div className="flex min-w-0 items-center gap-2.5 text-[var(--studio-blue)] max-[760px]:min-h-[49px] max-[760px]:border-t max-[760px]:border-[var(--studio-line)]"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={storySearchInput} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" type="search" dir="auto" value={storySearchComposition ?? search} maxLength={storySearchLimit}
+                aria-describedby={[storySearchPasteWarning && 'studio-story-search-paste-warning', storySearchQuery && 'studio-story-search-enter-hint'].filter(Boolean).join(' ') || undefined}
+                onKeyDown={event => {
+                    if (event.key !== 'Enter' || !storySearchQuery || event.repeat || event.defaultPrevented
+                        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                        || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingStorySearch.current) return;
+                    const target = visibleBooks.length
+                        ? storiesSection.current?.querySelector<HTMLAnchorElement>('.ww-studio-story-copy a[href]')
+                        : noStorySearchResults.current;
+                    if (!target) return;
+                    event.preventDefault();
+                    target.focus();
+                }}
+                onPaste={event => {
+                    const field = event.currentTarget;
+                    const raw = event.clipboardData.getData('text/plain');
+                    const paste = raw.replace(/[\r\n]+/g, ' ');
+                    const start = field.selectionStart ?? field.value.length;
+                    const end = field.selectionEnd ?? start;
+                    const oversized = field.value.length - (end - start) + paste.length > storySearchLimit;
+                    if (oversized || raw !== paste) event.preventDefault();
+                    setStorySearchPasteWarning(oversized);
+                    if (!oversized && paste !== raw) {
+                        field.setRangeText(paste, start, end, 'end');
+                        if (composingStorySearch.current) setStorySearchComposition(field.value);
+                        else setSearch(field.value);
+                    }
+                }} onCompositionStart={event => {
+                composingStorySearch.current = true;
+                setStorySearchComposition(event.currentTarget.value);
+            }} onChange={event => {
+                setStorySearchPasteWarning(false);
+                if (composingStorySearch.current) setStorySearchComposition(event.currentTarget.value);
+                else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = search;
+                else setSearch(event.currentTarget.value);
+            }} onCompositionEnd={event => {
+                if (!composingStorySearch.current) { event.currentTarget.value = search; return; }
+                resetStorySearchComposition();
+                setSearch(event.currentTarget.value);
+            }} placeholder="Search your stories" aria-label="Search your stories" />{(storySearchComposition ?? search).length > 0 && <button type="button" aria-label="Clear story search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetStorySearchComposition(); setStorySearchPasteWarning(false); setSearch(''); storySearchInput.current?.focus(); }}>Clear</button>}</div></div>{storySearchPasteWarning && <p id="studio-story-search-paste-warning" role="status" className="mb-3 text-sm text-[var(--studio-muted)]">Nothing was pasted. Story search supports up to {storySearchLimit.toLocaleString()} characters.</p>}<p role="status" className="mb-4 text-sm text-[var(--studio-muted)] empty:mb-0">{storySearchQuery ? visibleBooks.length > 0 ? `${visibleBooks.length.toLocaleString()} matching ${visibleBooks.length === 1 ? 'story' : 'stories'}`  : 'No matching stories.' : ''}</p>{storySearchQuery && <p id="studio-story-search-enter-hint" className="mb-4 text-xs text-[var(--studio-muted)]">{visibleBooks.length ? 'Press Enter in the search box to focus the first matching story.' : 'Press Enter in the search box to see search suggestions.'}</p>}<div id="studio-stories-panel" role="tabpanel" aria-labelledby={`studio-story-status-${filter}`} tabIndex={visibleBooks.length ? undefined : 0} className="ww-studio-stories is-story-library rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{visibleBooks.length ? visibleBooks.map(renderStory) : <div className="ww-studio-empty"><NotebookPen size={32} /><h3 ref={storySearchQuery ? noStorySearchResults : undefined} tabIndex={storySearchQuery ? -1 : undefined} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{storySearchQuery ? 'No matching stories.' : emptyStatusFilter ? (filter === 'published' ? 'No published stories yet.' : filter === 'unknown' ? 'No stories with unavailable status.' : 'No private drafts yet.') : storyRecordsIncomplete ? 'Your story list couldn’t be read.' : 'A blank page is a beginning.'}</h3><p>{matchesUnderOtherStatus > 0 ? `${matchesUnderOtherStatus.toLocaleString()} matching ${matchesUnderOtherStatus === 1 ? 'story is' : 'stories are'} outside this status filter.` : storySearchQuery ? <>No titles match <bdi dir="auto" className="[overflow-wrap:anywhere]">“{search.trim()}”</bdi>. Try another title or change the status filter.</> : emptyStatusFilter ? 'Your other stories are still in Studio.' : 'Your stories stay private until you choose to publish.'}</p>{matchesUnderOtherStatus > 0 ? <button type="button" className="ww-studio-primary" onClick={showAllStoryStatuses}>Search all story statuses <ArrowRight size={18} aria-hidden="true" /></button> : emptyStatusFilter ? <button type="button" className="ww-studio-primary" onClick={showAllStoryStatuses}>Show all stories <ArrowRight size={18} /></button> : storySearchQuery ? <div className="flex flex-wrap justify-center gap-2"><button type="button" className="ww-studio-primary" onClick={() => {
+                    storySearchInput.current?.focus(); storySearchInput.current?.select();
+                }}>Edit search</button><button type="button" className="ww-studio-text-link min-h-11" onClick={() => { resetStorySearchComposition(); setSearch(''); storySearchInput.current?.focus(); }}>Clear search</button></div> : <a className="ww-studio-primary" href="/write/book/create">Create a story <Plus size={18} /></a>}</div>}</div></section>}
 
-            {view === 'comments' && <section className="ww-studio-comments">
-                <div className="ww-inbox-controls"><label htmlFor="writer-inbox-story">Story<select id="writer-inbox-story" value={inboxBookId} onChange={event=>setInboxBookId(event.target.value)}><option value="">All stories</option>{published.map(book=><option key={book.id} value={book.id}>{book.title}</option>)}</select></label><nav aria-label="Reader inbox filters">{(['all','new','unanswered','replied'] as WriterInboxFilter[]).map(value=><button key={value} aria-label={inboxLabels[value]} aria-describedby={`writer-inbox-count-${value}`} aria-pressed={inboxFilter===value} onClick={()=>setInboxFilter(value)}>{inboxLabels[value]} <small id={`writer-inbox-count-${value}`}>{commentsLoading ? '…' : filterWriterComments(comments,currentUser.id,value,inboxBookId,lastInboxVisit).length}<span className="sr-only"> {commentsLoading ? 'Loading conversations' : 'conversations'}</span></small></button>)}</nav></div>
-                <p className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
-                {commentsError&&<div role="alert" className="ww-studio-alert">{commentsError}<button onClick={()=>setCommentsRefresh(value=>value+1)}>Try again</button></div>}
+            {view === 'comments' && <section ref={inboxSection} className="ww-studio-comments">
+                <div className="ww-inbox-controls"><label htmlFor="writer-inbox-story">Story<select id="writer-inbox-story" value={inboxBookId} onChange={event=>{keepChosenInboxFocus();setInboxBookId(event.target.value);}}><option value="">All stories</option>{published.map(book=><option key={book.id} value={book.id} dir="auto">{studioStoryTitle(book.title)}</option>)}</select></label><nav aria-label="Reader inbox filters" onKeyDown={event => {
+                    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing ||
+                        event.nativeEvent.keyCode === 229 || !(event.target instanceof HTMLButtonElement)) return;
+                    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-writer-inbox-filter]')];
+                    const index = buttons.indexOf(event.target);
+                    if (index < 0 || buttons.length < 2) return;
+                    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+                    const step = event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : step ? (index + buttons.length + step) % buttons.length : -1;
+                    if (next < 0) return;
+                    event.preventDefault();
+                    buttons[next].focus();
+                }}>{(['all','new','unanswered','replied'] as WriterInboxFilter[]).map(value=>{
+                    const count = filterWriterComments(comments,currentUser.id,value,inboxBookId,lastInboxVisit,repliesByThread).length;
+                    const formattedInboxCount = count.toLocaleString();
+                    const badge = commentsLoading ? '…' : commentsError ? count ? `${formattedInboxCount}+` : '—' : formattedInboxCount;
+                    const description = commentsLoading ? 'Loading conversations' : commentsError ? count ?  `At least ${formattedInboxCount} ${count === 1 ? 'conversation' : 'conversations'} loaded` : 'Count unavailable' : `${formattedInboxCount} ${count === 1 ? 'conversation' : 'conversations'}`;
+                    return <button key={value} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2" data-writer-inbox-filter={value} aria-label={inboxLabels[value]} aria-describedby={`writer-inbox-count-${value}${value === "new" || value === "replied" ? " writer-inbox-filter-help" : ""}`} aria-pressed={inboxFilter===value} onClick={()=>{keepChosenInboxFocus();setInboxFilter(value);}}>{inboxLabels[value]} <small id={`writer-inbox-count-${value}`}><span aria-hidden="true">{badge}</span><span className="sr-only">{description}</span></small></button>;
+                })}</nav></div>
+                {returnedThreadUnavailable && <p role="status" className="mb-2 text-sm">That discussion is no longer shown here. Your inbox filters are still applied.</p>}
+                {inboxStoryTitle && <p role="status" className="mb-2 text-sm font-medium text-[var(--studio-ink)] [overflow-wrap:anywhere]">Showing comments for: <bdi>{inboxStoryTitle}</bdi></p>}
+                <p id="writer-inbox-filter-help" className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
+                {commentsError&&<div role="alert" className="ww-studio-alert"><span id="writer-inbox-request-error" dir="auto" className="[overflow-wrap:anywhere]">{comments.length ? commentsError : 'Reader comments couldn’t load. Try again.'}</span><button type="button" ref={inboxRetryButton} aria-describedby="writer-inbox-request-error" onClick={event => {
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                        inboxRetryFocus.current = replyScope;
+                        inboxHeading.current?.focus({ preventScroll: true });
+                    }
+                    setCommentsLoading(true);
+                    setCommentsRefresh(value => value + 1);
+                }}>Try again</button></div>}
                 {commentsLoading&&<p role="status">Loading reader conversations…</p>}
-                {inboxComments.map(comment=><article className="ww-studio-comment ww-arrive-quiet" key={comment.id}><header><span className="ww-studio-avatar">{comment.user.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('')}</span><div><strong>{comment.user.name}</strong><p>{comment.bookTitle} · {comment.chapterTitle}</p><a href={writerCommentPath(comment)} className="ww-studio-text-link">{comment.paragraphIndex!=null?`Open passage ${comment.paragraphIndex+1}`:'Open chapter'}</a></div><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleDateString()}</time></header><p className="ww-studio-comment-content">{comment.content}</p>{comments.filter(reply=>reply.parentId===comment.id).map(reply=><div className="ww-studio-comment-reply" key={reply.id}><strong>{reply.user.name}</strong><p>{reply.content}</p></div>)}{replyTarget?.id===comment.id?<WriterReplyForm key={comment.id} ownerId={currentUser.id} thread={comment} onCancel={()=>setReplyTarget(null)} onSent={reply=>{setComments(current=>[...current,{...reply,bookTitle:comment.bookTitle,chapterTitle:comment.chapterTitle}]);setReplyTarget(null);}}/>:<button className="ww-studio-text-link" onClick={()=>setReplyTarget(comment)}><MessageCircle size={16}/>Reply</button>}</article>)}
-                {!commentsLoading&&!inboxComments.length&&<div className="ww-studio-empty"><MessageCircle size={34}/><h3>{comments.length?'No comments match these filters.':'No reader comments yet.'}</h3><p>{comments.length?'Try All comments or choose another story.':'Publish and share a chapter to invite a conversation.'}</p>{comments.length?<button className="ww-studio-text-link" onClick={()=>{setInboxFilter('all');setInboxBookId('');}}>Show all comments</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
+                {inboxThread && !commentsLoading && resolvedConversationSource === commentsSourceKey && !linkedThread && <p role="status">{commentsError ? 'This conversation isn’t in the results loaded so far.' : 'This conversation is no longer available in your inbox. You can still browse your other conversations.'}</p>}
+                {movedReply?.scope === replyScope && inboxFilter === 'unanswered' && <div className="mb-4 rounded-lg border p-4">
+                    <p role="status">Reply posted. This conversation moved to Replied.</p>
+                    <button type="button" className="ww-studio-text-link" onClick={event => {
+                        keepChosenInboxFocus();
+                        if (event.detail === 0) pendingRepliedFocus.current = { threadId: movedReply.threadId, trigger: event.currentTarget };
+                        setInboxFilter('replied');
+                    }}>View replied <ArrowRight size={16} /></button>
+                </div>}
+                {inboxComments.map(comment=><article className="ww-studio-comment ww-arrive-quiet" id={`inbox-thread-${inboxCommentContextId(comment)}`} key={inboxCommentContextId(comment)}><header><span aria-hidden="true" className="ww-studio-avatar">{studioReaderInitials(comment)}</span><div><strong id={`inbox-reader-${inboxCommentContextId(comment)}`}><bdi dir="auto">{studioReaderName(comment)}</bdi></strong><p id={`inbox-thread-destination-${inboxCommentContextId(comment)}`}><bdi>{comment.bookTitle}</bdi> · <bdi>{comment.chapterTitle}</bdi></p><a aria-describedby={`inbox-thread-destination-${inboxCommentContextId(comment)}`} href={writerCommentPath(comment)} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" data-writer-inbox-thread-link onClick={event => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    if (event.detail === 0 && document.activeElement === event.currentTarget && !readInboxThread()) {
+                        updateHistoryState({ wordWeftWriterInboxReturn: { ownerId: currentUser.id, path: writerCommentPath(comment) } });
+                    }
+                    flushHistoryState();
+                }}>{isWriterCommentPassage(comment.paragraphIndex)?`Open passage ${(comment.paragraphIndex + 1).toLocaleString()} thread`:'Open chapter thread'}</a></div><InboxCommentDate value={comment.createdAt} /></header><InboxReaderMessage text={comment.content} context={`inbox-reader-${inboxCommentContextId(comment)} inbox-thread-destination-${inboxCommentContextId(comment)}`} />{Boolean(repliesByThread.get(comment)?.length) && <details open className="ww-inbox-replies" onKeyDown={event => {
+                    if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+                    event.preventDefault();
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                }}><summary className="min-h-11 cursor-pointer py-2 font-semibold underline decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2">{(repliesByThread.get(comment)?.length || 0).toLocaleString()} {repliesByThread.get(comment)?.length === 1 ? "reply" : "replies"}</summary>{repliesByThread.get(comment)?.map(({ comment: reply, parentName })=><div className="ww-studio-comment-reply" key={reply.id}><div className="mb-1 flex flex-wrap items-center gap-x-3"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(reply)}</bdi></strong><span className="text-xs text-[var(--studio-muted)]"><InboxCommentDate value={reply.createdAt} /></span></div>{parentName && <small className="block text-text-body dark:text-dark-text-body">Reply to <bdi dir="auto">{parentName}</bdi></small>}<p dir="auto" className="whitespace-pre-wrap">{reply.content}</p></div>)}</details>}{replyTarget?.id===inboxCommentContextId(comment)?<WriterReplyForm key={inboxCommentContextId(comment)} ownerId={currentUser.id} thread={comment} onCancel={event=>{ if (event.detail === 0) replyReturnThread.current=inboxCommentContextId(comment); setReplyTarget(null); }} onSent={(reply, restoreFocus)=>{if (restoreFocus && activeReplyScope.current === replyScope && inboxFilter !== 'unanswered') replyReturnThread.current = inboxCommentContextId(comment); setComments(current=>[...current,{...reply,bookTitle:comment.bookTitle,chapterTitle:comment.chapterTitle}]);setReplyTarget(current=>current===replyTarget?null:current);if(inboxFilter==='unanswered' && activeReplyScope.current===replyScope)setMovedReply({ scope: replyScope, threadId: inboxCommentContextId(comment) });}}/>:<button className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" data-writer-reply-thread={inboxCommentContextId(comment)} aria-describedby={`inbox-reader-${inboxCommentContextId(comment)}`} onClick={()=>setReplyTarget({id:inboxCommentContextId(comment)})}><MessageCircle size={16}/>Reply</button>}</article>)}
+                {inboxComments.length > 0 && <button type="button" className="ww-studio-text-link min-h-11" onClick={event => {
+                    const section = event.currentTarget.closest('section');
+                    const activeFilter = section?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter][aria-pressed="true"]');
+                    activeFilter?.focus({ preventScroll: true });
+                    activeFilter?.scrollIntoView({ block: 'center' });
+                }}>Back to inbox filters <ArrowRight size={16} aria-hidden="true" /></button>}
+                {!commentsLoading && !commentsError && !inboxComments.length && <div className="ww-studio-empty"><MessageCircle size={34}/><h3>{comments.length?'No comments match these filters.':'No reader comments yet.'}</h3><p>{comments.length?'Try All comments or choose another story.':'Publish and share a chapter to invite a conversation.'}</p>{comments.length?<button type="button" className="ww-studio-text-link" onClick={event => {
+                    keepChosenInboxFocus();
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) inboxSection.current?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter="all"]')?.focus();
+                    const hasCommentsInStory = !!inboxBookId && filterWriterComments(comments, currentUser.id, 'all', inboxBookId, lastInboxVisit, repliesByThread).length > 0;
+                    setInboxFilter('all'); if (!hasCommentsInStory) setInboxBookId('');
+                }}>{inboxBookId && filterWriterComments(comments, currentUser.id, 'all', inboxBookId, lastInboxVisit, repliesByThread).length > 0 ? 'Show all comments for this story' : 'Show all comments'}</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
             </section>}
-            {shareBook && <ShareModal isOpen onClose={() => setShareBook(null)} book={shareBook} shareTextOverride={`Read my story '${shareBook.title}' on WordWeft.`} />}
-            <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={`“${unpublishTarget?.title || 'This story'}” will be removed from public reading and return to your drafts. The manuscript stays saved, and you can publish it again.`} confirmLabel="Unpublish story" processingLabel="Unpublishing…" isProcessing={!!pendingBookId} tone="warning" onCancel={() => setUnpublishTarget(null)} onConfirm={handleUnpublish} />
+            {shareBook && <ShareModal isOpen onClose={() => setShareBook(null)} book={shareBook} shareTextOverride={`Read my story '${studioStoryTitle(shareBook.title)}' on WordWeft.`} />}
+            <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={<>“<bdi dir="auto">{unpublishTarget ? studioStoryTitle(unpublishTarget.title) : 'This story'}</bdi>” will be removed from public reading and return to your drafts. The manuscript stays saved, and you can publish it again. {storyUnpublishScheduleNotice(unpublishTarget?.chapters)}</>} confirmLabel="Unpublish story" processingLabel="Unpublishing…" isProcessing={!!pendingBookId} tone="warning" error={unpublishError} onCancel={() => { setUnpublishTarget(null); setUnpublishError(''); }} onConfirm={handleUnpublish} />
         </div>
     );
 };

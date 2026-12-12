@@ -1,9 +1,11 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
-import { communityNotificationPostId } from '../utils/community';
-import { notificationCopy } from '../utils/notificationPresentation';
+import { communityNotificationPostTarget } from '../utils/community';
+import { isNavigationLocked, navigatePath, restoreLockedNavigation } from '../utils/navigation';
+import { notificationCopy, notificationDestinationExpected, notificationEntityId } from '../utils/notificationPresentation';
+import { ResilientImage } from './ResilientImage';
 import '../styles/notification-toast.css';
 
 interface NotificationToastProps {
@@ -30,52 +32,145 @@ const getNotificationIcon = (type: string): string => {
 
 export const NotificationToast: React.FC<NotificationToastProps> = ({ notification, onDismiss, onNavigate }) => {
     const [isVisible, setIsVisible] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
+    const [hasFocus, setHasFocus] = useState(false);
+    const [blockedDestination, setBlockedDestination] = useState<string | null>(null);
+    const [pageHidden, setPageHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
+    useEffect(() => {
+        const update = () => setPageHidden(document.hidden);
+        document.addEventListener('visibilitychange', update);
+        update();
+        return () => document.removeEventListener('visibilitychange', update);
+    }, []);
 
     useEffect(() => {
+        if (!notification || isHovered || hasFocus || pageHidden) return;
+        const timer = window.setTimeout(onDismiss, 5000);
+        return () => window.clearTimeout(timer);
+    }, [notification, isHovered, hasFocus, pageHidden, onDismiss]);
+
+    useEffect(() => {
+        setBlockedDestination(null);
         if (notification) {
             // Small delay for enter animation
             requestAnimationFrame(() => setIsVisible(true));
         } else {
             setIsVisible(false);
+            setIsHovered(false);
+            setHasFocus(false);
         }
     }, [notification]);
 
+    const toastBody = useRef<HTMLAnchorElement & HTMLDivElement>(null);
+    const [scrollableMessage, setScrollableMessage] = useState(false);
+    useEffect(() => {
+        const node = toastBody.current;
+        if (!notification || !node) return;
+        const update = () => setScrollableMessage(node.scrollHeight > node.clientHeight + 1);
+        const observer = new ResizeObserver(update);
+        observer.observe(node);
+        update();
+        return () => observer.disconnect();
+    }, [notification]);
+    const previousFocus = useRef<HTMLElement | null>(null);
+    const dismissFromKeyboard = () => {
+        const previous = previousFocus.current;
+        onDismiss();
+        requestAnimationFrame(() => {
+            if (document.activeElement === document.body && previous?.isConnected) previous.focus({ preventScroll: true });
+        });
+    };
     if (!notification) return null;
     const { actor, message } = notificationCopy(notification);
 
-    const handleClick = () => {
-        onDismiss();
-        const postId = communityNotificationPostId(notification);
-        if (postId) { onNavigate({ name: 'community-post', postId }); return; }
-        // Navigate based on type
+    const communityTarget = communityNotificationPostTarget(notification);
+    const destination = (): Page | null => {
+        if (communityTarget) return communityTarget;
         switch (notification.type) {
-            case 'NEW_FOLLOWER':
-                onNavigate({ name: 'author', authorId: notification.entityId });
-                break;
+            case 'NEW_FOLLOWER': {
+                const authorId = notificationEntityId(notification.entityId) || notificationEntityId(notification.actorId);
+                return authorId ? { name: 'author', authorId } : null;
+            }
+            case 'AUTHOR_NEW_CHAPTER': {
+                const bookId = notificationEntityId(notification.metadata?.bookId);
+                const chapterId = notificationEntityId(notification.metadata?.chapterId) || notificationEntityId(notification.entityId);
+                if (!bookId) return null;
+                return chapterId
+                    ? { name: 'reader', bookId, chapterId, chapterIndex: -1 }
+                    : { name: 'book-details', bookId };
+            }
             case 'NEW_COMMENT':
-            case 'COMMENT_REPLY':
-            case 'AUTHOR_NEW_CHAPTER':
-                if (notification.metadata?.bookId) {
-                    onNavigate({ name: 'book-details', bookId: notification.metadata.bookId });
-                }
-                break;
+            case 'COMMENT_REPLY': {
+                const bookId = notificationEntityId(notification.metadata?.bookId);
+                if (!bookId) return null;
+                const chapterId = notificationEntityId(notification.metadata?.chapterId)
+                    || (notification.entityType === 'CHAPTER' ? notificationEntityId(notification.entityId) : undefined);
+                return chapterId ? { name: 'reader', bookId, chapterId, chapterIndex: -1 } : { name: 'book-details', bookId };
+            }
             case 'AUTHOR_NEW_STORY':
-            case 'BOOK_UPDATE':
-                onNavigate({ name: 'book-details', bookId: notification.entityId });
-                break;
+            case 'BOOK_UPDATE': {
+                const bookId = notificationEntityId(notification.entityId) || notificationEntityId(notification.metadata?.bookId);
+                return bookId ? { name: 'book-details', bookId } : null;
+            }
+            default:
+                return null;
         }
     };
+    const target = destination();
+    const href = target?.name === 'author' ? `/author/${encodeURIComponent(target.authorId)}`
+        : target?.name === 'community-post' ? `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`
+        : target?.name === 'book-details' ? `/book/${encodeURIComponent(target.bookId)}`
+        : target?.name === 'reader' && target.chapterId ? (() => {
+            const chapter = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`;
+            if (notification.type !== 'NEW_COMMENT' && notification.type !== 'COMMENT_REPLY') return chapter;
+            const params = new URLSearchParams({ discussion: 'all' });
+            const commentId = notificationEntityId(notification.metadata?.commentId);
+            if (commentId) params.set('comment', commentId);
+            return `${chapter}?${params}`;
+        })() : undefined;
+    const destinationLabel = target?.name === 'author' ? 'Open profile'
+        : target?.name === 'community-post' ? (target.commentFragment ? 'Open comment' : 'Open discussion')
+        : target?.name === 'book-details' ? 'Open story'
+        : target?.name === 'reader' ? (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY' ? 'Open comment' : 'Open chapter')
+        : 'Open';
+    const Body = href ? 'a' : 'div';
 
     return (
-            <div className="ww-notification-toast" data-visible={isVisible}>
-            <button type="button" className="ww-notification-toast-open" aria-label={`Open notification: ${actor ? actor + ' ' : ''}${message}`}
-                onClick={handleClick}
+            <div className="ww-notification-toast" data-visible={isVisible} onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                dismissFromKeyboard();
+            }}
+                onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}
+                onFocusCapture={event => {
+                    if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) previousFocus.current = event.relatedTarget;
+                    setHasFocus(true);
+                }}
+                onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false); }}>
+            <Body ref={toastBody} href={href} tabIndex={!href && scrollableMessage ? 0 : undefined} role={!href && scrollableMessage ? "region" : undefined} className="ww-notification-toast-open no-underline text-inherit focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"
+                aria-label={href ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : scrollableMessage ? 'Scrollable notification' : undefined}
+                onClick={href && target ? event => {
+                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    event.preventDefault();
+                    if (isNavigationLocked()) {
+                        restoreLockedNavigation();
+                        setBlockedDestination(notification.id);
+                        return;
+                    }
+                    onDismiss();
+                    if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
+                        navigatePath(href);
+                    } else onNavigate(target);
+                } : undefined}
             >
                 {/* Icon / Avatar */}
                 {notification.metadata?.actorAvatar ? (
-                    <img
+                    <ResilientImage
                         src={notification.metadata.actorAvatar}
                         alt=""
+                        aria-hidden="true"
+                        fallbackLabel={actor || 'Reader'}
                         className="ww-notification-toast-avatar"
                     />
                 ) : (
@@ -86,14 +181,17 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
 
                 {/* Content */}
                 <span className="ww-notification-toast-copy" role="status">
-                    {actor && <strong>{actor} </strong>}{message}
+                    {actor && <><strong><bdi dir="auto">{actor}</bdi></strong>{' '}</>}<bdi dir="auto">{message}</bdi>
+                    {href && <small className="mt-1 block font-semibold underline underline-offset-2" aria-hidden="true">{destinationLabel}</small>}
+                    {blockedDestination === notification.id && <small className="mt-1 block">Save your changes before opening this notification.</small>}
+                    {!target && notificationDestinationExpected(notification.type) && <small className="mt-1 block">Destination unavailable. <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-2" href="/notifications">View notifications</a></small>}
                 </span>
-            </button>
+            </Body>
 
                 {/* Close button */}
                 <button
                     type="button" className="ww-notification-toast-dismiss" aria-label="Dismiss notification"
-                    onClick={(e) => { e.stopPropagation(); onDismiss(); }}
+                    onClick={(e) => { e.stopPropagation(); if (e.detail === 0) dismissFromKeyboard(); else onDismiss(); }}
                 >
                     ×
                 </button>

@@ -1,0 +1,20 @@
+/* A progress sync failure needs a visible recovery message, not footer footnote styling. */
+.reader-experience.reader-v2 .reader-save-status:has(> button) {
+  align-items: center;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--reader-line);
+  border-radius: 9px;
+  background: var(--reader-accent-soft);
+  color: var(--reader-ink);
+  font-size: 13px;
+}
+.reader-experience.reader-v2 .reader-save-status:has(> button) > button {
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+.reader-experience.reader-v2 .reader-save-status:has(> button) > span:last-child {
+  flex-basis: 100%;
+  color: var(--reader-muted);
+  font-size: 11px;
+}

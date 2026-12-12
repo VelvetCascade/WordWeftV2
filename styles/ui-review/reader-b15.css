@@ -1,0 +1,7 @@
+/* The mobile tab strip is a scroll container. Put keyboard focus inside a
+   button so the scrollport cannot clip the ring. */
+@media (max-width: 720px) {
+  html .ww-story-page.ww-story-v2 .ww-story-tabs button:focus-visible {
+    outline-offset: -3px;
+  }
+}

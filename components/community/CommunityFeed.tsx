@@ -1,40 +1,216 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../../api/community';
 import type { CommunityPost, FeedQuery } from '../../types/community';
-import { communityError, mergeById } from '../../utils/community';
+import { communityError, mergeById, POST_LABELS } from '../../utils/community';
 import { CommunityEmpty, CommunityError, CommunityLoading, useCommunitySession } from './CommunityShared';
 import { CommunityPostCard } from './CommunityPostCard';
+import { readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../../utils/navigation';
 
-export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number }> = ({ query, refreshKey = 0 }) => {
+const MAX_RESTORED_COMMUNITY_PAGES = 12;
+const readableFeedCursor = (cursor: unknown): string | null => typeof cursor === 'string' && cursor.trim() ? cursor : null;
+const readableFeedItems = (items: CommunityPost[]) => {
+  if (!Array.isArray(items)) throw new Error('The conversations in this feed could not be read.');
+  const readable = items.filter(post => post && typeof post.id === 'string' && post.id.trim()
+    && typeof post.body === 'string' && post.author && post.circle && Array.isArray(post.contentWarnings));
+  if (items.length && !readable.length) throw new Error('The conversations in this feed could not be read.');
+  return { readable, incomplete: readable.length < items.length };
+};
+
+export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; onClearFormat?: (keyboard: boolean) => void }> = ({ query, refreshKey = 0, onClearFormat }) => {
   const { user, requireAuth } = useCommunitySession();
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [incompleteFeed, setIncompleteFeed] = useState(false);
   const [retry, setRetry] = useState(0);
   const generation = useRef(0);
+  const loadedPages = useRef(0);
+  const loadedCursors = useRef(new Set<string>());
+  const restoration = useRef(isCurrentHistoryTraversal() ? readHistoryState().wordWeftCommunityPages : null);
+  const feed = useRef<HTMLDivElement>(null);
+  const emptyHeading = useRef<HTMLHeadingElement>(null);
+  const initialRetryGeneration = useRef<number | null>(null);
+  const failedPageFocus = useRef<{ trigger: HTMLButtonElement; generation: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!error || loadingMore || !failedPageFocus.current) return;
+    const pending = failedPageFocus.current;
+    failedPageFocus.current = null;
+    if (pending.generation !== generation.current || (document.activeElement !== document.body && document.activeElement !== pending.trigger)) return;
+    feed.current?.querySelector<HTMLButtonElement>(':scope > .community-error > button')?.focus({ preventScroll: true });
+  }, [error, loadingMore]);
+  useLayoutEffect(() => {
+    if (loading || initialRetryGeneration.current === null) return;
+    const requestedGeneration = initialRetryGeneration.current;
+    initialRetryGeneration.current = null;
+    const element = feed.current;
+    if (requestedGeneration !== generation.current || !element || document.activeElement !== element) return;
+    const target = error
+      ? element.querySelector<HTMLElement>(':scope > .community-error > button')
+      : element.querySelector<HTMLElement>(':scope > .community-post .community-post-title a, :scope > .community-post .community-warning-gate button, :scope > .community-post .community-post-actions a');
+    (target || emptyHeading.current)?.focus();
+  }, [loading, error, posts]);
+  const renderedPosts = useRef(posts);
+  const [emptyEnd, setEmptyEnd] = useState(false);
+  const [addedConversations, setAddedConversations] = useState(0);
+  const endOfFeed = useRef<HTMLParagraphElement>(null);
+  const confirmedRemovals = useRef(new Set<string>());
+  const pendingMoreFocus = useRef<{ index: number | null; trigger: HTMLButtonElement; generation: number } | null>(null);
+  useLayoutEffect(() => {
+    renderedPosts.current = posts;
+    const next = pendingMoreFocus.current;
+    if (!next) return;
+    pendingMoreFocus.current = null;
+    if (next.generation !== generation.current ||
+      (document.activeElement !== next.trigger && document.activeElement !== document.body)) return;
+    if (next.index === null) { (endOfFeed.current || emptyHeading.current)?.focus(); return; }
+    const card = feed.current?.querySelectorAll<HTMLElement>(':scope > .community-post')[next.index];
+    (card?.querySelector<HTMLElement>('.community-post-title a, .community-warning-gate button, .community-post-actions a'))?.focus();
+  }, [posts]);
+  const pendingUnsaveFocus = useRef<{ index: number; trigger: HTMLButtonElement; generation: number } | null>(null);
+  useLayoutEffect(() => {
+    const request = pendingUnsaveFocus.current;
+    if (!request) return;
+    pendingUnsaveFocus.current = null;
+    if (request.generation !== generation.current || query.mode !== 'saved' ||
+      (document.activeElement !== request.trigger && document.activeElement !== document.body)) return;
+    const buttons = feed.current?.querySelectorAll<HTMLButtonElement>('.community-save');
+    const next = buttons?.length ? buttons[Math.min(request.index, buttons.length - 1)] : null;
+    (next || feed.current?.querySelector<HTMLElement>('[data-saved-empty] button, [data-saved-empty], .community-load-more'))?.focus();
+  }, [posts, query.mode]);
   const restricted = query.mode && query.mode !== 'discover' && !user;
   const { mode, circle, authorId, type } = query;
+  const entryPath = window.location.pathname + window.location.search;
+  const viewerId = user?.id ?? null;
+  const authorActivity = !!authorId && mode === 'discover' && !circle && !type
+    && window.location.pathname === `/author/${encodeURIComponent(authorId)}`;
+  const journeyKey = authorActivity
+    ? JSON.stringify(['author-activity', entryPath, viewerId, authorId])
+    : !authorId && /^\/community(?:\/circle\/[^/]+)?$/.test(window.location.pathname)
+      ? JSON.stringify([entryPath, viewerId, mode, circle ?? null, type ?? null])
+      : null;
   useEffect(() => {
     const controller = new AbortController();
     generation.current += 1;
+    confirmedRemovals.current.clear();
+    setEmptyEnd(false); setAddedConversations(0); setIncompleteFeed(false);
+    pendingUnsaveFocus.current = null;
+    pendingMoreFocus.current = null;
+    failedPageFocus.current = null;
     setPosts([]); setCursor(null); setError(''); setLoadingMore(false);
+    loadedPages.current = 0;
+    loadedCursors.current.clear();
     if (restricted) { setLoading(false); return; }
     setLoading(true);
-    api.getFeed({ mode, circle, authorId, type }, controller.signal).then(page => { setPosts(mergeById([], page.items)); setCursor(page.nextCursor); }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    const saved = restoration.current;
+    const target = journeyKey && saved?.key === journeyKey && Number.isSafeInteger(saved.pages)
+      ? Math.max(1, Math.min(saved.pages, MAX_RESTORED_COMMUNITY_PAGES)) : 1;
+    const recover = async () => {
+      let items: CommunityPost[] = [], next: string | null = null, count = 0;
+      const seenCursors = new Set<string>();
+      try {
+        do {
+          if (next) seenCursors.add(next);
+          const result = await api.getFeed({ mode, circle, authorId, type, cursor: next ?? undefined }, controller.signal);
+          if (controller.signal.aborted) return;
+          const { readable, incomplete } = readableFeedItems(result.items);
+          if (incomplete) setIncompleteFeed(true);
+          items = mergeById(items, readable);
+          next = readableFeedCursor(result.nextCursor);
+          count++;
+        } while (next && !seenCursors.has(next) && count < target);
+      } catch (failure) {
+        if (!controller.signal.aborted) setError(communityError(failure));
+      } finally {
+        if (!controller.signal.aborted) {
+          restoration.current = null;
+          loadedPages.current = count;
+          setPosts(items);
+          const repeated = next !== null && seenCursors.has(next);
+          loadedCursors.current = seenCursors;
+          setCursor(repeated ? null : next);
+          if (repeated) setError('WordWeft could not confirm another page. The conversations loaded so far are still here.');
+          setLoading(false);
+        }
+      }
+    };
+    void recover();
     return () => controller.abort();
-  }, [mode, circle, authorId, type, refreshKey, retry, user?.id, restricted]);
-  const loadMore = async () => {
+  }, [mode, circle, authorId, type, refreshKey, retry, viewerId, restricted, journeyKey]);
+  const loadMore = async (keyboardTrigger?: HTMLButtonElement, retrying = false) => {
     if (!cursor || loadingMore) return;
     const current = generation.current;
-    setLoadingMore(true); setError('');
-    try { const page = await api.getFeed({ mode, circle, authorId, type, cursor }); if (current === generation.current) { setPosts(previous => mergeById(previous, page.items)); setCursor(page.nextCursor); } } catch (err) { if (current === generation.current) setError(communityError(err)); } finally { if (current === generation.current) setLoadingMore(false); }
+    const requestEntryId = window.history.state?.wordWeftEntryId;
+    setLoadingMore(true); setAddedConversations(0); if (!retrying) setError('');
+    try {
+      const page = await api.getFeed({ mode, circle, authorId, type, cursor });
+      if (current === generation.current) {
+        const { readable, incomplete } = readableFeedItems(page.items);
+        if (incomplete) setIncompleteFeed(true);
+        const pageItems = mode === 'saved' ? readable.filter(post => !confirmedRemovals.current.has(post.id)) : readable;
+        const nextCursor = readableFeedCursor(page.nextCursor);
+        const previousIds = new Set(renderedPosts.current.map(existing => existing.id));
+        const newCount = new Set(pageItems.filter(post => !previousIds.has(post.id)).map(post => post.id)).size;
+        const hasNewPosts = newCount > 0;
+        if (!hasNewPosts && nextCursor === cursor) {
+          throw new Error('The next page of conversations didn’t load. The conversations already here haven’t changed.');
+        }
+        loadedCursors.current.add(cursor);
+        const repeatedCursor = nextCursor !== null && loadedCursors.current.has(nextCursor);
+        const reachedEnd = !nextCursor && !hasNewPosts && renderedPosts.current.length > 0;
+        setEmptyEnd(reachedEnd);
+        setAddedConversations(newCount);
+        const becameEmpty = !nextCursor && !hasNewPosts && renderedPosts.current.length === 0;
+        if (keyboardTrigger && (hasNewPosts || reachedEnd || becameEmpty)) {
+          pendingMoreFocus.current = { index: hasNewPosts ? renderedPosts.current.length : null, trigger: keyboardTrigger, generation: current };
+        }
+        setPosts(previous => mergeById(previous, pageItems));
+        setCursor(repeatedCursor ? null : nextCursor);
+        setError(repeatedCursor ? 'WordWeft could not confirm another page. The conversations loaded so far are still here.' : '');
+        loadedPages.current++;
+        if (journeyKey && requestEntryId && requestEntryId === window.history.state?.wordWeftEntryId &&
+            window.location.pathname + window.location.search === entryPath) {
+          updateHistoryState({ wordWeftCommunityPages: { key: journeyKey, pages: Math.min(loadedPages.current, MAX_RESTORED_COMMUNITY_PAGES) } });
+        }
+      }
+    } catch (err) {
+      if (current === generation.current) {
+        if (keyboardTrigger) failedPageFocus.current = { trigger: keyboardTrigger, generation: current };
+        setError(communityError(err));
+      }
+    } finally { if (current === generation.current) setLoadingMore(false); }
+  };
+  const currentGeneration = generation.current;
+  const confirmedUnsave = (id: string, trigger?: HTMLButtonElement) => {
+    if (generation.current !== currentGeneration) return;
+    const index = posts.findIndex(post => post.id === id);
+    if (index < 0) return;
+    confirmedRemovals.current.add(id);
+    if (trigger) pendingUnsaveFocus.current = { index, trigger, generation: currentGeneration };
+    setPosts(previous => previous.filter(post => post.id !== id));
   };
   if (restricted) return <CommunityEmpty title="Make this space your own">Sign in to see {mode === 'following' ? 'the writers you follow' : mode === 'saved' ? 'your saved conversations' : 'your joined circles'}.<button className="community-button primary" onClick={requireAuth}>Sign in to continue</button></CommunityEmpty>;
-  return <div className="community-feed" aria-busy={loading || loadingMore}>
-    {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onUpdate={updated => setPosts(previous => previous.map(item => item.id === updated.id ? updated : item))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !error && <CommunityEmpty title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'The next chapter is still being written.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? 'Save a post to find it here later.' : mode === 'following' ? 'Follow readers and writers from their profiles to see their updates here.' : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</>}
-    {error && <CommunityError message={error} onRetry={posts.length ? loadMore : () => setRetry(value => value + 1)} />}
-    {cursor && <button className="community-button community-load-more" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading conversations…' : 'More conversations'}</button>}
+  return <div ref={feed} role="region" aria-label="Community conversations" tabIndex={-1} className="community-feed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-busy={loading || loadingMore}>
+    {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
+        ? previous.map(item => item.id === updated.id ? updated : item)
+        : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
+    {incompleteFeed && !loading && <p role="status" className="community-muted mt-4">Some conversations couldn’t be shown.</p>}
+    {error && <CommunityError message={error} retryLabel={cursor ? "Retry more conversations" : undefined} retryPending={!!cursor && loadingMore} onRetry={event => {
+      if (cursor) {
+        const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined;
+        void loadMore(trigger, true);
+        return;
+      }
+      if (event.detail === 0 && document.activeElement === event.currentTarget) {
+        initialRetryGeneration.current = generation.current + 1;
+        feed.current?.focus({ preventScroll: true });
+      }
+      setRetry(value => value + 1);
+    }} />}
+    {addedConversations > 0 && <p role="status" className="community-muted mt-4">{addedConversations.toLocaleString()} more {addedConversations === 1 ? 'conversation' : 'conversations'} loaded.</p>}
+    {emptyEnd && <p ref={endOfFeed} tabIndex={-1} role="status" className="community-muted mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these conversations.</p>}
+    {cursor && !error && <button className="community-button community-load-more aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={loadingMore || undefined} aria-busy={loadingMore || undefined} onClick={event => void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}>{loadingMore ? 'Loading conversations…' : 'More conversations'}</button>}
   </div>;
 };

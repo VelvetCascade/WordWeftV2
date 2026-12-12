@@ -1,0 +1,33 @@
+/* Keep the close action reachable while scrolling reading preferences. */
+html .reader-experience.reader-v2 .reader-settings-panel {
+  scroll-padding-block-start: 84px;
+}
+
+html .reader-experience.reader-v2 .reader-settings-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: -22px -22px 0;
+  padding: 14px 22px 12px;
+  background: var(--reader-panel-solid);
+}
+
+@media (max-width: 720px) {
+  html .reader-experience.reader-v2 .reader-settings-heading {
+    margin-inline: -24px;
+    padding-inline: 24px;
+  }
+}
+
+@media (max-width: 420px) {
+  /* Three choices need the full row to keep each label readable. */
+  html .reader-experience.reader-v2 .reader-setting-group:has(.reader-theme-options, .reader-width-options) {
+    grid-column: 1 / -1;
+  }
+
+  /* Leave enough room for the secondary story action and its icon. */
+  html .ww-story-page.ww-story-v2 .ww-story-actions-v2 .ww-story-save-action {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}

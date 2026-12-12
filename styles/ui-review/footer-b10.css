@@ -1,0 +1,33 @@
+/* Footer destinations should be reliable touch targets, not tiny text rows. */
+@media (max-width: 760px) {
+  .ww-app .ww-footer-brand,
+  .ww-app .ww-footer-cta {
+    min-height: 44px;
+  }
+
+  .ww-app .ww-footer-links ul {
+    gap: 0;
+  }
+
+  .ww-app .ww-footer-links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 4px;
+    font-size: 13px;
+  }
+
+  .ww-app .ww-footer-links a:focus-visible {
+    outline-offset: 1px;
+  }
+}
+
+.ww-app .ww-footer-links a[aria-current="page"] { text-decoration:underline; text-underline-offset:.2em; }
+
+.ww-footer-links h2.ww-footer-group-title {
+  margin-bottom: 18px;
+  color: var(--ww-ink, #f8ece5);
+  font: 750 10px/1.5 'Rubik', sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}

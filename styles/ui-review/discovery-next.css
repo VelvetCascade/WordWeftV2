@@ -1,0 +1,26 @@
+/* Track labels and arrow affordances separately, even for long circle names. */
+.ww-app .community-page .community-circle-nav > a > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ww-app .community-page .community-circle-nav > a > svg {
+    flex: none;
+}
+
+/* The step instructions should stay readable on the dark canvas. */
+html.dark .ww-app .wv-discovery .wv-discovery-steps li {
+    color: var(--support-copy);
+}
+
+@media (max-width: 420px) {
+    /* Prefer room for the circle name and Join action over decorative art. */
+    html .ww-app .community-page .community-circle-hero > div > p:last-of-type,
+    html .ww-app .community-page .community-circle-hero-actions {
+        max-width: none;
+    }
+
+    .ww-app .community-page .community-circle-hero > .community-circle-art {
+        display: none;
+    }
+}

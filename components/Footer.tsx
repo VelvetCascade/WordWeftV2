@@ -20,7 +20,6 @@ const footerGroups = [
       ['Founding Writers', '/founding-writers'],
       ['World-building tools', '/world-building-tools'],
       ['Writer studio', '/write'],
-      ['Start a story', '/write/book/create'],
       ['Share feedback', '/feedback'],
     ],
   },
@@ -29,19 +28,20 @@ const footerGroups = [
     links: [
       ['About', '/about'],
       ['Contact', '/contact'],
-      ['Safety', '/safety'],
+      ['Safety & Content Rules', '/safety'],
     ],
   },
   {
     title: 'Legal',
     links: [
-      ['Terms', '/terms'],
-      ['Privacy', '/privacy'],
+      ['Terms of Service', '/terms'],
+      ['Privacy Policy', '/privacy'],
     ],
   },
 ] as const;
 
 export const Footer: React.FC = () => {
+  const pathname = typeof window === "undefined" ? "" : window.location.pathname.replace(/\/$/, "") || "/";
   return (
     <footer className="ww-footer">
       <div className="ww-footer-inner container mx-auto px-6">
@@ -51,19 +51,19 @@ export const Footer: React.FC = () => {
             <span>WordWeft</span>
           </a>
           <p>A quiet corner of the internet for bold stories, thoughtful readers, and writers building worlds one line at a time.</p>
-          <a className="ww-footer-cta" href="/auth">Begin your story <span aria-hidden="true">→</span></a>
+          <a className="ww-footer-cta" href="/write/book/create">Begin your story <span aria-hidden="true">→</span></a>
         </div>
 
-        <div className="ww-footer-links">
+        <nav className="ww-footer-links" aria-label="Footer">
           {footerGroups.map(group => (
             <div key={group.title}>
-              <h4>{group.title}</h4>
+              <h2 className="ww-footer-group-title">{group.title}</h2>
               <ul>
-                {group.links.map(([label, href]) => <li key={label}><a href={href}>{label}</a></li>)}
+                {group.links.map(([label, href]) => <li key={label}><a href={href} aria-current={pathname === href || (href === "/" && pathname === "/home") ? "page" : undefined}>{label}</a></li>)}
               </ul>
             </div>
           ))}
-        </div>
+        </nav>
       </div>
 
       <div className="ww-footer-bottom container mx-auto px-6">

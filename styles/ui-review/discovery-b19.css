@@ -1,0 +1,31 @@
+/* A visible thread guide distinguishes replies from independent comments. */
+.ww-app .community-post-page .community-replies {
+    border-left-color: var(--ww-brand);
+}
+
+/* A tall sticky rules panel must remain readable on short desktop screens. */
+@media (min-width: 768px) {
+    .ww-app .community-post-page .community-detail-context {
+        max-height: calc(100dvh - 138px);
+        overflow-y: auto;
+    }
+}
+
+/* Keep long URLs in circle descriptions and rules readable in the detail sidebar. */
+.ww-app .community-post-page .community-detail-context > p:not(.community-eyebrow),
+.ww-app .community-post-page .community-detail-context .community-rules li > p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Keep posting-rule links readable beside their list numbers on circle pages. */
+.ww-app .community-page .community-compact-rules .community-rules li > p,
+.ww-app .community-page .community-right .community-rules li > p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Keep unbroken links inside the circle introduction, away from its cover art. */
+.ww-app .community-page .community-circle-hero > div > p:last-of-type {
+    overflow-wrap: anywhere;
+}

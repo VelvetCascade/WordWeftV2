@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import Image from '@tiptap/extension-image';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import {
@@ -30,6 +30,8 @@ const resizeHandles: Array<{ direction: ImageResizeDirection; label: string }> =
 
 const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, selected, editor }) => {
     const wrapperRef = useRef<HTMLElement | null>(null);
+    const sizeHint = useId();
+    const pointerResizing = useRef(false);
     const initialWidth = normalizeImageWidth(node.attrs.width);
     const initialAlignment = (['left', 'center', 'right'].includes(node.attrs.alignment)
         ? node.attrs.alignment
@@ -73,6 +75,22 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
         updateAttributes({ width: normalizedWidth, offset: normalizedOffset, alignment: nextAlignment });
     };
 
+    const keyResize = (event: React.KeyboardEvent<HTMLButtonElement>, direction: ImageResizeDirection) => {
+        if (pointerResizing.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const horizontal = direction.includes('e') || direction.includes('w');
+        const vertical = direction.includes('n') || direction.includes('s');
+        const dx = horizontal ? (event.key === 'ArrowLeft' ? -5 : event.key === 'ArrowRight' ? 5 : 0) : 0;
+        const dy = vertical ? (event.key === 'ArrowUp' ? -5 : event.key === 'ArrowDown' ? 5 : 0) : 0;
+        if (!dx && !dy) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const startWidth = previewWidthRef.current;
+        const startOffset = previewOffsetRef.current;
+        const next = resizeImageLayout({ direction, startWidth, startOffset, startX: 0,
+            startY: 0, currentX: dx, currentY: dy, editorWidth: 100, imageAspectRatio: 1 });
+        if (next.width !== startWidth || next.offset !== startOffset) applyLayout(next.width, next.offset);
+    };
+
     const startResize = (event: React.PointerEvent<HTMLButtonElement>) => {
         if (!event.isPrimary) return;
         const direction = event.currentTarget.dataset.direction as ImageResizeDirection | undefined;
@@ -80,9 +98,12 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
         event.preventDefault();
         event.stopPropagation();
         resizeCleanupRef.current();
+        pointerResizing.current = true;
+        const pointerId = event.pointerId;
         const startX = event.clientX;
         const startY = event.clientY;
         const startWidth = previewWidthRef.current;
+        const startPreviewOffset = previewOffsetRef.current;
         const editorElement = wrapperRef.current?.closest('.rte-content') as HTMLElement | null;
         const editorRect = editorElement?.getBoundingClientRect();
         const editorStyles = editorElement ? window.getComputedStyle(editorElement) : null;
@@ -100,6 +121,7 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
         const imageAspectRatio = imageRect?.height ? imageRect.width / imageRect.height : 1;
 
         const move = (pointerEvent: PointerEvent) => {
+            if (pointerEvent.pointerId !== pointerId) return;
             const layout = resizeImageLayout({
                 direction,
                 startWidth,
@@ -116,22 +138,33 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
             setPreviewWidth(layout.width);
             setPreviewOffset(layout.offset);
         };
-        const stop = () => {
+        const stop = (pointerEvent: PointerEvent) => {
+            if (pointerEvent.pointerId !== pointerId) return;
             resizeCleanupRef.current();
             updateAttributes({
                 width: previewWidthRef.current,
                 offset: previewOffsetRef.current,
             });
         };
+        const cancel = (pointerEvent: PointerEvent) => {
+            if (pointerEvent.pointerId !== pointerId) return;
+            resizeCleanupRef.current();
+            // A canceled pointer did not confirm the tentative layout.
+            previewWidthRef.current = startWidth;
+            previewOffsetRef.current = startPreviewOffset;
+            setPreviewWidth(startWidth);
+            setPreviewOffset(startPreviewOffset);
+        };
         resizeCleanupRef.current = () => {
             document.removeEventListener('pointermove', move);
             document.removeEventListener('pointerup', stop);
-            document.removeEventListener('pointercancel', stop);
+            document.removeEventListener('pointercancel', cancel);
+            pointerResizing.current = false;
             resizeCleanupRef.current = () => undefined;
         };
         document.addEventListener('pointermove', move);
         document.addEventListener('pointerup', stop);
-        document.addEventListener('pointercancel', stop);
+        document.addEventListener('pointercancel', cancel);
     };
 
     return (
@@ -186,12 +219,16 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
                         className={`rte-image-resize-handle rte-image-resize-${handle.direction}`}
                         data-direction={handle.direction}
                         onPointerDown={startResize}
+                        onKeyDown={event => keyResize(event, handle.direction)}
+                        aria-describedby={sizeHint}
                         aria-label={handle.label}
                         title={handle.label}
                     />
                 ))}
             </div>
-            {editor.isEditable && <figcaption contentEditable={false}>Drag the grip to move between paragraphs · drag any handle to resize</figcaption>}
+            {editor.isEditable && <figcaption contentEditable={false}>Drag the grip to move between paragraphs · drag any handle to resize
+                {selected && <span id={sizeHint} className="block"><span aria-live="polite">Width: {previewWidth}%.</span> Use the arrow keys on a focused resize handle.</span>}
+            </figcaption>}
         </NodeViewWrapper>
     );
 };

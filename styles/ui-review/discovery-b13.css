@@ -1,0 +1,9 @@
+/* The scrolling shortcut strip clips an outward keyboard ring at its edges. */
+.ww-app .ww-library-quick-genres > button:focus-visible {
+    outline-offset: -3px;
+}
+
+/* Keep a long genre and its story count visible on narrow Home tiles. */
+.ww-app .v2-discovery .v2-genre-tile > span {
+    overflow-wrap: anywhere;
+}

@@ -1,11 +1,16 @@
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { useDialog } from '../hooks/useDialog';
+import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { ResilientImage } from './ResilientImage';
 import type { Book } from '../types';
 import { ShareIcon, LinkIcon, DocumentDuplicateIcon, XMarkIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { storyShareUrl } from '../utils/shareLinks';
+import { chapterPath, publicBookTitle } from '../seo/metadata.mjs';
 
 interface ShareModalProps {
+    dialogId?: string;
     isOpen: boolean;
     onClose: () => void;
     book: Book;
@@ -134,12 +139,22 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.closePath();
 }
 
+const canvasTextSegmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : undefined;
+
+function canvasCharacters(text: string): string[] {
+    return canvasTextSegmenter
+        ? Array.from(canvasTextSegmenter.segment(text), ({ segment }) => segment)
+        : Array.from(text);
+}
+
 /** Wrap text to fit within a max width, returns array of lines */
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
     const lines: string[] = [];
     let currentLine = '';
     
-    const chars = text.split('');
+    const chars = canvasCharacters(text.replace(/\r\n?/g, '\n'));
     for (let i = 0; i < chars.length; i++) {
         const char = chars[i];
         
@@ -503,6 +518,9 @@ async function drawStoryPoster(
     ctx.fillText('wordweftstudio.com', W - 80, footerY + 44);
 }
 
+const quoteCredit = (value: unknown) => typeof value === 'string'
+    ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : '';
+
 async function drawQuoteCard(
     canvas: HTMLCanvasElement,
     quoteText: string,
@@ -552,21 +570,80 @@ async function drawQuoteCard(
     ctx.fillText('\u201C', W / 2, 65);
 
     // --- Quote text ---
-    ctx.font = 'italic 46px "Newsreader", "Literata", Georgia, serif';
-    ctx.fillStyle = t.text;
-    const quoteLines = wrapText(ctx, quoteText, W - 200);
+    const firstLetter = quoteText.match(/\p{Letter}/u)?.[0] ?? '';
+    const rtlQuote = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u.test(firstLetter);
+    ctx.save();
+    ctx.direction = rtlQuote ? 'rtl' : 'ltr';
     const maxQuoteLines = 7;
-    const lineHeight = 62;
-    const totalQuoteHeight = Math.min(quoteLines.length, maxQuoteLines) * lineHeight;
-    let quoteStartY = (H / 2) - (totalQuoteHeight / 2) - 30;
-    if (quoteStartY < 240) quoteStartY = 240;
+    const quoteWidth = W - 200;
+    let quoteFontSize = 46;
+    const setQuoteFont = () => { ctx.font = `italic ${quoteFontSize}px "Newsreader", "Literata", Georgia, serif`; };
+    setQuoteFont();
+    let quoteLines = wrapText(ctx, quoteText, quoteWidth);
+    while (quoteLines.length > maxQuoteLines && quoteFontSize > 36) {
+        quoteFontSize -= 2;
+        setQuoteFont();
+        quoteLines = wrapText(ctx, quoteText, quoteWidth);
+    }
+    const truncated = quoteLines.length > maxQuoteLines;
+    const displayedQuote = quoteLines.slice(0, maxQuoteLines);
+    if (truncated) {
+        const ending = canvasCharacters(displayedQuote[maxQuoteLines - 1].trimEnd());
+        while (ending.length && ctx.measureText(ending.join('') + '…').width > quoteWidth) ending.pop();
+        displayedQuote[maxQuoteLines - 1] = ending.join('').trimEnd() + '…';
+    }
+    const lineHeight = Math.round(quoteFontSize * 62 / 46);
+    const totalQuoteHeight = displayedQuote.length * lineHeight;
+    ctx.restore();
 
-    quoteLines.slice(0, maxQuoteLines).forEach((line, i) => {
+    // Measure wrapped credits before positioning the quote, leaving the footer clear.
+    const creditWidth = W - 160;
+    const measureCredit = (text: string, weight: number, initialSize: number, spacing: number, color: string) => {
+        let size = initialSize;
+        const font = () => `${weight} ${size}px "Inter", sans-serif`;
+        ctx.font = font();
+        let lines = wrapText(ctx, text, creditWidth);
+        while (lines.length > 2 && size > 22) {
+            size -= 2;
+            ctx.font = font();
+            lines = wrapText(ctx, text, creditWidth);
+        }
+        const visible = lines.slice(0, 2);
+        if (lines.length > 2) {
+            const tail = canvasCharacters(visible[1].trimEnd());
+            while (tail.length && ctx.measureText(tail.join('') + '…').width > creditWidth) tail.pop();
+            visible[1] = tail.join('').trimEnd() + '…';
+        }
+        return { lines: visible, font: font(), spacing, color };
+    };
+    const storyTitle = quoteCredit(publicBookTitle(book)) || 'Untitled story';
+    const credits = chapter ? [
+        measureCredit(quoteCredit(chapter.title) || 'Untitled chapter', 600, 32, 42, t.subtext),
+        measureCredit(`from "${storyTitle}"`, 500, 28, 38, t.subtext),
+    ] : [
+        measureCredit(storyTitle, 600, 34, 42, t.text),
+    ];
+    credits.push(measureCredit(`by ${quoteCredit(book.author?.name) || 'Unknown Author'}`, 500, 28, 35, t.subtext));
+
+    const footerTop = H - 84;
+    const dividerGap = 44;
+    const creditGap = 36;
+    const creditsHeight = credits.reduce((height, credit) => height + credit.lines.length * credit.spacing, 0);
+    const preferredQuoteY = Math.max(240, (H / 2) - (totalQuoteHeight / 2) - 30);
+    const lastSafeQuoteY = footerTop - 16 - creditsHeight - creditGap - dividerGap - totalQuoteHeight;
+    const quoteStartY = Math.min(preferredQuoteY, lastSafeQuoteY);
+
+    ctx.save();
+    ctx.direction = rtlQuote ? 'rtl' : 'ltr';
+    setQuoteFont();
+    ctx.fillStyle = t.text;
+    displayedQuote.forEach((line, i) => {
         ctx.fillText(line, W / 2, quoteStartY + i * lineHeight);
     });
+    ctx.restore();
 
     // --- Divider line ---
-    const divY = quoteStartY + Math.min(quoteLines.length, maxQuoteLines) * lineHeight + 44;
+    const divY = quoteStartY + totalQuoteHeight + dividerGap;
     ctx.beginPath();
     ctx.moveTo(W / 2 - 60, divY);
     ctx.lineTo(W / 2 + 60, divY);
@@ -574,31 +651,21 @@ async function drawQuoteCard(
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // --- Book / Chapter info ---
-    let infoY = divY + 36;
-    if (chapter) {
-        ctx.font = '600 32px "Inter", sans-serif';
-        ctx.fillStyle = t.subtext;
-        ctx.fillText(chapter.title, W / 2, infoY);
-        infoY += 42;
-        ctx.font = '500 28px "Inter", sans-serif';
-        ctx.fillText(`from "${book.title}"`, W / 2, infoY);
-        infoY += 38;
-    } else {
-        ctx.font = '600 34px "Inter", sans-serif';
-        ctx.fillStyle = t.text;
-        ctx.fillText(book.title, W / 2, infoY);
-        infoY += 42;
+    let infoY = divY + creditGap;
+    for (const credit of credits) {
+        ctx.font = credit.font;
+        ctx.fillStyle = credit.color;
+        for (const line of credit.lines) {
+            ctx.fillText(line, W / 2, infoY);
+            infoY += credit.spacing;
+        }
     }
-    ctx.font = '500 28px "Inter", sans-serif';
-    ctx.fillStyle = t.subtext;
-    ctx.fillText(`by ${book.author?.name || 'Unknown Author'}`, W / 2, infoY);
 
     // --- Footer branding ---
     const brandText = 'WORDWEFT';
     ctx.font = 'bold 22px "Inter", sans-serif';
     const bm = ctx.measureText(brandText);
-    const pW = bm.width + 52, pH = 42, pX = (W - pW) / 2, pY = H - 84;
+    const pW = bm.width + 52, pH = 42, pX = (W - pW) / 2, pY = footerTop;
     roundRect(ctx, pX, pY, pW, pH, pH / 2);
     ctx.fillStyle = t.card;
     ctx.fill();
@@ -608,6 +675,7 @@ async function drawQuoteCard(
     ctx.fillStyle = t.text;
     ctx.textBaseline = 'middle';
     ctx.fillText(brandText, W / 2, pY + pH / 2);
+    return truncated;
 }
 
 
@@ -616,37 +684,75 @@ async function drawQuoteCard(
 // ============================
 
 export const ShareModal: React.FC<ShareModalProps> = ({
-    isOpen, onClose, book, chapter, url,
+    dialogId, isOpen, onClose, book, chapter, url,
     initialTab = 'quick', quoteText, quickShareOnly = false, shareTextOverride,
 }) => {
     const { theme } = useTheme();
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
+    const copyAttempt = useRef(0);
+    const copyPendingRef = useRef(false);
+    const [copyPending, setCopyPending] = useState(false);
+    const pageLinkInput = useRef<HTMLInputElement>(null);
+    const [nativeShareError, setNativeShareError] = useState('');
+    const [nativeSharePending, setNativeSharePending] = useState(false);
+    const nativeShareActive = useRef(false);
+    const nativeShareAttempt = useRef(0);
     const [activeTab, setActiveTab] = useState<'quick' | 'story' | 'quote'>(initialTab);
     const [posterTheme, setPosterTheme] = useState<PosterTheme>('midnight');
     const [isGenerating, setIsGenerating] = useState(false);
+    const [imageExportError, setImageExportError] = useState('');
+    const [imageExportNotice, setImageExportNotice] = useState('');
+    const [quoteCardTruncated, setQuoteCardTruncated] = useState(false);
+    const [quotePreview, setQuotePreview] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [quotePreviewAttempt, retryQuotePreview] = useState(0);
+    const quoteRetryTarget = React.useRef<HTMLButtonElement>(null);
+    const quoteRetrySource = React.useRef<HTMLButtonElement>(null);
+    const quoteRetryKeyboard = React.useRef(false);
+    React.useEffect(() => {
+        if (!isOpen || activeTab !== 'quote') { quoteRetryKeyboard.current = false; return; }
+        if (quotePreview === 'loading' || !quoteRetryKeyboard.current) return;
+        quoteRetryKeyboard.current = false;
+        const focused = document.activeElement;
+        if (focused === document.body || focused === quoteRetrySource.current) {
+            (quotePreview === 'ready' ? quoteRetryTarget.current : quoteRetrySource.current)?.focus({ preventScroll: true });
+        }
+    }, [isOpen, activeTab, quotePreview]);
+    const imageExportAttempt = useRef(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
-    const publicUrl = url || storyShareUrl(book.id);
+    const shareLinkId = React.useId();
+    const shareTabsId = React.useId();
+    const shareTabListRef = useRef<HTMLDivElement>(null);
+    const chapterId = chapter?.status === 'published' ? chapter.id : '';
+    const storyLink = storyShareUrl(book.id);
+    const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
+    const linkLabel = chapterId ? 'Chapter link' : 'Story link';
 
-    const shareTitle = chapter ? `${book.title} - ${chapter.title}` : book.title;
-    const authorName = book.author?.name || 'an unknown author';
+    const storyTitle = publicBookTitle(book);
+    const chapterTitle = typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter';
+    const shareTitle = chapter ? `${storyTitle} - ${chapterTitle}` : storyTitle;
+    const realAuthorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+    const authorName = realAuthorName || 'an unknown author';
 
     // Context-aware share text
     const getShareText = () => {
         if (shareTextOverride) return shareTextOverride;
         if (quoteText && activeTab === 'quote') {
-            return `"${quoteText.slice(0, 200)}${quoteText.length > 200 ? '...' : ''}" — ${book.title} by ${authorName} #WordWeft #BookQuotes`;
+            const quoteCharacters = canvasCharacters(quoteText);
+            const excerpt = quoteCharacters.slice(0, 200).join('');
+            return `"${excerpt}${quoteCharacters.length > 200 ? '...' : ''}" — ${storyTitle} by ${authorName} #WordWeft #BookQuotes`;
         }
         if (chapter) {
-            const chapterIndex = book.chapters.findIndex(c => c.id === chapter.id);
-            return `Reading Chapter ${chapterIndex + 1}: '${chapter.title}' from '${book.title}'. #WordWeft`;
+            const chapterIndex = Array.isArray(book.chapters) ? book.chapters.findIndex(item => item?.id === chapter.id) : -1;
+            return chapterIndex < 0 ? `Reading '${chapterTitle}' from '${storyTitle}'. #WordWeft`
+                : `Reading Chapter ${(chapterIndex + 1).toLocaleString()}: '${chapterTitle}' from '${storyTitle}'. #WordWeft`;
         }
         const stats = [];
-        if (book.rating > 0) stats.push(`${book.rating} stars`);
-        if (book.viewCount > 0) stats.push(`${book.viewCount.toLocaleString()} readers`);
-        const statsStr = stats.length > 0 ? ` — ${stats.join(', ')} already` : '';
-        return `I just discovered '${book.title}' by ${authorName} on WordWeft${statsStr}.`;
+        if (Number.isFinite(book.rating) && book.rating > 0 && book.rating <= 5) stats.push(`${book.rating.toLocaleString()} out of ${(5).toLocaleString()} stars`);
+        if (Number.isSafeInteger(book.viewCount) && book.viewCount > 0) stats.push(`${book.viewCount.toLocaleString()} story ${book.viewCount === 1 ? 'view' : 'views'}`);
+        const statsStr = stats.length > 0 ? ` — ${stats.join(', ')}` : '';
+        return `I just discovered '${storyTitle}' by ${authorName} on WordWeft${statsStr}.`;
     };
 
     const shareText = getShareText();
@@ -656,10 +762,18 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         if (isOpen) {
             setCopied(false);
             setCopyError('');
+            setCopyPending(false);
+            setImageExportError('');
+            setImageExportNotice('');
+            setQuoteCardTruncated(false);
+            setIsGenerating(false);
+            setNativeShareError('');
+            setNativeSharePending(false);
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
-    }, [isOpen, initialTab, quickShareOnly]);
+        return () => { copyAttempt.current += 1; copyPendingRef.current = false; imageExportAttempt.current += 1; nativeShareAttempt.current += 1; nativeShareActive.current = false; };
+    }, [isOpen, initialTab, quickShareOnly, publicUrl]);
 
     // Draw poster/quote card whenever relevant state changes
     const drawPoster = useCallback(async () => {
@@ -667,30 +781,60 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         await drawStoryPoster(canvasRef.current, book, chapter, posterTheme);
     }, [book, chapter, posterTheme, activeTab]);
 
-    const drawQuote = useCallback(async () => {
-        if (!quoteCanvasRef.current || activeTab !== 'quote' || !quoteText) return;
-        await drawQuoteCard(quoteCanvasRef.current, quoteText, book, chapter, posterTheme);
-    }, [book, chapter, posterTheme, activeTab, quoteText]);
-
     useEffect(() => {
         if (isOpen && activeTab === 'story') drawPoster();
     }, [isOpen, drawPoster, activeTab]);
 
     useEffect(() => {
-        if (isOpen && activeTab === 'quote') drawQuote();
-    }, [isOpen, drawQuote, activeTab]);
+        const canvas = quoteCanvasRef.current;
+        if (!isOpen || activeTab !== 'quote' || !quoteText || !canvas) return;
+        let active = true;
+        setQuotePreview('loading');
+        setQuoteCardTruncated(false);
+        drawQuoteCard(canvas, quoteText, book, chapter, posterTheme).then(truncated => {
+            if (!active) return;
+            setQuoteCardTruncated(truncated);
+            setQuotePreview('ready');
+        }).catch(() => { if (active) setQuotePreview('error'); });
+        return () => { active = false; };
+    }, [isOpen, activeTab, book, chapter, posterTheme, quoteText, quotePreviewAttempt]);
 
     const dialogRef = useDialog(isOpen, onClose);
 
     if (!isOpen) return null;
 
-    const handleCopyLink = async () => {
+    const handleCopyLink = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (copyPendingRef.current) return;
+        copyPendingRef.current = true;
+        setCopyPending(true);
+        const trigger = event.currentTarget;
+        const attempt = ++copyAttempt.current;
         setCopyError('');
+        setNativeShareError('');
         try {
             await navigator.clipboard.writeText(publicUrl);
-            setCopied(true);
+            if (attempt === copyAttempt.current) setCopied(true);
         } catch {
-            setCopyError('Your browser could not copy the link. Select the link below to copy it manually.');
+            if (attempt !== copyAttempt.current) return;
+            setCopied(false);
+            const input = pageLinkInput.current;
+            const focused = document.activeElement;
+            if (input?.isConnected && input.value === publicUrl &&
+                (focused === trigger || focused === input || focused === document.body)) {
+                input.focus({ preventScroll: true });
+                input.select();
+                input.scrollIntoView({ block: 'center' });
+                if (input.selectionStart === 0 && input.selectionEnd === publicUrl.length) {
+                    setCopyError('Link selected. Use your keyboard or copy menu to copy it.');
+                    return;
+                }
+            }
+            setCopyError(`Your browser could not copy the link. Select the ${linkLabel.toLowerCase()} to copy it manually.`);
+        } finally {
+            if (attempt === copyAttempt.current) {
+                copyPendingRef.current = false;
+                setCopyPending(false);
+            }
         }
     };
 
@@ -701,50 +845,80 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         telegram: `https://t.me/share/url?url=${encodeURIComponent(publicUrl)}&text=${encodeURIComponent(shareText)}`
     };
 
-    const openLink = (link: string) => {
-        window.open(link, '_blank', 'noopener,noreferrer');
-    };
-
     const handleNativeShare = async () => {
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
-            } catch (e) {
-                console.log('Native share cancelled or failed', e);
+        if (!navigator.share || nativeShareActive.current) return;
+        const attempt = ++nativeShareAttempt.current;
+        nativeShareActive.current = true;
+        setNativeSharePending(true);
+        setNativeShareError('');
+        try {
+            await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
+        } catch (error) {
+            if (attempt === nativeShareAttempt.current && (error as { name?: string } | null)?.name !== 'AbortError') {
+                setNativeShareError('Couldn’t open your device’s share menu. You can still copy the page link below.');
+            }
+        } finally {
+            if (attempt === nativeShareAttempt.current) {
+                nativeShareActive.current = false;
+                setNativeSharePending(false);
             }
         }
     };
 
-    const handleDownloadCanvas = async (canvas: HTMLCanvasElement | null, filenamePrefix: string) => {
-        if (!canvas) return;
+    const handleDownloadCanvas = async (canvas: HTMLCanvasElement | null, filenamePrefix: string, shareOnDevice = false) => {
+        if (isGenerating) return;
+        setImageExportError('');
+        setImageExportNotice('');
+        const attempt = ++imageExportAttempt.current;
+        if (!canvas) {
+            setImageExportError('The image isn’t ready to download. Try again.');
+            return;
+        }
         setIsGenerating(true);
         try {
             const dataUrl = canvas.toDataURL('image/png');
+            if (!dataUrl.startsWith('data:image/png')) throw new Error('No image was exported');
 
             // Try Web Share API with files first
-            if (navigator.canShare) {
+            if (shareOnDevice && navigator.canShare && navigator.share) {
                 try {
                     const blob = await (await fetch(dataUrl)).blob();
+                    if (attempt !== imageExportAttempt.current) return;
                     const file = new File([blob], `${filenamePrefix}.png`, { type: 'image/png' });
                     if (navigator.canShare({ files: [file] })) {
                         await navigator.share({ files: [file], title: shareTitle, text: shareText });
-                        setIsGenerating(false);
                         return;
                     }
                 } catch (e) {
-                    console.log('Web share not supported or cancelled', e);
+                    if (attempt !== imageExportAttempt.current) return;
+                    if ((e as { name?: string } | null)?.name === 'AbortError') {
+                        if (attempt === imageExportAttempt.current) setImageExportNotice('Sharing canceled. No card was downloaded.');
+                        return;
+                    }
+                    console.log('Web share not supported', e);
                 }
             }
 
-            // Fallback: download
+            if (shareOnDevice) {
+                if (attempt === imageExportAttempt.current) setImageExportError('Your device couldn’t share this card. You can download the PNG instead.');
+                return;
+            }
+
+            // A closed share dialog must not download a file on a late response.
+            if (attempt !== imageExportAttempt.current) return;
             const link = document.createElement('a');
-            link.download = `wordweft-${book.title.replace(/\s+/g, '-').toLowerCase()}-${filenamePrefix}.png`;
+            const cleanTitle = (quoteCredit(storyTitle) || storyTitle).normalize('NFKC')
+                .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]+/gu, ' ').trim().toLocaleLowerCase().replace(/\s+/gu, '-');
+            const label = canvasCharacters(cleanTitle).slice(0, 64).join('').replace(/^[.\-]+|[.\-]+$/g, '') || 'story';
+            link.download = `wordweft-${label}-${filenamePrefix}.png`;
             link.href = dataUrl;
             link.click();
+            if (filenamePrefix === 'quote') setImageExportNotice('Quote card download started. Check your browser’s downloads.');
         } catch (error) {
             console.error('Error generating image:', error);
+            if (attempt === imageExportAttempt.current) setImageExportError('The quote card couldn’t be downloaded. Try again.');
         } finally {
-            setIsGenerating(false);
+            if (attempt === imageExportAttempt.current) setIsGenerating(false);
         }
     };
 
@@ -757,37 +931,51 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             ...(quoteText ? [{ key: 'quote' as const, label: 'Quote Card' }] : []),
           ];
 
-    return (
+    return createPortal(
         <div
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300"
-            ref={dialogRef} tabIndex={-1} role="dialog"
-            aria-modal="true"
-            aria-label={`Share ${book.title}`}
             onClick={onClose}
         >
             <div
+                ref={dialogRef} id={dialogId} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${storyTitle}`} aria-describedby={chapter ? `${shareLinkId}-chapter` : undefined}
                 className={`ww-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all ${activeTab === 'story' ? 'ww-share-dialog-poster' : ''}`}
                 onClick={(e) => e.stopPropagation()}
             >
+                {chapter && <p id={`${shareLinkId}-chapter`} className="sr-only">Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>}
                 {/* Header */}
                 <div className="flex justify-between items-center p-6 pb-4 border-b border-gray-200/50 dark:border-dark-border/50">
                     <h3 className="font-sans font-bold text-xl flex items-center gap-2 text-text-rich dark:text-dark-text-rich">
                         <ShareIcon className="w-5 h-5 text-accent" />
                         {chapter ? 'Share Chapter' : 'Share Book'}
                     </h3>
-                    <button onClick={onClose} aria-label="Close share dialog" className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500">
+                    <button onClick={onClose} aria-label="Close share dialog" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-rich dark:text-dark-text-rich">
                         <XMarkIcon className="w-6 h-6" />
                     </button>
                 </div>
 
                 {/* Tabs */}
                 {tabConfig.length > 1 && (
-                    <div className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50">
+                    <div ref={shareTabListRef} role="tablist" aria-label="Share format" className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50" onKeyDown={event => {
+                        const index = tabConfig.findIndex(tab => tab.key === activeTab);
+                        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabConfig.length - 1
+                            : event.key === 'ArrowRight' ? (index + 1) % tabConfig.length
+                                : event.key === 'ArrowLeft' ? (index - 1 + tabConfig.length) % tabConfig.length : -1;
+                        if (next < 0 || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        setActiveTab(tabConfig[next].key);
+                        shareTabListRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+                    }}>
                         {tabConfig.map(tab => (
                             <button
+                                type="button"
                                 key={tab.key}
+                                id={`${shareTabsId}-${tab.key}`}
+                                role="tab"
+                                tabIndex={activeTab === tab.key ? 0 : -1}
+                                aria-selected={activeTab === tab.key}
+                                aria-controls={`${shareTabsId}-panel`}
                                 onClick={() => setActiveTab(tab.key)}
-                                className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === tab.key ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}
+                                className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${activeTab === tab.key ? 'border-accent text-accent dark:border-dark-text-rich dark:text-dark-text-rich' : 'border-transparent text-text-body hover:text-text-rich dark:text-dark-text-body dark:hover:text-dark-text-rich'}`}
                             >
                                 {tab.label}
                             </button>
@@ -796,48 +984,51 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 )}
 
                 {/* Content */}
-                <div className="ww-share-content p-6 overflow-y-auto max-h-[78vh] custom-scrollbar">
+                <div className="ww-share-content p-6 overflow-y-auto max-h-[78vh] custom-scrollbar" role={tabConfig.length > 1 ? "tabpanel" : undefined}
+                    id={tabConfig.length > 1 ? `${shareTabsId}-panel` : undefined} aria-labelledby={tabConfig.length > 1 ? `${shareTabsId}-${activeTab}` : undefined}>
 
                     {/* ========== QUICK SHARE TAB ========== */}
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
 
                             <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                <img src={book.coverUrl} className="w-16 h-24 object-cover rounded-lg shadow-sm" alt="Cover" />
+                                <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm" alt="" variant="cover" fallbackLabel={book.title} />
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich truncate">{shareTitle}</h4>
-                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">By {book.author?.name || 'Unknown Author'}</p>
+                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{storyTitle}</bdi>{chapter ? <> · <bdi dir="auto">{chapterTitle}</bdi></> : null}</h4>
+                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">{realAuthorName ? <>By <bdi dir="auto">{realAuthorName}</bdi></> : 'Author unavailable'}</p>
                                 </div>
                             </div>
 
                             {/* Native Share (mobile) */}
                             {typeof navigator !== 'undefined' && navigator.share && (
                                 <button
-                                    onClick={handleNativeShare}
+                                    onClick={handleNativeShare} aria-busy={nativeSharePending || undefined} aria-disabled={nativeSharePending || undefined}
+                                    aria-describedby={nativeShareError ? `${shareLinkId}-device-error` : undefined}
                                     className="w-full py-3.5 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-md flex items-center justify-center gap-2"
                                 >
                                     <ShareIcon className="w-5 h-5" />
-                                    Share via...
+                                    {nativeSharePending ? 'Opening share options…' : 'Share via…'}
                                 </button>
                             )}
+                            {nativeShareError && <p id={`${shareLinkId}-device-error`} role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
 
                             <div className="ww-share-channels grid grid-cols-4 gap-3">
-                                <button onClick={() => openLink(shareLinks.twitter)} className="flex flex-col items-center gap-2 group">
+                                <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span>
-                                </button>
-                                <button onClick={() => openLink(shareLinks.facebook)} className="flex flex-col items-center gap-2 group">
+                                </a>
+                                <a href={shareLinks.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-[#1877F2] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><FacebookIconSvg /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Facebook</span>
-                                </button>
-                                <button onClick={() => openLink(shareLinks.whatsapp)} className="flex flex-col items-center gap-2 group">
+                                </a>
+                                <a href={shareLinks.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-[#25D366] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><WhatsAppIconSvg /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">WhatsApp</span>
-                                </button>
-                                <button onClick={() => openLink(shareLinks.telegram)} className="flex flex-col items-center gap-2 group">
+                                </a>
+                                <a href={shareLinks.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-[#229ED9] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TelegramIconSvg /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Telegram</span>
-                                </button>
+                                </a>
                                 {/* Story poster button temporarily disabled
                                 {!quickShareOnly && (
                                     <button onClick={() => setActiveTab('story')} className="flex flex-col items-center gap-2 group">
@@ -848,22 +1039,28 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 */}
                             </div>
 
+                            <details className="rounded-xl border border-gray-200 p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                                <summary className="min-h-11 cursor-pointer content-center font-semibold focus-visible:outline focus-visible:outline-2">Preview share message</summary>
+                                <p dir="auto" className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{shareText}</p>
+                            </details>
                             <hr className="border-gray-200 dark:border-dark-border" />
 
                             <div className="flex flex-col gap-2">
-                                <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Page Link</label>
-                                <div className="flex gap-2">
-                                    <input aria-label="Story link" readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                <label htmlFor={shareLinkId} className="text-xs font-semibold uppercase tracking-wider text-text-body dark:text-dark-text-body">{linkLabel}</label>
+                                <div className="flex gap-2 max-[480px]:flex-wrap max-[480px]:gap-[8px]">
+                                    <input id={shareLinkId} ref={pageLinkInput} dir="ltr" readOnly value={publicUrl} aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm max-[480px]:w-full max-[480px]:flex-none max-[480px]:px-[10px] max-[480px]:py-[8px] text-text-body dark:text-dark-text-body" />
                                     <button
-                                        onClick={handleCopyLink}
-                                        aria-label={copied ? 'Story link copied' : 'Copy story link'}
-                                        className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}
+                                        onClick={handleCopyLink} aria-disabled={copyPending || undefined} aria-busy={copyPending || undefined}
+                                        aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined}
+                                        aria-label={copyPending ? `Copying ${linkLabel.toLowerCase()}` : copied ? `${linkLabel} copied` : `Copy ${linkLabel.toLowerCase()}`}
+                                        className={`px-4 py-2 rounded-xl font-semibold max-[480px]:min-h-[44px] max-[480px]:min-w-[44px] max-[480px]:px-[10px] max-[480px]:py-[6px] max-[480px]:[&>svg]:size-[20px] flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}
                                     >
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
+                                        <span className="hidden text-xs max-[480px]:inline">{copyPending ? 'Copying…' : copied ? 'Copied' : `Copy ${linkLabel.toLowerCase()}`}</span>
                                     </button>
                                 </div>
-                                <span className="sr-only" role="status">{copied ? 'Story link copied' : ''}</span>
-                                {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
+                                <span className={copyPending ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copyPending ? 'Copying link…' : copied ? `${linkLabel} copied` : ''}</span>
+                                {copyError && <p role="alert" id={`${shareLinkId}-copy-error`} className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>
                     )}
@@ -880,7 +1077,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                     {THEME_KEYS.map(tk => (
                                         <button
                                             key={tk}
-                                            onClick={() => setPosterTheme(tk)}
+                                            onClick={() => { if (posterTheme !== tk) setQuotePreview('loading'); setPosterTheme(tk); }}
                                             className={posterTheme === tk ? 'active' : ''}
                                             aria-pressed={posterTheme === tk}
                                         >
@@ -919,43 +1116,69 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             </p>
 
                             {/* Theme Picker */}
-                            <div className="flex gap-2 mb-4 flex-wrap justify-center">
+                            <div role="group" aria-label="Quote card theme" className="flex gap-2 mb-4 flex-wrap justify-center">
                                 {THEME_KEYS.map(tk => (
                                     <button
                                         key={tk}
-                                        onClick={() => setPosterTheme(tk)}
-                                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${posterTheme === tk
+                                        type="button"
+                                        aria-pressed={posterTheme === tk}
+                                        aria-disabled={isGenerating || undefined}
+                                        onClick={() => { if (isGenerating || posterTheme === tk) return; setImageExportError(''); setImageExportNotice(''); setQuotePreview('loading'); setPosterTheme(tk); }}
+                                        className={`inline-flex min-h-11 items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${posterTheme === tk
                                             ? 'bg-accent text-white shadow-md scale-105'
                                             : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
                                         }`}
                                     >
+                                        {posterTheme === tk && <CheckCircleIcon aria-hidden="true" className="h-3.5 w-3.5" />}
                                         {POSTER_THEMES[tk].label}
                                     </button>
                                 ))}
                             </div>
 
+                            <details className="mb-4 w-full rounded-xl border border-border px-3 py-2 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                                <summary className="min-h-11 cursor-pointer content-center py-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Read selected passage</summary>
+                                <blockquote dir="auto" className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{quoteText}</blockquote>
+                            </details>
+
+                            {quoteCardTruncated && <p role="status" className="mb-3 w-full rounded-lg border border-border p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">This quote is shortened on the card. Select a shorter passage to include it all.</p>}
+                            <p id={`${shareTabsId}-quote-preview-caption`} className="mb-2 w-full text-sm font-semibold">Card preview · {POSTER_THEMES[posterTheme].label}</p>
                             {/* Canvas Preview */}
                             <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-square"
                                 style={{ backgroundColor: POSTER_THEMES[posterTheme].previewBg }}
                             >
                                 <canvas
                                     ref={quoteCanvasRef}
+                                    role="img" aria-labelledby={`${shareTabsId}-quote-preview-caption`}
+                                    aria-hidden={quotePreview !== 'ready' || undefined}
                                     className="w-full h-full"
                                     style={{ display: 'block' }}
                                 />
+                                {quotePreview === 'error' && <p role="alert" className="absolute inset-x-4 bottom-4 rounded-lg border border-danger/30 bg-[var(--ww-paper-strong)] p-3 text-sm text-[var(--ww-ink)]">The quote card preview couldn’t load. <button type="button" className="min-h-11 font-semibold underline" ref={quoteRetrySource} onClick={event => { quoteRetryKeyboard.current = event.detail === 0; retryQuotePreview(value => value + 1); }}>Retry preview</button></p>}
                             </div>
-
+                            {imageExportNotice && <p role="status" className="mt-3 w-full rounded-lg border border-gray-200 dark:border-dark-border p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportNotice}</p>}
+                            {imageExportError && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
                             <button
-                                onClick={() => handleDownloadCanvas(quoteCanvasRef.current, 'quote')}
-                                disabled={isGenerating}
-                                className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
+                                ref={quoteRetryTarget}
+                                onClick={() => { if (quotePreview === 'ready') void handleDownloadCanvas(quoteCanvasRef.current, 'quote'); }}
+                                disabled={quotePreview !== 'ready'}
+                                aria-disabled={isGenerating || undefined}
+                                aria-busy={isGenerating || undefined}
+                                className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl aria-disabled:opacity-50 aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex items-center justify-center gap-2"
                             >
-                                {isGenerating ? 'Generating...' : 'Download Quote Card'}
+                                {isGenerating ? 'Generating…' : quotePreview === 'loading' ? 'Preparing quote card…' : 'Download Quote Card'}
                             </button>
+                            {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && <button
+                                type="button"
+                                className="mt-2 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm font-semibold text-text-body outline-offset-2 focus-visible:outline dark:border-dark-border dark:text-dark-text-body"
+                                disabled={quotePreview !== 'ready'}
+                                aria-disabled={isGenerating || undefined}
+                                onClick={() => { if (quotePreview === 'ready') void handleDownloadCanvas(quoteCanvasRef.current, 'quote', true); }}
+                            >Share Quote Card…</button>}
                         </div>
                     )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };

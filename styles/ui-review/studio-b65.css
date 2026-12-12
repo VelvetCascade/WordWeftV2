@@ -1,0 +1,10 @@
+/* Give mobile overview metrics room to show whole counts. */
+@media (max-width: 390px) {
+  .ww-writer-v2 .ww-studio-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ww-writer-v2 .ww-studio-metrics article:last-child {
+    grid-column: 1 / -1;
+  }
+}

@@ -17,7 +17,7 @@ export const landingPages = {
     ],
     steps: ['Open the library and choose a genre or search for a story.', 'Read the synopsis and check the rating and content notes.', 'Open a published chapter and adjust the reader to suit you.'],
     faqs: [
-      ['Do I need an account to read?', 'You can browse publicly available stories and read their published chapters without signing in. Saving your library, following writers, and participating require an account. Some age-rated stories require an eligible account and mature-content preferences.'],
+      ['Do I need an account to read?', 'You can browse public stories and sample the opening chapter without signing in. If a chapter asks you to sign in, use a free account to finish the chapter or continue the story. An account also lets you save stories and follow writers. Some age-rated stories require an eligible account and mature-content preferences.'],
       ['Can I read on a phone?', 'The reader adapts to smaller screens and includes adjustable type and reading themes. WordWeft runs in your browser.'],
     ],
   },

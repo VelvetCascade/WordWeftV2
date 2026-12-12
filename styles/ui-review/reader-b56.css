@@ -1,0 +1,14 @@
+/* With many custom shelves, the extra shelf-search field needs its own
+   full-width row on a phone instead of squeezing its label into a sliver. */
+@media (max-width: 420px) {
+  .ww-library-v2 .ww-library-shelf-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .ww-library-v2 .ww-library-shelf-search > input {
+    width: 100%;
+    min-width: 0;
+  }
+}

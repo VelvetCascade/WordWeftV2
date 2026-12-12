@@ -1,0 +1,6 @@
+/* Keep dark-mode pagination labels readable while hovering an enabled button. */
+.dark .ac-shell .ac-pager button:hover:not(:disabled) {
+  background: #473b36;
+  border-color: var(--ac-copy);
+  color: var(--ac-ink);
+}

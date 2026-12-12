@@ -1,0 +1,9 @@
+/* The current sort option and its marker use the theme's readable accent. */
+.dark .ww-app .ww-sort-menu [role="menuitemradio"][aria-checked="true"] {
+    color: var(--ww-brand);
+    background-color: var(--ww-brand-soft);
+}
+
+.dark .ww-app .ww-sort-menu [role="menuitemradio"][aria-checked="true"] > span:last-child {
+    background-color: currentColor;
+}

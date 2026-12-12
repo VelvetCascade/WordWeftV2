@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { navigatePath } from '../utils/navigation';
-import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
+import React, { useState, useEffect, useRef } from 'react';
+import { readOptionalValue, removeOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
 import '../styles/writer-experience.css';
 import { writerMilestones, type WriterGuideProgress } from '../utils/writerExperience';
 import * as api from '../api/client';
@@ -52,11 +51,15 @@ const STEPS: QuickStartStep[] = [
         id: 'publish-chapter',
         icon: CloudArrowUpIcon,
         title: 'Publish a Chapter',
-        description: 'Share your writing with the world. Hit Publish and let readers discover you!',
-        ctaLabel: 'Review publication →',
+        description: 'Open the chapter list, then select Review release beside a draft to check the release before confirming. Opening the list does not publish anything.',
+        ctaLabel: 'Open chapter list →',
     },
 ];
 
+const guideFields = ['characters', 'mentions', 'atmosphere', 'planning'] as const;
+const guideFieldByStep: Record<string, keyof WriterGuideProgress | undefined> = {
+    'add-characters': 'characters', 'use-mentions': 'mentions', 'set-mood': 'atmosphere', 'world-building': 'planning',
+};
 const hiddenKey = (userId: string) => `ww:writer-quickstart:${userId}:hidden`;
 
 interface WriterQuickStartProps {
@@ -65,38 +68,71 @@ interface WriterQuickStartProps {
 
 export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser }) => {
     const [isHidden, setIsHidden] = useState(() => !!readOptionalValue(hiddenKey(currentUser.id)));
+    const [visibilityWarning, setVisibilityWarning] = useState(false);
+    const visibilityButton = useRef<HTMLButtonElement>(null);
+    const guideHeading = useRef<HTMLHeadingElement>(null);
+    const guideRetryButton = useRef<HTMLButtonElement>(null);
+    const returnToGuideRetry = useRef(false);
+    const restoreVisibilityFocus = useRef(false);
+    useEffect(() => {
+        if (!restoreVisibilityFocus.current) return;
+        restoreVisibilityFocus.current = false;
+        visibilityButton.current?.focus({ preventScroll: true });
+    }, [isHidden]);
 
-    const [guideProgress, setGuideProgress] = useState<{ ownerId: string; value: WriterGuideProgress } | null>(null);
+    const [guideProgress, setGuideProgress] = useState<{ ownerId: string; value: Partial<WriterGuideProgress> } | null>(null);
     const [guideLoading, setGuideLoading] = useState(false);
     const [guideError, setGuideError] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
-    useEffect(() => { setIsHidden(!!readOptionalValue(hiddenKey(currentUser.id))); setGuideProgress(null); }, [currentUser.id]);
+    useEffect(() => {
+        if (!returnToGuideRetry.current || guideLoading) return;
+        returnToGuideRetry.current = false;
+        if (guideError && document.activeElement === guideHeading.current) guideRetryButton.current?.focus();
+    }, [guideLoading, guideError]);
+    useEffect(() => { setIsHidden(!!readOptionalValue(hiddenKey(currentUser.id))); setGuideProgress(null); setVisibilityWarning(false); }, [currentUser.id]);
     useEffect(() => {
         if (isHidden || !currentUser.writtenBooks?.length) return;
         let active = true; setGuideLoading(true); setGuideError(false);
-        api.getWriterQuickStart().then(result => { if (active) setGuideProgress({ ownerId: currentUser.id, value: result }); }).catch(() => { if (active) setGuideError(true); }).finally(() => { if (active) setGuideLoading(false); });
+        api.getWriterQuickStart().then(result => {
+            if (!active) return;
+            const checked: Partial<WriterGuideProgress> = {};
+            for (const key of guideFields) if (typeof result?.[key] === 'boolean') checked[key] = result[key];
+            setGuideProgress({ ownerId: currentUser.id, value: checked });
+            setGuideError(guideFields.some(key => typeof checked[key] !== 'boolean'));
+        }).catch(() => { if (active) setGuideError(true); }).finally(() => { if (active) setGuideLoading(false); });
         return () => { active = false; };
     }, [currentUser.id, isHidden, refreshKey]);
 
-    const milestones = writerMilestones(currentUser.writtenBooks || [], guideProgress?.ownerId === currentUser.id ? guideProgress.value : undefined);
+    const checkedProgress = guideProgress?.ownerId === currentUser.id ? guideProgress.value : undefined;
+    const hasUncheckedProgress = Boolean(currentUser.writtenBooks?.length && guideFields.some(key => typeof checkedProgress?.[key] !== 'boolean'));
+    const milestones = writerMilestones(currentUser.writtenBooks || [], { characters: false, mentions: false, atmosphere: false, planning: false, ...checkedProgress });
     const complete = (step: QuickStartStep) => milestones[step.id as keyof typeof milestones];
     const completedSteps = STEPS.filter(complete);
     const completedCount = completedSteps.length;
     const totalSteps = STEPS.length;
     const allComplete = completedCount === totalSteps;
     const progressPercent = (completedCount / totalSteps) * 100;
-    const nextStep = STEPS.find(step => !complete(step));
+    const nextStep = hasUncheckedProgress ? undefined : STEPS.find(step => !complete(step));
 
-    if (isHidden) return null;
+    if (isHidden) return <><button type="button" ref={visibilityButton} className="ww-studio-text-link min-h-11" onClick={() => {
+        setVisibilityWarning(!removeOptionalValue(hiddenKey(currentUser.id)));
+        restoreVisibilityFocus.current = true;
+        setIsHidden(false);
+    }}>Show Studio guide</button>{visibilityWarning && <p role="status">The guide is hidden in this tab. This browser couldn’t save that choice.</p>}</>;
 
-    const handleCTA = (step: QuickStartStep) => {
-        const book = currentUser.writtenBooks?.find(candidate => candidate.chapters.some(chapter => chapter.status !== 'published')) || currentUser.writtenBooks?.[0];
-        if (!book || step.id === 'create-book') { navigatePath('/write/book/create'); return; }
-        if (step.id === 'add-characters') { navigatePath(`/write/book/${book.id}/manage?tab=characters`); return; }
-        if (step.id === 'world-building') { navigatePath(`/write/book/${book.id}/manage?tab=scenes`); return; }
-        if (step.id === 'publish-chapter') { navigatePath(`/write/book/${book.id}/manage`); return; }
-        const chapter = book.chapters.find(candidate => candidate.status === 'draft');
-        navigatePath(`/write/book/${book.id}/chapter/${chapter?.id || 'new'}/edit`);
+    const guideBook = currentUser.writtenBooks?.find(candidate => candidate.chapters.some(chapter => chapter.status === 'draft'))
+        || currentUser.writtenBooks?.[0];
+    const guideBookTitle = typeof guideBook?.title === 'string' && guideBook.title.trim() ? guideBook.title : 'Untitled story';
+    const stepDestination = (step: QuickStartStep) => {
+        const book = guideBook;
+        if (!book || step.id === 'create-book') { return '/write/book/create'; }
+        if (step.id === 'add-characters') { return `/write/book/${book.id}/manage?tab=characters`; }
+        if (step.id === 'world-building') { return `/write/book/${book.id}/manage?tab=scenes`; }
+        if (step.id === 'publish-chapter') { return `/write/book/${book.id}/manage`; }
+        const chapter = book.chapters.find(candidate => candidate.status === 'draft')
+            || book.chapters.find(candidate => candidate.status === 'published')
+            || book.chapters[0];
+        return `/write/book/${book.id}/chapter/${chapter?.id || 'new'}/edit`;
     };
 
     return (
@@ -104,18 +140,21 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
             <div className="writer-qs-header">
                 <div className="writer-qs-header-left">
                     <span className="writer-qs-eyebrow">Studio guide</span>
-                    <h3 className="writer-qs-title">Your first story, one step at a time.</h3>
+                    <h3 ref={guideHeading} tabIndex={-1} className="writer-qs-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your first story, one step at a time.</h3>
                     <p className="writer-qs-subtitle">
                         {allComplete
                             ? 'The essentials are in place. Keep shaping the work in your own way.'
-                            : `${completedCount} of ${totalSteps} complete · your next useful step is ready.`
+                            : hasUncheckedProgress ? 'Saved tool progress is not confirmed.' : `${completedCount.toLocaleString()} of ${totalSteps.toLocaleString()} complete · your next useful step is ready.`
                         }
                     </p>
                 </div>
                 <button
+                    type="button"
+                    ref={visibilityButton}
                     className="writer-qs-dismiss"
                     onClick={() => {
-                        writeOptionalValue(hiddenKey(currentUser.id), 'true');
+                        setVisibilityWarning(!writeOptionalValue(hiddenKey(currentUser.id), 'true'));
+                        restoreVisibilityFocus.current = true;
                         setIsHidden(true);
                     }}
                 >
@@ -123,33 +162,37 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
                 </button>
             </div>
 
+            {visibilityWarning && <p role="status">The guide is shown in this tab. This browser couldn’t save that choice.</p>}
             {guideLoading && <p className="writer-qs-subtitle" role="status">Checking your saved story guide progress…</p>}
-            {guideError && <p className="writer-qs-subtitle" role="status">Saved tool progress could not be checked. <button className="ww-studio-text-link" onClick={() => setRefreshKey(value => value + 1)}>Try again</button></p>}
+            {guideError && <p className="writer-qs-subtitle" role="status">Saved tool progress could not be checked. <button ref={guideRetryButton} type="button" className="ww-studio-text-link" onClick={event => {
+                returnToGuideRetry.current = event.detail === 0;
+                if (returnToGuideRetry.current) guideHeading.current?.focus();
+                setRefreshKey(value => value + 1);
+            }}>Try again</button></p>}
             <div className="writer-qs-body">
                 <div className="writer-qs-progress-area">
-                    <div className="writer-qs-progress-meta"><span>Setup progress</span><strong>{completedCount}/{totalSteps}</strong></div>
-                    <div className="writer-qs-progress-bar" role="progressbar" aria-label="Saved writing milestones" aria-valuemin={0} aria-valuemax={totalSteps} aria-valuenow={completedCount}>
-                        <div className="writer-qs-progress-fill" style={{ width: `${progressPercent}%` }} />
+                    <div className="writer-qs-progress-meta"><span>Setup progress</span><strong>{hasUncheckedProgress ? 'Not checked' : `${completedCount.toLocaleString()}/${totalSteps.toLocaleString()}`}</strong></div>
+                    <div className="writer-qs-progress-bar" role="progressbar" aria-label="Saved writing milestones" aria-valuemin={0} aria-valuemax={totalSteps} aria-valuenow={hasUncheckedProgress ? undefined : completedCount} aria-valuetext={hasUncheckedProgress ? 'Saved tool progress not confirmed' : `${completedCount.toLocaleString()} of ${totalSteps.toLocaleString()} milestones complete`}>
+                        {!hasUncheckedProgress && <div className="writer-qs-progress-fill" style={{ width: `${progressPercent}%` }} />}
                     </div>
                     <div className="writer-qs-rail" aria-label="Writer setup milestones">
                         {STEPS.map((step, index) => {
                             const isComplete = complete(step);
                             const isNext = nextStep?.id === step.id;
+                            const field = guideFieldByStep[step.id];
+                            const unchecked = hasUncheckedProgress && field !== undefined && typeof checkedProgress?.[field] !== 'boolean';
                             const StepIcon = step.icon;
-                            return (
-                                <button
-                                    key={step.id}
-                                    type="button"
-                                    className={`writer-qs-milestone ${isComplete ? 'is-complete' : ''} ${isNext ? 'is-next' : ''}`}
-                                    onClick={() => !isComplete && handleCTA(step)}
-                                    disabled={isComplete}
-                                    title={isComplete ? `${step.title} completed` : step.title}
-                                >
-                                    <span>{isComplete ? <CheckCircleIcon /> : <StepIcon />}</span>
-                                    <small>{String(index + 1).padStart(2, '0')}</small>
-                                    <strong>{step.title}</strong>
-                                </button>
-                            );
+                            const needsStory = !guideBook && step.id !== 'create-book';
+                            const className = `writer-qs-milestone ${isComplete ? 'is-complete' : ''} ${isNext ? 'is-next' : ''}`;
+                            const description = isComplete ? `${step.title} completed` : unchecked ? `${step.title}: not checked` : step.title;
+                            const content = <>
+                                <span>{isComplete ? <CheckCircleIcon /> : <StepIcon />}</span>
+                                <small>{isComplete ? 'Done' : needsStory ? 'Create a story first' : unchecked ? 'Not checked' : (index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2 })}</small>
+                                <strong>{step.title}</strong>
+                            </>;
+                            return isComplete || needsStory
+                                ? <button key={step.id} type="button" className={className} title={description} disabled>{content}</button>
+                                : <a key={step.id} className={className} title={description} href={stepDestination(step)}>{content}</a>;
                         })}
                     </div>
                 </div>
@@ -163,10 +206,11 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
                                 <span>Up next</span>
                                 <h4>{nextStep.title}</h4>
                                 <p>{nextStep.description}</p>
+                                {guideBook && nextStep.id !== 'create-book' && <p id="writer-qs-next-story" className="[overflow-wrap:anywhere]">For your story: <bdi dir="auto">{guideBookTitle}</bdi></p>}
                             </div>
-                            <button onClick={() => handleCTA(nextStep)}>
+                            <a className="writer-qs-next-link max-md:!min-h-11" href={stepDestination(nextStep)} aria-describedby={guideBook && nextStep.id !== 'create-book' ? "writer-qs-next-story" : undefined}>
                                 {nextStep.ctaLabel.replace(' →', '')}<ChevronRightIcon />
-                            </button>
+                            </a>
                         </article>
                     );
                 })()}

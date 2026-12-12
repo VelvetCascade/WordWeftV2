@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 /**
  * A beautiful, consistent character avatar component used across the app.
@@ -39,6 +39,16 @@ function getColorIndex(name: string): number {
     return Math.abs(hash) % PALETTE.length;
 }
 
+const avatarInitialSegmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : undefined;
+
+function characterInitial(name: string): string {
+    const trimmed = name.trim();
+    const first = avatarInitialSegmenter?.segment(trimmed).containing(0)?.segment ?? Array.from(trimmed)[0];
+    return first?.toUpperCase() || '?';
+}
+
 const SIZE_MAP = {
     xs: { container: 'w-8 h-8', initial: 'text-xs', icon: 16 },
     sm: { container: 'w-10 h-10', initial: 'text-sm', icon: 18 },
@@ -73,25 +83,19 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
     square = false,
 }) => {
     const sizeConfig = SIZE_MAP[size];
+    const [failedSource, setFailedSource] = useState<string | undefined>();
     const rounding = square ? 'rounded-2xl' : 'rounded-full';
-    const initial = name ? name.charAt(0).toUpperCase() : '?';
+    const initial = characterInitial(name);
     const palette = PALETTE[getColorIndex(name || '')];
 
     // Has a valid image URL
-    if (imageUrl) {
+    if (imageUrl && imageUrl !== failedSource) {
         return (
             <img
                 src={imageUrl}
                 alt={name}
                 className={`${sizeConfig.container} ${rounding} object-cover bg-gray-200 dark:bg-dark-surface-alt ${className}`}
-                onError={(e) => {
-                    // If image fails to load, swap to the placeholder
-                    const target = e.currentTarget;
-                    target.style.display = 'none';
-                    if (target.nextElementSibling) {
-                        (target.nextElementSibling as HTMLElement).style.display = 'flex';
-                    }
-                }}
+                onError={() => setFailedSource(imageUrl)}
             />
         );
     }
@@ -101,6 +105,8 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
         <div
             className={`${sizeConfig.container} ${rounding} bg-gradient-to-br ${palette.bg} flex items-center justify-center relative overflow-hidden flex-shrink-0 ${className}`}
             title={name}
+            role="img"
+            aria-label={name}
         >
             {/* Decorative silhouette in background */}
             <div className="absolute inset-0 flex items-end justify-center">
@@ -126,7 +132,7 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
  */
 export const CharacterHeroPlaceholder: React.FC<{ name: string; imageUrl?: string }> = ({ name, imageUrl }) => {
     const palette = PALETTE[getColorIndex(name || '')];
-    const initial = name ? name.charAt(0).toUpperCase() : '?';
+    const initial = characterInitial(name);
 
     if (imageUrl) {
         return (

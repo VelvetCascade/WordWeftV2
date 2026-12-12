@@ -1,31 +1,95 @@
-import { SITE_ORIGIN, staticPages, primaryDiscoveryLinks } from './content.mjs';
-import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRoute, metadataFor, renderHead, bookPath, chapterPath, authorPath, segment, isPublicBook, publicChapters } from './metadata.mjs';
+import { DEFAULT_IMAGE, SITE_ORIGIN, staticPages, primaryDiscoveryLinks } from './content.mjs';
+import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRoute, metadataFor, renderHead, bookPath, chapterPath, authorPath, segment, isPublicBook, publicChapters, publicChapterTitle, publicBookAuthor, publicBookTitle, catalogStoryRows, hasIncompleteCatalogStories, catalogTextValues } from './metadata.mjs';
 
 const navigation = `<nav class="seo-public-nav" aria-label="Main navigation"><a href="/">WordWeft</a><a href="/category">Browse stories</a><a href="/writing-tools">Writing tools</a><a href="/features">Features</a><a href="/auth">Sign in</a></nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
-export const wrapPublic = body => navigation + `<main class="seo-landing">${body}</main>` + footer;
-const paragraphs = text => String(text || '').split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p>${h(line)}</p>`).join('');
-const links = (values, kind) => (values || []).filter(Boolean).map(value => `<a href="/${kind}/${segment(value)}">${h(value)}</a>`).join(' ');
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${book.title}`)}" width="200" height="300" loading="lazy"><h2>${h(book.title)}</h2></a><a href="${authorPath(book.author.id)}">${h(book.author.name)}</a><p>${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
-const pagination = (route, data) => `<nav class="seo-pagination" aria-label="Pagination">${route.page > 1 ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : ''}${data.hasMore ? `<a rel="next" href="${h(route.path)}?page=${route.page + 1}">Next page</a>` : ''}</nav>`;
-const readerGate = (book, chapters, locked) => `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading">${locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue ${h(book.title)} by signing in. Your place in the story will be kept for you.` : 'Sign in to finish this chapter and continue through the story. Your place will be kept for you.'}</p><p><a href="/auth">Sign in</a> <a href="/auth?view=signup">Create account</a></p>${locked && chapters[0] ? `<a href="${chapterPath(book.id, chapters[0].id)}">Read the preview</a>` : ''}</section>`;
+export const wrapPublic = body => `<a class="seo-skip-link" href="#main-content">Skip to main content</a>` + navigation + `<main id="main-content" tabindex="-1" class="seo-landing">${body}</main>` + footer;
+const paragraphs = (text, { preserveLines = false } = {}) => {
+  const source = String(text || '');
+  if (preserveLines && !/<\/?[a-z][^>]*>/i.test(source)) {
+    return source.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/)
+      .map(part => part.trim().split('\n').map(line => h(plainText(line))).join('<br>'))
+      .filter(Boolean).map(part => `<p dir="auto">${part}</p>`).join('');
+  }
+  return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${h(line)}</p>`).join('');
+};
+const links = (values, kind) => catalogTextValues(values).map(value => `<a href="/${kind}/${segment(value)}">${h(value)}</a>`).join(' ');
+const cardByline = book => {
+  const author = publicBookAuthor(book);
+  const id = author?.id;
+  const name = author?.name || 'Author unavailable';
+  return id ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name)}</span>`;
+};
+const storyByline = (book, prefix = 'By ') => {
+  const author = publicBookAuthor(book);
+  if (!author) return 'Author unavailable';
+  return prefix + (author.id ? `<a href="${authorPath(author.id)}">${h(author.name)}</a>` : h(author.name));
+};
+const publicCover = (book, { decorative = false } = {}) => {
+  const source = safeImage(book.coverUrl);
+  if (source === DEFAULT_IMAGE) return `<span class="seo-missing-cover"${decorative ? ' aria-hidden="true"' : ''}>No cover available</span>`;
+  return `<img src="${h(source)}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
+};
+const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(publicBookTitle(book))}</h2></a>${cardByline(book)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const pagination = (route, data) => {
+  const hasPrevious = route.page > 1;
+  const hasNext = data.hasMore === true && route.page < 100000;
+  if (!hasPrevious && !hasNext) return '';
+  const previous = hasPrevious ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : '';
+  const next = hasNext ? `<a rel="next" href="${h(route.path)}?page=${route.page + 1}">Next page</a>` : '';
+  return `<nav class="seo-pagination" aria-label="Pagination">${previous}<strong aria-current="page">Page ${route.page.toLocaleString('en')}</strong>${next}</nav>`;
+};
+const readerGate = (book, chapters, chapter, locked) => {
+  const returnQuery = new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
+  const signIn = '/auth?' + returnQuery;
+  returnQuery.set('view', 'signup');
+  const signUp = '/auth?' + returnQuery;
+  const availablePreview = locked ? chapters.find(item => item.access === 'PREVIEW') : undefined;
+  return `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading">${locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue ${h(publicBookTitle(book))} by signing in. You’ll return to this chapter after signing in.` : 'Sign in to finish this chapter and continue through the story. You’ll return to this chapter after signing in.'}</p><p><a href="${h(signIn)}">Sign in</a> <a href="${h(signUp)}">Create account</a></p>${availablePreview ? `<a href="${chapterPath(book.id, availablePreview.id)}">Read the preview</a>` : ''}</section>`;
+};
+
+const warningRow = (label, values) => {
+  const warnings = [...new Set(catalogTextValues(values))];
+  return warnings.length ? `<div><strong>${label}</strong> <bdi dir="auto">${h(warnings.join(', '))}</bdi></div>` : '';
+};
 
 export function renderPublicBody(route, data) {
   if (route.kind === 'catalog') {
     const label = route.value ? `${route.value} stories` : 'Stories and novels';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${h(label)}</h1><p>${h(metadataFor(route, data).description)}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${h(label)}</h1><p>${h(metadataFor(route, data).description)}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${data.incompleteStories ? '<p role="status">Some stories on this page could not be shown.</p>' : ''}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
   }
   if (route.kind === 'author') {
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1>${h(data.author.name)}</h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${bookCards(data.books)}${pagination(route, data)}`);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1>${h(data.author.name)}</h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${data.books.length ? bookCards(data.books) : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>'}${pagination(route, data)}`);
   }
   const book = data, chapters = publicChapters(book);
   if (route.kind === 'chapter') {
     const chapter = chapters.find(ch => ch.id === route.chapterId), index = chapters.indexOf(chapter);
-    const warnings = [...(book.contentWarnings || []), ...(chapter.contentWarnings || [])];
+    const warningRows = warningRow('Story content notes:', book.contentWarnings) + warningRow('Chapter content notes:', chapter.contentWarnings);
     const preview = chapter.access === 'PREVIEW';
-    return wrapPublic(`<a href="${bookPath(book.id)}">${h(book.title)}</a><header class="seo-hero"><p>Chapter ${index + 1} · by <a href="${authorPath(book.author.id)}">${h(book.author.name)}</a></p><h1>${h(chapter.title)}</h1></header>${warnings.length ? `<aside>Content notes: ${h(warnings.join(', '))}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${paragraphs(chapter.content)}</article>` : ''}${readerGate(book, chapters, !preview)}<nav class="seo-pagination" aria-label="Chapters">${index > 0 ? `<a href="${chapterPath(book.id, chapters[index - 1].id)}">Previous chapter</a>` : ''}<a href="${bookPath(book.id)}">All chapters</a>${index < chapters.length - 1 ? `<a href="${chapterPath(book.id, chapters[index + 1].id)}">Next chapter</a>` : ''}</nav>`);
+    const previewText = preview ? paragraphs(chapter.content, { preserveLines: true }) : '';
+    const jump = (position, label) => {
+      const target = chapters[position];
+      return target ? `<a href="${chapterPath(book.id, target.id)}">${label}: <bdi dir="auto">${h(publicChapterTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</a>` : '';
+    };
+    return wrapPublic(`<a href="${bookPath(book.id)}">${h(publicBookTitle(book))}</a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1 dir="auto">${h(publicChapterTitle(chapter, index))}</h1></header>${preview && chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warningRows ? `<aside class="seo-content-notes" aria-label="Content notes">${warningRows}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${previewText || '<p>No preview text is available for this chapter.</p>'}</article>` : ''}${readerGate(book, chapters, chapter, !preview)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
   }
-  return wrapPublic(`<header class="seo-book-header"><img src="${h(safeImage(book.coverUrl))}" alt="${h(`Cover of ${book.title}`)}" width="240" height="360"><div><p class="ww-page-eyebrow">${h(book.category || 'Original fiction')}</p><h1>${h(book.title)}</h1><p>By <a href="${authorPath(book.author.id)}">${h(book.author.name)}</a></p><p>${h(book.readingStatus || 'Ongoing')} · ${chapters.length} published chapters</p><p>${h(book.ageRating || 'ALL_AGES').replaceAll('_', ' ')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div><p>${h(book.summary)}</p>${chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}">Start reading →</a>` : ''}</div></header><section><h2>About this story</h2>${paragraphs(book.description || book.summary)}</section>${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2>Published chapters</h2><ol class="seo-chapters">${chapters.map((ch, index) => `<li><a href="${chapterPath(book.id, ch.id)}">${h(ch.title)}</a> <span>${index === 0 ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</ol></section>`);
+  const storyWarning = warningRow('Story content notes:', book.contentWarnings);
+  const storyDisclaimer = paragraphs(book.customDisclaimer);
+  const storyGuidance = storyWarning || storyDisclaimer
+    ? `<aside class="seo-content-notes" aria-label="Story guidance">${storyWarning}${storyDisclaimer ? `<div>${storyDisclaimer}</div>` : ''}</aside>`
+    : '';
+  const openPreview = chapters[0]?.access === 'PREVIEW' ? undefined : chapters.find(chapter => chapter.access === 'PREVIEW');
+  const startReading = chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}">${chapters[0].access === 'PREVIEW' ? 'Start reading →' : 'First chapter: sign in required'}</a>` : '';
+  const jumpToChapters = chapters.length > 1
+    ? '<noscript><a class="seo-chapter-jump" href="#published-chapters">Jump to published chapters</a></noscript>'
+    : '';
+  const previewLink = openPreview
+    ? `<a class="seo-chapter-jump" href="${chapterPath(book.id, openPreview.id)}">Read an open preview</a>`
+    : '';
+  const readingActions = previewLink || jumpToChapters
+    ? `<div class="seo-story-actions">${startReading}${previewLink}${jumpToChapters}</div>`
+    : startReading;
+  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow">${h(book.category || 'Original fiction')}</p><h1 dir="auto">${h(publicBookTitle(book))}</h1><p>${storyByline(book)}</p><p>${h(typeof book.readingStatus === 'string' && book.readingStatus.trim() || 'Status unavailable')} · ${chapters.length} published ${chapters.length === 1 ? 'chapter' : 'chapters'}</p><p>${h(typeof book.ageRating === 'string' && book.ageRating.trim() ? book.ageRating.replaceAll('_', ' ') : 'Age rating unavailable')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div><p>${h(book.summary)}</p>${storyGuidance}${readingActions}</div></header><section><h2>About this story</h2>${paragraphs(book.description || book.summary)}</section>${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2><ol class="seo-chapters">${chapters.map((ch, index) => `<li><a href="${chapterPath(book.id, ch.id)}">${h(publicChapterTitle(ch, index))}</a> <span>${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</ol></section>`);
 }
 
 export function documentHtml(template, meta, body, { noindex = false, persistNoindex = false } = {}) {
@@ -39,7 +103,14 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const noindex = preview || (!!host && host !== new URL(SITE_ORIGIN).host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1'));
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) };
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
-  const error = (status, title, message) => ({ status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p><a href="/category">Browse stories</a>`), { noindex: true, persistNoindex: noindex }) });
+  const error = (status, title, message) => {
+    const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
+    const invalidCatalogPage = status === 404 && route.kind === 'catalog' && route.page === 0;
+    const actionPath = canRetry ? route.path + (route.page > 1 ? `?page=${route.page}` : '') : invalidCatalogPage ? route.path : '';
+    const actionLabel = invalidCatalogPage ? 'Go to first page' : 'Try again';
+    const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${actionLabel}</a></p>` : '';
+    return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}<a href="/category">Browse stories</a>`), { noindex: true, persistNoindex: noindex }) };
+  };
   if (!['http:', 'https:'].includes(url.protocol)) return error(404, 'Page not found', 'This address is unavailable.');
   if (host === 'wordweftstudio.com') return redirect(SITE_ORIGIN + url.pathname + url.search);
   if (url.pathname.length > 1 && /\/$/.test(url.pathname)) return redirect(url.pathname.replace(/\/+$/, '') + url.search);
@@ -62,6 +133,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (!entries?.length) return error(404, 'Sitemap not found', 'This sitemap page does not exist.');
       return { status: 200, headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' }, body: xml(entries) };
     }
+    if (route.kind === 'catalog' && route.page === 0) return error(404, 'This catalogue page number is invalid.', 'Open the first page to browse this collection.');
     if (route.kind === 'missing' || route.page === 0) return error(404, 'Page not found', 'This page is unavailable.');
     if (route.kind === 'static' && route.path === '/' && renderHome) {
       let groups = { stories: [], novels: [], poems: [] };
@@ -91,7 +163,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (!data || (route.page > 1 && !data.books?.length)) return error(404, 'Author page unavailable', 'This author page is unavailable.');
     } else {
       data = await fetchJson(`/catalog?page=${route.page}${route.filter ? `&${route.filter}=${segment(route.value)}` : ''}`);
-      if (!data || (!data.books?.length && (route.value || route.page > 1))) return error(404, 'No stories at this address', 'Explore the library to find published stories.');
+      if (data && !Array.isArray(data.books)) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
+      if (!data || (!data.books.length && (route.value || route.page > 1))) return error(404, 'No stories at this address', 'Explore the library to find published stories.');
+      const books = catalogStoryRows(data.books);
+      if (data.books.length && !books.length) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
+      data = { ...data, books, incompleteStories: hasIncompleteCatalogStories(data.books) };
     }
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.

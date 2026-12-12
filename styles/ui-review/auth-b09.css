@@ -1,0 +1,19 @@
+/* Sign-up and sign-in are primary navigation choices, even at the bottom. */
+.account-v2-auth .ww-auth-card > .ww-auth-switch > button {
+  min-height: 44px;
+  padding-inline: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Give each signup agreement a full touch row and preserve the checkbox width. */
+.account-v2-auth .ww-auth-card .ww-auth-consents > label {
+  align-items: center;
+  min-height: 44px;
+  padding-block: 3px;
+}
+
+.account-v2-auth .ww-auth-card .ww-auth-consents input[type="checkbox"] {
+  flex-shrink: 0;
+  margin-top: 0;
+}

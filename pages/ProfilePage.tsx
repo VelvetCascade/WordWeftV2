@@ -1,5 +1,5 @@
 import '../styles/account-v2.css';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Book, User } from '../types';
 import { BookCard } from '../components/BookCard';
 import { Footer } from '../components/Footer';
@@ -19,9 +19,12 @@ import {
 import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ConnectionsModal } from '../components/ConnectionsModal';
 import { ResilientImage } from '../components/ResilientImage';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { readOptionalValue } from '../utils/optionalStorage';
-import { countLabel } from '../utils/profilePresentation';
+import { countLabel, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import * as api from '../api/client';
+import { manuscriptPlainText } from '../utils/manuscriptText';
 
 const StatCard: React.FC<{
     icon: React.ReactNode;
@@ -29,12 +32,13 @@ const StatCard: React.FC<{
     label: string;
     subLabel?: string;
     onClick?: () => void;
-}> = ({ icon, value, label, subLabel, onClick }) => {
+    buttonRef?: React.Ref<HTMLButtonElement>;
+}> = ({ icon, value, label, subLabel, onClick, buttonRef }) => {
     const content = (
         <>
             <div>
                 <div className="mb-3 text-accent">{icon}</div>
-                <p className="font-sans text-3xl font-bold tracking-tight text-text-rich dark:text-dark-text-rich">{value}</p>
+                <p className="font-sans text-3xl font-bold tracking-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{value}</p>
             </div>
             <div>
                 <p className="text-sm font-medium text-text-body dark:text-dark-text-body">{label}</p>
@@ -44,39 +48,159 @@ const StatCard: React.FC<{
     );
     const className = `ww-profile-stat-card h-full w-full rounded-2xl bg-background p-6 text-left dark:bg-dark-surface-alt ${onClick ? 'cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-dark-surface' : ''}`;
     return onClick
-        ? <button type="button" className={className} onClick={onClick}>{content}</button>
+        ? <button ref={buttonRef} type="button" className={className} onClick={onClick}>{content}</button>
         : <div className={className}>{content}</div>;
 };
 
-const formatReadingTime = (minutes: number) => {
-    if (!minutes) return '0m';
+const profileCount = (value: unknown) => {
+    const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+    return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
+};
+const profileCountLabel = (value: unknown) => profileCount(value)?.toLocaleString() ?? 'Unavailable';
+
+const formatReadingTime = (value: unknown) => {
+    const rawMinutes = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
+    if (typeof rawMinutes !== 'number' || !Number.isFinite(rawMinutes) || rawMinutes < 0 || rawMinutes > Number.MAX_SAFE_INTEGER) return 'Unavailable';
+    if (rawMinutes > 0 && rawMinutes < 1) return `Less than ${(1).toLocaleString()} min`;
+    const minutes = Math.floor(rawMinutes);
+    if (minutes === 0) return `${(0).toLocaleString()}m`;
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+    return hours > 0 ? `${hours.toLocaleString()}h ${mins.toLocaleString()}m` : `${mins.toLocaleString()}m`;
 };
 
-export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
+export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: string) => void }> = ({ user, onOwnUnfollow }) => {
     const [writtenBooks, setWrittenBooks] = useState<Book[]>([]);
-    const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(null);
+    const [portfolioLoading, setPortfolioLoading] = useState(true);
+    const readerLevel = typeof user.stats?.readerLevel === 'string' ? user.stats.readerLevel.trim() : '';
+    type ConnectionList = 'followers' | 'following';
+    const resumeOwnConnectionVisit = useRef<{ targetId: string; query: string; keyboard: boolean } | undefined>(undefined);
+    const [restoredConnections] = useState<ConnectionList | null>(() => {
+        if (typeof window === 'undefined' || window.location.pathname !== '/profile' || !isCurrentHistoryTraversal()) return null;
+        const saved = readHistoryState().wordWeftOwnConnections;
+        if (saved?.viewerId !== user.id || (saved.list !== 'followers' && saved.list !== 'following')) return null;
+        if (saved.visit && typeof saved.visit.targetId === 'string' && typeof saved.visit.query === 'string' && typeof saved.visit.keyboard === 'boolean') {
+            resumeOwnConnectionVisit.current = saved.visit;
+        }
+        return saved.list;
+    });
+    const [connectionList, setConnectionList] = useState<{ viewerId: string; list: ConnectionList } | null>(
+        () => restoredConnections ? { viewerId: user.id, list: restoredConnections } : null,
+    );
+    const connectionModalType = connectionList?.viewerId === user.id ? connectionList.list : null;
+    const followersTrigger = useRef<HTMLButtonElement>(null);
+    const followingTrigger = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        // Give the ordinary dialog focus trap a real return target on a newly restored page.
+        if (restoredConnections && document.activeElement === document.body) {
+            (restoredConnections === 'followers' ? followersTrigger : followingTrigger).current?.focus({ preventScroll: true });
+        }
+    }, [restoredConnections]);
+    useEffect(() => {
+        if (window.location.pathname === '/profile' && readHistoryState().wordWeftOwnConnections?.viewerId === user.id) {
+            updateHistoryState({ wordWeftOwnConnections: undefined });
+        }
+    }, [user.id]);
+    const setConnectionModalType = (list: ConnectionList | null) => setConnectionList(list ? { viewerId: user.id, list } : null);
+    const publicPreviewLink = useRef<HTMLAnchorElement>(null);
+    useEffect(() => {
+        if (window.location.pathname !== '/profile' || !isCurrentHistoryTraversal()) return;
+        const history = readHistoryState();
+        const saved = history.wordWeftProfilePreviewReturn;
+        if (!saved || saved.viewerId !== user.id || saved.entryId !== history.wordWeftEntryId) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftProfilePreviewReturn: null });
+            const link = publicPreviewLink.current;
+            if (!link || document.activeElement !== document.body) return;
+            link.focus({ preventScroll: true });
+            const bounds = link.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 56) {
+                link.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [user.id]);
     const [isShareOpen, setIsShareOpen] = useState(false);
     const [profileLoadError, setProfileLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
-    const [intent] = useState(() => readOptionalValue('ww_userRole'));
-    const writingProfile = writtenBooks.length > 0 || intent === 'writer' || intent === 'both';
-    const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC');
+    const portfolioHeading = useRef<HTMLHeadingElement>(null);
+    const portfolioRetryButton = useRef<HTMLButtonElement>(null);
+    const retryOwner = useRef<string | null>(null);
+    const readingHeading = useRef<HTMLHeadingElement>(null);
+    const readerRetryButton = useRef<HTMLButtonElement>(null);
+    const readerRetryOwner = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (readerRetryOwner.current === null) return;
+        if (readerRetryOwner.current !== user.id) { readerRetryOwner.current = null; return; }
+        if (portfolioLoading) return;
+        readerRetryOwner.current = null;
+        if (profileLoadError && document.activeElement === readingHeading.current) readerRetryButton.current?.focus();
+    }, [portfolioLoading, profileLoadError, user.id]);
+    useLayoutEffect(() => {
+        if (retryOwner.current === null) return;
+        if (retryOwner.current !== user.id) { retryOwner.current = null; return; }
+        if (portfolioLoading) return;
+        retryOwner.current = null;
+        if (profileLoadError && document.activeElement === portfolioHeading.current) portfolioRetryButton.current?.focus();
+    }, [portfolioLoading, profileLoadError, user.id]);
+
+    const [intent] = useState(() => readOptionalValue(`ww_userRole:${user.id}`));
+    const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
+    const hasKnownPublishedWork = user.writtenBooks?.some(book => book.publicationStatus === 'published') ?? false;
+    const showKnownPortfolioRecovery = hasKnownPublishedWork && (portfolioLoading || !!profileLoadError);
+    const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || showKnownPortfolioRecovery || intent === 'writer' || intent === 'both';
+    const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC').map(shelf => ({
+        ...shelf,
+        incompleteBooks: shelf.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()
+            || book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
+        books: [...new Map(shelf.books.filter(book => book && typeof book.id === 'string' && book.id.trim()
+            && book.publicationStatus === 'published').map(book => [book.id, book] as const)).values()],
+    }));
+    const genreLabels = new Map<string, string>();
+    if (Array.isArray(user.favoriteGenres)) for (const raw of user.favoriteGenres) {
+        if (typeof raw !== 'string' || !raw.trim()) continue;
+        const label = raw.trim();
+        const key = label.normalize('NFC').toLocaleLowerCase();
+        if (!genreLabels.has(key)) genreLabels.set(key, label);
+    }
+    const favoriteGenres = [...genreLabels.values()];
+    const website = profileWebsiteLink(user.website);
+    const rawBio = typeof user.bio === 'string' ? user.bio.trim() : '';
+    const bio = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawBio)
+        ? manuscriptPlainText(rawBio) : rawBio;
+    const profileLocation = typeof user.location === 'string' ? user.location.trim() : '';
+    const twitterLink = profileSocialLink('twitter', user.socials?.twitter);
+    const instagramLink = profileSocialLink('instagram', user.socials?.instagram);
+    const threadsLink = profileSocialLink('threads', user.socials?.threads);
+    const joinedAt = new Date(user.joinDate);
+    // A date-only value is a calendar day, not midnight in the viewer's time zone.
+    const joinedDateIsCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(user.joinDate);
+    const joinedDateLabel = user.joinDate && Number.isFinite(joinedAt.getTime())
+        ? joinedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
+        : null;
+    const joinedMonth = !joinedDateLabel ? null : joinedDateIsCalendarDate ? user.joinDate.slice(0, 7)
+        : `${String(joinedAt.getFullYear()).padStart(4, '0')}-${String(joinedAt.getMonth() + 1).padStart(2, '0')}`;
 
     useEffect(() => {
         let active = true;
+        setPortfolioLoading(true);
         setProfileLoadError('');
         api.getBooksByAuthor(user.id)
             .then(books => {
-                if (active) setWrittenBooks(books);
+                if (!active) return;
+                const readable = [...new Map(books.filter(book => book && typeof book.id === 'string'
+                    && book.id.trim() && book.publicationStatus === 'published').map(book => [book.id, book] as const)).values()];
+                if (!readable.length && hasKnownPublishedWork) {
+                    setProfileLoadError('Your published stories are missing from this list. Try loading them again.');
+                    return;
+                }
+                setWrittenBooks(readable);
             })
             .catch(() => {
                 if (active) setProfileLoadError('Your published stories could not be loaded.');
-            });
+            }).finally(() => { if (active) setPortfolioLoading(false); });
         return () => { active = false; };
-    }, [user.id, loadAttempt]);
+    }, [user.id, loadAttempt, hasKnownPublishedWork]);
 
     return (
         <div className="account-v2-profile ww-profile-page">
@@ -86,32 +210,32 @@ export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
                     <span className="ww-page-eyebrow">Your profile</span>
                     <div className="ww-profile-identity mt-5 flex flex-col items-start gap-8 md:flex-row">
                         <div className="ww-profile-avatar relative shrink-0">
-                            <ResilientImage src={user.avatarUrl} alt={user.name} fallbackLabel={user.name} className="h-32 w-32 rounded-3xl border-4 border-white object-cover shadow-lifted dark:border-dark-surface" />
-                            <div className="absolute -bottom-3 -right-3 rounded-xl bg-white p-1.5 shadow-md dark:bg-dark-surface">
-                                <span className="block rounded-lg bg-[#EAF1ED] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-yellow-900">{user.stats?.readerLevel || 'Novice'}</span>
-                            </div>
+                            <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={user.name} className="h-32 w-32 rounded-3xl border-4 border-white object-cover shadow-lifted dark:border-dark-surface" />
+                            {readerLevel && <div className="absolute -bottom-3 start-0 max-w-36 rounded-xl bg-white p-1.5 shadow-md dark:bg-dark-surface">
+                                <bdi dir="auto" className="block rounded-lg bg-[#EAF1ED] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-yellow-900 [overflow-wrap:anywhere]">{readerLevel}</bdi>
+                            </div>}
                         </div>
 
                         <div className="ww-profile-info w-full flex-1">
                             <div className="flex flex-col gap-5 md:flex-row md:justify-between">
                                 <div className="min-w-0">
-                                    <h1 className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{user.name}</h1>
-                                    <p className="max-w-2xl break-words text-lg leading-relaxed text-text-body dark:text-dark-text-body">{user.bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
+                                    <h1 dir="auto" className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{user.name}</h1>
+                                    <p dir="auto" className="max-w-2xl whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext] text-lg leading-relaxed text-text-body dark:text-dark-text-body">{bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        <p>Joined {new Date(user.joinDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}</p>
-                                        {user.location && <p>Based in {user.location}</p>}
-                                        {user.website && <a href={user.website.startsWith('http') ? user.website : `https://${user.website}`} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{user.website.replace(/^https?:\/\//, '')}</a>}
+                                        {joinedDateLabel && joinedMonth && <p>Joined <time dateTime={joinedMonth}>{joinedDateLabel}</time></p>}
+                                        {profileLocation && <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">Based in <bdi dir="auto">{profileLocation}</bdi></p>}
+                                        {website && <a href={website.href} target="_blank" rel="noopener noreferrer" className="break-all text-accent transition-colors hover:text-primary hover:underline">{website.label} <span className="whitespace-nowrap text-xs">(new tab)</span></a>}
                                     </div>
                                     <div className="mt-6 flex flex-wrap items-center gap-3">
-                                        {user.socials?.twitter && <a href={user.socials.twitter} target="_blank" rel="noreferrer" aria-label="Open Twitter profile" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
-                                        {user.socials?.instagram && <a href={user.socials.instagram} target="_blank" rel="noreferrer" aria-label="Open Instagram profile" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
-                                        {user.socials?.threads && <a href={user.socials.threads} target="_blank" rel="noreferrer" aria-label="Open Threads profile" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
-                                        {!!user.favoriteGenres?.length && <div className="ww-profile-genres flex flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{user.favoriteGenres.map(genre => <button type="button" key={genre} onClick={() => { window.location.hash = `/genre/${encodeURIComponent(genre)}`; }} className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-500 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400">{genre}</button>)}</div>}
+                                        {twitterLink && <a href={twitterLink} target="_blank" rel="noreferrer" aria-label="Open X profile (new tab)" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
+                                        {instagramLink && <a href={instagramLink} target="_blank" rel="noreferrer" aria-label="Open Instagram profile (new tab)" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
+                                        {threadsLink && <a href={threadsLink} target="_blank" rel="noreferrer" aria-label="Open Threads profile (new tab)" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
+                                        {!!favoriteGenres.length && <div className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{favoriteGenres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigatePath(event.currentTarget.getAttribute("href")!); }} className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:min-w-11 max-[640px]:items-center max-[640px]:justify-center rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-700 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></a>)}</div>}
                                     </div>
                                 </div>
 
                                 <div className="ww-profile-actions flex shrink-0 gap-2 self-start">
-                                    <button type="button" onClick={() => { window.location.hash = '/edit-profile'; }} className="flex items-center gap-2 rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-gray-200 dark:bg-dark-surface-alt dark:hover:bg-dark-border"><Cog6ToothIcon className="h-4 w-4" /> Edit profile</button>
+                                    <a href="/edit-profile" className="flex items-center gap-2 rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-gray-200 dark:bg-dark-surface-alt dark:hover:bg-dark-border"><Cog6ToothIcon className="h-4 w-4" /> Edit profile</a>
                                     <button type="button" onClick={() => setIsShareOpen(true)} className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-primary"><ShareIcon className="h-4 w-4" /> Share profile</button>
                                 </div>
                             </div>
@@ -119,30 +243,49 @@ export const ProfilePage: React.FC<{ user: User }> = ({ user }) => {
                     </div>
 
                     <div className="ww-profile-stats mt-12 grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
-                        <StatCard icon={<TrophyIcon className="h-6 w-6" />} value={user.stats?.readerLevel || 'Novice'} label="Reader rank" subLabel="Based on words read" />
-                        <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes || 0)} label="Time reading" />
-                        <StatCard icon={<DocumentPlusIcon className="h-6 w-6" />} value={(user.stats?.totalWordsRead || 0).toLocaleString()} label="Words read" />
-                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={user.followersCount || 0} label={(user.followersCount || 0) === 1 ? "Follower" : "Followers"} onClick={() => setConnectionModalType('followers')} />
-                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={user.followingCount || 0} label="Following" onClick={() => setConnectionModalType('following')} />
+                        <StatCard icon={<TrophyIcon className="h-6 w-6" />} value={readerLevel || 'Unavailable'} label="Reader rank" subLabel="Based on words read" />
+                        <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes)} label="Time reading" />
+                        <StatCard icon={<DocumentPlusIcon className="h-6 w-6" />} value={profileCountLabel(user.stats?.totalWordsRead)} label="Words read" />
+                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={profileCountLabel(user.followersCount)} label={profileCount(user.followersCount) === 1 ? "Follower" : "Followers"} buttonRef={followersTrigger} onClick={() => setConnectionModalType('followers')} />
+                        <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={profileCountLabel(user.followingCount)} label="Following" buttonRef={followingTrigger} onClick={() => setConnectionModalType('following')} />
                     </div>
                 </div>
             </header>
 
-            {profileLoadError && <div role="alert" className="container mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm text-danger"><span>{profileLoadError}</span><button type="button" className="font-bold underline" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry</button></div>}
+            {profileLoadError && !writingProfile && <div role="alert" className="container mx-auto mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/5 px-5 py-3 text-sm text-danger"><span id="your-profile-stories-error">{profileLoadError}</span><button ref={readerRetryButton} type="button" aria-describedby="your-profile-stories-error" className="inline-flex min-h-11 items-center rounded-md px-2 font-bold underline focus-visible:outline focus-visible:outline-2" onClick={event => {
+                readerRetryOwner.current = event.detail === 0 && document.activeElement === event.currentTarget ? user.id : null;
+                if (readerRetryOwner.current !== null) readingHeading.current?.focus();
+                setLoadAttempt(attempt => attempt + 1);
+            }}>Retry</button></div>}
 
-            <main className="container mx-auto px-4 py-10 sm:px-6">
-                <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading">Stories you choose to share</h2><p>Your reading history and progress stay private. Only shelves you mark public appear to visitors.</p></div><a href={`/author/${encodeURIComponent(user.id)}`} className="font-semibold text-accent">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words">{shelf.name} · {countLabel(shelf.books.length, 'story', 'stories')}</h3><div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><button type="button" onClick={() => { window.location.hash = '/library'; }}>Open your library</button></div>}<p className="mt-4 text-sm">Your reading statistics are {user.publicReadingStats ? 'public' : 'private'}. <a href="/edit-profile" className="text-accent underline">Manage profile visibility</a>.</p></section>
+            <div className="container mx-auto px-4 py-10 sm:px-6">
+                <section aria-labelledby="reading-profile-heading" className="mb-10"><div className="ww-profile-section-head"><div><span>Your reading identity</span><h2 id="reading-profile-heading" ref={readingHeading} tabIndex={-1} className="focus-visible:!outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories you choose to share</h2><p>Your reading history and chapter progress stay private. Visitors can see shelves you mark public and, if you turn on public reading statistics, totals like time spent reading.</p></div><a ref={publicPreviewLink} href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
+                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const entryId = readHistoryState().wordWeftEntryId;
+                    updateHistoryState({ wordWeftProfilePreviewReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId ? { viewerId: user.id, entryId } : null });
+                }} className="inline-flex min-h-11 items-center rounded font-semibold text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Preview public profile →</a></div>{publicShelves.length ? publicShelves.map(shelf => <div key={shelf.id} className="mb-8"><h3 className="font-sans text-xl mb-4 break-words"><bdi dir="auto">{typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name : 'Untitled public shelf'}</bdi> · {countLabel(shelf.books.length, 'story', 'stories')}{shelf.incompleteBooks && ' shown'}</h3>{shelf.incompleteBooks && <p className="mb-3 text-sm">Some stories’ publication status couldn’t be confirmed, so they aren’t shown here.</p>}{shelf.books.length === 0 && !shelf.incompleteBooks && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">This shelf has no published stories to show. <a href="/library" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Manage shelves in Library</a></p>}<div className="ww-account-story-grid grid grid-cols-2 md:grid-cols-5 gap-6">{shelf.books.map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div></div>) : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Make your profile a little more you.</h3><p>Create a favorites shelf in your library, then choose Public if you want visitors to see it.</p><a href="/library" className="ww-profile-action-link">Open your library</a></div>}<div className="mt-4 flex flex-wrap items-center gap-x-2 text-sm"><p>{user.publicReadingStats === true ? 'Your reading statistics are public.' : user.publicReadingStats === false ? 'Your reading statistics are private.' : 'WordWeft couldn’t confirm whether your reading statistics are public.'}</p><a href="/edit-profile?section=security" className="inline-flex min-h-11 items-center rounded font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Manage profile visibility</a></div></section>
                 {writingProfile && <section aria-labelledby="portfolio-heading">
                     <div className="ww-profile-section-head">
-                        <div><span>Written by you</span><h2 id="portfolio-heading">Your published work</h2><p>This is the work readers see when they visit your portfolio.</p></div>
-                        <button type="button" onClick={() => { window.location.hash = '/write/book/create'; }}><PlusIcon className="h-4 w-4" /> New story</button>
+                        <div><span>Written by you</span><h2 id="portfolio-heading" ref={portfolioHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your published work</h2><p>This is the work readers see when they visit your portfolio.</p></div>
+                        <a href="/write/book/create" className="ww-profile-action-link"><PlusIcon className="h-4 w-4" /> New story</a>
                     </div>
-                    {writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>Your portfolio is ready for its first story.</h3><p>Publish a story and it will appear here automatically.</p><button type="button" onClick={() => { window.location.hash = '/write'; }}>Open writer studio</button></div>}
+                    {portfolioLoading ? <p role="status" className="py-8 text-sm">Loading your published work…</p>
+                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p id="your-profile-portfolio-error">{profileLoadError}</p><button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-error" className="min-h-11 font-bold underline" onClick={event => {
+                        retryOwner.current = event.detail === 0 && document.activeElement === event.currentTarget ? user.id : null;
+                        if (retryOwner.current !== null) portfolioHeading.current?.focus({ preventScroll: true });
+                        setPortfolioLoading(true);
+                        setLoadAttempt(attempt => attempt + 1);
+                    }}>Retry published work</button></div>
+                    : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
                 </section>}
-            </main>
+            </div>
 
-            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => setConnectionModalType(null)} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} />
-            <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} />
+            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => { resumeOwnConnectionVisit.current = undefined; setConnectionModalType(null); }} resumeVisit={resumeOwnConnectionVisit.current} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} onOpenProfile={visit => {
+                if (connectionModalType && window.location.pathname === '/profile') {
+                    updateHistoryState({ wordWeftOwnConnections: { viewerId: user.id, list: connectionModalType, visit } });
+                }
+            }} />
+            <AuthorShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} author={user} authorBooks={writtenBooks} onRetryAuthorBooks={() => setLoadAttempt(value => value + 1)} authorBooksStatus={portfolioLoading ? 'loading' : profileLoadError ? 'error' : 'ready'} />
             <Footer />
         </div>
     );

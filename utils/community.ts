@@ -1,5 +1,11 @@
 import type { Circle, CommunityComment, CreatePostInput, FeedMode, PostDraft, PostType } from '../types/community';
 
+export function knownCommunityBadges(value: unknown): ('VERIFIED_CREATOR' | 'EDITORIAL_STAFF' | 'COMMUNITY_MODERATOR')[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((badge): badge is 'VERIFIED_CREATOR' | 'EDITORIAL_STAFF' | 'COMMUNITY_MODERATOR' =>
+    badge === 'VERIFIED_CREATOR' || badge === 'EDITORIAL_STAFF' || badge === 'COMMUNITY_MODERATOR'))];
+}
+export const pollChoiceKey = (choice: string) => choice.trim().normalize('NFC').toLowerCase();
 export const POST_LABELS: Record<PostType, string> = { UPDATE: 'Update', RELEASE: 'Release', POLL: 'Poll', WORKSHOP: 'Workshop', RECOMMENDATION: 'Recommendation' };
 export const WARNING_LABELS: Record<string, string> = { SPOILERS: 'Spoilers', VIOLENCE: 'Violence', SEXUAL_CONTENT: 'Sexual content', STRONG_LANGUAGE: 'Strong language', SENSITIVE_THEMES: 'Sensitive themes' };
 export function validatePost(draft: PostDraft): Record<string, string> {
@@ -10,7 +16,7 @@ export function validatePost(draft: PostDraft): Record<string, string> {
   if ((['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) || title) && (title.length < 3 || title.length > 140)) errors.title = 'Use a title between 3 and 140 characters.';
   if (draft.type === 'POLL') {
     const options = (draft.pollOptions || []).map(option => option.trim());
-    if (options.length < 2 || options.length > 6 || options.some(option => !option || option.length > 100) || new Set(options.map(option => option.toLowerCase())).size !== options.length) errors.pollOptions = 'Add 2–6 different options, each between 1 and 100 characters.';
+    if (options.length < 2 || options.length > 6 || options.some(option => !option || option.length > 100) || new Set(options.map(pollChoiceKey)).size !== options.length) errors.pollOptions = 'Add 2–6 different options, each between 1 and 100 characters.';
   }
   if (draft.type === 'RELEASE' && !draft.attachment?.owned) errors.attachment = 'Attach one of your published stories.';
   if (draft.type === 'RECOMMENDATION' && (!draft.attachment || draft.attachment.owned)) errors.attachment = 'Choose a published story by another author.';
@@ -25,8 +31,12 @@ export function mergeById<T extends { id: string }>(previous: T[], incoming: T[]
 }
 export function groupComments(comments: CommunityComment[]) {
   const chronological = (left: CommunityComment, right: CommunityComment) => {
-    const time = (Date.parse(left.createdAt) || 0) - (Date.parse(right.createdAt) || 0);
-    return time || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
+    const stamp = (value: unknown) => typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    const first = stamp(left.createdAt), second = stamp(right.createdAt);
+    const firstKnown = Number.isFinite(first), secondKnown = Number.isFinite(second);
+    if (firstKnown !== secondKnown) return firstKnown ? -1 : 1;
+    if (firstKnown && secondKnown && first !== second) return first - second;
+    return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
   };
   const ordered = [...comments].sort(chronological);
   const roots = ordered.filter(comment => !comment.parentCommentId);
@@ -37,15 +47,28 @@ export function groupComments(comments: CommunityComment[]) {
 export function commentVisibilityDelta(before: Pick<CommunityComment, 'status'> | undefined, after: Pick<CommunityComment, 'status'> | undefined): number {
   return Number(after?.status === 'ACTIVE') - Number(before?.status === 'ACTIVE');
 }
+const isCommunityCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+export const readCommunityCount = (value: unknown): number | null => {
+  const n = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  return isCommunityCount(n) ? n : null;
+};
 export function withCommentCountDelta<T extends { commentCount: number }>(post: T, delta: number): T {
-  return { ...post, commentCount: Math.max(0, post.commentCount + delta) };
+  const count = readCommunityCount(post.commentCount);
+  if (count === null || !Number.isSafeInteger(count + delta)) return post;
+  return { ...post, commentCount: Math.max(0, count + delta) };
 }
 export function communityReplyTargetId(comment: Pick<CommunityComment, 'id'>): string { return comment.id; }
 export function canShowCommunityContent(status: CommunityComment['status'], canModerate: boolean): boolean {
   return status === 'ACTIVE' || status === 'REMOVED' && canModerate;
 }
-export function canShowCommunityDiscussion(contentWarnings: string[], revealed: boolean): boolean {
-  return contentWarnings.length === 0 || revealed;
+export function communityVisibleWarnings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.map(warning => typeof warning === 'string' && warning.trim() ? warning : 'UNAVAILABLE')
+    : ['UNAVAILABLE'];
+}
+export function canShowCommunityDiscussion(contentWarnings: unknown, revealed: boolean): boolean {
+  return communityVisibleWarnings(contentWarnings).length === 0 || revealed;
 }
 export function optimisticReaction<T extends { liked: boolean; likeCount: number; saved?: boolean }>(post: T, kind: 'like' | 'save', active: boolean): T {
   return kind === 'save' ? { ...post, saved: active } : { ...post, liked: active, likeCount: Math.max(0, post.likeCount + (active === post.liked ? 0 : active ? 1 : -1)) };
@@ -56,8 +79,16 @@ export function discussLink(bookId: string, chapterId?: string | null, owned = f
   return `#/community?${params}`;
 }
 export function communityNotificationPostId(notification: { type: string; entityType?: string; entityId: string; metadata?: Record<string, string> }): string | null {
-  if (notification.metadata?.postId && (notification.type.startsWith('COMMUNITY_') || notification.type === 'CONTENT_REPORT_NOTICE' || notification.entityType === 'COMMUNITY_POST')) return notification.metadata.postId;
-  return notification.entityType === 'COMMUNITY_POST' || notification.type.startsWith('COMMUNITY_') ? notification.entityId : null;
+  const isCommunityType = typeof notification.type === 'string' && notification.type.startsWith('COMMUNITY_');
+  const postId = notification.metadata?.postId;
+  if (typeof postId === 'string' && postId.trim() && (isCommunityType || notification.type === 'CONTENT_REPORT_NOTICE' || notification.entityType === 'COMMUNITY_POST')) return postId;
+  return (notification.entityType === 'COMMUNITY_POST' || isCommunityType) && typeof notification.entityId === 'string' && notification.entityId.trim() ? notification.entityId : null;
+}
+export function communityNotificationPostTarget(notification: Parameters<typeof communityNotificationPostId>[0]) {
+  const postId = communityNotificationPostId(notification);
+  if (!postId) return null;
+  const isDiscussion = notification.type === 'COMMUNITY_COMMENT' || notification.type === 'COMMUNITY_REPLY';
+  return { name: 'community-post' as const, postId, commentFragment: isDiscussion ? '#community-conversation' : undefined };
 }
 export function communityError(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 export function communityFeedMode(query: string): FeedMode {

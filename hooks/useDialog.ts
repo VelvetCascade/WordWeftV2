@@ -55,16 +55,32 @@ export function useDialog(open: boolean, onClose: () => void, dismissible = true
     window.addEventListener('resize', updateAvailableHeight);
     const frame = requestAnimationFrame(() => {
       const preferred = ref.current?.querySelector<HTMLElement>('[data-dialog-focus]');
+      const fallback = dialog?.querySelector<HTMLElement>('[data-dialog-focus-if-clipped]');
+      if (preferred && fallback && dialog) {
+        const control = preferred.getBoundingClientRect();
+        const pane = dialog.getBoundingClientRect();
+        if (control.top < pane.top || control.bottom > pane.bottom) {
+          fallback.focus({ preventScroll: true });
+          return;
+        }
+      }
       (preferred || controls()[0] || ref.current)?.focus({ preventScroll: true });
     });
     const keydown = (event: KeyboardEvent) => {
-      if (dialogStack[dialogStack.length - 1] !== identity) return;
-      if (event.key === 'Escape' && dismissibleRef.current) { event.preventDefault(); closeRef.current(); }
+      if (dialogStack[dialogStack.length - 1] !== identity || event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') {
+        if (!event.defaultPrevented && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && dismissibleRef.current) {
+          event.preventDefault();
+          closeRef.current();
+        }
+        return;
+      }
       if (event.key !== 'Tab') return;
       const items = controls();
       if (!items.length) { event.preventDefault(); ref.current?.focus(); return; }
       const first = items[0], last = items[items.length - 1];
-      if (event.shiftKey && (document.activeElement === first || !ref.current?.contains(document.activeElement))) {
+      const atHeadingFallback = document.activeElement?.matches('[data-dialog-focus-if-clipped]');
+      if (event.shiftKey && (document.activeElement === first || atHeadingFallback || !ref.current?.contains(document.activeElement))) {
         event.preventDefault(); last.focus();
       } else if (!event.shiftKey && (document.activeElement === last || !ref.current?.contains(document.activeElement))) {
         event.preventDefault(); first.focus();

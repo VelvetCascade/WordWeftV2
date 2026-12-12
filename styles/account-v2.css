@@ -19,11 +19,13 @@
 .account-v2-auth .ww-auth-close{top:22px!important;right:22px!important;min-width:44px;min-height:44px}
 .account-v2-auth .ww-auth-back{top:22px!important;left:22px!important;min-width:44px;min-height:44px}
 .account-v2-auth .ww-reset-back{position:absolute;top:22px;left:22px;min-width:44px;min-height:44px}
-.account-v2-auth .ww-auth-card form{display:grid;gap:21px}.account-v2-auth .ww-auth-card form>*{margin-top:0!important}
+.account-v2-auth .ww-auth-card form{display:grid;grid-template-columns:minmax(0,1fr);gap:21px}.account-v2-auth .ww-auth-card form>*{margin-top:0!important}
 .account-v2-auth label,.account-v2-settings label,.account-v2-dialog label{color:var(--account-ink)!important;font-size:13px;font-weight:600;margin-bottom:9px}
 .account-v2-auth input:not([type='checkbox']):not([type='hidden']),.account-v2-auth select,.account-v2-settings input:not([type='checkbox']),.account-v2-settings textarea,.account-v2-dialog input:not([type='checkbox']),.account-v2-dialog select,.account-v2-dialog textarea{min-height:50px;border:1px solid var(--account-line)!important;border-radius:5px!important;background:#fff!important;color:var(--account-ink)!important;box-shadow:none!important;font-size:15px;line-height:1.5}
 .account-v2-auth input:not([type='checkbox']):not([type='hidden']){background:transparent!important}
-.account-v2-auth input::placeholder,.account-v2-settings input::placeholder,.account-v2-dialog input::placeholder,.account-v2-dialog textarea::placeholder{color:#9e9c96;opacity:1}
+.account-v2-auth input::placeholder{color:var(--account-copy);opacity:1}
+.account-v2-settings input::placeholder,.account-v2-dialog input::placeholder,.account-v2-dialog textarea::placeholder{color:#9e9c96;opacity:1}
+.account-v2-auth .ww-auth-card h1.ww-reset-confirmation:focus{outline:2px solid var(--account-teal);outline-offset:5px;border-radius:3px}
 .account-v2-auth input:focus,.account-v2-settings input:focus,.account-v2-settings textarea:focus{border-color:var(--account-teal)!important;outline:2px solid #28675e18;outline-offset:1px}
 .account-v2-auth input[type='checkbox'],.account-v2-settings input[type='checkbox']{color:var(--account-teal);accent-color:var(--account-teal)}
 .account-v2-auth .ww-auth-card button[type='submit']{min-height:52px;border-radius:10px!important;color:#fff!important;background:var(--account-umber)!important;transform:none!important;box-shadow:0 2px 4px #191c1c12!important;font-size:15px}
@@ -64,7 +66,7 @@
 .account-v2-author .ww-author-eyebrow{font:600 10px/1.3 'Rubik',sans-serif!important;color:var(--account-umber);margin-bottom:8px;letter-spacing:.1em}
 .account-v2-profile h1,.account-v2-author h1{font:750 36px/1.15 'Rubik',sans-serif!important;letter-spacing:-.045em}
 .account-v2-profile .ww-profile-info p.text-lg,.account-v2-author .ww-author-info>p.text-lg{font:400 15px/1.9 'Rubik',sans-serif!important;color:var(--account-copy)!important;max-width:700px}
-.account-v2-profile .ww-profile-actions button,.account-v2-author .ww-author-action{min-height:44px!important;border-radius:8px!important;box-shadow:0 2px 4px #191c1c12!important;transform:none!important;font:600 13px/1.4 'Rubik',sans-serif!important}
+.account-v2-profile .ww-profile-actions :is(a,button),.account-v2-author .ww-author-action{min-height:44px!important;border-radius:8px!important;box-shadow:0 2px 4px #191c1c12!important;transform:none!important;font:600 13px/1.4 'Rubik',sans-serif!important}
 .account-v2-profile .ww-profile-actions button:last-child,.account-v2-author .ww-author-action:not(.bg-gray-100){background:var(--account-umber)!important;color:#fff}
 .account-v2-author .ww-author-share-action{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:8px!important;font:500 13px/1.4 'Rubik',sans-serif;background:#fff}
 .account-v2-profile .ww-profile-stats,.account-v2-author .ww-author-stats{display:flex!important;flex-wrap:wrap;overflow:visible;gap:20px!important;margin:26px 0 0 148px!important;padding:0}
@@ -84,7 +86,7 @@
 .account-v2-profile .ww-profile-section-head h2{font:650 26px/1.3 'Rubik',sans-serif}.account-v2-profile .ww-profile-empty{background:transparent;border-radius:8px;min-height:270px}
 .account-v2-profile .ww-profile-section-head>button,.account-v2-profile .ww-profile-empty button{background:var(--account-umber);border-radius:8px;font-family:'Rubik',sans-serif;min-height:44px}
 .account-v2-profile .ww-profile-empty h3{color:var(--account-ink);font:650 22px/1.4 'Rubik',sans-serif}.account-v2-author .ww-author-content .rounded-2xl{border-radius:8px;box-shadow:none}
-.account-v2-notifications{background:var(--account-paper)!important;padding-top:44px}.account-v2-notifications main{max-width:940px!important;padding:0 28px 72px}
+.account-v2-notifications{background:var(--account-paper)!important;padding-top:44px}.account-v2-notifications .ww-notification-main{max-width:940px!important;padding:0 28px 72px}
 .ww-notifications-header{padding-bottom:24px}.ww-notifications-header h1{font:750 40px/1.15 'Rubik',sans-serif!important;letter-spacing:-.04em}
 .ww-notifications-header .ww-page-eyebrow{color:var(--account-teal);font-size:10px;font-weight:650;letter-spacing:.12em;margin-bottom:16px;text-transform:uppercase}
 .ww-notifications-header button{display:flex;align-items:center;gap:8px;min-height:44px;border-radius:7px;font-size:12px;box-shadow:0 2px 4px #191c1c0a}
@@ -117,9 +119,12 @@
 .account-v2-settings .ww-settings-nav{position:static;display:flex;gap:8px;overflow-x:auto;margin:0 0 28px;padding:6px;border-radius:8px;background:#fff!important;backdrop-filter:none}.account-v2-settings .ww-settings-nav button,.account-v2-settings .ww-settings-nav>a{flex:0 0 auto;width:auto;white-space:nowrap;padding:10px 12px;min-height:44px}.account-v2-settings .ww-settings-panel{padding:0!important}.account-v2-settings .ww-settings-savebar{gap:12px}.account-v2-settings .ww-settings-savebar>div:last-child{width:100%;justify-content:flex-start}.account-v2-settings .ww-settings-panel-head{gap:10px}
 .account-v2-profile .ww-profile-hero,.account-v2-author .ww-author-hero{padding-top:20px}.ww-account-profile-banner{height:145px;margin-inline:20px;border-radius:7px}.account-v2-profile .ww-profile-identity,.account-v2-author .ww-author-identity{flex-direction:column;align-items:flex-start!important;gap:8px!important}.account-v2-profile .ww-profile-hero-inner,.account-v2-author .ww-author-hero-inner{padding-inline:24px!important}.account-v2-profile .ww-profile-avatar,.account-v2-author .ww-author-avatar{margin-top:-32px}
 .account-v2-profile .ww-profile-avatar>:is(img,.resilient-image-fallback),.account-v2-profile .ww-profile-avatar>div:first-child,.account-v2-author .ww-author-avatar>:is(img,.resilient-image-fallback),.account-v2-author .ww-author-avatar>div:first-child{width:94px!important;height:94px!important}.account-v2-profile .ww-profile-hero-inner>.ww-page-eyebrow{margin:18px 0 10px}.account-v2-profile .ww-profile-info,.account-v2-author .ww-author-info{padding-top:12px;text-align:left!important}.account-v2-profile h1,.account-v2-author h1{font-size:31px!important;text-align:left!important}.account-v2-author .ww-author-title-row{justify-content:flex-start}
-.account-v2-profile .ww-profile-info .flex.flex-wrap,.account-v2-profile .ww-profile-actions,.account-v2-profile .ww-profile-genres{justify-content:flex-start}.account-v2-profile .ww-profile-actions{width:auto;flex-direction:row;flex-wrap:wrap}.account-v2-profile .ww-profile-actions button{width:auto}.account-v2-profile .ww-profile-stats,.account-v2-author .ww-author-stats{margin:20px 0 0!important;gap:10px 18px!important}.account-v2-profile .ww-profile-stat-card,.account-v2-author .ww-author-stats>div{min-height:36px!important}
+.account-v2-profile .ww-profile-info .flex.flex-wrap,.account-v2-profile .ww-profile-actions,.account-v2-profile .ww-profile-genres{justify-content:flex-start}.account-v2-profile .ww-profile-actions{width:auto;flex-direction:row;flex-wrap:wrap}.account-v2-profile .ww-profile-actions :is(a,button){width:auto}.account-v2-profile .ww-profile-stats,.account-v2-author .ww-author-stats{margin:20px 0 0!important;gap:10px 18px!important}.account-v2-profile .ww-profile-stat-card,.account-v2-author .ww-author-stats>div{min-height:36px!important}
+@media (max-width: 760px), (pointer: coarse) {
+  .account-v2-profile button.ww-profile-stat-card { min-height: 44px !important; }
+}
 .account-v2-author .ww-account-story-grid,.account-v2-profile .ww-account-story-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:26px 16px!important}.account-v2-author .ww-account-story-grid .ww-book-cover-wrap,.account-v2-profile .ww-account-story-grid .ww-book-cover-wrap{aspect-ratio:1.1!important}.account-v2-author .ww-account-story-grid .ww-book-info h3,.account-v2-profile .ww-account-story-grid .ww-book-info h3{font-size:19px!important}
-.account-v2-notifications{padding-top:30px}.account-v2-notifications main{padding-inline:20px}.ww-notifications-header h1{font-size:33px!important}.ww-notifications-header{align-items:flex-start!important}.ww-notification-row{padding:16px 14px!important;gap:12px}.ww-notification-tabs{gap:18px!important}
+.account-v2-notifications{padding-top:30px}.account-v2-notifications .ww-notification-main{padding-inline:20px}.ww-notifications-header h1{font-size:33px!important}.ww-notifications-header{align-items:flex-start!important}.ww-notification-row{padding:16px 14px!important;gap:12px}.ww-notification-tabs{gap:18px!important}
 .account-v2-dialog{align-items:flex-end!important;padding:0!important}.account-v2-dialog>div{border-radius:14px 14px 0 0!important;max-height:calc(100dvh - 32px);max-width:100%!important;padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(prefers-reduced-motion:reduce){.account-v2-auth *,.account-v2-welcome *{animation:none!important;transition:none!important}}
@@ -172,3 +177,48 @@
 .account-v2-settings .ww-settings-panel a{color:#246257!important}.dark .account-v2-settings .ww-settings-panel a{color:#9ccbbb!important}
 .dark .account-v2-settings .ww-settings-panel h3{color:var(--account-ink)!important}
 .dark .account-v2-author :is(.text-gray-400,.text-gray-500){color:var(--account-copy)!important}
+
+/* The list clips outward focus outlines at its bottom and sides. */
+.account-v2-notifications .ww-notification-list .ww-notification-load-more:focus-visible {
+    outline-offset: -4px;
+}
+
+.v2-route-surface :is(h1,h2)[data-profile-retry-focus="true"][tabindex="-1"]:focus{outline:2px solid var(--account-teal, #28675e);outline-offset:4px;border-radius:3px}
+
+/* The tour card follows the account theme, not the old dark-only demo. */
+.account-v2-welcome .wj-spoiler-text { color: var(--account-ink); }
+.account-v2-welcome .wj-spoiler-revealed { color: var(--account-ink) !important; }
+
+.account-v2-welcome :is(.wj-char-text, .wj-char-mention, .wj-char-mention:hover) { color: var(--account-ink); }
+.account-v2-welcome .wj-char-hint { color: var(--account-copy); }
+
+.account-v2-welcome .wj-content { min-height: 0; overflow-y: auto; align-items: safe center; scrollbar-width: thin; }
+.account-v2-welcome .wj-nav { flex-shrink: 0; }
+
+.account-v2-welcome .wj-theme-buttons { flex-wrap: wrap; }
+.account-v2-welcome .wj-theme-btn { min-height: 44px; }
+
+.account-v2-welcome .wj-world-sidebar-demo { background: var(--account-panel, var(--account-paper)); border-color: var(--account-line); }
+.account-v2-welcome :is(.wj-world-header-demo, .wj-world-item-demo) { color: var(--account-ink); }
+.account-v2-welcome .wj-world-tab-demo { color: var(--account-ink); }
+
+.account-v2-welcome .wj-mini-editor { background: var(--account-paper); color: var(--account-ink); }
+.account-v2-welcome .wj-mention-text { color: var(--account-ink); }
+.account-v2-welcome .wj-mention-item small { color: #ded2ca; }
+
+.account-v2-welcome .wj-mood-pill { color: var(--account-ink); background: var(--account-paper); border-color: var(--account-line); }
+.account-v2-welcome .wj-mood-pill:hover { border-color: var(--account-copy); }
+.account-v2-welcome .wj-mood-pill.wj-mood-pill-active { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+
+.account-v2-welcome .wj-welcome-content { min-width: 0; max-width: 100%; }
+.account-v2-welcome .wj-welcome-name { overflow-wrap: anywhere; }
+
+.account-v2-profile .ww-profile-action-link { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 16px; border-radius:8px; background:var(--account-umber); color:#fff; text-decoration:none; font:700 13px/1.4 Rubik,sans-serif; }
+.dark .account-v2-profile .ww-profile-action-link { background:var(--ww-brand-strong); color:var(--ww-on-brand); }
+
+
+#signup-password-requirements { container: signup-checklist / inline-size; }
+@container signup-checklist (max-width: 13rem) {
+  .signup-password-rule { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 8px; row-gap: 2px; }
+  .signup-password-rule .signup-password-rule-status { grid-column: 2; max-width: none; text-align: start; }
+}

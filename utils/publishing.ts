@@ -38,3 +38,30 @@ export function publicationStatusLabel(chapter?: { status: string; scheduledAt?:
     const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(Math.round(seconds / (unit === 'day' ? 86400 : unit === 'hour' ? 3600 : 60)), unit);
     return `${label} · ${absolute} ${browserTimezoneLabel()} · ${relative}`;
 }
+
+/** Unpublishing the entire story clears all of its release times. */
+export function storyUnpublishScheduleNotice(chapters?: { status: string }[]): string {
+    const scheduled = chapters?.filter(chapter => chapter.status === 'scheduled').length ?? 0;
+    if (scheduled === 1) return 'The scheduled chapter release will be canceled.';
+    if (scheduled > 1) return `All scheduled chapter releases will be canceled (${scheduled} currently scheduled).`;
+    return 'Any scheduled chapter releases will be canceled.';
+}
+
+/** Display the public product label without changing the server’s rating. */
+export function releaseRatingLabel(rating: string): string {
+    switch (rating) {
+        case 'ALL_AGES': return 'Everyone';
+        case 'TEEN_13': return 'Teen 13+';
+        case 'MATURE_18': return 'Mature 18+';
+        case 'ADULT_21': return 'Adult 21+';
+        default: return rating.replaceAll('_', ' ').toLowerCase();
+    }
+}
+
+export function releaseNotificationSummary(impact: { storyBecomesPublic: boolean; chapters: { changeType?: string; status: string }[] }): string {
+    const includesNewRelease = impact.storyBecomesPublic || impact.chapters.some(chapter =>
+        chapter.changeType === 'NEW' || (!chapter.changeType && chapter.status !== 'published'));
+    return includesNewRelease
+        ? 'This includes a new story or chapter and can trigger a release notification for followers.'
+        : 'This release has no new chapters, so it won’t send followers a new release notification.';
+}

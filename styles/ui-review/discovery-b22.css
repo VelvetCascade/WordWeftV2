@@ -1,0 +1,5 @@
+/* Chapter labels and bylines must fit alongside the Hook Feed cover on phones. */
+.ww-app .wv-hooks .wv-hook-identity {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

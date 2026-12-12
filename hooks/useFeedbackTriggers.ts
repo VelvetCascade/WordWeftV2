@@ -220,14 +220,13 @@ export function useFeedbackTriggers(enabled = true) {
 
     /** Handle modal submit */
     const handleModalSubmit = useCallback(async (feedbackType: string, data: { shortResponse?: string; longResponse?: string }) => {
-        try {
-            await api.submitQuickFeedback({
-                feedbackType,
-                ...data,
-                page: window.location.hash,
-                sessionId: cooldown.getSessionId(),
-            });
-        } catch { /* silent fail */ }
+        const receipt = await api.submitQuickFeedback({
+            feedbackType,
+            ...data,
+            page: window.location.hash,
+            sessionId: cooldown.getSessionId(),
+        });
+        return typeof receipt?.id === 'string' && Boolean(receipt.id.trim());
     }, []);
 
     /** Handle modal dismiss */

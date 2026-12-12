@@ -20,6 +20,8 @@
 .ww-search-scope{font-size:12px;line-height:1.6;padding:12px 20px;color:var(--ww-muted);border-bottom:1px solid var(--ww-line)}
 .ww-overlay-submit,.ww-recovery-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:7px;font-size:13px;color:var(--ww-brand);border:1px solid var(--ww-line);background:var(--ww-paper)}
 .ww-overlay-submit:disabled{opacity:.5}
+/* Keep page navigation behind the modal, including at the bottom edge. */
+.search-overlay-backdrop{max-height:none!important}
 .search-overlay-close-btn{min-width:44px;min-height:44px;padding:10px!important;flex-shrink:0}
 .search-overlay-input{min-width:0}
 .search-overlay-input-wrapper{gap:8px}
@@ -39,6 +41,7 @@
  .ww-app .ww-library-container>p{margin-bottom:12px;font-size:13px}
  .ww-app .ww-library-quick-genres{flex-wrap:nowrap;overflow:auto;padding-bottom:4px;white-space:nowrap}
  .ww-app .ww-library-quick-genres>*{flex-shrink:0}
+ .ww-app .ww-library-quick-genres>button{white-space:normal;text-align:start}
  .ww-app .v2-browse-layout{margin-top:12px}
  .ww-app .ww-library-search{padding:6px 8px!important}
  .ww-app .ww-library-search input{font-size:13px;min-width:0}
@@ -89,7 +92,8 @@ html .ww-app .ww-library-search{grid-template-columns:24px minmax(0,1fr) auto}
 html .ww-app .ww-library-search>button{grid-column:auto;width:auto;margin-bottom:0}
 html .ww-app .v2-browse-filters .ww-genre-search{width:100%;height:44px;padding:10px 12px}
 html .ww-app .search-overlay-section-label{color:var(--ww-muted)}
-html .ww-app .search-overlay-rating{color:var(--ww-brand)}
+html .ww-app :is(.search-overlay-rating,.hero-search-item-rating){color:var(--ww-brand)}
+html .ww-app :is(.hero-search-group-label,.hero-search-item-meta){color:var(--ww-muted)}
 @media(max-width:760px){
  html .ww-app .ww-library-container{padding-top:18px!important}
  html .ww-app .ww-library-container>h1{font-size:27px!important}
@@ -117,3 +121,23 @@ html .ww-app .ww-library-page .ww-book-cover-wrap{max-height:280px}
 html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
 @media(max-width:600px){html .ww-app .wv-hooks .wv-hook-excerpt-wrap{margin:0}html .ww-app .wv-hooks .wv-hook-header{margin-bottom:10px}}
 @media(min-width:761px){html .ww-app .ww-library-page .ww-book-cover-wrap{width:100%;height:280px;aspect-ratio:auto}}
+
+@media (max-width:600px) {
+  .wv-taste-selected { max-height: 94px; }
+  .wv-taste-selected button { min-height: 44px; }
+}
+
+.search-book-card:focus-visible { outline: 2px solid var(--ww-brand); outline-offset: 3px; }
+.search-book-card:focus-visible .search-book-card-cover-overlay { opacity: 1; }
+
+.search-overlay-container .search-overlay-item-meta { color: var(--ww-muted); }
+
+@media (max-width: 480px) {
+  .search-overlay-input-wrapper {
+    flex-wrap: wrap;
+  }
+  .search-overlay-input-wrapper > .search-overlay-input {
+    flex: 1 1 120px;
+    min-width: min(120px, 100%);
+  }
+}

@@ -3,10 +3,19 @@ import React, { useEffect, useState } from 'react';
 type ResilientImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
     src?: string | null;
     fallbackLabel?: string;
+    fallbackMessage?: string;
     variant?: 'avatar' | 'cover';
 };
 
-const fallbackInitial = (value: string) => value.trim().charAt(0).toUpperCase() || 'W';
+const initialSegments = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+
+const fallbackInitial = (value: string) => {
+    const label = value.trim();
+    const initial = initialSegments?.segment(label)[Symbol.iterator]().next().value?.segment ?? Array.from(label)[0];
+    return initial?.toUpperCase() || 'W';
+};
 
 /**
  * Keeps remote media failures from becoming broken-image icons. ImageKit URLs can
@@ -18,6 +27,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     alt = '',
     className = '',
     fallbackLabel,
+    fallbackMessage,
     variant = 'avatar',
     loading = 'lazy',
     decoding = 'async',
@@ -29,15 +39,18 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     useEffect(() => setFailed(!src), [src]);
 
     if (failed) {
-        const label = fallbackLabel || alt || 'WordWeft';
+        const readable = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+        const label = readable(fallbackLabel) ? fallbackLabel : readable(alt) ? alt : 'WordWeft';
+        const message = readable(fallbackMessage) ? fallbackMessage : undefined;
         return (
             <span
                 className={`${className} resilient-image-fallback resilient-image-fallback-${variant}`}
                 role="img"
-                aria-label={alt || label}
+                aria-hidden={props['aria-hidden']}
+                aria-label={message || (readable(alt) ? alt : label)}
                 style={props.style}
             >
-                <span aria-hidden="true">{fallbackInitial(label)}</span>
+                <span aria-hidden="true" className={message ? "px-4 text-center !text-sm font-medium" : undefined}>{message || fallbackInitial(label)}</span>
             </span>
         );
     }

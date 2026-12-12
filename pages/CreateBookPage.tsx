@@ -1,21 +1,27 @@
 
 import '../styles/planning.css';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import type { User, AgeRating, ContentWarning } from '../types';
 import { ArrowLeftIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ImageUpload } from '../components/ImageUpload';
-import { goBackOrReplace, replaceHash } from '../utils/navigation';
+import { getReturnNavigation, goBackOrReplace, replaceHash, routePath } from '../utils/navigation';
 import { ArrowRight, Check, LockKeyhole } from 'lucide-react';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { isCompatibleForm } from '../utils/formDrafts';
 import { FormDraftNotice } from '../components/FormDraftNotice';
+import { readerPassageExcerpt } from '../utils/readingTools';
 
 interface CreateBookPageProps {
     currentUser: User;
     onUserUpdate: (user: User) => void;
 }
+
+const SYNOPSIS_LIMIT = 50_000;
+
+const STORY_TITLE_LIMIT = 100;
+const STORY_SUMMARY_LIMIT = 200;
 
 const emptyStoryDetails = {
     title: '', description: '', summary: '', tags: '', selectedGenres: [] as string[], category: '',
@@ -25,6 +31,9 @@ const emptyStoryDetails = {
 type StoryDetailsDraft = typeof emptyStoryDetails;
 const validStoryDraft = (value: unknown): value is StoryDetailsDraft => isCompatibleForm(emptyStoryDetails, value)
     && ['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(value.ageRating);
+
+const normalizeCreateGenreSearch = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD')
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onUserUpdate }) => {
     const { trackEvent } = useAnalytics();
@@ -39,11 +48,32 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         setCustomDisclaimer = field('customDisclaimer'), setIsAIGenerated = field('isAIGenerated'),
         setCoverUrl = field('coverUrl'), setCoverFileId = field('coverFileId'), setCustomCategory = field('customCategory');
     const [genresError, setGenresError] = useState('');
+    const [genresIncomplete, setGenresIncomplete] = useState(false);
+    const genreRetryOrigin = useRef<HTMLButtonElement | null>(null);
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [isLoadingGenres, setIsLoadingGenres] = useState(true);
+    const [genreAttempt, setGenreAttempt] = useState(0);
+    const ageRatingInput = useRef<HTMLSelectElement>(null);
     const [genreSearch, setGenreSearch] = useState('');
+    const composingGenreSearch = useRef(false);
+    const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
+    const genreSearchInput = useRef<HTMLInputElement>(null);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
+    const [notePasteWarning, setNotePasteWarning] = useState(false);
+    const contentNoteLimit = 1000;
+    const [titlePasteWarning, setTitlePasteWarning] = useState(false);
+    const titleInput = useRef<HTMLInputElement>(null);
+    const titleOverLimit = title.length > STORY_TITLE_LIMIT;
+    const [customFormatError, setCustomFormatError] = useState(false);
+    const customFormatInput = useRef<HTMLInputElement>(null);
+    const summaryInput = useRef<HTMLInputElement>(null);
+    const summaryOverLimit = summary.length > STORY_SUMMARY_LIMIT;
+    const synopsisInput = useRef<HTMLTextAreaElement>(null);
+    const synopsisOverLimit = description.length > SYNOPSIS_LIMIT;
+    const introductionSource = description.trim();
+    const draftIntroBase = readerPassageExcerpt(introductionSource, 150);
+    const fallbackIntroduction = draftIntroBase + (introductionSource.length > draftIntroBase.length ? '…' : '');
 
     const BOOK_CATEGORIES = [
         'Novel', 'Novella', 'Short Story', 'Poetry', 'Essay',
@@ -60,11 +90,42 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     ];
 
     useEffect(() => {
-        api.getGenres().then(fetchedGenres => {
-            setAllGenres(fetchedGenres);
-            setIsLoadingGenres(false);
-        }).catch(() => { setGenresError('Genres could not load. You can add them from story details later.'); setIsLoadingGenres(false); });
-    }, []);
+        let active = true;
+        api.getGenres()
+            .then(fetchedGenres => {
+                if (!active) return;
+                const usable = fetchedGenres.filter(genre => typeof genre === 'string' && genre.trim());
+                if (fetchedGenres.length > 0 && !usable.length) throw new Error('Genres unavailable');
+                const seen = new Set<string>();
+                setAllGenres(usable.map(genre => genre.trim()).filter(genre => {
+                    const key = genre.normalize('NFC').toLowerCase();
+                    if (seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                }));
+                setGenresIncomplete(usable.length !== fetchedGenres.length);
+            })
+            .catch(() => { if (active) setGenresError('Genres could not load. You can also add them from story details later.'); })
+            .finally(() => { if (active) setIsLoadingGenres(false); });
+        return () => { active = false; };
+    }, [genreAttempt]);
+
+    useEffect(() => {
+        const origin = genreRetryOrigin.current;
+        if (!origin || isLoadingGenres) return;
+        genreRetryOrigin.current = null;
+        if (!genresError && (document.activeElement === document.body || document.activeElement === origin)) {
+            genreSearchInput.current?.focus({ preventScroll: true });
+        }
+    }, [genresError, isLoadingGenres]);
+
+    const retryGenres = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (isLoadingGenres) return;
+        genreRetryOrigin.current = event.detail === 0 && event.currentTarget === document.activeElement ? event.currentTarget : null;
+        setGenresError('');
+        setIsLoadingGenres(true);
+        setGenreAttempt(attempt => attempt + 1);
+    };
 
     const toggleGenre = (genre: string) => {
         setSelectedGenres(prev =>
@@ -74,34 +135,73 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const isSubmittingRef = useRef(false);
+    const activeCreateView = useRef<symbol | null>(null);
+    useLayoutEffect(() => {
+        const view = Symbol();
+        activeCreateView.current = view;
+        return () => { if (activeCreateView.current === view) activeCreateView.current = null; };
+    }, [currentUser.id]);
 
+    const [showAllTagPreviews, setShowAllTagPreviews] = useState(false);
+    const enteredTags = tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
+    const tagKeys = new Set<string>();
+    const parsedTags = enteredTags.filter(tag => {
+        const key = tag.normalize('NFC');
+        if (tagKeys.has(key)) return false;
+        tagKeys.add(key);
+        return true;
+    });
+    const repeatedTagCount = enteredTags.length - parsedTags.length;
+    const unconfirmedCreate = 'WordWeft didn’t confirm this new story. Your draft is still here.';
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isSubmittingRef.current || isCoverUploading) return;
+        if (isSubmittingRef.current || isCoverUploading || composingGenreSearch.current) return;
         setSubmitError('');
         if (!title.trim()) { setSubmitError('Give your story a title.'); return; }
+        if (titleOverLimit) { titleInput.current?.focus(); return; }
+        if (category === 'Other' && !customCategory.trim()) {
+            setCustomFormatError(true);
+            const field = customFormatInput.current;
+            field?.focus({ preventScroll: true });
+            field?.scrollIntoView({ block: 'center' });
+            return;
+        }
 
+        if (summaryOverLimit) {
+            summaryInput.current?.focus({ preventScroll: true });
+            summaryInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
+        if (synopsisOverLimit) {
+            synopsisInput.current?.focus({ preventScroll: true });
+            synopsisInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         if (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') {
             if (!currentUser.dateOfBirth) {
                 setSubmitError('Add your date of birth in Profile Settings before creating an 18+ or 21+ story.');
+                ageRatingInput.current?.focus({ preventScroll: true });
+                ageRatingInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
                 return;
             }
         }
 
+        const createView = activeCreateView.current;
+        const createUrl = routePath() + window.location.hash;
         isSubmittingRef.current = true;
         setIsSubmitting(true);
 
-        const finalCategory = category === 'Other' ? customCategory : category;
+        const finalCategory = category === 'Other' ? customCategory.trim() : category;
 
         const newBookData = {
             title: title.trim(),
             description,
-            summary: summary.trim() || description.substring(0, 150) + (description.length > 150 ? '...' : ''),
+            summary: summary.trim() || fallbackIntroduction,
             coverUrl: coverUrl.trim(),
             coverFileId,
             genres: selectedGenres,
             category: finalCategory,
-            tags: tags.trim() ? tags.split(',').map(tag => tag.trim()).filter(Boolean) : selectedGenres,
+            tags: parsedTags.length ? parsedTags : selectedGenres,
             ageRating,
             contentWarnings,
             customDisclaimer,
@@ -111,33 +211,47 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         try {
             const existingBookIds = new Set((currentUser.writtenBooks || []).map(book => book.id));
             const updatedUser = await api.createBook(currentUser.id, newBookData);
+            const matches = updatedUser.id === currentUser.id ? (updatedUser.writtenBooks ?? []).filter(book =>
+                typeof book.id === 'string' && !!book.id.trim() && !existingBookIds.has(book.id)
+                && book.publicationStatus === 'draft' && typeof book.title === 'string' && book.title.trim() === newBookData.title) : [];
+            if (matches.length !== 1) {
+                throw new Error(unconfirmedCreate);
+            }
+            const [createdBook] = matches;
             recovery.clear();
             onUserUpdate(updatedUser);
 
-            const newBookId = updatedUser.writtenBooks?.find(book => !existingBookIds.has(book.id))?.id;
-            if (newBookId) {
-                replaceHash(`/write/book/${newBookId}/manage`);
-            } else {
-                replaceHash('/write');
-            }
+            // The story was created, but a different current view is no longer
+            // part of this operation. Do not interrupt deliberate navigation.
+            if (createView === null || activeCreateView.current !== createView ||
+                routePath() + window.location.hash !== createUrl) return;
+            replaceHash(`/write/book/${encodeURIComponent(createdBook.id)}/manage`);
         } catch (error) {
             console.error("Failed to create story:", error);
-            setSubmitError(error instanceof Error ? error.message : 'The story could not be created. Please try again.');
+            const refused = error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+            setSubmitError(refused ? error.message : unconfirmedCreate);
         } finally {
             setIsSubmitting(false);
             isSubmittingRef.current = false;
         }
     };
 
-    const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.toLowerCase()));
+    const returnTo = getReturnNavigation('/write', 'Back to Writer Studio');
+    const genreTerm = normalizeCreateGenreSearch(genreSearch);
+    const filteredGenres = allGenres.filter(genre => normalizeCreateGenreSearch(genre).includes(genreTerm));
+    const hiddenSelectedGenres = selectedGenres.filter(genre => !filteredGenres.includes(genre));
 
     return (
         <div className="ww-create-book-page">
             <div className="ww-create-book-shell">
                 <header className="ww-create-book-heading">
-                    <button onClick={() => goBackOrReplace('/write')} className="ww-create-back" aria-label="Back to my books">
-                        <ArrowLeftIcon className="w-5 h-5" />
-                    </button>
+                    <a href={returnTo.href} className="ww-create-back" aria-label={returnTo.label} onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
+                        event.preventDefault();
+                        returnTo.onClick();
+                    }}>
+                        <ArrowLeftIcon className="w-5 h-5" aria-hidden="true" />
+                    </a>
                     <div>
                         <span className="ww-create-eyebrow">New story</span>
                         <h1>Story details</h1>
@@ -154,29 +268,54 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <div><h2>Story essentials</h2><p>The title and promise readers see first.</p></div>
                             </div>
                             <div className="ww-create-field">
-                                <label htmlFor="title">Story title</label>
-                                <input type="text" id="title" value={title} maxLength={100} onChange={e => setTitle(e.target.value)} required placeholder="The Last Sky-Sailor" autoFocus />
+                                <label htmlFor="title">Story title <small aria-hidden="true">(required)</small></label>
+                                <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-invalid={titleOverLimit || undefined} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(false); setTitle(event.target.value); }} onPaste={event => {
+                                    const field = event.currentTarget;
+                                    const raw = event.clipboardData.getData('text/plain');
+                                    const pasted = raw.replace(/[\r\n]+/g, ' ');
+                                    const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                    const exceeds = field.value.length - selected + pasted.length > STORY_TITLE_LIMIT;
+                                    setTitlePasteWarning(exceeds);
+                                    if (exceeds) event.preventDefault();
+                                    else if (pasted !== raw) {
+                                        event.preventDefault();
+                                        const start = field.selectionStart ?? field.value.length;
+                                        const end = field.selectionEnd ?? start;
+                                        field.setRangeText(pasted, start, end, 'end');
+                                        setTitle(field.value);
+                                    }
+                                }} required placeholder="The Last Sky-Sailor" autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches} />
+                                <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Remove {(title.length - STORY_TITLE_LIMIT).toLocaleString()} {title.length - STORY_TITLE_LIMIT === 1 ? 'character' : 'characters'} to save.</span>}</p>
+                                {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
                             </div>
                             <div className="ww-create-field">
-                                <label htmlFor="category">Format</label>
-                                <select id="category" value={category} onChange={e => setCategory(e.target.value)}>
-                                    <option value="">Select a format</option>
+                                <label htmlFor="category">Format <small>(optional)</small></label>
+                                <select id="category" value={category} onChange={e => { setCategory(e.target.value); setCustomFormatError(false); }}>
+                                    <option value="">No format selected</option>
                                     {BOOK_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                                 </select>
                             </div>
                             {category === 'Other' && (
                                 <div className="ww-create-field">
-                                    <label htmlFor="customCategory">Custom format</label>
-                                    <input type="text" id="customCategory" value={customCategory} onChange={e => setCustomCategory(e.target.value)} required placeholder="e.g., LitRPG" />
+                                    <label htmlFor="customCategory">Custom format <small>(required for Other)</small></label>
+                                    <input type="text" id="customCategory" dir="auto" ref={customFormatInput} value={customCategory} onChange={e => { setCustomCategory(e.target.value); if (e.target.value.trim()) setCustomFormatError(false); }} required placeholder="e.g., LitRPG" aria-invalid={customFormatError || undefined} aria-describedby={customFormatError ? 'custom-format-hint custom-format-error' : 'custom-format-hint'} />
+                                    <small id="custom-format-hint">Enter the name of the format you want readers to see.</small>
+                                    {customFormatError && <p id="custom-format-error" role="alert" className="text-sm font-semibold text-danger dark:text-red-300">Enter the custom format, not just spaces.</p>}
                                 </div>
                             )}
                             <div className="ww-create-field">
-                                <label htmlFor="story-summary">A short introduction <small>(optional)</small></label>
-                                <input id="story-summary" type="text" maxLength={200} value={summary} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
+                                <div className="ww-create-label-row"><label htmlFor="story-summary">A short introduction <small>(optional)</small></label><span id="story-summary-count">{summary.length.toLocaleString()} / {STORY_SUMMARY_LIMIT.toLocaleString()} characters</span></div>
+                                <input ref={summaryInput} id="story-summary" dir="auto" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : !summary.trim() && fallbackIntroduction ? 'story-summary-count story-summary-preview' : 'story-summary-count'} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
+                                {!summary.trim() && fallbackIntroduction && <div id="story-summary-preview" className="rounded-lg border border-current/25 p-2 text-sm">
+                                    <p className="font-semibold">Introduction preview from your synopsis</p>
+                                    <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{fallbackIntroduction}</p>
+                                </div>}
+                                {summaryOverLimit && <p id="story-summary-over-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full introduction is still here. Remove {(summary.length - STORY_SUMMARY_LIMIT).toLocaleString()} {summary.length - STORY_SUMMARY_LIMIT === 1 ? 'character' : 'characters'} to save.</p>}
                             </div>
                             <div className="ww-create-field">
-                                <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span>{description.length} characters</span></div>
-                                <textarea id="description" aria-label="Synopsis" value={description} onChange={e => setDescription(e.target.value)} rows={6} placeholder="What makes this story impossible to put down?" />
+                                <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span id="synopsis-count">{description.length.toLocaleString()} / {SYNOPSIS_LIMIT.toLocaleString()} characters</span></div>
+                                <textarea id="description" dir="auto" ref={synopsisInput} aria-label="Synopsis" aria-invalid={synopsisOverLimit || undefined} aria-describedby={synopsisOverLimit ? 'synopsis-count synopsis-limit' : 'synopsis-count'} value={description} onChange={e => setDescription(e.target.value)} rows={6} placeholder="What makes this story impossible to put down?" />
+                                {synopsisOverLimit && <p id="synopsis-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full synopsis is still here. Remove {(description.length - SYNOPSIS_LIMIT).toLocaleString()} {description.length - SYNOPSIS_LIMIT === 1 ? 'character' : 'characters'} to save.</p>}
                             </div>
                         </section>
 
@@ -186,19 +325,67 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <div><h2>Place it on the shelf</h2><p>Help the right readers discover it.</p></div>
                             </div>
                             <div className="ww-create-field">
-                                <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span>{selectedGenres.length} selected</span></div>
-                                <input id="genre-search" type="search" placeholder="Search genres" value={genreSearch} onChange={e => setGenreSearch(e.target.value)} />
-                                <div className="ww-create-genres">
-                                    {genresError && <p role="alert">{genresError}</p>}
-                                    {isLoadingGenres ? <p>Loading genres…</p> : filteredGenres.map(g => (
-                                        <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={selectedGenres.includes(g) ? 'selected' : ''}>
-                                            {selectedGenres.includes(g) && <Check size={13} />}{g}
-                                        </button>
-                                    ))}
-                                    {!isLoadingGenres && filteredGenres.length === 0 && <p>No genres match your search.</p>}
+                                <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span role="status" aria-atomic="true">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "genre" : "genres"} selected</span></div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                <input className="flex-1 min-w-[12ch]" id="genre-search" ref={genreSearchInput} type="search" dir="auto" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
+                                    onCompositionStart={event => { composingGenreSearch.current = true; setGenreSearchDraft(event.currentTarget.value); }}
+                                    onCompositionEnd={event => { if (!composingGenreSearch.current) { event.currentTarget.value = genreSearch; return; } composingGenreSearch.current = false; setGenreSearch(event.currentTarget.value); setGenreSearchDraft(null); }}
+                                    onChange={event => {
+                                        const next = event.currentTarget.value;
+                                        if (composingGenreSearch.current) setGenreSearchDraft(next);
+                                        else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = genreSearch;
+                                        else setGenreSearch(next);
+                                    }} onKeyDown={event => { if (event.key === 'Enter' && !composingGenreSearch.current && !event.nativeEvent.isComposing && event.keyCode !== 229) event.preventDefault(); }} />
+                                    {(genreSearchDraft ?? genreSearch) && <button
+                                        type="button"
+                                        aria-label="Clear genre search"
+                                        className="min-h-[44px] min-w-[44px] shrink-0 rounded-md border border-current px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                        onClick={() => {
+                                            composingGenreSearch.current = false;
+                                            setGenreSearchDraft(null);
+                                            setGenreSearch('');
+                                            genreSearchInput.current?.focus({ preventScroll: true });
+                                        }}
+                                    >Clear</button>}
                                 </div>
+                                <p role="status" aria-atomic="true" className="text-sm text-text-body dark:text-dark-text-body">
+                                    {(!isLoadingGenres && !genresError || allGenres.length > 0) && genreSearch.trim() ? `${filteredGenres.length.toLocaleString()} matching ${genresIncomplete ? 'available ' : ''}${filteredGenres.length === 1 ? 'genre' : 'genres'}` : ''}
+                                </p>
+                                <div className="ww-create-genres">
+                                    <div className={isLoadingGenres || genresError || genresIncomplete ? 'w-full' : 'hidden'}>
+                                        {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <p role="alert">{allGenres.length > 0 ? 'More genres couldn’t be loaded. You can keep using the choices shown below.' : genresError}</p> : genresIncomplete ? <p role="status">Some genres couldn’t be shown.</p> : null}
+                                        {(genreAttempt > 0 && isLoadingGenres || genresError || genresIncomplete) && <button
+                                            type="button" onClick={retryGenres} aria-disabled={isLoadingGenres || undefined}
+                                            aria-busy={isLoadingGenres || undefined}
+                                            className="aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                        >{isLoadingGenres ? 'Retrying genres…' : 'Retry loading genres'}</button>}
+                                    </div>
+                                    {(allGenres.length > 0 || !isLoadingGenres && !genresError) && <>
+                                        {filteredGenres.length ? filteredGenres.map(g => (
+                                        <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={`max-w-full min-w-0 text-start ${selectedGenres.includes(g) ? 'selected' : ''}`}>
+                                            {selectedGenres.includes(g) && <Check size={13} className="shrink-0" aria-hidden="true" />}<bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
+                                        </button>
+                                        )) : <p>{genreSearch.trim() ? genresIncomplete ? 'No matches in the genres that loaded. Retry to check the rest.' : 'No genres match your search.' : 'No genres are available right now.'}</p>}
+                                    </>}
+                                </div>
+                                {hiddenSelectedGenres.length > 0 && <div>
+                                    <small>Selected genres outside these results</small>
+                                    <div className="ww-create-genres" role="group" aria-label="Selected genres outside these results">
+                                        {hiddenSelectedGenres.map(genre => <button key={genre} type="button" className="selected max-w-full min-w-0 text-start" aria-label={`Remove ${genre}`} onClick={event => {
+                                            toggleGenre(genre);
+                                            if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
+                                        }}><Check size={13} className="shrink-0" aria-hidden="true" /><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></button>)}
+                                    </div>
+                                </div>}
                             </div>
-                            <div className="ww-create-field"><label htmlFor="story-tags">Tags <small>(optional)</small></label><input id="story-tags" value={tags} onChange={event => setTags(event.target.value)} placeholder="Homecoming, family, slow burn" /><small>Separate tags with commas to help readers find your story.</small></div>
+                            <div className="ww-create-field"><label htmlFor="story-tags">Tags <small>(optional)</small></label><input id="story-tags" dir="auto" value={tags} aria-describedby="story-tags-help" onKeyDown={event => {
+                                if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.preventDefault();
+                            }} onChange={event => setTags(event.target.value)} placeholder="Homecoming, family, slow burn" />
+                            <small id="story-tags-help">Separate tags with commas. Use Save as draft when you’re ready.</small>
+                            {repeatedTagCount > 0 && <p role="status" className="text-sm">{repeatedTagCount.toLocaleString()} repeated {repeatedTagCount === 1 ? 'tag will' : 'tags will'} only be used once.</p>}
+                            {parsedTags.length > 0 && <ul id="create-story-tag-preview" aria-label="Tag preview" className="mt-2 flex flex-wrap gap-2">
+                                {(showAllTagPreviews ? parsedTags : parsedTags.slice(0, 8)).map((tag, index) => <li key={index} className="max-w-full rounded-full border border-current px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}
+                            </ul>}{parsedTags.length > 8 && <button type="button" aria-expanded={showAllTagPreviews} aria-controls="create-story-tag-preview" onClick={() => setShowAllTagPreviews(value => !value)} className="mt-1 min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{showAllTagPreviews ? 'Show fewer tags' : `Show all ${parsedTags.length.toLocaleString()} tags`}</button>}{!parsedTags.length && selectedGenres.length > 0 && <small>Your selected genres will be used as tags if you leave this blank.</small>}</div>
                         </section>
 
                         <section className="ww-create-section">
@@ -208,28 +395,46 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="ageRating">Age rating</label>
-                                <select id="ageRating" value={ageRating} onChange={e => setAgeRating(e.target.value as AgeRating)}>
+                                <select id="ageRating" ref={ageRatingInput} value={ageRating}
+                                    aria-invalid={submitError.startsWith('Add your date of birth') || undefined}
+                                    aria-describedby={!currentUser.dateOfBirth && (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') ? 'create-story-age-guidance create-story-birthday-guidance' : 'create-story-age-guidance'}
+                                    onChange={event => {
+                                        setAgeRating(event.target.value as AgeRating);
+                                        if (submitError.startsWith('Add your date of birth')) setSubmitError('');
+                                    }}>
                                     <option value="ALL_AGES">Everyone — suitable for all ages</option>
                                     <option value="TEEN_13">Teen 13+ — moderate themes</option>
                                     <option value="MATURE_18">Mature 18+ — explicit adult themes</option>
                                     <option value="ADULT_21">Adult 21+ — highly explicit material</option>
                                 </select>
-                                <small>Choose based on the strongest material anywhere in the story. Mature stories are hidden unless an eligible reader opts in.</small>
+                                <small id="create-story-age-guidance">Choose based on the strongest material anywhere in the story. Mature stories are hidden unless an eligible reader opts in.</small>
                                 {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUser.dateOfBirth && (
-                                    <p style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#c53030', fontWeight: 600 }}>
-                                        Date of birth is required before creating a Mature (18+) or Adult (21+) story. Add it in <a href="#/edit-profile" style={{ textDecoration: 'underline' }}>Profile Settings</a>.
+                                    <p id="create-story-birthday-guidance" style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#c53030', fontWeight: 600 }}>
+                                        Date of birth is required before creating a Mature (18+) or Adult (21+) story. <br />Add it in <a href="/edit-profile?section=preferences&focus=birthday" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Profile Settings</a>.
                                     </p>
                                 )}
                             </div>
                             <div className="ww-create-field">
-                                <label>Content warnings</label>
-                                <div className="ww-create-genres">
-                                    {WARNING_OPTIONS.map(item => <button key={item.value} type="button" aria-pressed={contentWarnings.includes(item.value)} className={contentWarnings.includes(item.value) ? 'selected' : ''} onClick={() => setContentWarnings(prev => prev.includes(item.value) ? prev.filter(w => w !== item.value) : [...prev, item.value])}>{contentWarnings.includes(item.value) && <span>✓</span>}{item.label}</button>)}
+                                <p id="create-content-warnings-label" className="text-sm font-medium">Content warnings</p>
+                                <div className="ww-create-genres" role="group" aria-labelledby="create-content-warnings-label">
+                                    <p role="status" aria-atomic="true" className="basis-full text-sm text-text-body dark:text-dark-text-body">
+                                        {contentWarnings.length.toLocaleString()} {contentWarnings.length === 1 ? 'warning' : 'warnings'} selected
+                                    </p>
+                                    {WARNING_OPTIONS.map(item => <button key={item.value} type="button" aria-pressed={contentWarnings.includes(item.value)} className={contentWarnings.includes(item.value) ? 'selected' : ''} onClick={() => setContentWarnings(prev => prev.includes(item.value) ? prev.filter(w => w !== item.value) : [...prev, item.value])}>{contentWarnings.includes(item.value) && <span aria-hidden="true">✓</span>}{item.label}</button>)}
                                 </div>
                             </div>
                             <div className="ww-create-field">
-                                <label htmlFor="customDisclaimer">Author’s content note <span className="text-gray-400">(optional)</span></label>
-                                <textarea id="customDisclaimer" rows={3} maxLength={1000} value={customDisclaimer} onChange={e => setCustomDisclaimer(e.target.value)} placeholder="Add context without spoiling the story." />
+                                <label htmlFor="customDisclaimer">Author’s content note <span className="text-text-body dark:text-dark-text-body">(optional)</span></label>
+                                <textarea id="customDisclaimer" dir="auto" rows={3} maxLength={contentNoteLimit} value={customDisclaimer} aria-describedby={notePasteWarning ? 'content-note-limit content-note-paste' : 'content-note-limit'} onChange={event => { setNotePasteWarning(false); setCustomDisclaimer(event.target.value); }} onPaste={event => {
+                                    const field = event.currentTarget;
+                                    const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                                    const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                    const exceeds = field.value.length - selected + pasted.length > contentNoteLimit;
+                                    setNotePasteWarning(exceeds);
+                                    if (exceeds) event.preventDefault();
+                                }} placeholder="Add context without spoiling the story." />
+                                <p id="content-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
+                                {notePasteWarning && <p id="content-note-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your content note first.</p>}
                             </div>
                         </section>
                     </div>
@@ -245,6 +450,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 onChange={(url, fileId) => { setCoverUrl(url); setCoverFileId(fileId); }}
                                 label="Story cover (optional)"
                                 fallbackUrl="/images/unchosen-story-cover.svg"
+                                emptySelectionDescription="No cover selected."
+                                disclosePreviewFailure
                                 aspectRatio={2/3}
                                 cropShape="rect"
                                 onBusyChange={setIsCoverUploading}
@@ -252,9 +459,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                         </section>
 
                         <div className="ww-create-guidance"><label htmlFor="isAIGenerated" className="ww-create-disclosure">
-                            <input type="checkbox" id="isAIGenerated" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
+                            <input type="checkbox" id="isAIGenerated" aria-labelledby="create-disclosure-label" aria-describedby="create-disclosure-note" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
                             <span className="ww-create-check" />
-                            <span><strong>AI-assisted content</strong><small>Disclose if generation tools shaped the text or structure.</small></span>
+                            <span><strong id="create-disclosure-label">AI-assisted content</strong><small id="create-disclosure-note">Disclose if generation tools shaped the text or structure.</small></span>
                         </label>
 
                         <div className="ww-create-preview-note">
@@ -264,22 +471,25 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                         </div>
                     </aside>
 
-                    <FormDraftNotice restored={recovery.restored} location={recovery.location} dirty={recovery.dirty} onDiscard={recovery.discard} />
+                    <FormDraftNotice notice={recovery.notice} restored={recovery.restored} location={recovery.location} dirty={recovery.dirty} conflict={recovery.conflict} useStored={recovery.useStored} keepCurrent={recovery.keepCurrent} onDiscard={recovery.discard} />
+                    </fieldset>
                     <footer className="ww-create-actions">
                         {submitError && (
-                            <p className="ww-create-submit-error" role="alert">
+                            <p id="create-story-submit-error" dir="auto" className="ww-create-submit-error [overflow-wrap:anywhere]" role="alert">
                                 {submitError}{' '}
+                                {submitError === unconfirmedCreate && (
+                                    <>Before trying again, <a href="/write?view=stories" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline focus-visible:outline focus-visible:outline-2">Check My Stories (opens in a new tab)</a>.</>
+                                )}
                                 {submitError.startsWith('Add your date of birth') && (
-                                    <button type="button" onClick={() => replaceHash('/edit-profile')}>Open Profile Settings</button>
+                                    <a href="/edit-profile?section=preferences&amp;focus=birthday" className="underline">Open Profile Settings</a>
                                 )}
                             </p>
                         )}
-                        <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>Cancel</button>
-                        <button className="ww-create-submit" type="submit" disabled={!title.trim() || isSubmitting || isCoverUploading}>
+                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>
+                        <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>{recovery.dirty && recovery.location !== "none" ? "Keep draft and leave" : "Cancel"}</button>
                     </footer>
-                    </fieldset>
                 </form>
             </div>
         </div>

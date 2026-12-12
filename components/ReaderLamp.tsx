@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { LampReadingMode } from '../utils/lampReading';
+import { LAMP_FINE_POINTER_QUERY, LAMP_REDUCED_MOTION_QUERY, type LampReadingMode } from '../utils/lampReading';
 import '../styles/lamp-reading.css';
 
 /** Lighting changes the paper behind the prose, never masks or dims the text.
@@ -11,8 +11,8 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
         if (mode === 'off') return;
         const light = lightRef.current;
         if (!light) return;
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+        const reduced = window.matchMedia(LAMP_REDUCED_MOTION_QUERY);
+        const fine = window.matchMedia(LAMP_FINE_POINTER_QUERY);
         let frame = 0;
         let pointer: { x: number; y: number } | null = null;
         const place = () => {
@@ -37,6 +37,8 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
         if (mode === 'pointer') window.addEventListener('pointermove', move, { passive: true });
         window.addEventListener('scroll', scroll, { passive: true });
         window.addEventListener('resize', schedule);
+        window.addEventListener('blur', scroll);
+        document.addEventListener('pointerleave', scroll);
         document.addEventListener('selectionchange', scroll);
         reduced.addEventListener('change', scroll);
         return () => {
@@ -44,6 +46,8 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
             window.removeEventListener('pointermove', move);
             window.removeEventListener('scroll', scroll);
             window.removeEventListener('resize', schedule);
+            window.removeEventListener('blur', scroll);
+            document.removeEventListener('pointerleave', scroll);
             document.removeEventListener('selectionchange', scroll);
             reduced.removeEventListener('change', scroll);
         };

@@ -1,0 +1,44 @@
+/* Keep each chapter connected to its statistics while the table scrolls. */
+.ww-writer-v2 .ww-funnel-table :is(thead, tbody) th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  box-shadow: 1px 0 0 var(--studio-line);
+}
+
+.ww-writer-v2 .ww-funnel-table thead th:first-child {
+  background: var(--studio-blue-soft);
+}
+
+.ww-writer-v2 .ww-funnel-table tbody th:first-child {
+  background: var(--studio-paper);
+}
+
+@media (max-width: 480px) {
+  .ww-writer-v2 .ww-funnel-table thead th:first-child {
+    width: 145px;
+  }
+
+  .ww-writer-v2 .ww-funnel-table :is(thead, tbody) th:first-child {
+    min-width: 0;
+  }
+
+  .ww-writer-v2 .ww-funnel-table tbody th > small {
+    width: 22px;
+  }
+
+  .ww-writer-v2 .ww-funnel-chapter {
+    margin-inline-start: 27px;
+  }
+}
+
+@media (max-width: 400px) {
+  .ww-writer-v2 .ww-funnel-table thead th:first-child { width: 96px !important; }
+  .ww-writer-v2 .ww-funnel-table :is(th, td) { padding-inline: 5px; }
+  .ww-writer-v2 .ww-funnel-table :is(thead, tbody) tr > :nth-child(5),
+  .ww-writer-v2 .ww-funnel-table :is(thead, tbody) tr > :nth-child(6) {
+    width: 68px !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

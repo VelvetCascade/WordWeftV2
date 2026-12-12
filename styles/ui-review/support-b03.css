@@ -1,0 +1,9 @@
+/* Feature-list text must remain readable against the dark page canvas. */
+html.dark .ww-app .wv-features .wv-feature-section > div:first-child > ul {
+  color: var(--ww-copy);
+}
+
+/* The secondary spoiler-demo toggle must remain legible in dark mode. */
+html.dark .ww-app .wv-features .wv-demo-control {
+  color: var(--ww-brand);
+}

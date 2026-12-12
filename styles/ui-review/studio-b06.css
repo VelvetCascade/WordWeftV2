@@ -1,0 +1,4 @@
+/* Keep the private-notes explanation readable in the editor's two themes. */
+.ww-writer-v2 .ww-editor-note-privacy {
+  color: var(--studio-ink);
+}

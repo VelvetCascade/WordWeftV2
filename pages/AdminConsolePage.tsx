@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, BookOpen, CheckCircle2, ClipboardList,
   FileText, History, LayoutDashboard, LockKeyhole, RefreshCw, Search, Settings2,
   ShieldAlert, ShieldCheck, Users, XCircle } from 'lucide-react';
@@ -8,6 +8,8 @@ import {
 } from '../api/adminConsole';
 import { AdminDecisionModal, type AdminActionTarget } from '../components/admin/AdminDecisionModal';
 import '../styles/admin-console.css';
+
+const REPORT_REASON_MAX = 1000;
 
 type Section = 'overview' | 'members' | 'stories' | 'reports' | 'audit' | 'settings';
 
@@ -21,21 +23,38 @@ const sections: { key: Section; label: string; icon: typeof LayoutDashboard }[] 
 ];
 
 const number = (value: number | null | undefined) => new Intl.NumberFormat('en-US').format(value ?? 0);
-const date = (value?: string | null) => value
-  ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-  : 'Not recorded';
+const isKnownCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const storyCount = (value: unknown) => isKnownCount(value) ? number(value) : 'Unavailable';
+const recordedDate = (value: unknown) => {
+  const timestamp = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+  return Number.isFinite(timestamp) ? new Date(timestamp) : null;
+};
+const date = (value?: string | null) =>
+  recordedDate(value)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) ?? 'Not recorded';
+
+const AuditTime = ({ value }: { value: string }) => {
+  const timestamp = recordedDate(value);
+  if (!timestamp) return <>Not recorded</>;
+  return <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleString(undefined, {
+    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'longOffset',
+  })}</time>;
+};
 
 const Loading = () => <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} /><p>Loading live data…</p></div>;
-const ErrorState = ({ message, retry }: { message: string; retry: () => void }) =>
-  <div className="ac-state" role="alert"><ShieldAlert size={25} /><h3>Couldn't load this section</h3><p>{message}</p><button onClick={retry} type="button">Try again</button></div>;
+const ErrorState = ({ message, retry }: { message: string; retry: React.MouseEventHandler<HTMLButtonElement> }) =>
+  <div className="ac-state" role="alert"><ShieldAlert size={25} /><h3>Couldn't load this section</h3><p>{message}</p><button onClick={retry} type="button" data-admin-section-retry>Try again</button></div>;
 const Badge = ({ text, tone }: { text: string; tone?: string }) => <span className={`ac-badge ${tone || text.toLowerCase()}`}>{text}</span>;
-const Pager = ({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (value: number) => void }) => (
-  <nav className="ac-pager" aria-label="Table pages">
-    <span>{total === 0 ? 'No results' : `${page * size + 1}–${Math.min((page + 1) * size, total)} of ${number(total)}`}</span>
+const isPastLastAdminPage = (page: number, size: number, total: number) => page > 0 && page * size >= total;
+
+const Pager = ({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (value: number) => void }) => {
+  const pastLastPage = isPastLastAdminPage(page, size, total);
+  return <nav className="ac-pager" aria-label="Table pages">
+    <span>{pastLastPage ? 'No results on this page' : total === 0 ? 'No results' : `${page * size + 1}–${Math.min((page + 1) * size, total)} of ${number(total)}`}</span>
+    {pastLastPage && <button type="button" onClick={() => onChange(0)}>First page</button>}
     <button type="button" disabled={page === 0} onClick={() => onChange(page - 1)}>Previous</button>
     <button type="button" disabled={(page + 1) * size >= total} onClick={() => onChange(page + 1)}>Next</button>
-  </nav>
-);
+  </nav>;
+};
 
 const Metric = ({ label, value, detail }: { label: string; value: number; detail: string }) => (
   <div className="ac-metric">
@@ -45,8 +64,14 @@ const Metric = ({ label, value, detail }: { label: string; value: number; detail
   </div>
 );
 
-function Overview({ data, navigate }: { data: AdminOverview; navigate: (section: Section) => void }) {
-  const maximum = Math.max(1, ...data.activity.map(item => Math.max(item.signups, item.stories)));
+function Overview({ data, navigate }: { data: AdminOverview; navigate: (section: Section, keyboardTrigger?: HTMLButtonElement) => void }) {
+  const rawActivity = Array.isArray(data.activity) ? data.activity : null;
+  const activity = rawActivity?.filter(item =>
+    item && typeof item.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.day)
+    && recordedDate(item.day + 'T12:00:00')
+    && Number.isSafeInteger(item.signups) && item.signups >= 0
+    && Number.isSafeInteger(item.stories) && item.stories >= 0) ?? [];
+  const maximum = activity.reduce((max, item) => Math.max(max, item.signups, item.stories), 1);
   return <>
     <div className="ac-metrics">
       <Metric label="Total members" value={data.users} detail={`+${number(data.newUsers7d)} in the last 7 days`} />
@@ -59,20 +84,23 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
     <div className="ac-panels">
       <section className="ac-panel ac-activity">
         <div className="ac-panel-heading"><div><span className="ac-kicker">Last seven days</span><h2>Platform activity</h2></div><Activity size={19} /></div>
-        <div className="ac-chart-legend"><span><i className="ac-dot signups" /> Signups</span><span><i className="ac-dot stories" /> New stories</span></div>
-        <div className="ac-chart" role="img" aria-label={data.activity.map(item => `${item.day}: ${item.signups} signups, ${item.stories} stories`).join('; ')}>
-          {data.activity.map(item => <div className="ac-chart-day" key={item.day}>
-            <div className="ac-chart-bars">
-              <div className="ac-bar signups" style={{ height: `${Math.max(3, item.signups / maximum * 100)}%` }} title={`${item.signups} signups`} />
-              <div className="ac-bar stories" style={{ height: `${Math.max(3, item.stories / maximum * 100)}%` }} title={`${item.stories} stories`} />
-            </div>
-            <span>{new Date(item.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })}</span>
-          </div>)}
-        </div>
+        {activity.length === 0 ? <p className="ac-muted" role="status">{rawActivity?.length === 0 ? 'No daily activity has been recorded.' : 'Activity chart unavailable.'}</p> : <>
+          <div className="ac-chart-legend"><span><i className="ac-dot signups" /> Signups</span><span><i className="ac-dot stories" /> New stories</span></div>
+          {rawActivity && activity.length < rawActivity.length && <p className="ac-muted">Some days could not be shown.</p>}
+          <div className="ac-chart" role="img" aria-label={activity.map(item => `${item.day}: ${item.signups} signups, ${item.stories} stories`).join('; ')}>
+            {activity.map(item => <div className="ac-chart-day" key={item.day}>
+              <div className="ac-chart-bars">
+                <div className="ac-bar signups" style={{ height: `${item.signups === 0 ? 0 : Math.max(3, item.signups / maximum * 100)}%`, minHeight: item.signups === 0 ? 0 : undefined }} title={`${item.signups} signups`} />
+                <div className="ac-bar stories" style={{ height: `${item.stories === 0 ? 0 : Math.max(3, item.stories / maximum * 100)}%`, minHeight: item.stories === 0 ? 0 : undefined }} title={`${item.stories} stories`} />
+              </div>
+              <span>{recordedDate(item.day + 'T12:00:00')?.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+            </div>)}
+          </div>
+        </>}
       </section>
       <section className="ac-panel">
         <div className="ac-panel-heading"><div><span className="ac-kicker">Action required</span><h2>Review queue</h2></div><ClipboardList size={19} /></div>
-        <button className="ac-queue-row" type="button" onClick={() => navigate('reports')}>
+        <button className="ac-queue-row" type="button" onClick={event => navigate('reports', event.detail === 0 ? event.currentTarget : undefined)}>
           <span className="ac-queue-icon"><ShieldAlert size={20} /></span><span><strong>Content reports</strong><small>Review member-submitted reports</small></span>
           <b>{number(data.pendingReports)}</b><ArrowRight size={17} />
         </button>
@@ -86,27 +114,85 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
     <section className="ac-panel ac-summary">
       <div><span className="ac-kicker">Catalog snapshot</span><h2>What's on WordWeft</h2><p>Live counts from the production database, not sample traffic or analytics estimates.</p></div>
       <div className="ac-breakdown"><div><strong>{number(data.stories)}</strong><span>All stories</span></div><div><strong>{number(data.publishedStories)}</strong><span>Published</span></div><div><strong>{number(data.draftStories)}</strong><span>Drafts</span></div></div>
-      <button type="button" className="ac-text-button" onClick={() => navigate('stories')}>Browse story directory <ArrowRight size={17} /></button>
+      <button type="button" className="ac-text-button" onClick={event => navigate('stories', event.detail === 0 ? event.currentTarget : undefined)}>Browse story directory <ArrowRight size={17} /></button>
     </section>
   </>;
 }
 
+function AdminTableScroll({ title, children }: { title: string; children: React.ReactNode }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const hintId = useId();
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    const measure = () => setScrolls(element.scrollWidth > element.clientWidth + 1);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(element);
+    if (element.firstElementChild) observer?.observe(element.firstElementChild);
+    window.addEventListener('resize', measure);
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
+  return <>
+    {scrolls && <p id={hintId} className="ac-table-hint">Scroll sideways to see more columns. On a keyboard, focus the table and use the arrow keys.</p>}
+    <div ref={viewport} className="ac-table-scroll" role={scrolls ? 'region' : undefined}
+      tabIndex={scrolls ? 0 : undefined} aria-label={scrolls ? `${title} table` : undefined}
+      aria-describedby={scrolls ? hintId : undefined}>{children}</div>
+  </>;
+}
+
 function Directory<T>({ heading, description, placeholder, filterOptions, filter, onFilter, query, onQuery,
-  pageData, page, onPage, loading, error, onRetry, children }: {
+  pageData, page, onPage, loading, searchChanging, error, onRetry, children }: {
     heading: string; description: string; placeholder: string;
     filterOptions: { value: string; label: string }[]; filter: string; onFilter: (value: string) => void;
     query: string; onQuery: (value: string) => void; pageData: AdminPage<T> | null;
-    page: number; onPage: (page: number) => void; loading: boolean; error: string; onRetry: () => void;
+    page: number; onPage: (page: number) => void; loading: boolean; searchChanging: boolean; error: string; onRetry: React.MouseEventHandler<HTMLButtonElement>;
     children: React.ReactNode;
   }) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
+  const [draftQuery, setDraftQuery] = useState<string | null>(null);
+  const pastLastPage = pageData && isPastLastAdminPage(page, pageData.size, pageData.total);
+  const filteredEmpty = pageData?.total === 0 && (query.trim() !== '' || filter !== 'ALL');
+  const clearFilters = () => {
+    composing.current = false;
+    setDraftQuery(null);
+    onQuery('');
+    onFilter('ALL');
+    onPage(0);
+    searchRef.current?.focus();
+  };
   return <section className="ac-panel ac-directory">
-    <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div><span className="ac-count">{number(pageData?.total)}</span></div>
+    <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div>{draftQuery === null && !searchChanging && !loading && !error && <span className="ac-count">{number(pageData?.total)}</span>}</div>
     <div className="ac-filters">
-      <label className="ac-search"><Search size={18} /><input value={query} onChange={event => onQuery(event.target.value)} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
+      <label className="ac-search"><Search size={18} /><input ref={searchRef} value={draftQuery ?? query}
+        onCompositionStart={event => { composing.current = true; setDraftQuery(event.currentTarget.value); }}
+        onCompositionEnd={event => {
+          if (!composing.current) return;
+          composing.current = false;
+          setDraftQuery(null);
+          onQuery(event.currentTarget.value);
+        }}
+        onChange={event => {
+          if (composing.current) setDraftQuery(event.currentTarget.value);
+          else onQuery(event.currentTarget.value);
+        }} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
       <label className="ac-select"><span>Filter</span><select value={filter} onChange={event => onFilter(event.target.value)}>{filterOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
-    {loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : <>
-      <div className="ac-table-scroll">{children}</div>
+    {draftQuery !== null ? <div className="ac-state" role="status"><p>Finish typing to update search results.</p></div>
+      : searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : pastLastPage ? (
+      <div className="ac-directory-empty">
+        <p>The list has changed. Go to the first page without changing your search or filters.</p>
+        <Pager page={page} total={pageData.total} size={pageData.size} onChange={onPage} />
+      </div>
+    ) : filteredEmpty ? (
+      <div className="ac-directory-empty">
+        <p>No results match this search or filter.</p>
+        <button type="button" className="ac-outline" onClick={clearFilters}>Clear search and filters</button>
+      </div>
+    ) : <>
+      <AdminTableScroll title={heading}>{children}</AdminTableScroll>
       {pageData && <Pager page={page} size={pageData.size} total={pageData.total} onChange={onPage} />}
     </>}
   </section>;
@@ -118,6 +204,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [users, setUsers] = useState<AdminPage<AdminUser> | null>(null);
   const [stories, setStories] = useState<AdminPage<AdminStory> | null>(null);
   const [reports, setReports] = useState<AdminPage<AdminReport> | null>(null);
+  const [reportResultKey, setReportResultKey] = useState<string | null>(null);
   const [audit, setAudit] = useState<AdminAuditPage | null>(null);
   const [decisionTarget, setDecisionTarget] = useState<AdminActionTarget | null>(null);
   const [loading, setLoading] = useState(false);
@@ -126,16 +213,69 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [filter, setFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [directoryResultKey, setDirectoryResultKey] = useState<string | null>(null);
+  const directoryKey = JSON.stringify([section, page, filter, debouncedQuery]);
+  const searchChanging = query !== debouncedQuery || (!error && directoryResultKey !== directoryKey);
   const [reload, setReload] = useState(0);
   const [reviewId, setReviewId] = useState<string | null>(null);
+  const reviewReasonField = useRef<HTMLTextAreaElement>(null);
+  const reviewTriggers = useRef(new Map<string, HTMLButtonElement>());
+  const pendingReviewFocus = useRef<{ id: string; target: 'reason' | 'trigger' } | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingReviewFocus.current;
+    pendingReviewFocus.current = null;
+    if (!pending || section !== 'reports') return;
+    if (pending.target === 'reason' && reviewId === pending.id) reviewReasonField.current?.focus();
+    if (pending.target === 'trigger' && !reviewId) reviewTriggers.current.get(pending.id)?.focus();
+  }, [reviewId, section]);
+  const [reviewError, setReviewError] = useState('');
   const [reason, setReason] = useState('');
+  const [reasonPasteBlocked, setReasonPasteBlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
 
-  const navigate = useCallback((target: Section) => {
+  const sectionHeading = useRef<HTMLHeadingElement>(null);
+  const sectionContent = useRef<HTMLDivElement>(null);
+  const pendingKeyboardRetry = useRef<{ key: string; sawLoading: boolean } | null>(null);
+  const retrySection: React.MouseEventHandler<HTMLButtonElement> = event => {
+    const heading = sectionHeading.current;
+    if (heading && event.detail === 0 && document.activeElement === event.currentTarget) {
+      pendingKeyboardRetry.current = { key: directoryKey, sawLoading: false };
+      heading.dataset.sectionEntry = 'true';
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+    setReload(value => value + 1);
+  };
+  useLayoutEffect(() => {
+    const pending = pendingKeyboardRetry.current;
+    if (!pending) return;
+    if (!isAdmin || pending.key !== directoryKey) { pendingKeyboardRetry.current = null; return; }
+    if (loading) { pending.sawLoading = true; return; }
+    if (!pending.sawLoading) return;
+    pendingKeyboardRetry.current = null;
+    if (error && (document.activeElement === sectionHeading.current || document.activeElement === document.body)) {
+      sectionContent.current?.querySelector<HTMLButtonElement>('[data-admin-section-retry]')?.focus();
+    }
+  }, [directoryKey, error, isAdmin, loading]);
+
+  const pendingSectionFocus = useRef<{ target: Section; trigger: HTMLButtonElement } | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingSectionFocus.current;
+    pendingSectionFocus.current = null;
+    if (!pending || pending.target !== section) return;
+    if (document.activeElement !== pending.trigger && document.activeElement !== document.body) return;
+    const heading = sectionHeading.current;
+    if (!heading) return;
+    heading.dataset.sectionEntry = 'true';
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [section]);
+  const navigate = useCallback((target: Section, keyboardTrigger?: HTMLButtonElement) => {
+    pendingSectionFocus.current = keyboardTrigger && target !== section ? { target, trigger: keyboardTrigger } : null;
     setSection(target); setPage(0); setFilter(target === 'reports' ? 'PENDING' : 'ALL');
     setQuery(''); setDebouncedQuery(''); setError(''); setActionMessage('');
-  }, []);
+  }, [section]);
   useEffect(() => {
     const timer = window.setTimeout(() => { setDebouncedQuery(query); setPage(0); }, 300);
     return () => window.clearTimeout(timer);
@@ -154,23 +294,24 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       if (section === 'overview') setOverview(result as AdminOverview);
       if (section === 'members') setUsers(result as AdminPage<AdminUser>);
       if (section === 'stories') setStories(result as AdminPage<AdminStory>);
-      if (section === 'reports') setReports(result as AdminPage<AdminReport>);
+      if (section === 'members' || section === 'stories') setDirectoryResultKey(directoryKey);
+      if (section === 'reports') { setReports(result as AdminPage<AdminReport>); setReportResultKey(directoryKey); }
       if (section === 'audit') setAudit(result as AdminAuditPage);
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load the data.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [isAdmin, section, page, filter, debouncedQuery, reload]);
+  }, [isAdmin, section, page, filter, debouncedQuery, directoryKey, reload]);
 
   const review = async (id: string, status: 'RESOLVED' | 'DISMISSED') => {
     if (reason.trim().length < 10 || saving) return;
     if (!window.confirm(`Mark this report as ${status.toLowerCase()}? This action will be recorded.`)) return;
-    setSaving(true); setActionMessage('');
+    setSaving(true); setActionMessage(''); setReviewError('');
     try {
       await resolveAdminReport(id, status, reason.trim());
       setReason(''); setReviewId(null); setActionMessage('The report has been reviewed and recorded.');
       setReload(value => value + 1);
     } catch (cause) {
-      setActionMessage(cause instanceof Error ? cause.message : 'Could not update report.');
+      setReviewError(cause instanceof Error ? cause.message : 'Could not update report.');
     } finally { setSaving(false); }
   };
 
@@ -187,7 +328,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       <a className="ac-brand" href="/"><span className="ac-brand-mark">W</span><span>WordWeft<small>Administration</small></span></a>
       <div className="ac-sidebar-label">WORKSPACE</div>
       <nav className="ac-sidebar-links" aria-label="Admin sections">
-        {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={() => navigate(item.key)} aria-current={section === item.key ? 'page' : undefined}>
+        {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={event => navigate(item.key, event.detail === 0 ? event.currentTarget : undefined)} aria-current={section === item.key ? 'page' : undefined}>
           <item.icon size={18} /> {item.label} {item.key === 'reports' && overview && overview.pendingReports > 0 && <span className="ac-nav-count">{overview.pendingReports}</span>}
         </button>)}
         <a href="/admin/founding-writers"><FileText size={18} /> Writer applications <ArrowDownRight size={15} /></a>
@@ -196,26 +337,26 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       <a className="ac-back" href="/">← Back to WordWeft</a>
     </aside>
 
-    <main className="ac-main">
-      <header className="ac-topbar"><span><span className="ac-live-dot" /> Production workspace</span><button type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} className={loading ? 'ac-spin' : ''} /> Refresh</button></header>
-      <div className="ac-content">
-        <div className="ac-intro"><div><p className="ac-kicker">WORDWEFT / ADMINISTRATION</p><h1>{sections.find(item => item.key === section)?.label}</h1><p>{section === 'overview' ? 'A clear view of the people, stories and activity behind the platform.'
+    <div className="ac-main">
+      <header className="ac-topbar"><span><ShieldCheck size={15} aria-hidden="true" /> Admin workspace</span><button type="button" aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={() => { if (!loading) setReload(value => value + 1); }}><RefreshCw size={16} aria-hidden="true" className={loading ? 'ac-spin' : ''} /> {loading ? 'Refreshing…' : 'Refresh'}</button></header>
+      <div ref={sectionContent} className="ac-content">
+        <div className="ac-intro"><div><p className="ac-kicker">WORDWEFT / ADMINISTRATION</p><h1 ref={sectionHeading} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.sectionEntry; }}>{sections.find(item => item.key === section)?.label}</h1><p>{section === 'overview' ? 'A clear view of the people, stories and activity behind the platform.'
           : section === 'members' ? 'Find accounts, check verification and see publishing activity.'
           : section === 'stories' ? 'Inspect published work and drafts without opening private manuscripts.'
           : section === 'reports' ? 'Review safety reports with a recorded decision and reason.'
           : section === 'audit' ? 'See who performed moderation actions and why.'
           : 'Security, access and the tools running the platform.'}</p></div>
-          <span className="ac-as-of">{overview ? `Updated ${date(overview.generatedAt)}` : 'Live production data'}</span>
+          {section === 'overview' && <span className="ac-as-of">{loading ? 'Loading overview…' : error ? 'Overview unavailable' : recordedDate(overview?.generatedAt) ? `Overview updated ${date(overview?.generatedAt)}` : 'Overview update time unavailable'}</span>}
         </div>
 
-        {section === 'overview' && (loading && !overview ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : overview ? <Overview data={overview} navigate={navigate} /> : <Loading />)}
+        {section === 'overview' && (loading && !overview ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : overview ? <Overview data={overview} navigate={navigate} /> : <Loading />)}
 
         {actionMessage && section !== 'reports' && <p className="ac-action-message" role="status">{actionMessage}</p>}
 
         {section === 'members' && <Directory heading="Member directory" description="Results show only operational account fields. Passwords and private profile data are never returned."
           placeholder="Search name or email" query={query} onQuery={setQuery} filter={filter} onFilter={value => { setFilter(value); setPage(0); }}
           filterOptions={[{ value: 'ALL', label: 'All members' }, { value: 'ROLE_ADMIN', label: 'Admins' }, { value: 'ROLE_MODERATOR', label: 'Moderators' }, { value: 'ROLE_USER', label: 'Regular members' }]}
-          page={page} onPage={setPage} pageData={users} loading={loading} error={error} onRetry={() => setReload(v => v + 1)}>
+          page={page} onPage={setPage} pageData={users} loading={loading} searchChanging={searchChanging} error={error} onRetry={retrySection}>
           <table className="ac-table"><thead><tr><th>Member</th><th>Access</th><th>Joined</th><th>Verification</th><th>Published</th><th>Account</th><th>Action</th></tr></thead><tbody>
             {users?.items.map(user => <tr key={user.id}><td><div className="ac-person"><span className="ac-initial">{user.username?.slice(0, 1).toUpperCase() || '?'}</span><div><strong>{user.username}</strong><small>{user.email}</small></div></div></td>
               <td><Badge text={user.roles?.includes('ROLE_ADMIN') ? 'Admin' : user.roles?.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
@@ -231,26 +372,28 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         {section === 'stories' && <Directory heading="Story directory" description="Find titles, publishing state, chapters and readership. Private chapter text is not loaded."
           placeholder="Search story title" query={query} onQuery={setQuery} filter={filter} onFilter={value => { setFilter(value); setPage(0); }}
           filterOptions={[{ value: 'ALL', label: 'All stories' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Drafts' }, { value: 'removed', label: 'Removed by staff' }]}
-          page={page} onPage={setPage} pageData={stories} loading={loading} error={error} onRetry={() => setReload(v => v + 1)}>
+          page={page} onPage={setPage} pageData={stories} loading={loading} searchChanging={searchChanging} error={error} onRetry={retrySection}>
           <table className="ac-table"><thead><tr><th>Story</th><th>Status</th><th>Chapters</th><th>Reads</th><th>Views</th><th>Created</th><th>Details</th><th>Action</th></tr></thead><tbody>
-            {stories?.items.map(story => <tr key={story.id}>
-              <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{story.title || 'Untitled story'}</strong><small>by {story.authorName} · {story.category || 'Uncategorized'}</small></div></div></td>
-              <td><Badge text={story.removed ? 'Removed' : story.status || 'draft'} /></td>
-              <td>{story.publishedChapters}/{story.chapters}</td><td>{number(story.reads)}</td><td>{number(story.views)}</td><td>{date(story.createdAt)}</td>
-              <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer">Open <ArrowRight size={15} /></a> : <span className="ac-muted">{story.removed ? 'Removed' : 'Private draft'}</span>}</td>
-              <td><button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: story.title, action: story.removed ? 'RESTORE' : 'REMOVE' })}>{story.removed ? 'Restore' : 'Remove'}</button></td>
-            </tr>)}
+            {stories?.items.map(story => {
+              const title = typeof story.title === 'string' && story.title.trim() ? story.title.trim() : 'Untitled story';
+              return <tr key={story.id}>
+              <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong>{title}</strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
+              <td><Badge text={story.removed ? 'Removed' : story.status?.trim() || 'Status unavailable'} /></td>
+              <td>{isKnownCount(story.publishedChapters) && isKnownCount(story.chapters) ? `${number(story.publishedChapters)}/${number(story.chapters)}` : 'Unavailable'}</td><td>{storyCount(story.reads)}</td><td>{storyCount(story.views)}</td><td>{date(story.createdAt)}</td>
+              <td>{story.status === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} in a new tab`}>Open <span>(new tab)</span><ArrowRight size={15} aria-hidden="true" /></a> : <span className="ac-muted">{story.removed ? 'Removed' : story.status === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
+              <td><button className="ac-table-action" type="button" onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: title, action: story.removed ? 'RESTORE' : 'REMOVE' })}>{story.removed ? 'Restore' : 'Remove'}</button></td>
+            </tr>; })}
             {!stories?.items.length && <tr><td colSpan={8} className="ac-empty">No stories match your search.</td></tr>}
           </tbody></table>
         </Directory>}
 
         {section === 'reports' && <section className="ac-panel ac-directory">
-          <div className="ac-panel-heading"><div><span className="ac-kicker">Trust and safety</span><h2>Content reports</h2><p>Review reports individually. Decisions are recorded with your administrator ID.</p></div><span className="ac-count">{number(reports?.total)}</span></div>
+          <div className="ac-panel-heading"><div><span className="ac-kicker">Trust and safety</span><h2>Content reports</h2><p>Review reports individually. Decisions are recorded with your administrator ID.</p></div><span className="ac-count" aria-live="polite">{error ? 'Count unavailable' : loading || reportResultKey !== directoryKey ? 'Counting…' : storyCount(reports?.total)}</span></div>
           <div className="ac-filters"><label className="ac-select"><span>Status</span><select value={filter} onChange={event => { setFilter(event.target.value); setPage(0); setReviewId(null); }}>
             {[['PENDING','Pending'],['ALL','All'],['RESOLVED','Resolved'],['DISMISSED','Dismissed']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
           </select></label></div>
           {actionMessage && <p className="ac-action-message" role="status">{actionMessage}</p>}
-          {loading ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : <>
+          {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <>
             <div className="ac-reports">{reports?.items.map(report => <article key={report.id} className="ac-report">
               <div className="ac-report-head"><span className="ac-kicker">{report.ticketNumber} · {date(report.createdAt)}</span><Badge text={report.status} /></div>
               <h3>{report.targetTitle || report.targetType}</h3>
@@ -263,11 +406,33 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
-                  <textarea id="ac-reason" maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Write a specific reason for this decision." />
+                  <textarea id="ac-reason" ref={reviewReasonField} disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
+                    aria-describedby={['ac-reason-count', reasonPasteBlocked ? 'ac-reason-paste' : '', reviewError ? 'ac-review-error' : ''].filter(Boolean).join(' ')}
+                    onChange={event => { setReason(event.target.value); setReviewError(''); setReasonPasteBlocked(false); }}
+                    onPaste={event => {
+                      const field = event.currentTarget;
+                      const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                      if (field.value.length - (field.selectionEnd - field.selectionStart) + pasted.length <= REPORT_REASON_MAX) return;
+                      event.preventDefault();
+                      setReasonPasteBlocked(true);
+                    }} placeholder="Write a specific reason for this decision." />
+                  <p id="ac-reason-count" className="ac-muted">{number(reason.length)} / {number(REPORT_REASON_MAX)} characters</p>
+                  {reasonPasteBlocked && <p id="ac-reason-paste" role="status">Nothing was pasted. Decision reasons can be up to 1,000 characters.</p>}
                   <div><button type="button" className="ac-primary" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'RESOLVED')}><CheckCircle2 size={16} /> Resolve</button>
                   <button type="button" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'DISMISSED')}><XCircle size={16} /> Dismiss</button>
-                  <button type="button" onClick={() => { setReviewId(null); setReason(''); }}>Cancel</button></div></div>
-                : <button className="ac-outline" type="button" onClick={() => { setReviewId(report.id); setReason(''); }}>Review report <ArrowRight size={16} /></button>}
+                  <button type="button" disabled={saving} onClick={event => {
+                    if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'trigger' };
+                    setReviewId(null); setReason(''); setReasonPasteBlocked(false);
+                  }}>Cancel</button></div>
+                  {reviewError && <p id="ac-review-error" className="ac-decision-error mt-3" role="alert">{reviewError}</p>}
+                  {saving && <p role="status">Recording this decision…</p>}</div>
+                : <button className="ac-outline" type="button" disabled={saving} ref={button => {
+                    if (button) reviewTriggers.current.set(report.id, button);
+                    else reviewTriggers.current.delete(report.id);
+                  }} onClick={event => {
+                    if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'reason' };
+                    setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false);
+                  }}>Review report <ArrowRight size={16} /></button>}
               </> : <div className="ac-resolution"><CheckCircle2 size={16} /> {report.resolutionReason || 'Decision recorded.'}</div>}
             </article>)}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
@@ -277,10 +442,10 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         </section>}
 
         {section === 'audit' && <section className="ac-panel ac-directory"><div className="ac-panel-heading"><div><span className="ac-kicker">Accountability</span><h2>Moderation history</h2><p>Staff actions recorded in the existing moderation audit collection. Decisions include the acting admin ID, time and reason.</p></div><span className="ac-count">{number(audit?.total)}</span></div>
-          {loading ? <Loading /> : error ? <ErrorState message={error} retry={() => setReload(v => v + 1)} /> : <><div className="ac-table-scroll"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
-            {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td>{date(row.createdAt)}</td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td className="ac-audit-reason">{row.reason}</td></tr>)}
+          {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <><AdminTableScroll title="Moderation history"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
+            {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td><AuditTime value={row.createdAt} /></td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td className="ac-audit-reason">{row.reason}</td></tr>)}
             {!audit?.items.length && <tr><td colSpan={5} className="ac-empty">No moderation actions recorded.</td></tr>}
-          </tbody></table></div>
+          </tbody></table></AdminTableScroll>
           {audit && <Pager page={page} total={audit.total} size={30} onChange={setPage} />}
           </>}
         </section>}
@@ -288,13 +453,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         {section === 'settings' && <div className="ac-settings-grid">
           <section className="ac-panel"><span className="ac-kicker">Account security</span><h2>Administrator access</h2><p>Only accounts with the server-assigned <code>ROLE_ADMIN</code> role can access the console APIs. No self-service role changes are available.</p><div className="ac-settings-foot"><LockKeyhole size={18} /> Access controlled by Spring Security</div></section>
           <section className="ac-panel"><span className="ac-kicker">Editorial workflow</span><h2>Founding Writers</h2><p>Review writer applications, download submitted manuscripts and manage application decisions in the existing review desk.</p><a className="ac-text-button" href="/admin/founding-writers">Open writer applications <ArrowRight size={17} /></a></section>
-          <section className="ac-panel"><span className="ac-kicker">Platform moderation</span><h2>Report handling</h2><p>Each report can be resolved or dismissed once, with a reason and an admin audit ID. Content removal is a separate editorial action.</p><button className="ac-text-button" type="button" onClick={() => navigate('reports')}>Review report queue <ArrowRight size={17} /></button></section>
+          <section className="ac-panel"><span className="ac-kicker">Platform moderation</span><h2>Report handling</h2><p>Each report can be resolved or dismissed once, with a reason and an admin audit ID. Content removal is a separate editorial action.</p><button className="ac-text-button" type="button" onClick={event => navigate('reports', event.detail === 0 ? event.currentTarget : undefined)}>Review report queue <ArrowRight size={17} /></button></section>
           <section className="ac-panel"><span className="ac-kicker">Deployment</span><h2>Operational configuration</h2><p>Infrastructure credentials, payment settings and secrets are intentionally not exposed or editable from the browser.</p><a className="ac-text-button" href="https://github.com/VelvetCascade/WordWeftV2/blob/production/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer">Deployment instructions <ArrowRight size={17} /></a></section>
         </div>}
 
         <footer className="ac-footer"><ShieldCheck size={15} /> Restricted administrative data · Do not share screenshots containing member emails.</footer>
       </div>
-    </main>
+    </div>
     {decisionTarget && <AdminDecisionModal target={decisionTarget}
       onClose={() => setDecisionTarget(null)} onComplete={decisionComplete} />}
   </div>;

@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { LayoutDashboard, NotebookPen, MessageCircle, ChartNoAxesCombined, Users, Settings, CircleHelp, Menu, ArrowLeft, X } from 'lucide-react';
 import type { User } from '../types';
-import { navigatePath } from '../utils/navigation';
 import '../styles/writer-v2.css';
 import { useDialog } from '../hooks/useDialog';
 import { ResilientImage } from './ResilientImage';
@@ -12,11 +11,29 @@ interface WriterLayoutProps {
 }
 
 const currentRoute = () => window.location.pathname + window.location.search;
+const mobileStudioViewport = '(max-width: 760px)'; // Keep in sync with the Studio navigation breakpoint in writer-v2.css.
 
 export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUser }) => {
   const [route, setRoute] = useState(currentRoute);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreDialogRef = useDialog(moreOpen, () => setMoreOpen(false));
+  const desktopSidebar = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const mobile = window.matchMedia(mobileStudioViewport);
+    const syncViewport = () => {
+      if (mobile.matches) return;
+      setMoreOpen(false);
+      if (moreDialogRef.current?.contains(document.activeElement)) {
+        const active = desktopSidebar.current?.querySelector<HTMLElement>('[aria-current="page"]');
+        active?.focus({ preventScroll: true });
+      }
+    };
+    syncViewport();
+    mobile.addEventListener('change', syncViewport);
+    return () => mobile.removeEventListener('change', syncViewport);
+  }, [moreOpen, moreDialogRef]);
 
   useEffect(() => {
     const syncRoute = () => { setRoute(currentRoute()); setMoreOpen(false); };
@@ -33,10 +50,14 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
   const isEditor = /\/write\/book\/[^/]+\/chapter\/[^/]+\/edit/.test(route);
   if (isEditor) return <main id="main-content" tabIndex={-1} className="ww-writer-v2 ww-writer-editor-layout">{children}</main>;
 
-  const view = new URLSearchParams(route.split('?')[1] || '').get('view');
+  const routeParams = new URLSearchParams(route.split('?')[1] || '');
+  const view = routeParams.get('view');
   const bookId = route.match(/\/write\/book\/([^/]+)\/manage/)?.[1];
-  const guideBookId = bookId || currentUser?.writtenBooks?.[0]?.id;
-  const isGuide = route.includes('tab=characters') || route.includes('tab=scenes') || route.includes('tab=notes');
+  const analyticsBookId = route.startsWith('/write/analytics') ? routeParams.get('book') : null;
+  const ownedAnalyticsBook = currentUser?.writtenBooks?.find(book => book.id === analyticsBookId);
+  const preferredGuideBook = ownedAnalyticsBook ?? currentUser?.writtenBooks?.[0];
+  const guideBookId = bookId || (preferredGuideBook ? encodeURIComponent(preferredGuideBook.id) : undefined);
+  const isGuide = Boolean(bookId) && ['characters', 'bible', 'scenes', 'notes'].includes(routeParams.get('tab') || '');
   const active = route.startsWith('/write/analytics') ? 'analytics' : view === 'comments' ? 'comments' : isGuide ? 'guide' : view === 'stories' || route.includes('/book/') ? 'stories' : 'overview';
   const destinations = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, path: '/write' },
@@ -47,7 +68,7 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
   ];
   return (
     <div className="ww-writer-v2 ww-writer-shell">
-      <aside className="ww-studio-sidebar" aria-label="Writer studio navigation">
+      <aside ref={desktopSidebar} className="ww-studio-sidebar" aria-label="Writer studio navigation">
         <div className="ww-studio-identity">
           <ResilientImage src={currentUser?.avatarUrl} alt="" fallbackLabel={currentUser?.name || 'Writer'} className="ww-studio-avatar" />
           <div><strong>{currentUser?.name || 'Your studio'}</strong><small>Writer studio</small></div>
@@ -69,7 +90,7 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
         <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="ww-studio-more"><Menu size={20} strokeWidth={1.6} /><span>More</span></button>
       </nav>
       <main id="main-content" tabIndex={-1} className="ww-writer-main">{children}</main>
-      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header>{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: '/help' }].map(item => <button className="ww-studio-link" key={item.id} onClick={() => { setMoreOpen(false); navigatePath(item.path); }}><item.icon size={20} />{item.label}</button>)}</div></div>}
+      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header>{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: '/help' }].map(item => <a className="ww-studio-link" key={item.id} href={item.path} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setMoreOpen(false); }}><item.icon size={20} />{item.label}</a>)}</div></div>}
     </div>
   );
 };

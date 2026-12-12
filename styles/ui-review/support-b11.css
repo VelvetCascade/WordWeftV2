@@ -1,0 +1,8 @@
+/* Keep the complete credited print visible on small About pages. */
+@media (max-width: 800px) {
+  .ww-app .wv-about-grid > figure .wv-about-art {
+    height: auto;
+    aspect-ratio: 599 / 384;
+    object-fit: contain;
+  }
+}

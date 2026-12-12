@@ -1,0 +1,23 @@
+/* Ordinary manuscript links share the reader's theme contrast. */
+.reader-experience.reader-v2 .reader-copy a:not(.mention) {
+  color: var(--reader-accent);
+}
+
+.reader-experience.reader-v2 .reader-copy a:not(.mention):hover {
+  color: var(--reader-ink);
+}
+
+/* Touch readers otherwise never see the hover-only passage jump label. */
+@media (hover: none) {
+  html .reader-experience.reader-v2 .reader-discussion .reader-passage-context-label {
+    align-items: start;
+    flex-direction: column;
+    row-gap: 4px;
+  }
+
+  html .reader-experience.reader-v2 .reader-discussion .reader-passage-context-label > span {
+    opacity: 1;
+    color: var(--reader-accent) !important;
+    text-transform: none;
+  }
+}

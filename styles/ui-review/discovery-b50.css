@@ -1,0 +1,11 @@
+@media (pointer: coarse) {
+    /* Make the search section's full-results action easier to tap. */
+    .ww-app .search-results-section-header {
+        align-items: center;
+    }
+
+    .ww-app .search-results-see-all {
+        min-height: 44px;
+        padding-inline-start: 8px;
+    }
+}

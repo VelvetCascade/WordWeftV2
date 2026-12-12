@@ -1,0 +1,9 @@
+/* Empty stars are interactive controls, not decorative placeholders.
+   Draw clear outlines until a star is filled by hover or selection. */
+.ww-story-page.ww-story-v2 .ww-review-star-button > svg.text-gray-300 {
+  color: var(--reading-muted);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}

@@ -1,0 +1,18 @@
+/* Authored disclosures follow the chapter paper, even when the site chrome stays light. */
+.reader-experience.reader-v2.reader-theme-dark .reader-copy details {
+  background: var(--reader-panel-solid);
+  border-color: var(--reader-line);
+}
+
+.reader-experience.reader-v2.reader-theme-dark .reader-copy details > summary {
+  background: var(--reader-accent-soft);
+  color: var(--reader-ink);
+}
+
+.reader-experience.reader-v2.reader-theme-dark .reader-copy details > summary::before {
+  border-left-color: var(--reader-accent);
+}
+
+.reader-experience.reader-v2.reader-theme-dark .reader-copy details > :not(summary) {
+  border-top-color: var(--reader-line);
+}

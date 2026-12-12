@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { privateCharacterPreview } from '../utils/readingTools';
 import type { Character, Chapter } from '../types';
 import { XMarkIcon } from './icons/Icons';
 import { ResilientImage } from './ResilientImage';
 import { useDialog } from '../hooks/useDialog';
 import { ReaderStoryBible } from './ReaderStoryBible';
+import '../styles/character-preview.css';
 
 interface CharacterPreviewProps {
     character: Character | null;
@@ -19,22 +20,52 @@ interface CharacterPreviewProps {
 export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, isOpen, onClose, previewChapterId, chapters, characters, knownRevision }) => {
     const publicCharacter = character ? privateCharacterPreview(character) : null;
     const dialogRef = useDialog(isOpen, onClose);
+    const previewHeader = useRef<HTMLElement>(null);
+    const identityHeading = useRef<HTMLHeadingElement>(null);
+    const backdropPress = useRef(false);
+    const [showStickyName, setShowStickyName] = useState(false);
+    useEffect(() => { setShowStickyName(false); }, [isOpen, character?.id]);
+    const syncStickyName = () => {
+        const heading = identityHeading.current;
+        const header = previewHeader.current;
+        if (heading && header) setShowStickyName(heading.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom);
+    };
     if (!isOpen || !publicCharacter) return null;
     character = publicCharacter;
+    const hasText = (value: unknown) => typeof value === 'string' && Boolean(value.trim());
+    const hasBackground = hasText(character.description);
+    const hasGoal = hasText(character.goal);
+    const hasSpoiler = hasText(character.spoilerDetails);
     const released = (chapters ?? []).filter(chapter => chapter.status === 'published');
     const revealIndex = released.findIndex(chapter => chapter.id === character?.spoilerChapterId);
     const currentIndex = released.findIndex(chapter => chapter.id === previewChapterId);
     const spoilerPermitted = !character.spoilerChapterId || (revealIndex >= 0 && currentIndex >= revealIndex);
+    const revealPosition = (chapters ?? []).findIndex(chapter => chapter.id === character.spoilerChapterId && chapter.status === 'published');
     return (
-        <div className="ww-character-preview-overlay" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-            <div className="ww-character-preview-panel" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="character-preview-name">
-                <header><span>Story guide</span><button type="button" onClick={onClose} aria-label="Close character guide"><XMarkIcon className="w-5 h-5" /></button></header>
-                <div className="ww-character-preview-identity"><ResilientImage src={character.imageUrl} alt={character.name} fallbackLabel={character.name} className="ww-character-preview-avatar" /><div>{character.role && <span>{character.role}</span>}<h2 id="character-preview-name">{character.name}</h2></div></div>
-                {character.description && <section><h3>Background</h3><p>{character.description}</p></section>}
-                {character.goal && <section className="ww-character-preview-goal"><h3>Current goal</h3><p>{character.goal}</p></section>}
-                {character.spoilerDetails && spoilerPermitted ? <section><details><summary>Reveal spoiler details</summary><p>{character.spoilerDetails}</p></details></section> : character.spoilerAvailable || character.spoilerDetails ? <section><p>More details become available later in the story.</p></section> : null}
+        <div className="ww-character-preview-overlay"
+            onPointerDown={event => { backdropPress.current = event.target === event.currentTarget; }}
+            onPointerCancel={() => { backdropPress.current = false; }}
+            onClick={event => {
+                const dismiss = backdropPress.current && event.target === event.currentTarget;
+                backdropPress.current = false;
+                if (dismiss) onClose();
+            }}>
+            <div className="ww-character-preview-panel" ref={dialogRef} onScroll={syncStickyName} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="character-preview-name">
+                <header ref={previewHeader}><span className="min-w-0 truncate pe-2" aria-hidden={showStickyName || undefined}>{showStickyName ? <bdi dir="auto">{character.name}</bdi> : "Story guide"}</span><button type="button" onClick={onClose} className="shrink-0" aria-label="Close character guide"><XMarkIcon className="w-5 h-5" /></button></header>
+                <div className="ww-character-preview-identity"><ResilientImage src={character.imageUrl} alt="" aria-hidden="true" fallbackLabel={character.name} className="ww-character-preview-avatar" /><div>{hasText(character.role) && <span><bdi dir="auto">{character.role}</bdi></span>}<h2 ref={identityHeading} id="character-preview-name" dir="auto" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{character.name}</h2></div></div>
+                {hasBackground && <section><h3>Background</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.description}</p></section>}
+                {hasGoal && <section className="ww-character-preview-goal"><h3>Current goal</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.goal}</p></section>}
+                {hasSpoiler && spoilerPermitted ? <section><details className="ww-character-preview-spoiler" onKeyDown={event => {
+                    if (event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus();
+                }}><summary tabIndex={0} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p></details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>{revealIndex >= 0 && currentIndex >= 0 && revealPosition >= 0 && currentIndex < revealIndex
+                    ? `More details become available in Chapter ${(revealPosition + 1).toLocaleString()}.`
+                    : 'More details become available later in the story.'}</p></section> : null}
                 <ReaderStoryBible key={character.id} bookId={character.bookId} chapterId={previewChapterId} characterId={character.id} characters={characters} chapters={chapters} refreshKey={knownRevision} />
-                {!character.description && !character.goal && <p className="ww-character-preview-empty">No initial background or goal has been shared for this character.</p>}
+                {!hasBackground && !hasGoal && <p className="ww-character-preview-empty">No initial background or goal has been shared for this character.</p>}
             </div>
         </div>
     );

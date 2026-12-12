@@ -14,15 +14,19 @@ interface GoogleProfileCompletionProps {
 
 export function GoogleProfileCompletion({ user, onComplete, onCancel }: GoogleProfileCompletionProps) {
     const [username, setUsername] = useState('');
+    const [usernameCleaned, setUsernameCleaned] = useState(false);
     const [bio, setBio] = useState('');
+    const [bioPasteTooLong, setBioPasteTooLong] = useState(false);
     const [birthday, setBirthday] = useState('');
     const [accepted, setAccepted] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const dialogRef = useDialog(true, onCancel, !isLoading);
+    const cancelHint = "Cancel leaves sign-in without saving this profile.";
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isLoading) return;
         setError('');
 
         if (username.length < 3) {
@@ -51,13 +55,13 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
 
     return (
         <div className="account-v2-dialog fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="google-profile-heading" className="bg-surface dark:bg-dark-surface ww-google-completion rounded-2xl p-8 max-w-md w-full shadow-2xl relative border border-primary/20 dark:border-dark-border animate-slide-in-bottom">
+            <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="google-profile-heading" className="bg-surface dark:bg-dark-surface ww-google-completion rounded-2xl p-5 sm:p-8 max-w-md w-full shadow-2xl relative border border-primary/20 dark:border-dark-border animate-slide-in-bottom">
 
                 <div className="text-center mb-8">
                     <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4 text-primary dark:text-dark-text-rich">
                         <Book className="w-8 h-8" />
                     </div>
-                    <h2 id="google-profile-heading" className="text-2xl font-bold font-serif text-text-rich dark:text-dark-text-rich mb-2">
+                    <h2 id="google-profile-heading" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 text-2xl font-bold font-serif text-text-rich dark:text-dark-text-rich mb-2">
                         Make yourself at home
                     </h2>
                     <p className="text-text-body dark:text-dark-text-body">
@@ -65,13 +69,8 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                     </p>
                 </div>
 
-                {error && (
-                    <div role="alert" className="mb-6 p-4 bg-danger/10 border border-danger/20 text-danger rounded-xl text-sm text-center">
-                        {error}
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="space-y-5" aria-busy={isLoading}>
+                    <fieldset disabled={isLoading} className="m-0 min-w-0 space-y-5 border-0 p-0">
                     <div>
                         <label htmlFor="google-profile-name" className="block text-sm font-medium text-text-rich dark:text-dark-text-rich mb-1">
                             Choose a Username <span className="text-danger">*</span>
@@ -85,12 +84,17 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                                 type="text"
                                 required
                                 value={username}
-                                onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''))}
+                                aria-describedby={usernameCleaned ? "google-username-rules google-username-cleaned" : "google-username-rules"}
+                                onChange={e => {
+                                    const clean = e.target.value.replace(/[^a-zA-Z0-9_]/g, '');
+                                    setUsernameCleaned(clean !== e.target.value);
+                                    setUsername(clean);
+                                }}
                                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50"
                                 placeholder="creative_writer42"
                             />
                         </div>
-                        <p className="text-xs text-text-body mt-2">3–20 letters, numbers, or underscores.</p>
+                        <p id="google-username-rules" className="text-xs text-text-body mt-2">3–20 letters, numbers, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}
                     </div>
 
                     <div>
@@ -99,33 +103,48 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                         </label>
                         <textarea
                             id="google-profile-bio"
+                            dir="auto" aria-describedby={bioPasteTooLong ? "google-profile-bio-limit google-profile-bio-paste" : "google-profile-bio-limit"}
                             maxLength={1000}
                             value={bio}
-                            onChange={(e) => setBio(e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50 h-24 resize-none"
+                            onChange={event => { setBioPasteTooLong(false); setBio(event.target.value); }}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const keptLength = field.value.length - (field.selectionEnd - field.selectionStart);
+                                if (keptLength + event.clipboardData.getData('text/plain').length <= field.maxLength) return;
+                                event.preventDefault();
+                                setBioPasteTooLong(true);
+                            }}
+                            className="w-full px-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50 min-h-24 resize-y"
                             placeholder="Tell others a bit about your writing..."
-                        />
+                        /><p id="google-profile-bio-limit" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{bio.length.toLocaleString()} / {(1000).toLocaleString()} characters</p>
+                        {bioPasteTooLong && <p id="google-profile-bio-paste" role="status" className="mt-2 text-sm">This paste would exceed the bio limit. Your existing bio was kept.</p>}
                     </div>
 
                     <ModernBirthdaySelector value={birthday} onChange={setBirthday} />
                     <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1" /><span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms</a> and <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</span></label>
+                    <p className="text-sm text-text-body dark:text-dark-text-body">The Terms and Privacy Policy open in a new tab.</p>
+                    </fieldset>
+                    {isLoading && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving your profile. You can edit it again if saving fails.</p>}
+                    {error && <p id="google-profile-save-error" role="alert" className="break-words rounded-xl border border-danger/20 bg-danger/10 p-4 text-sm text-danger">{error}</p>}
                     <div className="flex gap-4 pt-4">
                         <button
                             type="button"
                             onClick={onCancel}
+                            aria-describedby="google-profile-cancel-hint"
                             disabled={isLoading}
                             className="px-6 py-3 rounded-xl font-medium text-text-body hover:bg-primary/5 transition-colors disabled:opacity-50"
                         >
                             Cancel
                         </button>
                         <button
-                            type="submit"
-                            disabled={isLoading || username.length < 3}
-                            className="flex-1 bg-primary text-surface py-3 rounded-xl font-medium hover:bg-primary/90 transition-all shadow-md active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+                            type="submit" aria-describedby={error ? "google-profile-save-error" : undefined}
+                            disabled={username.length < 3} aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined}
+                            className="flex-1 aria-disabled:cursor-wait aria-disabled:opacity-60 bg-primary text-surface py-3 rounded-xl font-medium hover:bg-primary/90 transition-all shadow-md active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
                         >
                             {isLoading ? 'Saving...' : 'Complete Profile'}
                         </button>
                     </div>
+                    <p id="google-profile-cancel-hint" className="text-sm text-text-body dark:text-dark-text-body">{cancelHint}</p>
                 </form>
             </div>
         </div>

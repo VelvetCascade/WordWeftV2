@@ -91,6 +91,63 @@ test('server errors remain retryable, rather than becoming missing content', asy
   const result = await response('/book/story', { fetchJson: async () => { throw new Error('offline'); } });
   assert.equal(result.status, 503); assert.equal(result.headers['Retry-After'], '60');
 });
+test('an unavailable older chapter link offers a retry to that exact chapter', async () => {
+  const path = '/read/book/story/chapter/1';
+  const offline = await response(path, { fetchJson: async () => { throw new Error('offline'); } });
+  assert.equal(offline.status, 503);
+  assert.match(offline.body, /href="\/read\/book\/story\/chapter\/1">Try again<\/a>/);
+  const recovered = await response(path);
+  assert.equal(recovered.status, 308);
+  assert.equal(recovered.headers.Location, '/book/story/chapter/second');
+});
+test('HTML-first catalogue and author pages show the current page', async () => {
+  for (const path of ['/genre/Fantasy?page=2', '/author/writer?page=2']) {
+    const result = await response(path, { fetchJson: async () => ({ books: [book], author, hasMore: true }) });
+    assert.equal(result.status, 200);
+    assert.match(result.body, /aria-current="page">Page 2<\/strong>/);
+    assert.match(result.body, /rel="next"[^>]+page=3/);
+  }
+});
+test('HTML-first story cards label missing bylines and covers without inventing them', async () => {
+  const missing = { ...book, author: undefined, coverUrl: undefined };
+  const known = { ...book, id: 'known', coverUrl: '/design-v2/assets/met-45294.jpg' };
+  const getCatalog = async () => ({ books: [missing, known], hasMore: false });
+  const catalog = await response('/genre/Fantasy', { fetchJson: getCatalog });
+  const detail = await response('/book/story', { fetchJson: async () => missing });
+  assert.equal(catalog.status, 200);
+  assert.match(catalog.body, />Author unavailable<\//);
+  assert.doesNotMatch(catalog.body, />WordWeft writer<\//);
+  assert.match(catalog.body, /class="seo-missing-cover" aria-hidden="true">No cover available/);
+  assert.match(catalog.body, /met-45294\.jpg" alt="Cover of A &amp; B" width="200"/);
+  assert.match(detail.body, /class="seo-missing-cover">No cover available/);
+  assert.doesNotMatch(detail.body, /alt="Cover of A &amp; B"/);
+});
+test('HTML-first reader keeps story and chapter content notes separately labeled', async () => {
+  const story = { ...book, contentWarnings: ['Violence'], chapters: book.chapters.map(chapter => chapter.id === 'first' ? { ...chapter, contentWarnings: ['Grief'] } : chapter) };
+  const result = await response('/book/story/chapter/first', { fetchJson: async () => story });
+  assert.equal(result.status, 200);
+  assert.match(result.body, /Story content notes:<\/strong> <bdi dir="auto">Violence<\/bdi>/);
+  assert.match(result.body, /Chapter content notes:<\/strong> <bdi dir="auto">Grief<\/bdi>/);
+});
+test('public story HTML offers a focusable chapter shortcut and natural title direction', async () => {
+  const story = { ...book, title: 'الجسر عند الفجر (Book 2)' };
+  const detail = await response('/book/story', { fetchJson: async () => story });
+  const chapter = await response('/book/story/chapter/first', { fetchJson: async () => story });
+  assert.match(detail.body, /<h1 dir="auto">الجسر عند الفجر/);
+  assert.match(chapter.body, /<h1 dir="auto">The Beginning/);
+  assert.match(detail.body, /href="#published-chapters">Jump to published chapters/);
+  assert.match(detail.body, /id="published-chapters" tabindex="-1">Published chapters/);
+});
+test('public story shows reading guidance before chapter links and explains an empty preview', async () => {
+  const story = { ...book, contentWarnings: ['Violence'], customDisclaimer: 'Depictions of peril.', chapters: book.chapters.map(item => item.id === 'first' ? { ...item, content: '' } : item) };
+  const detail = await response('/book/story', { fetchJson: async () => story });
+  const preview = await response('/book/story/chapter/first', { fetchJson: async () => story });
+  const locked = await response('/book/story/chapter/second', { fetchJson: async () => story });
+  assert.match(detail.body, /aria-label="Story guidance"[^]*Violence[^]*Depictions of peril\.[^]*Start reading/);
+  assert.match(preview.body, /No preview text is available for this chapter\./);
+  assert.doesNotMatch(preview.body, /FIRST_END_SECRET/);
+  assert.doesNotMatch(locked.body, /No preview text is available for this chapter/);
+});
 test('account pages are noindex without exposing query tokens', async () => {
   for (const path of ['/auth', '/write/book/private/manage', '/profile', '/library', '/edit-profile', '/notifications', '/search?q=secret', '/reset-password?token=PRIVATE_TOKEN']) {
     const result = await response(path);
@@ -126,7 +183,11 @@ test('pagination has self canonical URLs and real next/previous links', async ()
 });
 test('thin tags remain browsable but cannot be indexed', async () => {
   assert.match((await response('/tag/found%20family')).headers['X-Robots-Tag'], /noindex/);
-  assert.equal((await response('/tag/found%20family', { fetchJson: async () => ({ books: [book, book, book], hasMore: false }) })).headers['X-Robots-Tag'], undefined);
+  const repeated = await response('/tag/found%20family', { fetchJson: async () => ({ books: [book, book, book], hasMore: false }) });
+  assert.match(repeated.headers['X-Robots-Tag'], /noindex/);
+  assert.equal((repeated.body.match(/href="\/book\/story"/g) || []).length, 1);
+  const distinct = ['story', 'another-story', 'third-story'].map(id => ({ ...book, id }));
+  assert.equal((await response('/tag/found%20family', { fetchJson: async () => ({ books: distinct, hasMore: false }) })).headers['X-Robots-Tag'], undefined);
 });
 test('sitemap index partitions content, contains clean URLs and escapes XML', async () => {
   const index = await response('/sitemap.xml', { fetchJson: async () => ({ books: 1001, chapters: 2000, authors: 1, tags: 0, genres: 1 }) });

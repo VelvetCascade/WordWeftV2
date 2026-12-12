@@ -1,0 +1,5 @@
+/* ImageUpload opens the picker from its visible, named button.
+   The backing input should not create a second, invisible keyboard stop. */
+.ww-writer-v2 .ww-create-cover input[type="file"] {
+  display: none;
+}

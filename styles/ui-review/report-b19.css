@@ -1,0 +1,58 @@
+.report-modal-dismiss {
+  display: contents;
+}
+
+/* Keep a predictable way out while someone scrolls the report fields. */
+@media (max-height: 640px) and (max-width: 760px) {
+  .ww-app .report-modal .report-modal-dismiss {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 0;
+    justify-content: flex-end;
+  }
+
+  .ww-app .report-modal .report-modal-dismiss > .report-modal-close {
+    position: static;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+}
+
+/* Give the reason explanations enough size to distinguish similar options. */
+.ww-app .report-modal .report-reasons strong {
+  font-size: 0.8125rem;
+}
+
+.ww-app .report-modal .report-reasons small {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* Keep the discard question in view with its safe action at large text sizes. */
+@media (max-height: 420px) {
+  .ww-app .report-modal.report-modal-discard { padding: 14px 16px; }
+  .ww-app .report-modal-discard .report-eyebrow { margin: 0 0 6px; }
+  .ww-app .report-modal-discard h2 { font-size: 1.2rem; line-height: 1.1; margin-bottom: 8px; }
+  .ww-app .report-modal-discard h2 + p { font-size: .9rem; line-height: 1.25; }
+  .ww-app .report-modal-discard .report-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .ww-app .report-modal-discard .report-actions button { width: auto; flex: 1 1 130px; }
+}
+
+/* Put the receipt message ahead of decoration on short screens. */
+@media (max-height: 420px) {
+  .ww-app .report-modal .report-success { padding: 0; }
+  .ww-app .report-modal .report-success > svg { display: none; }
+  .ww-app .report-modal .report-success .report-eyebrow { margin-top: 0; }
+  .ww-app .report-modal .report-success h2 { margin-top: 8px; font-size: 1.25rem; line-height: 1.1; }
+  .ww-app .report-modal:has(.report-success) .report-modal-dismiss > .report-modal-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

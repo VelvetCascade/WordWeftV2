@@ -1,0 +1,14 @@
+@media (max-width: 600px) {
+    /* Leave the genre label unobstructed while keeping the age warning readable. */
+    .ww-app .v2-browse-results .ww-book-cover-wrap:has(> .ww-book-genre) > .ww-book-age {
+        top: 44px;
+    }
+
+    /* Make the adjacent view toggles large enough to operate without mis-taps. */
+    .ww-app .v2-browse-results .ww-library-filter button:is([aria-label="Grid view"], [aria-label="List view"]) {
+        display: inline-grid;
+        place-items: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+}

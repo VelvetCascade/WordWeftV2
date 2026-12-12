@@ -1,5 +1,5 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import AdUnit from '../components/AdUnit';
@@ -8,15 +8,36 @@ import '../styles/support-v2.css';
 
 const policySections = [["1", "What Data We Collect"], ["2", "How We Use Your Data"], ["3", "Cookies & Advertising Partners"], ["4", "Content Visibility & Public Data"], ["5", "Data Sharing"], ["6", "User Content Responsibility"], ["7", "Data Retention"], ["8", "Account Deletion"], ["9", "Security Measures"], ["10", "Children's Privacy"], ["11", "International Users"], ["12", "Your Rights"], ["13", "Changes to Policy"], ["14", "Contact"]] as const;
 
+const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const contents = event.currentTarget.closest<HTMLDetailsElement>('.wv-policy-mobile');
+    if (contents?.open) contents.open = false;
+    if (!contents && event.detail !== 0) return;
+    requestAnimationFrame(() => document.getElementById(`privacy-${number}-heading`)?.focus({ preventScroll: true }));
+};
+
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
     <section id={`privacy-${number}`} className="wv-policy-section">
-        <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
-            <span className="text-accent font-extrabold text-2xl">{number}.</span>
+        <h2 id={`privacy-${number}-heading`} tabIndex={-1} className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
+            <span className="text-accent font-extrabold text-2xl">{Number(number).toLocaleString()}.</span>
             {title}
         </h2>
         <div className="text-text-body dark:text-dark-text-body leading-relaxed space-y-3 pl-1">
             {children}
         </div>
+        <a href="#privacy-contents" aria-label={`Back to contents from ${title}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline" onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+            const contents = document.getElementById('privacy-contents');
+            const mobileMenu = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
+            const isMobile = !!mobileMenu?.getClientRects().length;
+            if (mobileMenu && isMobile) mobileMenu.open = true;
+            requestAnimationFrame(() => {
+                const target = isMobile ? (event.detail === 0 ? mobileMenu?.querySelector<HTMLElement>(`a[href='#privacy-${number}']`) : null) ?? mobileMenu?.querySelector('summary')
+                    : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#privacy-${number}']`) ?? contents?.querySelector<HTMLElement>('.wv-policy-desktop a');
+                target?.focus({ preventScroll: true });
+                if (isMobile && event.detail === 0) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            });
+        }}>Back to contents</a>
     </section>
 );
 
@@ -39,6 +60,13 @@ const SubSection: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
 );
 
 export const PrivacyPage: React.FC = () => {
+    const [sectionHash, setSectionHash] = useState('');
+    useEffect(() => {
+        const synchronizeSection = () => setSectionHash(window.location.hash);
+        synchronizeSection();
+        window.addEventListener('hashchange', synchronizeSection);
+        return () => window.removeEventListener('hashchange', synchronizeSection);
+    }, []);
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'policy_view', 'privacy'); }, []);
     return (
@@ -61,20 +89,25 @@ export const PrivacyPage: React.FC = () => {
                     <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-sm text-gray-500 dark:text-gray-400">
                         <div className="ww-policy-badge bg-gray-100 dark:bg-dark-surface-alt px-4 py-2 rounded-full">
                             <span>Last Updated: </span>
-                            <span className="font-semibold text-text-rich dark:text-dark-text-rich">February 15, 2026</span>
+                            <time dateTime="2026-02-15" className="font-semibold text-text-rich dark:text-dark-text-rich">February 15, 2026</time>
                         </div>
-                        <div className="ww-policy-badge bg-gray-100 dark:bg-dark-surface-alt px-4 py-2 rounded-full">
-                            Contact: <a href="mailto:wordweftstudio@gmail.com" className="text-accent font-semibold hover:underline">wordweftstudio@gmail.com</a>
-                        </div>
+                        <a href="mailto:wordweftstudio@gmail.com" className="ww-policy-badge inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-x-1 rounded-full bg-gray-100 px-4 py-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-dark-surface-alt">
+                            <span>Contact:</span> <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">wordweftstudio@gmail.com</span>
+                        </a>
                     </div>
                 </div>
             </div>
 
             {/* Content */}
-            <main className="wv-support-shell wv-legal-layout">
-                <aside className="wv-policy-nav">
-                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`}>{number}. {title}</a></li>)}</ol></nav></details>
+            <div className="wv-support-shell wv-legal-layout">
+                <aside id="privacy-contents" className="wv-policy-nav scroll-mt-32">
+                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
+                    <details className="wv-policy-mobile" onKeyDown={event => {
+                        if (event.key !== "Escape" || !event.currentTarget.open) return;
+                        event.preventDefault();
+                        event.currentTarget.open = false;
+                        event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+                    }}><summary>On this page <span className="font-normal">({(policySections.length).toLocaleString()} sections)</span></summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 
@@ -361,7 +394,7 @@ export const PrivacyPage: React.FC = () => {
                 <AdUnit format="horizontal" />
 
                 </article>
-            </main>
+            </div>
 
             <Footer />
         </div>

@@ -1,0 +1,4 @@
+/* Keep the draft's story name and chapter/word counts within the resume card. */
+.ww-writer-v2 .ww-studio-resume > div > p {
+  overflow-wrap: anywhere;
+}

@@ -1,7 +1,10 @@
+import { chapterSearchNumber } from '../utils/chapterSearchNumber';
+import { publicBookTitle } from '../seo/metadata.mjs';
+import { useReleaseClock } from '../hooks/useReleaseClock';
 import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, chapterPath } from '../seo/metadata.mjs';
 import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
-import { Flag, MoreHorizontal } from 'lucide-react';
+import { Flag, MoreHorizontal, Search } from 'lucide-react';
 import type { User, Book, BookProgress, ChapterContentResult, Comment, Character, PassageBookmark  } from '../types';
 import { ChevronLeftIcon, ChevronRightIcon, Bars3Icon, BookmarkIcon, BookmarkIconSolid, XMarkIcon, PlusIcon, ArrowUturnLeftIcon, HeartIcon, HeartIconSolid, ShareIcon, EyeIcon, ChatBubbleLeftIcon } from '../components/icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
@@ -15,6 +18,7 @@ import { SpoilerReveal } from '../components/SpoilerReveal';
 import { MoodAtmosphere } from '../components/MoodAtmosphere';
 import { readAtmosphereIntensity, type AtmosphereIntensity } from '../utils/atmosphere';
 import { ReaderDiscoveryCoach } from '../components/ReaderDiscoveryCoach';
+import { readerFootnoteNumber } from '../utils/readerFootnoteNumber';
 import { FootnoteTooltip } from '../components/FootnoteTooltip';
 import { ShareModal } from '../components/ShareModal';
 import { ChapterDisclaimerModal } from '../components/ChapterDisclaimerModal';
@@ -22,7 +26,7 @@ import { ReportModal } from '../components/ReportModal';
 import parse, { attributesToProps, domToReact } from 'html-react-parser';
 import { replaceReaderChapter, returnToStory } from '../utils/navigation';
 import { readReaderPreferences } from '../utils/runtimeLifecycle';
-import { readLampMode, type LampReadingMode } from '../utils/lampReading';
+import { LAMP_FINE_POINTER_QUERY, LAMP_REDUCED_MOTION_QUERY, readLampMode, type LampReadingMode } from '../utils/lampReading';
 import { ReaderLamp } from '../components/ReaderLamp';
 import { ReaderStoryBibleDialog } from '../components/ReaderStoryBible';
 import { manuscriptProgress } from '../utils/readerProgress';
@@ -36,12 +40,65 @@ import { usePresence } from '../hooks/usePresence';
 import { ReaderPlaceholder } from '../components/ContentPlaceholder';
 import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
-import { authoredPassageTexts, discussionComments, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
-import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
+import { ReaderTable } from '../components/ReaderTable';
+import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
+import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 type ContentTheme = 'light' | 'dark' | 'sepia';
 type ReaderFont = 'literary' | 'modern';
 type ReaderWidth = 'narrow' | 'standard' | 'wide';
+const handleChapterListKeys = (event: React.KeyboardEvent<HTMLElement>) => {
+            if (!['Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key) || event.altKey || event.ctrlKey || event.shiftKey
+                || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented
+                || !(event.target instanceof Element) || !event.target.closest('a[data-contents-chapter-id]')) return;
+            const links = event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter-id][href]');
+            const focused = Array.from(links).indexOf(event.target.closest<HTMLAnchorElement>('a[data-contents-chapter-id]')!);
+            const targetIndex = event.key === 'Home' ? 0 : event.key === 'End' ? links.length - 1 : Math.min(links.length - 1, Math.max(0, focused + (event.key === 'ArrowDown' ? 1 : -1)));
+            const target = links[targetIndex];
+            if (!target) return;
+            event.preventDefault();
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'nearest' });
+        };
+const knownChapterTitle = (title: unknown) => typeof title === 'string' ? title.trim() : '';
+const contentsChapterTitle = (title: unknown) => knownChapterTitle(title) || 'Untitled chapter';
+const knownChapterProgress = (value: unknown) => {
+    const percent = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
+    return typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null;
+};
+
+const MIN_READER_TEXT_SIZE = 12;
+const MAX_READER_TEXT_SIZE = 32;
+const READER_WIDTH_FITS_VIEWPORT_QUERY = '(max-width: 620px)';
+const MAX_READER_QUOTE_LENGTH = 280;
+// The chapter-comment endpoint validates UTF-16 length for comments and replies.
+const MAX_READER_COMMENT_LENGTH = 2000;
+function ReaderCommentCount({ id, value }: { id: string; value: string }) {
+    const excess = value.length - MAX_READER_COMMENT_LENGTH;
+    return <p id={id} className="mb-2 text-xs">
+        {value.length.toLocaleString()} / {MAX_READER_COMMENT_LENGTH.toLocaleString()} characters
+        {value.length > 0 && !value.trim() && <span role="status" className="block font-semibold">Add some text before posting.</span>}
+        {excess > 0 && <span role="status" className="block font-semibold">{excess.toLocaleString()} {excess === 1 ? 'character' : 'characters'} over the limit. Shorten your draft to post.</span>}
+    </p>;
+}
+const EMPTY_READER_CHARACTERS: Character[] = [];
+const rangeIncludesHiddenSpoiler = (range: Range | undefined, manuscript: HTMLElement | null) => !!range && !range.collapsed && !!manuscript &&
+    Array.from(manuscript.querySelectorAll('[data-revealed="false"].spoiler-text')).some(node => range.intersectsNode(node));
+const readerQuoteText = (selection: Selection | null, manuscript: HTMLElement | null) => {
+    const displayed = selection?.toString().trim() ?? '';
+    if (!displayed || !selection?.rangeCount || !manuscript) return displayed;
+    const opening = manuscript.querySelector('.reader-copy > div:first-child > p:first-child, .reader-copy > p:first-child');
+    if (!opening || !selection.getRangeAt(0).intersectsNode(opening)) return displayed;
+    // Chromium may omit the space after a standalone floated drop cap.
+    // Restore only that authored space; keep the rendered selection for the rest.
+    const range = selection.getRangeAt(0);
+    const prefix = opening.textContent?.trimStart().match(/^(\p{Letter})[^\S\r\n]+([\p{Letter}\p{Number}]+)/u);
+    if (!prefix || !range.toString().trimStart().startsWith(prefix[0]) || !displayed.startsWith(prefix[1] + prefix[2])) return displayed;
+    return prefix[1] + ' ' + displayed.slice(prefix[1].length);
+};
+const lampPointerLimit = (fine: boolean, reducedMotion: boolean) => !fine ? 'mouse' : reducedMotion ? 'motion' : null;
 
 interface ReaderPageProps {
     bookId: string;
@@ -51,109 +108,201 @@ interface ReaderPageProps {
     onUserUpdate: (user: User) => void;
 }
 
+const MAX_READER_THREAD_INDENT = 3;
+
+const readerCommentTimestamp = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+
+function ReaderCommentDate({ value, className }: { value: unknown; className: string }) {
+    const timestamp = readerCommentTimestamp(value);
+    if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
+    const date = new Date(timestamp);
+    return <time className={className} dateTime={date.toISOString()}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</time>;
+}
+
+
+// Legacy chapter-level comments may omit the passage index entirely.
+const normalizeReaderComment = (comment: Comment): Comment =>
+    comment.paragraphIndex == null ? { ...comment, paragraphIndex: null } : comment;
+
+const readerCommentIdentity = (comment: Comment) => {
+    const name = typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name : null;
+    const id = typeof comment.user?.id === 'string' && comment.user.id.trim() ? comment.user.id : null;
+    return { name: name || 'Reader unavailable', href: name && id ? `/author/${encodeURIComponent(id)}` : null };
+};
+
 const CommentItem: React.FC<{
     comment: Comment;
     allComments: Comment[];
     onReply: (parentId: string, content: string) => Promise<void>;
+    getReplyDraft: (parentId: string) => string;
+    onReplyDraftChange: (parentId: string, content: string, submittedContent?: string) => void;
     onReport: (comment: Comment) => void;
-    depth: number
-}> = ({ comment, allComments, onReply, onReport, depth }) => {
+    viewerId?: string;
+    onSignInToReply?: (commentId: string) => void;
+    depth: number;
+    parentName?: string;
+}> = ({ comment, allComments, onReply, getReplyDraft, onReplyDraftChange, onReport, viewerId, onSignInToReply, depth, parentName }) => {
     const [isReplying, setIsReplying] = useState(false);
-    const [replyContent, setReplyContent] = useState('');
+    const replyContent = getReplyDraft(comment.id);
+    const currentReply = useRef({ open: isReplying, text: replyContent });
+    currentReply.current = { open: isReplying, text: replyContent };
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [replyError, setReplyError] = useState('');
+    const [confirmDiscardReply, setConfirmDiscardReply] = useState(false);
+    const [discardedReply, setDiscardedReply] = useState(false);
+    const keepReply = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (confirmDiscardReply) keepReply.current?.focus({ preventScroll: true }); }, [confirmDiscardReply]);
+    const [replyPosted, setReplyPosted] = useState(false);
+    const replyTriggerRef = useRef<HTMLButtonElement>(null);
+    const submitReplyRef = useRef<HTMLButtonElement>(null);
+    const keyboardReplySubmit = useRef(false);
+    const restoreReplyFocus = useRef(false);
+    useEffect(() => {
+        if (!isReplying && restoreReplyFocus.current) {
+            restoreReplyFocus.current = false;
+            replyTriggerRef.current?.focus({ preventScroll: true });
+        }
+    }, [isReplying]);
 
-    const replies = allComments.filter(c => c.parentId === comment.id).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    const identity = readerCommentIdentity(comment);
+    const replies = allComments.filter(c => c.parentId === comment.id).sort((a, b) => {
+        const left = readerCommentTimestamp(a.createdAt), right = readerCommentTimestamp(b.createdAt);
+        if (Number.isFinite(left) && Number.isFinite(right)) return left - right;
+        if (Number.isFinite(left)) return -1;
+        return Number.isFinite(right) ? 1 : 0;
+    });
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!replyContent.trim()) return;
+        if (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH || isSubmitting) return;
         setIsSubmitting(true);
         setReplyError('');
+        setReplyPosted(false);
         try {
             await onReply(comment.id, replyContent);
-            setReplyContent('');
-            setIsReplying(false);
+            onReplyDraftChange(comment.id, '', replyContent);
+            const { open, text } = currentReply.current;
+            setReplyPosted(true);
+            if (open && (!text || text === replyContent)) {
+                restoreReplyFocus.current = keyboardReplySubmit.current && (document.activeElement === document.body || document.activeElement === submitReplyRef.current);
+                setIsReplying(false);
+            }
         } catch (error) {
             setReplyError(error instanceof Error ? error.message : 'Your reply could not be posted. Please try again.');
         } finally { setIsSubmitting(false); }
     };
 
     return (
-        <div data-comment-id={comment.id} className={`relative ${depth > 0 ? 'ml-6 mt-3' : 'mt-4'}`}>
-            {depth > 0 && (
-                <div className="absolute -left-4 top-4 w-4 h-[1px] bg-gray-300 dark:bg-dark-border"></div>
+        <div data-comment-id={comment.id} className={`relative ${depth === 0 ? 'mt-4' : depth <= MAX_READER_THREAD_INDENT ? 'ms-6 mt-3' : 'mt-3'}`}>
+            {depth > 0 && depth <= MAX_READER_THREAD_INDENT && (
+                <div className="absolute -start-4 top-4 w-4 h-[1px] bg-gray-300 dark:bg-dark-border" aria-hidden="true"></div>
             )}
 
             <div className={`bg-gray-50 dark:bg-dark-surface-alt p-3 rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
-                <div className="flex items-start gap-2 mb-1">
-                    <ResilientImage
-                        src={comment.user.avatarUrl}
-                        alt={comment.user.name}
-                        fallbackLabel={comment.user.name}
-                        className="w-6 h-6 rounded-full flex-shrink-0 cursor-pointer"
-                        onClick={() => window.location.hash = `/author/${comment.user.id}`}
-                    />
+                <div className="relative flex items-start gap-2 mb-1">
+                    <div className="reader-comment-avatar w-6 h-6 flex-shrink-0" aria-hidden="true">
+                        <ResilientImage
+                            src={comment.user?.avatarUrl}
+                            fallbackLabel={identity.name}
+                            className="w-6 h-6 rounded-full"
+                        />
+                    </div>
                     <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                            <span
-                                className="font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich truncate cursor-pointer hover:text-accent"
-                                onClick={() => window.location.hash = `/author/${comment.user.id}`}
-                            >
-                                {comment.user.name}
-                            </span>
-                            <span className="text-[10px] text-gray-400">{new Date(comment.createdAt).toLocaleDateString()}</span>
+                        <div className="flex items-baseline justify-between gap-2">
+                            {identity.href ? <a
+                                className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent"
+                                href={identity.href}
+                            ><bdi dir="auto" className="block [overflow-wrap:anywhere]">{identity.name}</bdi></a>
+                                : <span className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]" dir="auto">{identity.name}</span>}
+                            <ReaderCommentDate className="shrink-0 whitespace-nowrap text-[10px] text-gray-400" value={comment.createdAt} />
                         </div>
-                        <p className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words">{comment.content}</p>
+                        {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to <bdi dir="auto">{parentName}</bdi></p>}
+                        <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words text-start [unicode-bidi:plaintext]">{comment.content}</p>
                     </div>
                 </div>
 
                 <div className="flex justify-end gap-3 mt-2">
-                    <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">Report</button>
+                    {(!viewerId || (comment.userId !== viewerId && comment.user?.id !== viewerId)) && <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>}
                     <button
-                        onClick={() => setIsReplying(!isReplying)}
-                        className="text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-accent dark:hover:text-accent flex items-center gap-1"
+                        ref={replyTriggerRef}
+                        aria-describedby={`reader-reply-context-${encodeURIComponent(comment.id)}`}
+                        aria-expanded={onSignInToReply ? undefined : isReplying}
+                        aria-controls={!onSignInToReply && isReplying ? `reader-reply-form-${encodeURIComponent(comment.id)}` : undefined}
+                        aria-disabled={isSubmitting || undefined}
+                        onClick={onSignInToReply ? () => onSignInToReply(comment.id) : () => {
+                            if (isSubmitting) return;
+                            setReplyPosted(false);
+                            setConfirmDiscardReply(false); setDiscardedReply(false);
+                            setIsReplying(!isReplying);
+                        }}
+                        className="text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-accent dark:hover:text-accent flex items-center gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
-                        <ArrowUturnLeftIcon className="w-3 h-3" /> Reply
+                        <ArrowUturnLeftIcon className="w-3 h-3" /> {onSignInToReply ? 'Sign in to reply' : 'Reply'}
                     </button>
                 </div>
 
-                {isReplying && (
-                    <form onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
-                        {replyError && <p role="alert" className="reader-thread-error">{replyError}</p>}
-                        <label className="sr-only" htmlFor={`reply-${comment.id}`}>Reply to {comment.user.name}</label>
+                <span id={`reader-reply-context-${encodeURIComponent(comment.id)}`} className="sr-only">Reply to <bdi dir="auto">{identity.name}</bdi></span>
+                {!isReplying && !onSignInToReply && replyContent.trim() && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Unsent reply draft kept.</p>}
+                {!isReplying && !onSignInToReply && replyContent.trim() && (!confirmDiscardReply ? <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => setConfirmDiscardReply(true)}>Discard reply draft</button>
+                    : <div className="mt-2"><p className="text-xs" role="status">Discard this unsent reply?</p><div className="flex flex-wrap gap-2">
+                        <button type="button" ref={keepReply} className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); replyTriggerRef.current?.focus({ preventScroll: true }); }}>Keep reply draft</button>
+                        <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); setDiscardedReply(true); setReplyError(""); onReplyDraftChange(comment.id, ''); replyTriggerRef.current?.focus({ preventScroll: true }); }}>Discard unsent reply</button>
+                    </div></div>)}
+                {discardedReply && <p className="mt-2 text-xs font-semibold" role="status">Reply draft discarded.</p>}
+                {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">{isReplying && replyContent ? 'An earlier reply was posted. Your new draft is still here.' : 'Reply posted.'}</p>}
+                {isReplying && !onSignInToReply && (
+                    <form id={`reader-reply-form-${encodeURIComponent(comment.id)}`} onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
+                        {replyError && <p id={`reader-reply-error-${encodeURIComponent(comment.id)}`} role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{replyError}</p>}
+                        <label className="mb-1 block text-xs font-semibold [overflow-wrap:anywhere]" htmlFor={`reply-${comment.id}`}>Replying to <bdi dir="auto">{identity.name}</bdi></label>
                         <textarea
                             id={`reply-${comment.id}`}
+                            dir="auto"
+                            aria-describedby={`reply-length-${comment.id}`}
                             value={replyContent}
-                            onChange={e => setReplyContent(e.target.value)}
-                            placeholder={`Replying to ${comment.user.name}...`}
+                            onChange={e => { setReplyError(""); onReplyDraftChange(comment.id, e.target.value); }}
+                            placeholder={`Replying to ${identity.name}...`}
                             className="w-full p-2 text-xs rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={2}
                             autoFocus
                         />
+                        <ReaderCommentCount id={`reply-length-${comment.id}`} value={replyContent} />
                         <div className="flex justify-end gap-2">
-                            <button type="button" onClick={() => setIsReplying(false)} className="text-xs px-3 py-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border rounded">Cancel</button>
+                            <button type="button" disabled={isSubmitting} onClick={event => {
+                                restoreReplyFocus.current = event.detail === 0;
+                                setIsReplying(false);
+                            }} className="text-xs px-3 py-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-dark-border rounded disabled:opacity-50 disabled:cursor-not-allowed">{replyContent.trim() ? 'Hide reply (keeps draft)' : 'Cancel'}</button>
                             <button
                                 type="submit"
-                                disabled={isSubmitting || !replyContent.trim()}
-                                className="text-xs bg-accent text-white px-3 py-1 rounded font-semibold hover:bg-primary transition-colors disabled:opacity-50"
+                                ref={submitReplyRef}
+                                aria-describedby={replyError ? `reader-reply-error-${encodeURIComponent(comment.id)}` : undefined}
+                                onClick={event => { keyboardReplySubmit.current = event.detail === 0; }}
+                                disabled={!isSubmitting && (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH)}
+                                aria-disabled={isSubmitting || undefined}
+                                aria-busy={isSubmitting || undefined}
+                                className="text-xs bg-accent text-white px-3 py-1 rounded font-semibold hover:bg-primary transition-colors disabled:opacity-50 aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                Reply
+                                {isSubmitting ? 'Posting reply…' : 'Reply'}
                             </button>
                         </div>
                     </form>
                 )}
             </div>
 
-            <div className="border-l-2 border-gray-100 dark:border-dark-border/50 ml-2 pl-0">
+            <div className={depth < MAX_READER_THREAD_INDENT ? 'border-s-2 border-gray-100 dark:border-dark-border/50 ms-2 ps-0' : ''}>
                 {replies.map(reply => (
                     <CommentItem
                         key={reply.id}
                         comment={reply}
                         allComments={allComments}
                         onReply={onReply}
+                        getReplyDraft={getReplyDraft}
+                        onReplyDraftChange={onReplyDraftChange}
                         onReport={onReport}
+                        viewerId={viewerId}
+                        onSignInToReply={onSignInToReply}
                         depth={depth + 1}
+                        parentName={identity.name}
                     />
                 ))}
             </div>
@@ -166,28 +315,124 @@ const CommentDrawer: React.FC<{
     onClose: () => void;
     comments: Comment[];
     commentsLoading: boolean;
+    commentsConfirmed: boolean;
+    commentsSettled: number;
     commentsError: string;
     onRetryComments: () => void;
+    chapterKey: string;
+    chapterTitle: string;
     paragraphIndex: number | null;
+    originParagraphIndex: number | null;
     paragraphText?: string;
     onAddComment: (content: string, parentId?: string | null) => Promise<void>;
     onReportComment: (comment: Comment) => void;
+    viewerId?: string;
+    onSignInToComment?: (commentId?: string) => void;
     scope: DiscussionScope;
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
-    onReturnToPassage: (index: number) => void;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsError, onRetryComments, paragraphIndex, paragraphText, onAddComment, onReportComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
-    const [newComment, setNewComment] = useState('');
+    onReturnToPassage: (index: number) => boolean;
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+    const [missingPassageCommentId, setMissingPassageCommentId] = useState<string | null>(null);
+    useEffect(() => { setMissingPassageCommentId(null); }, [isOpen, scope, chapterKey]);
+    const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
+    const [drafts, setDrafts] = useState<Record<string, string>>({});
+    // Reply items are intentionally unmounted by the discussion filters.
+    const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+    const replyDraftKey = (parentId: string) => JSON.stringify([chapterKey, parentId]);
+    const getReplyDraft = (parentId: string) => replyDrafts[replyDraftKey(parentId)] ?? '';
+    const updateReplyDraft = (parentId: string, text: string, submittedContent?: string) => {
+        const key = replyDraftKey(parentId);
+        setReplyDrafts(previous => {
+            if (submittedContent !== undefined && previous[key] !== submittedContent) return previous;
+            if (text) return { ...previous, [key]: text };
+            const next = { ...previous };
+            delete next[key];
+            return next;
+        });
+    };
+    const newComment = drafts[draftKey] || '';
+    const setNewComment = (text: string, submittedText?: string) => {
+        setDrafts(previous => {
+            // A response from an older submission must not erase newer typing.
+            if (submittedText !== undefined && previous[draftKey] !== submittedText) return previous;
+            if (text) return { ...previous, [draftKey]: text };
+            const next = { ...previous };
+            delete next[draftKey];
+            return next;
+        });
+    };
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitError, setSubmitError] = useState('');
+    const [failedSubmit, setFailedSubmit] = useState<{ draftKey: string; message: string } | null>(null);
+    const submitError = failedSubmit?.draftKey === draftKey ? failedSubmit.message : '';
+    const [postedComment, setPostedComment] = useState<{ draftKey: string } | null>(null);
+    const postingNotice = postedComment?.draftKey === draftKey
+        ? newComment ? 'An earlier comment was posted. Your new draft is still here.' : 'Comment posted.'
+        : '';
     const dialogRef = useDialog(isOpen, onClose);
+    const chapterScopeButtonRef = useRef<HTMLButtonElement>(null);
+    const allScopeButtonRef = useRef<HTMLButtonElement>(null);
+    const discussionResultsRef = useRef<HTMLDivElement>(null);
+    const keyboardDiscussionRetry = useRef<number | null>(null);
+    const retryComments = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (event.detail === 0 && !initialCommentId) {
+            keyboardDiscussionRetry.current = commentsSettled;
+            discussionResultsRef.current?.focus({ preventScroll: true });
+        } else keyboardDiscussionRetry.current = null;
+        onRetryComments();
+    };
+    useLayoutEffect(() => {
+        if (!isOpen) { keyboardDiscussionRetry.current = null; return; }
+        const startedBefore = keyboardDiscussionRetry.current;
+        if (startedBefore === null || commentsLoading || commentsSettled <= startedBefore) return;
+        keyboardDiscussionRetry.current = null;
+        const results = discussionResultsRef.current;
+        if (initialCommentId || !results || document.activeElement !== results) return;
+        const target = results.querySelector<HTMLElement>(commentsError
+            ? '[data-discussion-retry]' : '[data-comment-id], [data-discussion-empty]');
+        if (!target) return;
+        const viewport = results.getBoundingClientRect();
+        const row = target.getBoundingClientRect();
+        if (row.top < viewport.top) results.scrollTop += row.top - viewport.top;
+        else if (row.bottom > viewport.bottom) results.scrollTop += row.top - viewport.top;
+        target.tabIndex = target.matches('button') ? 0 : -1;
+        target.focus({ preventScroll: true });
+    }, [isOpen, initialCommentId, commentsLoading, commentsSettled, commentsError]);
+    useLayoutEffect(() => {
+        if (discussionResultsRef.current) discussionResultsRef.current.scrollTop = 0;
+    }, [scope]);
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
+    const openedCommentFocus = useRef<string | null>(null);
+    const missingLinkedComment = !!initialCommentId && commentsConfirmed && !commentsLoading && !commentsError
+        && !comments.some(comment => comment.id === initialCommentId);
+    const missingLinkedCommentRef = useRef<HTMLParagraphElement>(null);
+    const discussionCloseButton = useRef<HTMLButtonElement>(null);
     useEffect(() => {
-        if (!isOpen || !initialCommentId || commentsLoading) return;
-        const target = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []).find(element => element.dataset.commentId === initialCommentId);
-        if (target) { target.tabIndex = -1; target.scrollIntoView({ block: 'center' }); target.focus({ preventScroll: true }); }
-    }, [isOpen, initialCommentId, commentsLoading, comments.length]);
+        if (!isOpen || !initialCommentId) {
+            openedCommentFocus.current = null;
+            return;
+        }
+        const focusScope = JSON.stringify([chapterKey, initialCommentId]);
+        if (openedCommentFocus.current === focusScope || commentsLoading) return;
+        const target = missingLinkedComment ? missingLinkedCommentRef.current
+            : Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []).find(element => element.dataset.commentId === initialCommentId);
+        if (!target) return;
+        // Run after the drawer's default focus on Close.
+        const frame = requestAnimationFrame(() => {
+            if (!target.isConnected) return;
+            openedCommentFocus.current = focusScope;
+            const active = document.activeElement;
+            const dialog = dialogRef.current;
+            // Default Close focus means the reader is still waiting. Leave a
+            // deliberately focused scope, composer, or existing thread alone.
+            if (active && dialog?.contains(active) && active !== dialog && active !== discussionCloseButton.current && active !== target) return;
+            target.tabIndex = -1;
+            target.scrollIntoView({ block: 'center' });
+            target.focus({ preventScroll: true });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [isOpen, chapterKey, initialCommentId, commentsLoading, missingLinkedComment, comments]);
     if (!present) return null;
 
     const scopedComments = discussionComments(comments, scope, paragraphIndex);
@@ -195,15 +440,23 @@ const CommentDrawer: React.FC<{
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newComment.trim() || submittingRef.current) return;
+        if (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH || submittingRef.current) return;
+        const form = e.currentTarget;
+        const submit = (e.nativeEvent as SubmitEvent).submitter;
+        const keyboardSubmit = submit?.matches(':focus-visible');
         submittingRef.current = true;
         setIsSubmitting(true);
-        setSubmitError('');
+        setFailedSubmit(null);
+        setPostedComment(previous => previous?.draftKey === draftKey ? null : previous);
         try {
             await onAddComment(newComment, null);
-            setNewComment('');
+            setNewComment('', newComment);
+            setPostedComment({ draftKey });
+            if (keyboardSubmit && submit === document.activeElement && form.isConnected) {
+                form.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
+            }
         } catch (error) {
-            setSubmitError(error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.');
+            setFailedSubmit({ draftKey, message: error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.' });
         } finally { submittingRef.current = false; setIsSubmitting(false); }
     };
 
@@ -212,37 +465,67 @@ const CommentDrawer: React.FC<{
             <div className="absolute inset-0 bg-black/20 backdrop-blur-sm"></div>
             <div
                 className="reader-thread-panel relative w-full max-w-md h-full flex flex-col"
-                ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-thread-title"
+                ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-thread-title" aria-describedby="reader-thread-chapter"
                 onClick={e => e.stopPropagation()}
             >
-                <div className="p-4 border-b border-gray-200 dark:border-dark-border flex justify-between items-center bg-gray-50 dark:bg-dark-surface-alt">
-                    <h3 id="reader-thread-title" className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich">
-                        {paragraphIndex !== null ? `Passage ${paragraphIndex + 1}` : 'Story discussions'}
-                    </h3>
-                    <button onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
+                <div className="p-4 border-b border-gray-200 dark:border-dark-border flex justify-between items-center gap-3 bg-gray-50 dark:bg-dark-surface-alt">
+                    <div className="min-w-0">
+                        <h3 id="reader-thread-title" className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich">
+                            {paragraphIndex !== null ? `Passage ${(paragraphIndex + 1).toLocaleString()}` : 'Chapter discussion'}
+                        </h3>
+                        <p id="reader-thread-chapter" dir="auto" className="[overflow-wrap:anywhere] text-xs">{chapterTitle}</p>
+                    </div>
+                    <button ref={discussionCloseButton} className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
-                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'} ({discussionComments(comments, item, item === 'passage' ? paragraphIndex : null).length})</button>)}</nav>
-                <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : item === 'all' ? allScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{commentsConfirmed ? ` (${discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length.toLocaleString()})` : ''}</button>)}</nav>
+                <div ref={discussionResultsRef} tabIndex={topLevelComments.length ? 0 : -1} role="region" aria-label="Discussion comments" className="flex-1 overflow-y-auto p-4 custom-scrollbar focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent">
                     {paragraphText && (
-                        <div className="reader-passage-context p-3 rounded-lg border-l-4 text-sm italic mb-6">
-                            "{paragraphText.substring(0, 150)}{paragraphText.length > 150 ? '...' : ''}"
+                        <div dir="auto" className="reader-passage-context mb-6 rounded-lg border-s-4 p-3 text-start text-sm italic [overflow-wrap:anywhere]">
+                            "{readerPassageExcerpt(paragraphText, 150)}"
                         </div>
                     )}
 
-                    {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" onClick={onRetryComments}>Retry comments</button></div>}
+                    {commentsError && <div role="alert" className="reader-thread-error"><span id="reader-drawer-comment-error">{commentsError}</span><button type="button" data-discussion-retry aria-describedby="reader-drawer-comment-error" onClick={retryComments}>Retry comments</button></div>}
+                    {missingLinkedComment && <p ref={missingLinkedCommentRef} tabIndex={-1} role="status" className="reader-thread-error">This linked comment isn’t available. You can still read the chapter discussion.</p>}
                     {commentsLoading && <p role="status">Loading comments…</p>}
                     {topLevelComments.length === 0 && !commentsError && !commentsLoading ? (
-                        <div className="text-center py-8 text-gray-500">No comments yet. Be the first!</div>
+                        <div data-discussion-empty className="text-center py-8 text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                            {scope === 'passage' && paragraphIndex === null ? <>
+                                <p>No passage comments yet.</p>
+                                {comments.some(comment => !comment.parentId && comment.paragraphIndex === null) && (
+                                    <button type="button" className="reader-return-passage mt-3" onClick={() => {
+                                        onScopeChange('chapter');
+                                        chapterScopeButtonRef.current?.focus({ preventScroll: true });
+                                    }}>View chapter comments</button>
+                                )}
+                            </> : scope === 'passage' ? (viewerId ? 'No comments on this passage yet. Be the first!' : 'No comments on this passage yet. Sign in to start the discussion.') : scope === 'chapter' ? <>
+                                <p>No comments on the whole chapter yet.</p>
+                                {comments.some(comment => !comment.parentId && comment.paragraphIndex !== null) && <button type="button" className="reader-return-passage mt-3" onClick={() => {
+                                    onScopeChange('all');
+                                    allScopeButtonRef.current?.focus({ preventScroll: true });
+                                }}>See all comments, including passages</button>}
+                            </> : viewerId ? 'No comments yet. Be the first!' : 'No comments yet. Sign in to start the discussion.'}
+                        </div>
                     ) : (
                         topLevelComments.map(c => (
                             <div key={c.id} className="reader-thread-comment ww-arrive-quiet">
-                            {c.paragraphIndex !== null && <button type="button" className="reader-return-passage" onClick={() => onReturnToPassage(c.paragraphIndex!)}>Return to passage {c.paragraphIndex + 1}</button>}
+                            {c.paragraphIndex !== null && <>
+                                <button type="button" className="reader-return-passage" onClick={() => {
+                                    const index = c.paragraphIndex!;
+                                    if (!onReturnToPassage(index)) setMissingPassageCommentId(c.id);
+                                }}>Return to passage {(c.paragraphIndex + 1).toLocaleString()}</button>
+                                {missingPassageCommentId === c.id && <p role="alert" className="reader-thread-error">This passage is no longer available. You can still read its discussion.</p>}
+                            </>}
                             <CommentItem
                                 comment={c}
                                 allComments={scopedComments}
                                 onReply={async (parentId, content) => await onAddComment(content, parentId)}
+                                getReplyDraft={getReplyDraft}
+                                onReplyDraftChange={updateReplyDraft}
                                 onReport={onReportComment}
+                                viewerId={viewerId}
+                                onSignInToReply={onSignInToComment}
                                 depth={0}
                             /></div>
                         ))
@@ -250,22 +533,31 @@ const CommentDrawer: React.FC<{
                 </div>
 
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
-                    {scope === 'passage' && paragraphIndex === null ? <p>Select a passage thread above to reply, or open a passage in the chapter.</p> : <form onSubmit={handleSubmit}>
-                        {submitError && <p role="alert" className="reader-thread-error">{submitError}</p>}
+                    {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={() => onSignInToComment()}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>{topLevelComments.length > 0 ? 'Select a passage thread above to reply, or open a passage in the chapter.' : 'Open a passage in the chapter to start a discussion.'}</p> : <form onSubmit={handleSubmit}>
+                        {submitError && <p id="reader-new-comment-error" role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{submitError}</p>}
+                        {postingNotice && <p role="status" className="mb-2 text-xs font-semibold text-text-body dark:text-dark-text-body">{postingNotice}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
+                        <p id="reader-new-comment-target" className="mb-2 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                            {paragraphIndex === null ? 'Posts to the whole chapter.' : `Posts to Passage ${(paragraphIndex + 1).toLocaleString()}.`}
+                        </p>
                         <textarea
                             id="reader-new-comment"
+                            dir="auto"
+                            aria-describedby="reader-new-comment-target reader-new-comment-length"
                             value={newComment}
-                            onChange={e => setNewComment(e.target.value)}
+                            onChange={e => { setNewComment(e.target.value); setPostedComment(previous => previous?.draftKey === draftKey ? null : previous); }}
                             placeholder="Start a new discussion..."
                             className="w-full p-3 rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body text-sm focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={3}
                         />
+                        <ReaderCommentCount id="reader-new-comment-length" value={newComment} />
                         <button
                             type="submit"
-                            disabled={isSubmitting || !newComment.trim()}
+                            aria-describedby={submitError ? 'reader-new-comment-error' : undefined}
+                            disabled={!isSubmitting && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH)}
+                            aria-disabled={isSubmitting || undefined}
                             aria-busy={isSubmitting}
-                            className="w-full bg-accent text-white font-sans font-semibold py-2 rounded-lg hover:bg-primary transition-colors disabled:opacity-50"
+                            className="w-full bg-accent text-white font-sans font-semibold py-2 rounded-lg hover:bg-primary transition-colors disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                             {isSubmitting ? 'Posting...' : 'Post Comment'}
                         </button>
@@ -275,6 +567,8 @@ const CommentDrawer: React.FC<{
         </div>
     );
 };
+
+const compactPassageCommentCount = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 
 export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, chapterId, currentUser, onUserUpdate }) => {
     const { theme: globalTheme } = useTheme();
@@ -289,21 +583,84 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     });
     const [book, setBook] = useState<Book | null>(null);
+    const savedReleaseDate = book?.nextScheduledReleaseAt;
+    const hasReleaseAnnouncement = typeof savedReleaseDate === 'string' ? !!savedReleaseDate.trim() : savedReleaseDate != null;
+    const releaseValue = typeof savedReleaseDate === 'string' ? savedReleaseDate.trim() : '';
+    const releaseDay = /^\d{4}-\d{2}-\d{2}$/.test(releaseValue) ? new Date(`${releaseValue}T00:00:00Z`) : null;
+    const releaseCalendarDate = releaseDay && Number.isFinite(releaseDay.getTime())
+        && releaseDay.toISOString().slice(0, 10) === releaseValue ? releaseDay : null;
+    const nextReleaseTime = !releaseDay && releaseValue ? Date.parse(releaseValue) : NaN;
+    const releaseClock = useReleaseClock(nextReleaseTime);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
+    const [chapterContentAttempt, setChapterContentAttempt] = useState(0);
+    const [bookEntryAttempt, setBookEntryAttempt] = useState(0);
+    const [bookEntryFailure, setBookEntryFailure] = useState<{ bookId: string; retryable: boolean } | null>(null);
+    const bookRetryFocus = useRef<string | null>(null);
+    const bookRetryButton = useRef<HTMLButtonElement>(null);
+    const missingChapterHeading = useRef<HTMLHeadingElement>(null);
+    const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
+    const chapterRetryButton = useRef<HTMLButtonElement>(null);
+    const [unavailableChapter, setUnavailableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
+    const restrictedChapterHeading = useRef<HTMLHeadingElement>(null);
+    const unavailableChapterHeading = useRef<HTMLHeadingElement>(null);
+    const unclassifiedChapterHeading = useRef<HTMLHeadingElement>(null);
+    const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
     const [resumeAnnouncement, setResumeAnnouncement] = useState('');
+    const defaultReaderTextSize = () => window.matchMedia('(min-width: 721px)').matches ? 19 : readReaderPreferences(null, globalTheme).fontSize;
     const [fontSize, setFontSize] = useState(initialReaderPreferences.fontSize);
+    const [singleKeyShortcuts, setSingleKeyShortcuts] = useState(() => {
+        try { return localStorage.getItem('ww_reader_single_key_shortcuts') !== 'off'; }
+        catch { return true; }
+    });
+    const [canSaveSingleKeyShortcuts, setCanSaveSingleKeyShortcuts] = useState(true);
+    const changeSingleKeyShortcuts = (enabled: boolean) => {
+        setSingleKeyShortcuts(enabled);
+        try {
+            localStorage.setItem('ww_reader_single_key_shortcuts', enabled ? 'on' : 'off');
+            setCanSaveSingleKeyShortcuts(true);
+        } catch { setCanSaveSingleKeyShortcuts(false); }
+    };
     const [atmosphereIntensity, setAtmosphereIntensity] = useState<AtmosphereIntensity>(() => { try { return readAtmosphereIntensity(localStorage.getItem('ww_reader_atmosphere')); } catch { return 'full'; } });
-    useEffect(() => { try { localStorage.setItem('ww_reader_atmosphere', atmosphereIntensity); } catch { /* Reading remains available without storage. */ } }, [atmosphereIntensity]);
+    const [canSaveAtmosphere, setCanSaveAtmosphere] = useState(true);
+    useEffect(() => {
+        try {
+            localStorage.setItem('ww_reader_atmosphere', atmosphereIntensity);
+            setCanSaveAtmosphere(true);
+        } catch { setCanSaveAtmosphere(false); }
+    }, [atmosphereIntensity]);
     const [contentTheme, setContentTheme] = useState<ContentTheme>(initialReaderPreferences.contentTheme);
     const [lampMode, setLampMode] = useState<LampReadingMode>(() => { try { return readLampMode(JSON.parse(localStorage.getItem('ww_reader_preferences') || '{}').lampMode); } catch { return 'off'; } });
+    const [pointerLimit, setPointerLimit] = useState(() => typeof window === 'undefined' ? null : lampPointerLimit(window.matchMedia(LAMP_FINE_POINTER_QUERY).matches, window.matchMedia(LAMP_REDUCED_MOTION_QUERY).matches));
+    const activeLampMode = lampMode === 'pointer' && pointerLimit ? 'reading' : lampMode;
+    useEffect(() => {
+        const fine = window.matchMedia(LAMP_FINE_POINTER_QUERY);
+        const reduced = window.matchMedia(LAMP_REDUCED_MOTION_QUERY);
+        const refresh = () => setPointerLimit(lampPointerLimit(fine.matches, reduced.matches));
+        fine.addEventListener('change', refresh);
+        reduced.addEventListener('change', refresh);
+        refresh();
+        return () => { fine.removeEventListener('change', refresh); reduced.removeEventListener('change', refresh); };
+    }, []);
     const [readerFont, setReaderFont] = useState<ReaderFont>(initialReaderPreferences.readerFont);
     const [readerWidth, setReaderWidth] = useState<ReaderWidth>(initialReaderPreferences.readerWidth);
+    const [readerWidthFitsViewport, setReaderWidthFitsViewport] = useState(
+        () => typeof window !== 'undefined' && window.matchMedia(READER_WIDTH_FITS_VIEWPORT_QUERY).matches,
+    );
+    useEffect(() => {
+        const viewport = window.matchMedia(READER_WIDTH_FITS_VIEWPORT_QUERY);
+        const update = () => setReaderWidthFitsViewport(viewport.matches);
+        update();
+        viewport.addEventListener('change', update);
+        return () => viewport.removeEventListener('change', update);
+    }, []);
     const [lineHeight, setLineHeight] = useState(initialReaderPreferences.lineHeight);
     const [scrollProgress, setScrollProgress] = useState(0);
+    const displayScrollProgress = Math.min(scrollProgress < 100 ? 99 : 100, Math.round(scrollProgress));
+    const displayScrollPercent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(displayScrollProgress / 100);
     const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
     const [isStoryBibleOpen, setIsStoryBibleOpen] = useState(false);
     const [confirmedBibleChapters, setConfirmedBibleChapters] = useState('');
@@ -315,22 +672,82 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setConfirmedBibleChapters(Object.entries(readingProgress?.chapters ?? {}).filter(([, value]) => value.progress >= 90).map(([id]) => id).sort().join(','));
     }, [readingProgress]);
     const [progressSaveState, setProgressSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+    const [progressLoadState, setProgressLoadState] = useState<'idle' | 'loading' | 'retrying' | 'error'>('idle');
+    const retryLoadProgress = useRef<((restoreScroll?: boolean) => Promise<void>) | null>(null);
+    const contentsProgressLabel = useRef<HTMLSpanElement>(null);
+    const keyboardProgressRetry = useRef<HTMLButtonElement | null>(null);
+    const focusRecoveredProgress = useRef(false);
+    const progressStatusLabel = useRef<HTMLSpanElement>(null);
+    useLayoutEffect(() => {
+        if (progressLoadState !== 'idle' || !focusRecoveredProgress.current) return;
+        focusRecoveredProgress.current = false;
+        if (document.activeElement === document.body) progressStatusLabel.current?.focus({ preventScroll: true });
+    }, [progressLoadState]);
+    const pauseProgressWrites = useRef(new Set<string>());
     const [isFocusMode, setIsFocusMode] = useState(false);
+    const focusModeReturnRef = useRef<HTMLElement | null>(null);
+    const exitFocusModeRef = useRef<HTMLButtonElement>(null);
+    const moreActionsTriggerRef = useRef<HTMLButtonElement>(null);
+    const enterFocusMode = (event: React.MouseEvent<HTMLButtonElement>, returnTarget = event.currentTarget) => {
+        if (event.detail === 0) focusModeReturnRef.current = returnTarget;
+        setIsFocusMode(true);
+    };
+    useLayoutEffect(() => {
+        const returnTarget = focusModeReturnRef.current;
+        if (!returnTarget) return;
+        if (isFocusMode) {
+            exitFocusModeRef.current?.focus({ preventScroll: true });
+        } else {
+            focusModeReturnRef.current = null;
+            if (returnTarget.isConnected) returnTarget.focus({ preventScroll: true });
+        }
+    }, [isFocusMode]);
     const [isToolbarVisible, setIsToolbarVisible] = useState(true);
+    const dockContentsRef = useRef<HTMLButtonElement>(null);
+    const keyboardRevealControls = useRef(false);
+    useLayoutEffect(() => {
+        if (!isToolbarVisible || !keyboardRevealControls.current) return;
+        keyboardRevealControls.current = false;
+        if (document.activeElement === document.body) dockContentsRef.current?.focus({ preventScroll: true });
+    }, [isToolbarVisible]);
     const [quietControls, setQuietControls] = useState(() => readOptionalValue('ww_reader_quiet_controls') === 'true');
+    const [canSaveQuietControls, setCanSaveQuietControls] = useState(true);
     const [discussionCommentId, setDiscussionCommentId] = useState<string | null>(null);
+    const [unavailableDiscussionPassage, setUnavailableDiscussionPassage] = useState<{ bookId: string; chapterId: string; commentId: string } | null>(null);
     const [discussionScope, setDiscussionScope] = useState<DiscussionScope>('all');
     const [isPassageToolsOpen, setIsPassageToolsOpen] = useState(false);
+    const [preferPassageInputFocus, setPreferPassageInputFocus] = useState(false);
     const [passageIndex, setPassageIndex] = useState<number | null>(null);
-    const pendingPassageRef = useRef<PassageBookmark | null>(null);
+    const pendingPassageRef = useRef<{ bookmark: PassageBookmark; userId?: string } | null>(null);
+    const [failedCrossChapterPassage, setFailedCrossChapterPassage] = useState<string | null>(null);
     const readerEntryQueryRef = useRef<URLSearchParams | null>(null);
+    const pendingDiscussionResume = useRef<{ chapterId: string; commentId: string } | null>(null);
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
     const getParagraphs = useCallback(() => passageTexts, [passageTexts]);
-    useEffect(() => { writeOptionalValue('ww_reader_quiet_controls', String(quietControls)); setIsToolbarVisible(true); }, [quietControls]);
+    useEffect(() => {
+        try {
+            localStorage.setItem('ww_reader_quiet_controls', String(quietControls));
+            setCanSaveQuietControls(true);
+        } catch { setCanSaveQuietControls(false); }
+        setIsToolbarVisible(true);
+    }, [quietControls]);
 
-    const [bookmarkSaving, setBookmarkSaving] = useState(false);
+    const [readerAccountAction, setReaderAccountAction] = useState<'bookmark' | 'follow' | null>(null);
+    const readerAccountActionPending = readerAccountAction !== null;
+    const [readerLibraryRemoval, setReaderLibraryRemoval] = useState<{ bookId: string; userId: string } | null>(null);
+    const [readerLibraryRemovalError, setReaderLibraryRemovalError] = useState('');
+    const readerLibraryRemovalTrigger = useRef<HTMLButtonElement | null>(null);
+    const readerLibraryRemovalDialog = useRef<HTMLDivElement>(null);
+    const dismissReaderLibraryRemoval = () => {
+        setReaderLibraryRemoval(null);
+        setReaderLibraryRemovalError('');
+        requestAnimationFrame(() => readerLibraryRemovalTrigger.current?.focus({ preventScroll: true }));
+    };
     const [chapterLikeSaving, setChapterLikeSaving] = useState(false);
     const [readerActionError, setReaderActionError] = useState('');
+    const [endingFollowError, setEndingFollowError] = useState<{ bookId: string; chapterId: string; userId: string; unconfirmed?: boolean } | null>(null);
+    const [chapterLikeError, setChapterLikeError] = useState('');
+    const failedChapterLikeButton = useRef<HTMLButtonElement | null>(null);
     const [isTocVisible, setIsTocVisible] = useState(false);
     const [isSettingsPanelVisible, setIsSettingsPanelVisible] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -339,20 +756,70 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [reportTarget, setReportTarget] = useState<{ type: 'CHAPTER' | 'COMMENT'; id: string; title: string } | null>(null);
 
     const [comments, setComments] = useState<Comment[]>([]);
+    const [confirmedCommentsScope, setConfirmedCommentsScope] = useState<string | null>(null);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
+    const inlineDiscussionHeading = useRef<HTMLHeadingElement>(null);
+    const inlineDiscussionResults = useRef<HTMLDivElement>(null);
+    const inlineDiscussionRetry = useRef<HTMLButtonElement>(null);
+    const pendingInlineRetry = useRef<{ scope: string; settled: number } | null>(null);
+    const [commentsSettled, setCommentsSettled] = useState(0);
     const [activeParagraphIndex, setActiveParagraphIndex] = useState<number | null>(null);
+    const [discussionOriginPassage, setDiscussionOriginPassage] = useState<number | null>(null);
     const [revealedCommentIndex, setRevealedCommentIndex] = useState<number | null>(null);
     const [isCommentDrawerOpen, setIsCommentDrawerOpen] = useState(false);
+    const needsMaskedPassages = isPassageToolsOpen || (isCommentDrawerOpen && activeParagraphIndex !== null);
+    const maskedPassages = useMemo(
+        () => needsMaskedPassages ? authoredPassages(chapterContent?.content ?? '', true) : [],
+        [chapterContent?.content, needsMaskedPassages],
+    );
 
     // Quote sharing state
     const [selectedQuote, setSelectedQuote] = useState('');
+    const quoteSelectionAnchorRef = useRef<HTMLElement | null>(null);
+    const quoteCardReturnRef = useRef<HTMLElement | null>(null);
+    const [quoteLimitChapter, setQuoteLimitChapter] = useState<string | null>(null);
+    const [quoteSpoilerChapter, setQuoteSpoilerChapter] = useState<string | null>(null);
+    useEffect(() => {
+        if (!quoteSpoilerChapter) return;
+        const clearSpoilerWarning = () => {
+            const selection = window.getSelection();
+            const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+            if (!rangeIncludesHiddenSpoiler(range, contentRef.current)) setQuoteSpoilerChapter(null);
+        };
+        document.addEventListener('selectionchange', clearSpoilerWarning);
+        return () => document.removeEventListener('selectionchange', clearSpoilerWarning);
+    }, [quoteSpoilerChapter]);
+    useEffect(() => {
+        if (!quoteLimitChapter) return;
+        const clearResolvedWarning = () => {
+            if (readerQuoteText(window.getSelection(), contentRef.current).length <= MAX_READER_QUOTE_LENGTH) setQuoteLimitChapter(null);
+        };
+        document.addEventListener('selectionchange', clearResolvedWarning);
+        return () => document.removeEventListener('selectionchange', clearResolvedWarning);
+    }, [quoteLimitChapter]);
     const [quoteTooltipPos, setQuoteTooltipPos] = useState<{ x: number; y: number } | null>(null);
+    useEffect(() => {
+        if (!quoteTooltipPos) return;
+        const dismissStaleQuote = () => {
+            const selection = window.getSelection();
+            if (selection && !selection.isCollapsed && readerQuoteText(selection, contentRef.current) === selectedQuote) return;
+            quoteSelectionAnchorRef.current = null;
+            setQuoteTooltipPos(null);
+            setSelectedQuote('');
+        };
+        document.addEventListener('selectionchange', dismissStaleQuote);
+        return () => document.removeEventListener('selectionchange', dismissStaleQuote);
+    }, [quoteTooltipPos, selectedQuote]);
     const [shareInitialTab, setShareInitialTab] = useState<'quick' | 'story' | 'quote'>('quick');
 
     // Character Mention State
-    const [characters, setCharacters] = useState<Character[]>([]);
+    const [characterSnapshot, setCharacterSnapshot] = useState<{ context: string; items: Character[]; incomplete?: boolean } | null>(null);
+    const [characterLoadIssue, setCharacterLoadIssue] = useState<{ context: string; retrying: boolean } | null>(null);
+    const [characterLoadAttempt, setCharacterLoadAttempt] = useState(0);
+    const characterRetryTrigger = useRef<{ context: string; button: HTMLButtonElement } | null>(null);
+    const recoveredCharacterFocus = useRef<string | null>(null);
     const [viewingCharacter, setViewingCharacter] = useState<Character | null>(null);
 
     const lastScrollY = useRef(0);
@@ -366,6 +833,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerMountedRef = useRef(true);
     const commentsRequestRef = useRef<{ chapterId: string; additions: Comment[] } | null>(null);
     const refreshedReadingAccountRef = useRef(new Set<string>());
+    const latestLibraryRevision = useRef(0);
+    const readingProfileScope = JSON.stringify([currentUser?.id, bookId]);
+    const readingProfileScopeRef = useRef(readingProfileScope);
+    readingProfileScopeRef.current = readingProfileScope;
     const trackedAccessEventsRef = useRef(new Set<string>());
     const appearanceAnchorRef = useRef<{ element: HTMLElement; top: number } | null>(null);
     const changeAppearance = useCallback((update: () => void) => {
@@ -381,16 +852,151 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         appearanceAnchorRef.current = null;
     }, [fontSize, readerFont, readerWidth, lineHeight, contentTheme]);
     const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
-    const contentsDialogRef = useDialog(isTocVisible, () => setIsTocVisible(false));
+    const contentsTriggerRef = useRef<HTMLElement | null>(null);
+    const contentsListPlace = useRef(0);
+    const unfilteredContentsPlace = useRef<{ chapterId?: string; offset: number; scrollTop: number } | null>(null);
+    const restoringUnfilteredContents = useRef(false);
+    const contentsSearchInput = useRef<HTMLInputElement>(null);
+    const [contentsQuery, setContentsQuery] = useState('');
+    const [pausedContentsQuery, setPausedContentsQuery] = useState<string | null>(null);
+    const contentsQueryLimit = 200;
+    const [contentsPasteTooLong, setContentsPasteTooLong] = useState(false);
+    const [releasedContentsBook, setReleasedContentsBook] = useState<string | null>(null);
+    const composingContentsQuery = useRef(false);
+    const [contentsQueryDraft, setContentsQueryDraft] = useState<string | null>(null);
+    const [contentsReturnedFromBible, setContentsReturnedFromBible] = useState(false);
+    const openContents = (event: React.MouseEvent<HTMLButtonElement>) => {
+        contentsTriggerRef.current = event.currentTarget;
+        unfilteredContentsPlace.current = null;
+        restoringUnfilteredContents.current = false;
+        composingContentsQuery.current = false;
+        setContentsQueryDraft(null);
+        setPausedContentsQuery(null);
+        setContentsQuery('');
+        setContentsPasteTooLong(false);
+        setContentsReturnedFromBible(false);
+        setIsTocVisible(true);
+    };
+    const closeContents = () => {
+        setIsTocVisible(false);
+        if (contentsReturnedFromBible) {
+            setContentsReturnedFromBible(false);
+            requestAnimationFrame(() => contentsTriggerRef.current?.focus({ preventScroll: true }));
+        }
+    };
+    const contentsDialogRef = useDialog(isTocVisible, closeContents);
     const preferencesDialogRef = useDialog(isSettingsPanelVisible, () => setIsSettingsPanelVisible(false));
     const contentsPresent = usePresence(isTocVisible);
+    useLayoutEffect(() => {
+        if (!isTocVisible) return;
+        const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+        if (!list) return;
+        if (contentsReturnedFromBible) {
+            list.scrollTop = contentsListPlace.current;
+            return;
+        }
+        const current = list.querySelector<HTMLElement>('.reader-toc-item-active');
+        if (!current) return;
+        const listBounds = list.getBoundingClientRect();
+        const currentBounds = current.getBoundingClientRect();
+        list.scrollTop += currentBounds.top - listBounds.top - (list.clientHeight - currentBounds.height) / 2;
+    }, [isTocVisible, currentChapterIndex, contentsDialogRef, contentsReturnedFromBible]);
+    useLayoutEffect(() => {
+        if (!isTocVisible || contentsQuery.trim() || !restoringUnfilteredContents.current) return;
+        restoringUnfilteredContents.current = false;
+        const place = unfilteredContentsPlace.current;
+        unfilteredContentsPlace.current = null;
+        const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+        if (!list || !place) return;
+        const anchor = Array.from(list.querySelectorAll<HTMLElement>('[data-contents-chapter-id]'))
+            .find(row => row.dataset.contentsChapterId === place.chapterId);
+        list.scrollTop = anchor
+            ? list.scrollTop + anchor.getBoundingClientRect().top - list.getBoundingClientRect().top - place.offset
+            : place.scrollTop;
+    }, [contentsDialogRef, contentsQuery, isTocVisible]);
     const preferencesPresent = usePresence(isSettingsPanelVisible);
     const morePresent = usePresence(isReaderMoreOpen);
 
     const { triggerFeedback, startReadingTimer, checkReadingDuration } = useFeedback();
     const { trackEvent } = useAnalytics();
 
+    const storyDisplayTitle = publicBookTitle(book);
     const chapter = book?.chapters[currentChapterIndex];
+    const isEmptyPreview = useMemo(() => {
+        if (chapterContent?.access !== 'PREVIEW') return false;
+        // Discard empty paragraph markup, not readable visual content such as a scene break or image.
+        return !chapterContent.content.replace(/<\/?p\s*>|<br\s*\/?>|&nbsp;|&#0*160;|&#x0*a0;/gi, '').trim();
+    }, [chapterContent]);
+    const isWordCount = (value: unknown): value is number =>
+        typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+    const readWordCount = (raw: unknown): number | null => {
+        const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
+        return isWordCount(value) ? value : null;
+    };
+    const suppliedWordCount = readWordCount(chapterContent?.fullWordCount) ?? readWordCount(chapter?.wordCount);
+    const estimatedWordCount = useMemo(() => {
+        if (suppliedWordCount !== null || chapterContent?.access !== 'FULL' || chapterContent.obfuscated || !chapterContent.content) return null;
+        const rawText = chapterContent.content.replace(/<[^>]*>/g, ' ');
+        // Decode text in a detached element; do not insert the chapter HTML into the page.
+        const decoder = document.createElement('textarea');
+        decoder.innerHTML = rawText;
+        const plainChapterText = decoder.value.trim();
+        if (!plainChapterText) return null;
+        if (typeof Intl.Segmenter !== 'function') {
+            return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(plainChapterText)
+                ? null : plainChapterText.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+        }
+        let count = 0;
+        for (const segment of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(plainChapterText)) {
+            if (segment.isWordLike) count++;
+        }
+        return count;
+    }, [chapterContent, suppliedWordCount]);
+    const wordCount = suppliedWordCount ?? estimatedWordCount;
+    const chapterDisplayTitle = knownChapterTitle(chapter?.title)
+        || (chapter && chapterContent?.chapterId === chapter.id ? knownChapterTitle(chapterContent.chapterTitle) : '')
+        || (chapter ? `Chapter ${(currentChapterIndex + 1).toLocaleString()}` : '');
+    const outlineChapterList = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const list = outlineChapterList.current;
+        if (!list || !chapter || isLoading || isChapterLoading || chapterContent?.chapterId !== chapter.id) return;
+        const revealCurrentChapter = () => {
+            const current = list.querySelector<HTMLElement>('[aria-current="page"]');
+            if (!list.clientHeight || !current) return false;
+            const bounds = list.getBoundingClientRect();
+            const row = current.getBoundingClientRect();
+            if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+            else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+            return true;
+        };
+        if (revealCurrentChapter() || typeof ResizeObserver === 'undefined') return;
+        // A narrow window can hide the rail while the chapter opens. Reveal it
+        // once when the rail becomes visible, without overriding later scrolling.
+        const observer = new ResizeObserver(() => { if (revealCurrentChapter()) observer.disconnect(); });
+        observer.observe(list);
+        return () => observer.disconnect();
+    }, [chapter?.id, chapterContent?.chapterId, isLoading, isChapterLoading]);
+    const commentsScope = JSON.stringify([bookId, chapter?.id]);
+    const discussionCount = comments.length > 0 || confirmedCommentsScope === commentsScope ? comments.length : null;
+    const formattedDiscussionCount = discussionCount?.toLocaleString();
+    const discussionLoading = commentsLoading || (!commentsError && confirmedCommentsScope !== commentsScope);
+    const retryInlineDiscussion = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (event.detail === 0) {
+            pendingInlineRetry.current = { scope: commentsScope, settled: commentsSettled };
+            inlineDiscussionResults.current?.focus({ preventScroll: true });
+        } else pendingInlineRetry.current = null;
+        setCommentsRefresh(value => value + 1);
+    };
+    useLayoutEffect(() => {
+        const pending = pendingInlineRetry.current;
+        if (!pending) return;
+        if (pending.scope !== commentsScope) { pendingInlineRetry.current = null; return; }
+        if (discussionLoading || commentsSettled <= pending.settled) return;
+        pendingInlineRetry.current = null;
+        if (document.activeElement !== inlineDiscussionResults.current) return;
+        const target = commentsError ? inlineDiscussionRetry.current : inlineDiscussionHeading.current;
+        target?.focus();
+    }, [commentsScope, commentsError, commentsSettled, discussionLoading]);
     activeChapterRef.current = chapter?.id;
     useEffect(() => {
         readerMountedRef.current = true;
@@ -406,8 +1012,23 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             : !!currentUser?.library.some(shelf => shelf.books.some(savedBook => savedBook.id === bookId))),
         [currentUser, bookId, optimisticBookmarked],
     );
-    const disclaimerRequired = !!(book && chapter && ((book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21') || book.contentWarnings?.length || chapter.contentWarnings?.length || book.customDisclaimer || chapter.disclaimerNote));
-    const disclaimerKey = chapter ? `ww_disclaimer_${bookId}_${chapter.id}` : '';
+    const bookmarkPendingLabel = readerAccountAction === 'bookmark'
+        ? isBookmarked ? 'Saving to library…' : 'Removing from library…'
+        : undefined;
+    const hasStoryNote = typeof book?.customDisclaimer === 'string' && book.customDisclaimer.trim();
+    const hasChapterNote = typeof chapter?.disclaimerNote === 'string' && chapter.disclaimerNote.trim();
+    const disclaimerRequired = !!(book && chapter && ((book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21') || book.contentWarnings?.length || chapter.contentWarnings?.length || hasStoryNote || hasChapterNote));
+    const disclaimerKey = useMemo(() => {
+        if (!chapter) return '';
+        const warnings = [...new Set([...(book?.contentWarnings || []), ...(chapter.contentWarnings || [])])].sort();
+        const guidance = JSON.stringify([book?.ageRating ?? null, warnings, hasStoryNote || '', hasChapterNote || '']);
+        // Keep only a version marker in session storage, not the author’s notes.
+        let version = 2166136261;
+        for (let index = 0; index < guidance.length; index++) {
+            version = Math.imul(version ^ guidance.charCodeAt(index), 16777619);
+        }
+        return `ww_disclaimer_v2_${bookId}_${chapter.id}_${(version >>> 0).toString(36)}`;
+    }, [bookId, book?.ageRating, book?.contentWarnings, chapter?.id, chapter?.contentWarnings, hasStoryNote, hasChapterNote]);
 
     const contentThemeClasses: Record<ContentTheme, string> = {
         light: 'reader-theme-light',
@@ -423,27 +1044,81 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (readerEntryQueryRef.current.has('paragraph')) setResumedChapterId(chapterId ?? null);
         const bookRequest = api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
-            setBook(fetchedBook);
-            const resolvedIndex = chapterId ? fetchedBook?.chapters.findIndex(ch => ch.id === chapterId) ?? -1 : chapterIndex;
+            if (!fetchedBook || fetchedBook.id !== bookId) throw new Error('WordWeft could not confirm the requested story.');
+            const seenChapterIds = new Set<string>();
+            const chapters = fetchedBook.chapters.filter(ch => {
+                if (!ch.id) return true;
+                if (seenChapterIds.has(ch.id)) return false;
+                seenChapterIds.add(ch.id);
+                return true;
+            });
+            setBook({ ...fetchedBook, chapters });
+            setBookEntryFailure(null);
+            const originalChapter = fetchedBook.chapters[chapterIndex];
+            const targetId = chapterId ?? originalChapter?.id;
+            const resolvedIndex = targetId ? chapters.findIndex(ch => ch.id === targetId) : chapters.indexOf(originalChapter);
             setCurrentChapterIndex(resolvedIndex);
-            const selected = fetchedBook?.chapters[resolvedIndex];
-            if (selected) replaceReaderChapter(bookId, resolvedIndex, selected.id);
+            const selected = chapters[resolvedIndex];
+            if (selected) {
+                if (bookRetryFocus.current === bookId) {
+                    keyboardChapterTarget.current = selected.id;
+                    bookRetryFocus.current = null;
+                }
+                replaceReaderChapter(bookId, resolvedIndex, selected.id);
+            } else {
+                bookRetryFocus.current = null;
+            }
             setIsLoading(false);
-        }).catch(() => { if (active) { setBook(null); setIsLoading(false); } });
+        }).catch(error => {
+            if (!active) return;
+            setBook(null);
+            const retryable = !(error instanceof api.ApiError) || error.status >= 500 || error.status === 408 || error.status === 429;
+            setBookEntryFailure({ bookId, retryable });
+            setIsLoading(false);
+        });
         return () => { active = false; checkReadingDuration(); };
-    }, [bookId, chapterId, chapterIndex]);
+    }, [bookId, chapterId, chapterIndex, bookEntryAttempt]);
 
     const selectedChapterId = book?.chapters[currentChapterIndex]?.id;
+    const characterContext = JSON.stringify([book?.id, selectedChapterId, currentUser?.id]);
+    const characters = characterSnapshot?.context === characterContext ? characterSnapshot.items : EMPTY_READER_CHARACTERS;
+    const activeViewingCharacter = characters.find(character => character.id === viewingCharacter?.id) ?? null;
+    useLayoutEffect(() => {
+        if (recoveredCharacterFocus.current !== characterContext || characterLoadIssue) return;
+        recoveredCharacterFocus.current = null;
+        if (document.activeElement !== document.body) return;
+        const mention = Array.from(contentRef.current?.querySelectorAll<HTMLButtonElement>('.reader-character-mention:not(:disabled)') ?? [])
+            .find(button => button.getClientRects().length && !button.closest('[hidden],[inert],[aria-hidden="true"]'));
+        if (mention) mention.focus();
+        else focusCharacterRecoveryHeading();
+    }, [characterContext, characterLoadIssue, characters]);
+    function focusCharacterRecoveryHeading() {
+        if (chapterHeadingRef.current?.dataset.readerSkipTarget) chapterHeadingRef.current.focus({ preventScroll: true });
+    }
     useEffect(() => {
         if (!book || !selectedChapterId) return;
         let active = true;
         setIsChapterLoading(true);
         setChapterContent(null);
+        setRestrictedChapterId(null);
+        setRetryableChapter(issue => issue?.bookId === book.id && issue.chapterId === selectedChapterId ? issue : null);
+        setUnavailableChapter(null);
         setComments([]);
 
         api.getChapterContent(book.id, selectedChapterId)
             .then(result => {
                 if (!active) return;
+                if (!result || !['FULL', 'PREVIEW', 'AUTH_REQUIRED'].includes(result.access)) {
+                    throw new Error('WordWeft could not confirm this chapter’s reading status.');
+                }
+                if ((typeof result.bookId === 'string' && result.bookId.trim() && result.bookId !== book.id)
+                    || (typeof result.chapterId === 'string' && result.chapterId.trim() && result.chapterId !== selectedChapterId)) {
+                    throw new Error('WordWeft could not confirm this chapter belongs to the story you opened.');
+                }
+                if (result.access !== 'AUTH_REQUIRED' && typeof result.content !== 'string') {
+                    throw new Error('WordWeft could not read the text of this chapter.');
+                }
+                setRetryableChapter(null);
                 setChapterContent(result);
                 if (result.obfuscated && result.obfuscationSeed) {
                     preloadCipherFonts(result.obfuscationSeed);
@@ -484,16 +1159,31 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             accessState: result.access,
                         });
                         setResumedChapterId(selectedChapterId);
+                        if (resume.discussionCommentId) {
+                            pendingDiscussionResume.current = { chapterId: selectedChapterId, commentId: resume.discussionCommentId };
+                        }
                         setResumeAnnouncement("You're signed in — keep reading");
                         window.setTimeout(() => window.scrollTo({ top: resume.scrollY, behavior: 'instant' }), 100);
                     }
                 }
             })
-            .catch(() => { if (active) setChapterContent(null); })
+            .catch(error => {
+                if (!active) return;
+                setChapterContent(null);
+                if (error instanceof api.ApiError && error.status === 403 && error.code === 'MATURE_CONTENT_RESTRICTED') {
+                    setRestrictedChapterId(selectedChapterId);
+                } else if (error instanceof api.ApiError && (error.status === 404 || error.status === 410)) {
+                    setUnavailableChapter({ bookId: book.id, chapterId: selectedChapterId });
+                } else if (!(error instanceof api.ApiError) || error.status >= 500 || error.status === 429 || error.status === 408) {
+                    setRetryableChapter({ bookId: book.id, chapterId: selectedChapterId });
+                    return;
+                }
+                setRetryableChapter(null);
+            })
             .finally(() => { if (active) setIsChapterLoading(false); });
 
         return () => { active = false; };
-    }, [book?.id, selectedChapterId, currentUser?.id]);
+    }, [book?.id, selectedChapterId, currentUser?.id, chapterContentAttempt]);
 
     useEffect(() => {
         if (chapter) setIsDisclaimerOpen(disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted');
@@ -510,19 +1200,32 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             .then(result => {
                 if (!active) return;
                 // Keep comments posted while this older server snapshot was in flight.
-                const returnedIds = new Set(result.map(item => item.id));
-                setComments([...request.additions.filter(item => !returnedIds.has(item.id)), ...result]);
+                const byId = new Map(result.map(item => [item.id, normalizeReaderComment(item)] as const));
+
+                setComments([...new Map(request.additions.filter(item => !byId.has(item.id)).map(item => [item.id, item] as const)).values(), ...byId.values()]);
+                setConfirmedCommentsScope(commentsScope);
+                const pending = pendingDiscussionResume.current;
+                if (pending?.chapterId === chapter.id) {
+                    pendingDiscussionResume.current = null;
+                    if (byId.has(pending.commentId)) {
+                        setDiscussionScope('all');
+                        setActiveParagraphIndex(null);
+                        setDiscussionOriginPassage(null);
+                        setDiscussionCommentId(pending.commentId);
+                        setIsCommentDrawerOpen(true);
+                    }
+                }
             })
             .catch(error => { if (active) setCommentsError(error instanceof Error ? error.message : 'Comments could not load. Please try again.'); })
             .finally(() => {
-                if (active) setCommentsLoading(false);
+                if (active) { setCommentsLoading(false); setCommentsSettled(value => value + 1); }
                 if (commentsRequestRef.current === request) commentsRequestRef.current = null;
             });
         return () => {
             active = false;
             if (commentsRequestRef.current === request) commentsRequestRef.current = null;
         };
-    }, [bookId, chapter?.id, chapterContent?.access, commentsRefresh]);
+    }, [bookId, chapter?.id, chapterContent?.access, commentsRefresh, commentsScope]);
 
     useEffect(() => {
         if (book && chapter && chapterContent?.access === 'FULL') {
@@ -534,12 +1237,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     }, [bookId, chapter, chapterContent?.access, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
 
+    const [canSaveAppearance, setCanSaveAppearance] = useState(true);
     useEffect(() => {
         try {
             localStorage.setItem('ww_reader_preferences', JSON.stringify({ fontSize, contentTheme, readerFont, readerWidth, lineHeight, lampMode }));
-        } catch {
-            // Reader preferences are optional when storage is unavailable.
-        }
+            setCanSaveAppearance(true);
+        } catch { setCanSaveAppearance(false); }
     }, [fontSize, contentTheme, readerFont, readerWidth, lineHeight, lampMode]);
 
     const calculateProgress = useCallback(() => {
@@ -569,6 +1272,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const saveProgress = useCallback((observe = true) => {
         if (!currentUser || !book || !chapter || chapterContent?.access !== 'FULL') return;
         if (observe && activeChapterRef.current === chapter.id) observeProgress();
+        if (pauseProgressWrites.current.has(chapter.id)) return;
         const observation = observedProgressRef.current.get(chapter.id);
         if (!observation?.dirty) return;
         const { progress, scrollPosition, revision } = observation;
@@ -587,17 +1291,27 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 // This observation must not mark the whole book saved or hide its Retry action.
                 if (latest?.revision !== revision) setProgressSaveState(previous => previous === 'error' ? 'error' : 'saving');
             }
+            if (!readerMountedRef.current || readingProfileScopeRef.current !== readingProfileScope) return;
             const refreshKey = progress >= 90 ? `${currentUser.id}:completed:${chapter.id}` : `${currentUser.id}:library:${book.id}`;
             if (!refreshedReadingAccountRef.current.has(refreshKey)) {
                 refreshedReadingAccountRef.current.add(refreshKey);
-                void api.getMe().then(updated => { if (updated?.id === currentUser.id) onUserUpdate(updated); }).catch(() => { refreshedReadingAccountRef.current.delete(refreshKey); });
+                const libraryRevision = latestLibraryRevision.current;
+                void api.getMe().then(updated => {
+                    if (!readerMountedRef.current || readingProfileScopeRef.current !== readingProfileScope || updated?.id !== currentUser.id) return;
+                    if (libraryRevision !== latestLibraryRevision.current) {
+                        // Retry a full-profile refresh later rather than reuse a pre-bookmark snapshot.
+                        refreshedReadingAccountRef.current.delete(refreshKey);
+                        return;
+                    }
+                    onUserUpdate(updated);
+                }).catch(() => { refreshedReadingAccountRef.current.delete(refreshKey); });
             }
         }).catch(() => {
             const latest = observedProgressRef.current.get(chapter.id);
             if (latest) latest.dirty = true;
             if (stillHere()) setProgressSaveState('error');
         });
-    }, [currentUser?.id, book, chapter?.id, currentChapterIndex, chapterContent?.access, observeProgress, onUserUpdate]);
+    }, [currentUser?.id, book, chapter?.id, currentChapterIndex, chapterContent?.access, observeProgress, onUserUpdate, readingProfileScope]);
 
     useEffect(() => {
         const updated = (event: Event) => {
@@ -619,30 +1333,46 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const id = chapter.id;
         if (!observedProgressRef.current.has(id)) observedProgressRef.current.set(id, { progress: 0, scrollPosition: 0, revision: 0, dirty: false });
         setProgressSaveState('idle');
+        setProgressLoadState(currentUser ? 'loading' : 'idle');
         setScrollProgress(0);
         if (!currentUser) return;
+        pauseProgressWrites.current.add(id);
         let cancelled = false;
-        const restorePosition = async () => {
+        const restorePosition = async (restoreScroll = true) => {
             try {
                 const saved = await api.getReadingProgressForBook(currentUser.id, bookId);
                 if (cancelled) return;
+                pauseProgressWrites.current.delete(id);
+                focusRecoveredProgress.current = !!keyboardProgressRetry.current && document.activeElement === keyboardProgressRetry.current;
+                keyboardProgressRetry.current = null;
+                setProgressLoadState('idle');
                 setReadingProgress(saved);
                 const observation = observedProgressRef.current.get(id)!;
                 const savedChapter = saved?.chapters?.[id];
                 const alreadyMoved = observation.revision > 0;
                 observation.progress = Math.max(observation.progress, savedChapter?.progress ?? 0);
-                if (!alreadyMoved && resumedChapterId !== id) {
+                if (restoreScroll && !alreadyMoved && resumedChapterId !== id) {
                     observation.scrollPosition = (savedChapter?.progress ?? 0) >= 90 ? 0 : savedChapter?.scrollPosition ?? 0;
                     window.scrollTo({ top: observation.scrollPosition, behavior: 'instant' });
                 }
                 setScrollProgress(calculateProgress());
             } catch {
-                // Reading remains usable while sync is unavailable; observations are kept on this device.
-                if (!cancelled) setProgressSaveState('error');
+                if (!cancelled) {
+                    keyboardProgressRetry.current = null;
+                    setProgressLoadState('error');
+                }
             }
         };
+        retryLoadProgress.current = restorePosition;
         const timer = window.setTimeout(() => { void restorePosition(); }, 100);
-        return () => { cancelled = true; window.clearTimeout(timer); };
+        return () => {
+            cancelled = true;
+            if (retryLoadProgress.current === restorePosition) {
+                retryLoadProgress.current = null;
+                keyboardProgressRetry.current = null;
+            }
+            window.clearTimeout(timer);
+        };
     }, [bookId, chapter?.id, currentUser?.id, chapterContent?.access, isChapterLoading, resumedChapterId, calculateProgress]);
 
     useEffect(() => {
@@ -680,30 +1410,56 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     useEffect(() => {
         const handleReaderShortcuts = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) return;
             keyboardNavigationRef.current = true;
+            const target = event.target as HTMLElement;
+            if ((event.key === 'Enter' || event.key === ' ') && target.closest('.reader-reveal-controls')
+                && !event.ctrlKey && !event.metaKey && !event.altKey) return;
             setIsToolbarVisible(true);
             if (event.ctrlKey || event.metaKey || event.altKey) return;
-            const target = event.target as HTMLElement;
-            if (event.defaultPrevented || target.closest('[role="dialog"]')) return;
-            if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+            if (event.defaultPrevented || target.closest('input, textarea, select, [contenteditable="true"]')) return;
+            const dialog = target.closest('[role="dialog"]');
+            const isAppearanceSizeShortcut = dialog === preferencesDialogRef.current && (event.key === '[' || event.key === ']');
+            if (dialog && !isAppearanceSizeShortcut) return;
+
+            if ((!singleKeyShortcuts || event.isComposing || event.keyCode === 229) && ['f', '[', ']'].includes(event.key.toLowerCase())) return;
 
             if (event.key.toLowerCase() === 'f') {
-                setIsFocusMode(mode => !mode);
+                if (event.repeat) return;
+                if (!isFocusMode && target instanceof HTMLElement &&
+                    target.closest('.reader-experience.reader-v2 :is(.reader-header, .reader-dock)')) {
+                    focusModeReturnRef.current = target;
+                }
+                setIsFocusMode(!isFocusMode);
             } else if (event.key === 'Escape') {
+                const quoteAnchor = quoteSelectionAnchorRef.current;
+                if (quoteAnchor) {
+                    const focusedQuoteButton = document.activeElement?.classList.contains('ww-reader-quote-action');
+                    quoteSelectionAnchorRef.current = null;
+                    setQuoteTooltipPos(null);
+                    setSelectedQuote('');
+                    window.getSelection()?.removeAllRanges();
+                    if (focusedQuoteButton && quoteAnchor.isConnected) {
+                        quoteAnchor.tabIndex = -1;
+                        quoteAnchor.focus({ preventScroll: true });
+                    }
+                    event.preventDefault();
+                    return;
+                }
                 setIsFocusMode(false);
                 setIsSettingsPanelVisible(false);
                 setIsTocVisible(false);
                 setIsPassageToolsOpen(false);
             } else if (event.key === '[') {
-                changeAppearance(() => setFontSize(size => Math.max(12, size - 1)));
+                changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1)));
             } else if (event.key === ']') {
-                changeAppearance(() => setFontSize(size => Math.min(32, size + 1)));
+                changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1)));
             }
         };
 
         window.addEventListener('keydown', handleReaderShortcuts);
         return () => window.removeEventListener('keydown', handleReaderShortcuts);
-    }, [changeAppearance]);
+    }, [changeAppearance, isFocusMode, singleKeyShortcuts]);
 
     useEffect(() => {
         if (!isTocVisible || !currentUser) return;
@@ -713,18 +1469,30 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [isTocVisible, currentUser?.id, bookId]);
 
 
-    const goToChapter = (index: number) => {
+    const keyboardChapterTarget = useRef<string | null>(null);
+    const chapterHeadingRef = useRef<HTMLHeadingElement>(null);
+    const focusChapterHeading = useCallback(() => {
+        const heading = chapterHeadingRef.current;
+        if (!heading) return;
+        heading.dataset.keyboardEntry = 'true';
+        heading.focus({ preventScroll: true });
+    }, []);
+    const goToChapter = (index: number, focusHeading = false) => {
         if (!book || index === currentChapterIndex || index < 0 || index >= book.chapters.length) return;
         saveProgress();
         trackEvent('reading', 'chapter_navigate', index > currentChapterIndex ? 'next' : 'prev', undefined, { bookId: book.id, fromChapter: currentChapterIndex, toChapter: index });
         setChapterContent(null);
         setResumedChapterId(null);
         setResumeAnnouncement('');
+        setChapterLikeError('');
+        setEndingFollowError(null);
+        pendingDiscussionResume.current = null;
+        keyboardChapterTarget.current = focusHeading ? book.chapters[index].id : null;
         setCurrentChapterIndex(index);
         replaceReaderChapter(book.id, index, book.chapters[index].id);
     };
 
-    const handleAuthenticate = (authView: ReaderAuthView) => {
+    const handleAuthenticate = (authView: ReaderAuthView, discussionCommentId?: string) => {
         if (!book || !chapter) return;
         trackEvent('reader_gate', 'reader_gate_auth_clicked', undefined, undefined, {
             bookId: book.id,
@@ -740,9 +1508,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             chapterIndex: currentChapterIndex,
             source: chapterContent?.access === 'AUTH_REQUIRED' ? 'locked_chapter' : 'preview',
             authView,
+            discussionCommentId,
             scrollY: window.scrollY,
         });
         window.location.hash = '/auth';
+    };
+
+    const handleReportChapter = () => {
+        if (!book || !chapter || (currentUser?.id && currentUser.id === book.author?.id)) return;
+        if (!currentUser) { handleAuthenticate('login'); return; }
+        setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${storyDisplayTitle} — ${chapterDisplayTitle}` });
     };
 
     const handleReturnToStory = () => {
@@ -751,108 +1526,236 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         returnToStory(book.id);
     };
 
-    const openCommentDrawer = (index: number | null, scope: DiscussionScope = index === null ? 'all' : 'passage') => {
+    const openChapterShare = () => {
+        quoteCardReturnRef.current = null;
+        setSelectedQuote('');
+        quoteSelectionAnchorRef.current = null;
+        setQuoteLimitChapter(null);
+        setQuoteSpoilerChapter(null);
+        setQuoteTooltipPos(null);
+        setShareInitialTab('quick');
+        setIsShareModalOpen(true);
+    };
+
+    const openPassageFind = (event: React.MouseEvent<HTMLButtonElement>) => {
+        setPreferPassageInputFocus(event.detail === 0);
+        setPassageIndex(null);
+        setIsPassageToolsOpen(true);
+    };
+
+    const openCommentDrawer = (index: number | null, scope: DiscussionScope = index === null ? 'all' : 'passage', targetCommentId: string | null = null) => {
+        setDiscussionCommentId(targetCommentId);
         setDiscussionScope(scope);
         setActiveParagraphIndex(index);
+        setDiscussionOriginPassage(index);
         setIsCommentDrawerOpen(true);
     };
 
     const handleAddComment = async (content: string, parentId: string | null = null) => {
         if (!book || !chapter) return;
-        const newComment = await api.addChapterComment(bookId, chapter.id, activeParagraphIndex, content, parentId);
+        const newComment = normalizeReaderComment(await api.addChapterComment(bookId, chapter.id, activeParagraphIndex, content, parentId));
         if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
             if (commentsRequestRef.current?.chapterId === chapter.id) commentsRequestRef.current.additions.unshift(newComment);
-            setComments(prev => [newComment, ...prev]);
+            setComments(prev => [newComment, ...prev.filter(item => item.id !== newComment.id)]);
         }
         triggerFeedback('COMMENT_SYSTEM', 3000);
     };
 
+    const findHighlightedParagraph = useRef<HTMLElement | null>(null);
     const scrollToParagraph = (index: number) => {
         const el = document.getElementById(`paragraph-${index}`);
         if (el) {
             el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
             el.tabIndex = -1; window.requestAnimationFrame(() => { if (el.isConnected) el.focus({ preventScroll: true }); });
-            el.classList.remove('highlight-animation');
+            findHighlightedParagraph.current?.classList.remove('highlight-animation');
+            findHighlightedParagraph.current = el;
             void el.offsetWidth;
             el.classList.add('highlight-animation');
         }
     };
 
-    const handleToggleLike = async () => {
+    const handleToggleLike = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        const likeButton = event.currentTarget;
         if (!currentUser || !book || !chapter) {
-            if (!currentUser) window.location.hash = '/auth';
+            if (!currentUser) handleAuthenticate('login');
             return;
         }
         if (chapterLikeSaving) return;
 
-        const prevIsLiked = chapter.isLiked;
+        const prevIsLiked = chapterIsLiked;
         const prevLikes = chapter.likesCount;
 
         const likeDiff = prevIsLiked ? -1 : 1;
+        const knownCount = (count: number) => Number.isSafeInteger(count) && count >= 0;
+        const appliedBookLikeDiff = knownCount(book.likesCount) ? Math.max(0, book.likesCount + likeDiff) - book.likesCount : 0;
 
-        setReaderActionError('');
+
+        setChapterLikeError('');
         setChapterLikeSaving(true);
-        setBook(current => current ? {
+        setBook(current => current?.id === book.id ? {
             ...current,
             chapters: current.chapters.map(item => item.id === chapter.id
-                ? { ...item, isLiked: !prevIsLiked, likesCount: prevLikes + likeDiff }
+                ? { ...item, isLiked: !prevIsLiked, likesCount: knownCount(prevLikes) ? Math.max(0, prevLikes + likeDiff) : prevLikes }
                 : item),
-            likesCount: current.likesCount + likeDiff,
+            likesCount: knownCount(current.likesCount) ? Math.max(0, current.likesCount + appliedBookLikeDiff) : current.likesCount,
         } : current);
 
         try {
-            await api.toggleChapterLike(book.id, chapter.id);
+            const updated = await api.toggleChapterLike(book.id, chapter.id);
+            const confirmed = updated?.id === book.id ? updated.chapters.find(item => item.id === chapter.id) : undefined;
+            if (confirmed?.isLiked !== !prevIsLiked) {
+                throw new Error('WordWeft didn’t confirm this chapter like. Check the current status before trying again.');
+            }
+            setBook(current => current?.id === book.id ? {
+                ...current,
+                likesCount: knownCount(updated.likesCount) ? updated.likesCount : current.likesCount,
+                chapters: current.chapters.map(item => item.id === chapter.id
+                    ? { ...item, isLiked: confirmed.isLiked, likesCount: knownCount(confirmed.likesCount) ? confirmed.likesCount : item.likesCount }
+                    : item),
+            } : current);
         } catch (e) {
             console.error(e);
             // Revert only this reaction, preserving chapter bodies loaded while it was pending.
-            setBook(current => current ? {
+            setBook(current => current?.id === book.id ? {
                 ...current,
                 chapters: current.chapters.map(item => item.id === chapter.id
                     ? { ...item, isLiked: prevIsLiked, likesCount: prevLikes }
                     : item),
-                likesCount: current.likesCount - likeDiff,
+                likesCount: knownCount(current.likesCount) ? Math.max(0, current.likesCount - appliedBookLikeDiff) : current.likesCount,
             } : current);
             if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
-                setReaderActionError(e instanceof Error ? e.message : 'Your chapter like could not be updated.');
+                failedChapterLikeButton.current = likeButton;
+                setChapterLikeError(e instanceof Error ? e.message : 'Your chapter like could not be updated.');
             }
         } finally {
             setChapterLikeSaving(false);
         }
     };
 
-    const handleToggleBookmark = async () => {
-        if (!currentUser || !book) {
-            window.location.hash = '/auth';
+    const handleToggleBookmark = async (opener?: HTMLButtonElement | null, removalConfirmed = false) => {
+        if (!book) return;
+        if (!currentUser) {
+            handleAuthenticate('login');
             return;
         }
-        if (bookmarkSaving) return;
-        const nextState = !isBookmarked;
+        if (readerAccountActionPending) return;
+        if (isBookmarked && !removalConfirmed) {
+            readerLibraryRemovalTrigger.current = opener ?? null;
+            setReaderLibraryRemovalError('');
+            setReaderLibraryRemoval({ bookId: book.id, userId: currentUser.id });
+            return;
+        }
+        if (removalConfirmed && (readerLibraryRemoval?.bookId !== book.id || readerLibraryRemoval.userId !== currentUser.id)) return;
+        const nextState = !removalConfirmed;
         setReaderActionError('');
+        setReaderLibraryRemovalError('');
         setOptimisticBookmarked(nextState);
-        setBookmarkSaving(true);
+        setReaderAccountAction('bookmark');
         try {
-            const updatedUser = await api.toggleBookInLibrary(currentUser.id, book);
+            const updatedUser = removalConfirmed
+                ? await api.removeBookFromLibrary(currentUser.id, book.id)
+                : await api.toggleBookInLibrary(currentUser.id, book);
+            latestLibraryRevision.current += 1;
             onUserUpdate(updatedUser);
             setOptimisticBookmarked(null);
+            if (removalConfirmed) dismissReaderLibraryRemoval();
         } catch (error) {
             console.error('Unable to update bookmark', error);
             setOptimisticBookmarked(null);
-            setReaderActionError(error instanceof Error ? error.message : 'Your library could not be updated.');
+            const message = error instanceof Error ? error.message : 'Your library could not be updated.';
+            if (removalConfirmed) {
+                setReaderLibraryRemovalError(message);
+                requestAnimationFrame(() => readerLibraryRemovalDialog.current?.querySelector<HTMLButtonElement>('[data-dialog-focus]')?.focus({ preventScroll: true }));
+            } else setReaderActionError(message);
         } finally {
-            setBookmarkSaving(false);
+            setReaderAccountAction(null);
         }
     };
 
     const renderTableOfContents = () => {
         if (!book) return null;
+        const savedProgressUnavailable = !!currentUser && progressLoadState === 'error' && !readingProgress;
+        const savedProgressChecking = !!currentUser && (progressLoadState === 'loading' || progressLoadState === 'retrying') && !readingProgress;
+        const overall = knownChapterProgress(readingProgress?.overallProgress);
+        const knownOverall = overall !== null;
+        const finishedReleasedChapters = book.chapters.filter(chapter =>
+            chapter.status === 'published' && (knownChapterProgress(readingProgress?.chapters?.[chapter.id]?.progress) ?? 0) >= 90).length;
+        const searchable = book.chapters.length > 12;
+        const canFilterUnreleased = searchable && book.chapters.some(chapter => chapter.status !== "published");
+        const onlyReleased = canFilterUnreleased && releasedContentsBook === book.id;
+        const chapterOrdinal = new Intl.NumberFormat(undefined, { minimumIntegerDigits: 2, useGrouping: false });
+        const normalize = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+        const query = searchable ? normalize(contentsQuery) : '';
+        const chapterNumber = chapterSearchNumber(query);
+        const explicitOrdinal = /^(?:chapter\s+|#\s*)/u.test(query);
+        const exactOrdinal = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
+        const matches = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
+            if (!query) return true;
+            const title = normalize(contentsChapterTitle(chapter.title));
+            const equivalentNumericTitle = !explicitOrdinal && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title)
+                && chapterSearchNumber(title) === chapterNumber;
+            if (!exactOrdinal) return title.includes(query) || equivalentNumericTitle;
+            return chapterNumber === index + 1 || (!explicitOrdinal && (title === query || equivalentNumericTitle));
+        });
+        const entries = onlyReleased ? matches.filter(({ chapter }) => chapter.status === 'published') : matches;
+        const hasAvailableChapter = entries.some(({ chapter }) => chapter.status === 'published');
+        const hiddenUnreleasedMatches = Boolean(query && onlyReleased && !entries.length && matches.length);
+        const releaseStatusUnknown = (status: string) => !['published', 'draft', 'scheduled'].includes(status);
+        const unreleasedMatches = query ? entries.filter(({ chapter }) => chapter.status === 'draft' || chapter.status === 'scheduled').length : 0;
+        const unknownReleaseMatches = query ? entries.filter(({ chapter }) => releaseStatusUnknown(chapter.status)).length : 0;
+        const hiddenUnknownReleases = hiddenUnreleasedMatches && matches.some(({ chapter }) => releaseStatusUnknown(chapter.status));
+        const updateContentsQuery = (next: string) => {
+            const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+            if (list && !query && next.trim()) {
+                const bounds = list.getBoundingClientRect();
+                const firstVisible = Array.from(list.querySelectorAll<HTMLElement>('[data-contents-chapter-id]'))
+                    .find(row => row.getBoundingClientRect().bottom > bounds.top);
+                unfilteredContentsPlace.current = {
+                    chapterId: firstVisible?.dataset.contentsChapterId,
+                    offset: firstVisible ? firstVisible.getBoundingClientRect().top - bounds.top : 0,
+                    scrollTop: list.scrollTop,
+                };
+            }
+            restoringUnfilteredContents.current = Boolean(query && !next.trim() && unfilteredContentsPlace.current);
+            setPausedContentsQuery(null);
+            setContentsQuery(next);
+            if (next.trim()) list?.scrollTo({ top: 0, behavior: 'instant' });
+        };
+        const jumpToCurrentContents = (event: React.MouseEvent<HTMLButtonElement>) => {
+            const keyboard = event.detail === 0;
+            const jump = () => {
+                const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+                const current = list?.querySelector<HTMLButtonElement>('.reader-toc-item-active');
+                if (!list || !current) return;
+                const top = list.scrollTop + current.getBoundingClientRect().top - list.getBoundingClientRect().top
+                    - (list.clientHeight - current.offsetHeight) / 2;
+                list.scrollTo({ top, behavior: 'instant' });
+                if (keyboard && !current.disabled) current.focus({ preventScroll: true });
+            };
+            if (contentsQuery && entries.some(({ index }) => index === currentChapterIndex)) {
+                jump();
+                return;
+            }
+            unfilteredContentsPlace.current = null;
+            restoringUnfilteredContents.current = false;
+            if (contentsQuery) {
+                setPausedContentsQuery(contentsQuery);
+                composingContentsQuery.current = false;
+                setContentsQueryDraft(null);
+                setContentsPasteTooLong(false);
+                setContentsQuery('');
+                requestAnimationFrame(jump);
+            } else jump();
+        };
         return (
             <div
                 className="reader-toc-overlay reader-toc-overlay-open ww-presence fixed inset-0 z-40"
                 data-state={isTocVisible ? 'open' : 'closed'} inert={!isTocVisible} aria-hidden={!isTocVisible || undefined}
-                onClick={() => setIsTocVisible(false)}
+                onClick={closeContents}
             >
                 <div
                     className="reader-toc-panel"
+                    id="reader-chapter-contents-dialog"
                     ref={contentsDialogRef}
                     tabIndex={-1}
                     onClick={e => e.stopPropagation()}
@@ -862,51 +1765,196 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 >
                     <div className="reader-toc-header">
                         <div>
-                            <span>{book.title}</span>
+                            <span dir="auto" className="block text-start [overflow-wrap:anywhere]">{storyDisplayTitle}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p>{Object.values(readingProgress?.chapters ?? {}).filter(chapter => chapter.progress >= 90).length} finished · Chapter {currentChapterIndex + 1} now</p>
+                            <p><span ref={contentsProgressLabel} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} finished`}</span> · {book.chapters.length > 12
+                                ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {(currentChapterIndex + 1).toLocaleString()}</button>
+                                : <>Chapter {(currentChapterIndex + 1).toLocaleString()} now</>}</p>
+                            {(savedProgressUnavailable || (!!currentUser && progressLoadState === 'retrying')) && <button type="button" aria-disabled={progressLoadState === 'retrying' || undefined} aria-busy={progressLoadState === 'retrying' || undefined} className="min-h-11 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" onClick={event => {
+                                if (!retryLoadProgress.current || progressLoadState === 'retrying') return;
+                                if (event.detail === 0 && document.activeElement === event.currentTarget) contentsProgressLabel.current?.focus({ preventScroll: true });
+                                setProgressLoadState('retrying');
+                                void retryLoadProgress.current(false);
+                            }}>Retry saved progress</button>}
+
                         </div>
-                        <button onClick={() => setIsTocVisible(false)} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
+                        <button onClick={closeContents} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>
-                    <div className="reader-toc-overall"><span style={{ width: `${readingProgress?.overallProgress ?? 0}%` }} /></div>
-                    <ul className="reader-toc-list">
-                        {book.chapters.map((chap, index) => {
-                            const completed = (readingProgress?.chapters?.[chap.id]?.progress ?? 0) >= 90;
-                            return <li key={chap.id}>
-                                <button
-                                    onClick={() => {
-                                        goToChapter(index);
-                                        setIsTocVisible(false);
-                                    }}
-                                    className={`reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${chap.status !== 'published' || chap.accessLabel === 'SIGN_IN' ? 'reader-toc-item-locked' : ''}`}
-                                    disabled={chap.status !== 'published'}
-                                >
-                                    <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : index + 1}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {String(index + 1).padStart(2, '0')}</span><strong>{chap.title}</strong><small>{chap.status !== 'published' ? 'Not released' : chap.accessLabel === 'SIGN_IN' ? 'Sign in to read' : chap.accessLabel === 'PREVIEW' ? 'Preview' : index === currentChapterIndex ? `Continue here · ${Math.round(scrollProgress)}% read` : completed ? 'Finished' : 'Unread'} · {chap.likesCount} likes{chap.wordCount ? ` · ${Math.max(1, Math.ceil(chap.wordCount / 230))} min` : ''}</small></span>
+                    {(searchable || !!(currentUser && (knownOverall || readingProgress))) && <div className="reader-toc-options">
+                    {searchable && <div className="reader-toc-finder">
+                        <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
+                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby={[hasAvailableChapter || query ? "reader-toc-search-shortcut" : "", contentsPasteTooLong ? "reader-toc-paste-limit" : ""].filter(Boolean).join(" ") || undefined} dir="auto" id="reader-toc-chapter-search"  onKeyDown={event => {
+                            if ((event.key !== "ArrowDown" && (event.key !== "Enter" || !query)) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented || composingContentsQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                            const dialog = contentsDialogRef.current;
+                            const target = dialog?.querySelector<HTMLElement>(".reader-toc-list a[data-contents-chapter-id][href]")
+                                ?? (query ? dialog?.querySelector<HTMLElement>("#reader-toc-search-result") : null);
+                            if (!target) return;
+                            event.preventDefault();
+                            target.focus({ preventScroll: true });
+                            target.scrollIntoView({ block: "nearest" });
+                        }} ref={contentsSearchInput} type="search" value={contentsQueryDraft ?? contentsQuery} maxLength={contentsQueryLimit}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const begin = field.selectionStart ?? field.value.length;
+                                const end = field.selectionEnd ?? begin;
+                                if (field.value.length - (end - begin) + text.length > contentsQueryLimit) {
+                                    event.preventDefault();
+                                    setContentsPasteTooLong(true);
+                                }
+                            }}
+                            onCompositionStart={event => { composingContentsQuery.current = true; setContentsQueryDraft(event.currentTarget.value); }}
+                            onCompositionEnd={event => {
+                                if (!composingContentsQuery.current) { event.currentTarget.value = contentsQuery; return; }
+                                composingContentsQuery.current = false;
+                                setContentsQueryDraft(null);
+                                updateContentsQuery(event.currentTarget.value);
+                            }}
+                            onChange={event => {
+                                setContentsPasteTooLong(false);
+                                if (composingContentsQuery.current) setContentsQueryDraft(event.currentTarget.value);
+                                else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = contentsQuery;
+                                else updateContentsQuery(event.currentTarget.value);
+                            }} placeholder="Title or chapter number" />
+                            {(contentsQueryDraft ?? contentsQuery) && <button type="button" onClick={() => {
+                                composingContentsQuery.current = false;
+                                setContentsQueryDraft(null);
+                                updateContentsQuery('');
+                                setContentsPasteTooLong(false);
+                                contentsSearchInput.current?.focus({ preventScroll: true });
+                            }}>Clear search</button>}
+                        </div>
+                        {pausedContentsQuery && !(contentsQueryDraft ?? contentsQuery) && <button type="button"
+                            className="min-h-11 w-fit max-w-full break-words px-2 text-start underline focus-visible:outline focus-visible:outline-2"
+                            onClick={() => {
+                                setContentsPasteTooLong(false);
+                                updateContentsQuery(pausedContentsQuery);
+                                contentsSearchInput.current?.focus({ preventScroll: true });
+                            }}>Restore chapter search: <bdi dir="auto">“{pausedContentsQuery}”</bdi></button>}
+                        {contentsPasteTooLong && <p id="reader-toc-paste-limit" role="status">Nothing was pasted. Chapter search supports up to {contentsQueryLimit.toLocaleString()} characters.</p>}
+                        {canFilterUnreleased && <button type="button" aria-pressed={onlyReleased} className="mt-1 rounded-md border border-[var(--reader-line)] px-3 aria-pressed:border-[var(--reader-accent)] aria-pressed:font-bold" onClick={() => setReleasedContentsBook(onlyReleased ? null : book.id)}>{onlyReleased && <span aria-hidden="true">✓ </span>}Released only</button>}
+                        <span id="reader-toc-search-shortcut" className="sr-only">{!query ? 'Press Down Arrow to focus the first available chapter.'
+                            : hasAvailableChapter ? 'Press Enter or Down Arrow to focus the first available chapter in these results.'
+                            : 'Press Enter or Down Arrow to go to the search result message.'}</span>
+                        {query && <p id="reader-toc-search-result" tabIndex={-1} role="status" className="rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>No chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
+                            {unreleasedMatches > 0 && (entries.length === 1 ? ' · Not released yet' : ` · ${unreleasedMatches.toLocaleString()} not released yet`)}
+                            {unknownReleaseMatches > 0 && (entries.length === 1 ? ' · Release status unavailable' : ` · ${unknownReleaseMatches.toLocaleString()} with release status unavailable`)}</p>}
+                        {hiddenUnreleasedMatches && <button type="button" onClick={event => {
+                            setReleasedContentsBook(null);
+                            if (event.detail === 0) contentsSearchInput.current?.focus({ preventScroll: true });
+                        }}>{hiddenUnknownReleases ? 'Show all matching chapters' : 'Show unreleased matches'}</button>}
+                        {query && !hasAvailableChapter && !hiddenUnreleasedMatches && <button type="button" onClick={() => {
+                            contentsSearchInput.current?.focus();
+                        }}>Edit chapter search</button>}
+                    </div>}
+                    {currentUser && knownOverall && <>
+                        <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall reading progress: {new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(overall / 100)}</p>
+                        <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>
+                    </>}
+                    {currentUser && readingProgress && !knownOverall && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall progress unavailable</p>}
+                    </div>}
+                    <span id="reader-contents-keyboard-hint" className="sr-only">On a chapter link, Up and Down move between available chapters. Home and End move to the first or last.</span>
+                    <ul id="reader-contents-chapter-list" aria-describedby="reader-contents-keyboard-hint" className="reader-toc-list" onKeyDown={handleChapterListKeys}>
+                        {entries.map(({chapter: chap, index}) => {
+                            const recordedProgress = readingProgress?.chapters?.[chap.id]?.progress;
+                            const validatedProgress = knownChapterProgress(recordedProgress);
+                            const chapterProgress = validatedProgress ?? 0;
+                            const invalidProgress = recordedProgress != null && validatedProgress === null;
+                            const completed = chap.status === 'published' && chapterProgress >= 90;
+                            const released = chap.status === 'published';
+                            const needsSignIn = index === currentChapterIndex ? chapterContent?.access === "AUTH_REQUIRED" : !currentUser && chap.accessLabel === "SIGN_IN";
+                            const previewOnly = index === currentChapterIndex ? chapterContent?.access === "PREVIEW" : !currentUser && chap.accessLabel === "PREVIEW";
+                            const likesLabel = released && Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
+                                ? ` · ${chap.likesCount.toLocaleString()} ${chap.likesCount === 1 ? 'like' : 'likes'}` : '';
+                            const chapterWords = readWordCount(chap.wordCount);
+                            const timeLabel = released && chapterWords !== null && chapterWords > 0
+                                ? ` · ${Math.ceil(chapterWords / 230).toLocaleString()} min` : '';
+
+                            const item = {
+                                className: `reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${!released || needsSignIn ? 'reader-toc-item-locked' : ''}`,
+                                'data-contents-chapter-id': chap.id,
+                                'aria-current': index === currentChapterIndex ? 'page' as const : undefined,
+                                'data-dialog-focus': !contentsReturnedFromBible && index === currentChapterIndex && released ? true : undefined,
+                            };
+                            const label = <>
+                                    <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : (index + 1).toLocaleString()}</span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {chapterOrdinal.format(index + 1)}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollPercent} read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : chapterProgress >= 89.5 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable || invalidProgress ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
-                                </button>
-                            </li>;
+                            </>;
+                            return <li key={chap.id}>{released ? (
+                                <a {...item} href={readerChapterPath(book.id, chap.id)} onClick={event => {
+                                    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                                    event.preventDefault();
+                                    goToChapter(index, event.detail === 0);
+                                    setIsTocVisible(false);
+                                }}>{label}</a>
+                            ) : <button {...item} type="button" disabled>{label}</button>}</li>;
                         })}
                     </ul>
-                    <button className="ww-bible-guide-action" onClick={() => { setIsTocVisible(false); requestAnimationFrame(() => setIsStoryBibleOpen(true)); }}>Open Story Bible</button>
-                    <button className="reader-toc-return" onClick={() => setIsTocVisible(false)}>Return to chapter {currentChapterIndex + 1}</button>
+                    <button className="ww-bible-guide-action" data-dialog-focus={contentsReturnedFromBible || undefined} onClick={() => {
+                        contentsListPlace.current = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list')?.scrollTop ?? 0;
+                        setIsTocVisible(false);
+                        requestAnimationFrame(() => setIsStoryBibleOpen(true));
+                    }}>Open Story Bible</button>
+                    <button className="reader-toc-return" onClick={closeContents}>Return to chapter {(currentChapterIndex + 1).toLocaleString()}</button>
                 </div>
             </div>
         );
     }
 
     useEffect(() => {
-        setIsPassageToolsOpen(false); setPassageIndex(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
+        setIsPassageToolsOpen(false); setPassageIndex(null); setFailedCrossChapterPassage(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
+        setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null);
+        setRevealedCommentIndex(null);
+    }, [book?.id, selectedChapterId, currentUser?.id]);
+    useEffect(() => {
         if (!book || !selectedChapterId) return;
         let active = true;
-        api.getCharactersByBookId(book.id, selectedChapterId).then(items => { if (active) setCharacters(items); }).catch(() => {});
+        api.getCharactersByBookId(book.id, selectedChapterId).then(items => {
+            if (active) {
+                if (!Array.isArray(items)) throw new Error('The character guide was unreadable.');
+                const retry = characterRetryTrigger.current;
+                if (retry?.context === characterContext) {
+                    characterRetryTrigger.current = null;
+                    if (document.activeElement === retry.button) recoveredCharacterFocus.current = characterContext;
+                }
+                const readable = items.filter(item => item && typeof item.id === 'string' && item.id.trim() && typeof item.name === 'string' && item.name.trim()
+                    && (!item.bookId || item.bookId === book.id));
+                if (items.length && !readable.length) throw new Error('The character guide was unreadable.');
+                const knownNames = new Map<string, string>();
+                const conflictingIds = new Set<string>();
+                for (const character of readable) {
+                    const previousName = knownNames.get(character.id);
+                    if (previousName && previousName !== character.name.trim()) conflictingIds.add(character.id);
+                    knownNames.set(character.id, character.name.trim());
+                }
+                const scoped = readable.filter(character => !conflictingIds.has(character.id)).map(character => character.bookId ? character : { ...character, bookId: book.id });
+                setCharacterSnapshot({ context: characterContext, items: scoped, incomplete: scoped.length < items.length });
+                setCharacterLoadIssue(null);
+            }
+        }).catch(() => {
+            if (active) {
+                if (characterRetryTrigger.current?.context === characterContext) characterRetryTrigger.current = null;
+                setCharacterSnapshot(current => current?.context === characterContext ? null : current);
+                setCharacterLoadIssue({ context: characterContext, retrying: false });
+            }
+        });
         return () => { active = false; };
-    }, [book?.id, selectedChapterId, currentUser?.id]);
+    }, [book?.id, selectedChapterId, characterContext, characterLoadAttempt]);
     useEffect(() => {
         if (chapterContent?.access !== 'FULL') return;
         const query = readerEntryQueryRef.current;
         if (!query) return;
-        if (query.get('discussion') === 'all') { setDiscussionCommentId(query.get('comment')); setDiscussionScope('all'); setActiveParagraphIndex(null); setIsCommentDrawerOpen(true); }
+        if (query.get('discussion') === 'all') {
+            const comment = query.get('comment');
+            setDiscussionCommentId(comment);
+            setDiscussionScope('all');
+            setActiveParagraphIndex(null);
+            setDiscussionOriginPassage(null);
+            setIsCommentDrawerOpen(true);
+            // The targeted thread owns focus; don't redirect it behind the drawer to the passage.
+            if (comment) { readerEntryQueryRef.current = null; return; }
+        }
         const requested = query.get('paragraph');
         if (requested !== null && /^\d+$/.test(requested)) {
             const timer = window.setTimeout(() => { const index = Number(requested); if (index < getParagraphs().length) scrollToParagraph(index); else setReaderActionError('This passage is no longer available.'); }, 180);
@@ -916,28 +1964,210 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         readerEntryQueryRef.current = null;
     }, [chapterContent?.chapterId, chapterContent?.access]);
     useEffect(() => {
-        const pending = pendingPassageRef.current;
-        if (!pending || pending.chapterId !== chapterContent?.chapterId || isChapterLoading || chapterContent.access !== 'FULL') return;
+        const jump = pendingPassageRef.current;
+        const pending = jump?.bookmark;
+        if (!pending || jump?.userId !== currentUser?.id || pending.bookId !== bookId || pending.chapterId !== chapterContent?.chapterId || isChapterLoading || chapterContent.access !== 'FULL') return;
         const timer = window.setTimeout(() => {
             const index = resolvePassageIndex(getParagraphs(), pending.paragraphIndex, pending.quote);
             pendingPassageRef.current = null;
-            if (index === null) { setReaderActionError('The writer has revised this passage. Your saved quote and private note are still in Passages & find.'); return; }
+            if (index === null) {
+                setFailedCrossChapterPassage(pending.id);
+                setIsPassageToolsOpen(true);
+                return;
+            }
             scrollToParagraph(index); setResumeAnnouncement(`Returned to saved passage ${index + 1}.`);
         }, 180);
         return () => window.clearTimeout(timer);
-    }, [chapterContent?.chapterId, chapterContent?.access, isChapterLoading]);
+    }, [bookId, currentUser?.id, chapterContent?.chapterId, chapterContent?.access, isChapterLoading]);
 
-    if (isLoading || isChapterLoading) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapter?.title} />;
-    if (!book || !chapter) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
-    if (!chapterContent) return <div className="min-h-screen flex items-center justify-center">Could not load content.</div>;
+    useEffect(() => {
+        if (!keyboardChapterTarget.current || isChapterLoading || isLoading || keyboardChapterTarget.current !== chapterContent?.chapterId) return;
+        keyboardChapterTarget.current = null;
+        if (!disclaimerRequired || readOptionalSessionValue(disclaimerKey) === 'accepted') {
+            focusChapterHeading();
+        }
+    }, [chapterContent?.chapterId, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
 
+    useLayoutEffect(() => {
+        if (!isLoading && !isChapterLoading && retryableChapter?.bookId === book?.id && retryableChapter?.chapterId === keyboardChapterTarget.current
+            && document.activeElement === document.body) {
+            chapterRetryButton.current?.focus();
+        }
+    }, [book?.id, isLoading, isChapterLoading, retryableChapter]);
+
+    useLayoutEffect(() => {
+        if (!isLoading && !isChapterLoading && unavailableChapter?.bookId === book?.id
+            && unavailableChapter?.chapterId === keyboardChapterTarget.current) {
+            keyboardChapterTarget.current = null;
+            if (document.activeElement === document.body) unavailableChapterHeading.current?.focus();
+        }
+    }, [book?.id, isLoading, isChapterLoading, unavailableChapter]);
+
+    useLayoutEffect(() => {
+        if (isLoading || isChapterLoading || !restrictedChapterId || restrictedChapterId !== keyboardChapterTarget.current) return;
+        keyboardChapterTarget.current = null;
+        if (document.activeElement === document.body) restrictedChapterHeading.current?.focus();
+    }, [isLoading, isChapterLoading, restrictedChapterId]);
+
+    useLayoutEffect(() => {
+        if (!isLoading && !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable
+            && bookRetryFocus.current === bookId && document.activeElement === document.body) {
+            bookRetryButton.current?.focus();
+        }
+    }, [book, bookId, bookEntryFailure, isLoading]);
+
+    const rawChapterLike: unknown = chapter?.isLiked;
+    const chapterIsLiked = rawChapterLike === true || rawChapterLike === 'true';
+    const showChapterRetry = !chapterContent && !!book && !!chapter && retryableChapter?.bookId === book.id && retryableChapter?.chapterId === chapter.id;
+    const showBookRetry = !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
+    useLayoutEffect(() => {
+        if (document.activeElement === document.body) (missingChapterHeading.current ?? unclassifiedChapterHeading.current)?.focus();
+    }, [book?.id, chapter?.id, isLoading, isChapterLoading, chapterContent, showChapterRetry, restrictedChapterId, unavailableChapter]);
+    if ((isLoading && !showBookRetry) || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} loadingStory={!book} />;
+    if (book && !chapter && chapterId) return (
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading" aria-describedby="missing-chapter-explanation">
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle}</p>
+                <h1 id="missing-chapter-heading" ref={missingChapterHeading} tabIndex={-1} className="focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-[var(--reader-accent)]">This chapter isn’t available</h1>
+                <p id="missing-chapter-explanation">This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold">Back to story</a>
+                </div>
+            </section>
+        </div>
+    );
+    if (!book) {
+        const canRetry = bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
+        return <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-book-entry-status">
+                <h1 id="reader-book-entry-status">{canRetry ? 'This story couldn’t load' : 'This story isn’t available'}</h1>
+                <p id="reader-story-retry-state" role="status">{canRetry && isLoading ? 'Loading this story again. You can still browse other stories.' : canRetry ? 'Try loading the story again without losing this chapter’s address.' : 'Check the link, or browse for another story.'}</p>
+                <div className="reader-sign-in-gate-actions">
+                    {canRetry && <button type="button" ref={bookRetryButton} aria-busy={isLoading || undefined} aria-disabled={isLoading || undefined} aria-describedby="reader-story-retry-state" className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (isLoading) return;
+                        setIsLoading(true);
+                        bookRetryFocus.current = event.detail === 0 ? bookId : null;
+                        setBookEntryAttempt(value => value + 1);
+                    }}>{isLoading ? 'Retrying story…' : 'Retry story'}</button>}
+                    <a href="/category" className="reader-sign-in-preview-link inline-flex min-h-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Browse stories</a>
+                </div>
+            </section>
+        </div>;
+    }
+    if (!chapter) return (
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-no-chapters-title">
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]" dir="auto">{storyDisplayTitle}</p>
+                <h1 id="reader-no-chapters-title">There’s no chapter to open here</h1>
+                <p>Visit the story page to see any chapters that are available.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <a className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
+                </div>
+            </section>
+        </div>
+    );
+    if (!chapterContent && restrictedChapterId === chapter.id) return (
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="restricted-chapter-title" aria-describedby="restricted-chapter-explanation" key="restricted-chapter">
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
+                <h1 id="restricted-chapter-title" ref={restrictedChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter isn’t available to you</h1>
+                <p id="restricted-chapter-explanation" role="alert">This chapter has a content restriction. Access depends on your age eligibility and reading preferences.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                        event.preventDefault();
+                        handleReturnToStory();
+                    }}>Back to story</a>
+                </div>
+            </section>
+        </div>
+    );
+    if (showChapterRetry) return (
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
+                <p id="reader-retry-chapter-context" className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
+                <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
+                <p id="reader-retry-state" role="status">{isChapterLoading ? 'Loading this chapter again. You can still go back to the story.' : 'Try loading this chapter again, or go back to the story.'}</p>
+                <div className="reader-sign-in-gate-actions">
+                    <button type="button" ref={chapterRetryButton} aria-describedby="reader-retry-chapter-context reader-retry-state" aria-busy={isChapterLoading || undefined} aria-disabled={isChapterLoading || undefined} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (isChapterLoading) return;
+                        keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
+                        setIsChapterLoading(true);
+                        setChapterContentAttempt(value => value + 1);
+                    }}>{isChapterLoading ? 'Retrying chapter…' : 'Retry chapter'}</button>
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-preview-link inline-flex items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Back to story</a>
+                </div>
+            </section>
+        </div>
+    );
+    if (!chapterContent && unavailableChapter?.bookId === book.id && unavailableChapter.chapterId === chapter.id) return (
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="unavailable-chapter-title">
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
+                <h1 id="unavailable-chapter-title" ref={unavailableChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter is no longer available</h1>
+                <p>It may have moved or been unpublished. You can still open the story and check its released chapters.</p>
+                <div className="reader-sign-in-gate-actions">
+                    <a className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
+                </div>
+            </section>
+        </div>
+    );
+    if (!chapterContent) return (
+        <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
+            <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-unclassified-chapter-title" aria-describedby="reader-unclassified-chapter-help">
+                <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
+                <h1 id="reader-unclassified-chapter-title" ref={unclassifiedChapterHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This chapter couldn’t open</h1>
+                <p id="reader-unclassified-chapter-help">You can return to the story and choose another chapter.</p>
+                <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Back to story</a>
+            </section>
+        </div>
+    );
+
+    const releasedChapters = book.chapters.filter(item => item.status === 'published');
+    const releasedPosition = releasedChapters.findIndex(item => item.id === chapter.id);
+    const labeledPreview = releasedChapters.find(item => item.id !== chapter.id && item.accessLabel === 'PREVIEW');
+    // Older story responses may omit access labels. In that case the first
+    // released chapter remains the legacy preview, not the first draft row.
+    const availablePreview = labeledPreview ?? (releasedChapters[0]?.accessLabel == null ? releasedChapters[0] : undefined);
+    const previewChapterIndex = availablePreview && availablePreview.id !== chapter.id
+        ? book.chapters.findIndex(item => item.id === availablePreview.id) : -1;
+    const dockChapterPosition = releasedPosition < 0 ? currentChapterIndex + 1 : releasedPosition + 1;
+    const dockChapterTotal = releasedPosition < 0 ? book.chapters.length : releasedChapters.length;
+    const dockChapterLabel = releasedPosition < 0 ? 'Manuscript chapter' : 'Released chapter';
+    let previousReleasedIndex = currentChapterIndex - 1;
+    while (previousReleasedIndex >= 0 && book.chapters[previousReleasedIndex].status !== 'published') previousReleasedIndex--;
     const nextReleasedIndex = book.chapters.findIndex((item, index) => index > currentChapterIndex && item.status === 'published');
+    const writerId = book.author?.id;
+    const writerName = typeof book.author?.name === "string" ? book.author.name.trim() : "";
+    const followStatusAvailable = !currentUser || Array.isArray(currentUser.following);
+    const retrySignedInChapterAccess = currentUser ? (keyboard: boolean) => {
+        if (keyboard) keyboardChapterTarget.current = chapter.id;
+        setChapterContentAttempt(attempt => attempt + 1);
+    } : undefined;
+    const nextChapterRequiresSignIn = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'SIGN_IN';
+    const nextChapterIsPreview = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'PREVIEW';
+    const chapterDestinationTitle = (index: number) => knownChapterTitle(book.chapters[index]?.title) || `Chapter ${(index + 1).toLocaleString()}`;
+    const previousAccess = currentUser ? undefined : book.chapters[previousReleasedIndex]?.accessLabel;
+    const previousDockLabel = previousReleasedIndex < 0 ? 'Previous chapter' :
+        `${previousAccess === 'PREVIEW' ? 'Previous chapter preview' : 'Previous chapter'}: ${chapterDestinationTitle(previousReleasedIndex)}${previousAccess === 'SIGN_IN' ? ' (sign-in required)' : ''}`;
+    const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `${nextChapterIsPreview ? 'Next chapter preview' : 'Next chapter'}: ${chapterDestinationTitle(nextReleasedIndex)}${nextChapterRequiresSignIn ? ' (sign-in required)' : ''}`;
     const allReleasedRead = isReadingFinished(book.chapters, mergeReadingSnapshots(readingProgress, [{ chapterId: chapter.id, chapterIndex: currentChapterIndex, progress: Math.max(scrollProgress, observedProgressRef.current.get(chapter.id)?.progress ?? 0), scrollPosition: window.scrollY, timestamp: Date.now() }], book.chapters));
-    const storyComplete = allReleasedRead && book.readingStatus === 'Completed';
+    const laterReleaseUnknown = nextReleasedIndex < 0 && book.chapters.some((item, index) =>
+        index > currentChapterIndex && item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published');
+    const endingStatus = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
+    const storyComplete = allReleasedRead && endingStatus === 'completed' && !laterReleaseUnknown;
+    const earlierUnfinishedIndex = currentUser && nextReleasedIndex < 0 && !allReleasedRead
+        ? book.chapters.reduce((nearest, candidate, index) => {
+            const saved = knownChapterProgress(readingProgress?.chapters?.[candidate.id]?.progress);
+            return index < currentChapterIndex && candidate.status === 'published'
+                && saved !== null && saved > 0 && saved < 90 ? index : nearest;
+        }, -1) : -1;
+    const earlierUnfinished = book.chapters[earlierUnfinishedIndex];
 
     const paragraphCommentCount = (index: number) => discussionComments(comments, 'passage', index).length;
 
     let blockIndex = 0;
+    let footnoteOrdinal = 0;
 
     const parseOptions = {
         replace: (domNode: any) => {
@@ -946,25 +2176,30 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const id = domNode.attribs['data-id'];
                 const label = domNode.attribs['data-label'];
                 const character = characters.find(c => c.id === id);
+                const mentionLabel = typeof label === 'string' && label.trim() ? label : character?.name || 'Unknown character';
+                if (!character && characterSnapshot?.context === characterContext) return <span dir="auto"><bdi>{mentionLabel}</bdi> <small className="opacity-80">(guide entry unavailable)</small></span>;
                 return (
                     <button type="button"
                         onClick={() => character && setViewingCharacter(character)}
                         disabled={!character}
-                        className="reader-character-mention"
-                        aria-label={character ? `View ${label || character.name}` : undefined}
+                        className="reader-character-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        aria-label={character ? `View ${mentionLabel}` : undefined}
                     >
-                        {label || (character ? character.name : 'Unknown')}
+                        <bdi>{mentionLabel}</bdi>
                     </button>
                 );
             }
-            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs.class === 'mention') {
+            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && (domNode.attribs.class || '').split(/\s+/).includes('mention')) {
                 const id = domNode.attribs['data-id'];
                 const character = characters.find(c => c.id === id);
+                if (!character && characterSnapshot?.context === characterContext) {
+                    return <span dir="auto"><bdi>{domToReact(domNode.children, parseOptions)}</bdi> <small className="opacity-80">(guide entry unavailable)</small></span>;
+                }
                 return (
                     <button type="button"
                         onClick={() => character && setViewingCharacter(character)}
                         disabled={!character}
-                        className="reader-character-mention"
+                        className="reader-character-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         aria-label={character ? `View ${character.name}` : undefined}
                     >
                         {domToReact(domNode.children, parseOptions)}
@@ -985,11 +2220,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 );
             }
 
+            if (domNode.type === 'tag' && domNode.name === 'table') {
+                return <ReaderTable {...attributesToProps(domNode.attribs)}>{domToReact(domNode.children, parseOptions)}</ReaderTable>;
+            }
+
             // Handle Footnotes
-            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-footnote']) {
+            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && Object.prototype.hasOwnProperty.call(domNode.attribs, 'data-footnote')) {
+                footnoteOrdinal += 1;
+                const storedMarker = domNode.attribs['data-footnote-index'];
+                const legacyMarker = domNode.children.map(child => child.type === 'text' ? child.data : '').join('');
+                const index = readerFootnoteNumber(storedMarker, legacyMarker, footnoteOrdinal);
                 return (
                     <FootnoteTooltip
-                        index={parseInt(domNode.attribs['data-footnote-index'] || '1')}
+                        index={index}
                         note={domNode.attribs['data-footnote']}
                     />
                 );
@@ -999,30 +2242,44 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (domNode.type === 'tag' && ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'pre'].includes(domNode.name)) {
                 const index = blockIndex++;
                 const count = paragraphCommentCount(index);
+                const discussionLabel = count > 0 ? `Open ${count.toLocaleString()} paragraph ${count === 1 ? 'comment' : 'comments'}` : 'Comment on this paragraph';
                 const blockProps = attributesToProps(domNode.attribs);
+                // Set direction on prose itself, not on the surrounding controls.
+                // Existing explicit direction on a paragraph or its authored parent still wins.
+                if (domNode.name === 'p' && !blockProps.dir && !blockProps.style?.direction) {
+                    let ancestor = domNode.parent;
+                    while (ancestor && !ancestor.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(ancestor.attribs?.style ?? '')) {
+                        ancestor = ancestor.parent;
+                    }
+                    if (!ancestor) blockProps.dir = 'auto';
+                }
 
                 return (
                     <div
                         key={index}
                         id={`paragraph-${index}`}
                         className={`reader-comment-block group relative mb-6 rounded-lg transition-colors ${revealedCommentIndex === index ? 'is-comment-revealed' : ''} ${isCommentDrawerOpen && activeParagraphIndex === index ? 'is-thread-active' : ''}`}
-                        onClick={() => setRevealedCommentIndex(current => current === index ? null : index)}
+                        onClick={event => {
+                            // Nested authored blocks own their tap; don't let the enclosing passage overwrite it.
+                            if (event.target instanceof Element && event.target.closest('.reader-comment-block') !== event.currentTarget) return;
+                            setRevealedCommentIndex(current => current === index ? null : index);
+                        }}
                     >
                         {React.createElement(
-                            domNode.name,
+                            domNode.name === 'pre' ? ReaderCodeBlock : domNode.name,
                             { ...blockProps, className: `${blockProps.className || ''} relative z-10` },
                             domToReact(domNode.children, parseOptions)
                         )}
                         {chapterContent.access === 'FULL' ? (
-                            <><button type="button" className="reader-passage-bookmark" aria-label={`Save passage ${index + 1} or add a private note`} onClick={event => { event.stopPropagation(); setPassageIndex(index); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-4 h-4" /></button><button
+                            <><button type="button" className="reader-passage-bookmark" aria-label={`Save passage ${(index + 1).toLocaleString()} or add a private note`} onClick={event => { event.stopPropagation(); setPreferPassageInputFocus(event.detail === 0); setPassageIndex(index); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-4 h-4" /></button><button
                                 onClick={(event) => { event.stopPropagation(); setRevealedCommentIndex(null); openCommentDrawer(index); }}
                                 className={`reader-comment-button absolute top-0 p-2 rounded-full transition-all duration-200 z-20 ${count > 0 ? 'has-comments text-accent bg-accent/10' : 'text-gray-400 hover:text-accent hover:bg-gray-100 dark:hover:bg-dark-surface-alt'}`}
-                                title="Add comment"
-                                aria-label={count > 0 ? `Open ${count} paragraph comments` : 'Comment on this paragraph'}
+                                title={discussionLabel}
+                                aria-label={discussionLabel}
                             >
                                 <div className="relative">
                                     <ChatBubbleLeftIcon className="w-4 h-4" />
-                                    {count > 0 && <span className="absolute -top-2 -right-2 bg-accent text-white text-[10px] font-bold px-1.5 rounded-full min-w-[16px] text-center">{count}</span>}
+                                    {count > 0 && <span className="absolute -top-2 -right-2 bg-accent text-white text-[10px] font-bold px-1.5 rounded-full min-w-[16px] text-center" aria-hidden="true">{count >= 1000 ? compactPassageCommentCount.format(count) : count.toLocaleString()}</span>}
                                 </div>
                             </button></>
                         ) : null}
@@ -1032,15 +2289,26 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     };
 
-    const plainChapterText = chapter.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
-    const wordCount = chapterContent.fullWordCount || (plainChapterText ? plainChapterText.split(/\s+/).length : chapter.wordCount);
-    const readingMinutes = Math.max(1, Math.ceil(wordCount / 230));
+    const isPreview = chapterContent.access === 'PREVIEW';
+    const previewWords = readWordCount(chapterContent.previewWordCount);
+    const estimateMinutes = (count: number | null) => count === null || count === 0 ? null : Math.ceil(count / 230);
+    const readingMinutes = estimateMinutes(wordCount);
+    const displayedMinutes = isPreview ? estimateMinutes(previewWords) : readingMinutes;
+    const readingEstimateLabel = displayedMinutes === null ? 'Reading time unavailable'
+        : `${displayedMinutes.toLocaleString()} min ${isPreview ? 'preview' : 'read'}`;
+    const wordsLabel = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}`;
+    const wordCountLabel = isPreview
+        ? previewWords === null ? 'Preview word count unavailable'
+            : wordCount !== null && wordCount >= previewWords ? `${previewWords.toLocaleString()} of ${wordsLabel(wordCount)}`
+                : `${wordsLabel(previewWords)} in preview`
+        : wordCount === null ? 'Word count unavailable' : estimatedWordCount !== null ? `About ${wordsLabel(wordCount)}` : wordsLabel(wordCount);
     const cipherFontFamily = chapterContent?.obfuscated && chapterContent.obfuscationSeed
         ? ensureCipherFontLoaded(chapterContent.obfuscationSeed, readerFont)
         : '';
 
-    // Reset block index
+    // Reset manuscript marker positions before parsing the visible chapter.
     blockIndex = 0;
+    footnoteOrdinal = 0;
 
     return (
         <div onPointerDownCapture={() => { keyboardNavigationRef.current = false; }} className={`reader-experience reader-v2 transition-colors duration-300 min-h-screen flex flex-col ${contentThemeClasses[lampMode === 'off' ? contentTheme : 'dark']} ${lampMode !== 'off' ? 'reader-lamp' : ''} ${isFocusMode ? 'reader-focus-mode' : ''} ${quietControls && !isToolbarVisible ? 'reader-quiet-hidden' : ''}`}>
@@ -1048,86 +2316,134 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {/* Contextual Reader Onboarding */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? (
                 <ReaderDiscoveryCoach
+                    signedIn={!!currentUser}
+                    hasFullChapterActions={chapterContent.access === "FULL"}
+                    paused={isFocusMode}
                     hasMentions={chapter?.content?.includes('href="/author/') || chapter?.content?.includes('mention')}
-                    hasSpoilers={chapter?.content?.includes('data-spoiler') || chapter?.content?.includes('spoiler-text')}
+                    hasSpoilers={/<span\b[^>]*(?:\bdata-spoiler(?:\s|=|>)|\bclass\s*=\s*["'][^"']*\bspoiler-text\b)/i.test(chapterContent.content || '')}
                 />
             ) : null}
 
-            <ReaderLamp mode={lampMode} contentRef={moodContentRef} />
+            <ReaderLamp mode={activeLampMode} contentRef={moodContentRef} />
 
             {/* Mood Atmosphere — page-level immersive overlay */}
             <MoodAtmosphere contentRef={moodContentRef} intensity={atmosphereIntensity} active={chapterContent.access !== 'AUTH_REQUIRED'} />
 
             {contentsPresent && renderTableOfContents()}
 
-            {readerActionError && <div className="reader-action-error" role="alert">{readerActionError}<button type="button" onClick={() => setReaderActionError('')} aria-label="Dismiss message"><XMarkIcon className="w-4 h-4" /></button></div>}
+            {(chapterLikeError || readerActionError) && <div className="reader-action-error" role="alert"><span id="reader-action-error-message">{chapterLikeError || readerActionError}</span><button type="button" aria-describedby="reader-action-error-message" onClick={event => {
+                if (chapterLikeError) {
+                    const trigger = failedChapterLikeButton.current;
+                    failedChapterLikeButton.current = null;
+                    setChapterLikeError('');
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                        const target = trigger?.isConnected && trigger.getClientRects().length ? trigger : chapterHeadingRef.current;
+                        target?.focus();
+                    }
+                } else {
+                    setReaderActionError('');
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) chapterHeadingRef.current?.focus({ preventScroll: true });
+                }
+            }} aria-label="Dismiss message"><XMarkIcon className="w-4 h-4" /></button></div>}
 
             <div className="reader-progress-track" aria-hidden="true"><span style={{ width: `${scrollProgress}%` }} /></div>
 
-            {quietControls && !isToolbarVisible && !isFocusMode && <button type="button" className="reader-reveal-controls" onClick={() => setIsToolbarVisible(true)}>Show reading controls</button>}
+            {quietControls && !isToolbarVisible && !isFocusMode && <button type="button" className="reader-reveal-controls" onClick={event => {
+                keyboardRevealControls.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                setIsToolbarVisible(true);
+            }}>Show reading controls</button>}
             {/* Header */}
             <header className="reader-header reader-header-visible fixed top-0 left-0 right-0 z-20">
                 <div className="reader-header-inner">
-                    <div className="reader-context-left"><a className="reader-brand-v2" href="/"><WordWeftLogo className="reader-brand-symbol" />WordWeft</a><button onClick={handleReturnToStory} className="reader-back-button" aria-label={`Back to ${book.title}`}>
+                    <div className="reader-context-left"><a className="reader-brand-v2" href="/"><WordWeftLogo className="reader-brand-symbol" />WordWeft</a><a href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
+                        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                        event.preventDefault();
+                        handleReturnToStory();
+                    }} className="reader-back-button" aria-label={`Back to ${storyDisplayTitle}`}>
                         <ChevronLeftIcon className="w-5 h-5" />
-                        <span><small>Back to story</small><strong>{book.title}</strong></span>
-                    </button></div>
+                        <span><small>Back to story</small><strong dir="auto" title={storyDisplayTitle}>{storyDisplayTitle}</strong></span>
+                    </a></div>
                     <div className="reader-header-chapter">
-                        <span>Chapter {currentChapterIndex + 1} of {book.chapters.length}</span>
-                        <strong>{chapter.title}</strong>
+                        <span>Chapter {(currentChapterIndex + 1).toLocaleString()}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length.toLocaleString()}` : ` · ${releasedChapters.length.toLocaleString()} released`}</span>
+                        <strong dir="auto" title={chapterDisplayTitle}>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
-                        <button onClick={handleToggleBookmark} disabled={bookmarkSaving} className={isBookmarked ? 'reader-action-active' : ''} aria-label={isBookmarked ? 'Remove story from library' : 'Save story to library'}>
+                        <button onClick={event => void handleToggleBookmark(event.currentTarget)} aria-disabled={readerAccountActionPending || undefined} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-70 ${isBookmarked ? 'reader-action-active' : ''}`} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
                             {isBookmarked ? <BookmarkIconSolid className="w-5 h-5 text-accent" /> : <BookmarkIcon className="w-5 h-5" />}
                         </button>
-                        <button onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes"><span className="reader-aa">Aa</span></button>
-                        <button onClick={() => setIsFocusMode(true)} aria-label="Enter focus mode"><EyeIcon className="w-5 h-5" /></button>
-                        <button onClick={() => setIsShareModalOpen(true)} aria-label="Share chapter"><ShareIcon className="w-5 h-5" /></button>
-                        <button onClick={() => currentUser ? setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${book.title} — ${chapter.title}` }) : window.location.hash = '/auth'} aria-label="Report chapter" className="reader-report-button"><Flag className="w-4 h-4" /></button>
-                        <button onClick={() => setIsTocVisible(true)} aria-label="Open table of contents"><Bars3Icon className="w-5 h-5" /></button>
-                        <button aria-label="Open saved passages and find in chapter" onClick={() => { setPassageIndex(null); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-5 h-5" /></button><button className="reader-more-button" onClick={() => setIsReaderMoreOpen(true)} aria-label="More reader actions"><MoreHorizontal className="w-5 h-5" /></button>
+                        <button onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined}><span className="reader-aa">Aa</span></button>
+                        <button onClick={enterFocusMode} aria-label="Enter focus mode"><EyeIcon className="w-5 h-5" /></button>
+                        <button onClick={openChapterShare} aria-label="Share chapter" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "reader-share-dialog" : undefined}><ShareIcon className="w-5 h-5" /></button>
+                        {(!currentUser?.id || currentUser.id !== writerId) && <button onClick={handleReportChapter} aria-label={currentUser ? 'Report chapter' : 'Sign in to report chapter'} className="reader-report-button"><Flag className="w-4 h-4" /></button>}
+                        <button onClick={openContents} aria-label="Open table of contents" aria-haspopup="dialog" aria-expanded={isTocVisible} aria-controls={contentsPresent ? "reader-chapter-contents-dialog" : undefined}><Bars3Icon className="w-5 h-5" /></button>
+                        <button aria-label="Open saved passages and find in chapter" aria-haspopup="dialog" aria-expanded={isPassageToolsOpen} aria-controls={isPassageToolsOpen ? "reader-passage-tools-dialog" : undefined} onClick={openPassageFind}><Search className="w-5 h-5" aria-hidden="true" /></button><button ref={moreActionsTriggerRef} className="reader-more-button" onClick={() => setIsReaderMoreOpen(true)} aria-label="More reader actions" aria-haspopup="dialog" aria-expanded={isReaderMoreOpen} aria-controls={morePresent ? "reader-more-actions-dialog" : undefined}><MoreHorizontal className="w-5 h-5" /></button>
                     </div>
                 </div>
             </header>
 
-            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(); }} disabled={bookmarkSaving}><BookmarkIcon className="w-5 h-5" />{isBookmarked ? 'Remove from library' : 'Save to library'}</button><button onClick={() => { setIsReaderMoreOpen(false); setPassageIndex(null); setIsPassageToolsOpen(true); }}><BookmarkIcon className="w-5 h-5" />Passages & find</button><button onClick={() => { setIsReaderMoreOpen(false); setIsShareModalOpen(true); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={() => { setIsReaderMoreOpen(false); setIsFocusMode(true); }}><EyeIcon className="w-5 h-5" />Focus mode</button><button onClick={() => { setIsReaderMoreOpen(false); if (currentUser) setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${book.title} — ${chapter.title}` }); else window.location.hash = '/auth'; }}><Flag className="w-5 h-5" />Report chapter</button></div></div>}
+            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" id="reader-more-actions-dialog" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(moreActionsTriggerRef.current); }} disabled={readerAccountActionPending} aria-busy={!!bookmarkPendingLabel}><BookmarkIcon className="w-5 h-5" />{bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save to library' : isBookmarked ? 'Remove from library' : 'Save to library')}</button><button aria-haspopup="dialog" onClick={event => { setIsReaderMoreOpen(false); openPassageFind(event); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button aria-haspopup="dialog" onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button>{(!currentUser?.id || currentUser.id !== writerId) && <button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button>}</div></div>}
 
             {isFocusMode && (
-                <button className="reader-focus-exit" onClick={() => setIsFocusMode(false)}>
-                    Exit focus <kbd>F</kbd>
+                <button ref={exitFocusModeRef} className="reader-focus-exit" aria-keyshortcuts={singleKeyShortcuts ? 'F' : undefined} onClick={() => setIsFocusMode(false)}>
+                    Exit focus {singleKeyShortcuts && <kbd aria-hidden="true">F</kbd>}
                 </button>
             )}
 
             {/* Content */}
-            <main 
+            <div 
                 ref={contentRef} 
-                className={`reader-manuscript reader-width-${readerWidth} mx-auto flex-1 relative z-10`}
+                className={`reader-surface-content reader-manuscript reader-width-${readerWidth} mx-auto flex-1 relative z-10`}
                 onCopy={(e) => e.preventDefault()}
                 onCut={(e) => e.preventDefault()}
                 onContextMenu={(e) => e.preventDefault()}
                 onMouseUp={() => {
                     const selection = window.getSelection();
-                    const text = selection?.toString().trim() || '';
-                    if (text.length >= 10 && text.length <= 280) {
-                        const range = selection!.getRangeAt(0);
+                    const text = readerQuoteText(selection, contentRef.current);
+                    const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+                    const hiddenSpoiler = rangeIncludesHiddenSpoiler(range, contentRef.current);
+                    setQuoteSpoilerChapter(hiddenSpoiler ? chapter.id : null);
+                    setQuoteLimitChapter(!hiddenSpoiler && text.length > MAX_READER_QUOTE_LENGTH ? chapter.id : null);
+                    if (hiddenSpoiler) setSelectedQuote('');
+                    if (!hiddenSpoiler && range && text.length >= 10 && text.length <= MAX_READER_QUOTE_LENGTH) {
+                        const start = range.startContainer;
+                        const element = start instanceof Element ? start : start.parentElement;
+                        quoteSelectionAnchorRef.current = element?.closest<HTMLElement>('.reader-comment-block') ?? contentRef.current;
                         const rect = range.getBoundingClientRect();
                         setSelectedQuote(text);
                         setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 44 });
                     } else {
+                        quoteSelectionAnchorRef.current = null;
                         setQuoteTooltipPos(null);
                     }
                 }}
             >
                 <div className="reader-chapter-intro">
-                    <span>{book.genres[0] && `${book.genres[0]} · `}Chapter {currentChapterIndex + 1}{chapterContent.access !== 'AUTH_REQUIRED' && ` · ${readingMinutes} min read`}</span>
-                    <h1>{chapter.title}</h1>
+                    <span>{book.genres[0] && <><bdi dir="auto">{book.genres[0]}</bdi> · </>}Chapter {(currentChapterIndex + 1).toLocaleString()}</span>
+                    <h1 dir="auto" ref={chapterHeadingRef} data-reader-skip-target={chapterContent.access !== 'AUTH_REQUIRED' || undefined} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }}>{chapterDisplayTitle}</h1>
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
                     ) : (
-                        <div className="reader-chapter-meta"><span>{readingMinutes} min read</span><i /><span>{wordCount.toLocaleString()} words</span><i /><span>{chapterContent.access === 'PREVIEW' ? 'Preview' : `${Math.round(scrollProgress)}% complete`}</span></div>
+                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{wordCountLabel}</span><i /><span>{isPreview ? 'Preview' : `${displayScrollPercent} complete`}</span></div>
                     )}
                 </div>
-                {chapterContent.access !== 'AUTH_REQUIRED' ? (
+                {chapterContent.access !== 'AUTH_REQUIRED' && characterSnapshot?.context === characterContext && characterSnapshot.incomplete &&
+                    <p role="status" className="mx-auto mb-2 max-w-prose text-sm">Some character guide entries couldn’t be shown. Available mentions still work.</p>}
+                {chapterContent.access !== 'AUTH_REQUIRED' && characterLoadIssue?.context === characterContext &&
+                    (/\bdata-type\s*=\s*["']mention["']/i.test(chapterContent.content)
+                        || Array.from(chapterContent.content.matchAll(/\bclass\s*=\s*(["'])(.*?)\1/gi)).some(([, , classes]) => classes.split(/\s+/).includes('mention'))) && (
+                    <div role="status" className="reader-thread-error">
+                        <span>{characterLoadIssue.retrying ? 'Loading character guide…' : 'The character guide couldn’t load. You can keep reading.'}</span>
+                        <button type="button" aria-disabled={characterLoadIssue.retrying || undefined} onClick={event => {
+                            if (characterLoadIssue.retrying) return;
+                            characterRetryTrigger.current = event.detail === 0 ? { context: characterContext, button: event.currentTarget } : null;
+                            setCharacterLoadIssue({ context: characterContext, retrying: true });
+                            setCharacterLoadAttempt(value => value + 1);
+                        }}>Retry character guide</button>
+                    </div>
+                )}
+                {isEmptyPreview ? (
+                    <p className="mx-auto my-6 max-w-prose text-sm">No preview content is available for this chapter.</p>
+                ) : chapterContent.access !== 'AUTH_REQUIRED' ? (
                     <div
                         ref={moodContentRef}
                         className={`ww-prose reader-copy reader-font-${readerFont} ${cipherFontFamily ? 'has-cipher-font' : ''}`}
@@ -1142,121 +2458,188 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} bookTitle={book.title} onAuthenticate={handleAuthenticate} />
+                    <ReaderSignInGate locked={false} onRetryAccess={retrySignedInChapterAccess}
+                        storyHref={currentUser ? `/book/${encodeURIComponent(book.id)}` : undefined}
+                        bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
                         locked
-                        bookTitle={book.title}
+                        onRetryAccess={retrySignedInChapterAccess}
+                        storyHref={`/book/${encodeURIComponent(book.id)}`}
+                        bookTitle={storyDisplayTitle}
+                        chapterTitle={chapterDisplayTitle}
                         onAuthenticate={handleAuthenticate}
-                        onReadPreview={book.chapters[0] ? () => goToChapter(0) : undefined}
+                        preview={availablePreview && previewChapterIndex >= 0 ? {
+                            href: readerChapterPath(book.id, availablePreview.id),
+                            verified: availablePreview.accessLabel === 'PREVIEW',
+                            title: knownChapterTitle(availablePreview.title) || `Chapter ${(previewChapterIndex + 1).toLocaleString()}`,
+                            onOpen: keyboard => goToChapter(previewChapterIndex, keyboard),
+                        } : undefined}
                     />
                 ) : null}
 
                 {/* A calm chapter ending: react, continue, or return to the story. */}
                 {chapterContent.access === 'FULL' ? <section className="reader-chapter-end">
-                    <span className="reader-end-kicker">{nextReleasedIndex >= 0 ? 'End of chapter' : storyComplete ? 'Story complete' : allReleasedRead ? 'Up to date' : 'End of chapter'}</span>
-                    <h2>{nextReleasedIndex >= 0 ? book.chapters[nextReleasedIndex].title : storyComplete ? `You finished ${book.title}` : allReleasedRead ? `You're caught up with ${book.title}` : 'The final released chapter'}</h2>
-                    <p>{nextReleasedIndex >= 0 ? 'The next chapter is ready when you are.' : storyComplete ? `You reached the final page of ${book.author.name}'s story.` : allReleasedRead ? 'Your place is here when the next chapter arrives.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
+                    <span className="reader-end-kicker">{nextReleasedIndex >= 0 ? 'End of chapter' : laterReleaseUnknown ? 'Release status unavailable' : storyComplete ? 'Story complete' : allReleasedRead ? 'Up to date' : 'End of chapter'}</span>
+                    <h2 id="reader-chapter-end-heading" dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? chapterDestinationTitle(nextReleasedIndex) : laterReleaseUnknown ? 'The latest confirmed chapter' : storyComplete ? <>You finished <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : allReleasedRead ? <>You’re caught up with <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : 'The final released chapter'}</h2>
+                    <p>{nextReleasedIndex >= 0 ? (nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : nextChapterIsPreview ? 'A preview of the next chapter is available.' : 'The next chapter is ready when you are.') : laterReleaseUnknown ? 'WordWeft couldn’t confirm whether later chapters are available. Check the story for updates.' : storyComplete ? (writerName ? <>You reached the final page of <bdi dir="auto">{writerName}</bdi>'s story.</> : 'You reached the final page of this story.') : allReleasedRead ? (currentUser ? 'You’ve reached the latest chapter.' : 'You’ve reached the latest chapter. Sign in to save your reading place.') : earlierUnfinished ? 'You have an earlier chapter in progress.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
                     <div className="reader-end-primary-actions">
                         {nextReleasedIndex >= 0 ? (
-                            <button onClick={() => goToChapter(nextReleasedIndex)}>Read next chapter <ChevronRightIcon className="w-5 h-5" /></button>
+                            <a className="reader-next-chapter-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={readerChapterPath(book.id, book.chapters[nextReleasedIndex].id)} aria-describedby="reader-chapter-end-heading" onClick={event => {
+                                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                                event.preventDefault();
+                                goToChapter(nextReleasedIndex, event.detail === 0);
+                            }}>{nextChapterRequiresSignIn ? 'Open next chapter' : nextChapterIsPreview ? 'Preview next chapter' : 'Read next chapter'} <ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
                         ) : (
-                            <button onClick={handleReturnToStory}>Return to story <ChevronRightIcon className="w-5 h-5" /></button>
+                            <a className="reader-next-chapter-link reader-return-story-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
+                                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                                event.preventDefault();
+                                handleReturnToStory();
+                            }}>Return to story <ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
                         )}
                     </div>
-                    {nextReleasedIndex < 0 && <div className="reader-ending-context">{book.readingStatus === 'Completed' ? <><a href={`/book/${encodeURIComponent(book.id)}`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{book.nextScheduledReleaseAt ? `Next chapter scheduled for ${new Date(book.nextScheduledReleaseAt).toLocaleString()}.` : 'The writer has not announced the next release yet.'}</p><button type="button" disabled={bookmarkSaving || currentUser?.following.includes(book.author.id)} onClick={async () => { if (!currentUser) { handleAuthenticate('login'); return; } setBookmarkSaving(true); try { await api.followUser(book.author.id); onUserUpdate({ ...currentUser, following: [...currentUser.following, book.author.id] }); } catch { setReaderActionError('The writer could not be followed. Please try again.'); } finally { setBookmarkSaving(false); } }}>{currentUser?.following.includes(book.author.id) ? 'Following writer' : bookmarkSaving ? 'Following…' : 'Follow writer for new releases'}</button></>}</div>}
+                    {earlierUnfinished && <a className="mt-2 inline-flex min-h-11 max-w-full items-center font-semibold underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={readerChapterPath(book.id, earlierUnfinished.id)} onClick={event => {
+                        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                        event.preventDefault();
+                        goToChapter(earlierUnfinishedIndex, event.detail === 0);
+                    }}><span>Resume Chapter {(earlierUnfinishedIndex + 1).toLocaleString()}{typeof earlierUnfinished.title === 'string' && earlierUnfinished.title.trim() && <>: <bdi dir="auto">{earlierUnfinished.title}</bdi></>}</span></a>}
+                    {nextReleasedIndex < 0 && <div className="reader-ending-context">{endingStatus === 'completed' ? <><a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{releaseCalendarDate ? <>Next chapter announced for <time dateTime={releaseValue}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>. No release time was provided.</> : Number.isFinite(nextReleaseTime)
+                        ? nextReleaseTime > releaseClock ? <>Next chapter scheduled for <time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>.</> : 'The scheduled time has passed. Check the story for the latest release.'
+                        : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : laterReleaseUnknown ? null : endingStatus === 'hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.'}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={async () => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } onUserUpdate({ ...currentUser, following: [...currentUser.following, writerId] }); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
+                    {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p role="alert">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`}>Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}
+                    </>}</div>}
                     <div className="reader-end-secondary-actions">
-                        <button onClick={handleToggleLike} disabled={chapterLikeSaving} aria-busy={chapterLikeSaving} className={chapter.isLiked ? 'active' : ''}>
-                            {chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}
-                            <span>{chapter.isLiked ? 'Liked' : 'Like chapter'}</span><small>{chapter.likesCount}</small>
+                        <button onClick={handleToggleLike} aria-label={currentUser ? "Like chapter" : undefined} aria-pressed={currentUser ? chapterIsLiked : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${chapterIsLiked ? 'active' : ''}`}>
+                            {chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}
+                            <span>{!currentUser ? 'Sign in to like chapter' : chapterIsLiked ? 'Liked' : 'Like chapter'}</span>{typeof chapter.likesCount === "number" && Number.isSafeInteger(chapter.likesCount) && chapter.likesCount >= 0 && <small>{chapter.likesCount.toLocaleString()}</small>}
                         </button>
-                        <button onClick={() => { setShareInitialTab('quick'); setIsShareModalOpen(true); }}><ShareIcon className="w-5 h-5" /><span>Share</span></button>
-                        <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" /><span>Discuss</span><small>{comments.length}</small></button>
+                        <button onClick={openChapterShare} aria-haspopup="dialog" aria-controls={isShareModalOpen ? "reader-share-dialog" : undefined}><ShareIcon className="w-5 h-5" /><span>Share</span></button>
+                        <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" aria-hidden="true" /><span>Discuss</span>{discussionCount !== null && <small>{formattedDiscussionCount} {discussionCount === 1 ? 'comment' : 'comments'}</small>}</button>
                     </div>
-                    <p className="reader-copyright">&copy; {new Date().getFullYear()} {book.author.name}. All rights reserved. Protected from unauthorized distribution and model training.</p>
-                    <a href={discussLink(book.id, chapter.id, currentUser?.id === book.author.id)} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
+                    <p className="reader-copyright">{writerName ? <>© {new Date().getFullYear()} <bdi dir="auto" className="[overflow-wrap:anywhere]">{writerName}</bdi>.</> : 'Author unavailable.'} All rights reserved. Protected from unauthorized distribution and model training.</p>
+                    <a href={discussLink(book.id, chapter.id, Boolean(writerId && currentUser?.id === writerId))} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline max-[720px]:min-h-11 max-[720px]:underline max-[720px]:underline-offset-4"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                 </section> : null}
-                {chapterContent.access === 'FULL' && <div className="reader-save-status" role="status"><span>{!currentUser ? 'Sign in to save your reading place' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Kept on this device. Sync could not finish.' : 'Your reading place syncs as you read'}</span>{progressSaveState === 'error' && <button type="button" onClick={() => { const observation = observedProgressRef.current.get(chapter.id); if (observation) observation.dirty = true; saveProgress(); }}>Retry saving your place</button>}<span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100)))} min left in this chapter</span></div>}
-            </main>
-            {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} disabled={chapterLikeSaving} aria-pressed={chapter.isLiked}>{chapter.isLiked ? 'Liked' : 'Like chapter'}{chapter.isLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{comments.length} {comments.length === 1 ? 'comment' : 'comments'} · All discussions</button></aside>}
+                {chapterContent.access === 'FULL' && <div className="reader-save-status">{!currentUser ? <button type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => handleAuthenticate('login')}>Sign in to save your reading place</button> : <span id="reader-saved-place-status" role="status" aria-atomic="true" ref={progressStatusLabel} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(progressLoadState === 'loading' || progressLoadState === 'retrying') ? 'Checking your saved reading place…' : progressLoadState !== 'idle' ? 'Your saved place couldn’t load. Reading stays available here.' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Your place hasn’t synced yet.' : 'Your reading place syncs as you read'}</span>}{(progressLoadState === 'error' || progressLoadState === 'retrying') ? <button type="button" aria-describedby="reader-saved-place-status" aria-busy={progressLoadState === 'retrying' || undefined} aria-disabled={progressLoadState === 'retrying' || undefined} onClick={event => {
+                    if (!retryLoadProgress.current || progressLoadState === 'retrying') return;
+                    keyboardProgressRetry.current = event.detail === 0 ? event.currentTarget : null;
+                    setProgressLoadState('retrying');
+                    void retryLoadProgress.current();
+                }}>{progressLoadState === 'retrying' ? 'Loading saved place…' : 'Retry loading saved place'}</button> : progressSaveState === 'error' && <button type="button" aria-describedby="reader-saved-place-status" onClick={event => {
+                    const observation = observedProgressRef.current.get(chapter.id);
+                    if (observation) observation.dirty = true;
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) progressStatusLabel.current?.focus({ preventScroll: true });
+                    saveProgress();
+                }}>Retry saving your place</button>}{readingMinutes !== null && <span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100))).toLocaleString()} min left in this chapter</span>}</div>}
+            </div>
+            {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
-                <div><span>YOUR CURRENT READ</span><h2>{book.title}</h2></div>
-                <nav aria-label="Chapter outline">{book.chapters.map((item, index) => <button key={item.id} disabled={item.status !== 'published'} aria-current={index === currentChapterIndex ? 'page' : undefined} onClick={() => goToChapter(index)}><span>CHAPTER {index + 1}{item.status !== 'published' ? ' · NOT RELEASED' : item.accessLabel === 'SIGN_IN' ? ' · SIGN IN TO READ' : ''}</span><strong>{item.title}</strong></button>)}</nav>
-                <footer><span>{Math.round(scrollProgress)}% of this chapter · {readingMinutes} min read</span><progress value={scrollProgress} max={100} aria-label="Reading progress" /></footer>
+                <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>
+                    {book.chapters.length > 12 && <button type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        const list = outlineChapterList.current;
+                        const current = list?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+                        if (!list || !current) return;
+                        const target = current.getBoundingClientRect();
+                        const bounds = list.getBoundingClientRect();
+                        list.scrollTo({ top: list.scrollTop + target.top - bounds.top - (list.clientHeight - target.height) / 2, behavior: 'instant' });
+                        if (event.detail === 0) current.focus({ preventScroll: true });
+                    }}>Jump to current chapter</button>}
+                </div>
+                <nav ref={outlineChapterList} aria-label="Chapter outline" onKeyDown={handleChapterListKeys}>{book.chapters.map((item, index) => {
+                    const released = item.status === 'published';
+                    const current = index === currentChapterIndex ? 'page' : undefined;
+                    const needsSignIn = index === currentChapterIndex ? chapterContent.access === 'AUTH_REQUIRED' : !currentUser && item.accessLabel === 'SIGN_IN';
+                    const previewOnly = index === currentChapterIndex ? chapterContent.access === 'PREVIEW' : !currentUser && item.accessLabel === 'PREVIEW';
+                    const row = <><span>CHAPTER {(index + 1).toLocaleString()}{!released ? (item.status === 'draft' || item.status === 'scheduled' ? ' · NOT RELEASED' : ' · RELEASE STATUS UNAVAILABLE') : needsSignIn ? ' · SIGN IN TO READ' : previewOnly ? ' · PREVIEW' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
+                    return released ? <a key={item.id} data-contents-chapter-id={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {
+                        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                        event.preventDefault();
+                        goToChapter(index, event.detail === 0);
+                    }}>{row}</a> : <button key={item.id} type="button" disabled aria-current={current}>{row}</button>;
+                })}</nav>
+                <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollPercent} of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" aria-valuetext={`${displayScrollPercent} of this chapter`} /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
             </aside>
-            <aside className="reader-margin-progress" aria-label="Chapter progress"><span>{Math.round(scrollProgress)}%</span><i><span style={{ height: `${scrollProgress}%` }} /></i><small>{readingMinutes} min</small></aside>
+            {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span>{displayScrollPercent}</span><i><span style={{ height: `${scrollProgress}%` }} /></i>{readingMinutes !== null && <small>{readingMinutes.toLocaleString()} min</small>}</>}</aside>}
 
             {/* Discussion Section (Bottom) */}
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
                 <div className="reader-discussion-head flex items-center justify-between mb-8">
-                    <h2 className="font-sans text-2xl font-bold dark:text-dark-text-rich">
-                        Chapter Discussion <span className="text-base font-normal text-gray-500">({comments.length})</span>
+                    <h2 ref={inlineDiscussionHeading} tabIndex={-1} className="font-sans text-2xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                        Chapter Discussion {discussionCount !== null && <span className="text-base font-normal text-gray-500">({formattedDiscussionCount})</span>}
                     </h2>
                     <button
                         onClick={() => openCommentDrawer(null, 'chapter')}
                         className="bg-accent text-white font-sans font-semibold px-4 py-2 rounded-lg hover:bg-primary transition-colors text-sm"
                     >
-                        Add General Comment
+                        {currentUser ? 'Add General Comment' : 'Sign in to comment'}
                     </button>
                 </div>
 
-                <div className="space-y-6">
-                    {commentsError && <div role="alert" className="reader-thread-error">{commentsError}<button type="button" onClick={() => setCommentsRefresh(value => value + 1)}>Retry comments</button></div>}
-                    {commentsLoading && <p role="status">Loading comments…</p>}
-                    {comments.filter(c => !c.parentId).length === 0 && !commentsError && !commentsLoading ? (
+                <div ref={inlineDiscussionResults} tabIndex={-1} className="space-y-6">
+                    {commentsError && <div role="alert" className="reader-thread-error"><span id="reader-inline-comment-error">{commentsError}</span><button ref={inlineDiscussionRetry} type="button" aria-describedby="reader-inline-comment-error" onClick={retryInlineDiscussion}>Retry comments</button></div>}
+                    {discussionLoading && <p role="status">Loading comments…</p>}
+                    {comments.filter(c => !c.parentId).length === 0 && !commentsError && !discussionLoading ? (
                         <p className="text-center text-gray-500 py-8">No discussions yet.</p>
                     ) : (
                         comments.filter(c => !c.parentId).slice(0, 3).map(comment => {
+                            const identity = readerCommentIdentity(comment);
+                            const portrait = <ResilientImage src={comment.user?.avatarUrl} alt="" fallbackLabel={identity.name} className="w-10 h-10 rounded-full flex-shrink-0" />;
                             return (
                                 <div
                                     key={comment.id}
                                     className="reader-discussion-card cursor-pointer transition-colors"
-                                    onClick={() => openCommentDrawer(comment.paragraphIndex)}
+                                    onClick={event => {
+                                        if (event.target instanceof Element && event.target.closest('a[href], button')) return;
+                                        openCommentDrawer(comment.paragraphIndex, undefined, comment.id);
+                                    }}
                                 >
                                     <div className="flex items-start gap-4">
-                                        <ResilientImage
-                                            src={comment.user.avatarUrl}
-                                            alt={comment.user.name}
-                                            fallbackLabel={comment.user.name}
-                                            className="w-10 h-10 rounded-full flex-shrink-0 cursor-pointer"
-                                            onClick={(e) => { e.stopPropagation(); window.location.hash = `/author/${comment.user.id}`; }}
-                                        />
-                                        <div className="flex-1">
-                                            <div className="flex items-baseline justify-between">
-                                                <h4
-                                                    className="reader-discussion-author font-sans font-bold cursor-pointer"
-                                                    onClick={(e) => { e.stopPropagation(); window.location.hash = `/author/${comment.user.id}`; }}
-                                                >
-                                                    {comment.user.name}
+                                        {identity.href ? <a href={identity.href} tabIndex={-1} aria-hidden="true" className="shrink-0">{portrait}</a>
+                                            : <span className="shrink-0" aria-hidden="true">{portrait}</span>}
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-baseline justify-between gap-2">
+                                                <h4 className="reader-discussion-author min-w-0 [overflow-wrap:anywhere] font-sans font-bold">
+                                                    {identity.href ? <a href={identity.href} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{identity.name}</a> : identity.name}
                                                 </h4>
-                                                <span className="reader-discussion-date text-xs">{new Date(comment.createdAt).toLocaleDateString()}</span>
+                                                <ReaderCommentDate className="reader-discussion-date shrink-0 text-xs" value={comment.createdAt} />
                                             </div>
 
                                             {comment.paragraphIndex !== null && (
                                                 <button
-                                                    onClick={(e) => { e.stopPropagation(); scrollToParagraph(comment.paragraphIndex!); }}
+                                                    onClick={event => {
+                                                        event.stopPropagation();
+                                                        const index = comment.paragraphIndex!;
+                                                        if (!document.getElementById(`paragraph-${index}`)) {
+                                                            setUnavailableDiscussionPassage({ bookId: book.id, chapterId: chapter.id, commentId: comment.id });
+                                                            return;
+                                                        }
+                                                        setUnavailableDiscussionPassage(null);
+                                                        scrollToParagraph(index);
+                                                    }}
                                                     className="reader-passage-context w-full text-left mt-2 mb-3 border-l-4 p-3 rounded-r-lg transition-colors group"
                                                 >
                                                     <p className="reader-passage-context-label text-xs font-bold uppercase mb-1 flex items-center gap-2">
-                                                        In response to paragraph #{comment.paragraphIndex + 1}
+                                                        In response to paragraph #{(comment.paragraphIndex + 1).toLocaleString()}
                                                         <span className="opacity-0 group-hover:opacity-100 transition-opacity text-accent">Jump to paragraph ↗</span>
                                                     </p>
                                                 </button>
                                             )}
 
-                                            <p className="reader-discussion-copy mt-2 leading-relaxed">{comment.content}</p>
+                                            {unavailableDiscussionPassage?.bookId === book.id && unavailableDiscussionPassage.chapterId === chapter.id && unavailableDiscussionPassage.commentId === comment.id && (
+                                                <p role="alert" className="reader-thread-error">This passage is no longer available. You can still open its discussion below.</p>
+                                            )}
+                                            <p dir="auto" className="reader-discussion-copy mt-2 [overflow-wrap:anywhere] leading-relaxed text-start whitespace-pre-line [unicode-bidi:plaintext]">{comment.content}</p>
 
                                             {comments.filter(r => r.parentId === comment.id).length > 0 && (
                                                 <div className="reader-discussion-replies mt-3 text-xs font-semibold flex items-center gap-1">
                                                     <ArrowUturnLeftIcon className="w-3 h-3" />
-                                                    {comments.filter(r => r.parentId === comment.id).length} {comments.filter(r => r.parentId === comment.id).length === 1 ? 'Reply' : 'Replies'}
+                                                    {comments.filter(r => r.parentId === comment.id).length.toLocaleString()} {comments.filter(r => r.parentId === comment.id).length === 1 ? 'Reply' : 'Replies'}
                                                 </div>
                                             )}
 
                                             <button
                                                 type="button"
                                                 className="reader-discussion-open mt-3 text-xs font-semibold hover:underline"
-                                                onClick={(event) => { event.stopPropagation(); openCommentDrawer(comment.paragraphIndex); }}
+                                                onClick={(event) => { event.stopPropagation(); openCommentDrawer(comment.paragraphIndex, undefined, comment.id); }}
                                             >
                                                 Open discussion
                                             </button>
@@ -1274,86 +2657,160 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {/* Reader Settings Sheet */}
             {preferencesPresent && <div className="ww-presence fixed inset-0 z-[36]" data-state={isSettingsPanelVisible ? 'open' : 'closed'} inert={!isSettingsPanelVisible} aria-hidden={!isSettingsPanelVisible || undefined}><div className="reader-settings-backdrop reader-settings-backdrop-open" onClick={() => setIsSettingsPanelVisible(false)} />
-            <div ref={preferencesDialogRef} tabIndex={-1} className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
+            <div ref={preferencesDialogRef} tabIndex={-1} id="reader-appearance-sheet" className="reader-settings-panel reader-settings-panel-open" role="dialog" aria-modal="true" aria-label="Reading preferences">
                 <div className="reader-settings-heading">
-                    <div><span>Reading preferences</span><p>Saved automatically on this device</p></div>
+                    <div><span role="heading" aria-level={2} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Reading preferences</span><p role="status">{canSaveAppearance
+                        ? canSaveAtmosphere && canSaveQuietControls && canSaveSingleKeyShortcuts ? 'Saved automatically on this device' : 'Some settings apply now but couldn’t be saved on this device.'
+                        : 'Appearance changes apply here, but this browser couldn’t save them.'}</p></div>
                     <button onClick={() => setIsSettingsPanelVisible(false)} aria-label="Close preferences"><XMarkIcon className="w-5 h-5" /></button>
                 </div>
                 <div className="reader-setting-grid">
-                    <div className="reader-setting-group reader-setting-group-wide"><label><input type="checkbox" checked={quietControls} onChange={event => setQuietControls(event.target.checked)} /> Quiet controls</label><p>Hide controls as you scroll down. Show reading controls or press any key to bring them back.</p></div>
+                    <div className="reader-setting-group reader-setting-group-wide"><label><input type="checkbox" checked={quietControls} aria-describedby="reader-quiet-controls-help" onChange={event => setQuietControls(event.target.checked)} /> Quiet controls</label><p id="reader-quiet-controls-help">Hide controls as you scroll down. Show reading controls or press any key to bring them back.</p>{!canSaveQuietControls && <p role="status">Quiet controls work while you read, but this browser couldn’t save that setting.</p>}</div>
                     <div className="reader-setting-group">
                         <label>Theme</label>
-                        <div className="reader-theme-options">
-                            <button onClick={() => changeAppearance(() => { setLampMode('off'); setContentTheme('light'); })} aria-pressed={contentTheme === 'light'} className={contentTheme === 'light' ? 'active' : ''}><i className="reader-swatch-light" /><span>Paper</span></button>
-                            <button onClick={() => changeAppearance(() => { setLampMode('off'); setContentTheme('sepia'); })} aria-pressed={contentTheme === 'sepia'} className={contentTheme === 'sepia' ? 'active' : ''}><i className="reader-swatch-sepia" /><span>Sepia</span></button>
-                            <button onClick={() => changeAppearance(() => setContentTheme('dark'))} aria-pressed={contentTheme === 'dark'} className={contentTheme === 'dark' ? 'active' : ''}><i className="reader-swatch-dark" /><span>Night</span></button>
+                        <div className="reader-theme-options" role="group" aria-label="Reading theme">
+                            <button onClick={() => changeAppearance(() => { setLampMode('off'); setContentTheme('light'); })} aria-pressed={contentTheme === 'light'} className={contentTheme === 'light' ? 'active' : ''}><i className="reader-swatch-light" /><span>{contentTheme === "light" && <span className="reader-theme-check mr-1" aria-hidden="true">✓</span>}Paper</span></button>
+                            <button onClick={() => changeAppearance(() => { setLampMode('off'); setContentTheme('sepia'); })} aria-pressed={contentTheme === 'sepia'} className={contentTheme === 'sepia' ? 'active' : ''}><i className="reader-swatch-sepia" /><span>{contentTheme === "sepia" && <span className="reader-theme-check mr-1" aria-hidden="true">✓</span>}Sepia</span></button>
+                            <button onClick={() => changeAppearance(() => setContentTheme('dark'))} aria-pressed={contentTheme === 'dark'} className={contentTheme === 'dark' ? 'active' : ''}><i className="reader-swatch-dark" /><span>{contentTheme === "dark" && <span className="reader-theme-check mr-1" aria-hidden="true">✓</span>}Night</span></button>
                         </div>
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Lamp Reading</label>
-                        <div className="reader-segmented" role="group" aria-label="Lamp Reading">{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} type="button" aria-pressed={lampMode === value} className={lampMode === value ? 'active' : ''} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
-                        <p>A quiet pool of light on Night paper. Text stays readable everywhere. On touch screens, the light stays with your reading position; reduced motion keeps it steady.</p>
+                        <div className="reader-segmented" role="group" aria-label="Lamp Reading" aria-describedby={pointerLimit ? "reader-lamp-theme-help reader-lamp-pointer-help" : "reader-lamp-theme-help"}>{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} type="button" aria-pressed={activeLampMode === value} disabled={value === 'pointer' && !!pointerLimit} className={`${activeLampMode === value ? 'active ' : ''}disabled:cursor-not-allowed disabled:opacity-40`} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
+                        <p id="reader-lamp-theme-help">Turning on Lamp Reading switches the page to Night. Choosing Paper or Sepia turns the lamp off. Turning only the lamp off leaves Night selected. Text stays readable everywhere.</p>
+                        {pointerLimit && <div id="reader-lamp-pointer-help">
+                            <p>{pointerLimit === 'mouse' ? 'Pointer needs a mouse. The light can use your reading position instead.' : 'Pointer is off with reduced motion. The light can use your reading position instead.'}</p>
+                            {lampMode === 'pointer' && <p>Your saved Pointer mode is temporarily using Reading position here.</p>}
+                        </div>}
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Passage atmospheres</label>
-                        <div className="reader-segmented" role="group" aria-label="Atmosphere intensity">{(['full', 'subtle', 'off'] as const).map(value => <button key={value} type="button" aria-pressed={atmosphereIntensity === value} className={atmosphereIntensity === value ? 'active' : ''} onClick={() => setAtmosphereIntensity(value)}>{value === 'full' ? 'Full' : value === 'subtle' ? 'Subtle' : 'Off'}</button>)}</div>
-                        <p>Follows the writer’s passage moods. Reduced motion keeps the atmosphere still.</p>
+                        <div className="reader-segmented" role="group" aria-label="Atmosphere intensity" aria-describedby="reader-atmosphere-help">{(['full', 'subtle', 'off'] as const).map(value => <button key={value} type="button" aria-pressed={atmosphereIntensity === value} className={atmosphereIntensity === value ? 'active' : ''} onClick={() => setAtmosphereIntensity(value)}>{value === 'full' ? 'Full' : value === 'subtle' ? 'Subtle' : 'Off'}</button>)}</div>
+                        <p id="reader-atmosphere-help">Follows the writer’s passage moods. Reduced motion keeps the atmosphere still.</p>
+                        {!canSaveAtmosphere && <p role="status">Atmosphere changes apply here, but this browser couldn’t save that setting.</p>}
                     </div>
                     <div className="reader-setting-group">
                         <label>Type size</label>
-                        <div className="reader-stepper"><button onClick={() => changeAppearance(() => setFontSize(size => Math.max(12, size - 1)))}>A−</button><strong>{fontSize}px</strong><button onClick={() => changeAppearance(() => setFontSize(size => Math.min(32, size + 1)))}>A+</button></div>
+                        <div className="reader-stepper" role="group" aria-label="Type size" aria-describedby="reader-text-size-range">
+                            <button type="button" aria-label="Decrease text size" aria-describedby={fontSize <= MIN_READER_TEXT_SIZE ? "reader-min-text-size" : undefined} aria-disabled={fontSize <= MIN_READER_TEXT_SIZE || undefined} tabIndex={fontSize <= MIN_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize <= MIN_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.max(MIN_READER_TEXT_SIZE, size - 1))); }}>A−</button>
+                            <strong aria-live="polite">{fontSize.toLocaleString()}px</strong>
+                            <button type="button" aria-label="Increase text size" aria-describedby={fontSize >= MAX_READER_TEXT_SIZE ? "reader-max-text-size" : undefined} aria-disabled={fontSize >= MAX_READER_TEXT_SIZE || undefined} tabIndex={fontSize >= MAX_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize >= MAX_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1))); }}>A+</button>
+                        </div>
+                        <button type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" aria-disabled={fontSize === defaultReaderTextSize() || undefined} onClick={() => { const defaultSize = defaultReaderTextSize(); if (fontSize !== defaultSize) changeAppearance(() => setFontSize(defaultSize)); }}>Reset text size</button>
+                        <p id="reader-text-size-range">Text size ranges from {MIN_READER_TEXT_SIZE.toLocaleString()} to {MAX_READER_TEXT_SIZE.toLocaleString()} pixels.</p>
+                        {fontSize <= MIN_READER_TEXT_SIZE && <p id="reader-min-text-size">Minimum text size</p>}
+                        {fontSize >= MAX_READER_TEXT_SIZE && <p id="reader-max-text-size">Maximum text size</p>}
                     </div>
                     <div className="reader-setting-group">
                         <label>Typeface</label>
-                        <div className="reader-segmented"><button onClick={() => changeAppearance(() => setReaderFont('literary'))} aria-pressed={readerFont === 'literary'} className={readerFont === 'literary' ? 'active' : ''}>Literary</button><button onClick={() => changeAppearance(() => setReaderFont('modern'))} aria-pressed={readerFont === 'modern'} className={readerFont === 'modern' ? 'active' : ''}>Modern</button></div>
+                        <div className="reader-segmented" role="group" aria-label="Typeface"><button onClick={() => changeAppearance(() => setReaderFont('literary'))} aria-pressed={readerFont === 'literary'} className={readerFont === 'literary' ? 'active' : ''}>{readerFont === 'literary' && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Literary</button><button onClick={() => changeAppearance(() => setReaderFont('modern'))} aria-pressed={readerFont === 'modern'} className={readerFont === 'modern' ? 'active' : ''}>{readerFont === 'modern' && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Modern</button></div>
                     </div>
                     <div className="reader-setting-group">
                         <label>Page width</label>
-                        <div className="reader-segmented reader-width-options"><button onClick={() => changeAppearance(() => setReaderWidth('narrow'))} aria-pressed={readerWidth === 'narrow'} className={readerWidth === 'narrow' ? 'active' : ''}>Narrow</button><button onClick={() => changeAppearance(() => setReaderWidth('standard'))} aria-pressed={readerWidth === 'standard'} className={readerWidth === 'standard' ? 'active' : ''}>Standard</button><button onClick={() => changeAppearance(() => setReaderWidth('wide'))} aria-pressed={readerWidth === 'wide'} className={readerWidth === 'wide' ? 'active' : ''}>Wide</button></div>
+                        <div className="reader-segmented reader-width-options focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="group" aria-label="Page width" tabIndex={readerWidthFitsViewport ? 0 : undefined}
+                            aria-describedby={readerWidthFitsViewport ? 'reader-width-fitted' : undefined}>
+                            {(['narrow', 'standard', 'wide'] as const).map(width => <button key={width} type="button"
+                                onClick={() => changeAppearance(() => setReaderWidth(width))} disabled={readerWidthFitsViewport}
+                                aria-pressed={readerWidth === width} className={`${readerWidth === width ? 'active' : ''} disabled:cursor-not-allowed disabled:opacity-50`}>
+                                {width.charAt(0).toUpperCase() + width.slice(1)}
+                            </button>)}
+                        </div>
+                        {readerWidthFitsViewport && <p id="reader-width-fitted">This page fits your screen. Saved width: {readerWidth.charAt(0).toUpperCase() + readerWidth.slice(1)}. It applies on wider screens.</p>}
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Line spacing</label>
-                        <div className="reader-segmented"><button onClick={() => changeAppearance(() => setLineHeight(1.65))} aria-pressed={lineHeight === 1.65} className={lineHeight === 1.65 ? 'active' : ''}>Compact</button><button onClick={() => changeAppearance(() => setLineHeight(1.85))} aria-pressed={lineHeight === 1.85} className={lineHeight === 1.85 ? 'active' : ''}>Comfortable</button><button onClick={() => changeAppearance(() => setLineHeight(2.05))} aria-pressed={lineHeight === 2.05} className={lineHeight === 2.05 ? 'active' : ''}>Airy</button></div>
+                        <div className="reader-segmented" role="group" aria-label="Line spacing"><button onClick={() => changeAppearance(() => setLineHeight(1.65))} aria-pressed={lineHeight === 1.65} className={lineHeight === 1.65 ? 'active' : ''}>{lineHeight === 1.65 && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Compact</button><button onClick={() => changeAppearance(() => setLineHeight(1.85))} aria-pressed={lineHeight === 1.85} className={lineHeight === 1.85 ? 'active' : ''}>{lineHeight === 1.85 && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Comfortable</button><button onClick={() => changeAppearance(() => setLineHeight(2.05))} aria-pressed={lineHeight === 2.05} className={lineHeight === 2.05 ? 'active' : ''}>{lineHeight === 2.05 && <span className="reader-option-check mr-1" aria-hidden="true">✓</span>}Airy</button></div>
                     </div>
                 </div>
-                <div className="reader-shortcuts"><span><kbd>F</kbd> Focus</span><span><kbd>[</kbd><kbd>]</kbd> Text size</span><span><kbd>Esc</kbd> Close panels</span></div>
+                <div className="reader-setting-group mt-5">
+                    <label><input type="checkbox" checked={singleKeyShortcuts} aria-describedby="reader-shortcut-help" onChange={event => changeSingleKeyShortcuts(event.currentTarget.checked)} /> Single-key shortcuts</label>
+                    <p id="reader-shortcut-help">Turn off shortcuts for focus mode and text size. Escape still closes panels.</p>
+                    {!canSaveSingleKeyShortcuts && <p role="status">This change works here, but the browser couldn’t save it.</p>}
+                </div>
+                <div className="reader-shortcuts">{singleKeyShortcuts && <><span><kbd>F</kbd> Focus</span><span><kbd>[</kbd> Smaller text</span><span><kbd>]</kbd> Larger text</span></>}<span><kbd>Esc</kbd> Close panels</span></div>
             </div></div>}
 
             {/* Keep the primary authentication actions unobstructed on a locked chapter. */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? <nav className={`reader-dock ${isToolbarVisible ? 'reader-dock-visible' : 'reader-dock-hidden'}`} aria-label="Reader controls">
-                <button aria-label="Open contents" onClick={() => setIsTocVisible(true)} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
+                <button ref={dockContentsRef} aria-label="Open contents" aria-haspopup="dialog" aria-expanded={isTocVisible} aria-controls={contentsPresent ? "reader-chapter-contents-dialog" : undefined} onClick={openContents} data-label="Contents"><Bars3Icon className="w-5 h-5" /></button>
                 <span className="reader-dock-divider" />
-                <button aria-label="Previous chapter" onClick={() => goToChapter(currentChapterIndex - 1)} disabled={currentChapterIndex === 0} data-label="Previous"><ChevronLeftIcon className="w-5 h-5" /></button>
-                <span className="reader-dock-progress"><strong>{currentChapterIndex + 1}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{book.chapters.length}</small></span>
-                <button aria-label="Next chapter" onClick={() => goToChapter(currentChapterIndex + 1)} disabled={currentChapterIndex === book.chapters.length - 1} data-label="Next"><ChevronRightIcon className="w-5 h-5" /></button>
+                {previousReleasedIndex >= 0 ? <a href={readerChapterPath(book.id, book.chapters[previousReleasedIndex].id)}
+                    aria-label={previousDockLabel} data-chapter-destination data-label={previousDockLabel} onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        goToChapter(previousReleasedIndex, event.detail === 0);
+                    }}><ChevronLeftIcon className="w-5 h-5" aria-hidden="true" /></a>
+                    : <button aria-label={previousDockLabel} data-chapter-destination data-label={previousDockLabel} type="button" disabled><ChevronLeftIcon className="w-5 h-5" /></button>}
+                {isPreview ? <span className="reader-dock-progress" aria-label={`Preview of chapter ${dockChapterPosition} of ${dockChapterTotal}`} role="img"><strong className="col-span-3">Preview</strong></span>
+                    : <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPosition} of ${dockChapterTotal}; ${displayScrollPercent} read in this chapter`}><strong>{dockChapterPosition}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotal}</small></span>}
+                {nextReleasedIndex >= 0 ? <a href={readerChapterPath(book.id, book.chapters[nextReleasedIndex].id)}
+                    aria-label={nextDockLabel} data-chapter-destination data-label={nextDockLabel} onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        goToChapter(nextReleasedIndex, event.detail === 0);
+                    }}><ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
+                    : <button aria-label={nextDockLabel} data-chapter-destination data-label={nextDockLabel} type="button" disabled><ChevronRightIcon className="w-5 h-5" /></button>}
                 <span className="reader-dock-divider" />
-                <button aria-label="Open reading appearance settings" onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
+                <button aria-label="Open reading appearance settings" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined} onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
                 <button aria-label="Open chapter discussion" onClick={() => openCommentDrawer(null)} disabled={chapterContent.access !== 'FULL'} data-label="Discuss"><ChatBubbleLeftIcon className="w-5 h-5" /></button>
-                <button aria-label="Enter focus mode" onClick={() => setIsFocusMode(true)} data-label="Focus"><EyeIcon className="w-5 h-5" /></button>
+                <button aria-label="Enter focus mode" onClick={enterFocusMode} data-label="Focus"><EyeIcon className="w-5 h-5" /></button>
             </nav> : null}
 
             {chapterContent.access === 'FULL' ? <CommentDrawer
                 isOpen={isCommentDrawerOpen}
-                onClose={() => setIsCommentDrawerOpen(false)}
+                onClose={() => { setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null); }}
                 comments={comments}
+                viewerId={currentUser?.id}
                 scope={discussionScope}
                 initialCommentId={discussionCommentId}
-                onScopeChange={scope => { setDiscussionScope(scope); if (scope !== 'passage') setActiveParagraphIndex(null); }}
-                onReturnToPassage={index => { setIsCommentDrawerOpen(false); scrollToParagraph(index); }}
-                commentsLoading={commentsLoading}
+                onScopeChange={scope => { setDiscussionScope(scope); setActiveParagraphIndex(scope === 'passage' ? discussionOriginPassage : null); }}
+                onReturnToPassage={index => {
+                    if (!document.getElementById(`paragraph-${index}`)) return false;
+                    setIsCommentDrawerOpen(false);
+                    setActiveParagraphIndex(null);
+                    setDiscussionOriginPassage(null);
+                    scrollToParagraph(index);
+                    return true;
+                }}
+                commentsLoading={discussionLoading}
+                commentsConfirmed={confirmedCommentsScope === commentsScope}
+                commentsSettled={commentsSettled}
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}
+                chapterKey={JSON.stringify([currentUser?.id, book.id, chapter.id])}
+                chapterTitle={chapterDisplayTitle}
                 paragraphIndex={activeParagraphIndex}
-                paragraphText={activeParagraphIndex !== null ? document.getElementById(`paragraph-${activeParagraphIndex}`)?.querySelector('p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre')?.textContent ?? undefined : undefined}
+                originParagraphIndex={discussionOriginPassage}
+                paragraphText={activeParagraphIndex !== null ? maskedPassages[activeParagraphIndex]?.text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
-                onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${comment.user.name}` }) : window.location.hash = '/auth'}
+                onSignInToComment={currentUser ? undefined : commentId => handleAuthenticate('login', commentId)}
+                onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${readerCommentIdentity(comment).name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 
-            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} onClose={() => setIsPassageToolsOpen(false)} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} getParagraphs={getParagraphs} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={bookmark => { const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published'); if (index < 0) { setReaderActionError('This saved chapter is no longer released.'); return; } pendingPassageRef.current = bookmark; if (index === currentChapterIndex) { const resolved = resolvePassageIndex(getParagraphs(), bookmark.paragraphIndex, bookmark.quote); pendingPassageRef.current = null; if (resolved !== null) scrollToParagraph(resolved); else setReaderActionError('This passage has changed. Your saved quote and note remain available.'); } else { goToChapter(index); setResumedChapterId(bookmark.chapterId); } }} />}
-            <ReaderStoryBibleDialog isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} refreshKey={knownBibleRevision} onClose={() => setIsStoryBibleOpen(false)} />
+            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} preferFindFocus={preferPassageInputFocus && passageIndex === null} preferNoteFocus={preferPassageInputFocus && passageIndex !== null} onClose={() => { setIsPassageToolsOpen(false); setFailedCrossChapterPassage(null); }} recoveredBookmarkId={failedCrossChapterPassage} isPreview={chapterContent.access === 'PREVIEW'} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
+                const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published');
+                if (index < 0) { finish('This saved chapter is no longer released. Your saved excerpt stays here.'); return; }
+                if (index === currentChapterIndex) {
+                    const resolved = resolvePassageIndex(getParagraphs(), bookmark.paragraphIndex, bookmark.quote);
+                    if (resolved === null) { finish('This passage has changed. Your saved excerpt stays here.'); return; }
+                    pendingPassageRef.current = null;
+                    finish(null);
+                    scrollToParagraph(resolved);
+                } else {
+                    pendingPassageRef.current = { bookmark, userId: currentUser?.id };
+                    finish(null);
+                    goToChapter(index);
+                    setResumedChapterId(bookmark.chapterId);
+                }
+            }} />}
+            <ReaderStoryBibleDialog storyTitle={storyDisplayTitle} isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} refreshKey={knownBibleRevision} onClose={() => {
+                setIsStoryBibleOpen(false);
+                setContentsReturnedFromBible(true);
+                requestAnimationFrame(() => setIsTocVisible(true));
+            }} />
             <CharacterPreview
-                character={viewingCharacter}
-                isOpen={!!viewingCharacter}
+                character={activeViewingCharacter}
+                isOpen={!!activeViewingCharacter}
                 onClose={() => setViewingCharacter(null)}
                 chapters={book.chapters}
                 previewChapterId={chapter.id}
@@ -1361,9 +2818,31 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 knownRevision={knownBibleRevision}
             />
 
+            <div ref={readerLibraryRemovalDialog}>
+                <ConfirmDialog isOpen={readerLibraryRemoval?.bookId === book.id && readerLibraryRemoval.userId === currentUser?.id}
+                    title="Remove this story from your Library?"
+                    message={`“${storyDisplayTitle}” will be removed from your Library and every shelf where you saved it.`}
+                    confirmLabel="Remove from Library" processingLabel="Removing…"
+                    isProcessing={readerAccountAction === 'bookmark'} error={readerLibraryRemovalError}
+                    onCancel={dismissReaderLibraryRemoval} onConfirm={() => void handleToggleBookmark(null, true)}
+                />
+            </div>
+
             <ShareModal 
+                dialogId="reader-share-dialog"
                 isOpen={isShareModalOpen} 
-                onClose={() => setIsShareModalOpen(false)} 
+                onClose={() => {
+                    setIsShareModalOpen(false);
+                    const target = quoteCardReturnRef.current;
+                    quoteCardReturnRef.current = null;
+                    if (target) requestAnimationFrame(() => {
+                        if (!target.isConnected) return;
+                        target.tabIndex = -1;
+                        target.dataset.quoteReturnFocus = 'true';
+                        target.addEventListener('blur', () => { delete target.dataset.quoteReturnFocus; }, { once: true });
+                        target.focus({ preventScroll: true });
+                    });
+                }}
                 book={book} 
                 chapter={chapter}
                 initialTab={shareInitialTab}
@@ -1371,25 +2850,40 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             />
             <ChapterDisclaimerModal
                 isOpen={isDisclaimerOpen}
-                storyTitle={book.title}
-                chapterTitle={chapter.title}
+                storyTitle={storyDisplayTitle}
+                chapterTitle={chapterDisplayTitle}
                 rating={book.ageRating}
                 warnings={[...(book.contentWarnings || []), ...(chapter.contentWarnings || [])].filter((warning, index, all) => all.indexOf(warning) === index)}
-                note={chapter.disclaimerNote || book.customDisclaimer}
-                onContinue={() => { writeOptionalSessionValue(disclaimerKey, 'accepted'); setIsDisclaimerOpen(false); }}
+                storyWarnings={book.contentWarnings || []}
+                chapterWarnings={chapter.contentWarnings || []}
+                storyNote={book.customDisclaimer}
+                chapterNote={chapter.disclaimerNote}
+                onContinue={withKeyboard => {
+                    writeOptionalSessionValue(disclaimerKey, 'accepted');
+                    setIsDisclaimerOpen(false);
+                    if (withKeyboard) requestAnimationFrame(focusChapterHeading);
+                }}
                 onLeave={handleReturnToStory}
             />
             {reportTarget && <ReportModal isOpen onClose={() => setReportTarget(null)} targetType={reportTarget.type} targetId={reportTarget.id} targetTitle={reportTarget.title} />}
 
             {/* Floating Quote Share Tooltip */}
+            {quoteSpoilerChapter === chapter.id && (
+                <p className="reader-quote-limit-notice" role="status">Reveal spoilers before creating a quote from this selection.</p>
+            )}
+            {quoteLimitChapter === chapter.id && (
+                <p className="reader-quote-limit-notice" role="status">Select {MAX_READER_QUOTE_LENGTH} characters or fewer to share a quote.</p>
+            )}
             {quoteTooltipPos && selectedQuote && (
                 <button
                     style={{ position: 'absolute', left: quoteTooltipPos.x, top: quoteTooltipPos.y, transform: 'translateX(-50%)' }}
-                    className="z-50 bg-accent text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg hover:bg-primary transition-colors whitespace-nowrap"
-                    onMouseDown={(e) => {
-                        e.preventDefault();
+                    className="ww-reader-quote-action z-50 bg-accent text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg hover:bg-primary transition-colors whitespace-nowrap"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={event => {
+                        quoteCardReturnRef.current = event.detail === 0 ? quoteSelectionAnchorRef.current : null;
                         setShareInitialTab('quote');
                         setIsShareModalOpen(true);
+                        quoteSelectionAnchorRef.current = null;
                         setQuoteTooltipPos(null);
                     }}
                 >

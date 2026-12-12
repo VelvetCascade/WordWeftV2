@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
-import { downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
+import { ApiError, downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
 import type { FoundingWriterApplication, FoundingWriterApplicationStatus } from '../types';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import '../styles/founding-writers.css';
 import '../styles/support-v2.css';
 
@@ -17,60 +18,100 @@ const completionLabels: Record<FoundingWriterApplication['expectedCompletionPeri
 };
 
 const safeDate = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  const date = typeof value === "string" && value.trim() ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? date : null;
+};
+
+const chapterTotalLabel = (total: unknown) => typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total.toLocaleString() : "Not available";
+
+const chapterFileSizeLabel = (size?: number) => {
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0) return "File size unavailable";
+  if (size < 1024) return `${size.toLocaleString()} ${size === 1 ? "byte" : "bytes"}`;
+  if (size < 1024 * 1024) return `${(size / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} KB`;
+  return `${(size / 1024 / 1024).toLocaleString(undefined, { maximumFractionDigits: 2 })} MB`;
 };
 
 const ExternalLink: React.FC<{ href?: string; children: React.ReactNode }> = ({ href, children }) => href
-  ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+  ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens in a new tab)</span></a>
   : <>Not provided</>;
 
 const ReviewCard: React.FC<{
   application: FoundingWriterApplication;
   onUpdated: (application: FoundingWriterApplication) => void;
-}> = ({ application, onUpdated }) => {
+  onDirty: (id: string, dirty: boolean) => void;
+}> = ({ application, onUpdated, onDirty }) => {
   const [status, setStatus] = useState(application.status);
   const [notes, setNotes] = useState(application.adminNotes || '');
+  const reviewNotesId = React.useId();
+  const reviewNotesLimit = 3000;
+  const [notesPasteWarning, setNotesPasteWarning] = useState(false);
+  const lastConfirmed = useRef({ status: application.status, notes: application.adminNotes || '' });
+  useEffect(() => {
+    const previous = lastConfirmed.current;
+    const latest = { status: application.status, notes: application.adminNotes || '' };
+    lastConfirmed.current = latest;
+    // Refresh clean fields normally, but don't overwrite an in-progress edit.
+    setStatus(local => local === previous.status ? latest.status : local);
+    setNotes(local => local === previous.notes ? latest.notes : local);
+  }, [application.status, application.adminNotes]);
+  const isDirty = status !== application.status || notes !== (application.adminNotes || '');
+  useEffect(() => {
+    onDirty(application.id, isDirty);
+    return () => onDirty(application.id, false);
+  }, [application.id, isDirty, onDirty]);
   const [saving, setSaving] = useState(false);
+  const savingReview = useRef(false);
   const [message, setMessage] = useState('');
   const [downloading, setDownloading] = useState(false);
+  const downloadingFile = useRef(false);
   const download = async () => {
-    if (!application.chapterFileName) return;
+    if (!application.chapterFileName || downloadingFile.current) return;
+    downloadingFile.current = true;
     setDownloading(true);
     setMessage('');
     try { await downloadFoundingWriterChapters(application.id); }
     catch (error) { setMessage(error instanceof Error ? error.message : 'Download failed. Please try again.'); }
-    finally { setDownloading(false); }
+    finally { downloadingFile.current = false; setDownloading(false); }
   };
 
   const save = async () => {
+    if (savingReview.current) return;
+    savingReview.current = true;
     setSaving(true);
     setMessage('');
     try {
       const updated = await updateFoundingWriterApplication(application.id, status, notes);
+      if (!updated || updated.id !== application.id || updated.status !== status || (updated.adminNotes || "").trim() !== notes.trim()) {
+        setMessage("WordWeft didn’t confirm this review. Your edits stay here so you can try again.");
+        return;
+      }
       onUpdated(updated);
+      setStatus(updated.status);
+      setNotes(updated.adminNotes || '');
       setMessage('Review saved.');
     } catch {
       setMessage('The review could not be saved. Please try again.');
     } finally {
+      savingReview.current = false;
       setSaving(false);
     }
   };
 
+  const submittedAt = safeDate(application.createdAt);
   return (
     <details className="fw-admin-card">
       <summary>
         <div>
-          <span className="fw-eyebrow">{application.genre} · submitted {safeDate(application.createdAt)}</span>
-          <h2>{application.storyTitle}</h2>
-          <p>{application.fullName}{application.penName ? ` · writing as ${application.penName}` : ''} · {application.email}</p>
+          <span className="fw-eyebrow">{application.genre} · {submittedAt ? <>Submitted <time dateTime={submittedAt.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(submittedAt)}</time></> : "Submission date unavailable"}</span>
+          <h2 id={`${reviewNotesId}-story`} dir="auto" className="[overflow-wrap:anywhere]">{application.storyTitle}</h2>
+          <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null} · <bdi dir="ltr">{application.email}</bdi></p>
         </div>
         <span className={`fw-admin-status ${application.status.toLowerCase()}`}>{statusLabels[application.status]}</span>
         <ChevronDown className="fw-admin-expand" size={18} aria-hidden="true" />
       </summary>
       <div className="fw-admin-body">
         <dl className="fw-admin-details">
-          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p>{application.chapterFileName} · {((application.chapterFileSize || 0) / 1024 / 1024).toFixed(2)} MB</p><button className="fw-secondary-button" type="button" disabled={downloading} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded ? <><p id={`${reviewNotesId}-file`}><bdi dir="auto">{application.chapterFileName}</bdi> · {chapterFileSizeLabel(application.chapterFileSize)}</p><button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} aria-describedby={`${reviewNotesId}-file`} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button><p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName ? 'Chapter file upload is pending.' : 'No chapter file — submitted using the previous application form.'}</dd></div>
           <div className="fw-admin-detail"><dt>Applicant</dt><dd>{application.fullName}</dd></div>
           <div className="fw-admin-detail"><dt>Pen name</dt><dd>{application.penName || 'Not provided'}</dd></div>
           <div className="fw-admin-detail"><dt>Country</dt><dd>{application.country}</dd></div>
@@ -78,8 +119,8 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail"><dt>Public profile</dt><dd><ExternalLink href={application.instagramProfileUrl}>{application.instagramProfileUrl || 'Not provided'}</ExternalLink></dd></div>
           <div className="fw-admin-detail"><dt>Currently publishes</dt><dd>{application.existingPublishingPlatform || 'Not provided'}</dd></div>
           <div className="fw-admin-detail"><dt>Genre</dt><dd>{application.genre}</dd></div>
-          <div className="fw-admin-detail"><dt>Drafted chapters</dt><dd>{application.draftedChapterCount}</dd></div>
-          <div className="fw-admin-detail"><dt>Planned chapters</dt><dd>{application.plannedChapterCount}</dd></div>
+          <div className="fw-admin-detail"><dt>Drafted chapters</dt><dd>{chapterTotalLabel(application.draftedChapterCount)}</dd></div>
+          <div className="fw-admin-detail"><dt>Planned chapters</dt><dd>{chapterTotalLabel(application.plannedChapterCount)}</dd></div>
           <div className="fw-admin-detail"><dt>Expected completion</dt><dd>{completionLabels[application.expectedCompletionPeriod]}</dd></div>
           <div className="fw-admin-detail"><dt>Writing sample link</dt><dd><ExternalLink href={application.writingSampleUrl}>{application.writingSampleUrl || 'Not provided'}</ExternalLink></dd></div>
           <div className="fw-admin-detail"><dt>Confirmations</dt><dd>Age, rights, completion, weekly publishing, earnings disclaimer, Terms and Privacy confirmed.</dd></div>
@@ -87,11 +128,26 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Pasted writing sample</dt><dd>{application.pastedWritingSample || 'Not provided'}</dd></div>
         </dl>
         <div className="fw-admin-review">
-          <label className="fw-field">Application status<select value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-          <label className="fw-field">Admin notes <small>Private</small><textarea maxLength={3000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
-          <button className="fw-primary-button" type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
+          <label className="fw-field">Application status<select aria-describedby={`${reviewNotesId}-story`} disabled={saving} value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label className="fw-field">Admin notes <small>Private</small><textarea dir="auto" className="[unicode-bidi:plaintext]" readOnly={saving} maxLength={reviewNotesLimit} value={notes}
+              aria-describedby={notesPasteWarning ? `${reviewNotesId}-count ${reviewNotesId}-paste` : `${reviewNotesId}-count`}
+              onChange={event => { setNotes(event.target.value); setNotesPasteWarning(false); }}
+              onPaste={event => {
+                if (saving) return;
+                const field = event.currentTarget;
+                const pasted = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                const exceeds = field.value.length - selected + pasted.length > reviewNotesLimit;
+                setNotesPasteWarning(exceeds);
+                if (exceeds) event.preventDefault();
+              }} /></label>
+          <p id={`${reviewNotesId}-count`} className="text-xs">{notes.length.toLocaleString()} of {reviewNotesLimit.toLocaleString()} characters</p>
+          {notesPasteWarning && <p id={`${reviewNotesId}-paste`} role="status" className="text-sm text-danger dark:text-red-300">Nothing was pasted. Shorten the text or make room in your notes first.</p>}
+          <button className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story`} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
-        {message && <p className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error'} role="status">{message}</p>}
+        {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
+        {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
+        {message && <p className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
       </div>
     </details>
   );
@@ -99,20 +155,79 @@ const ReviewCard: React.FC<{
 
 export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [filter, setFilter] = useState<'ALL' | FoundingWriterApplicationStatus>('ALL');
+  const [requestedFilter, setRequestedFilter] = useState<typeof filter | null>(null);
+  const dirtyReviews = useRef(new Set<string>());
+  const onDirty = useCallback((id: string, dirty: boolean) => {
+    if (dirty) dirtyReviews.current.add(id);
+    else dirtyReviews.current.delete(id);
+  }, []);
   const [applications, setApplications] = useState<FoundingWriterApplication[]>([]);
+  const [partialApplications, setPartialApplications] = useState(false);
+  const [loadedFilter, setLoadedFilter] = useState<typeof filter | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const refreshPending = useRef(false);
+  const focusAfterRetry = useRef(false);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const applicationCount = useRef<HTMLParagraphElement>(null);
+  const emptyHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (loading || !focusAfterRetry.current) return;
+    focusAfterRetry.current = false;
+    if (document.activeElement !== document.body) return;
+    const target = error ? retryButton.current : applicationCount.current ?? emptyHeading.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [loading, error]);
+  const [movedReview, setMovedReview] = useState<Pick<FoundingWriterApplication, 'storyTitle' | 'status'> | null>(null);
+  const applyFilter = (value: typeof filter) => {
+    setFilter(value);
+    setMovedReview(null);
+  };
+  const chooseFilter = (value: typeof filter) => {
+    if (value === filter) return;
+    if (dirtyReviews.current.size > 0) setRequestedFilter(value);
+    else applyFilter(value);
+  };
+  const currentFilter = useRef(filter);
+  currentFilter.current = filter;
+  const movedReviewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (movedReview && document.activeElement === document.body) movedReviewRef.current?.focus();
+  }, [movedReview]);
+  const onUpdated = (updated: FoundingWriterApplication) => {
+    if (currentFilter.current !== filter) return;
+    setApplications(current => current.map(item => item.id === updated.id ? updated : item).filter(item => filter === 'ALL' || item.status === filter));
+    if (filter !== 'ALL' && filter !== updated.status) setMovedReview({ storyTitle: updated.storyTitle, status: updated.status });
+  };
 
   useEffect(() => {
     if (!isAdmin) return;
     let active = true;
     setLoading(true);
     setError('');
+    setPartialApplications(false);
     getFoundingWriterApplications(filter === 'ALL' ? undefined : filter)
-      .then(result => { if (active) setApplications(result); })
-      .catch(() => { if (active) setError('The application list could not be loaded. Please try again.'); })
-      .finally(() => { if (active) setLoading(false); });
+      .then(result => {
+        if (!active) return;
+        if (!Array.isArray(result)) throw new Error('The application list was incomplete.');
+        const usable = result.filter(entry => entry && typeof entry.id === 'string' && entry.id.trim() &&
+          typeof entry.status === 'string' && Object.prototype.hasOwnProperty.call(statusLabels, entry.status));
+        if (result.length && !usable.length) throw new Error('The application list was incomplete.');
+        setPartialApplications(usable.length < result.length);
+        setApplications(usable);
+        setLoadedFilter(filter);
+      })
+      .catch(reason => {
+        if (!active) return;
+        if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403)) {
+          setApplications([]);
+          setLoadedFilter(null);
+        }
+        setError('The application list could not be loaded. Please try again.');
+      })
+      .finally(() => { if (active) { refreshPending.current = false; setLoading(false); } });
     return () => { active = false; };
   }, [filter, isAdmin, reload]);
 
@@ -125,15 +240,35 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
       <div className="fw-shell">
         <header className="fw-admin-header">
           <div><p className="fw-eyebrow">WordWeft administration</p><h1>Founding Writer applications</h1><p>Review each story proposal, keep private notes and move the application to Pending, Accepted or Rejected.</p></div>
-          <button className="fw-secondary-button" type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Refresh</button>
+          <button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={() => { if (loading || refreshPending.current) return; refreshPending.current = true; setReload(value => value + 1); }}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
         </header>
         <nav className="fw-admin-filters" aria-label="Filter applications by status">
-          {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
+          {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
         </nav>
+        {movedReview && <div ref={movedReviewRef} tabIndex={-1} className="fw-admin-message mb-4 rounded-lg">
+          <p role="status" className="[overflow-wrap:anywhere]">Review saved. “<bdi dir="auto">{movedReview.storyTitle}</bdi>” is now {statusLabels[movedReview.status].toLowerCase()}.</p>
+          <button type="button" className="fw-secondary-button" onClick={() => chooseFilter(movedReview.status)}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
+        </div>}
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
-        {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button className="fw-secondary-button" type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
-        {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2>No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
-        {!loading && !error && <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={updated => setApplications(current => current.map(item => item.id === updated.id ? updated : item).filter(item => filter === 'ALL' || item.status === filter))} />)}</div>}
+        {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button ref={retryButton} className="fw-secondary-button scroll-mt-[112px]" type="button" onClick={event => {
+          if (refreshPending.current) return;
+          refreshPending.current = true;
+          focusAfterRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
+          setReload(value => value + 1);
+        }}>Try again</button></div>}
+        {!loading && !error && partialApplications && <p role="status">Some incomplete applications couldn’t be shown. You can refresh to try again.</p>}
+        {!loading && !error && loadedFilter === filter && applications.length > 0 && <p ref={applicationCount} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2" role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
+        {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2 ref={emptyHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2">No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
+        {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
+          <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
+        </div>}
+        <ConfirmDialog isOpen={requestedFilter !== null} title="Discard unsaved review edits?"
+          message={`Changing the filter will discard unsaved notes and status selections in this list. ${dirtyReviews.current.size.toLocaleString()} ${dirtyReviews.current.size === 1 ? "review has" : "reviews have"} unsaved changes. Save a review first if you want to keep those changes.`}
+          cancelLabel="Keep editing" confirmLabel="Discard and switch" tone="warning"
+          onCancel={() => setRequestedFilter(null)} onConfirm={() => {
+            if (requestedFilter !== null) applyFilter(requestedFilter);
+            setRequestedFilter(null);
+          }} />
       </div>
     </section>
   );

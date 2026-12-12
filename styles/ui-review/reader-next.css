@@ -1,0 +1,16 @@
+/* Large, unabridged engagement counts need more room on a phone. */
+@media (max-width: 420px) {
+  html .ww-story-page.ww-story-v2 .ww-story-stats-v2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-story-stats-v2 dd {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* An unbroken manuscript URL or token must not disappear at the page edge. */
+.reader-experience.reader-v2 .reader-copy {
+  overflow-wrap: anywhere;
+}

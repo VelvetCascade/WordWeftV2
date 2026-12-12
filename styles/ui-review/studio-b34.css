@@ -1,0 +1,10 @@
+/* Cast choices should wrap inside the scene form, including unbroken names. */
+.ww-scenes-tool .ww-planning-fields > fieldset {
+  min-width: 0;
+}
+.ww-scenes-tool .ww-planning-fields > fieldset button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

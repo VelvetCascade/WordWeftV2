@@ -1,50 +1,136 @@
-import React, { useState, useEffect, useId, useCallback } from 'react';
+import React, { useState, useEffect, useId, useCallback, useLayoutEffect, useRef } from 'react';
 import type { Note } from '../types';
 import * as api from '../api/client';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PlanningDraftForm } from './PlanningDraftForm';
 import { notifyPlanningUpdated } from '../utils/planningTools';
-import { filterPlanningNotes } from '../utils/planningSearch';
+import { filterPlanningNotes, normalizeNoteSearchText } from '../utils/planningSearch';
 import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { useDialog } from '../hooks/useDialog';
 import { PlanningLoadState } from './PlanningLoadState';
 
 interface NoteListProps { bookId: string; ownerId: string; chapterId?: string; chapterTitle?: string; compact?: boolean; initialScope?: 'story' | 'chapter'; onScopeChange?: (scope: 'story' | 'chapter') => void; }
 const emptyNote = { title: '', content: '' };
+const NOTE_TITLE_LIMIT = 100;
+const NOTE_LIMIT = 10_000;
+const noteText = (value: unknown) => typeof value === 'string' ? value : '';
+const noteTitle = (value: unknown) => noteText(value).trim() ? noteText(value) : 'Untitled note';
+
+const noteSegmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : undefined;
+const noteCharacters = (text: string) => noteSegmenter
+    ? Array.from(noteSegmenter.segment(text), segment => segment.segment)
+    : Array.from(text);
+
+function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: string }) {
+    const [open, setOpen] = useState(false);
+    const previewSource = content.trim();
+    const lines = previewSource.split(/\r\n?|\n/);
+    const prefix = lines.slice(0, 4).join('\n');
+    const points = noteCharacters(prefix);
+    if (lines.length <= 4 && points.length <= 320) {
+        return <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>;
+    }
+    const excerpt = points.slice(0, 320).join('').trimEnd();
+    // Keep the note collapsed, but show the author's actual words around a
+    // match that would otherwise be out of sight.
+    const needle = normalizeNoteSearchText(bodyQuery.trim());
+    let matchExcerpt: string | null = null;
+    if (needle && !normalizeNoteSearchText(excerpt).includes(needle)) {
+        const folded = normalizeNoteSearchText(previewSource);
+        const offset = folded.indexOf(needle);
+        if (offset >= 0) {
+            // Case folding can expand a character (for example dotted I).
+            // Locate the match in the original text, not the folded copy.
+            const originalOffset = (foldedOffset: number) => {
+                let left = 0, right = previewSource.length;
+                while (left < right) {
+                    const mid = (left + right) >>> 1;
+                    if (normalizeNoteSearchText(previewSource.slice(0, mid)).length < foldedOffset) left = mid + 1;
+                    else right = mid;
+                }
+                return left;
+            };
+            const from = folded.length === previewSource.length ? offset : originalOffset(offset);
+            const before = noteCharacters(previewSource.slice(0, from));
+            const tail = noteCharacters(previewSource.slice(from));
+            const start = before.slice(-68).join('').trimStart();
+            const end = tail.slice(0, 240).join('').trimEnd();
+            matchExcerpt = (before.length > 68 ? '…' : '') + start + end + (tail.length > 240 ? '…' : '');
+        }
+    }
+    return <>
+        <details onToggle={event => setOpen(event.currentTarget.open)} onKeyDown={event => {
+            if (event.defaultPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+        }}>
+            <summary className="ww-studio-text-link min-h-11 cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{open ? 'Show less' : 'Read full note'}</summary>
+            <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>
+        </details>
+        {!open && <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{matchExcerpt ?? excerpt + '…'}</p>}
+    </>;
+}
 export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, chapterTitle, compact = false, initialScope, onScopeChange }) => {
     const availableChapterId = chapterId && chapterId !== 'new' ? chapterId : undefined;
     const [scope, setScope] = useState<'story' | 'chapter'>(initialScope || (availableChapterId ? 'chapter' : 'story'));
     const scopedChapterId = scope === 'chapter' ? availableChapterId : undefined;
     const { data: notes, setData: setNotes, loading, loadError, retry } = usePlanningCollection<Note>(`${bookId}:${scopedChapterId || 'story'}`, useCallback(() => scopedChapterId ? api.getNotesByChapterId(scopedChapterId) : api.getNotesByBookId(bookId), [bookId, scopedChapterId, ownerId]));
     const [editing, setEditing] = useState<Note | 'new' | null>(null);
+    const editingNoteId = editing && editing !== 'new' ? editing.id : null;
     const [deleteTarget, setDeleteTarget] = useState<Note | null>(null);
     const [busyAction, setBusyAction] = useState<string | null>(null);
     const [error, setError] = useState('');
+    const [deleteError, setDeleteError] = useState('');
+    const [pasteWarning, setPasteWarning] = useState(false);
+    const [titlePasteWarning, setTitlePasteWarning] = useState(false);
+    useEffect(() => { setPasteWarning(false); setTitlePasteWarning(false); }, [editing]);
     const [success, setSuccess] = useState('');
     const [query, setQuery] = useState('');
+    const [compositionDraft, setCompositionDraft] = useState<string | null>(null);
+    const composingNotesSearch = useRef(false);
+    const noteSearch = useRef<HTMLInputElement>(null);
     const [expanded, setExpanded] = useState(false);
     const expandedRef = useDialog(expanded, () => setExpanded(false), !busyAction);
+    const expandedHeading = useRef<HTMLHeadingElement>(null);
+    const expandedSaveError = useRef<HTMLParagraphElement>(null);
+    const keepKeyboardSaveFocus = useRef(false);
+    useLayoutEffect(() => {
+        if (busyAction || !keepKeyboardSaveFocus.current) return;
+        keepKeyboardSaveFocus.current = false;
+        if (error && document.activeElement === expandedHeading.current) expandedSaveError.current?.focus();
+    }, [busyAction, error, expanded]);
     const prefix = useId();
-    useEffect(() => { setEditing(null); setDeleteTarget(null); setExpanded(false); setError(''); setSuccess(''); setQuery(''); }, [bookId, chapterId, ownerId]);
+    useEffect(() => { setEditing(null); setDeleteTarget(null); setDeleteError(''); setExpanded(false); setError(''); setSuccess(''); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); }, [bookId, chapterId, ownerId]);
     useEffect(() => { if (!availableChapterId) setScope('story'); }, [availableChapterId]);
-    const changeScope = (next: 'story' | 'chapter') => { setScope(next); setQuery(''); setSuccess(''); onScopeChange?.(next); };
-    const closeEditor = () => { setEditing(null); setExpanded(false); };
-    const save = async (draft: typeof emptyNote, clear: () => void) => {
+    const changeScope = (next: 'story' | 'chapter') => { setScope(next); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); setSuccess(''); onScopeChange?.(next); };
+    const closeEditor = () => { setEditing(null); setExpanded(false); setError(''); };
+    const save = async (draft: typeof emptyNote, clear: () => void, event: React.MouseEvent<HTMLButtonElement>) => {
         if (!draft.content.trim() || busyAction || !editing) return;
+        keepKeyboardSaveFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+        // Keep keyboard focus in the editor while its fields are disabled.
+        if (keepKeyboardSaveFocus.current) expandedHeading.current?.focus({ preventScroll: true });
         setBusyAction('save'); setError(''); setSuccess('');
         try {
             const payload = { ...draft, title: draft.title.trim(), bookId, chapterId: scopedChapterId || null };
             const saved = editing === 'new' ? await api.createNote(payload) : await api.updateNote(editing.id, payload);
+            if (!saved || typeof saved.id !== 'string' || !saved.id.trim() || saved.bookId !== bookId
+                || (editing !== 'new' && saved.id !== editing.id) || (saved.chapterId || null) !== payload.chapterId
+                || saved.content !== payload.content || (saved.title ?? '') !== payload.title) {
+                throw new Error('WordWeft couldn’t confirm this note was saved. Your draft is still here.');
+            }
             setNotes(current => editing === 'new' ? [...current, saved] : current.map(note => note.id === saved.id ? saved : note));
             clear(); closeEditor(); setSuccess('Private note saved online.'); notifyPlanningUpdated(bookId);
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'The note could not be saved. Your draft is kept here.'); }
         finally { setBusyAction(null); }
     };
     const remove = async () => {
-        if (!deleteTarget || busyAction) return;
-        setBusyAction('delete'); setError('');
+        if (!deleteTarget || deleteTarget.id === editingNoteId || busyAction) return;
+        setBusyAction('delete'); setDeleteError('');
         try { await api.deleteNote(deleteTarget.id); setNotes(current => current.filter(note => note.id !== deleteTarget.id)); setDeleteTarget(null); notifyPlanningUpdated(bookId); }
-        catch (failure) { setError(failure instanceof Error ? failure.message : 'The note could not be deleted.'); }
+        catch (failure) { setDeleteError(failure instanceof Error ? failure.message : 'The note could not be deleted.'); }
         finally { setBusyAction(null); }
     };
     const scopedNotes = filterPlanningNotes(notes, '', scopedChapterId);
@@ -55,20 +141,51 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         <div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={scope === 'story'} disabled={!!editing} onClick={() => changeScope('story')}>Story-wide notes</button>{availableChapterId && <button aria-pressed={scope === 'chapter'} disabled={!!editing} onClick={() => changeScope('chapter')}>This chapter</button>}</div>
         <p className="ww-planning-help">{scopedChapterId ? `Notes linked to ${scopeLabel}.` : 'Notes for the whole story, without a chapter link.'}{chapterId === 'new' && ' Save this chapter first to add chapter notes.'}{editing && ' Finish or cancel this note to change scope.'}</p>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="notes" />
-        {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p role="status">{success}</p>}
+        {success && <p role="status">{success}</p>}
         {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined}>
-            <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: editing.title || '', content: editing.content || '' }}>{(draft, update, clear) => <>
-                <div className="ww-note-editor-heading"><h4>{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
+            <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => <>
+                <div className="ww-note-editor-heading"><h4 ref={expandedHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
                 <div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>
-                {expanded && error && <p role="alert" className="ww-studio-alert">{error}</p>}
-                <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} autoFocus maxLength={100} value={draft.title} onChange={event => update({ ...draft, title: event.target.value })} /></div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small aria-hidden="true">{draft.content.length}/10000</small></label><textarea id={`${prefix}-content`} aria-label="Private note content" className="ww-note-content" maxLength={10000} value={draft.content} onChange={event => update({ ...draft, content: event.target.value })} /></div></div>
-                <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={closeEditor}>Cancel</button><button className="primary" disabled={!draft.content.trim() || !!busyAction} onClick={() => save(draft, clear)}>{busyAction === 'save' ? 'Saving…' : 'Save note'}</button></div>
+                {error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
+                <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} dir="auto" autoFocus maxLength={NOTE_TITLE_LIMIT} value={draft.title} aria-describedby={titlePasteWarning ? `${prefix}-title-paste-warning` : undefined} onPaste={event => {
+                    const field = event.currentTarget;
+                    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                    const replaced = (field.selectionEnd ?? field.value.length) - (field.selectionStart ?? field.value.length);
+                    const exceedsTitleLimit = field.value.length - replaced + pasted.length > NOTE_TITLE_LIMIT;
+                    if (exceedsTitleLimit) event.preventDefault();
+                    setTitlePasteWarning(exceedsTitleLimit);
+                }} onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }} />{titlePasteWarning && <p role="status" id={`${prefix}-title-paste-warning`}>Nothing was pasted. A note title can be up to {NOTE_TITLE_LIMIT} characters.</p>}</div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small id={`${prefix}-note-length`}>{draft.content.length.toLocaleString()} of {NOTE_LIMIT.toLocaleString()} characters</small></label><textarea id={`${prefix}-content`} dir="auto" aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={`${prefix}-note-length${pasteWarning ? ` ${prefix}-paste-warning` : ""}`} onPaste={event => {
+                    const field = event.currentTarget;
+                    const inserted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                    if (field.value.length - (field.selectionEnd - field.selectionStart) + inserted.length > NOTE_LIMIT) {
+                        event.preventDefault();
+                        setPasteWarning(true);
+                    } else setPasteWarning(false);
+                }} onChange={event => { setPasteWarning(false); update({ ...draft, content: event.target.value }); }} />{pasteWarning && <p id={`${prefix}-paste-warning`} role="status">Nothing was added. Paste a shorter selection or free up space in this note first.</p>}</div></div>
+                <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={closeEditor}>Cancel</button><button className="primary" disabled={!draft.content.trim() || !!busyAction} onClick={event => save(draft, clear, event)}>{busyAction === 'save' ? 'Saving…' : 'Save note'}</button></div>
             </>}</PlanningDraftForm>
         </div>}
         {!editing && !loading && !loadError && !scopedNotes.length && <div className="ww-tool-empty"><span>{scopedChapterId ? 'Chapter notebook' : 'Story notebook'}</span><h4>Save the thought before it disappears.</h4><p>Keep a fragment, research link, or future plot turn beside the story.</p><button onClick={() => setEditing('new')}>Write the first note →</button></div>}
-        {!!scopedNotes.length && <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search notes<input id={`${prefix}-search`} type="search" value={query} placeholder="Title or content" onChange={event => setQuery(event.target.value)} /></label></div>}
-        {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p className="ww-planning-no-results" role="status">No notes match your search. <button onClick={() => setQuery('')}>Clear search</button></p>}
-        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 className="font-bold text-lg mb-2">{note.title || 'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div><p className="text-sm whitespace-pre-wrap ww-note-card-content">{note.content}</p><div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={() => { setEditing(note); setSuccess(''); }}>Edit</button><button disabled={!!busyAction} onClick={() => setDeleteTarget(note)}>Delete</button></div></article>)}</div>
-        <ConfirmDialog isOpen={!!deleteTarget} title="Delete note?" message={`“${deleteTarget?.title || 'Untitled note'}” will be permanently removed.`} confirmLabel="Delete note" processingLabel="Deleting…" isProcessing={busyAction === 'delete'} onCancel={() => setDeleteTarget(null)} onConfirm={remove} />
+        {!!scopedNotes.length && <div className="ww-planning-controls"><label className={compositionDraft === null && query && visibleNotes.length ? '!basis-0' : undefined} htmlFor={`${prefix}-search`}>Search notes<input ref={noteSearch} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-search-cancel-button]:appearance-none" id={`${prefix}-search`} type="search" value={compositionDraft ?? query} placeholder="Title or content"
+            onCompositionStart={event => { composingNotesSearch.current = true; setCompositionDraft(event.currentTarget.value); }}
+            onCompositionEnd={event => {
+                if (!composingNotesSearch.current) return;
+                composingNotesSearch.current = false;
+                setCompositionDraft(null);
+                setQuery(event.currentTarget.value);
+            }}
+            onChange={event => {
+                if (composingNotesSearch.current) setCompositionDraft(event.currentTarget.value);
+                else setQuery(event.currentTarget.value);
+            }} /></label>{compositionDraft === null && query && visibleNotes.length > 0 && <button type="button" aria-label="Clear notes search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-4" onClick={() => {
+            setQuery('');
+            noteSearch.current?.focus();
+        }}>Clear</button>}</div>}
+        {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p className="ww-planning-no-results" role="status">No notes match your search. <button type="button" onClick={event => {
+            setQuery('');
+            if (event.detail === 0) noteSearch.current?.focus();
+        }}>Clear search</button></p>}
+        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" className="text-start font-bold text-lg mb-2">{noteTitle(note.title)}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>{typeof note.content === 'string' ? <NoteCardBody content={note.content} bodyQuery={normalizeNoteSearchText(noteText(note.title)).includes(normalizeNoteSearchText(query.trim())) ? '' : query} /> : <p className="ww-planning-help">Note text unavailable</p>}<div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={() => { setEditing(note); setSuccess(''); }}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
+        <ConfirmDialog isOpen={!!deleteTarget} title="Delete note?" message={`“${noteTitle(deleteTarget?.title)}” will be permanently removed.`} confirmLabel="Delete note" processingLabel="Deleting…" isProcessing={busyAction === 'delete'} error={deleteError} onCancel={() => { setDeleteTarget(null); setDeleteError(''); }} onConfirm={remove} />
     </div>;
 };

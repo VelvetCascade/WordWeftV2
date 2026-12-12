@@ -1,0 +1,24 @@
+/* Keep an applicant's story title inside the review card. */
+.fw-admin-page .fw-admin-card > summary h2 {
+  overflow-wrap: anywhere;
+}
+
+/* A short, wide preview needs space for the manuscript, not a second toolbar row. */
+@media (min-width: 580px) and (max-width: 720px) and (max-height: 480px) {
+  .ww-reading-preview-controls > .ww-reading-preview-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+  }
+
+  .ww-reading-preview-controls .ww-reading-preview-options {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .ww-reading-preview-controls .ww-reading-preview-options label {
+    min-width: 100px;
+  }
+
+  .ww-reading-preview-controls .ww-reading-preview-close {
+    grid-column: 3;
+  }
+}

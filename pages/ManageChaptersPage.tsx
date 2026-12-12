@@ -1,6 +1,10 @@
+import { chapterSearchNumber } from '../utils/chapterSearchNumber';
+import { plainText } from '../seo/metadata.mjs';
+import { storyUnpublishScheduleNotice } from '../utils/publishing';
 import { ReleaseImpactDialog } from '../components/ReleaseImpactDialog';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { User, Chapter, Book, AgeRating, ContentWarning, StoryStatus } from '../types';
+import { displayContentWarning } from '../components/ChapterDisclaimerModal';
 import { ArrowLeftIcon, PlusIcon, PencilIcon, CheckCircleIcon, XMarkIcon, Cog6ToothIcon, TrashIcon, ShareIcon } from '../components/icons/Icons';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
@@ -19,13 +23,25 @@ import { ArrowRight, ExternalLink, Plus, Search, Upload } from 'lucide-react';
 import '../styles/writer-experience.css';
 import { movePrivateChapter, parseImportUndo } from '../utils/writerExperience';
 import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 interface ManageChaptersPageProps {
     currentUser: User;
     bookId: string;
     onUserUpdate: (user: User) => void;
 }
 
+const genreSelectionKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
+const foldGenreSearch = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+
 type Tab = 'chapters' | 'characters' | 'scenes' | 'notes' | 'bible';
+const chapterFilters = ['all', 'draft', 'published', 'scheduled', 'unknown'] as const;
+type ChapterFilter = typeof chapterFilters[number];
+const isManageChapterRoute = (bookId: string) => window.location.pathname === `/write/book/${bookId}/manage` && !['characters', 'scenes', 'notes', 'bible'].includes(new URLSearchParams(window.location.search).get('tab') || '');
+function readChapterControls(bookId: string, ownerId: string): { search: string; filter: ChapterFilter } {
+    const saved = readHistoryState().wordWeftStudioChapterControls;
+    if (!isManageChapterRoute(bookId) || saved?.bookId !== bookId || saved?.ownerId !== ownerId) return { search: '', filter: 'all' };
+    return { search: typeof saved.search === 'string' ? saved.search : '', filter: chapterFilters.includes(saved.filter) ? saved.filter : 'all' };
+}
 
 const RATING_SEVERITY: Record<AgeRating, number> = {
     'ALL_AGES': 0,
@@ -41,81 +57,167 @@ const BOOK_CATEGORIES = [
     'Journal', 'Guide', 'Other'
 ];
 
+const FINISH_STORY_GENRE_COMPOSITION = 'Finish typing the genre search before saving.';
+const STORY_DETAILS_NAVIGATION_LOCK = 'Save or discard your story detail changes before leaving.';
+
 const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book; currentUserDateOfBirth?: string; onUpdate: (updates: Partial<Book>) => Promise<void> }> = ({ isOpen, onClose, book, currentUserDateOfBirth, onUpdate }) => {
-    const [title, setTitle] = useState(book.title);
+    const savedTitle = typeof book.title === 'string' ? book.title : '';
+    const [title, setTitle] = useState(savedTitle);
+    const [titleError, setTitleError] = useState(false);
+    const storyTitleLimit = 100;
+    const titleOverLimit = title.trim() !== savedTitle.trim() && title.trim().length > storyTitleLimit;
+    const titleInput = useRef<HTMLInputElement>(null);
     const [description, setDescription] = useState(book.description || '');
     const [summary, setSummary] = useState(book.summary || '');
-    const [tags, setTags] = useState((book.tags || []).join(', '));
+    const [summaryPasteWarning, setSummaryPasteWarning] = useState(0);
+    const summaryLimit = 200;
+    const rawBookTags: unknown = book.tags;
+    const savedStoryTags = Array.isArray(rawBookTags) ? rawBookTags.filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
+        : typeof rawBookTags === 'string' ? rawBookTags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean) : [];
+    const savedStoryTagsText = savedStoryTags.join(', ');
+    const [tags, setTags] = useState(savedStoryTagsText);
     const [coverUrl, setCoverUrl] = useState(book.coverUrl);
     const [coverFileId, setCoverFileId] = useState<string | null>(book.coverFileId || null);
     const [category, setCategory] = useState(book.category || '');
+    const customCategory = book.category && !BOOK_CATEGORIES.includes(book.category) ? book.category : null;
     const [readingStatus, setReadingStatus] = useState<StoryStatus>(book.readingStatus || 'Ongoing');
-    const [isAIGenerated, setIsAIGenerated] = useState(book.isAIGenerated || false);
+    const readingStatusKnown = readingStatus === 'Ongoing' || readingStatus === 'Hiatus' || readingStatus === 'Completed';
+    const rawDisclosure: unknown = book.isAIGenerated;
+    const savedDisclosure = rawDisclosure === true || rawDisclosure === 'true';
+    const [isAIGenerated, setIsAIGenerated] = useState(savedDisclosure);
     const [genres, setGenres] = useState<string[]>(book.genres || []);
     const [allGenres, setAllGenres] = useState<string[]>([]);
     const [genreSearch, setGenreSearch] = useState('');
+    const composingGenreSearch = useRef(false);
+    const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
+    const genreSearchInput = useRef<HTMLInputElement>(null);
+    const [genreAttempt, setGenreAttempt] = useState(0);
+    const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'partial' | 'failed'>('loading');
     const [ageRating, setAgeRating] = useState<AgeRating>(book.ageRating || 'ALL_AGES');
     const [contentWarnings, setContentWarnings] = useState<ContentWarning[]>(book.contentWarnings || []);
+    const contentNoteLimit = 1000;
+    const [notePasteWarning, setNotePasteWarning] = useState(0);
     const [customDisclaimer, setCustomDisclaimer] = useState(book.customDisclaimer || '');
     const [isSaving, setIsSaving] = useState(false);
+    const savingDetails = useRef(false);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [saveError, setSaveError] = useState('');
-    const [showDiscard, setShowDiscard] = useState(false);
-    const parsedTags = tags === (book.tags || []).join(', ') ? book.tags || [] : tags.split(',').map(tag => tag.trim()).filter(Boolean);
+    const [discardDestination, setDiscardDestination] = useState<'close' | 'profile' | null>(null);
+    const unlockDetails = useRef<(() => void) | null>(null);
+    const [navigationReminder, setNavigationReminder] = useState(false);
+    const editedTagKeys = new Set<string>();
+    const parsedTags = tags === savedStoryTagsText ? savedStoryTags : tags.split(/[,،，]/u).map(tag => tag.trim().normalize('NFC')).filter(tag => {
+        if (!tag) return false;
+        const key = tag.toLocaleLowerCase();
+        if (editedTagKeys.has(key)) return false;
+        editedTagKeys.add(key);
+        return true;
+    });
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
-    const initialDetails = { title: book.title, description: book.description || '', summary: book.summary || '', tags: book.tags || [], coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: book.isAIGenerated || false };
+    const initialDetails = { title: savedTitle, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: savedDisclosure };
     const isDirty = JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
-    const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setShowDiscard(true); else onClose(); };
+    const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setDiscardDestination('close'); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
-    useEffect(() => { if (!isOpen || !isDirty) return; return lockNavigation('Save or discard your story detail changes before leaving.'); }, [isOpen, isDirty]);
+    useEffect(() => {
+        if (!isOpen || !isDirty) return;
+        const unlock = lockNavigation(STORY_DETAILS_NAVIGATION_LOCK);
+        unlockDetails.current = unlock;
+        const explain = (event: Event) => {
+            if ((event as CustomEvent<string>).detail === STORY_DETAILS_NAVIGATION_LOCK) setNavigationReminder(true);
+        };
+        window.addEventListener('wordweft:navigation-blocked', explain);
+        return () => {
+            window.removeEventListener('wordweft:navigation-blocked', explain);
+            if (unlockDetails.current === unlock) {
+                unlockDetails.current = null;
+                unlock();
+            }
+        };
+    }, [isOpen, isDirty]);
+    useEffect(() => { if (!isOpen || !isDirty) setNavigationReminder(false); }, [isOpen, isDirty]);
+    const openProfileSettings = () => {
+        const unlock = unlockDetails.current;
+        unlockDetails.current = null;
+        unlock?.();
+        onClose();
+        navigatePath('/edit-profile?section=preferences&focus=birthday');
+    };
 
     useEffect(() => {
         if (isOpen) {
-            api.getGenres().then(setAllGenres).catch(() => setAllGenres(book.genres || []));
-            setTitle(book.title);
+            setTitle(savedTitle);
+            setTitleError(false);
             setDescription(book.description || '');
             setSummary(book.summary || '');
-            setTags((book.tags || []).join(', '));
-            setShowDiscard(false);
+            setSummaryPasteWarning(0);
+            setTags(savedStoryTagsText);
+            setDiscardDestination(null);
             setCoverUrl(book.coverUrl);
             setCoverFileId(book.coverFileId || null);
             setCategory(book.category || '');
             setReadingStatus(book.readingStatus || 'Ongoing');
             setGenres(book.genres || []);
+            setAllGenres([]);
+            setGenreSearch('');
+            composingGenreSearch.current = false;
+            setGenreSearchDraft(null);
             setAgeRating(book.ageRating || 'ALL_AGES');
             setContentWarnings(book.contentWarnings || []);
             setCustomDisclaimer(book.customDisclaimer || '');
-            setIsAIGenerated(book.isAIGenerated || false);
+            setNotePasteWarning(0);
+            setIsAIGenerated(savedDisclosure);
             setSaveError('');
             setIsSaving(false);
         }
     }, [isOpen, book.id]);
 
+    useEffect(() => {
+        if (!isOpen) return;
+        let active = true;
+        setGenreStatus('loading');
+        api.getGenres().then(items => {
+            if (!active) return;
+            const validChoices = items.filter(item => typeof item === 'string' && item.trim().length > 0);
+            if (validChoices.length || items.length === 0) setAllGenres(validChoices);
+            setGenreStatus(validChoices.length === items.length ? 'ready' : validChoices.length ? 'partial' : 'failed');
+        }).catch(() => { if (active) setGenreStatus('failed'); });
+        return () => { active = false; };
+    }, [isOpen, book.id, genreAttempt]);
+
     const minRequiredRating: AgeRating = useMemo(() => {
-        let min = 0;
-        if (book.chapters) {
-            for (const ch of book.chapters) {
-                if (ch.contentWarnings && ch.contentWarnings.length > 0) {
-                    for (const w of ch.contentWarnings) {
-                        if (['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(w)) {
-                            min = Math.max(min, 2);
-                        } else {
-                            min = Math.max(min, 1);
-                        }
-                    }
-                }
+        let minimum: AgeRating = 'ALL_AGES';
+        // Mirrors ContentAccessService.requiredRatingForWarnings. Other
+        // warnings can still be visible to readers without raising this floor.
+        for (const chapter of book.chapters || []) {
+            for (const warning of chapter.contentWarnings || []) {
+                const code = typeof warning === 'string' ? warning.trim().toUpperCase() : '';
+                if (['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(code)) return 'MATURE_18';
+                if (['VIOLENCE', 'STRONG_LANGUAGE', 'SUBSTANCE_USE', 'DISCRIMINATION'].includes(code)) minimum = 'TEEN_13';
             }
         }
-        if (min >= 2) return 'MATURE_18';
-        if (min >= 1) return 'TEEN_13';
-        return 'ALL_AGES';
+        return minimum;
     }, [book.chapters]);
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isSaving || isCoverUploading) return;
-        if (!title.trim()) { setSaveError('Give your story a title.'); return; }
+        if (savingDetails.current || isSaving || isCoverUploading || !isDirty) return;
+        if (composingGenreSearch.current) {
+            setSaveError(FINISH_STORY_GENRE_COMPOSITION);
+            genreSearchInput.current?.focus();
+            return;
+        }
         setSaveError('');
+        if (titleOverLimit) {
+            titleInput.current?.focus({ preventScroll: true });
+            titleInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
+        if (!title.trim()) {
+            setTitleError(true);
+            titleInput.current?.focus({ preventScroll: true });
+            titleInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         if (RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
             setSaveError(`This story contains chapters requiring at least ${minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}. Choose that rating or higher.`);
             return;
@@ -125,6 +227,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             return;
         }
         try {
+            savingDetails.current = true;
             setIsSaving(true);
             await onUpdate({
                 title: title.trim(),
@@ -145,30 +248,38 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         } catch (error) {
             setSaveError(error instanceof Error ? error.message : 'Story details could not be saved. Please try again.');
         } finally {
+            savingDetails.current = false;
             setIsSaving(false);
         }
     };
 
+    const selectedGenreKeys = new Set(genres.map(genreSelectionKey));
     const toggleGenre = (g: string) => {
-        setGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
+        const key = genreSelectionKey(g);
+        setGenres(previous => previous.some(genre => genreSelectionKey(genre) === key)
+            ? previous.filter(genre => genreSelectionKey(genre) !== key) : [...previous, g]);
     };
 
     if (!isOpen) return null;
 
-    const filteredGenres = allGenres.filter(g => g.toLowerCase().includes(genreSearch.toLowerCase()));
+    const genreQuery = foldGenreSearch(genreSearch);
+    const filteredGenres = allGenres.filter(genre => foldGenreSearch(genre).includes(genreQuery));
 
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving && !isCoverUploading) requestClose(); }}>
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="story-details-title" aria-busy={isSaving || isCoverUploading} className="ww-story-details-dialog bg-white dark:bg-dark-surface w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
                 <div className="p-6 border-b dark:border-dark-border flex justify-between items-center">
-                    <h3 id="story-details-title" className="text-xl font-bold dark:text-dark-text-rich">Story details</h3>
+                    <h3 id="story-details-title" tabIndex={-1} data-dialog-focus className="text-xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Story details</h3>
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} aria-label="Close story details"><XMarkIcon className="w-6 h-6 text-gray-500" /></button>
                 </div>
                 <div className="p-6 overflow-y-auto">
+                    {isDirty && navigationReminder && <p className="ww-planning-help mb-4 font-semibold" role="status">Story details stayed open to protect your edits. Save your changes, or close this window and choose whether to discard them.</p>}
                     <form id="edit-book-form" onSubmit={handleSave}><fieldset disabled={isSaving} className="ww-pending-fields space-y-4">
                         <div>
                             <label htmlFor="story-details-name" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Title</label>
-                            <input id="story-details-name" value={title} onChange={e => setTitle(e.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" required />
+                            <input id="story-details-name" dir="auto" ref={titleInput} value={title} aria-invalid={titleError || titleOverLimit || undefined} aria-describedby={titleError ? 'story-details-title-error' : 'story-details-title-length'} onChange={event => { setTitle(event.target.value); if (event.target.value.trim()) setTitleError(false); }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" required />
+                            <p id="story-details-title-length" role={titleOverLimit ? 'status' : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.trim().length.toLocaleString()}/{storyTitleLimit.toLocaleString()} characters{titleOverLimit ? ' · Shorten the title to save changes.' : ''}</p>
+                            {titleError && <p id="story-details-title-error" role="alert" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Give your story a title.</p>}
                         </div>
                         <ImageUpload 
                             value={coverUrl}
@@ -178,6 +289,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             }}
                             label="Book Cover"
                             fallbackUrl="/images/unchosen-story-cover.svg"
+                            disclosePreviewFailure
                             aspectRatio={2/3}
                             cropShape="rect"
                             onBusyChange={setIsCoverUploading}
@@ -185,66 +297,122 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         />
                         <div>
                             <label htmlFor="story-details-summary" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Short introduction (optional)</label>
-                            <input id="story-details-summary" value={summary} maxLength={200} onChange={event => setSummary(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
+                            <input id="story-details-summary" dir="auto" value={summary} maxLength={summaryLimit} aria-describedby={summaryPasteWarning ? 'story-details-summary-limit story-details-summary-paste' : 'story-details-summary-limit'} onChange={event => {
+                                setSummary(event.target.value);
+                                setSummaryPasteWarning(0);
+                            }} onPaste={event => {
+                                const field = event.currentTarget;
+                                const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                const excess = Math.max(0, field.value.length - selected + pasted.length - summaryLimit);
+                                setSummaryPasteWarning(excess);
+                                if (excess > 0) event.preventDefault();
+                            }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
+                            <p id="story-details-summary-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{summary.length.toLocaleString()}/{summaryLimit.toLocaleString()} characters</p>
+                            {summaryPasteWarning > 0 && <p id="story-details-summary-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the introduction by {summaryPasteWarning.toLocaleString()} {summaryPasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
                         </div>
                         <div>
                             <label htmlFor="story-details-tags" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Tags (optional)</label>
-                            <input id="story-details-tags" value={tags} onChange={event => setTags(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" aria-describedby="story-details-tags-help" />
-                            <p id="story-details-tags-help" className="mt-1 text-xs text-gray-500">Separate tags with commas.</p>
+                            <input id="story-details-tags" dir="auto" value={tags} onChange={event => setTags(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" aria-describedby={parsedTags.length ? "story-details-tags-help story-details-tags-count" : "story-details-tags-help"} />
+                            <p id="story-details-tags-help" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Separate tags with commas.</p>
+                            {parsedTags.length > 0 && <div className="mt-2">
+                                <p id="story-details-tags-count" role="status" className="text-xs text-text-body dark:text-dark-text-body">{parsedTags.length.toLocaleString()} {parsedTags.length === 1 ? 'tag' : 'tags'} ready to save</p>
+                                <ul aria-label="Tag preview" className="mt-1 flex list-none flex-wrap gap-1.5 p-0">{parsedTags.map((tag, index) => <li key={index} className="max-w-full rounded-full border px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}</ul>
+                            </div>}
                         </div>
                         <div>
                             <label htmlFor="story-details-description" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Description</label>
-                            <textarea id="story-details-description" value={description} onChange={e => setDescription(e.target.value)} rows={4} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
+                            <textarea id="story-details-description" dir="auto" value={description} onChange={e => setDescription(e.target.value)} rows={4} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
                         </div>
                         <div>
                             <label htmlFor="story-details-category" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Category</label>
                             <select
                                 id="story-details-category"
+                                aria-describedby={customCategory ? "story-details-custom-category" : undefined}
                                 value={category}
                                 onChange={e => setCategory(e.target.value)}
                                 className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich appearance-none bg-[url('data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%236b7280%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5.293%207.293a1%201%200%20011.414%200L10%2010.586l3.293-3.293a1%201%200%20111.414%201.414l-4%204a1%201%200%2001-1.414%200l-4-4a1%201%200%20010-1.414z%22%20clip-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E')] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat"
                             >
                                 <option value="">Select a category...</option>
+                                {customCategory && <option value={customCategory}>Custom category</option>}
                                 {BOOK_CATEGORIES.map(cat => (
                                     <option key={cat} value={cat}>{cat}</option>
                                 ))}
                             </select>
+                            {customCategory && <p id="story-details-custom-category" className="mt-1 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                                Saved custom category: <bdi dir="auto">{customCategory}</bdi>
+                            </p>}
                         </div>
                         <div>
                             <label htmlFor="story-details-status" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Story status</label>
-                            <select id="story-details-status" value={readingStatus} onChange={e => setReadingStatus(e.target.value as StoryStatus)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
-                                <option value="Ongoing">Ongoing — new chapters are expected</option>
-                                <option value="Hiatus">On hiatus — updates are paused</option>
-                                <option value="Completed">Completed — the story is finished</option>
+                            <select id="story-details-status" aria-describedby="story-details-status-help" value={readingStatus} onChange={e => setReadingStatus(e.target.value as StoryStatus)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
+                                {!readingStatusKnown && <option value={readingStatus}>Current status unavailable</option>}
+                                <option value="Ongoing">Ongoing</option>
+                                <option value="Hiatus">On hiatus</option>
+                                <option value="Completed">Completed</option>
                             </select>
-                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">This is shown to readers and can be changed any time.</p>
+                            <p id="story-details-status-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                {readingStatusKnown ? <>{readingStatus === 'Hiatus' ? 'Updates are paused.' : readingStatus === 'Completed' ? 'The story is finished.' : 'New chapters are expected.'} Readers can see this status. You can change it any time.</> : 'WordWeft couldn’t identify the saved status. Choose one if you want to update it.'}
+                            </p>
                         </div>
                         <div>
                             <label htmlFor="story-details-genres" className="block text-sm font-bold mb-2 dark:text-dark-text-body">Genres</label>
                             {genres.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mb-3">
                                     {genres.map(g => (
-                                        <button key={g} type="button" aria-label={`Remove ${g}`} onClick={() => toggleGenre(g)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors">
-                                            {g} <span className="text-white/70">×</span>
+                                        <button key={g} type="button" aria-label={`Remove ${g}`} onClick={() => toggleGenre(g)} className="inline-flex min-w-0 max-w-full items-center gap-1 px-2.5 py-1 rounded-full text-start text-xs font-bold bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors">
+                                            <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</span> <span className="shrink-0 text-white/70" aria-hidden="true">×</span>
                                         </button>
                                     ))}
                                 </div>
                             )}
                             <input
                                 id="story-details-genres"
+                                ref={genreSearchInput}
                                 type="text"
                                 placeholder="Search genres..."
-                                value={genreSearch}
-                                onChange={e => setGenreSearch(e.target.value)}
+                                value={genreSearchDraft ?? genreSearch}
+                                onCompositionStart={event => {
+                                    composingGenreSearch.current = true;
+                                    setGenreSearchDraft(event.currentTarget.value);
+                                }}
+                                onCompositionEnd={event => {
+                                    if (!composingGenreSearch.current) return;
+                                    composingGenreSearch.current = false;
+                                    setSaveError(previous => previous === FINISH_STORY_GENRE_COMPOSITION ? '' : previous);
+                                    setGenreSearch(event.currentTarget.value);
+                                    setGenreSearchDraft(null);
+                                }}
+                                onChange={event => {
+                                    if (composingGenreSearch.current) setGenreSearchDraft(event.currentTarget.value);
+                                    else setGenreSearch(event.currentTarget.value);
+                                }}
+                                onKeyDown={event => {
+                                    if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                                        event.preventDefault();
+                                    }
+                                }}
                                 className="w-full p-2 mb-2 rounded-lg border text-sm dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich focus:ring-1 focus:ring-accent focus:border-accent"
                             />
+                            {genreSearchDraft === null && genreSearch && <button type="button" className="mb-2 min-h-11 rounded-lg border px-3 text-sm font-semibold text-text-body hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-dark-text-body dark:hover:bg-white/10" onClick={() => {
+                                setGenreSearch('');
+                                genreSearchInput.current?.focus({ preventScroll: true });
+                            }}>Clear genre search</button>}
                             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                                 {filteredGenres.map(g => (
-                                    <button key={g} type="button" aria-pressed={genres.includes(g)} onClick={() => toggleGenre(g)} className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${genres.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>
+                                    <button key={g} type="button" aria-pressed={selectedGenreKeys.has(genreSelectionKey(g))} onClick={() => toggleGenre(g)} dir="auto" className={`min-w-0 max-w-full [overflow-wrap:anywhere] px-3 py-1 rounded-full text-start text-xs font-bold transition-colors ${selectedGenreKeys.has(genreSelectionKey(g)) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>
                                         {g}
                                     </button>
                                 ))}
-                                {filteredGenres.length === 0 && <p className="text-xs text-gray-400 py-2">No genres match your search.</p>}
+                                {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
+                                {(genreStatus === 'failed' || genreStatus === 'partial') && <div className="text-sm text-text-body dark:text-dark-text-body">
+                                    <p role="alert">{genreStatus === 'partial' ? 'Some genre choices couldn’t be shown.' : 'Genre choices could not load.'} Your selected genres are kept.{genreStatus === 'failed' && allGenres.length > 0 && ' The choices already loaded are still available.'}</p>
+                                    <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
+                                        if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
+                                        setGenreAttempt(value => value + 1);
+                                    }}>Retry loading genres</button>
+                                </div>}
+                                {genreStatus === 'ready' && filteredGenres.length === 0 && <p className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genre choices are available right now.'}</p>}
                             </div>
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
@@ -262,40 +430,61 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             )}
                             {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth && (
                                 <p className="text-xs text-red-600 dark:text-red-400 mt-1 font-semibold">
-                                    Date of birth is required before setting this rating. Add it in <a href="#/edit-profile" className="underline">Profile Settings</a>.
+                                    Date of birth is required before setting this rating. Add it in <a href="/edit-profile?section=preferences&focus=birthday" className="inline-flex min-h-11 items-center underline" onClick={event => {
+                                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                        event.preventDefault();
+                                        if (isSaving || isCoverUploading) return;
+                                        if (isDirty) setDiscardDestination('profile');
+                                        else openProfileSettings();
+                                    }}>Profile Settings</a>.
                                 </p>
                             )}
-                            <label className="block text-sm font-bold mt-4 mb-2 dark:text-dark-text-body">Content warnings</label>
-                            <div className="flex flex-wrap gap-2">
-                                {(['VIOLENCE','GORE','STRONG_LANGUAGE','SEXUAL_CONTENT','ABUSE','SELF_HARM','SUBSTANCE_USE','GRIEF','DISCRIMINATION','OTHER'] as ContentWarning[]).map(w => <button key={w} type="button" aria-pressed={contentWarnings.includes(w)} onClick={() => setContentWarnings(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])} className={`px-3 py-1 rounded-full text-xs ${contentWarnings.includes(w) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt'}`}>{w.replaceAll('_',' ')}</button>)}
+                            <p id="story-details-content-warnings" className="block text-sm font-bold mt-4 mb-2 dark:text-dark-text-body">Content warnings</p>
+                            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="story-details-content-warnings" aria-describedby="story-details-warning-count">
+                                {(['VIOLENCE','GORE','STRONG_LANGUAGE','SEXUAL_CONTENT','ABUSE','SELF_HARM','SUBSTANCE_USE','GRIEF','DISCRIMINATION','OTHER'] as ContentWarning[]).map(w => <button key={w} type="button" aria-pressed={contentWarnings.includes(w)} onClick={() => setContentWarnings(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])} className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs ${contentWarnings.includes(w) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt'}`}>{contentWarnings.includes(w) && <span aria-hidden="true" data-warning-selected>✓</span>}{displayContentWarning(w)}</button>)}
                             </div>
+                            <p id="story-details-warning-count" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{contentWarnings.length.toLocaleString()} {contentWarnings.length === 1 ? 'warning' : 'warnings'} selected.</p>
                             <label htmlFor="story-details-note" className="block text-sm font-bold mt-4 mb-1 dark:text-dark-text-body">Author’s content note</label>
-                            <textarea id="story-details-note" value={customDisclaimer} onChange={e => setCustomDisclaimer(e.target.value)} maxLength={1000} rows={3} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" placeholder="Optional context for readers" />
+                            <textarea id="story-details-note" dir="auto" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-audience story-details-note-limit story-details-note-paste' : 'story-details-note-audience story-details-note-limit'} onChange={event => {
+                                setCustomDisclaimer(event.target.value);
+                                setNotePasteWarning(0);
+                            }} onPaste={event => {
+                                const field = event.currentTarget;
+                                const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                const excess = Math.max(0, field.value.length - selected + pasted.length - contentNoteLimit);
+                                setNotePasteWarning(excess);
+                                if (excess > 0) event.preventDefault();
+                            }} maxLength={contentNoteLimit} rows={3} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" placeholder="Optional context for readers" />
+                            <p id="story-details-note-audience" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Readers can see this note with the story’s content guidance. Use it for context you want to share publicly.</p>
+                            <p id="story-details-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
+                            {notePasteWarning > 0 && <p id="story-details-note-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the content note by {notePasteWarning.toLocaleString()} {notePasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
                             <label htmlFor="editIsAIGenerated" className="flex items-center cursor-pointer py-2">
                                 <div className="relative">
-                                    <input type="checkbox" id="editIsAIGenerated" className="sr-only" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
+                                    <input type="checkbox" id="editIsAIGenerated" className="sr-only" aria-labelledby="story-details-disclosure-label" aria-describedby="story-details-disclosure-help" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
                                     <div className={`block w-10 h-6 rounded-full transition-colors ${isAIGenerated ? 'bg-accent' : 'bg-gray-200 dark:bg-dark-surface-alt'}`}></div>
-                                    <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${isAIGenerated ? 'translate-x-4' : ''}`}></div>
+                                    <div className={`dot absolute left-1 top-1 w-4 h-4 rounded-full transition-transform ${isAIGenerated ? 'translate-x-4' : ''}`}></div>
                                 </div>
                                 <div className="ml-3 text-text-body dark:text-dark-text-body">
-                                    <p className="font-sans font-bold text-sm flex items-center gap-1.5">✨ AI Generated Content</p>
-                                    <p className="text-xs text-gray-500">Flag this book as containing AI-generated text or structure.</p>
+                                    <p id="story-details-disclosure-label" className="font-sans font-bold text-sm flex items-center gap-1.5"><span aria-hidden="true">✨</span> AI Generated Content</p>
+                                    <p id="story-details-disclosure-help" className="text-xs text-text-body dark:text-dark-text-body">Flag this book as containing AI-generated text or structure. This only labels the story; it does not change your writing.</p>
                                 </div>
                             </label>
                         </div>
                     </fieldset></form>
                 </div>
                 <div className="p-6 border-t dark:border-dark-border flex justify-end gap-3">
-                    {saveError && <p className="mr-auto max-w-sm text-xs font-semibold text-red-600 dark:text-red-400" role="alert">{saveError}</p>}
+                    {!isDirty && <p id="story-details-no-edits" className="mr-auto text-xs text-text-body dark:text-dark-text-body">No unsaved story detail changes.</p>}
+                    {saveError && <p id="story-details-save-error" dir="auto" className="mr-auto min-w-0 max-w-sm text-xs font-semibold text-red-600 dark:text-red-400 [overflow-wrap:anywhere]" role="alert">{saveError}</p>}
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50">Cancel</button>
-                    <button form="edit-book-form" type="submit" disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50">
+                    <button form="edit-book-form" type="submit" aria-describedby={saveError ? "story-details-save-error" : !isDirty ? "story-details-no-edits" : undefined} disabled={isCoverUploading || !isDirty} aria-disabled={isSaving || isCoverUploading || !isDirty} className="px-4 py-2 text-sm font-bold text-white bg-accent hover:bg-primary rounded-lg disabled:opacity-50 aria-disabled:opacity-50">
                         {isCoverUploading ? 'Uploading cover…' : isSaving ? 'Saving…' : 'Save Changes'}
                     </button>
                 </div>
             </div>
-            <ConfirmDialog isOpen={showDiscard} title="Discard story detail changes?" message="Your changes have not been saved. Keep editing to save them, or discard them to close story details." confirmLabel="Discard changes" processingLabel="Discarding…" onConfirm={onClose} onCancel={() => setShowDiscard(false)} />
+            <ConfirmDialog isOpen={!!discardDestination} title="Discard story detail changes?" message={discardDestination === 'profile' ? 'Your story details have not been saved. Keep editing to retain them, or discard them and open Profile Settings.' : 'Your changes have not been saved. Keep editing to save them, or discard them to close story details.'} confirmLabel={discardDestination === 'profile' ? 'Discard and open Profile Settings' : 'Discard changes'} processingLabel="Discarding…" onConfirm={discardDestination === 'profile' ? openProfileSettings : onClose} onCancel={() => setDiscardDestination(null)} />
         </div>
     );
 };
@@ -304,27 +493,35 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 const ConfirmDialog: React.FC<{
     isOpen: boolean;
     title: string;
-    message: string;
+    message: React.ReactNode;
     confirmLabel?: string;
+    cancelLabel?: string;
     processingLabel?: string;
     isProcessing?: boolean;
     tone?: 'danger' | 'warning' | 'primary';
+    error?: string;
     onConfirm: () => void;
     onCancel: () => void;
-}> = ({ isOpen, title, message, confirmLabel = 'Delete', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', onConfirm, onCancel }) => {
+}> = ({ isOpen, title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', processingLabel = 'Deleting…', isProcessing = false, tone = 'danger', error, onConfirm, onCancel }) => {
     const dialogRef = useDialog(isOpen, onCancel, !isProcessing);
+    const descriptionId = React.useId();
+    const errorId = React.useId();
     if (!isOpen) return null;
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isProcessing) onCancel(); }}>
-            <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-modal="true" aria-busy={isProcessing}>
+            <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-describedby={descriptionId} aria-modal="true" aria-busy={isProcessing}>
                 <h3 className="text-lg font-bold text-text-rich dark:text-dark-text-rich mb-2">{title}</h3>
-                <p className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
-                <div className="flex justify-end gap-3">
-                    <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">Cancel</button>
+                <p id={descriptionId} className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
+                {error && <p id={errorId} role="alert" dir="auto" className="ww-studio-alert [overflow-wrap:anywhere]">{error}</p>}
+                <div className="sticky bottom-0 z-10 flex justify-end gap-3 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface">
+                    <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">{cancelLabel}</button>
                     <button
-                        onClick={onConfirm}
-                        disabled={isProcessing}
-                        className={`min-w-28 rounded-lg px-4 py-2 text-sm font-bold text-white transition-colors disabled:cursor-wait disabled:opacity-70 ${
+                        type="button"
+                        onClick={() => { if (!isProcessing) onConfirm(); }}
+                        aria-disabled={isProcessing || undefined}
+                        aria-busy={isProcessing || undefined}
+                        aria-describedby={error ? errorId : undefined}
+                        className={`min-w-28 rounded-lg px-4 py-2 text-sm font-bold text-white transition-colors aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
                             tone === 'primary'
                                 ? 'bg-primary hover:bg-primary/90'
                                 : tone === 'warning'
@@ -346,14 +543,16 @@ const PublishStoryDialog: React.FC<{
     isPublishing: boolean;
     onClose: () => void;
     onPublish: (chapterIds: string[]) => void;
-}> = ({ isOpen, chapters, isPublishing, onClose, onPublish }) => {
+    resumeSelection?: string[];
+}> = ({ isOpen, chapters, isPublishing, onClose, onPublish, resumeSelection }) => {
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const dialogRef = useDialog(isOpen, onClose, !isPublishing);
 
-    const isComplete = (chapter: Chapter) => Boolean(
-        chapter.title?.trim()
-        && (chapter.content?.replace(/<[^>]*>/g, ' ').trim() || chapter.wordCount > 0)
-    );
+    const hasKnownStatus = (chapter: Chapter) => chapter.status === 'draft' || chapter.status === 'scheduled' || chapter.status === 'published';
+    const isComplete = (chapter: Chapter) => Boolean(hasKnownStatus(chapter) && (
+        typeof chapter.title === 'string' && chapter.title.trim()
+        && (typeof chapter.content === 'string' && plainText(chapter.content.replace(/&#(?:160|x[aA]0);/gi, ' ')).replace(/[\u200B-\u200D\uFEFF]/g, '').trim() || chapter.wordCount > 0)
+    ));
 
     useEffect(() => {
         if (!isOpen) return;
@@ -362,11 +561,15 @@ const PublishStoryDialog: React.FC<{
             if (!isComplete(chapter)) break;
             contiguous.push(chapter.id);
         }
-        setSelectedIds(contiguous);
-    }, [isOpen, chapters]);
+        // An unavailable cutoff must never silently widen the reviewed release.
+        const exactPrefix = resumeSelection?.every((id, index) => contiguous[index] === id);
+        setSelectedIds(resumeSelection ? (exactPrefix ? resumeSelection : []) : contiguous);
+    }, [isOpen, chapters, resumeSelection]);
 
     if (!isOpen) return null;
 
+    const firstIncompleteIndex = chapters.findIndex(chapter => !isComplete(chapter));
+    const selectedLast = chapters[selectedIds.length - 1];
     const toggleThrough = (index: number, checked: boolean) => {
         if (checked) {
             setSelectedIds(chapters.slice(0, index + 1).map(chapter => chapter.id));
@@ -379,27 +582,33 @@ const PublishStoryDialog: React.FC<{
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isPublishing) onClose(); }}>
             <section ref={dialogRef} tabIndex={-1} className="ww-studio-dialog w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-dark-surface" role="dialog" aria-modal="true" aria-labelledby="publish-story-title">
                 <header className="border-b p-5 dark:border-dark-border">
-                    <h3 id="publish-story-title" className="text-xl font-bold text-text-rich dark:text-dark-text-rich">Publish story</h3>
-                    <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">Choose the last chapter in this release. New chapters and saved updates to earlier published chapters are reviewed together. Later drafts stay private.</p>
+                    <h3 id="publish-story-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-xl font-bold text-text-rich dark:text-dark-text-rich">Publish story</h3>
                 </header>
-                <div className="max-h-[55vh] space-y-2 overflow-y-auto p-5">
+                <div role="region" aria-label="Release instructions and chapters" tabIndex={0} className="ww-publish-story-chapters max-h-[55vh] space-y-2 overflow-y-auto p-5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
+                    <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">Choose the last chapter in this release. New chapters and saved updates to earlier published chapters are reviewed together. Later drafts stay private.</p>
+                    <p role="status" className={selectedIds.length === 0 && chapters.length > 0 ? "mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" : "sr-only"}>{selectedIds.length === 0 && chapters.length > 0 ? firstIncompleteIndex === 0 ? (hasKnownStatus(chapters[0]) ? "Finish the first chapter before reviewing a release." : "Confirm the first chapter’s status before reviewing a release.") : "Select a chapter to review what will be released." : ""}</p>
+                    <p role="status" className={selectedLast ? "pb-2 text-sm font-semibold text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedLast && <>Release ends with Chapter {selectedIds.length.toLocaleString()}: <bdi dir="auto">{selectedLast.title}</bdi></>}</p>
                     {chapters.length === 0 && <p className="text-sm text-gray-500">Create a chapter before publishing this story.</p>}
                     {chapters.map((chapter, index) => {
                         const complete = isComplete(chapter);
-                        const prefixComplete = chapters.slice(0, index + 1).every(isComplete);
+                        const prefixComplete = firstIncompleteIndex < 0 || index < firstIncompleteIndex;
                         const checked = selectedIds.includes(chapter.id);
+                        const rowId = `publish-story-chapter-${encodeURIComponent(chapter.id)}`;
                         return (
                             <label key={chapter.id} className={`flex items-start gap-3 rounded-xl border p-3 ${prefixComplete ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'} dark:border-dark-border`}>
                                 <input
                                     type="checkbox"
                                     className="mt-1 h-4 w-4 accent-primary"
+                                    aria-labelledby={`${rowId}-title`}
+                                    aria-describedby={`${rowId}-details${complete && !prefixComplete ? ` ${rowId}-blocked` : ''}`}
                                     checked={checked}
                                     disabled={!prefixComplete || isPublishing}
                                     onChange={event => toggleThrough(index, event.target.checked)}
                                 />
                                 <span className="min-w-0">
-                                    <strong className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{index + 1}. {chapter.title || 'Untitled chapter'}</strong>
-                                    <small className="text-gray-500">{complete ? `${chapter.wordCount.toLocaleString()} words · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : 'Add a title and content before publishing'}</small>
+                                    <strong id={`${rowId}-title`} className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{(index + 1).toLocaleString()}. <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
+                                    <small id={`${rowId}-details`} className="text-text-body dark:text-dark-text-body">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : hasKnownStatus(chapter) ? 'Add a title and content before publishing' : 'Publication status unavailable. Refresh before including this chapter.'}</small>
+                                    {complete && !prefixComplete && <small id={`${rowId}-blocked`} className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">{hasKnownStatus(chapters[firstIncompleteIndex]) ? 'Finish' : 'Confirm the status of'} Chapter {(firstIncompleteIndex + 1).toLocaleString()} before including this one.</small>}
                                 </span>
                             </label>
                         );
@@ -416,29 +625,37 @@ const PublishStoryDialog: React.FC<{
     );
 };
 
+function importedImageSummary(embeddedImages: number, uploadedImages: number): string {
+    if (!embeddedImages) return '';
+    const placed = `${uploadedImages} of ${embeddedImages} embedded ${embeddedImages === 1 ? 'image' : 'images'} added.`;
+    return uploadedImages < embeddedImages ? `${placed} You can add missing images in the chapter editor.` : placed;
+}
+
 const ImportCharacterReviewDialog: React.FC<{
     candidates: string[];
     embeddedImages: number;
     uploadedImages: number;
+    retryNotice?: string;
     isSaving: boolean;
     onClose: () => void;
     onCreate: (names: string[]) => void;
-}> = ({ candidates, embeddedImages, uploadedImages, isSaving, onClose, onCreate }) => {
+}> = ({ candidates, embeddedImages, uploadedImages, retryNotice, isSaving, onClose, onCreate }) => {
     const [selected, setSelected] = useState<string[]>([]);
     const dialogRef = useDialog(true, onClose, !isSaving);
-    useEffect(() => setSelected([]), [candidates]);
+    useEffect(() => setSelected(previous => retryNotice ? previous.filter(name => candidates.includes(name)) : []), [candidates, retryNotice]);
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving) onClose(); }}>
             <section ref={dialogRef} tabIndex={-1} className="ww-studio-dialog w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-dark-surface sm:rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="import-review-title">
                 <h3 id="import-review-title" className="text-xl font-bold text-text-rich dark:text-dark-text-rich">Import complete</h3>
                 <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">
-                    {uploadedImages > 0 ? `${uploadedImages} of ${embeddedImages} embedded images were placed in the imported chapters. ` : ''}
-                    We also found names that may be characters. Choose any you want to add to the story bible.
+                    {retryNotice ? 'Choose which remaining names to retry. Your imported chapters are already saved.' : 'We also found names that may be characters. Choose any you want to add to the story bible.'}
                 </p>
-                <div className="my-5 max-h-64 space-y-2 overflow-y-auto">
+                {embeddedImages > 0 && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{importedImageSummary(embeddedImages, uploadedImages)}</p>}
+                {retryNotice && <p role="alert" className="ww-studio-alert mt-3">{retryNotice}</p>}
+                <div className="ww-import-review-candidates my-5 max-h-64 space-y-2 overflow-y-auto">
                     {candidates.map(name => (
                         <label key={name} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 dark:border-dark-border">
-                            <input type="checkbox" checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
+                            <input type="checkbox" disabled={isSaving} checked={selected.includes(name)} onChange={() => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])} className="h-4 w-4 accent-primary" />
                             <span className="font-semibold text-text-rich dark:text-dark-text-rich">{name}</span>
                         </label>
                     ))}
@@ -452,65 +669,143 @@ const ImportCharacterReviewDialog: React.FC<{
     );
 };
 
-const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptPreflight | null; error: string; onClose: () => void; onConfirm: () => void; onRetry: () => void }> = ({ file, preview, error, onClose, onConfirm, onRetry }) => {
+const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean; onClose: () => void; onConfirm: () => void; onRetry: () => void; onChooseFile: () => void }> = ({ file, preview, error, needsAnotherFile, onClose, onConfirm, onRetry, onChooseFile }) => {
     const dialogRef = useDialog(true, onClose);
+    const headingRef = React.useRef<HTMLHeadingElement>(null);
+    const retryFocus = React.useRef(false);
+    const retryButton = React.useRef<HTMLButtonElement>(null);
+    React.useEffect(() => {
+        if (!retryFocus.current || (!error && !preview)) return;
+        retryFocus.current = false;
+        if (error && document.activeElement === headingRef.current) retryButton.current?.focus();
+    }, [error, preview]);
+    const retryCheck = (event: React.MouseEvent<HTMLButtonElement>) => {
+        retryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+        headingRef.current?.focus();
+        onRetry();
+    };
+    const knownWordCounts = preview?.chapters.flatMap(chapter => {
+        const count = knownChapterMetric(chapter.wordCount);
+        return count === null ? [] : [count];
+    }) ?? [];
+    const wordCount = knownWordCounts.reduce((sum, count) => sum + count, 0);
+    const embeddedImageCount = knownChapterMetric(preview?.embeddedImages);
+    const visibleImportWarnings = [...new Set(preview?.warnings.map(warning => warning.trim()).filter(Boolean) ?? [])];
+    const wordCountLabel = preview?.chapters.length && (!knownWordCounts.length || !Number.isSafeInteger(wordCount))
+        ? 'Word count unavailable'
+        : `${wordCount.toLocaleString()} ${knownWordCounts.length < (preview?.chapters.length ?? 0) ? 'known ' : ''}${wordCount === 1 ? 'word' : 'words'}`;
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="import-preview-title" className="ww-import-preview bg-white dark:bg-dark-surface rounded-2xl p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto">
-                <h2 id="import-preview-title" className="text-xl font-bold">Review manuscript import</h2>
-                <p>{file.name} · {(file.size / 1024).toFixed(1)} KB</p>
+                <h2 ref={headingRef} id="import-preview-title" tabIndex={-1} data-dialog-focus className="text-xl font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review manuscript import</h2>
+                <p id="import-preview-file" className="[overflow-wrap:anywhere]"><bdi dir="auto">{file.name}</bdi> · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
+                    : `${(file.size / 1024).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`}</p>
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
-                {error && <p role="alert">{error} <button className="ww-studio-text-link" onClick={onRetry}>Check manuscript again</button></p>}
+                {error && <p role="alert"><span id="import-preview-error" dir="auto" className="[overflow-wrap:anywhere]">{error}</span> <button ref={retryButton} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={needsAnotherFile ? "import-preview-error" : "import-preview-error import-preview-file"} onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
-                    <p>{preview.chapters.length} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {preview.chapters.reduce((sum, chapter) => sum + chapter.wordCount, 0).toLocaleString()} words{preview.embeddedImages ? ` · ${preview.embeddedImages} embedded images` : ''}</p>
-                    <p>These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p>
-                    {preview.warnings.length > 0 && <ul className="ww-import-preview-warnings">{preview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
-                    <ol className="ww-import-preview-chapters">{preview.chapters.map((chapter, index) => <li key={index}><span>{index + 1}. {chapter.title}</span><small>{chapter.wordCount.toLocaleString()} words</small></li>)}</ol>
-                    <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>
+                    <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
+                    <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages == null || embeddedImageCount === 0 ? '' : embeddedImageCount !== null
+                        ? ` · ${embeddedImageCount.toLocaleString()} embedded ${embeddedImageCount === 1 ? 'image' : 'images'}` : ' · Image count unavailable'}</p>
+                    {preview.chapters.length > 0 ? <p id="import-preview-draft-scope">These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p> : <p role="status">No chapters were found. Choose another manuscript to continue; your current chapters stay saved.</p>}
+                    {visibleImportWarnings.length > 0 && <section aria-labelledby="import-warning-heading">
+                        <h3 id="import-warning-heading" className="font-semibold">Import warnings</h3>
+                        <ul className="ww-import-preview-warnings [overflow-wrap:anywhere]">{visibleImportWarnings.map(warning => <li key={warning} dir="auto" className="text-start">{warning}</li>)}</ul>
+                    </section>}
+                    {preview.chapters.length > 8 && <div className="my-2 flex flex-wrap gap-2">
+                        {(['first', 'last'] as const).map(which => <button key={which} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            const item = dialogRef.current?.querySelector<HTMLElement>(`.ww-import-preview-chapters li:${which}-child`);
+                            item?.focus({ preventScroll: true });
+                            item?.scrollIntoView({ block: 'nearest' });
+                        }}>Jump to {which} chapter</button>)}
+                    </div>}
+                    {preview.chapters.length > 0 && <ol tabIndex={0} aria-label="Chapters in this manuscript" className="ww-import-preview-chapters focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{preview.chapters.map((chapter, index) => <li key={index} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2"><span>{(index + 1).toLocaleString()}. <bdi dir="auto">{(typeof chapter.title === "string" && chapter.title.trim()) || "Untitled chapter"}</bdi></span><small>{chapterWords(chapter.wordCount)}</small></li>)}</ol>}
+                    {preview.chapters.length > 0 && <p>You can undo the whole imported chapter batch while every imported chapter is unchanged and private.</p>}
                 </>}
-                <div className="flex justify-end gap-3 mt-6">
-                    <button className="px-4 py-2" onClick={onClose}>Cancel import</button>
-                    <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} onClick={onConfirm}>Import private drafts</button>
+                <div className="ww-import-preview-actions sticky bottom-0 z-10 mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-white py-3 dark:border-dark-border dark:bg-dark-surface">
+                    <button className="min-h-11 px-4 py-2" onClick={onClose}>Cancel import</button>
+                    <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} aria-describedby={preview && preview.chapters.length > 0 ? "import-preview-chapter-total import-preview-draft-scope" : undefined} onClick={onConfirm}>{preview?.chapters.length ? `Import ${preview.chapters.length.toLocaleString()} private ${preview.chapters.length === 1 ? 'draft' : 'drafts'}` : 'Import private drafts'}</button>
                 </div>
             </div>
         </div>
     );
 };
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, isBusy?: boolean, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: () => void, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean }> = ({ chapter, bookId, index, isBusy = false, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown }) => (
+const chapterRowTitle = (chapter: Chapter, index: number) =>
+    typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
+
+const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
+    const when = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+    const prefix = typeof value === 'string' ? /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(value.trim())?.[0] : undefined;
+    const calendar = prefix ? new Date(prefix + 'T00:00:00Z') : null;
+    const validCalendar = !calendar || (Number.isFinite(calendar.getTime()) && calendar.toISOString().slice(0, 10) === prefix);
+    const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+    const floatingTime = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value.trim());
+    if ((dateOnly || floatingTime) && validCalendar && prefix && calendar) return <span className="ww-manage-scheduled-time">
+        <time dateTime={prefix}>{calendar.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time> · {floatingTime ? 'Release time zone unavailable' : 'Release time unavailable'}
+    </span>;
+    if (!validCalendar || !Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
+    const passed = when <= Date.now();
+    return <span className="ww-manage-scheduled-time">{passed && <>Scheduled time passed: </>}<time dateTime={new Date(when).toISOString()}>{new Date(when).toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
+    })}</time></span>;
+};
+
+const isChapterMetric = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const knownChapterMetric = (raw: unknown) => {
+    const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
+    return isChapterMetric(value) ? value : null;
+};
+const chapterWords = (raw: unknown) => {
+    const count = knownChapterMetric(raw);
+    return count !== null ? `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}` : 'Word count unavailable';
+};
+const chapterReads = (count: unknown) => {
+    const value = typeof count === 'string' && /^\d+$/.test(count.trim()) ? Number(count) : count;
+    return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
+};
+
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, duplicating = false, moving = false, rowActionError, rowActionErrorTitle, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
+    typeof chapter.id !== 'string' || !chapter.id.trim() ? <div className="ww-manage-chapter-card rounded-lg border p-4">
+        <p className="text-xs text-text-body dark:text-dark-text-body">Chapter {(index + 1).toLocaleString()}</p>
+        <h4 dir="auto" className="font-semibold [overflow-wrap:anywhere]">{chapterRowTitle(chapter, index)}</h4>
+        <p className="text-sm text-text-body dark:text-dark-text-body">Chapter address unavailable. This chapter can’t be opened or changed here.</p>
+    </div> :
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
-            <span className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{index + 1}</span>
+            <span id={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center"><span className="sr-only">Chapter </span>{(index + 1).toLocaleString()}</span>
             <div className="ww-manage-chapter-copy">
-                <a href={`/write/book/${bookId}/chapter/${chapter.id}/edit`}><h4 className="font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapter.title || `Chapter ${index + 1}`}</h4></a>
+                <a aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}><h4 tabIndex={-1} id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
-                        {chapter.status}
+                        {chapter.status === 'draft' ? 'Private draft' : chapter.status === 'published' ? 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Status unavailable'}
                     </span>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapter.wordCount.toLocaleString()} words</p>
-                    {chapter.status === 'scheduled' && chapter.scheduledAt && (
-                        <p className="ww-manage-scheduled-time">{new Date(chapter.scheduledAt).toLocaleString()}</p>
-                    )}
-                    {chapter.hasUnpublishedChanges && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapterWords(chapter.wordCount)}</p>
+                    {chapter.status === 'published' && <p className="ww-manage-chapter-mobile-reads">{chapterReads(chapter.viewCount)}</p>}
+                    {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
+                    {chapter.hasUnpublishedChanges === true && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
                 </div>
+                {duplicating && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Creating a private copy of <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
+                {moving && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Moving <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
+                {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionErrorTitle && <>Could not move <bdi dir="auto">{rowActionErrorTitle}</bdi>. </>}<bdi dir="auto" className="[overflow-wrap:anywhere]">{rowActionError}</bdi></p>}
             </div>
         </div>
-        <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? `${chapter.viewCount.toLocaleString()} reads` : 'Private'}</span>
-        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapter.title || `Chapter ${index + 1}`}`}>
-            <button
-                onClick={() => window.location.hash = `/write/book/${bookId}/chapter/${chapter.id}/edit`}
+        <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
+        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index)}`}>
+            <a
+                href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}
                 className="flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-body dark:text-dark-text-body"
             >
-                <PencilIcon className="w-4 h-4" /> Edit
-            </button>
-            <button
+                <PencilIcon className="w-4 h-4" aria-hidden="true" /> Edit
+            </a>
+            {(chapter.status === 'draft' || chapter.status === 'published' || chapter.status === 'scheduled') && <button
                 onClick={chapter.status === 'scheduled' ? onCancelSchedule : onPublishToggle}
                 disabled={isBusy}
                 className={`flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-wait ${chapter.status === 'published' ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-green-50 text-green-700 hover:bg-green-100'}`}
             >
-                {isBusy ? 'Working…' : chapter.status === 'published' ? 'Unpublish' : chapter.status === 'scheduled' ? 'Cancel schedule' : 'Publish'}
-            </button>
-            {chapter.status === 'published' && (
+                {isBusy ? 'Working…' : chapter.status === 'published' ? 'Unpublish' : chapter.status === 'scheduled' ? 'Cancel schedule' : 'Review release'}
+            </button>}
+            {canSharePublicly && chapter.status === 'published' && (
                 <button
                     onClick={onShare}
                     className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors"
@@ -520,14 +815,14 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 </button>
             )}
             <button onClick={onDuplicate} disabled={isBusy}>Duplicate as private draft</button>
-            {chapter.status === 'draft' && !chapter.publishedAt && <><button onClick={() => onMove(-1)} disabled={isBusy || !canMoveUp}>Move up</button><button onClick={() => onMove(1)} disabled={isBusy || !canMoveDown}>Move down</button></>}
+            {chapter.status === 'draft' && !chapter.publishedAt && <>{(index === 0 || index + 1 === chapterCount) && <p className="px-3 py-2 text-xs text-text-muted dark:text-dark-text-muted whitespace-normal">{chapterCount === 1 ? 'This is the only chapter. Add another draft to change the order.' : index === 0 ? 'This chapter is already first.' : 'This chapter is already last.'}</p>}{((index > 0 && !canMoveUp) || (index + 1 < chapterCount && !canMoveDown)) && <p className="px-3 py-2 text-xs text-text-muted dark:text-dark-text-muted whitespace-normal">Only neighboring drafts that have never been published can trade places.</p>}<button onClick={() => onMove(-1)} disabled={isBusy || !canMoveUp}>{canMoveUp && previousChapterTitle ? <>Move above <bdi dir="auto">{previousChapterTitle}</bdi></> : 'Move up'}</button><button onClick={() => onMove(1)} disabled={isBusy || !canMoveDown}>{canMoveDown && nextChapterTitle ? <>Move below <bdi dir="auto">{nextChapterTitle}</bdi></> : 'Move down'}</button></>}
             <button
                 onClick={onDelete}
                 disabled={isBusy}
                 className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
-                title="Delete chapter"
+                aria-describedby={`studio-chapter-title-${encodeURIComponent(chapter.id)}`}
             >
-                <TrashIcon className="w-4 h-4" />
+                <TrashIcon className="w-4 h-4" aria-hidden="true" /> Delete chapter
             </button>
         </DisclosureMenu>
     </div>
@@ -541,14 +836,19 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const readTab = (): Tab => { const value = new URLSearchParams(window.location.search).get('tab'); return value === 'characters' || value === 'scenes' || value === 'notes' || value === 'bible' ? value : 'chapters'; };
     const [activeTab, setActiveTab] = useState<Tab>(readTab);
     useEffect(() => { const sync = () => setActiveTab(readTab()); window.addEventListener('wordweft:navigate', sync); window.addEventListener('popstate', sync); return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); }; }, [bookId]);
-    const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string } | null>(null);
+    const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string; readerHistory: 'live' | 'previous' | 'none' } | null>(null);
+    const [deleteChapterError, setDeleteChapterError] = useState('');
     const [showDeleteBookConfirm, setShowDeleteBookConfirm] = useState(false);
+    const [deleteBookError, setDeleteBookError] = useState('');
     // W4: Chapter share state
     const [shareChapter, setShareChapter] = useState<Chapter | null>(null);
     // W2: Book publish celebration state
     const [showPublishCelebration, setShowPublishCelebration] = useState(false);
     const [bookShareOpen, setBookShareOpen] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
+    const importProgressDialog = useDialog(isImporting, () => {}, false);
+    const importReturnHeading = useRef<HTMLHeadingElement>(null);
+    const importHadProgress = useRef(false);
     const isImportingRef = useRef(false);
     const releaseImportNavigationLockRef = useRef<null | (() => void)>(null);
     const [importFileName, setImportFileName] = useState('');
@@ -556,24 +856,78 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [importPercent, setImportPercent] = useState(0);
     const [importElapsedSeconds, setImportElapsedSeconds] = useState(0);
     const [importNotice, setImportNotice] = useState('');
-    const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number } | null>(null);
+    const [importImageNotice, setImportImageNotice] = useState('');
+    const [importReview, setImportReview] = useState<{ candidates: string[]; embeddedImages: number; uploadedImages: number; retryNotice?: string; addedSoFar?: number } | null>(null);
+    useEffect(() => {
+        if (isImporting) {
+            importHadProgress.current = true;
+            return;
+        }
+        if (!importHadProgress.current) return;
+        importHadProgress.current = false;
+        if (!importReview) importReturnHeading.current?.focus({ preventScroll: true });
+    }, [isImporting, importReview]);
     const [isCreatingImportedCharacters, setIsCreatingImportedCharacters] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
-    const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string } | null>(null);
+    const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean } | null>(null);
+    const [failedImport, setFailedImport] = useState<{ scope: string; file: File; reason: string } | null>(null);
     const preflightSequence = useRef(0);
     const importUndoKey = `ww:import-undo:${currentUser.id}:${bookId}`;
     const [undoImport, setUndoImport] = useState<{ importId: string; count: number } | null>(() => { try { return parseImportUndo(JSON.parse(readOptionalSessionValue(importUndoKey) || 'null')); } catch { return null; } });
     const [showUndoImport, setShowUndoImport] = useState(false);
-    useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); }, [importUndoKey]);
+    const [undoImportError, setUndoImportError] = useState('');
+    useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); setImportImageNotice(''); }, [importUndoKey]);
+    const importFailureScope = `${importUndoKey}:${activeTab}`;
+    useEffect(() => { setFailedImport(null); }, [importFailureScope]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
-    const [chapterSearch, setChapterSearch] = useState('');
-    const [chapterFilter, setChapterFilter] = useState<'all' | 'draft' | 'published' | 'scheduled'>('all');
+    const [chapterActionError, setChapterActionError] = useState<{ bookId: string; ownerId: string; chapterId: string; text: string; failedMoveTitle?: string } | null>(null);
+    useEffect(() => { setChapterActionError(null); }, [bookId, currentUser.id, activeTab]);
+    const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; title: string; chapterId: string; position: number } | null>(null);
+    const [copiedChapter, setCopiedChapter] = useState<{ bookId: string; chapterId: string | null; title?: string } | null>(null);
+    const copiedChapterLink = useRef<HTMLAnchorElement>(null);
+    const pendingCopyFocus = useRef<{ ownerId: string; bookId: string; chapterId: string; origin: HTMLElement } | null>(null);
+    React.useLayoutEffect(() => {
+        const pending = pendingCopyFocus.current;
+        if (!pending || pending.ownerId !== currentUser.id || copiedChapter?.bookId !== pending.bookId || copiedChapter.chapterId !== pending.chapterId) return;
+        pendingCopyFocus.current = null;
+        if (document.activeElement === pending.origin || document.activeElement === document.body) copiedChapterLink.current?.focus();
+    }, [copiedChapter, currentUser.id]);
+    const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
+    const chapterSearchInput = useRef<HTMLInputElement>(null);
+    const composingChapterSearch = useRef(false);
+    const [chapterSearchDraft, setChapterSearchDraft] = useState<string | null>(null);
+    const [chapterSearchPasteWarning, setChapterSearchPasteWarning] = useState(false);
+    const chapterSearchLimit = 200;
+    useEffect(() => {
+        const restore = () => {
+            composingChapterSearch.current = false;
+            setChapterSearchDraft(null);
+            if (isManageChapterRoute(bookId)) setChapterControls(readChapterControls(bookId, currentUser.id));
+        };
+        restore();
+        window.addEventListener('wordweft:navigate', restore);
+        window.addEventListener('popstate', restore);
+        return () => {
+            window.removeEventListener('wordweft:navigate', restore);
+            window.removeEventListener('popstate', restore);
+        };
+    }, [bookId, currentUser.id]);
+    const changeChapterControls = (search: string, filter: ChapterFilter) => {
+        setChapterControls({ search, filter });
+        if (isManageChapterRoute(bookId)) updateHistoryState({ wordWeftStudioChapterControls: { bookId, ownerId: currentUser.id, search, filter } });
+    };
     const [showPublishStoryDialog, setShowPublishStoryDialog] = useState(false);
+    const [resumeReleaseSelection, setResumeReleaseSelection] = useState<string[]>();
+    const reviewedChapterIds = useRef<string[]>([]);
     const [releaseTarget, setReleaseTarget] = useState<string | null>(null);
     const [reviewStoryUpdates, setReviewStoryUpdates] = useState(false);
     const [showReturnDraftConfirm, setShowReturnDraftConfirm] = useState(false);
-    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-cascade'; laterCount: number } | null>(null);
+    const [returnDraftError, setReturnDraftError] = useState('');
+    const [scheduleCancelTarget, setScheduleCancelTarget] = useState<{ id: string; title: string } | null>(null);
+    const [scheduleCancelError, setScheduleCancelError] = useState('');
+    const [chapterStatusError, setChapterStatusError] = useState('');
+    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number; laterReleaseLabels?: string[]; hasLaterSchedule?: boolean } | null>(null);
 
     useEffect(() => {
         if (!isImporting) return;
@@ -597,21 +951,49 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const book = currentUser.writtenBooks?.find(b => b.id === bookId);
 
     // Derived state
+    const listedChapterAddresses = book?.chapters.map(chapter => typeof chapter.id === 'string' ? chapter.id.trim() : '') ?? [];
+    const canVerifyChapterOrder = listedChapterAddresses.every(Boolean) && new Set(listedChapterAddresses).size === listedChapterAddresses.length;
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
-    const visibleChapters = (book?.chapters || []).filter(chapter => (chapterFilter === 'all' || chapter.status === chapterFilter) && chapter.title.toLowerCase().includes(chapterSearch.toLowerCase()));
-    const totalWords = book?.chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0) || 0;
+    const hasConfirmedStoryStatus = isBookPublished || book?.publicationStatus === 'draft';
+    const normalizeChapterSearchText = (text: string) => text.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/[‐‑‒–−]/gu, '-');
+    const chapterQuery = normalizeChapterSearchText(chapterSearch);
+    const searchedChapterNumber = chapterSearchNumber(chapterQuery);
+    const chaptersMatchingSearch = (book?.chapters || []).filter((chapter, index) =>
+        normalizeChapterSearchText(chapterRowTitle(chapter, index)).includes(chapterQuery) || searchedChapterNumber === index + 1);
+    const chapterStatusUnavailable = (chapter: Chapter) => chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled';
+    const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
+    const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
+    const countedChapters = book?.chapters.flatMap(chapter => {
+        const count = knownChapterMetric(chapter.wordCount);
+        return count === null ? [] : [count];
+    }) ?? [];
+    const totalWords = countedChapters.reduce((sum, count) => sum + count, 0);
+    const wordTotalLabel = countedChapters.length === (book?.chapters.length ?? 0) ? chapterWords(totalWords)
+        : countedChapters.length ? `${chapterWords(totalWords)} counted · Some word counts unavailable` : 'Word counts unavailable';
 
     const performChapterPublishToggle = async (chapterId: string) => {
         const action = `chapter-status:${chapterId}`;
-        if (pendingAction) return;
+        if (!book || pendingAction) return;
+        const index = book.chapters.findIndex(chapter => chapter.id === chapterId);
+        if (index < 0) return;
+        const expectedStatus = book.chapters[index].status === 'published' ? 'draft' : 'published';
+        const affected = expectedStatus === 'draft'
+            ? book.chapters.slice(index).filter(chapter => chapter.status === 'published' || chapter.status === 'scheduled').map(chapter => chapter.id)
+            : [chapterId];
         setPendingAction(action);
+        setChapterStatusError('');
         try {
             const updatedUser = await api.toggleChapterPublication(currentUser.id, bookId, chapterId);
+            const updatedStory = updatedUser?.id === currentUser.id && updatedUser.writtenBooks?.find(story => story.id === bookId);
+            if (!updatedStory || !affected.every(id => updatedStory.chapters?.some(chapter => chapter.id === id && chapter.status === expectedStatus))) {
+                throw new Error('WordWeft didn’t confirm the chapter status change. Check the chapter list before trying again.');
+            }
             onUserUpdate(updatedUser);
             setErrorMsg(null);
+            setChapterStatusTarget(null);
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'The chapter status could not be changed.');
+            setChapterStatusError(error instanceof Error && error.message ? error.message : 'The chapter status could not be changed.');
         } finally {
             setPendingAction(null);
         }
@@ -623,29 +1005,45 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const chapter = book.chapters[index];
         if (!chapter) return;
         if (chapter.status === 'published') {
-            const laterCount = book.chapters.slice(index + 1).filter(item => item.status === 'published' || item.status === 'scheduled').length;
-            if (laterCount > 0) {
-                setChapterStatusTarget({ id: chapter.id, title: chapter.title, mode: 'unpublish-cascade', laterCount });
-                return;
-            }
+            const laterReleases = book.chapters.slice(index + 1).flatMap((item, offset) => {
+                if (item.status !== 'published' && item.status !== 'scheduled') return [];
+                const ordinal = `Chapter ${(index + offset + 2).toLocaleString()}`;
+                const titlePoints = Array.from(typeof item.title === 'string' ? item.title.trim() : '');
+                const title = titlePoints.slice(0, 64).join('') + (titlePoints.length > 64 ? '…' : '');
+                return [{ label: `${ordinal}${title && title !== ordinal ? `: “${title}”` : ''} (${item.status})`, status: item.status }];
+            });
+            const laterCount = laterReleases.length;
+            setChapterStatusError('');
+            setChapterStatusTarget({
+                id: chapter.id,
+                title: chapterRowTitle(chapter, index),
+                mode: laterCount > 0 ? 'unpublish-cascade' : 'unpublish-single',
+                laterCount,
+                laterReleaseLabels: laterReleases.slice(0, 3).map(item => item.label),
+                hasLaterSchedule: laterReleases.some(item => item.status === 'scheduled'),
+            });
         } else {
             setReviewStoryUpdates(false);
             setReleaseTarget(chapterId);
-            return;
         }
-        void performChapterPublishToggle(chapterId);
     };
 
     const handleCancelSchedule = async (chapterId: string) => {
         const action = `chapter-status:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setScheduleCancelError('');
         try {
             const updatedUser = await api.cancelChapterSchedule(bookId, chapterId);
+            if (updatedUser.id !== currentUser.id) {
+                setScheduleCancelError('WordWeft didn’t confirm the cancellation. The chapter may still be scheduled.');
+                return;
+            }
             onUserUpdate(updatedUser);
+            setScheduleCancelTarget(null);
             setErrorMsg(null);
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'Could not cancel this schedule.');
+            setScheduleCancelError(error instanceof Error ? error.message : 'Could not cancel this schedule.');
         } finally {
             setPendingAction(null);
         }
@@ -655,14 +1053,19 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         const action = `delete-chapter:${chapterId}`;
         if (pendingAction) return;
         setPendingAction(action);
+        setDeleteChapterError('');
         try {
             const updatedUser = await api.deleteChapter(bookId, chapterId);
+            if (updatedUser.id !== currentUser.id) {
+                setDeleteChapterError('WordWeft didn’t confirm the chapter was deleted. Check the story before trying again.');
+                return;
+            }
             onUserUpdate(updatedUser);
+            setCopiedChapter(current => current?.bookId === bookId && current?.chapterId === chapterId ? null : current);
             setDeleteChapterTarget(null);
             setErrorMsg(null);
         } catch (e: any) {
-            setErrorMsg(e.message || 'The chapter could not be deleted. Please try again.');
-            setTimeout(() => setErrorMsg(null), 5000);
+            setDeleteChapterError(e.message || 'The chapter could not be deleted. Please try again.');
         } finally {
             setPendingAction(null);
         }
@@ -671,24 +1074,31 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const handleDeleteBook = async () => {
         if (pendingAction) return;
         setPendingAction('delete-book');
+        setDeleteBookError('');
         try {
             const updatedUser = await api.deleteBook(bookId);
+            if (updatedUser.id !== currentUser.id) {
+                setDeleteBookError('WordWeft didn’t confirm the story was deleted. Check Studio before trying again.');
+                return;
+            }
+            setShowDeleteBookConfirm(false);
             onUserUpdate(updatedUser);
             window.location.hash = '/write';
-        } catch (e: any) {
-            setErrorMsg(e.message || 'The story could not be deleted. Please try again.');
-            setTimeout(() => setErrorMsg(null), 5000);
+        } catch (failure) {
+            setDeleteBookError(failure instanceof Error && failure.message ? failure.message : 'The story could not be deleted. Please try again.');
         } finally {
             setPendingAction(null);
         }
     };
 
     const handleBookPublishToggle = async () => {
-        if (!book || pendingAction) return;
+        if (!book || pendingAction || !hasConfirmedStoryStatus) return;
         if (!isBookPublished) {
+            setResumeReleaseSelection(undefined);
             setShowPublishStoryDialog(true);
             return;
         }
+        setReturnDraftError('');
         setShowReturnDraftConfirm(true);
     };
 
@@ -696,13 +1106,18 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!book || pendingAction) return;
         try {
             setPendingAction('book-status');
+            setReturnDraftError('');
             const updatedUser = await api.setBookStatus(currentUser.id, bookId, 'draft');
+            const updatedStory = updatedUser.writtenBooks?.find(story => story.id === bookId);
+            if (updatedUser.id !== currentUser.id || updatedStory?.publicationStatus !== 'draft') {
+                setReturnDraftError('WordWeft didn’t confirm the return to draft. This story may still be public. Check its status before trying again.');
+                return;
+            }
             onUserUpdate(updatedUser);
             setShowReturnDraftConfirm(false);
             setErrorMsg(null);
-        } catch (e: any) {
-            setErrorMsg(e.message);
-            setTimeout(() => setErrorMsg(null), 5000);
+        } catch (error) {
+            setReturnDraftError(error instanceof Error && error.message ? error.message : 'Could not return this story to draft.');
         } finally {
             setPendingAction(null);
         }
@@ -712,6 +1127,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!book || pendingAction || chapterIds.length === 0) return;
         const target = book.chapters.filter(chapter => chapterIds.includes(chapter.id)).at(-1);
         if (!target) return;
+        reviewedChapterIds.current = chapterIds;
         setShowPublishStoryDialog(false);
         setReviewStoryUpdates(true);
         setReleaseTarget(target.id);
@@ -719,6 +1135,16 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
     const handleBookUpdate = async (updates: Partial<Book>) => {
         const updatedUser = await api.updateBookDetails(currentUser.id, bookId, updates);
+        const updatedBook = updatedUser.writtenBooks?.find(story => story.id === bookId);
+        if (updatedUser.id !== currentUser.id || !updatedBook) {
+            throw new Error('WordWeft didn’t confirm this story-details save. Your edits are still here.');
+        }
+        if (typeof updates.title === 'string' && updatedBook.title?.trim() !== updates.title.trim()) {
+            throw new Error('WordWeft didn’t confirm the new story title. Your edits are still here.');
+        }
+        if (updates.readingStatus && updates.readingStatus !== (book?.readingStatus || 'Ongoing') && updatedBook.readingStatus !== updates.readingStatus) {
+            throw new Error('WordWeft didn’t confirm the new reading status. Your edits are still here.');
+        }
         onUserUpdate(updatedUser);
     };
 
@@ -726,36 +1152,90 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (!file || isImportingRef.current) return;
         setErrorMsg(null);
         if (importInputRef.current) importInputRef.current.value = '';
-        try { validateManuscriptFile(file.name, file.size); } catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'Choose a supported manuscript.'); return; }
         const sequence = ++preflightSequence.current;
-        setStagedImport({ file, preview: null, error: '' });
-        try { const preview = await api.preflightManuscript(bookId, file); if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '' }); }
-        catch (failure) { if (sequence === preflightSequence.current) setStagedImport({ file, preview: null, error: failure instanceof Error ? failure.message : 'Could not check this manuscript.' }); }
+        try {
+            validateManuscriptFile(file.name, file.size);
+        } catch (failure) {
+            const error = failure instanceof Error ? failure.message : 'Choose a supported manuscript.';
+            setStagedImport({ file, preview: null, error, needsAnotherFile: true });
+            return;
+        }
+        setStagedImport({ file, preview: null, error: '', needsAnotherFile: false });
+        try {
+            const preview = await api.preflightManuscript(bookId, file);
+            if (!preview || !Array.isArray(preview.chapters) || !Array.isArray(preview.warnings)
+                || preview.chapters.some(chapter => !chapter || typeof chapter !== 'object')
+                || preview.warnings.some(warning => typeof warning !== 'string')) {
+                throw new Error('The manuscript preview couldn’t be confirmed. Your current chapters are unchanged.');
+            }
+            if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '', needsAnotherFile: false });
+        }
+        catch (failure) { if (sequence === preflightSequence.current) setStagedImport({ file, preview: null, error: failure instanceof Error ? failure.message : 'Could not check this manuscript.', needsAnotherFile: failure instanceof Error && 'status' in failure && failure.status === 400 }); }
     };
     const cancelPreflight = () => { preflightSequence.current++; setStagedImport(null); };
     useEffect(() => () => { preflightSequence.current++; }, [bookId]);
-    const performChapterAction = async (chapterId: string, direction?: -1 | 1) => {
-        if (!book || pendingAction) return;
+    const performChapterAction = async (chapterId: string, direction?: -1 | 1, keyboardOrigin?: HTMLElement | null) => {
+        if (!book || pendingAction || (direction && !canVerifyChapterOrder)) return;
         const chapterIds = direction ? movePrivateChapter(book.chapters, chapterId, direction) : null;
         if (direction && !chapterIds) return;
-        setPendingAction(direction ? 'reorder-chapters' : `duplicate-chapter:${chapterId}`);
+        setPendingAction(direction ? `reorder-chapter:${chapterId}` : `duplicate-chapter:${chapterId}`);
         setErrorMsg(null);
-        try { onUserUpdate(direction ? await api.reorderChapters(bookId, chapterIds!) : await api.duplicateChapter(bookId, chapterId)); }
-        catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The chapter could not be changed.'); }
+        setChapterOrderNotice(null);
+        setChapterActionError(null);
+        try {
+            const duplicate = direction ? null : await api.duplicateChapter(bookId, chapterId);
+            const updatedUser = duplicate ? duplicate.user : await api.reorderChapters(bookId, chapterIds!);
+            if (direction) {
+                const ordered = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters;
+                if (updatedUser.id !== currentUser.id || !chapterIds || !ordered
+                    || ordered.length !== chapterIds.length || ordered.some((chapter, index) => chapter.id !== chapterIds[index])) {
+                    throw new Error('WordWeft didn’t confirm the chapter order. Check the list before trying again.');
+                }
+                const chapterIndex = book.chapters.findIndex(chapter => chapter.id === chapterId);
+                const newIndex = ordered.findIndex(chapter => chapter.id === chapterId);
+                if (newIndex >= 0 && newIndex !== chapterIndex) {
+                    const title = chapterRowTitle(book.chapters[chapterIndex], chapterIndex);
+                    setChapterOrderNotice({ bookId, chapterId, title, position: newIndex + 1 });
+                }
+            } else if (duplicate) {
+                const copy = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters.find(chapter =>
+                    chapter.id === duplicate.chapterId && chapter.status === 'draft' && !chapter.publishedAt);
+                if (updatedUser.id !== currentUser.id || !copy?.id || book.chapters.some(chapter => chapter.id === copy.id)) {
+                    throw new Error('WordWeft didn’t confirm the new private draft. Check the chapter list before trying again.');
+                }
+                pendingCopyFocus.current = keyboardOrigin ? { ownerId: currentUser.id, bookId, chapterId: copy.id, origin: keyboardOrigin } : null;
+                setCopiedChapter({ bookId, chapterId: copy.id, title: copy.title || '' });
+            }
+            onUserUpdate(updatedUser);
+        }
+        catch (failure) {
+            const detail = failure instanceof Error ? failure.message : '';
+            if (direction) {
+                setChapterActionError({ bookId, ownerId: currentUser.id, chapterId, text: detail || 'The chapter order was not confirmed. Check the list before trying again.', failedMoveTitle: chapterRowTitle(book.chapters[book.chapters.findIndex(chapter => chapter.id === chapterId)], book.chapters.findIndex(chapter => chapter.id === chapterId)) });
+            } else {
+                setChapterActionError({ bookId, ownerId: currentUser.id, chapterId, text: `Could not duplicate this chapter.${detail ? ` ${detail}` : ''}` });
+            }
+        }
         finally { setPendingAction(null); }
     };
     const undoManuscript = async () => {
         if (!undoImport || pendingAction) return;
         setPendingAction('undo-import');
-        try { onUserUpdate(await api.undoManuscriptImport(bookId, undoImport.importId)); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
-        catch (failure) { setErrorMsg(failure instanceof Error ? failure.message : 'The import could not be undone.'); setShowUndoImport(false); }
+        setUndoImportError('');
+        try {
+            const updated = await api.undoManuscriptImport(bookId, undoImport.importId, undoImport.count);
+            if (updated.id !== currentUser.id) throw new Error('WordWeft didn’t confirm the imported chapters were removed.');
+            onUserUpdate(updated); setUndoImport(null); writeOptionalSessionValue(importUndoKey, 'null'); setShowUndoImport(false); setImportReview(null); setImportImageNotice(''); setImportNotice('The imported chapter batch was removed. Your previous manuscript stays saved.'); setErrorMsg(null); }
+        catch (failure) { setUndoImportError(failure instanceof Error ? failure.message : 'The import could not be undone.'); }
         finally { setPendingAction(null); }
     };
     const handleManuscriptImport = async (file?: File) => {
         if (!file || isImportingRef.current) return;
         isImportingRef.current = true;
+        setFailedImport(null);
         setErrorMsg(null);
         setImportNotice('');
+        setImportImageNotice('');
         try {
             validateManuscriptFile(file.name, file.size);
             setImportFileName(file.name);
@@ -768,10 +1248,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 setImportPhase(phase);
                 setImportPercent(percent);
             });
+            const savedBook = result.user?.writtenBooks?.find(story => story.id === bookId);
+            if (result.user?.id !== currentUser.id || !savedBook || !Number.isSafeInteger(result.importedChapters) || result.importedChapters < 1
+                || !Array.isArray(savedBook.chapters) || savedBook.chapters.length < (book?.chapters.length ?? 0) + result.importedChapters) {
+                throw new Error('WordWeft couldn’t confirm the new private draft chapters. Check the chapter list before trying again.');
+            }
             onUserUpdate(result.user);
             if (result.importId) { const undo = { importId: result.importId, count: result.importedChapters }; setUndoImport(undo); writeOptionalSessionValue(importUndoKey, JSON.stringify(undo)); }
-            const imageSummary = result.embeddedImages > 0 ? ` ${result.uploadedImages} embedded ${result.uploadedImages === 1 ? 'image was' : 'images were'} placed in the imported chapters.` : '';
-            setImportNotice(`${result.importedChapters} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.${imageSummary}`);
+            setImportImageNotice(importedImageSummary(result.embeddedImages, result.uploadedImages));
+            setImportNotice(`${result.importedChapters.toLocaleString()} ${result.importedChapters === 1 ? 'chapter' : 'chapters'} imported as private drafts.`);
             if (result.characterCandidates.length > 0) {
                 try {
                     const existing = await api.getCharactersByBookId(bookId);
@@ -783,7 +1268,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 }
             }
         } catch (error) {
-            setErrorMsg(error instanceof Error ? error.message : 'Could not import this manuscript.');
+            setFailedImport({ scope: importFailureScope, file, reason: error instanceof Error && error.message ? error.message : 'WordWeft could not confirm the manuscript import.' });
         } finally {
             releaseImportNavigationLockRef.current?.();
             releaseImportNavigationLockRef.current = null;
@@ -794,25 +1279,40 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     };
 
     const createImportedCharacters = async (names: string[]) => {
-        if (isCreatingImportedCharacters || names.length === 0) return;
+        if (isCreatingImportedCharacters || !importReview) return;
+        const requested = names.filter(name => importReview.candidates.includes(name));
+        if (requested.length === 0) return;
         setIsCreatingImportedCharacters(true);
-        const results = await Promise.allSettled(names.map(name => api.createCharacter({ bookId, name, role: 'Secondary' })));
-        const created = results.filter(result => result.status === 'fulfilled').length;
-        const failed = results.length - created;
-        setImportReview(null);
-        setImportNotice(`${created} ${created === 1 ? 'character' : 'characters'} added to the story bible.${failed ? ` ${failed} could not be added; you can add them manually from Characters.` : ''}`);
+        const results = await Promise.allSettled(requested.map(name => api.createCharacter({ bookId, name, role: 'Secondary' })));
+        const failedNames = requested.filter((_, index) => results[index].status === 'rejected');
+        const addedSoFar = (importReview.addedSoFar ?? 0) + requested.length - failedNames.length;
+        const addedCopy = `${addedSoFar} ${addedSoFar === 1 ? 'character' : 'characters'} added to the story bible.`;
+        if (failedNames.length) {
+            setImportReview({ ...importReview, candidates: failedNames, addedSoFar, retryNotice: `${addedCopy} ${failedNames.length} could not be added.` });
+            setImportNotice(`${addedCopy} ${failedNames.length} could not be added; you can also add them from Characters.`);
+        } else {
+            setImportReview(null);
+            setImportNotice(addedCopy);
+        }
         setIsCreatingImportedCharacters(false);
     };
 
     if (!book) {
-        return <div className="p-8">Book not found.</div>;
+        return <section className="ww-manage-book-page ww-manage-empty" aria-labelledby="ww-missing-manuscript-title">
+            <h1 id="ww-missing-manuscript-title">This story isn’t available in Studio.</h1>
+            <p>Check that you’re using the right account, or open another manuscript from your stories.</p>
+            <a href="/write?view=stories" className="ww-studio-primary">Open all your stories</a>
+        </section>;
     }
 
     const progressCopy = importProgressCopy({ phase: importPhase, percent: importPercent, elapsedSeconds: importElapsedSeconds });
-    const privateChapterCount = book.chapters.filter(chapter => chapter.status !== 'published').length;
-    const workspaceTitle = { chapters: book.title, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
+    const privateChapterCount = book.chapters.filter(chapter => chapter.status === 'draft').length;
+    const scheduledChapterCount = book.chapters.filter(chapter => chapter.status === 'scheduled').length;
+    const unavailableChapterStatusCount = book.chapters.length - publishedChapterCount - privateChapterCount - scheduledChapterCount;
+    const workspaceStoryTitle = typeof book.title === 'string' && book.title.trim() ? book.title.trim() : 'Untitled story';
+    const workspaceTitle = { chapters: workspaceStoryTitle, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
     const workspaceDescription = {
-        chapters: `${publishedChapterCount} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount} private ${privateChapterCount === 1 ? 'draft' : 'drafts'} · ${totalWords.toLocaleString()} words`,
+        chapters: `${publishedChapterCount.toLocaleString()} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount.toLocaleString()} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount.toLocaleString()} scheduled` : ''}${unavailableChapterStatusCount ? ` · Status unavailable for ${unavailableChapterStatusCount.toLocaleString()} ${unavailableChapterStatusCount === 1 ? 'chapter' : 'chapters'}` : ''} · ${wordTotalLabel}`,
         characters: 'Build your cast and link character details to your manuscript.',
         scenes: 'Connect your chapters, scenes, and story chronology.',
         bible: 'Build a living world, with chapter-aware reveals for your readers.',
@@ -822,51 +1322,138 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     return (
         <div className="ww-manage-book-page">
             <header className="ww-studio-pagehead ww-manage-heading">
-                <span className="ww-studio-eyebrow">{activeTab === 'chapters' ? 'Your story' : book.title}</span>
-                <div><div><h1>{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
+                <span className="ww-studio-eyebrow">{activeTab === 'chapters' ? 'Your story' : <bdi dir="auto" className="[overflow-wrap:anywhere]">{workspaceStoryTitle}</bdi>}</span>
+                <div><div><h1 ref={importReturnHeading} tabIndex={-1} dir="auto" className="[overflow-wrap:anywhere]">{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
-            {importNotice && <div className="ww-manage-import-notice" role="status">{importNotice}</div>}
-            {undoImport && <div className="ww-manage-import-notice">{undoImport.count} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => setShowUndoImport(true)} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
+            {failedImport?.scope === importFailureScope && <div className="ww-manage-error">
+                <p role="alert" id="manuscript-import-failure" className="[overflow-wrap:anywhere]">Import was not confirmed for “<bdi dir="auto">{failedImport.file.name}</bdi>”. <bdi dir="auto">{failedImport.reason}</bdi></p>
+                <p>Check your chapter list before trying again. Reviewing this file again won’t import it.</p>
+                <div className="flex flex-wrap gap-3">
+                    <button type="button" className="ww-studio-text-link" aria-describedby="manuscript-import-failure" onClick={() => void prepareManuscriptImport(failedImport.file)}>Review this file again</button>
+                    <button type="button" className="ww-studio-text-link" onClick={event => { if (event.detail === 0 && document.activeElement === event.currentTarget) importReturnHeading.current?.focus(); setFailedImport(null); }}>Dismiss</button>
+                </div>
+            </div>}
+            {(importNotice || importImageNotice) && <div className="ww-manage-import-notice" role="status">{importNotice}{importNotice && importImageNotice ? ' ' : ''}{importImageNotice}</div>}
+            {undoImport && <div className="ww-manage-import-notice">{undoImport.count.toLocaleString()} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
 
             <div className="ww-manage-workspace">
                 <nav className="ww-manage-tabs" aria-label="Story workspace">
                     {(['chapters', 'characters', 'bible', 'scenes', 'notes'] as Tab[]).map((tab) => (
-                        <button key={tab} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => { setActiveTab(tab); navigatePath(`/write/book/${bookId}/manage${tab === 'chapters' ? '' : `?tab=${tab}`}`); }} className={activeTab === tab ? 'active' : ''}>
+                        <a key={tab} aria-current={activeTab === tab ? 'page' : undefined} href={`/write/book/${encodeURIComponent(bookId)}/manage${tab === 'chapters' ? '' : `?tab=${tab}`}`} className={activeTab === tab ? 'active' : ''}>
                             <span>{tab === 'notes' ? 'Private notes' : tab === 'bible' ? 'Story Bible' : tab === 'scenes' ? 'Scenes & timeline' : tab.charAt(0).toUpperCase() + tab.slice(1)}</span>
-                            {tab === 'chapters' && <small>{book.chapters.length}</small>}
-                        </button>
+                            {tab === 'chapters' && <small>{book.chapters.length.toLocaleString()}</small>}
+                        </a>
                     ))}
                     <button onClick={() => setIsEditModalOpen(true)}>Story details</button>
-                    <button onClick={() => navigatePath(`/write/analytics?book=${bookId}`)}>Statistics</button>
+                    <a href={`/write/analytics?book=${encodeURIComponent(bookId)}`}>Statistics</a>
                 </nav>
-                <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${book.publicationStatus}`}>{isBookPublished ? 'Published' : 'Private story'}</span><a className="ww-studio-text-link" href={`/book/${book.id}`}>{isBookPublished ? 'Preview story' : 'Preview private story'} <ExternalLink size={16} /></a><DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => setShowPublishStoryDialog(true)} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button><button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button><button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => setShowDeleteBookConfirm(true)} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
+                <div className="ww-manage-workspace-toolbar"><span className={`ww-studio-status ${hasConfirmedStoryStatus ? book.publicationStatus : "unknown"}`}>{isBookPublished ? 'Published' : hasConfirmedStoryStatus ? 'Private story' : 'Publication status unavailable'}</span>{hasConfirmedStoryStatus && <a className="ww-studio-text-link" href={`/book/${encodeURIComponent(book.id)}`} target="_blank" rel="noopener">{isBookPublished ? 'Preview story' : 'Preview private story'}<span className="sr-only"> (opens in a new tab)</span> <ExternalLink size={16} aria-hidden="true" /></a>}<DisclosureMenu label="Story actions">{isBookPublished && <button onClick={() => { setResumeReleaseSelection(undefined); setShowPublishStoryDialog(true); }} disabled={pendingAction !== null}>Review story release</button>}<button onClick={() => importInputRef.current?.click()} disabled={isImporting}><Upload size={16} />{isImporting ? 'Importing…' : 'Import manuscript'}</button>{hasConfirmedStoryStatus && <button onClick={handleBookPublishToggle} disabled={pendingAction !== null}>{pendingAction === 'book-status' ? 'Updating…' : isBookPublished ? 'Return to draft' : 'Publish story'}</button>}<button onClick={() => setIsEditModalOpen(true)}>Edit story details</button><button className="danger" onClick={() => setShowDeleteBookConfirm(true)} disabled={pendingAction !== null}>Delete story</button></DisclosureMenu><input ref={importInputRef} className="sr-only" type="file" tabIndex={-1} aria-label="Import manuscript file" accept=".txt,.md,.markdown,.docx" disabled={isImporting} onChange={event => prepareManuscriptImport(event.target.files?.[0])} /></div>
                 {activeTab !== 'chapters' && <div className="ww-manage-guide-note">Private notes stay visible only to you. Public character fields linked in your manuscript appear in the reader’s story guide. Private fields stay hidden; spoiler details follow their reveal rules.</div>}
                 {activeTab === 'chapters' && (
                     <section className="ww-manage-chapters">
                         <div className="ww-manage-section-head">
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
-                            <p>{publishedChapterCount} of {book.chapters.length} published</p>
+                            <p>{publishedChapterCount.toLocaleString()} of {book.chapters.length.toLocaleString()} published</p>
                         </div>
-                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><label><Search size={17} /><input type="search" aria-label="Search chapters" placeholder="Search chapter titles" value={chapterSearch} onChange={event => setChapterSearch(event.target.value)} /></label><label>Status<select aria-label="Chapter status" value={chapterFilter} onChange={event => setChapterFilter(event.target.value as typeof chapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></label><span role="status">{visibleChapters.length} of {book.chapters.length} chapters</span></div>}
+                        {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" maxLength={chapterSearchLimit} aria-describedby={[chapterSearch.trim() && visibleChapters.length && "studio-chapter-search-keys",
+                            chapterSearchPasteWarning && "studio-chapter-paste-limit"].filter(Boolean).join(" ") || undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                                if (field.value.length - selected + text.length > chapterSearchLimit) {
+                                    event.preventDefault();
+                                    setChapterSearchPasteWarning(true);
+                                }
+                            }}
+                            onKeyDown={event => {
+                                if (event.key === 'Escape' && chapterSearch && !event.defaultPrevented && !event.nativeEvent.isComposing
+                                    && event.nativeEvent.keyCode !== 229 && !composingChapterSearch.current
+                                    && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setChapterSearchPasteWarning(false);
+                                    changeChapterControls('', chapterFilter);
+                                    return;
+                                }
+                                if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                const chapter = event.currentTarget.closest('section')?.querySelector<HTMLAnchorElement>('.ww-manage-chapter-list a[href$="/edit"]');
+                                if (!chapter) return;
+                                event.preventDefault();
+                                chapter.focus({ preventScroll: true });
+                                chapter.scrollIntoView({ block: 'center' });
+                            }}
+                            onCompositionStart={event => {
+                                composingChapterSearch.current = true;
+                                setChapterSearchDraft(event.currentTarget.value);
+                            }}
+                            onCompositionEnd={event => {
+                                if (!composingChapterSearch.current) { event.currentTarget.value = chapterSearch; return; }
+                                composingChapterSearch.current = false;
+                                setChapterSearchDraft(null);
+                                changeChapterControls(event.currentTarget.value, chapterFilter);
+                            }}
+                            onChange={event => {
+                                setChapterSearchPasteWarning(false);
+                                if (composingChapterSearch.current) setChapterSearchDraft(event.currentTarget.value);
+                                else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = chapterSearch;
+                                else changeChapterControls(event.currentTarget.value, chapterFilter);
+                            }} />{(chapterSearchDraft ?? chapterSearch) && <button type="button" aria-label="Clear chapter search" className="min-h-11 min-w-11 shrink-0 rounded-sm px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                                composingChapterSearch.current = false;
+                                setChapterSearchDraft(null);
+                                setChapterSearchPasteWarning(false);
+                                changeChapterControls('', chapterFilter);
+                                chapterSearchInput.current?.focus();
+                            }}>Clear</button>}</div><label>Status<select aria-label="Chapter status"  value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option>{(unavailableChapterStatusCount > 0 || chapterFilter === "unknown") && <option value="unknown">Status unavailable</option>}</select></label><span role="status">{visibleChapters.length === book.chapters.length
+                                ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
+                                : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
+                        {chapterSearchPasteWarning && <p id="studio-chapter-paste-limit" role="status" className="ww-planning-help">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
+                        {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">{visibleChapters.some(chapter => typeof chapter.id === 'string' && chapter.id.trim())
+                            ? 'Press Enter or Down Arrow to focus the first matching chapter.'
+                            : 'Matching chapters don’t have an editor address yet.'}</p>}
+                        {chapterOrderNotice?.bookId === bookId && <div className="ww-planning-help mb-3">
+                            <p className="font-semibold" role="status">“<bdi dir="auto">{chapterOrderNotice.title}</bdi>” moved to chapter {chapterOrderNotice.position.toLocaleString()}.</p>
+                            {visibleChapters.some(chapter => chapter.id === chapterOrderNotice.chapterId) && <button type="button" className="ww-studio-text-link min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                                const destination = document.getElementById(`studio-chapter-title-${encodeURIComponent(chapterOrderNotice.chapterId)}`);
+                                destination?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                destination?.focus({ preventScroll: true });
+                            }}>Show moved chapter</button>}
+                        </div>}
+                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>Private draft created: “<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
+                        {!canVerifyChapterOrder && <p className="ww-planning-help mb-3" role="status">Reordering is unavailable because WordWeft couldn’t verify every chapter address. Your manuscript stays where it is.</p>}
                         <div className="ww-manage-chapter-list">
-                            {book.chapters.length > 0 ? visibleChapters.map((chapter) => (
+                            {book.chapters.length > 0 ? visibleChapters.map((chapter) => {
+                                const index = book.chapters.indexOf(chapter);
+                                return (
                                 <ChapterListItem
                                     key={chapter.id}
                                     chapter={chapter}
                                     bookId={book.id}
-                                    index={book.chapters.indexOf(chapter)}
+                                    canSharePublicly={isBookPublished}
+                                    index={index}
+                                    previousChapterTitle={index > 0 ? chapterRowTitle(book.chapters[index - 1], index - 1) : undefined}
+                                    nextChapterTitle={index + 1 < book.chapters.length ? chapterRowTitle(book.chapters[index + 1], index + 1) : undefined}
                                     isBusy={pendingAction !== null}
+                                    duplicating={pendingAction === `duplicate-chapter:${chapter.id}`}
+                                    moving={pendingAction === `reorder-chapter:${chapter.id}`}
+                                    rowActionError={chapterActionError?.bookId === book.id && chapterActionError.ownerId === currentUser.id && chapterActionError.chapterId === chapter.id ? chapterActionError.text : undefined}
+                                    rowActionErrorTitle={chapterActionError?.bookId === book.id && chapterActionError.ownerId === currentUser.id && chapterActionError.chapterId === chapter.id ? chapterActionError.failedMoveTitle : undefined}
                                     onPublishToggle={() => handlePublishChapterToggle(chapter.id)}
-                                    onCancelSchedule={() => handleCancelSchedule(chapter.id)}
-                                    onDelete={() => setDeleteChapterTarget({ id: chapter.id, title: chapter.title })}
+                                    onCancelSchedule={() => { setScheduleCancelError(''); setScheduleCancelTarget({ id: chapter.id, title: chapterRowTitle(chapter, index) }); }}
+                                    onDelete={() => { setDeleteChapterError(''); setDeleteChapterTarget({ id: chapter.id, title: chapterRowTitle(chapter, index),
+                                        readerHistory: isBookPublished && chapter.status === 'published' ? 'live'
+                                            : chapter.publishedAt || chapter.status === 'published' || chapter.commentCount > 0 ? 'previous' : 'none',
+                                    }); }}
                                     onShare={() => setShareChapter(chapter)}
-                                    onDuplicate={() => performChapterAction(chapter.id)}
+                                    onDuplicate={event => performChapterAction(chapter.id, undefined, event.detail === 0 ? event.currentTarget.closest('details')?.querySelector('summary') : undefined)}
                                     onMove={direction => performChapterAction(chapter.id, direction)}
-                                    canMoveUp={!!movePrivateChapter(book.chapters, chapter.id, -1)}
-                                    canMoveDown={!!movePrivateChapter(book.chapters, chapter.id, 1)}
+                                    chapterCount={book.chapters.length}
+                                    canMoveUp={canVerifyChapterOrder && !!movePrivateChapter(book.chapters, chapter.id, -1)}
+                                    canMoveDown={canVerifyChapterOrder && !!movePrivateChapter(book.chapters, chapter.id, 1)}
                                 />
-                            )) : (
+                                );
+                            }) : (
                                 <div className="ww-manage-empty">
                                     <span>01</span>
                                     <h3>Every story starts with a blank page.</h3>
@@ -877,7 +1464,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3><p>Try another title or status.</p><button onClick={() => { setChapterSearch(''); setChapterFilter('all'); }}>Show all chapters</button></div>}
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty"><h3>No chapters match.</h3>{chapterSearch.trim() && <p className="[overflow-wrap:anywhere]">Searched for <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</p>}<p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : 'Try another title, chapter number, or status.'}</p>{chapterSearch.trim() && <p id="studio-chapter-filter-recovery" className="text-sm">{canExpandChapterSearch
+                            ? 'Search all statuses keeps the same chapter query and removes the status filter.'
+                            : 'Show all chapters clears the chapter search and removes the status filter.'}</p>}<button type="button" aria-describedby={chapterSearch.trim() ? "studio-chapter-filter-recovery" : undefined} onClick={event => {
+                            changeChapterControls(canExpandChapterSearch ? chapterSearch : '', 'all');
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) chapterSearchInput.current?.focus();
+                        }}>{canExpandChapterSearch ? 'Search all statuses' : 'Show all chapters'}</button>{chapterSearch.trim() && <button type="button" className="ml-2 min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            chapterSearchInput.current?.focus();
+                            chapterSearchInput.current?.select();
+                        }}>Edit chapter search</button>}</div>}
                     </section>
                 )}
 
@@ -895,22 +1490,28 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 onUpdate={handleBookUpdate}
             />
 
-            {releaseTarget && <ReleaseImpactDialog includePublishedUpdates={reviewStoryUpdates} bookId={bookId} chapterId={releaseTarget} bookTitle={book.title} onClose={() => setReleaseTarget(null)} onPublished={(updatedUser, storyBecomesPublic) => { onUserUpdate(updatedUser); setErrorMsg(null); if (storyBecomesPublic) setShowPublishCelebration(true); }} />}
+            {releaseTarget && <ReleaseImpactDialog includePublishedUpdates={reviewStoryUpdates} bookId={bookId} chapterId={releaseTarget} bookTitle={book.title} onBack={reviewStoryUpdates ? () => {
+                setResumeReleaseSelection(reviewedChapterIds.current);
+                setReleaseTarget(null);
+                setShowPublishStoryDialog(true);
+            } : undefined} onClose={() => setReleaseTarget(null)} onPublished={(updatedUser, storyBecomesPublic) => { onUserUpdate(updatedUser); setErrorMsg(null); if (storyBecomesPublic) setShowPublishCelebration(true); }} />}
             <PublishStoryDialog
                 isOpen={showPublishStoryDialog}
                 chapters={book.chapters}
+                resumeSelection={resumeReleaseSelection}
                 isPublishing={pendingAction === 'book-status'}
                 onClose={() => setShowPublishStoryDialog(false)}
                 onPublish={confirmStoryPublication}
             />
 
-            {stagedImport && <ManuscriptPreflightDialog file={stagedImport.file} preview={stagedImport.preview} error={stagedImport.error} onClose={cancelPreflight} onRetry={() => prepareManuscriptImport(stagedImport.file)} onConfirm={() => { const file = stagedImport.file; cancelPreflight(); void handleManuscriptImport(file); }} />}
-            <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove all ${undoImport?.count || 0} chapters from this import? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} onConfirm={undoManuscript} onCancel={() => setShowUndoImport(false)} />
+            {stagedImport && <ManuscriptPreflightDialog file={stagedImport.file} preview={stagedImport.preview} error={stagedImport.error} needsAnotherFile={stagedImport.needsAnotherFile} onChooseFile={() => importInputRef.current?.click()} onClose={cancelPreflight} onRetry={() => prepareManuscriptImport(stagedImport.file)} onConfirm={() => { const file = stagedImport.file; cancelPreflight(); void handleManuscriptImport(file); }} />}
+            <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove ${(undoImport?.count ?? 0).toLocaleString()} imported ${undoImport?.count === 1 ? 'chapter' : 'chapters'}? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} error={undoImportError} onConfirm={undoManuscript} onCancel={() => { setUndoImportError(''); setShowUndoImport(false); }} />
             {importReview && (
                 <ImportCharacterReviewDialog
                     candidates={importReview.candidates}
                     embeddedImages={importReview.embeddedImages}
                     uploadedImages={importReview.uploadedImages}
+                    retryNotice={importReview.retryNotice}
                     isSaving={isCreatingImportedCharacters}
                     onClose={() => setImportReview(null)}
                     onCreate={createImportedCharacters}
@@ -918,12 +1519,12 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             )}
 
             {isImporting && (
-                <div className="ww-import-progress-overlay" role="dialog" aria-modal="true" aria-labelledby="import-progress-title" aria-describedby="import-progress-detail">
-                    <div className="ww-import-progress-card" aria-busy="true">
+                <div className="ww-import-progress-overlay">
+                    <div ref={importProgressDialog} tabIndex={-1} className="ww-import-progress-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white" role="dialog" aria-modal="true" aria-labelledby="import-progress-title" aria-describedby="import-progress-detail" aria-busy="true">
                         <div className="ww-import-progress-mark" aria-hidden="true">
                             <span /><span /><span />
                         </div>
-                        <p className="ww-import-progress-eyebrow">Importing {importFileName}</p>
+                        <p className="ww-import-progress-eyebrow">Importing <bdi dir="auto">{importFileName}</bdi></p>
                         <h2 id="import-progress-title">{progressCopy.title}</h2>
                         <p id="import-progress-detail">{progressCopy.detail}</p>
                         <div className={`ww-import-progress-track ${progressCopy.determinate ? '' : 'indeterminate'}`} aria-hidden="true">
@@ -937,43 +1538,65 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <ConfirmDialog
                 isOpen={showReturnDraftConfirm}
                 title="Return story to draft?"
-                message="The story and every chapter will be removed from public reading. Your writing stays saved and can be published again later."
+                message={`The story and every chapter will be removed from public reading. Your writing stays saved and can be published again later. ${storyUnpublishScheduleNotice(book.chapters)}`}
                 confirmLabel="Return to draft"
                 processingLabel="Updating story…"
                 tone="warning"
                 isProcessing={pendingAction === 'book-status'}
+                error={returnDraftError}
                 onConfirm={confirmReturnStoryToDraft}
-                onCancel={() => setShowReturnDraftConfirm(false)}
+                onCancel={() => { setReturnDraftError(''); setShowReturnDraftConfirm(false); }}
             />
 
             <ConfirmDialog
                 isOpen={!!chapterStatusTarget}
-                title={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story with this chapter?' : 'Unpublish this chapter and later chapters?'}
+                title={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story with this chapter?' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish this chapter?' : 'Unpublish this chapter and later chapters?'}
                 message={chapterStatusTarget?.mode === 'publish-story'
                     ? `“${chapterStatusTarget?.title}” belongs to a private story. Publishing it will also publish the story and ${chapterStatusTarget?.laterCount ? `${chapterStatusTarget.laterCount} preceding ${chapterStatusTarget.laterCount === 1 ? 'chapter' : 'chapters'}` : 'make this its first public chapter'}.`
-                    : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.`}
-                confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : 'Unpublish chapters'}
+                    : chapterStatusTarget?.mode === 'unpublish-single'
+                        ? `Readers will no longer be able to open “${chapterStatusTarget.title}”. Your writing stays saved as a private draft.`
+                        : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount.toLocaleString()} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.${chapterStatusTarget?.laterReleaseLabels?.length ? ` Affected releases in your current chapter list: ${chapterStatusTarget.laterReleaseLabels.join('; ')}${chapterStatusTarget.laterCount > 3 ? `; and ${chapterStatusTarget.laterCount - 3} more` : ''}.` : ''}${chapterStatusTarget?.hasLaterSchedule ? ' Any affected scheduled releases will be cancelled.' : ''}`}
+                confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish chapter' : 'Unpublish chapters'}
                 processingLabel="Updating chapters…"
-                tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : 'warning'}
+                tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}
                 isProcessing={!!chapterStatusTarget && pendingAction === `chapter-status:${chapterStatusTarget.id}`}
+                error={chapterStatusError}
                 onConfirm={() => {
-                    if (!chapterStatusTarget) return;
-                    const id = chapterStatusTarget.id;
-                    setChapterStatusTarget(null);
-                    void performChapterPublishToggle(id);
+                    if (chapterStatusTarget) void performChapterPublishToggle(chapterStatusTarget.id);
                 }}
-                onCancel={() => setChapterStatusTarget(null)}
+                onCancel={() => { setChapterStatusError(''); setChapterStatusTarget(null); }}
             />
 
             {/* Delete Chapter Confirmation */}
             <ConfirmDialog
                 isOpen={!!deleteChapterTarget}
                 title="Delete Chapter"
-                message={`Are you sure you want to delete "${deleteChapterTarget?.title}"? This action cannot be undone.`}
+                message={<>Deleting “<bdi dir="auto">{deleteChapterTarget?.title}</bdi>” permanently removes its manuscript and version history.{
+                    deleteChapterTarget?.readerHistory === 'live'
+                        ? ' Readers will lose access to this chapter. Its comments and saved reading progress will also be removed.'
+                        : deleteChapterTarget?.readerHistory === 'previous'
+                            ? ' Any comments and saved reading progress from the previous release will also be removed.'
+                            : ''
+                } This cannot be undone.</>}
+                confirmLabel="Delete chapter"
                 onConfirm={() => deleteChapterTarget && handleDeleteChapter(deleteChapterTarget.id)}
-                onCancel={() => setDeleteChapterTarget(null)}
+                onCancel={() => { setDeleteChapterTarget(null); setDeleteChapterError(''); }}
+                error={deleteChapterError}
                 isProcessing={!!deleteChapterTarget && pendingAction === `delete-chapter:${deleteChapterTarget.id}`}
                 processingLabel="Deleting chapter…"
+            />
+
+            <ConfirmDialog
+                isOpen={!!scheduleCancelTarget}
+                title="Cancel this chapter’s release?"
+                message={<>“<bdi dir="auto" className="[overflow-wrap:anywhere]">{scheduleCancelTarget?.title || 'This chapter'}</bdi>” returns to a private draft. Its text stays saved and you can choose a new release time later.</>}
+                cancelLabel="Keep schedule"
+                confirmLabel="Cancel scheduled release"
+                processingLabel="Cancelling release…"
+                isProcessing={!!scheduleCancelTarget && pendingAction === `chapter-status:${scheduleCancelTarget.id}`}
+                error={scheduleCancelError}
+                onConfirm={() => { if (scheduleCancelTarget) void handleCancelSchedule(scheduleCancelTarget.id); }}
+                onCancel={() => { setScheduleCancelTarget(null); setScheduleCancelError(''); }}
             />
 
             {/* Delete Book Confirmation */}
@@ -984,8 +1607,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 confirmLabel="Delete Book"
                 processingLabel="Deleting story…"
                 isProcessing={pendingAction === 'delete-book'}
+                error={deleteBookError}
                 onConfirm={handleDeleteBook}
-                onCancel={() => setShowDeleteBookConfirm(false)}
+                onCancel={() => { setShowDeleteBookConfirm(false); setDeleteBookError(''); }}
             />
 
             {/* W4: Chapter-level share modal */}

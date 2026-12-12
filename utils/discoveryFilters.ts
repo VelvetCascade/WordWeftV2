@@ -1,3 +1,11 @@
+const searchSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+export const meetsMinimumSearchLength = (value: string) => {
+    const text = value.trim();
+    const characters = searchSegmenter ? searchSegmenter.segment(text) : text;
+    const iterator = characters[Symbol.iterator]();
+    return !iterator.next().done && !iterator.next().done;
+};
+
 export interface AvailableGenre { name: string; bookCount: number; readCount: number }
 const normalize = (value: string) => value.trim().toLocaleLowerCase();
 
@@ -9,10 +17,20 @@ export function availableGenreShortcuts(rows: AvailableGenre[], preferences: str
     ).slice(0, limit);
 }
 
-export function searchGenreCatalog(catalog: string[], selected: string[], query: string): string[] {
+export function searchGenreCatalog(catalog: string[], selected: string[], query: string, options?: { matchWordsInAnyOrder?: boolean; foldLatinAccents?: boolean }): string[] {
     const labels = new Map<string, string>();
     [...selected, ...catalog].forEach(value => { if (value.trim() && !labels.has(normalize(value))) labels.set(normalize(value), value); });
-    return [...labels.values()].filter(value => normalize(value).includes(normalize(query)));
+    const normalizeMatch = (value: string) => {
+        const lowered = normalize(value);
+        return options?.foldLatinAccents ? lowered.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1') : lowered;
+    };
+    const normalizedQuery = normalizeMatch(query);
+    if (!options?.matchWordsInAnyOrder) return [...labels.values()].filter(value => normalizeMatch(value).includes(normalizedQuery));
+    const words = normalizedQuery.split(/\s+/).filter(Boolean);
+    return [...labels.values()].filter(value => {
+        const label = normalizeMatch(value);
+        return words.every(word => label.includes(word));
+    });
 }
 
 function editDistance(a: string, b: string): number {
@@ -30,6 +48,6 @@ export function searchRecovery(query: string, rows: AvailableGenre[]): { genres:
     const relevant = rows.filter(row => row.bookCount > 0 && (normalize(row.name).includes(value) ||
         value.includes(normalize(row.name)) || (value.length >= 4 && editDistance(value, normalize(row.name)) <= 2)));
     const genres = availableGenreShortcuts(relevant.length ? relevant : rows, [], 3);
-    const queries = [...new Set(value.split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 3 && word !== value))].slice(0, 3);
+    const queries = [...new Set(value.split(/[^\p{L}\p{M}\p{N}\u200c\u200d]+/u).filter(word => word.length >= 3 && /[\p{L}\p{N}]/u.test(word) && word !== value))].slice(0, 3);
     return { genres, queries };
 }

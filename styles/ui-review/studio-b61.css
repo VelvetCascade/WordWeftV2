@@ -1,0 +1,8 @@
+/* Match the views series to its legend with readable dark-theme contrast. */
+.dark .ww-writer-v2 :is(.ww-trend-bars, .ww-trend-legend) > i:nth-of-type(2) {
+  background-color: var(--studio-teal);
+}
+
+.ww-writer-v2 :is(.ww-trend-bars, .ww-trend-legend) > i:nth-of-type(2) {
+  background-image: repeating-linear-gradient(135deg, transparent 0 2px, #fff7 2px 3px, transparent 3px 5px);
+}

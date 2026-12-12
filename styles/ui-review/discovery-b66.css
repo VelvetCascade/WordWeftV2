@@ -1,0 +1,17 @@
+@media (max-width: 600px) {
+    /* The Home shelves' compact covers need separate rows for genre and age. */
+    .ww-app .v2-discovery :is(.v2-shelf-grid, .v2-scroll-shelf) .ww-book-cover-wrap:has(> .ww-book-genre) > .ww-book-age {
+        top: 44px;
+    }
+}
+
+@media (max-width: 600px) and (pointer: coarse) {
+    .ww-app .v2-discovery :is(.v2-shelf-grid, .v2-scroll-shelf) .ww-book-cover-wrap > .ww-book-genre {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+        padding-block: 14px !important;
+    }
+    .ww-app .v2-discovery :is(.v2-shelf-grid, .v2-scroll-shelf) .ww-book-cover-wrap:has(> .ww-book-genre) > .ww-book-age {
+        top: 62px;
+    }
+}

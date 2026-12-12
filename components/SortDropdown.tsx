@@ -20,6 +20,16 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     const dropdownRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    const focusSortOption = (option?: HTMLElement | null) => {
+        const menu = menuRef.current;
+        if (!menu || !option) return;
+        option.focus({ preventScroll: true });
+        const optionBox = option.getBoundingClientRect();
+        const menuBox = menu.getBoundingClientRect();
+        const inset = 3;
+        if (optionBox.bottom > menuBox.bottom - inset) menu.scrollTop += optionBox.bottom - menuBox.bottom + inset;
+        else if (optionBox.top < menuBox.top + inset) menu.scrollTop -= menuBox.top - optionBox.top + inset;
+    };
     const close = (restoreFocus = false) => {
         setIsOpen(false);
         if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
@@ -39,7 +49,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     useEffect(() => {
         if (!isOpen) return;
         const frame = requestAnimationFrame(() => {
-            (menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') || menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus({ preventScroll: true });
+            focusSortOption(menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') || menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]'));
         });
         return () => cancelAnimationFrame(frame);
     }, [isOpen]);
@@ -47,13 +57,15 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     const keyboard = (event: React.KeyboardEvent) => {
         if (event.key === 'Escape' && isOpen) { event.preventDefault(); event.stopPropagation(); close(true); return; }
         if (event.key === 'Tab') { close(); return; }
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        if (!isOpen && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
         event.preventDefault();
         if (!isOpen) { setIsOpen(true); return; }
         const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') || []);
         const index = items.indexOf(document.activeElement as HTMLElement);
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-        items[next]?.focus({ preventScroll: true });
+        focusSortOption(items[next]);
     };
 
     const selectedOption = options.find(o => o.value === value);
@@ -74,7 +86,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
           transition-all duration-200 ease-out cursor-pointer whitespace-nowrap"
             >
                 <span className="text-text-body dark:text-dark-text-body">
-                    <span className="hidden sm:inline text-text-muted dark:text-dark-text-muted">{label}:</span>{' '}
+                    <span className="block text-left text-[11px] text-text-muted dark:text-dark-text-muted sm:inline sm:text-sm">{label}:</span>{' '}
                     <span className="font-semibold text-text-rich dark:text-dark-text-rich">{selectedOption?.label}</span>
                 </span>
                 <ChevronDownIcon className={`w-4 h-4 text-text-muted dark:text-dark-text-muted transition-transform duration-200 ease-out ${isOpen ? 'rotate-180' : ''}`} />

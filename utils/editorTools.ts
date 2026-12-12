@@ -47,7 +47,8 @@ export function removeEditorBlockFormatting(state: EditorState, name: string) {
         if (node.isTextblock && (node.type.name === name || !node.type.isInGroup('block'))) {
             const paragraph = state.schema.nodes.paragraph.create(null, node.content);
             parts.push({ node: paragraph, oldPosition, newPosition: position }); position += paragraph.nodeSize;
-        } else if (node.type.isInGroup('block') && node.type.name !== name) {
+        } else if (node.type.isInGroup('block') && (node.type.name !== name || (name === 'blockquote' && oldPosition !== from))) {
+            // Unwrap the selected quote, not separate quotes nested within it.
             parts.push({ node, oldPosition, newPosition: position }); position += node.nodeSize;
         } else node.forEach((child, offset) => collect(child, oldPosition + 1 + offset));
     };
@@ -69,8 +70,10 @@ export function continueAfterEditorBlock(state: EditorState, name: string) {
         if ($from.node(depth).type.name !== name) continue;
         const position = $from.after(depth);
         const next = state.doc.nodeAt(position);
-        const tr = closeHistory(state.tr);
-        if (!next || next.type.name !== 'paragraph' || next.content.size) tr.insert(position, state.schema.nodes.paragraph.create());
+        const tr = state.tr;
+        // An existing paragraph is a navigation target, not a reason to edit.
+        // Create a plain paragraph only when the following position has none.
+        if (!next || next.type.name !== 'paragraph') closeHistory(tr).insert(position, state.schema.nodes.paragraph.create());
         tr.setSelection(TextSelection.near(tr.doc.resolve(position + 1)));
         return tr.scrollIntoView();
     }

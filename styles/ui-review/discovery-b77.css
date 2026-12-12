@@ -1,0 +1,13 @@
+/* Separate the path back to the full catalogue from suggested searches. */
+.ww-app .search-results-page .ww-search-recovery > a[href="/category"] {
+    background-color: var(--ww-brand);
+    border-color: var(--ww-brand);
+    color: var(--ww-on-brand);
+    font-weight: 600;
+}
+
+@media (max-width: 480px) {
+    .ww-app .search-results-page .ww-search-recovery > a[href="/category"] {
+        flex: 0 0 100%;
+    }
+}

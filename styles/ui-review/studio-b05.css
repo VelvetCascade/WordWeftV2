@@ -1,0 +1,14 @@
+/* Keep a long pen name and location inside the live desktop profile preview. */
+.ww-profile-settings .ww-settings-context :is(h2, .ww-settings-preview-location) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the close button visible while the manuscript list scrolls. */
+.ww-editor-shell .ww-editor-mobile-sheet > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--studio-paper);
+  box-shadow: 0 1px 0 var(--studio-line);
+}

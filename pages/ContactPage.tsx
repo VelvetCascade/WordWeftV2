@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, LockKeyhole, Mail, Plus, Search } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -17,77 +17,409 @@ const helpTopics = [
     ['Why do I have to tap more than once?', 'Wait for the current action’s loading or saving state to finish before retrying. Check your connection and close any open menu or dialog. If taps still do not respond, tell us your device, browser and the control involved. Real-device touch issues are still being investigated.'],
     ['An image or manuscript upload failed.', 'Keep your original file. Check the file type and size shown by the upload control and your connection, then retry once the previous attempt finishes. An upload is complete only after its success state appears. Tell support the file type, size and error message; do not send private manuscript content.'],
     ['How do I save a story to my library?', 'Sign in, open a story and use its library control to save it. You can find your saved stories in Your library.'],
-    ['Can I publish a story somewhere else too?', 'Yes. Publishing on WordWeft is non-exclusive and you keep ownership of your original work. Read the Terms of Service for the licence needed to host and display your work.'],
+    ['Can I publish a story somewhere else too?', 'Yes. Publishing on WordWeft is non-exclusive and you keep ownership of your original work. Read the Terms of Service for the licence needed to host and display your work.', { href: '/terms#terms-ownership', label: 'Read the ownership terms' }],
     ['How do paragraph comments work?', 'Open the comment control beside a passage to discuss that part of the chapter. Chapter discussions are also available after the story text. Keep comments respectful and mark spoilers.'],
-    ['How do I mark a story as mature?', 'Choose the appropriate age rating and content warnings in your story details before publishing. Mature 18+ and Adult 21+ stories require an eligible writer account. See the Safety & Content Rules for the complete requirements.'],
+    ['How do I mark a story as mature?', 'Choose the appropriate age rating and content warnings in your story details before publishing. Mature 18+ and Adult 21+ stories require an eligible writer account. See the Safety & Content Rules for the complete requirements.', { href: '/safety#safety-3', label: 'Read the adult content rules' }],
     ['Can I unpublish a chapter?', 'Use your story’s chapter management controls to change its publication status. Keep your own copy of your manuscript and check the chapter’s status before sharing a link.'],
 ] as const;
+const MESSAGE_LIMIT = 5000;
+const SUBJECT_LIMIT = 200;
+const shortenSupportField = (excess: number, field: 'subject' | 'message') =>
+    `Remove ${excess.toLocaleString()} ${excess === 1 ? 'character' : 'characters'} from your ${field} before sending.`;
+
+type ContactReceiptStatus = 'pending' | 'sent' | 'failed' | 'unconfirmed';
+type ContactReceipt = { status: ContactReceiptStatus; reference?: string };
+// Keep only the short-lived result, never the message or contact information.
+const contactReceipts = new Map<string, ContactReceipt>();
+const contactReceiptListeners = new Set<() => void>();
+const maxContactReceipts = 32;
+const CONTACT_UNCONFIRMED = 'We couldn’t confirm delivery. Your draft is still here. Check with support before sending a duplicate.';
+const subscribeContactReceipt = (listener: () => void) => {
+    contactReceiptListeners.add(listener);
+    return () => { contactReceiptListeners.delete(listener); };
+};
+const updateContactReceipt = (key: string, receipt?: ContactReceiptStatus, reference?: string) => {
+    if (receipt && !contactReceipts.has(key) && contactReceipts.size >= maxContactReceipts) {
+        const oldestSettled = [...contactReceipts].find(([, value]) => value.status !== 'pending')?.[0];
+        if (!oldestSettled) return false;
+        contactReceipts.delete(oldestSettled);
+    }
+    if (receipt) {
+        contactReceipts.delete(key);
+        contactReceipts.set(key, { status: receipt, reference: receipt === 'sent' ? reference : undefined });
+    } else contactReceipts.delete(key);
+    contactReceiptListeners.forEach(listener => listener());
+    return true;
+};
+const contactReceiptKey = (viewerId?: string) => {
+    if (!viewerId || typeof window === 'undefined' || window.location.pathname !== '/contact') return null;
+    const entry = readHistoryState().wordWeftEntryId;
+    return typeof entry === 'string' && entry ? JSON.stringify([entry, window.location.search, viewerId]) : null;
+};
+
 const categories = [
     ['general', 'General support'], ['safety', 'Safety & abuse report'], ['copyright', 'Copyright / IP complaint'], ['privacy', 'Privacy request'], ['appeal', 'Appeal'], ['business', 'Business & partnerships'], ['legal', 'Legal request'], ['feedback', 'Feedback & suggestions'], ['other', 'Other'],
 ] as const;
 
+const SUPPORT_EMAIL = 'wordweftstudio@gmail.com';
+
 export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void }> = ({ currentUser, onSignIn }) => {
     const { trackEvent } = useAnalytics();
+    const [emailCopyStatus, setEmailCopyStatus] = useState<'idle' | 'copying' | 'copied' | 'unavailable'>('idle');
+    const copyTrigger = useRef<HTMLButtonElement>(null);
+    const emailCopyInFlight = useRef(false);
+    const manualCopyInput = useRef<HTMLInputElement>(null);
+    const selectManualEmail = () => {
+        if (document.activeElement !== copyTrigger.current && document.activeElement !== manualCopyInput.current) return;
+        manualCopyInput.current?.focus();
+        manualCopyInput.current?.select();
+    };
+    useEffect(() => {
+        if (emailCopyStatus === 'unavailable') selectManualEmail();
+    }, [emailCopyStatus]);
+    const copySupportEmail = async () => {
+        if (emailCopyInFlight.current) return;
+        emailCopyInFlight.current = true;
+        setEmailCopyStatus('copying');
+        try {
+            await navigator.clipboard.writeText(SUPPORT_EMAIL);
+            setEmailCopyStatus('copied');
+        } catch {
+            setEmailCopyStatus('unavailable');
+        } finally {
+            emailCopyInFlight.current = false;
+        }
+    };
+    const noteHeading = useRef<HTMLHeadingElement>(null);
+    const helpSearch = useRef<HTMLInputElement>(null);
+    const firstHelpQuestion = useRef<HTMLElement>(null);
+    const noHelpResults = useRef<HTMLHeadingElement>(null);
+    const jumpToNote = () => {
+        noteHeading.current?.focus({ preventScroll: true });
+        noteHeading.current?.scrollIntoView({ block: 'start' });
+    };
     useEffect(() => { trackEvent('support', 'contact_form_view'); }, []);
     const [initialDraft] = useState(() => {
         const saved = typeof window !== 'undefined' ? readHistoryState()?.wordWeftContact : undefined;
         return saved?.userId === (currentUser?.id || 'guest') ? saved : undefined;
     });
     const [query, setQuery] = useState(initialDraft?.query || '');
-    const [formData, setFormData] = useState({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '', ...initialDraft?.formData });
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitted, setSubmitted] = useState(false);
+    const [queryComposition, setQueryComposition] = useState<string | null>(null);
+    const composingHelp = useRef(false);
+    const helpViewer = currentUser?.id ?? null;
+    const helpPath = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '';
+    const [helpExpansion, setHelpExpansion] = useState(() => {
+        const saved = helpPath ? readHistoryState()?.wordWeftHelpExpansion : undefined;
+        const knownQuestions = new Set<string>(helpTopics.map(([question]) => question));
+        const questions = helpPath.startsWith('/contact') && saved?.path === helpPath && saved.viewer === helpViewer
+            && Array.isArray(saved.questions)
+            ? saved.questions.filter((question: unknown): question is string => typeof question === 'string' && knownQuestions.has(question))
+            : [];
+        return { path: helpPath, viewer: helpViewer, questions: new Set<string>(questions) };
+    });
+    const matchingHelpExpansion = helpExpansion.path === helpPath && helpExpansion.viewer === helpViewer;
+    useEffect(() => {
+        if (!matchingHelpExpansion || window.location.pathname !== '/contact') return;
+        updateHistoryState({ wordWeftHelpExpansion: {
+            path: helpExpansion.path, viewer: helpExpansion.viewer, questions: [...helpExpansion.questions],
+        } });
+    }, [helpExpansion, matchingHelpExpansion]);
+    const rememberHelpQuestion = (question: string, isOpen: boolean) => setHelpExpansion(previous => {
+        const sameScope = previous.path === helpPath && previous.viewer === helpViewer;
+        if (sameScope && previous.questions.has(question) === isOpen) return previous;
+        const questions = new Set(sameScope ? previous.questions : []);
+        if (isOpen) questions.add(question);
+        else questions.delete(question);
+        return { path: helpPath, viewer: helpViewer, questions };
+    });
+    const rawAccountEmail = typeof currentUser?.email === 'string' ? currentUser.email.trim() : '';
+    const accountEmail = useMemo(() => {
+        if (!/^[^\s@]+@[^\s@]+$/.test(rawAccountEmail)) return '';
+        if (typeof document === 'undefined') return rawAccountEmail;
+        const field = document.createElement('input');
+        field.type = 'email';
+        field.value = rawAccountEmail;
+        return field.validity.valid ? rawAccountEmail : '';
+    }, [rawAccountEmail]);
+    const [formData, setFormData] = useState({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '', ...initialDraft?.formData });
+    const receiptViewer = currentUser?.id;
+    const receiptKey = contactReceiptKey(receiptViewer);
+    const storedReceipt = useSyncExternalStore(subscribeContactReceipt, () => receiptKey ? contactReceipts.get(receiptKey) : undefined, () => undefined);
+    const [localSending, setLocalSending] = useState(false);
+    const [localSent, setLocalSent] = useState(false);
+    const [localReference, setLocalReference] = useState<{ viewerId?: string; reference: string } | null>(null);
+    const receipt = storedReceipt?.status;
+    const contactReference = receiptKey ? storedReceipt?.reference
+        : localReference?.viewerId === receiptViewer ? localReference?.reference : undefined;
+    const isSubmitting = receiptKey ? receipt === 'pending' : localSending;
+    const submitted = receiptKey ? receipt === 'sent' : localSent;
+    const confirmationHeading = useRef<HTMLHeadingElement>(null);
+    const [referenceCopy, setReferenceCopy] = useState<{ reference: string; success: boolean } | null>(null);
+    const referenceCopyRequest = useRef<{ reference: string } | null>(null);
+    const [copyingReference, setCopyingReference] = useState<string | null>(null);
+    const referenceCopyButton = useRef<HTMLButtonElement>(null);
+    const manualReferenceField = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        if (!referenceCopy || referenceCopy.success || referenceCopy.reference !== contactReference) return;
+        if (document.activeElement !== referenceCopyButton.current && document.activeElement !== manualReferenceField.current) return;
+        manualReferenceField.current?.focus();
+        manualReferenceField.current?.select();
+    }, [referenceCopy, contactReference]);
+    const copyReference = async (reference: string) => {
+        if (referenceCopyRequest.current?.reference === reference) return;
+        const request = { reference };
+        referenceCopyRequest.current = request;
+        setCopyingReference(reference);
+        setReferenceCopy(null);
+        try {
+            await navigator.clipboard.writeText(reference);
+            if (referenceCopyRequest.current === request) setReferenceCopy({ reference, success: true });
+        } catch {
+            if (referenceCopyRequest.current === request) setReferenceCopy({ reference, success: false });
+        } finally {
+            if (referenceCopyRequest.current === request) {
+                referenceCopyRequest.current = null;
+                setCopyingReference(null);
+            }
+        }
+    };
+    const contactSection = useRef<HTMLElement>(null);
+    useEffect(() => {
+        if (!submitted) return;
+        if (receiptKey && contactReceiptKey(receiptViewer) === receiptKey
+            && readHistoryState().wordWeftContact?.userId === receiptViewer) {
+            updateHistoryState({ wordWeftContact: undefined });
+        }
+        const active = document.activeElement;
+        if (active && active !== document.body && !contactSection.current?.contains(active)) return;
+        confirmationHeading.current?.focus({ preventScroll: true });
+        confirmationHeading.current?.scrollIntoView({ block: 'center' });
+    }, [submitted, receiptKey, receiptViewer]);
     const [incidentId] = useState(latestSupportIncident);
-    const [includeIncident, setIncludeIncident] = useState(false);
+    const [includeIncident, setIncludeIncident] = useState(() =>
+        Boolean(currentUser && incidentId && initialDraft?.includedIncidentId === incidentId));
     const [error, setError] = useState<string | null>(null);
+    const sendErrorText = error || (receipt === 'unconfirmed' ? CONTACT_UNCONFIRMED :
+        receipt === 'failed' ? 'Your message wasn’t sent. Your draft is still here. Try again.' : null);
+    const sendErrorRef = useRef<HTMLParagraphElement>(null);
+    const keyboardSubmit = useRef(false);
+    const restoreErrorFocus = useRef<Element | null>(null);
+    useEffect(() => {
+        const trigger = restoreErrorFocus.current;
+        if (isSubmitting || !error || !trigger) return;
+        restoreErrorFocus.current = null;
+        if (document.activeElement === trigger || document.activeElement === document.body) {
+            sendErrorRef.current?.focus();
+        }
+    }, [error, isSubmitting]);
+    const [nameError, setNameError] = useState('');
+    const longName = formData.name.length > 100;
+    const [subjectError, setSubjectError] = useState('');
+    const subjectTooLong = formData.subject.length > SUBJECT_LIMIT;
+    const [messageError, setMessageError] = useState('');
+    const messageToSend = `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}`;
+    const messageTooLong = messageToSend.length > MESSAGE_LIMIT;
     useEffect(() => {
         if (window.location.pathname !== '/contact' || submitted) return;
-        updateHistoryState({ wordWeftContact: { userId: currentUser?.id || 'guest', query, formData } });
-    }, [currentUser?.id, query, formData, submitted]);
+        updateHistoryState({ wordWeftContact: {
+            userId: currentUser?.id || 'guest', query, formData,
+            includedIncidentId: currentUser && includeIncident && incidentId ? incidentId : undefined,
+        } });
+    }, [currentUser?.id, query, formData, submitted, includeIncident, incidentId]);
     const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         setFormData(previous => ({ ...previous, [event.target.name]: event.target.value }));
+        if (event.target.name === 'name') setNameError('');
+        if (event.target.name === 'subject') setSubjectError('');
+        if (event.target.name === 'message') setMessageError('');
+        if (receiptKey && (receipt === 'failed' || receipt === 'unconfirmed')) updateContactReceipt(receiptKey);
         setError(null);
     };
     const handleSubmit = async (event: React.FormEvent) => {
-        event.preventDefault(); setIsSubmitting(true); setError(null);
+        event.preventDefault();
+        if (messageTooLong || subjectTooLong || isSubmitting || (receiptKey && contactReceipts.get(receiptKey)?.status === 'pending')) return;
+        if (!formData.name.trim() || formData.name.length > 100) {
+            setNameError(!formData.name.trim() ? 'Enter your name, not just spaces.' : 'Use 100 characters or fewer for your name.');
+            const name = document.getElementById('contact-name');
+            name?.focus({ preventScroll: true });
+            name?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        if (!formData.subject.trim() || formData.subject.length > SUBJECT_LIMIT) {
+            setSubjectError(!formData.subject.trim() ? 'Enter a subject, not just spaces.' : `${shortenSupportField(formData.subject.length - SUBJECT_LIMIT, "subject")} Your full text is still here.`);
+            const subject = document.getElementById('contact-subject');
+            subject?.focus({ preventScroll: true });
+            subject?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        if (!formData.message.trim()) {
+            setMessageError('Write a message so support knows what happened.');
+            const message = document.getElementById('contact-message');
+            message?.focus({ preventScroll: true });
+            message?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        const trigger = keyboardSubmit.current ? document.activeElement : null;
+        keyboardSubmit.current = false;
+        if (receiptKey && !updateContactReceipt(receiptKey, 'pending')) {
+            setError('Other support messages are still sending. Please wait before trying again.');
+            return;
+        }
+        if (!receiptKey) setLocalSending(true);
+        setError(null);
+        let explicitlyRejected = false;
         try {
-            await api.submitGrievance({ ...formData, message: `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}` });
-            updateHistoryState({ wordWeftContact: undefined });
-            setSubmitted(true);
-            setFormData({ name: currentUser?.name || '', email: currentUser?.email || '', category: '', subject: '', message: '' });
-        } catch (failure) { setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again later.'); }
-        finally { setIsSubmitting(false); }
+            const result = await api.submitGrievance({ ...formData, email: accountEmail || formData.email.trim(), message: messageToSend });
+            if (result?.success !== true) {
+                explicitlyRejected = result?.success === false;
+                const explanation = explicitlyRejected && typeof result?.message === 'string' ? result.message.trim() : '';
+                throw new Error(explanation || 'Your message wasn’t sent. Your draft is still here. Try again.');
+            }
+            const reference = typeof result.grievanceId === 'string' ? result.grievanceId.trim() : '';
+            if (receiptKey) updateContactReceipt(receiptKey, 'sent', reference || undefined);
+            else {
+                setLocalSent(true);
+                setLocalReference(reference ? { viewerId: receiptViewer, reference } : null);
+            }
+            setIncludeIncident(false);
+            setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' });
+        } catch (failure) {
+            // A clear 4xx rejection can be shown as such. Timeouts and missing receipts can have an unknown outcome.
+            explicitlyRejected ||= failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
+            restoreErrorFocus.current = trigger;
+            if (receiptKey) updateContactReceipt(receiptKey, explicitlyRejected ? 'failed' : 'unconfirmed');
+            setError(explicitlyRejected && failure instanceof Error ? failure.message : CONTACT_UNCONFIRMED);
+        }
+        finally { if (!receiptKey) setLocalSending(false); }
     };
-    const topics = helpTopics.filter(topic => topic.join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+    const normalizeHelpSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase()
+        .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC')
+        .replace(/['’]/g, '').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ');
+    const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
+    const topics = helpTopics.filter(([question, answer, policy]) => {
+        const text = normalizeHelpSearch([question, answer, policy?.label ?? ''].join(' '));
+        return keywords.every(keyword => text.includes(keyword));
+    });
     return (
         <div className="wv-support">
-            <main className="wv-support-shell">
+            <div className="wv-support-shell">
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
-                <label className="wv-help-search"><Search size={21} aria-hidden="true" /><span className="sr-only">Search help topics</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search help topics" /></label>
+                <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
+                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" aria-describedby={keywords.length ? topics.length ? 'help-search-keyboard-hint' : 'help-search-no-results-keys' : undefined} value={queryComposition ?? query}
+                    onPaste={event => {
+                        const raw = event.clipboardData.getData('text/plain');
+                        const text = raw.replace(/[\r\n]+/g, ' ');
+                        if (raw === text) return;
+                        event.preventDefault();
+                        const input = event.currentTarget;
+                        input.setRangeText(text, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, 'end');
+                        if (composingHelp.current) setQueryComposition(input.value);
+                        else setQuery(input.value);
+                    }}
+                    onCompositionStart={event => { composingHelp.current = true; setQueryComposition(event.currentTarget.value); }}
+                    onCompositionEnd={event => {
+                        if (!composingHelp.current) { event.currentTarget.value = query; return; }
+                        composingHelp.current = false;
+                        setQueryComposition(null);
+                        setQuery(event.currentTarget.value);
+                    }}
+                    onKeyDown={event => {
+                        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                            || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingHelp.current) return;
+                        if (event.key !== 'Enter' || !keywords.length) return;
+                        const first = firstHelpQuestion.current ?? noHelpResults.current;
+                        if (!first) return;
+                        event.preventDefault();
+                        first.focus();
+                    }}
+                    onChange={event => { if (composingHelp.current) setQueryComposition(event.currentTarget.value); else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query; else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" onKeyDown={event => {
+                    if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                        || event.nativeEvent.isComposing || composingHelp.current) return;
+                    event.preventDefault();
+                    composingHelp.current = false;
+                    setQueryComposition(null);
+                    setQuery('');
+                    helpSearch.current?.focus();
+                }} className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { composingHelp.current = false; setQueryComposition(null); setQuery(''); helpSearch.current?.focus(); }}>Clear</button>}</div>
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
-                        <div className="wv-faq-list">{topics.map(([question, answer]) => <details className="wv-faq" key={question}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}{!topics.length && <div className="wv-empty" role="status"><h3>No matching help topics</h3><p>Try another word, or send us a note.</p><button type="button" className="wv-button" onClick={() => setQuery('')}>Clear search</button></div>}</div>
-                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</a><p>Include your username and a story or chapter link where relevant.</p></div></aside>
+                        <div role="status" aria-atomic="true">
+                            {query.trim() && !keywords.length ? <p className="mb-3 text-sm font-medium">Enter a word to search help topics.</p>
+                                : keywords.length > 0 && topics.length > 0 ? <p className="mb-3 text-sm font-medium">{topics.length.toLocaleString()} matching help {topics.length === 1 ? 'topic' : 'topics'}</p> : null}
+                        </div>
+                        {keywords.length > 0 && topics.length > 0 && <p id="help-search-keyboard-hint" className="wv-hint mb-3">Press Enter in the search box to go to the first result.</p>}
+                        <div className="wv-faq-list">{topics.map(([question, answer, policy], index) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onKeyDown={event => {
+                            if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            rememberHelpQuestion(question, false);
+                            event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                        }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined}>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-accent underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
+                            <div role="status"><h3 ref={noHelpResults} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No matching help topics</h3><p className="[overflow-wrap:anywhere]">No help topics matched <q><bdi>{query.trim()}</bdi></q>. Try another word, or get help from WordWeft.</p><p id="help-search-no-results-keys" className="wv-hint mt-2 text-sm">Press Enter in the search box to go to these suggestions.</p></div>
+                            <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
+                            <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
+                        </div>}</div>
+                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p><button ref={copyTrigger} type="button" className="wv-button mt-3" aria-disabled={emailCopyStatus === 'copying' || undefined} onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copying' ? <p>Copying email address…</p> : emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <><input ref={manualCopyInput} readOnly aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 min-h-11 w-full min-w-0 rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} /><button type="button" className="wv-button mt-2 min-h-11" onClick={() => {
+                            setEmailCopyStatus('idle');
+                            copyTrigger.current?.focus();
+                        }}>Hide manual email field</button></>}</div></aside>
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>
-                    <section className="wv-contact-form" aria-labelledby="help-note">
-                        <h2 id="help-note">Send us a note</h2>
-                        {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>The grievance submission form is available to signed-in users. You can also contact us directly by email.</p><a href="/auth" onClick={event => { if (onSignIn) { event.preventDefault(); onSignIn(); } }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3>Message sent</h3><p>Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p><button type="button" onClick={() => setSubmitted(false)} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
-                            {error && <p className="wv-error" role="alert">{error}</p>}
+                    <section ref={contactSection} className="wv-contact-form" aria-labelledby="help-note">
+                        <h2 id="help-note" ref={noteHeading} tabIndex={-1}>Send us a note</h2>
+                        {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>Sign in to use this form, or send your message by email.</p><div className="flex flex-wrap gap-2"><a href="/auth" onClick={event => {
+                        if (!onSignIn || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        onSignIn();
+                    }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button">Email support instead</a></div></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1} aria-describedby="contact-sent-next contact-sent-reference">Message sent</h3><p id="contact-sent-next">Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p>{contactReference && <div>
+                            <p id="contact-sent-reference" className="[overflow-wrap:anywhere]"><strong>Support reference:</strong> <bdi>{contactReference}</bdi></p>
+                            <button ref={referenceCopyButton} type="button" className="wv-button mt-2 min-h-11" aria-disabled={copyingReference === contactReference || undefined} onClick={() => void copyReference(contactReference)}>Copy reference</button>
+                            {copyingReference === contactReference && <p role="status">Copying reference…</p>}
+                            {referenceCopy?.reference === contactReference && (referenceCopy.success
+                                ? <p role="status">Reference copied.</p>
+                                : <div onKeyDown={event => {
+                                    if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
+                                    event.preventDefault(); setReferenceCopy(null); referenceCopyButton.current?.focus();
+                                  }}><label className="wv-field mt-2">Copy the reference from this field
+                                    <input ref={manualReferenceField} readOnly dir="auto" value={contactReference} onFocus={event => event.currentTarget.select()} />
+                                  </label><button type="button" className="wv-button mt-2 min-h-11" onClick={() => { setReferenceCopy(null); referenceCopyButton.current?.focus(); }}>Hide manual reference</button></div>)}
+                        </div>}{!contactReference && <p id="contact-sent-reference">No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                            <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
+                            <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
-                                <label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" /></label>
-                                <label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={formData.email} onChange={handleChange} required readOnly={!!currentUser.email} /></label>
+                                <div><label className="wv-field" htmlFor="contact-name">Full name <span aria-hidden="true">*</span><input dir="auto" id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || longName || undefined} aria-describedby={nameError || longName ? 'contact-name-error' : undefined} /></label>{(nameError || longName) && <p id="contact-name-error" className="wv-error mt-2" role={nameError ? "alert" : "status"}>{nameError || `Your name has ${formData.name.length.toLocaleString()} characters. Shorten it to ${(100).toLocaleString()} or fewer.`}</p>}</div>
+                                <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={accountEmail || formData.email} onChange={handleChange} required readOnly={!!accountEmail} aria-describedby="contact-email-note" /></label><span className="wv-contact-email-note" id="contact-email-note">{accountEmail ? "Uses the email on your account." : "Enter an email address where support can reply."}</span></div>
                             </div>
-                            <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                            <label className="wv-field" htmlFor="contact-subject">Subject <span aria-hidden="true">*</span><input id="contact-subject" name="subject" value={formData.subject} onChange={handleChange} required placeholder="A short description" /></label>
-                            <label className="wv-field" htmlFor="contact-message">Your message <span aria-hidden="true">*</span><textarea id="contact-message" name="message" value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." /></label>
-                            <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} /><button type="submit" disabled={isSubmitting} className="wv-button wv-button-primary">{isSubmitting ? 'Sending…' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button><p className="wv-hint">All fields are required. Your message is sent to the WordWeft support team.</p>
+                            <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" aria-describedby={(formData.category === "privacy" || formData.category === "safety" || formData.category === "appeal" || formData.category === "copyright") ? "contact-topic-guidance" : undefined} value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{formData.category === "privacy" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Describe the privacy request without adding passwords, payment details, or identity documents.</p>}{formData.category === "safety" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Share the link and explain what happened. Leave out private information about yourself or anyone else.</p>}{formData.category === "copyright" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Include the WordWeft story link and identify the original work. A public link to it helps if you have one.</p>}{formData.category === "appeal" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Include the decision or its reference, if you have one, and explain what you’d like us to reconsider.</p>}
+                            <label className="wv-field" htmlFor="contact-subject"><span id="contact-subject-label">Subject</span> <span aria-hidden="true">*</span><input dir="auto" id="contact-subject" aria-labelledby="contact-subject-label" name="subject" aria-invalid={!!subjectError || subjectTooLong || undefined} aria-describedby={subjectError ? "contact-subject-length contact-subject-error" : "contact-subject-length"} value={formData.subject} onChange={handleChange} required placeholder="A short description" /><span id="contact-subject-length" className="wv-hint">{formData.subject.length.toLocaleString()} of {SUBJECT_LIMIT.toLocaleString()} characters{subjectTooLong && !subjectError && <span role="status" className="block font-semibold">{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, "subject")}</span>}</span>{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block" role="alert">{subjectError}</span>}</label>
+                            <label className="wv-field" htmlFor="contact-message"><span id="contact-message-label">Your message</span> <span aria-hidden="true">*</span><textarea dir="auto" id="contact-message" name="message" aria-labelledby="contact-message-label" aria-describedby={messageError ? "contact-message-length contact-message-error" : "contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what happened. Include a story or chapter link if it helps." /></label>{messageError && <p id="contact-message-error" className="wv-error -mt-3" role="alert">{messageError}</p>}<p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, "message")}</span>}</p>
+                            <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
+                            </fieldset>
+                            {sendErrorText && <p id="contact-send-error" ref={sendErrorRef} dir="auto" tabIndex={-1} className="wv-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
+                            {receipt === 'unconfirmed' && !isSubmitting && <div>
+                                <p id="contact-resend-warning" className="wv-hint">Check delivery first. Resending may create a duplicate message.</p>
+                                <a className="wv-button min-h-11 w-fit" href={`mailto:${SUPPORT_EMAIL}`}>Email support to check delivery</a>
+                            </div>}
+                            {(messageTooLong || subjectTooLong) && <div id="contact-send-length-reason" className="wv-hint">
+                                {subjectTooLong && <p>{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, 'subject')}</p>}
+                                {messageTooLong && <p>{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, 'message')}</p>}
+                            </div>}
+                            <button type="submit" aria-describedby={[isSubmitting ? 'contact-send-state' : '', messageTooLong || subjectTooLong ? 'contact-send-length-reason' : '', sendErrorText && !isSubmitting ? 'contact-send-error' : '', receipt === 'unconfirmed' && !isSubmitting ? 'contact-resend-warning' : ''].filter(Boolean).join(' ') || undefined} onClick={event => {
+                                if (isSubmitting) { event.preventDefault(); return; }
+                                const active = document.activeElement;
+                                // Do not send a support message from Enter in another form field.
+                                if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form
+                                    && (active.type === 'text' || active.type === 'email')) {
+                                    event.preventDefault();
+                                    return;
+                                }
+                                keyboardSubmit.current = event.detail === 0;
+                            }} disabled={messageTooLong || subjectTooLong} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Sending…' : receipt === 'failed' ? 'Retry sending' : receipt === 'unconfirmed' ? 'Resend message' : 'Send message'} {!isSubmitting && <ArrowRight size={18} />}</button>{isSubmitting && <p id="contact-send-state" role="status" className="wv-hint">Sending this message. You can edit it again if sending fails.</p>}
                         </form>}
                     </section>
                 </div>
-            </main>
+            </div>
             <AdUnit format="horizontal" /><Footer />
         </div>
     );

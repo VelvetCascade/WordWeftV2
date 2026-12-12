@@ -1,0 +1,14 @@
+/* Size the scrolling manuscript from the actual height of its wrapped top bar. */
+@media (max-width: 380px) {
+  .ww-writer-v2 .ww-editor-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .ww-writer-v2 .ww-editor-shell > .ww-editor-workspace {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+  }
+}

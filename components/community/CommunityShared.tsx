@@ -4,15 +4,16 @@ import { createPortal } from 'react-dom';
 import { X, MessageCircle, BadgeCheck } from 'lucide-react';
 import type { User } from '../../types';
 import type { AuthorSummary } from '../../types/community';
+import { knownCommunityBadges } from '../../utils/community';
 import { ResilientImage } from '../ResilientImage';
 import '../../styles/community.css';
 
-export const CommunityModal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; busy?: boolean }> = ({ title, onClose, children, busy = false }) => {
+export const CommunityModal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; busy?: boolean; focusHeading?: boolean }> = ({ title, onClose, children, busy = false, focusHeading = false }) => {
   const titleId = useId();
   const panel = useDialog(true, onClose, !busy);
   return createPortal(<div className="community-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <div ref={panel} tabIndex={-1} className="community-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <header className="community-modal-header"><h2 id={titleId}>{title}</h2><button type="button" className="community-icon-button" disabled={busy} onClick={onClose} aria-label="Close dialog"><X size={20} /></button></header>
+      <header className="community-modal-header"><h2 id={titleId} tabIndex={focusHeading ? -1 : undefined} data-dialog-focus={focusHeading || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{title}</h2><button type="button" className="community-icon-button" disabled={busy} onClick={onClose} aria-label="Close dialog"><X size={20} /></button></header>
       {children}
     </div>
   </div>, document.body);
@@ -26,10 +27,22 @@ export const CommunitySession: React.FC<{ user: User | null; onSignIn: () => voi
     {signInOpen && <CommunityModal title="A good story starts a conversation." onClose={() => setSignInOpen(false)}><div className="community-dialog-body"><p>Sign in to join circles, share your writing, and talk with the people behind your next favorite story.</p><div className="community-dialog-actions"><button className="community-button" onClick={() => setSignInOpen(false)}>Keep exploring</button><button className="community-button primary" onClick={() => { setSignInOpen(false); onSignIn(); }}>Sign in to WordWeft</button></div></div></CommunityModal>}
   </SessionContext.Provider>;
 };
-export const CommunityAuthor: React.FC<{ author: AuthorSummary; date?: string }> = ({ author, date }) => <div className="community-author">
-  <a href={`/author/${encodeURIComponent(author.id)}`} className="community-avatar" aria-label={`${author.name}'s profile`}><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="community-avatar-image" /></a>
-  <div><a href={`/author/${encodeURIComponent(author.id)}`} className="community-author-name">{author.name}</a><span className="community-badges">{author.badges.map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date && <time dateTime={date}>{new Date(date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>}</div>
+export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: string }> = ({ author, date }) => {
+  const formattedDate = typeof date === 'string' && date.trim() ? new Date(date) : null;
+  const dateOnly = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const datePrefix = typeof date === 'string' ? /^\d{4}-\d{2}-\d{2}(?=$|T)/.exec(date)?.[0] : undefined;
+  const calendarDate = datePrefix ? new Date(datePrefix + 'T00:00:00Z') : null;
+  const calendarValid = !calendarDate || (Number.isFinite(calendarDate.getTime()) && calendarDate.toISOString().slice(0, 10) === datePrefix);
+  const dateYear = dateOnly ? formattedDate?.getUTCFullYear() : formattedDate?.getFullYear();
+  const authorName = typeof author?.name === 'string' && author.name.trim() ? author.name.trim() : 'Author unavailable';
+  const authorId = typeof author?.id === 'string' && author.id.trim() ? author.id.trim() : null;
+  const identity = <><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author?.avatarUrl} alt="" fallbackLabel={authorName} className="community-avatar-image" /></span><bdi dir="auto">{authorName}</bdi></>;
+  return <div className="community-author relative !block min-h-[38px] ps-12">
+  {authorId ? <a href={`/author/${encodeURIComponent(authorId)}`} className="community-author-name">{identity}</a> : <span className="community-author-name">{identity}</span>}<span className="community-badges">{knownCommunityBadges(author?.badges).map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date != null && (calendarValid && formattedDate && Number.isFinite(formattedDate.getTime())
+    ? <time dateTime={date}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', year: dateYear === new Date().getFullYear() ? undefined : 'numeric', ...(dateOnly ? { timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit' }) })}</time>
+    : <span className="community-muted text-xs">Date unavailable</span>)}
 </div>;
-export const CommunityEmpty: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => <div className="community-empty"><MessageCircle size={30} strokeWidth={1.3} aria-hidden="true" /><h3>{title}</h3><p>{children}</p></div>;
+};
+export const CommunityEmpty: React.FC<{ title: string; children: React.ReactNode; headingRef?: React.Ref<HTMLHeadingElement> }> = ({ title, children, headingRef }) => <div className="community-empty"><MessageCircle size={30} strokeWidth={1.3} aria-hidden="true" /><h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={headingRef ? "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" : undefined}>{title}</h3><p>{children}</p></div>;
 export const CommunityLoading = () => <div className="community-loading" role="status" aria-label="Loading community"><span /><span /><span /><p>Gathering the conversation…</p></div>;
-export const CommunityError: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => <div className="community-error" role="alert"><p>{message}</p>{onRetry && <button className="community-button" onClick={onRetry}>Try again</button>}</div>;
+export const CommunityError: React.FC<{ message: string; onRetry?: React.MouseEventHandler<HTMLButtonElement>; retryPending?: boolean; retryLabel?: string }> = ({ message, onRetry, retryPending, retryLabel = "Try again" }) => { const messageId = React.useId(); return <div className="community-error" role="alert"><p id={messageId} dir="auto" className="[overflow-wrap:anywhere]">{message}</p>{onRetry && <button type="button" className="community-button" aria-describedby={messageId} aria-disabled={retryPending || undefined} aria-busy={retryPending || undefined} onClick={retryPending ? undefined : onRetry}>{retryPending ? 'Trying again…' : retryLabel}</button>}</div>; };

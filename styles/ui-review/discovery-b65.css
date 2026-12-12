@@ -1,0 +1,6 @@
+/* Keep a failed notification load and its retry action readable in dark mode. */
+.dark .ww-app .account-v2-notifications .ww-notification-main > [role="alert"] {
+    color: #edaaa0;
+    background-color: #382924;
+    border-color: #835148;
+}

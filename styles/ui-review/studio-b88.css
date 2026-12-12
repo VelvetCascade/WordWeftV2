@@ -1,0 +1,21 @@
+/* Keep the decision after manuscript import reachable, even with many names. */
+.ww-studio-dialog[aria-labelledby="import-review-title"] {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.ww-studio-dialog[aria-labelledby="import-review-title"] > :not(.ww-import-review-candidates) {
+    flex-shrink: 0;
+}
+
+.ww-studio-dialog[aria-labelledby="import-review-title"] > .ww-import-review-candidates {
+    min-height: 44px;
+    overscroll-behavior: contain;
+}
+
+@media (max-height: 430px) {
+    .ww-studio-dialog[aria-labelledby="import-review-title"] > .ww-import-review-candidates {
+        margin-block: 8px;
+    }
+}

@@ -1,0 +1,8 @@
+/* Keep a way back beside the existing Browse action on unavailable links. */
+.wv-unavailable .wv-missing-actions {
+  justify-content: center;
+}
+
+.wv-unavailable .wv-missing-actions .ww-return-navigation {
+  margin: 0;
+}

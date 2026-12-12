@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 export interface ToastConfig {
     message: string;
@@ -16,25 +16,34 @@ interface Props {
 export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss }) => {
     const [visible, setVisible] = useState(false);
     const [exiting, setExiting] = useState(false);
+    const [focusWithin, setFocusWithin] = useState(false);
+    const [hovered, setHovered] = useState(false);
 
     useEffect(() => {
         if (config) {
             const showTimer = setTimeout(() => setVisible(true), 100);
-            const autoHide = setTimeout(() => handleDismiss(), 8000);
-            return () => { clearTimeout(showTimer); clearTimeout(autoHide); };
+            return () => clearTimeout(showTimer);
         } else {
             setVisible(false);
+            setFocusWithin(false);
+            setHovered(false);
         }
     }, [config]);
 
-    const handleDismiss = () => {
+    const handleDismiss = useCallback(() => {
         setExiting(true);
         setTimeout(() => {
             setExiting(false);
             setVisible(false);
             onDismiss();
         }, 300);
-    };
+    }, [onDismiss]);
+
+    useEffect(() => {
+        if (!config || focusWithin || hovered || exiting) return;
+        const timer = setTimeout(handleDismiss, 8000);
+        return () => clearTimeout(timer);
+    }, [config, focusWithin, hovered, exiting, handleDismiss]);
 
     const handleRespond = (value: number) => {
         if (config) {
@@ -47,6 +56,12 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
 
     return (
         <div
+            onFocusCapture={() => setFocusWithin(true)}
+            onBlurCapture={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false);
+            }}
+            onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }}
+            onPointerLeave={event => { if (event.pointerType !== 'touch') setHovered(false); }}
             className={`ww-feedback-toast fixed bottom-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out
                 ${visible && !exiting ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
         >

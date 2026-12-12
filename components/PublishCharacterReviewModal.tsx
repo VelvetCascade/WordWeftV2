@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Character } from '../types';
 import { XMarkIcon, ChevronLeftIcon, ChevronRightIcon, CheckCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
@@ -18,13 +18,17 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
     const [currentIndex, setCurrentIndex] = useState(0);
     const [drafts, setDrafts] = useState<Record<string, Partial<Character>>>({});
     const [isSaving, setIsSaving] = useState(false);
+    const [portraitUploading, setPortraitUploading] = useState(false);
     const [error, setError] = useState('');
-    const dialogRef = useDialog(isOpen && characters.length > 0, onClose, !isSaving);
+    const confirmedDrafts = useRef(new Map<string, Partial<Character>>());
+    const busy = isSaving || portraitUploading;
+    const dialogRef = useDialog(isOpen && characters.length > 0, onClose, !busy);
 
     // Initialize drafts when characters change
     useEffect(() => {
         if (isOpen && characters.length > 0) {
             setError('');
+            confirmedDrafts.current.clear();
             setCurrentIndex(0);
             const initialDrafts: Record<string, Partial<Character>> = {};
             characters.forEach(char => {
@@ -56,40 +60,46 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
     };
 
     const handleNext = () => {
-        if (currentIndex < characters.length - 1) {
+        if (!busy && currentIndex < characters.length - 1) {
             setCurrentIndex(currentIndex + 1);
         }
     };
 
     const handlePrev = () => {
-        if (currentIndex > 0) {
+        if (!busy && currentIndex > 0) {
             setCurrentIndex(currentIndex - 1);
         }
     };
 
     const handleSkip = () => {
+        if (busy) return;
         // Just call publish without saving drafts
         onPublish();
     };
 
     const handleSaveAndPublish = async () => {
+        if (busy) return;
         setIsSaving(true);
         setError('');
+        let updating: Character | undefined;
         try {
-            // Update all characters that have draft changes
             for (const char of characters) {
                 const draft = drafts[char.id];
-                if (draft) {
-                    await api.updateCharacter(char.id, {
-                        ...char, // keep existing fields just in case
-                        ...draft
-                    });
-                }
+                const previous = confirmedDrafts.current.get(char.id);
+                if (!draft || (previous && draft.role === previous.role && draft.description === previous.description
+                    && draft.goal === previous.goal && draft.imageUrl === previous.imageUrl && draft.imageFileId === previous.imageFileId)) continue;
+                updating = char;
+                await api.updateCharacter(char.id, { ...char, ...draft });
+                confirmedDrafts.current.set(char.id, draft);
             }
+            updating = undefined;
             onPublish();
         } catch (error) {
             console.error("Failed to update characters before publish:", error);
-            setError(error instanceof Error ? error.message : 'The character details could not be saved. Please retry.');
+            const detail = error instanceof Error ? error.message : 'Please retry.';
+            setError(updating
+                ? `Could not confirm changes for ${updating.name}. ${detail}${confirmedDrafts.current.size > 0 ? ' Already saved character details won’t be sent again unless you edit them.' : ''}`
+                : detail);
         } finally {
             setIsSaving(false);
         }
@@ -106,7 +116,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                 <div className="bg-gray-50 dark:bg-dark-surface-alt p-6 border-b border-gray-100 dark:border-dark-border relative">
                     <button 
                         onClick={onClose} 
-                        disabled={isSaving} aria-label="Cancel publishing and close character review"
+                        disabled={busy} aria-label="Cancel publishing and close character review"
                         className="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-dark-border transition-colors text-gray-500"
                         title="Cancel Publish"
                     >
@@ -124,7 +134,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
 
                 {/* Body - Carousel Item */}
                 <div className="p-6 md:p-8 flex-1 overflow-y-auto max-h-[60vh]">
-                    {error && <p className="ww-editor-review-error" role="alert">{error} These changes have not been published. Retry when you’re ready.</p>}
+                    {error && <p className="ww-editor-review-error" role="alert">{error} The chapter hasn’t been published. Retry when you’re ready.</p>}
                     <div className="flex flex-col md:flex-row gap-8">
                         {/* Avatar Column */}
                         <div className="flex flex-col items-center gap-2">
@@ -136,6 +146,8 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                                 }}
                                 aspectRatio={1}
                                 cropShape="circle"
+                                disabled={isSaving}
+                                onBusyChange={setPortraitUploading}
                                 label="Portrait (Optional)"
                                 fallbackUrl="https://upload.wikimedia.org/wikipedia/commons/8/89/Portrait_Placeholder.png"
                             />
@@ -201,10 +213,11 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                 </div>
 
                 {/* Footer Controls */}
+                {portraitUploading && <p role="status" className="px-6 pb-2 text-sm font-semibold">Wait for the portrait upload before continuing.</p>}
                 <div className="p-4 md:p-6 border-t border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface flex items-center justify-between">
                     <button 
                         onClick={handleSkip} 
-                        disabled={isSaving}
+                        disabled={busy}
                         className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 font-medium transition-colors"
                     >
                         Skip & Publish
@@ -215,7 +228,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                             <>
                                 <button
                                     onClick={handlePrev}
-                                    disabled={currentIndex === 0 || isSaving} aria-label="Previous character"
+                                    disabled={currentIndex === 0 || busy} aria-label="Previous character"
                                     className="p-2 border border-gray-200 dark:border-dark-border disabled:opacity-50 rounded-lg hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
                                 >
                                     <ChevronLeftIcon className="w-5 h-5 text-gray-600 dark:text-gray-300" />
@@ -224,7 +237,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                                 {!isLast ? (
                                     <button
                                         onClick={handleNext}
-                                        disabled={isSaving}
+                                        disabled={busy}
                                         className="px-5 py-2 bg-accent text-white font-medium rounded-lg hover:bg-primary transition-colors flex items-center gap-2"
                                     >
                                         Next Character <ChevronRightIcon className="w-4 h-4" />
@@ -236,7 +249,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                         {isLast && (
                             <button
                                 onClick={handleSaveAndPublish}
-                                disabled={isSaving}
+                                disabled={busy}
                                 className="px-6 py-2 bg-accent text-white font-medium rounded-lg hover:bg-primary transition-all flex items-center gap-2 disabled:opacity-50 shadow-md"
                             >
                                 {isSaving ? 'Processing...' : 'Finish & Publish'}

@@ -1,0 +1,4 @@
+/* Keep the chapter being scheduled identifiable without sideways scrolling. */
+.ww-writer-v2 .ww-schedule-dialog #schedule-title {
+  overflow-wrap: anywhere;
+}

@@ -1,29 +1,36 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ResilientImage } from '../components/ResilientImage';
 import { Footer } from '../components/Footer';
+import { ReturnNavigation } from '../components/ReturnNavigation';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import '../styles/support-v2.css';
 
 export const AboutPage: React.FC = () => {
     const { trackEvent } = useAnalytics();
-    useEffect(() => {
-        trackEvent('content', 'page_view', 'about');
-        window.scrollTo(0, 0);
-    }, []);
+    const [originOpen] = useState(() => readHistoryState()?.wordWeftAboutOriginOpen === true);
+    useEffect(() => { trackEvent('content', 'page_view', 'about'); }, []);
     return (
         <div className="wv-support">
-            <main className="wv-support-shell">
+            <div className="wv-support-shell">
+                <ReturnNavigation />
                 <header className="wv-pagehead">
                     <p className="wv-eyebrow">About WordWeft</p>
                     <h1>A place for stories<br />and the people behind them.</h1>
                     <p className="wv-lead">WordWeft is a reading and writing platform made around the simple act of sharing a story.</p>
                 </header>
                 <section className="wv-about-grid" aria-label="Reading and writing on WordWeft">
-                    <img className="wv-about-art" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
+                    <figure className="m-0 min-w-0">
+                        <ResilientImage variant="cover" fallbackMessage="Artwork unavailable" className="wv-about-art" src="/design-v2/assets/met-45294.jpg" alt="Boats beneath Ryōgoku Bridge at twilight in a Japanese woodblock print" />
+                        <figcaption className="mt-2 text-sm leading-relaxed text-text-muted dark:text-dark-text-muted">
+                            <cite>Twilight Moon at Ryōgoku Bridge</cite> by Utagawa Hiroshige. <a href="https://www.metmuseum.org/art/collection/search/45294" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2">View at The Met (opens in a new tab)</a>
+                        </figcaption>
+                    </figure>
                     <div className="wv-about-copy">
                         <section><h2>A good place to read.</h2><p>Discover original fiction, save a place in your library, and follow the writers you enjoy. Reading preferences and chapter discussions help you stay close to the story.</p></section>
                         <section><h2>A clear place to write.</h2><p>Start with a draft. Keep chapters, characters, scenes and notes together. When you are ready, share your work with readers and keep ownership of what you create.</p></section>
-                        <div className="wv-actions"><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a><a href="/write" className="wv-button">Start writing</a></div>
+                        <div className="wv-actions"><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a><a href="/write/book/create" className="wv-button">Start a draft</a></div>
                     </div>
                 </section>
                 <section className="wv-section wv-about-beginning">
@@ -31,11 +38,27 @@ export const AboutPage: React.FC = () => {
                     <p className="wv-lead">WordWeft is still growing. If you want to help shape it, join the Founding Writers Programme or share what would make reading and writing here better.</p>
                     <div className="wv-actions"><a href="/founding-writers" className="wv-button">Founding writers <ArrowRight size={18} /></a><a href="/feedback" className="wv-button wv-button-plain">Send feedback</a></div>
                 </section>
-                <details className="wv-about-origin wv-faq">
+                <details className="wv-about-origin wv-faq" open={originOpen} onKeyDown={event => {
+                    if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+                    event.preventDefault();
+                    event.currentTarget.open = false;
+                    const summary = event.currentTarget.querySelector('summary');
+                    summary?.focus({ preventScroll: true });
+                    summary?.scrollIntoView({ block: 'nearest' });
+                }} onToggle={event => {
+                    if (window.location.pathname === '/about') updateHistoryState({ wordWeftAboutOriginOpen: event.currentTarget.open });
+                }}>
                     <summary>Why we started WordWeft <ChevronDown size={18} aria-hidden="true" /></summary>
-                    <div><p>We started WordWeft after seeing writers spend years building an audience on platforms where a change in policy or discovery rules could make that audience difficult to reach.</p><p>We want writers to have clear publishing tools, understandable policies and a direct way to build relationships with readers. We also want readers to have a calm place to find stories they enjoy.</p><p>WordWeft is built for readers and writers around the world. We are building it carefully, listening to the people using it and being open about what is available now and what is planned for later.</p></div>
+                    <div><p>We started WordWeft after seeing writers spend years building an audience on platforms where a change in policy or discovery rules could make that audience difficult to reach.</p><p>We want writers to have clear publishing tools, understandable policies and a direct way to build relationships with readers. We also want readers to have a calm place to find stories they enjoy.</p><p>WordWeft is built for readers and writers around the world. We are building it carefully, listening to the people using it and being open about what is available now and what is planned for later.</p><button type="button" className="wv-button" onClick={event => {
+                        const disclosure = event.currentTarget.closest('details');
+                        if (!disclosure) return;
+                        disclosure.open = false;
+                        const summary = disclosure.querySelector('summary');
+                        summary?.focus({ preventScroll: true });
+                        summary?.scrollIntoView({ block: 'nearest' });
+                    }}>Close why we started WordWeft</button></div>
                 </details>
-            </main>
+            </div>
             <Footer />
         </div>
     );

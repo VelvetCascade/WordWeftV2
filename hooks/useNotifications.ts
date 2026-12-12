@@ -4,16 +4,27 @@ import type { AppNotification } from '../types';
 import * as api from '../api/client';
 import { createReconnectController } from '../utils/runtimeLifecycle';
 
+const normalizeReadFlag = (notice: AppNotification): AppNotification => {
+    const value: unknown = notice?.read;
+    return value === 'true' || value === 'false' ? { ...notice, read: value === 'true' } : notice;
+};
+
 interface UseNotificationsReturn {
     notifications: AppNotification[];
     unreadCount: number;
+    unreadCountStatus: 'loading' | 'known' | 'unavailable';
     isLoading: boolean;
     error: string;
+    failedReadNoticeId: string | null;
     hasMore: boolean;
+    loadMoreError: boolean;
+    listIncomplete: boolean;
+    olderNotice: string;
     toastNotification: AppNotification | null;
     loadMore: () => void;
     markAsRead: (id: string) => void;
     markAllAsRead: () => void;
+    isMarkingAllRead: boolean;
     dismissToast: () => void;
     refresh: () => void;
 }
@@ -21,18 +32,25 @@ interface UseNotificationsReturn {
 export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account'): UseNotificationsReturn {
     const [notifications, setNotifications] = useState<AppNotification[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [unreadCountStatus, setUnreadCountStatus] = useState<'loading' | 'known' | 'unavailable'>('loading');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const [failedReadNoticeId, setFailedReadNoticeId] = useState<string | null>(null);
+    const [loadMoreError, setLoadMoreError] = useState(false);
+    const [listIncomplete, setListIncomplete] = useState(false);
+    const [olderNotice, setOlderNotice] = useState('');
     const [hasMore, setHasMore] = useState(true);
     const [page, setPage] = useState(0);
     const [toastNotification, setToastNotification] = useState<AppNotification | null>(null);
     const eventSourceRef = useRef<EventSource | null>(null);
-    const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const streamedNotices = useRef(new Map<string, { notice: AppNotification; version: number }>());
+    const streamVersion = useRef(0);
     const notificationsRequestRef = useRef(false);
     const notificationsRef = useRef(notifications);
     notificationsRef.current = notifications;
     const pendingRead = useRef(new Set<string>());
     const pendingAllRead = useRef(false);
+    const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
 
     const identity = `${isLoggedIn}:${ownerId}`;
     const identityRef = useRef(identity);
@@ -44,12 +62,16 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const fetchUnreadCount = useCallback(async () => {
         if (!isLoggedIn) return;
         const generation = generationRef.current;
+        setUnreadCountStatus(previous => previous === 'known' ? previous : 'loading');
         try {
             const count = await api.getUnreadNotificationCount();
             if (generation !== generationRef.current) return;
             setUnreadCount(count);
+            setUnreadCountStatus('known');
         } catch (e) {
-            if (generation === generationRef.current) setError('Notifications could not be refreshed.');
+            if (generation === generationRef.current) {
+                setUnreadCountStatus('unavailable');
+            }
         }
     }, [isLoggedIn, ownerId]);
 
@@ -60,17 +82,56 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         notificationsRequestRef.current = true;
         setIsLoading(true);
         setError('');
+        setLoadMoreError(false);
+        setOlderNotice('');
         try {
+            const streamVersionAtRequest = streamVersion.current;
             const data = await api.getNotifications(pageNum, 20);
             if (generation !== generationRef.current) return;
-            if (append) {
-                setNotifications(prev => [...prev, ...data.notifications]);
-            } else {
-                setNotifications(data.notifications);
+            const rawPage: unknown = data?.currentPage;
+            const reportedPage = typeof rawPage === 'string' && /^\d+$/.test(rawPage.trim()) ? Number(rawPage) : rawPage;
+            if (!Array.isArray(data?.notifications) ||
+                (rawPage != null && (!Number.isSafeInteger(reportedPage) || reportedPage !== pageNum))) {
+                throw new Error('Unexpected notification list format or page number.');
             }
-            setHasMore(data.hasNext);
+            const rawHasNext: unknown = data.hasNext;
+            const hasNext = typeof rawHasNext === 'boolean' ? rawHasNext
+                : rawHasNext === 'true' || rawHasNext !== 'false' && Number.isSafeInteger(data.totalPages) && pageNum + 1 < data.totalPages;
+            const readableBatch = data.notifications.filter(notice => notice && typeof notice.id === 'string' && notice.id.trim()).map(normalizeReadFlag);
+            if (data.notifications.length && !readableBatch.length) throw new Error('Notification records are unreadable.');
+            const incomplete = readableBatch.length !== data.notifications.length;
+            setListIncomplete(previous => incomplete || (append && previous));
+            if (append) {
+                const alreadyVisible = new Set(notificationsRef.current.map(notice => notice.id));
+                if (readableBatch.length && readableBatch.every(notice => alreadyVisible.has(notice.id))) {
+                    setOlderNotice(hasNext ? 'That page repeated notices already shown. You can keep loading older activity.' : 'No new notices were added. You’ve reached the end of the list.');
+                }
+                setNotifications(prev => {
+                    const seen = new Set(prev.map(notification => notification.id));
+                    const older = readableBatch.filter(notification => {
+                        if (seen.has(notification.id)) return false;
+                        seen.add(notification.id);
+                        return true;
+                    });
+                    return [...prev, ...older];
+                });
+            } else {
+                const returned = new Set(readableBatch.map(notification => notification.id));
+                const newer = [...streamedNotices.current.values()]
+                    .filter(item => item.version > streamVersionAtRequest && !returned.has(item.notice.id))
+                    .reverse();
+                setNotifications(previous => [
+                    ...newer.map(({ notice }) => previous.find(item => item.id === notice.id) ?? notice),
+                    ...readableBatch,
+                ]);
+            }
+            setHasMore(hasNext);
+            setPage(pageNum);
         } catch (e) {
-            if (generation === generationRef.current) setError('Notifications could not be loaded. Please try again.');
+            if (generation === generationRef.current) {
+                setLoadMoreError(append);
+                setError('Notifications could not be loaded. Please try again.');
+            }
         } finally {
             if (generation === generationRef.current) { notificationsRequestRef.current = false; setIsLoading(false); }
         }
@@ -79,8 +140,12 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     // Initial load
     useEffect(() => {
         stateOwnerRef.current = identity;
-        notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false;
-        setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setPage(0); setHasMore(true); setToastNotification(null); setError('');
+        streamedNotices.current.clear(); streamVersion.current = 0;
+        notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
+        setLoadMoreError(false);
+        setListIncomplete(false);
+        setOlderNotice('');
+        setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setUnreadCountStatus('loading'); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
             fetchNotifications(0);
@@ -107,16 +172,20 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             es.addEventListener('notification', (event) => {
                 if (generation !== generationRef.current) return;
                 try {
-                    const notification: AppNotification = JSON.parse(event.data);
+                    const notification = normalizeReadFlag(JSON.parse(event.data) as AppNotification);
+                    if (typeof notification?.id !== 'string' || !notification.id.trim()) return;
+                    const seen = streamedNotices.current;
+                    if (seen.has(notification.id) || notificationsRef.current.some(item => item.id === notification.id)) return;
+                    seen.set(notification.id, { notice: notification, version: ++streamVersion.current });
+                    if (seen.size > 500) {
+                        const oldest = seen.keys().next().value;
+                        if (oldest !== undefined) seen.delete(oldest);
+                    }
                     setNotifications(prev => [notification, ...prev]);
-                    setUnreadCount(prev => prev + 1);
-
-                    // Show toast
-                    setToastNotification(notification);
-                    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-                    toastTimeoutRef.current = setTimeout(() => {
-                        setToastNotification(null);
-                    }, 5000);
+                    if (!notification.read) {
+                        setUnreadCount(prev => prev + 1);
+                        setToastNotification(notification);
+                    }
                 } catch (e) {
                     // Silently fail
                 }
@@ -126,7 +195,10 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 if (generation !== generationRef.current) return;
                 try {
                     const data = JSON.parse(event.data);
+                    if (!Number.isSafeInteger(data?.count) || data.count < 0) return;
                     setUnreadCount(data.count);
+                    setUnreadCountStatus('known');
+                    setError(previous => previous === 'Notifications could not be refreshed.' ? '' : previous);
                 } catch (e) {
                     // Silently fail
                 }
@@ -147,9 +219,6 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 eventSourceRef.current.close();
                 eventSourceRef.current = null;
             }
-            if (toastTimeoutRef.current) {
-                clearTimeout(toastTimeoutRef.current);
-            }
         };
     }, [isLoggedIn, ownerId]);
 
@@ -162,9 +231,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
 
     const loadMore = useCallback(() => {
         if (!notificationsRequestRef.current && !isLoading && hasMore) {
-            const nextPage = page + 1;
-            setPage(nextPage);
-            fetchNotifications(nextPage, true);
+            fetchNotifications(page + 1, true);
         }
     }, [isLoading, hasMore, page, fetchNotifications]);
 
@@ -172,6 +239,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (pendingAllRead.current || pendingRead.current.has(id) || !notificationsRef.current.some(n => n.id === id && !n.read)) return;
         const generation = generationRef.current;
         pendingRead.current.add(id);
+        setFailedReadNoticeId(null);
+        setError(previous => previous === 'That notification could not be marked as read. Try again.' ? '' : previous);
         notificationsRef.current = notificationsRef.current.map(n => n.id === id ? { ...n, read: true } : n);
         setNotifications(notificationsRef.current);
         setUnreadCount(prev => Math.max(0, prev - 1));
@@ -181,6 +250,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             if (generation !== generationRef.current) return;
             setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: false } : n));
             setUnreadCount(prev => prev + 1);
+            setFailedReadNoticeId(id);
             setError('That notification could not be marked as read. Try again.');
         } finally { if (generation === generationRef.current) pendingRead.current.delete(id); }
     }, []);
@@ -189,6 +259,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (pendingAllRead.current || pendingRead.current.size) return;
         const generation = generationRef.current;
         pendingAllRead.current = true;
+        setIsMarkingAllRead(true);
+        setError(previous => previous === 'Notifications could not be marked as read. Try again.' ? '' : previous);
         const changed = new Set(notificationsRef.current.filter(n => !n.read).map(n => n.id));
         notificationsRef.current = notificationsRef.current.map(n => ({ ...n, read: true }));
         setNotifications(notificationsRef.current);
@@ -199,19 +271,17 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             if (generation !== generationRef.current) return;
             setNotifications(prev => prev.map(n => changed.has(n.id) ? { ...n, read: false } : n));
             await fetchUnreadCount();
-            setError('Notifications could not be marked as read. Try again.');
-        } finally { if (generation === generationRef.current) pendingAllRead.current = false; }
+            if (generation === generationRef.current) setError('Notifications could not be marked as read. Try again.');
+        } finally { if (generation === generationRef.current) { pendingAllRead.current = false; setIsMarkingAllRead(false); } }
     }, [fetchUnreadCount]);
 
     const dismissToast = useCallback(() => {
         setToastNotification(null);
-        if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     }, []);
 
     const refresh = useCallback(() => {
         if (notificationsRequestRef.current) return;
         setError('');
-        setPage(0);
         fetchNotifications(0);
         fetchUnreadCount();
     }, [fetchNotifications, fetchUnreadCount]);
@@ -220,13 +290,19 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     return {
         notifications: belongsToAccount ? notifications : [],
         unreadCount: belongsToAccount ? unreadCount : 0,
+        unreadCountStatus: belongsToAccount ? unreadCountStatus : 'loading',
         isLoading,
         error,
+        failedReadNoticeId: belongsToAccount ? failedReadNoticeId : null,
         hasMore,
+        loadMoreError: belongsToAccount && loadMoreError,
+        listIncomplete: stateOwnerRef.current === identity && listIncomplete,
+        olderNotice: stateOwnerRef.current === identity ? olderNotice : '',
         toastNotification: belongsToAccount ? toastNotification : null,
         loadMore,
         markAsRead,
         markAllAsRead,
+        isMarkingAllRead: belongsToAccount && isMarkingAllRead,
         dismissToast,
         refresh,
     };

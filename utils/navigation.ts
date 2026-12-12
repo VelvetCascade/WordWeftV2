@@ -2,6 +2,9 @@ import { chapterPath } from '../seo/metadata.mjs';
 import { internalNavigationTrail, returnNavigationTarget, lastMatchingTrailIndex, type NavigationTrailEntry } from './navigationHistory';
 import { flushHistoryState, readHistoryState, updateHistoryState } from './historyEntryState';
 let navigationLock: { url: string; message: string } | null = null;
+let traversedEntry: { url: string; id: string } | null = null;
+export const isCurrentHistoryTraversal = () => !!traversedEntry &&
+    traversedEntry.url === currentUrl() && traversedEntry.id === window.history.state?.wordWeftEntryId;
 let pendingScroll: { x: number; y: number } | null = null;
 let lastEntry: { url: string; state: Record<string, any> } | null = null;
 export const consumeNavigationScroll = () => {
@@ -42,12 +45,24 @@ export const lockNavigation = (message: string) => {
     };
 };
 
-export const restoreLockedNavigation = () => {
+export type BlockedHistoryDestination = { path: string; entryId: string };
+export const restoreLockedNavigation = (browserTraversal = false) => {
     if (!navigationLock) return false;
-    if (currentUrl() !== navigationLock.url) {
+    const attemptedUrl = currentUrl();
+    const entry = window.history.state?.wordWeftEntryId;
+    const blockedHistoryDestination: BlockedHistoryDestination | undefined =
+        browserTraversal && attemptedUrl !== navigationLock.url &&
+        !attemptedUrl.startsWith('//') && typeof entry === 'string' && entry &&
+        !window.location.pathname.startsWith('/api/') && !/\.[a-z0-9]+$/i.test(window.location.pathname)
+            ? { path: attemptedUrl, entryId: entry } : undefined;
+    if (attemptedUrl !== navigationLock.url) {
         window.history.replaceState(window.history.state, '', navigationLock.url);
     }
-    window.dispatchEvent(new CustomEvent('wordweft:navigation-blocked', { detail: navigationLock.message }));
+    // Keep the existing detail contract for all other guard consumers.
+    window.dispatchEvent(Object.assign(
+        new CustomEvent('wordweft:navigation-blocked', { detail: navigationLock.message }),
+        { blockedHistoryDestination },
+    ));
     return true;
 };
 
@@ -65,6 +80,7 @@ export const navigatePath = (path: string, replace = false) => {
     ensureEntry();
     saveScroll();
     pendingScroll = null;
+    traversedEntry = null;
     const state = replace ? readHistoryState() : nextEntryState({ url: currentUrl(), state: readHistoryState() });
     window.history[replace ? 'replaceState' : 'pushState'](state, '', next);
     rememberEntry();
@@ -82,7 +98,11 @@ export const installNavigation = () => {
         }
         const position = readHistoryState().wordWeftScroll;
         pendingScroll = position && Number.isFinite(position.x) && Number.isFinite(position.y) ? position : { x: 0, y: 0 };
-        if (!window.location.hash.startsWith('#/')) { ensureEntry(); rememberEntry(); }
+        if (!window.location.hash.startsWith('#/')) {
+            ensureEntry();
+            rememberEntry();
+            traversedEntry = { url: currentUrl(), id: window.history.state.wordWeftEntryId };
+        }
     };
     // Capture every position in memory; coalesce native persistence instead of
     // consuming WebKit's shared history budget once per animation frame.
@@ -100,6 +120,7 @@ export const installNavigation = () => {
             window.history.state?.wordWeftEntryId === lastEntry.state.wordWeftEntryId) {
             window.history.replaceState(nextEntryState(lastEntry), '');
         }
+        if (traversedEntry?.url !== currentUrl() || traversedEntry?.id !== window.history.state?.wordWeftEntryId) traversedEntry = null;
         ensureEntry(); rememberEntry();
     };
     migrateHash(true);
@@ -129,11 +150,22 @@ export const goBackOrReplace = (fallbackPath: string) => {
     if (target && window.history.length > target.distance) { window.history.go(-target.distance); return; }
     navigatePath(fallbackPath, true);
 };
-export const getReturnNavigation = (fallbackPath = '/', fallbackLabel = 'Back to discover') => ({
-    label: (typeof window !== 'undefined' ? returnNavigationTarget(trail(), currentUrl())?.label : undefined) || fallbackLabel,
-    // Resolve on activation too: a native section anchor may have added entries.
-    onClick: () => goBackOrReplace(fallbackPath),
-});
+export const getReturnNavigation = (fallbackPath = '/', fallbackLabel = 'Back to discover') => {
+    const target = typeof window !== 'undefined' ? returnNavigationTarget(trail(), currentUrl()) : null;
+    let href = fallbackPath;
+    if (target) {
+        try {
+            const url = new URL(target.url, window.location.origin);
+            if (url.origin === window.location.origin) href = url.href;
+        } catch { /* An invalid history entry is not an openable link. */ }
+    }
+    return {
+        label: target?.label || fallbackLabel,
+        href,
+        // Resolve on activation too: a native section anchor may have added entries.
+        onClick: () => goBackOrReplace(fallbackPath),
+    };
+};
 export const replaceHash = (path: string) => navigatePath(path, true);
 export const openReaderFromStory = (bookId: string, chapterIndex: number, chapterId?: string) => {
     navigatePath(chapterId ? chapterPath(bookId, chapterId) : `/read/book/${bookId}/chapter/${chapterIndex}`);

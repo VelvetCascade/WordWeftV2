@@ -1,0 +1,8 @@
+@media (pointer: coarse) {
+    /* Open story is the list card's only story-opening control. */
+    .ww-app .v2-browse-results .v2-story-list-item > .flex-1 > button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}

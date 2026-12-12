@@ -1,8 +1,8 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 
 import '../styles/discovery-controls.css';
-import { searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
+import { meetsMinimumSearchLength, searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
 import React, { useState, useEffect, useCallback } from 'react';
 import type { SearchBookResult, SearchAuthorResult, SearchFullResponse } from '../types';
 import * as api from '../api/client';
@@ -10,69 +10,211 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { StarIcon } from '../components/icons/Icons';
 import AdUnit from '../components/AdUnit';
 import { Footer } from '../components/Footer';
-import { Search, ArrowRight } from 'lucide-react';
+import { Search, ArrowRight, X } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
+import { countLabel } from '../utils/profilePresentation';
+import { readerPassageExcerpt } from '../utils/readingTools';
+import { formatAuthorBio } from '../utils/authorBio';
 
 type SearchTab = 'all' | 'books' | 'authors';
+type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 'all'> };
+const BOOK_PREVIEW_LIMIT = 6;
+const USER_PREVIEW_LIMIT = 4;
+const SEARCH_QUERY_LIMIT = 200;
+const unconfirmedSearchPage = 'WordWeft couldn’t confirm which results page it received.';
+const canRunSearch = (query: string) => query.trim().length <= SEARCH_QUERY_LIMIT && meetsMinimumSearchLength(query);
 
-export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQuery = '' }) => {
+function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; page: number; totalPages: number; total: number; incompleteItems?: boolean }) {
+    const items = mergeSearchPage([], section.items);
+    const completeSinglePage = section.page === 0 && section.totalPages === 1 && section.total === section.items.length && !section.incompleteItems;
+    return { ...section, items, total: completeSinglePage ? items.length : section.total };
+}
+
+async function loadSearchPage(query: string, scope: SearchTab, page: number): Promise<SearchPageResult> {
+    const raw = await api.searchFull(query, scope, page, 12);
+    const numberFromSearch = (value: unknown) => {
+        if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) return undefined;
+        const parsed = Number(value);
+        return Number.isSafeInteger(parsed) ? parsed : undefined;
+    };
+    const normalizePage = <T extends { page: number; total: number; totalPages: number }>(section?: T): T | undefined =>
+        section && { ...section, page: numberFromSearch(section.page) ?? section.page, total: numberFromSearch(section.total) ?? section.total, totalPages: numberFromSearch(section.totalPages) ?? section.totalPages };
+    const data = raw && { ...raw, books: normalizePage(raw.books), authors: normalizePage(raw.authors) };
+    const usable = (section: unknown): section is { items: unknown[] } =>
+        !!section && typeof section === 'object' && 'items' in section && Array.isArray(section.items);
+    const matchesAllPage = (section: { page: number }) => scope !== 'all' || !Number.isSafeInteger(section.page) || section.page === page;
+    const books = usable(data?.books) && matchesAllPage(data.books) && !(data.books?.incompleteItems && !data.books.items.length) ? data.books : undefined;
+    const authors = usable(data?.authors) && matchesAllPage(data.authors) && !(data.authors?.incompleteItems && !data.authors.items.length) ? data.authors : undefined;
+    if (scope === 'books' ? !books : scope === 'authors' ? !authors : (!books && !authors)) {
+        throw new Error('The search response couldn’t be read. Please try again.');
+    }
+    const scopedPage = scope === 'books' ? books : scope === 'authors' ? authors : undefined;
+    if (scopedPage && page > 0 && !Number.isSafeInteger(scopedPage.page)) {
+        throw new Error(unconfirmedSearchPage);
+    }
+    if (scopedPage && Number.isSafeInteger(scopedPage.page) && scopedPage.page !== page) {
+        if (page === 0) throw new Error('WordWeft received a different search page. Try loading the first results again.');
+        throw new Error(scopedPage.page < page
+            ? 'WordWeft received an older search page instead of the next one.'
+            : 'WordWeft received a later search page instead of the next one. Try loading more results again.');
+    }
+    const unavailable = scope === 'all' && !books ? 'books'
+        : scope === 'all' && !authors ? 'authors' : undefined;
+    return { books: books && scope !== 'authors' ? uniqueSearchSection(books) : undefined, authors: authors && scope !== 'books' ? uniqueSearchSection(authors) : undefined, unavailable };
+}
+
+function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
+    const seen = new Set(previous.map(item => item.id));
+    return [...previous, ...incoming.filter(item => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+    })];
+}
+
+export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: string | null }> = ({ searchQuery = '', viewerId = null }) => {
     const { trackEvent } = useAnalytics();
     const [query, setQuery] = useState(searchQuery);
-    const [journey] = useState(() => readHistoryState()?.wordWeftSearch?.path === window.location.href ? readHistoryState().wordWeftSearch : null);
+    const [journey] = useState(() => readHistoryState()?.wordWeftSearch?.path === window.location.href && readHistoryState().wordWeftSearch?.viewerId === viewerId ? readHistoryState().wordWeftSearch : null);
     const [activeTab, setActiveTab] = useState<SearchTab>(['all', 'books', 'authors'].includes(journey?.tab) ? journey.tab : 'all');
     const [genres, setGenres] = useState<AvailableGenre[]>([]);
     const restorePageRef = React.useRef(Math.min(50, Math.max(0, Number(journey?.page) || 0)));
     const journeyPathRef = React.useRef(window.location.href);
-    const [results, setResults] = useState<SearchFullResponse>({});
+    const loadedScopes = React.useRef<{ viewerId: string | null; query: string; pages: Partial<Record<'books' | 'authors', number>> }>({ viewerId, query: searchQuery.trim(), pages: {} });
+    const [results, setResults] = useState<SearchPageResult>({});
+    const displayedResults = React.useRef(results);
+    displayedResults.current = results;
+    const [resultCounts, setResultCounts] = useState<{ query: string; books?: number; authors?: number }>({ query: '' });
     const [isLoading, setIsLoading] = useState(false);
     const [loadingPage, setLoadingPage] = useState(0);
     const [currentPage, setCurrentPage] = useState(0);
-    const [inputValue, setInputValue] = useState(journey?.input || searchQuery);
+    const [inputValue, setInputValue] = useState(typeof journey?.input === 'string' ? journey.input : searchQuery);
     const [searchError, setSearchError] = useState('');
+    const [inlineRetry, setInlineRetry] = useState(false);
+    const inlineRetryButton = React.useRef<HTMLButtonElement>(null);
+    const inlineRetryReceipt = React.useRef<HTMLParagraphElement>(null);
+    const [searchPasteWarning, setSearchPasteWarning] = useState(false);
+    const resultsSearchInput = React.useRef<HTMLInputElement>(null);
+    const searchRetryButton = React.useRef<HTMLButtonElement>(null);
+    const searchRetryLoading = React.useRef<HTMLDivElement>(null);
+    const searchRetryFocus = React.useRef<{ query: string; tab: SearchTab; viewer: string | null; trigger: HTMLButtonElement } | null>(null);
     const requestGateRef = React.useRef(createLatestRequestGate());
     const loadingRef = React.useRef(false);
+    const resultsContainerRef = React.useRef<HTMLDivElement>(null);
+    const loadMoreButtonRef = React.useRef<HTMLButtonElement>(null);
+    const [emptyFinalPage, setEmptyFinalPage] = useState(false);
+    const [newPageCount, setNewPageCount] = useState<{ tab: 'books' | 'authors'; count: number } | null>(null);
+    const searchEndNotice = React.useRef<HTMLParagraphElement>(null);
+    const loadMoreFocusRef = React.useRef<{ tab: 'books' | 'authors'; nextIndex: number } | null>(null);
 
-    useEffect(() => { journeyPathRef.current = window.location.href; if (query !== searchQuery) { setQuery(searchQuery); setInputValue(searchQuery); } }, [searchQuery]);
-    useEffect(() => { let active = true; api.getGenresRanked().then(value => { if (active) setGenres(value); }).catch(() => {}); return () => { active = false; }; }, []);
+    useEffect(() => { journeyPathRef.current = window.location.href; if (query !== searchQuery) { setQuery(searchQuery); setInputValue(searchQuery); setSearchPasteWarning(false); } }, [searchQuery]);
+    useEffect(() => {
+        let active = true;
+        api.getGenresRanked().then(value => {
+            if (!active || !Array.isArray(value)) return;
+            const available = new Map<string, AvailableGenre>();
+            for (const item of value) {
+                if (!item || typeof item.name !== 'string' || !item.name.trim()) continue;
+                const rawCount: unknown = item.bookCount;
+                const bookCount = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
+                if (typeof bookCount !== 'number' || !Number.isSafeInteger(bookCount) || bookCount <= 0) continue;
+                const name = item.name.trim().normalize('NFC');
+                const key = name.toLocaleLowerCase();
+                const readCount = Number.isSafeInteger(item.readCount) && item.readCount >= 0 ? item.readCount : 0;
+                const prior = available.get(key);
+                if (!prior || bookCount > prior.bookCount || (bookCount === prior.bookCount && readCount > prior.readCount)) {
+                    available.set(key, { name: prior?.name ?? name, bookCount, readCount });
+                }
+            }
+            setGenres([...available.values()]);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, []);
 
-    const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number) => {
-        if (q.trim().length < 2) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
+    const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number, keepReadable = false) => {
+        setInlineRetry(keepReadable);
+        setNewPageCount(null);
+        if (!canRunSearch(q)) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
+        if (page === 0) {
+            loadMoreFocusRef.current = null;
+            setEmptyFinalPage(false);
+        }
         const requestId = requestGateRef.current.begin();
         loadingRef.current = true;
         setLoadingPage(page);
         setIsLoading(true);
         setSearchError('');
         try {
-            const data = await api.searchFull(q, tab, page, 12);
+            const data = await loadSearchPage(q, tab, page);
+            // Only the active request can consume the saved browser Back target.
+            if (!requestGateRef.current.isLatest(requestId)) return;
             let loadedPage = page;
             if (page === 0) {
                 const restore = restorePageRef.current;
                 restorePageRef.current = 0;
                 while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
-                    const next = await api.searchFull(q, tab, loadedPage + 1, 12);
-                    if (data.books && next.books) data.books = { ...next.books, items: [...data.books.items, ...next.books.items] };
-                    if (data.authors && next.authors) data.authors = { ...next.authors, items: [...data.authors.items, ...next.authors.items] };
-                    loadedPage++;
+                    try {
+                        const next = await loadSearchPage(q, tab, loadedPage + 1);
+                        if (data.books && next.books) data.books = { ...next.books, items: mergeSearchPage(data.books.items, next.books.items), incompleteItems: data.books.incompleteItems || next.books.incompleteItems };
+                        if (data.authors && next.authors) data.authors = { ...next.authors, items: mergeSearchPage(data.authors.items, next.authors.items), incompleteItems: data.authors.incompleteItems || next.authors.incompleteItems };
+                        loadedPage++;
+                    } catch (restoreError) {
+                        if (!requestGateRef.current.isLatest(requestId)) return;
+                        if (keepReadable) throw restoreError;
+                        setLoadingPage(loadedPage + 1);
+                        setSearchError(restoreError instanceof Error ? restoreError.message : 'More results are unavailable. Please try again.');
+                        break;
+                    }
                 }
             }
             if (!requestGateRef.current.isLatest(requestId)) return;
+            const visibleBookCount = page > 0 && data.books ? mergeSearchPage(displayedResults.current.books?.items ?? [], data.books.items).length : data.books?.items.length;
+            const visibleAuthorCount = page > 0 && data.authors ? mergeSearchPage(displayedResults.current.authors?.items ?? [], data.authors.items).length : data.authors?.items.length;
+            const verifiedTotal = (total: number, visible: number | undefined) =>
+                Number.isSafeInteger(total) && total >= (visible ?? 0) ? total : undefined;
+            setResultCounts(previous => ({
+                ...(previous.query === q.trim() ? previous : {}),
+                query: q.trim(),
+                ...(data.books ? { books: verifiedTotal(data.books.total, visibleBookCount) } : {}),
+                ...(data.authors ? { authors: verifiedTotal(data.authors.total, visibleAuthorCount) } : {}),
+            }));
             if (page === 0) {
-                setResults(data);
+                if (keepReadable && data.unavailable) {
+                    const earlier = displayedResults.current;
+                    setResults({
+                        ...data,
+                        ...(data.unavailable === 'books' && earlier.books ? { books: { ...earlier.books, incompleteItems: true } } : {}),
+                        ...(data.unavailable === 'authors' && earlier.authors ? { authors: { ...earlier.authors, incompleteItems: true } } : {}),
+                    });
+                } else setResults(data);
             } else {
+                const nextPage = tab === 'books' ? data.books : tab === 'authors' ? data.authors : undefined;
+                const priorItems = tab === 'books' ? displayedResults.current.books?.items : displayedResults.current.authors?.items;
+                const priorIds = new Set(priorItems?.map(item => item.id) ?? []);
+                const additions = nextPage ? new Set(nextPage.items.filter(item => !priorIds.has(item.id)).map(item => item.id)).size : 0;
+                const newItems = additions > 0;
+                if (newItems && tab !== 'all') setNewPageCount({ tab, count: additions });
+                setEmptyFinalPage(!!nextPage && !newItems
+                    && Number.isSafeInteger(nextPage.page) && Number.isSafeInteger(nextPage.totalPages)
+                    && nextPage.page >= nextPage.totalPages - 1);
                 // Append results for "load more"
                 setResults(prev => ({
                     books: data.books ? {
                         ...data.books,
-                        items: [...(prev.books?.items || []), ...data.books.items],
+                        items: mergeSearchPage(prev.books?.items || [], data.books.items),
+                        incompleteItems: prev.books?.incompleteItems || data.books.incompleteItems,
                     } : prev.books,
                     authors: data.authors ? {
                         ...data.authors,
-                        items: [...(prev.authors?.items || []), ...data.authors.items],
+                        items: mergeSearchPage(prev.authors?.items || [], data.authors.items),
+                        incompleteItems: prev.authors?.incompleteItems || data.authors.incompleteItems,
                     } : prev.authors,
                 }));
             }
+            if (loadedScopes.current.viewerId !== viewerId || loadedScopes.current.query !== q.trim()) loadedScopes.current = { viewerId, query: q.trim(), pages: {} };
+            if (tab !== 'all') loadedScopes.current.pages[tab] = loadedPage;
             setCurrentPage(loadedPage);
         } catch (e) {
             if (requestGateRef.current.isLatest(requestId)) {
@@ -85,9 +227,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                 setIsLoading(false);
             }
         }
-    }, []);
+    }, [viewerId]);
 
-    useEffect(() => () => requestGateRef.current.invalidate(), []);
+    useEffect(() => () => requestGateRef.current.invalidate(), [viewerId]);
 
     useEffect(() => {
         setCurrentPage(0);
@@ -96,106 +238,356 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 
     useEffect(() => {
         if (window.location.href !== journeyPathRef.current) return;
-        updateHistoryState({ wordWeftSearch: { path: window.location.href, tab: activeTab, page: isLoading ? restorePageRef.current : currentPage, input: inputValue } });
-    }, [activeTab, currentPage, inputValue, isLoading]);
+        updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page: isLoading ? restorePageRef.current : currentPage, input: inputValue } });
+    }, [activeTab, currentPage, inputValue, isLoading, viewerId]);
+
+    const composingSearch = React.useRef(false);
+    const composingSearchEnter = React.useRef(false);
+    const composingSearchTimer = React.useRef<number | undefined>(undefined);
+    useEffect(() => () => window.clearTimeout(composingSearchTimer.current), []);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
+        if (composingSearch.current || composingSearchEnter.current) return;
+        const nextQuery = inputValue.trim();
+        if (nextQuery && !canRunSearch(nextQuery)) {
+            resultsSearchInput.current?.focus({ preventScroll: true });
+            return;
+        }
+        if (nextQuery === query.trim() && searchError && loadingPage === 0) {
+            if (!loadingRef.current) void fetchResults(nextQuery, activeTab, 0);
+            return;
+        }
         restorePageRef.current = 0;
-        setQuery(inputValue.trim());
-        navigatePath(`/search${inputValue.trim() ? `?q=${encodeURIComponent(inputValue.trim())}` : ''}`);
+        setQuery(nextQuery);
+        const destination = `/search${nextQuery ? `?q=${encodeURIComponent(nextQuery)}` : ''}`;
+        const previousEntry = readHistoryState().wordWeftEntryId;
+        navigatePath(destination);
+        const nextEntry = readHistoryState().wordWeftEntryId;
+        // Only this form's new history entry inherits the scope, never its old results or page count.
+        if (meetsMinimumSearchLength(nextQuery) && activeTab !== 'all' && nextEntry && nextEntry !== previousEntry
+            && window.location.pathname + window.location.search === destination) {
+            updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page: 0, input: nextQuery } });
+        }
     };
 
-    const handleLoadMore = () => {
+    const handleLoadMore = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (loadingRef.current) return;
         const nextPage = currentPage + 1;
+        if (activeTab !== 'all' && event.currentTarget.matches(':focus-visible')) {
+            loadMoreFocusRef.current = { tab: activeTab, nextIndex: activeTab === 'books' ? (results.books?.items.length ?? 0) : (results.authors?.items.length ?? 0) };
+        }
         fetchResults(query, activeTab, nextPage);
     };
 
     const bookResults = results.books?.items || [];
     const authorResults = results.authors?.items || [];
-    const totalBooks = results.books?.total || 0;
-    const totalAuthors = results.authors?.total || 0;
+    const countsForQuery = resultCounts.query === query.trim() ? resultCounts : undefined;
+    const totalBooks = countsForQuery?.books ?? 0;
+    const totalAuthors = countsForQuery?.authors ?? 0;
+    const totalResults = countsForQuery?.books !== undefined && countsForQuery?.authors !== undefined
+        ? totalBooks + totalAuthors
+        : 0;
     const hasMoreBooks = (results.books?.page ?? 0) < (results.books?.totalPages ?? 0) - 1;
     const hasMoreAuthors = (results.authors?.page ?? 0) < (results.authors?.totalPages ?? 0) - 1;
     const hasMore = activeTab === 'books' ? hasMoreBooks : activeTab === 'authors' ? hasMoreAuthors : (hasMoreBooks || hasMoreAuthors);
+    const bookPreviewHasMore = hasMoreBooks || bookResults.length > BOOK_PREVIEW_LIMIT || totalBooks > bookResults.length;
+    const authorPreviewHasMore = hasMoreAuthors || authorResults.length > USER_PREVIEW_LIMIT || totalAuthors > authorResults.length;
+    const bookPreviewTotal = Number.isSafeInteger(totalBooks) && totalBooks >= Math.max(bookResults.length, Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) + 1)
+        ? ` ${totalBooks.toLocaleString()}` : '';
+    const authorPreviewTotal = Number.isSafeInteger(totalAuthors) && totalAuthors >= Math.max(authorResults.length, Math.min(authorResults.length, USER_PREVIEW_LIMIT) + 1)
+        ? ` ${totalAuthors.toLocaleString()}` : '';
 
-    const recovery = searchRecovery(query, genres);
-    const tabs: { key: SearchTab; label: string; count: number }[] = [
-        { key: 'all', label: 'All', count: totalBooks + totalAuthors },
-        { key: 'books', label: 'Books', count: totalBooks },
-        { key: 'authors', label: 'Users', count: totalAuthors },
+    useEffect(() => {
+        const pending = loadMoreFocusRef.current;
+        if (isLoading || !pending) return;
+        loadMoreFocusRef.current = null;
+        const button = loadMoreButtonRef.current;
+        if (document.activeElement !== document.body && document.activeElement !== button) return;
+        const selector = pending.tab === 'books' ? '.search-book-card' : '.search-author-card';
+        const cards = resultsContainerRef.current?.querySelectorAll<HTMLElement>(selector);
+        const firstNewCard = cards?.[pending.nextIndex];
+        if (firstNewCard) { firstNewCard.focus(); return; }
+        if (emptyFinalPage && searchEndNotice.current) { searchEndNotice.current.focus(); return; }
+        if (button) { button.focus({ preventScroll: true }); return; }
+        resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${pending.tab}"]`)?.focus();
+    }, [isLoading, emptyFinalPage]);
+
+    React.useLayoutEffect(() => {
+        const retry = searchRetryFocus.current;
+        if (!retry) return;
+        if (retry.query !== query || retry.tab !== activeTab || retry.viewer !== viewerId) {
+            searchRetryFocus.current = null;
+            return;
+        }
+        const focused = document.activeElement;
+        const mayMove = focused === document.body || focused === retry.trigger || focused === searchRetryLoading.current;
+        if (isLoading) {
+            if (mayMove && !inlineRetry) searchRetryLoading.current?.focus({ preventScroll: true });
+            return;
+        }
+        searchRetryFocus.current = null;
+        if (!mayMove) return;
+        const target = (inlineRetry ? inlineRetryButton.current ?? inlineRetryReceipt.current : null) ?? (searchError && loadingPage === 0 ? searchRetryButton.current
+            : resultsContainerRef.current?.querySelector<HTMLElement>('a[data-search-book-result], a.search-author-card, .search-results-empty h3'));
+        if (target?.tagName === 'H3') target.tabIndex = -1;
+        target?.focus();
+    }, [isLoading, searchError, loadingPage, query, activeTab, viewerId, inlineRetry]);
+
+    const submittedQueryTooLong = query.trim().length > SEARCH_QUERY_LIMIT;
+    const recovery = searchRecovery(submittedQueryTooLong ? '' : query, genres);
+    const emptyResults = activeTab === 'books' ? bookResults.length === 0
+        : activeTab === 'authors' ? authorResults.length === 0
+            : bookResults.length === 0 && authorResults.length === 0;
+    const unconfirmedEmpty = emptyResults && ((activeTab !== 'authors' && totalBooks > 0) || (activeTab !== 'books' && totalAuthors > 0));
+    const submittedTerm = query.trim();
+    const draftTerm = inputValue.trim();
+    const draftIsTooLong = draftTerm.length > SEARCH_QUERY_LIMIT;
+    const draftIsTooShort = Boolean(draftTerm) && !meetsMinimumSearchLength(draftTerm);
+    const draftDiffers = meetsMinimumSearchLength(submittedTerm) && draftTerm !== submittedTerm;
+    const showingSubmittedResults = !emptyResults && (loadingPage > 0 || (!isLoading && !searchError));
+    const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
+    const emptyLabel = activeTab === 'books' || (activeTab === 'all' && results.unavailable === 'authors') ? 'books'
+        : activeTab === 'authors' || (activeTab === 'all' && results.unavailable === 'books') ? 'users' : 'results';
+    const activateScope = (scope: SearchTab) => {
+        if (activeTab === scope) return;
+        restorePageRef.current = scope !== 'all' && loadedScopes.current.viewerId === viewerId && loadedScopes.current.query === query.trim()
+            ? Math.min(50, loadedScopes.current.pages[scope] ?? 0) : 0;
+        setActiveTab(scope);
+        setCurrentPage(0);
+    };
+    const openPreviewScope = (scope: 'books' | 'authors', event: React.MouseEvent<HTMLButtonElement>) => {
+        activateScope(scope);
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
+        }
+    };
+    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<'story' | 'profile' | null>(null);
+    useEffect(() => { setReturnedResultUnavailable(null); }, [query, inputValue, activeTab, viewerId]);
+    const rememberKeyboardResult = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result], a[data-search-author-result]') : null;
+        const bookId = link?.dataset.searchBookResult;
+        const authorId = link?.dataset.searchAuthorResult;
+        if (!bookId && !authorId) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftSearchReturn: event.detail === 0 && document.activeElement === link && entryId
+            ? { entryId, path: window.location.href, viewerId, ...(bookId ? { bookId } : { authorId }) } : null });
+    };
+    useEffect(() => {
+        if (!isCurrentHistoryTraversal() || isLoading || searchError) return;
+        const state = readHistoryState();
+        const destination = state.wordWeftSearchReturn;
+        if (!destination || destination.entryId !== state.wordWeftEntryId || destination.path !== window.location.href ||
+            destination.viewerId !== viewerId) return;
+        const isStory = typeof destination.bookId === 'string';
+        // On Back, wait for this result group before deciding that a card is gone.
+        if (isStory ? !results.books : !results.authors) return;
+        const id = isStory ? destination.bookId : destination.authorId;
+        if (typeof id !== 'string' || !id) return;
+        const attribute = isStory ? 'data-search-book-result' : 'data-search-author-result';
+        const target = resultsContainerRef.current?.querySelector<HTMLAnchorElement>(`a[${attribute}="${CSS.escape(id)}"]`);
+        const nextFocus = target ?? resultsContainerRef.current?.querySelector<HTMLInputElement>('.search-results-bar input');
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftSearchReturn: null });
+            if (!target) setReturnedResultUnavailable(isStory ? 'story' : 'profile');
+            if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
+            nextFocus.focus({ preventScroll: true });
+            const bounds = nextFocus.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.top >= window.innerHeight) nextFocus.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [results, activeTab, isLoading, searchError, viewerId]);
+
+    const otherLabel = activeTab === 'books' ? (otherMatches === 1 ? 'user' : 'users') : (otherMatches === 1 ? 'book' : 'books');
+    const tabs: { key: SearchTab; label: string; count?: number }[] = [
+        { key: 'all', label: 'All', count: countsForQuery?.books !== undefined && countsForQuery?.authors !== undefined ? totalResults : undefined },
+        { key: 'books', label: 'Books', count: countsForQuery?.books },
+        { key: 'authors', label: 'Users', count: countsForQuery?.authors },
     ];
 
     return (
         <div className="search-results-page">
-            <div className="container mx-auto px-4 md:px-6 py-8">
+            <div ref={resultsContainerRef} onClickCapture={rememberKeyboardResult} className="container mx-auto px-4 md:px-6 py-8">
                 <div className="v2-search-heading"><p className="ww-page-eyebrow">Follow your curiosity</p><h1>Find your next story.</h1><p>Search story titles, genres, tags, summaries and descriptions, or people’s usernames and bios.</p></div>
                 {/* Search Bar */}
-                <form onSubmit={handleSearch} className="search-results-bar">
+                <form onSubmit={handleSearch} className="search-results-bar" role="search" aria-label="Search WordWeft">
                     <svg className="search-results-bar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.35-4.35" />
                     </svg>
-                    <input
-                        type="search"
-                        enterKeyHint="search"
-                        maxLength={200}
-                        aria-label="Search books and users"
-                        value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
-                        placeholder="Search titles, genres, tags or people…"
-                        className="search-results-bar-input"
-                    />
+                    <div className="flex min-w-0 flex-1 items-center gap-1">
+                        <input
+                            type="search"
+                            dir="auto"
+                            enterKeyHint="search"
+                            maxLength={SEARCH_QUERY_LIMIT}
+                            ref={resultsSearchInput}
+                            aria-label="Search books and users"
+                            aria-describedby={[(draftDiffers || draftIsTooShort) && "search-draft-hint", draftIsTooLong && "search-length-warning", searchPasteWarning && "search-paste-warning"].filter(Boolean).join(" ") || undefined}
+                            onCompositionStart={() => { composingSearch.current = true; }}
+                            onCompositionEnd={event => {
+                                if (!composingSearch.current) { event.currentTarget.value = inputValue; return; }
+                                composingSearch.current = false;
+                                setInputValue(event.currentTarget.value);
+                            }}
+                            onKeyDown={event => {
+                                if (event.key === 'Escape' && (draftDiffers || searchPasteWarning) && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+                                    !composingSearch.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                                    event.preventDefault();
+                                    if (draftDiffers) setInputValue(query);
+                                    setSearchPasteWarning(false);
+                                    return;
+                                }
+                                if (event.key !== 'Enter') return;
+                                window.clearTimeout(composingSearchTimer.current);
+                                // Ignore the implicit form submit without canceling the IME's own Enter.
+                                composingSearchEnter.current = composingSearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+                                if (composingSearchEnter.current) composingSearchTimer.current = window.setTimeout(() => { composingSearchEnter.current = false; }, 0);
+                            }}
+                            value={inputValue}
+                            onChange={event => {
+                                if ((event.nativeEvent as InputEvent).isComposing && !composingSearch.current) {
+                                    event.currentTarget.value = inputValue;
+                                    return;
+                                }
+                                setSearchPasteWarning(false);
+                                setInputValue(event.currentTarget.value);
+                            }}
+                            onPaste={event => {
+                                const field = event.currentTarget;
+                                const raw = event.clipboardData.getData('text/plain');
+                                const pasted = raw.replace(/[\r\n]+/g, ' ');
+                                const start = field.selectionStart ?? field.value.length;
+                                const end = field.selectionEnd ?? start;
+                                const tooLong = field.value.length - (end - start) + pasted.length > SEARCH_QUERY_LIMIT;
+                                if (tooLong || pasted !== raw) event.preventDefault();
+                                setSearchPasteWarning(tooLong);
+                                if (!tooLong && pasted !== raw) {
+                                    field.setRangeText(pasted, start, end, 'end');
+                                    setInputValue(field.value);
+                                }
+                            }}
+                            placeholder="Search titles, genres, tags or people…"
+                            className="search-results-bar-input min-w-0 [&::-webkit-search-cancel-button]:hidden"
+                        />
+                        {inputValue && <button type="button" aria-label="Clear search field" className="inline-grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
+                            composingSearch.current = false;
+                            composingSearchEnter.current = false;
+                            window.clearTimeout(composingSearchTimer.current);
+                            setInputValue('');
+                            setSearchPasteWarning(false);
+                            resultsSearchInput.current?.focus();
+                        }}><X size={18} aria-hidden="true" /></button>}
+                    </div>
                     <button type="submit" className="search-results-bar-btn">Search</button>
                 </form>
 
-                {query.trim().length < 2 && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
+                {draftIsTooLong && <p id="search-length-warning" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">This search is too long. Shorten it to {SEARCH_QUERY_LIMIT.toLocaleString()} characters or fewer before searching.</p>}
+                {searchPasteWarning && <p id="search-paste-warning" className="wv-hint mb-4" role="status">Nothing was pasted. Search text can be up to {SEARCH_QUERY_LIMIT.toLocaleString()} characters.</p>}
+                {(draftDiffers || draftIsTooShort) && <p id="search-draft-hint" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
+                    {draftDiffers && <>{showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong><bdi dir="auto">“{submittedTerm}”</bdi></strong>.{' '}</>}
+                    {draftIsTooShort ? 'Enter at least two characters to run a new search.'
+                        : draftTerm ? 'Choose Search to run the text you’ve entered, or press Escape to restore your last search.'
+                            : 'The search field is clear. Choose Search to clear these results.'}
+                </p>}
+                {!submittedQueryTooLong && !canRunSearch(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
+                {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable} is no longer in these results. Your search is still here.</p>}
                 {/* Tabs */}
-                <div className="search-results-tabs">
+                <div className="search-results-tabs" role="group" aria-label="Search result types" onKeyDown={event => {
+                    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+                        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !(event.target instanceof HTMLButtonElement)) return;
+                    const controls = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-search-tab]')];
+                    const index = controls.indexOf(event.target);
+                    if (index < 0 || controls.length < 2) return;
+                    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+                    const step = event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? controls.length - 1 : step ? (index + controls.length + step) % controls.length : -1;
+                    if (next < 0) return;
+                    event.preventDefault();
+                    controls[next].focus();
+                }}>
                     {tabs.map((tab) => (
                         <button
                             key={tab.key}
                             type="button"
+                            data-search-tab={tab.key}
                             aria-pressed={activeTab === tab.key}
+                            aria-label={tab.label}
+                            aria-describedby={tab.count !== undefined ? `search-scope-count-${tab.key}` : undefined}
                             className={`search-results-tab ${activeTab === tab.key ? 'search-results-tab-active' : ''}`}
-                            onClick={() => { setActiveTab(tab.key); setCurrentPage(0); }}
+                            onClick={() => activateScope(tab.key)}
                         >
                             {tab.label}
-                            {tab.count > 0 && <span className="search-results-tab-count">{tab.count}</span>}
+                            {tab.count !== undefined && <span id={`search-scope-count-${tab.key}`} className="search-results-tab-count"><span aria-hidden="true">{tab.count.toLocaleString()}</span><span className="sr-only">{tab.count.toLocaleString()} {tab.count === 1 ? "result" : "results"}</span></span>}
                         </button>
                     ))}
                 </div>
 
+                <p className="sr-only" role="status" aria-atomic="true">
+                    {!isLoading && !searchError && emptyResults && canRunSearch(query)
+                        && (activeTab === 'books' ? results.books : activeTab === 'authors' ? results.authors : results.books || results.authors)
+                        ? unconfirmedEmpty ? <>The matches for <bdi dir="auto">{query}</bdi> couldn’t be loaded.</>
+                            : <>No {emptyLabel} found for <bdi dir="auto">{query}</bdi>.</> : null}
+                </p>
                 {/* Results */}
-                {searchError ? (
+                {searchError && loadingPage === 0 && !inlineRetry ? (
                     <div className="search-results-empty" role="alert">
                         <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
-                        <p className="text-text-body dark:text-dark-text-body">{searchError}</p>
-                        <button type="button" className="search-results-load-more-btn mt-5" onClick={() => void fetchResults(query, activeTab, 0)}>Try again</button>
+                        <p id="search-first-page-error" dir="auto" className="text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{searchError}</p>
+                        <button type="button" ref={searchRetryButton} aria-describedby="search-first-page-error" className="search-results-load-more-btn mt-5" onClick={event => {
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
+                            }
+                            void fetchResults(query, activeTab, 0);
+                        }}>Try again</button>
                     </div>
-                ) : isLoading && loadingPage === 0 ? (
-                    <div className="search-results-loading">
-                        <div className="search-overlay-spinner" />
-                        <p>Searching for "{query}"...</p>
+                ) : isLoading && loadingPage === 0 && !inlineRetry ? (
+                    <div ref={searchRetryLoading} tabIndex={-1} className="search-results-loading focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">
+                        <div className="search-overlay-spinner" aria-hidden="true" />
+                        <p className="max-w-full [overflow-wrap:anywhere]">Searching for <bdi dir="auto">“{query}”</bdi>…</p>
                     </div>
                 ) : (
                     <>
+                        {activeTab === 'all' && results.unavailable && <div className="wv-hint mb-4">
+                            <p role="status">{results.unavailable === 'books'
+                                ? results.books ? 'Latest book results couldn’t load. Earlier book results are still here.' : 'Book results are temporarily unavailable.'
+                                : results.authors ? 'Latest user results couldn’t load. Earlier user results are still here.' : 'User results are temporarily unavailable.'}</p>
+                            <button type="button" className="min-h-11 font-semibold underline underline-offset-4" onClick={event => {
+                                if (results.unavailable) openPreviewScope(results.unavailable, event);
+                            }}>{results.unavailable === 'books' ? 'Try Books search' : 'Try Users search'}</button>
+                        </div>}
+                        {((activeTab !== 'authors' && results.books?.incompleteItems)
+                            || (activeTab !== 'books' && results.authors?.incompleteItems))
+                            && <div className="wv-hint mb-4"><p id="search-incomplete-results" role="status">{inlineRetry && isLoading
+                                    ? 'Retrying missing results. You can still open the results below.'
+                                    : inlineRetry && searchError
+                                        ? 'Missing results still couldn’t be loaded. Your earlier results are still here.'
+                                        : 'Some search results couldn’t be shown.'}</p>
+                                <button ref={inlineRetryButton} type="button" className="min-h-11 font-semibold underline underline-offset-4" aria-describedby="search-incomplete-results" aria-disabled={isLoading || undefined} onClick={event => {
+                                    if (loadingRef.current) return;
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                        searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
+                                    }
+                                    if (activeTab !== 'all') restorePageRef.current = currentPage;
+                                    void fetchResults(query, activeTab, 0, true);
+                                }}>Retry missing results</button></div>}
+                        {inlineRetry && !isLoading && !searchError && !results.unavailable && !results.books?.incompleteItems && !results.authors?.incompleteItems &&
+                            <p ref={inlineRetryReceipt} role="status" tabIndex={-1} className="wv-hint mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The missing search results are now available.</p>}
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
                             <div className="search-results-section">
-                                {activeTab === 'all' && (
-                                    <div className="search-results-section-header">
+                                <div className="search-results-section-header">
                                         <h2>Books</h2>
-                                        {totalBooks > 5 && (
-                                            <button onClick={() => setActiveTab('books')} className="search-results-see-all">
-                                                See all {totalBooks} results →
+                                        {activeTab === 'all' && bookPreviewHasMore && (
+                                            <button type="button" onClick={event => openPreviewScope('books', event)} className="search-results-see-all">
+                                                See all{bookPreviewTotal} books →
                                             </button>
                                         )}
-                                    </div>
-                                )}
+                                </div>
                                 <div className="search-results-book-grid">
-                                    {(activeTab === 'all' ? bookResults.slice(0, 6) : bookResults).map((book, i) => (
-                                        <BookResultCard key={book.id} book={book} index={i} />
+                                    {(activeTab === 'all' ? bookResults.slice(0, BOOK_PREVIEW_LIMIT) : bookResults).map((book, i) => (
+                                        <BookResultCard key={book.id} book={book} index={i} query={query} />
                                     ))}
                                 </div>
                             </div>
@@ -204,45 +596,65 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
                         {/* Author Results */}
                         {(activeTab === 'all' || activeTab === 'authors') && authorResults.length > 0 && (
                             <div className="search-results-section">
-                                {activeTab === 'all' && (
-                                    <div className="search-results-section-header">
+                                <div className="search-results-section-header">
                                         <h2>Users</h2>
-                                        {totalAuthors > 3 && (
-                                            <button onClick={() => setActiveTab('authors')} className="search-results-see-all">
-                                                See all {totalAuthors} results →
+                                        {activeTab === 'all' && authorPreviewHasMore && (
+                                            <button type="button" onClick={event => openPreviewScope('authors', event)} className="search-results-see-all">
+                                                See all{authorPreviewTotal} users →
                                             </button>
                                         )}
-                                    </div>
-                                )}
+                                </div>
                                 <div className="search-results-author-grid">
-                                    {(activeTab === 'all' ? authorResults.slice(0, 4) : authorResults).map((author, i) => (
-                                        <AuthorResultCard key={author.id} author={author} index={i} />
+                                    {(activeTab === 'all' ? authorResults.slice(0, USER_PREVIEW_LIMIT) : authorResults).map((author, i) => (
+                                        <AuthorResultCard key={author.id} author={author} index={i} query={query} />
                                     ))}
                                 </div>
                             </div>
                         )}
 
                         {/* Empty State */}
-                        {!isLoading && query.trim().length >= 2 && bookResults.length === 0 && authorResults.length === 0 && (
+                        {!isLoading && canRunSearch(query) && emptyResults && (
                             <div className="search-results-empty">
                                 <svg className="w-20 h-20 text-gray-200 dark:text-gray-700 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
                                     <circle cx="11" cy="11" r="8" />
                                     <path d="m21 21-4.35-4.35" />
                                     <path d="M8 11h6" />
                                 </svg>
-                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">No results found</h3>
+                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">{unconfirmedEmpty ? 'Search matches couldn’t be loaded' : `No ${emptyLabel} found`}</h3>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
-                                    We couldn't find anything matching <strong>"{query}"</strong>. Try different keywords, check your spelling, or broaden your search.
+                                    {unconfirmedEmpty ? <>WordWeft reported matches for <strong><bdi dir="auto">“{query}”</bdi></strong> but didn’t receive the results. Try loading them again.</>
+                                        : <>{emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.</>}
                                 </p>
-                                <div className="ww-search-recovery">{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search “{word}”</a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}>{genre.name} · {genre.bookCount} {genre.bookCount === 1 ? 'story' : 'stories'}</a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                <div className="ww-search-recovery">{unconfirmedEmpty && <button type="button" className="ww-recovery-action" onClick={event => {
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                        searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
+                                    }
+                                    void fetchResults(query, activeTab, 0);
+                                }}>Retry search results</button>}<button type="button" className="ww-recovery-action" onClick={() => {
+                                    resultsSearchInput.current?.focus();
+                                    resultsSearchInput.current?.select();
+                                }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search <bdi dir="auto">“{word}”</bdi></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}><span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="auto">{genre.name}</bdi> · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</span></a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 
+                        {activeTab !== 'all' && (activeTab === 'books' ? bookResults.length : authorResults.length) > 12 && <button type="button" className="min-h-11 mt-3 rounded-md text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            const search = resultsSearchInput.current;
+                            search?.focus({ preventScroll: true });
+                            search?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        }}>Back to search field</button>}
+                        {activeTab !== 'all' && (emptyFinalPage || currentPage > 0 && !hasMore && !isLoading && !searchError) && !emptyResults && canRunSearch(query)
+                            && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(activeTab === 'books' ? results.books?.incompleteItems : results.authors?.incompleteItems)
+                                ? 'Some results couldn’t be shown. There are no more result pages to load.'
+                                : 'You’ve reached the end of these search results.'}</p>}
+                        {newPageCount?.tab === activeTab && <p role="status" className="wv-hint mt-3">{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</p>}
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more">
-                                <button onClick={handleLoadMore} disabled={isLoading} className="search-results-load-more-btn">
-                                    {isLoading ? 'Loading...' : 'Load More Results'}
+                                {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{searchError === unconfirmedSearchPage ? unconfirmedSearchPage : 'More results couldn’t be loaded.'} Your current results are still here.</p>}
+                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn aria-disabled:cursor-wait aria-disabled:opacity-70">
+                                    {isLoading ? `Loading more ${activeTab === 'books' ? 'books' : 'users'}…` : searchError
+                                        ? `Retry loading more ${activeTab === 'books' ? 'books' : 'users'}`
+                                        : `Load more ${activeTab === 'books' ? 'books' : 'users'}`}
                                 </button>
                             </div>
                         )}
@@ -258,19 +670,114 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string }> = ({ searchQu
 
 // ─── Book Result Card ─────────────────────────────────────────
 
-const BookResultCard: React.FC<{ book: SearchBookResult; index: number }> = ({ book, index }) => (
-    <button
-        type="button"
+function decodeSearchText(raw: string): string {
+    const decoder = document.createElement('textarea');
+    decoder.innerHTML = raw.replace(/</g, '&lt;');
+    return decoder.value;
+}
+
+function searchExcerptText(raw: string): string {
+    const text = raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ');
+    return decodeSearchText(text).replace(/\s+/g, ' ').trim();
+}
+
+function bookSearchExcerpt(book: SearchBookResult, query: string): string {
+    const summary = [book.summary, book.description].find(value => typeof value === 'string' && searchExcerptText(value)) || '';
+    const fallback = readerPassageExcerpt(searchExcerptText(summary), 120);
+    const term = query.trim();
+    if (term.length < 2 || term.length > 90) return fallback;
+    // Prefer a regular excerpt when the visible card already explains the match.
+    if ([book.title, ...(book.genres ?? []).slice(0, 3), fallback].some(text => searchMatchRanges(text, term).length)) return fallback;
+    for (const value of [book.summary, book.description]) {
+        if (typeof value !== 'string') continue;
+        const text = searchExcerptText(value);
+        const [match] = searchMatchRanges(text, term);
+        if (!match) continue;
+        const start = Math.max(0, match.start - 26);
+        const safeStart = highlightSegments?.segment(text).containing(start)?.index
+            ?? (/[\uDC00-\uDFFF]/.test(text.charAt(start)) ? start - 1 : start);
+        return `${safeStart ? '…' : ''}${readerPassageExcerpt(text.slice(safeStart).trimStart(), 120)}`;
+    }
+    return fallback;
+}
+
+const highlightSegments = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
+function searchMatchRanges(value: string, query: string): Array<{ start: number; end: number }> {
+    const term = query.trim();
+    if (term.length < 2 || term.length > 90) return [];
+    const fold = (text: string) => text.normalize('NFKC').normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+        .normalize('NFC').toLocaleLowerCase().replace(/ς/gu, 'σ').replace(/[‘’]/gu, "'").replace(/[‐‑]/gu, '-');
+    const needle = fold(term);
+    if (!needle) return [];
+    const offsets: Array<{ start: number; end: number }> = [];
+    let matchingText: string;
+    if (/^[\x00-\x7f]+$/.test(value)) {
+        matchingText = value.toLowerCase();
+    } else {
+        const chunks: string[] = [];
+        const append = (part: string, start: number) => {
+            const transformed = fold(part);
+            chunks.push(transformed);
+            for (let index = 0; index < transformed.length; index++) offsets.push({ start, end: start + part.length });
+        };
+        if (highlightSegments) {
+            for (const part of highlightSegments.segment(value)) append(part.segment, part.index);
+        } else {
+            for (const part of value.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) append(part[0], part.index ?? 0);
+        }
+        matchingText = chunks.join('');
+    }
+    const matches: Array<{ start: number; end: number }> = [];
+    for (let match = matchingText.indexOf(needle); match >= 0; match = matchingText.indexOf(needle, match + needle.length)) {
+        const start = offsets[match]?.start ?? match;
+        const end = offsets[match + needle.length - 1]?.end ?? match + needle.length;
+        if (start >= (matches.at(-1)?.end ?? 0)) matches.push({ start, end });
+    }
+    return matches;
+}
+
+function highlightBookSearchMatch(value: string, query: string) {
+    const matches = searchMatchRanges(value, query);
+    if (!matches.length) return value;
+    const pieces: React.ReactNode[] = [];
+    let after = 0;
+    for (const { start, end } of matches) {
+        if (start > after) pieces.push(value.slice(after, start));
+        pieces.push(<mark key={start} className="rounded-sm bg-accent/15 text-[color:var(--ww-ink)]">{value.slice(start, end)}</mark>);
+        after = end;
+    }
+    if (after < value.length) pieces.push(value.slice(after));
+    return pieces;
+}
+
+const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
+    const excerpt = bookSearchExcerpt(book, query);
+    const title = /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(book.title) ? decodeSearchText(book.title) : book.title;
+    const authorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+    const seenGenres = new Set<string>();
+    const displayGenres = (book.genres ?? []).flatMap(genre => {
+        const label = genre.trim().normalize('NFC');
+        const key = label.toLocaleLowerCase();
+        if (!label || seenGenres.has(key)) return [];
+        seenGenres.add(key);
+        return [label];
+    }).slice(0, 3);
+    const storyStatus = typeof book.readingStatus === "string" ? book.readingStatus.trim().toLowerCase() : "";
+    const statusLabel = storyStatus === "completed" ? "Completed" : storyStatus === "hiatus" ? "Hiatus" : storyStatus === "ongoing" ? "Ongoing" : "";
+    return <a
+        href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
+        data-search-book-result={book.id}
         style={{ animationDelay: `${Math.min(index * 60, 180)}ms` }}
-        onClick={() => { navigatePath(`/book/${book.id}`); }}
-        aria-label={`Open ${book.title}${book.author ? ` by ${book.author.name}` : ''}`}
+        aria-label={`Open ${title}${authorName ? ` by ${authorName}` : ''}`}
     >
         <div className="search-book-card-cover-wrapper">
             <ResilientImage
                 src={book.coverUrl}
-                alt={book.title}
-                fallbackLabel={book.title}
+                alt=""
+                aria-hidden="true"
+                fallbackLabel={title}
                 variant="cover"
                 className="search-book-card-cover"
             />
@@ -279,69 +786,93 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number }> = ({ b
             </div>
         </div>
         <div className="search-book-card-info">
-            <h3 className="search-book-card-title">{book.title}</h3>
-            {book.author && (
-                <p className="search-book-card-author">
-                    by {book.author.name}
-                </p>
-            )}
+            <h3 dir="auto" className="search-book-card-title text-start">{highlightBookSearchMatch(title, query)}</h3>
+            <p className="search-book-card-author [overflow-wrap:anywhere]">
+                {authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'}
+            </p>
             <div className="search-book-card-meta">
-                {book.rating > 0 && (
+                {Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5 && (
                     <span className="search-book-card-rating">
-                        <StarIcon className="w-4 h-4 text-amber-500" />
-                        {book.rating.toFixed(1)}
+                        <StarIcon aria-hidden="true" className="w-4 h-4 text-amber-500" />
+                        <span className="sr-only">Rated </span>
+                        {book.rating < 5 && book.rating >= 4.995 ? "Almost " + (5).toLocaleString() : book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
+                        <span className="sr-only"> out of {(5).toLocaleString()}</span>
                     </span>
                 )}
-                {book.readingStatus && (
-                    <span className={`search-book-card-status ${book.readingStatus === 'Completed' ? 'search-status-completed' : 'search-status-ongoing'}`}>
-                        {book.readingStatus}
+                {statusLabel && (
+                    <span className={`search-book-card-status ${statusLabel === 'Completed' ? 'search-status-completed' : 'search-status-ongoing'}`}>
+                        {statusLabel}
                     </span>
                 )}
             </div>
-            {book.genres && book.genres.length > 0 && (
+            {displayGenres.length > 0 && (
                 <div className="search-book-card-genres">
-                    {book.genres.slice(0, 3).map((g) => (
-                        <span key={g} className="search-genre-pill">{g}</span>
+                    {displayGenres.map((g) => (
+                        <span key={g} dir="auto" className="search-genre-pill text-start min-w-0 max-w-full [overflow-wrap:anywhere]">{g}</span>
                     ))}
                 </div>
             )}
-            {book.summary && (
-                <p className="search-book-card-summary">
-                    {book.summary.length > 120 ? book.summary.slice(0, 120) + '…' : book.summary}
-                </p>
-            )}
+            {excerpt && <p dir="auto" className="search-book-card-summary text-start">{highlightBookSearchMatch(excerpt, query)}</p>}
         </div>
-    </button>
-);
+    </a>;
+};
 
 // ─── Author Result Card ───────────────────────────────────────
 
-const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> = ({ author, index }) => (
-    <button
-        type="button"
+function authorSearchExcerpt(author: SearchAuthorResult, query: string): string {
+    const bio = formatAuthorBio(author.bio);
+    const fallback = readerPassageExcerpt(bio, 100);
+    const term = query.trim();
+    if (term.length < 2 || term.length > 90) return fallback;
+    if (searchMatchRanges(author.name, term).length || searchMatchRanges(fallback, term).length) return fallback;
+    const [match] = searchMatchRanges(bio, term);
+    if (!match) return fallback;
+    const start = Math.max(0, match.start - Math.max(0, Math.min(24, 100 - (match.end - match.start))));
+    const safeStart = highlightSegments?.segment(bio).containing(start)?.index
+        ?? (/[\uDC00-\uDFFF]/.test(bio.charAt(start)) ? start - 1 : start);
+    return `${safeStart ? '…' : ''}${readerPassageExcerpt(bio.slice(Math.max(0, safeStart)).trimStart(), 100)}`;
+}
+
+const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; query: string }> = ({ author, index, query }) => {
+    const genres = new Map<string, string>();
+    if (Array.isArray(author.favoriteGenres)) for (const value of author.favoriteGenres) {
+        if (typeof value !== 'string' || !value.trim()) continue;
+        const genre = value.trim().normalize('NFC');
+        const key = genre.toLocaleLowerCase();
+        if (!genres.has(key)) genres.set(key, genre);
+    }
+    const bioExcerpt = authorSearchExcerpt(author, query);
+    const rawFollowers: unknown = author.followersCount;
+    const followers = typeof rawFollowers === 'string' && /^\d+$/.test(rawFollowers.trim()) ? Number(rawFollowers) : rawFollowers;
+    return <a
+        href={`/author/${encodeURIComponent(author.id)}`}
+        data-search-author-result={author.id}
         className="search-author-card"
+        aria-label={`View profile: ${author.name}`}
         style={{ animationDelay: `${Math.min(index * 80, 180)}ms` }}
-        onClick={() => { navigatePath(`/author/${author.id}`); }}
     >
         <ResilientImage
             src={author.avatarUrl}
-            alt={author.name}
+            alt=""
+            aria-hidden="true"
             fallbackLabel={author.name}
             variant="avatar"
             className="search-author-card-avatar"
         />
         <div className="search-author-card-info">
-            <h3 className="search-author-card-name">{author.name}</h3>
-            {author.bio && (
-                <p className="search-author-card-bio">
-                    {author.bio.length > 100 ? author.bio.slice(0, 100) + '…' : author.bio}
+            <h3 dir="auto" className="search-author-card-name">{highlightBookSearchMatch(author.name, query)}</h3>
+            {bioExcerpt && (
+                <p dir="auto" className="search-author-card-bio text-start">
+                    {highlightBookSearchMatch(bioExcerpt, query)}
                 </p>
             )}
             <div className="search-author-card-stats">
-                <span>{author.followersCount} followers</span>
-                {author.favoriteGenres && author.favoriteGenres.length > 0 && (
+                {typeof followers === 'number' && Number.isSafeInteger(followers) && followers >= 0
+                    ? <span className="search-author-card-followers">{countLabel(followers, 'follower')}</span>
+                    : <span className="search-author-card-followers">Follower count unavailable</span>}
+                {genres.size > 0 && (
                     <span className="search-author-card-genres">
-                        {author.favoriteGenres.slice(0, 2).join(', ')}
+                        {[...genres.values()].slice(0, 2).map((genre, index) => <React.Fragment key={index}>{index > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
                     </span>
                 )}
             </div>
@@ -349,5 +880,5 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number }> 
         <span className="search-author-card-btn">
             View Profile
         </span>
-    </button>
-);
+    </a>;
+};

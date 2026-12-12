@@ -1,0 +1,6 @@
+@media (pointer: coarse) {
+    /* Genre links on an author's Stories tab should be easy to tap. */
+    .ww-app .account-v2-author .ww-author-content > .flex-wrap > button.text-accent {
+        min-height: 44px;
+    }
+}

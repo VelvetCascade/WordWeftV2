@@ -1,0 +1,4 @@
+/* Keep the keyboard focus ring inside the clipping toolbar scroller. */
+.ww-writer-v2 .rte-toolkit .rte-toolbar-scroll :is(button, select):focus-visible {
+  outline-offset: -4px;
+}

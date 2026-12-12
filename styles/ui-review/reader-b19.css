@@ -1,0 +1,20 @@
+/* Give collapsed review discussions tappable Reply and View replies controls
+   without crowding the narrow text column beside the reviewer avatar. */
+@media (max-width: 420px) {
+  html .ww-story-page.ww-story-v2 .ww-story-review-item > .flex > .flex-1 > div:has(> button) {
+    margin-inline-start: -64px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-story-review-item > .flex > .flex-1 > div > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--reading-line);
+    border-radius: 8px;
+  }
+}

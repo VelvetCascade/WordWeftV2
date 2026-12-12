@@ -1,71 +1,441 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { manuscriptPlainText } from '../utils/manuscriptText';
+import { HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, type AuthoredPassage } from '../utils/readingTools';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Chapter, PassageBookmark } from '../types';
 import * as api from '../api/client';
 import { useDialog } from '../hooks/useDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import { XMarkIcon } from './icons/Icons';
 
 const unsavedNotes = new Map<string, string>();
+const FIND_PAGE_SIZE = 50;
+const FIND_QUERY_LIMIT = 200;
+const PRIVATE_NOTE_LIMIT = 4000;
+const FIND_EXCERPT_LENGTH = 180;
+const SAVED_EXCERPT_LIMIT = 180;
+const hasSavedExcerpt = (quote: unknown): quote is string => typeof quote === 'string' && !!quote.trim();
+const savedPassageExcerpt = (quote: unknown) => hasSavedExcerpt(quote)
+    ? renderHiddenSpoilers(readerPassageExcerpt(quote, SAVED_EXCERPT_LIMIT))
+    : 'Saved excerpt unavailable';
+
+const renderHiddenSpoilers = (text: string) => text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]');
+// Fold Latin accents for matching while retaining UTF-16 positions in the manuscript.
+const decimalDigitStarts = [0x660, 0x6f0, 0x966, 0x9e6, 0xff10];
+const foldSearchDigit = (character: string): string => {
+    const code = character.charCodeAt(0);
+    const start = decimalDigitStarts.find(base => code >= base && code <= base + 9);
+    return start === undefined ? character : String(code - start);
+};
+const indexFindText = (value: string) => {
+    if (!/[^\x00-\x7f]/.test(value)) return { text: value.toLocaleLowerCase(), offsets: null };
+    const offsets: number[] = [];
+    let folded = '';
+    for (const part of value.matchAll(/[\uFF61-\uFF9D][\uFF9E\uFF9F]?|\P{M}\p{M}*|\p{M}+/gu)) {
+        const slice = part[0];
+        const normalized = (/^[\uFF61-\uFF9F]/u.test(slice) ? slice.normalize('NFKC')
+            : /^\p{Script=Latin}/u.test(slice) ? slice.normalize('NFKD').replace(/\p{M}/gu, '') : slice.normalize('NFC')).replace(/[\u00AD\u200B\uFE0E\uFE0F]/g, '');
+        folded += normalized;
+        const length = normalized.toLocaleLowerCase().length;
+        for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);
+    }
+    // Most keyboards enter straight quotes; keep the authored punctuation in the displayed passage.
+    return { text: folded.toLocaleLowerCase().replace(/[٠-٩۰-۹०-९০-৯０-９]/gu, foldSearchDigit).replace(/[\uFF01-\uFF5E]/g, character => String.fromCharCode(character.charCodeAt(0) - 0xFEE0)).replace(/ς/g, "σ").replace(/[‐‑]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
+};
+const findExcerptSegments = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number) => {
+    const segments = findExcerptSegments?.segment(text);
+    const desiredStart = text.length > FIND_EXCERPT_LENGTH ? Math.max(0, matchOffset - 40) : 0;
+    const safeStart = segments?.containing(desiredStart)?.index
+        ?? (desiredStart > 0 && /[\uDC00-\uDFFF]/.test(text.charAt(desiredStart)) ? desiredStart - 1 : desiredStart);
+    const remainder = text.slice(safeStart);
+    const excerpt = readerPassageExcerpt(remainder, FIND_EXCERPT_LENGTH);
+    const visibleEnd = excerpt.length - (excerpt === remainder ? 0 : 1);
+    const matchStart = segments?.containing(matchOffset)?.index ?? matchOffset;
+    const lastMatchGrapheme = segments?.containing(lastMatchOffset);
+    const matchEnd = lastMatchGrapheme
+        ? lastMatchGrapheme.index + lastMatchGrapheme.segment.length
+        : lastMatchOffset + ((text.codePointAt(lastMatchOffset) ?? 0) > 0xffff ? 2 : 1);
+    return {
+        prefix: safeStart > 0 ? '…' : '',
+        before: excerpt.slice(0, matchStart - safeStart),
+        highlighted: excerpt.slice(matchStart - safeStart, Math.min(visibleEnd, matchEnd - safeStart)),
+        after: excerpt.slice(Math.min(visibleEnd, matchEnd - safeStart)),
+    };
+};
 
 export const ReaderPassageTools: React.FC<{
-    open: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
-    userId?: string; paragraphIndex: number | null; onNavigate: (bookmark: PassageBookmark) => void;
-    onFind: (index: number) => void; getParagraphs: () => string[]; onSignIn: () => void;
-}> = ({ open, onClose, bookId, chapterId, chapters, userId, paragraphIndex, onNavigate, onFind, getParagraphs, onSignIn }) => {
+    open: boolean; preferFindFocus?: boolean; preferNoteFocus?: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
+    userId?: string; paragraphIndex: number | null; isPreview?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
+    onFind: (index: number) => void; findPassages: AuthoredPassage[]; onSignIn: () => void;
+}> = ({ open, preferFindFocus = false, preferNoteFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, isPreview = false, recoveredBookmarkId, onNavigate, onFind, findPassages, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
+    const [loadedBookmarkContext, setLoadedBookmarkContext] = useState<string | null>(null);
+    const [removeTarget, setRemoveTarget] = useState<PassageBookmark | null>(null);
+    const [removeError, setRemoveError] = useState('');
+    const [rowRemovalErrors, setRowRemovalErrors] = useState<Record<string, string>>({});
+    const [openError, setOpenError] = useState<{ id: string; message: string } | null>(null);
+    useEffect(() => {
+        if (!open) { setRemoveTarget(null); setRemoveError(''); setRowRemovalErrors({}); setOpenError(null); }
+    }, [open]);
     const [note, setNote] = useState('');
     const [query, setQuery] = useState('');
+    const [queryPasteWarning, setQueryPasteWarning] = useState(false);
+    const [queryComposition, setQueryComposition] = useState<string | null>(null);
+    const composingQuery = useRef(false);
+    const updateQuery = (value: string) => {
+        setQuery(value);
+        setFindPage(0);
+    };
+    const resetQueryComposition = () => {
+        composingQuery.current = false;
+        setQueryComposition(null);
+    };
+    const [findPage, setFindPage] = useState(0);
+    const findInputRef = useRef<HTMLInputElement>(null);
+    const privateNoteRef = useRef<HTMLTextAreaElement>(null);
+    const findResultsRef = useRef<HTMLDivElement>(null);
+    const [loadError, setLoadError] = useState(false);
+    const [partialBookmarks, setPartialBookmarks] = useState(false);
     const [error, setError] = useState('');
     const [status, setStatus] = useState('');
     const [busy, setBusy] = useState(false);
+    const [savingPassage, setSavingPassage] = useState(false);
     const [loading, setLoading] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement } | null>(null);
     const ref = useDialog(open, onClose, !busy);
+    useLayoutEffect(() => {
+        if (!open || !preferNoteFocus || paragraphIndex === null || !userId) return;
+        privateNoteRef.current?.scrollIntoView({ block: 'center' });
+    }, [open, preferNoteFocus, paragraphIndex, userId]);
+    const recoveredRow = useRef<HTMLButtonElement>(null);
+    const savedPassagesHeading = useRef<HTMLHeadingElement>(null);
+    const [keyboardRemovalId, setKeyboardRemovalId] = useState<string | null>(null);
+    const pendingRemovalFocus = useRef<{ removed: string; next?: string; context: string } | null>(null);
+    useEffect(() => {
+        if (!open || !recoveredBookmarkId || loading || loadError) return;
+        const frame = requestAnimationFrame(() => {
+            const row = recoveredRow.current;
+            row?.scrollIntoView({ block: 'nearest' });
+            row?.focus({ preventScroll: true });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [open, recoveredBookmarkId, loading, loadError]);
+    const bookmarkContext = JSON.stringify([userId, bookId]);
+    useLayoutEffect(() => {
+        const reload = keyboardReload.current;
+        if (!reload) return;
+        if (!open || reload.context !== bookmarkContext) {
+            keyboardReload.current = null;
+            return;
+        }
+        // Leave the same Retry button in place through pending and failed reads.
+        if (loading) return;
+        keyboardReload.current = null;
+        if (!loadError && !partialBookmarks && (document.activeElement === reload.trigger || document.activeElement === document.body)) {
+            const firstPassage = ref.current?.querySelector<HTMLButtonElement>('[data-saved-passage-open]');
+            (firstPassage ?? savedPassagesHeading.current)?.focus();
+        }
+    }, [bookmarkContext, open, loading, loadError, partialBookmarks, ref]);
+    const bookmarkContextRef = useRef(bookmarkContext);
+    bookmarkContextRef.current = bookmarkContext;
+    useLayoutEffect(() => {
+        const target = pendingRemovalFocus.current;
+        if (!target) return;
+        if (!open || target.context !== bookmarkContext) { pendingRemovalFocus.current = null; return; }
+        if (bookmarks.some(bookmark => bookmark.id === target.removed)) return;
+        pendingRemovalFocus.current = null;
+        const rowButton = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[data-saved-passage-open]') ?? [])
+            .find(button => button.dataset.savedPassageOpen === target.next);
+        (rowButton ?? savedPassagesHeading.current)?.focus();
+    }, [bookmarks, bookmarkContext, open, ref]);
+    const bookmarkRead = useRef<{ context: string; saves: Map<string, PassageBookmark>; removals: Set<string> } | null>(null);
     const draftKey = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
     const draftVersion = useRef({ key: draftKey, version: 0 });
     if (draftVersion.current.key !== draftKey) draftVersion.current = { key: draftKey, version: draftVersion.current.version + 1 };
-    useEffect(() => { setBookmarks([]); setNote(''); setStatus(''); setError(''); }, [bookId, userId]);
+    useEffect(() => { setBookmarks([]); setLoadedBookmarkContext(null); setNote(''); setStatus(''); setError(''); setLoadError(false); setPartialBookmarks(false); setRowRemovalErrors({}); }, [bookId, userId]);
     useEffect(() => {
         if (!open || !userId) return;
         let active = true; setLoading(true);
-        api.getPassageBookmarks(bookId).then(items => { if (active) setBookmarks(items); })
-            .catch(() => { if (active) setError('Saved passages could not be loaded. Your unsaved note stays here.'); })
-            .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
-    }, [bookId, userId, open, attempt]);
-    const existing = bookmarks.find(item => item.chapterId === chapterId && item.paragraphIndex === paragraphIndex);
-    useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id]);
+        const read = { context: bookmarkContext, saves: new Map<string, PassageBookmark>(), removals: new Set<string>() };
+        bookmarkRead.current = read;
+        api.getPassageBookmarks(bookId).then(items => {
+            if (active) {
+                if (!Array.isArray(items)) throw new Error('Invalid saved passage list');
+                const validItems = items.filter(item => item && typeof item.id === 'string' && item.id.trim()
+                    && item.bookId === bookId && typeof item.chapterId === 'string' && item.chapterId.trim()
+                    && Number.isSafeInteger(item.paragraphIndex) && item.paragraphIndex >= 0
+                    && (typeof item.note === 'string' || item.note == null));
+                const ambiguous = new Set<string>();
+                const shown = new Set([...read.saves.keys(), ...read.removals]);
+                const serverById = new Map<string, PassageBookmark>();
+                for (const item of validItems) {
+                    if (shown.has(item.id)) continue;
+                    const previous = serverById.get(item.id);
+                    const previousTime = previous ? Date.parse(previous.updatedAt) : NaN;
+                    const nextTime = Date.parse(item.updatedAt);
+                    if (!previous || (Number.isFinite(nextTime) && (!Number.isFinite(previousTime) || nextTime > previousTime))) {
+                        serverById.set(item.id, item);
+                        ambiguous.delete(item.id);
+                    } else if ((nextTime === previousTime || (!Number.isFinite(nextTime) && !Number.isFinite(previousTime)))
+                        && (item.note !== previous.note || item.chapterId !== previous.chapterId
+                            || item.paragraphIndex !== previous.paragraphIndex || item.quote !== previous.quote)) {
+                        ambiguous.add(item.id);
+                    }
+                }
+                setPartialBookmarks(validItems.length !== items.length || ambiguous.size > 0);
+                const unchanged = [...serverById].flatMap(([id, item]) => ambiguous.has(id) ? [] : [item]);
+                setBookmarks([...Array.from(read.saves.values()).reverse(), ...unchanged]);
+                setLoadedBookmarkContext(bookmarkContext);
+                setLoadError(false);
+            }
+        }).catch(() => { if (active) setLoadError(true); })
+            .finally(() => {
+                if (bookmarkRead.current === read) bookmarkRead.current = null;
+                if (active) setLoading(false);
+            });
+        return () => {
+            active = false;
+            if (bookmarkRead.current === read) bookmarkRead.current = null;
+        };
+    }, [bookId, userId, bookmarkContext, open, attempt]);
+    const visibleBookmarks = loadedBookmarkContext === bookmarkContext ? bookmarks : [];
+    const existing = visibleBookmarks.find(item => item.chapterId === chapterId && item.paragraphIndex === paragraphIndex);
+    const chapterTitleFor = (id: string) => {
+        const index = chapters.findIndex(chapter => chapter.id === id);
+        if (index < 0) return 'Unavailable chapter';
+        const title = chapters[index].title;
+        return (typeof title === 'string' && manuscriptPlainText(title.replaceAll('<', '&lt;'))) || `Chapter ${(index + 1).toLocaleString()}`;
+    };
+    const bookmarkChapterTitle = (bookmark: PassageBookmark) => chapterTitleFor(bookmark.chapterId);
+    // The same bookmark can acquire a newer saved note on another device.
+    // An open, unsaved local draft still takes precedence over that snapshot.
+    useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id, existing?.note]);
     useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
-    const blocks = open ? getParagraphs() : [];
-    const matches = useMemo(() => query.trim() ? blocks.map((text, index) => ({ text, index })).filter(block => block.text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : [], [query, blocks.join('\n')]);
+    const normalizedQuery = indexFindText(normalizePassage(query)).text;
+    const indexedPassages = useMemo(() => findPassages.map(passage => indexFindText(passage.text)), [findPassages]);
+    const matches = useMemo(() => {
+        if (!normalizedQuery) return [];
+        const found = findPassages.map(({ text }, index) => {
+            const passage = indexedPassages[index];
+            const match = passage.text.indexOf(normalizedQuery);
+            const last = match + normalizedQuery.length - 1;
+            return {
+                text, index,
+                offset: match < 0 ? -1 : passage.offsets?.[match] ?? match,
+                lastOffset: match < 0 ? -1 : passage.offsets?.[last] ?? last,
+            };
+        }).filter(block => block.offset >= 0);
+        const wrappers = new Set<number>();
+        for (const result of found) {
+            for (let parent = findPassages[result.index].parentIndex; parent >= 0; parent = findPassages[parent].parentIndex) {
+                if (findPassages[parent].text === result.text) wrappers.add(parent);
+            }
+        }
+        return found.filter(result => !wrappers.has(result.index));
+    }, [normalizedQuery, findPassages, indexedPassages]);
+    const maxFindPage = Math.max(0, Math.ceil(matches.length / FIND_PAGE_SIZE) - 1);
+    const activeFindPage = Math.min(findPage, maxFindPage);
+    const firstMatch = activeFindPage * FIND_PAGE_SIZE;
+    const lastMatch = Math.min(firstMatch + FIND_PAGE_SIZE, matches.length);
+    useEffect(() => { setFindPage(0); resetQueryComposition(); }, [chapterId]);
+    useEffect(() => { if (!open) resetQueryComposition(); }, [open]);
+    useEffect(() => { if (findResultsRef.current) findResultsRef.current.scrollTop = 0; }, [query, activeFindPage]);
+    const editPassageSearch = () => {
+        const search = findInputRef.current;
+        if (!search) return;
+        search.focus({ preventScroll: true });
+        search.select();
+        search.scrollIntoView({ block: 'center' });
+    };
+
     if (!open) return null;
     const save = async () => {
-        if (paragraphIndex === null || busy) return;
+        if (paragraphIndex === null || busy || (userId && note.length > PRIVATE_NOTE_LIMIT)) return;
         if (!userId) { onSignIn(); return; }
         const submittedNote = note, submittedVersion = draftVersion.current.version;
-        setBusy(true); setError(''); setStatus('Saving online…');
+        setBusy(true); setSavingPassage(true); setError(''); setStatus('Saving online…');
         try {
             const saved = await api.savePassageBookmark(bookId, chapterId, paragraphIndex, submittedNote);
+            if (bookmarkContextRef.current !== bookmarkContext) return;
+            if (!saved || typeof saved.id !== 'string' || !saved.id.trim() || saved.bookId !== bookId
+                || saved.chapterId !== chapterId || saved.paragraphIndex !== paragraphIndex || typeof saved.note !== 'string'
+                || saved.note.replace(/\r\n?/g, '\n').trim() !== submittedNote.replace(/\r\n?/g, '\n').trim()) {
+                throw new Error('Private passage save was not confirmed');
+            }
+            const replacedId = existing?.id !== saved.id ? existing?.id : undefined;
+            const inFlightRead = bookmarkRead.current;
+            if (inFlightRead?.context === bookmarkContext) {
+                if (replacedId) {
+                    inFlightRead.saves.delete(replacedId);
+                    inFlightRead.removals.add(replacedId);
+                }
+                inFlightRead.removals.delete(saved.id);
+                inFlightRead.saves.set(saved.id, saved);
+            }
             const unchanged = draftVersion.current.key === draftKey && draftVersion.current.version === submittedVersion;
             if (unchanged) unsavedNotes.delete(draftKey);
-            setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id)]);
+            setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id && item.id !== replacedId)]);
+            setLoadedBookmarkContext(bookmarkContext);
             setStatus(unchanged ? 'Saved online · Only you can see this passage and note.' : 'Earlier note saved online. Newer changes are unsaved and retained in this tab.');
-        } catch { setError('This passage could not be saved. Your note remains here; try again.'); setStatus('Not saved online'); }
-        finally { setBusy(false); }
+        } catch (failure) {
+            if (bookmarkContextRef.current === bookmarkContext) {
+                const rejected = failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
+                setError(rejected ? 'This passage could not be saved. Your note remains here; try again.'
+                    : 'WordWeft couldn’t confirm the online save. Your note is still in this tab.');
+                setStatus(rejected ? 'Not saved online' : '');
+            }
+        }
+        finally { setSavingPassage(false); setBusy(false); }
     };
-    const remove = async (bookmark: PassageBookmark) => {
-        if (busy) return; setBusy(true); setError('');
-        try { await api.deletePassageBookmark(bookmark.id); setBookmarks(items => items.filter(item => item.id !== bookmark.id)); setStatus('Passage removed.'); }
-        catch { setError('The passage could not be removed. Try again.'); }
-        finally { setBusy(false); }
+    const remove = async (bookmark: PassageBookmark, keyboardTrigger?: HTMLButtonElement) => {
+        if (busy) return; setBusy(true); setError(''); setRemoveError('');
+        if (keyboardTrigger) setKeyboardRemovalId(bookmark.id);
+        setRowRemovalErrors(previous => {
+            if (!previous[bookmark.id]) return previous;
+            const next = { ...previous };
+            delete next[bookmark.id];
+            return next;
+        });
+        try {
+            await api.deletePassageBookmark(bookmark.id);
+            if (bookmarkContextRef.current !== bookmarkContext) return;
+            const inFlightRead = bookmarkRead.current;
+            if (inFlightRead?.context === bookmarkContext) {
+                inFlightRead.saves.delete(bookmark.id);
+                inFlightRead.removals.add(bookmark.id);
+            }
+            if (keyboardTrigger && document.activeElement === keyboardTrigger) {
+                const index = bookmarks.findIndex(item => item.id === bookmark.id);
+                pendingRemovalFocus.current = { removed: bookmark.id, next: (bookmarks[index + 1] ?? bookmarks[index - 1])?.id, context: bookmarkContext };
+            }
+            setBookmarks(items => items.filter(item => item.id !== bookmark.id));
+            setStatus('Passage removed.');
+            setRemoveTarget(null);
+        }
+        catch {
+            const message = 'The passage could not be removed. Try again.';
+            if (bookmarkContextRef.current !== bookmarkContext) return;
+            if (bookmark.note?.trim()) setRemoveError(message);
+            else setRowRemovalErrors(previous => ({ ...previous, [bookmark.id]: message }));
+        }
+        finally { setBusy(false); setKeyboardRemovalId(null); }
     };
-    return <div className="reader-tools-overlay" onClick={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-        <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
+    return <div className="reader-tools-overlay"
+        onPointerDown={event => { event.currentTarget.dataset.backdropPress = event.target === event.currentTarget ? "direct" : ""; }}
+        onPointerCancel={event => { delete event.currentTarget.dataset.backdropPress; }}
+        onClick={event => {
+            const dismiss = event.currentTarget.dataset.backdropPress === "direct" && event.target === event.currentTarget;
+            delete event.currentTarget.dataset.backdropPress;
+            if (dismiss && !busy) onClose();
+        }}>
+        <section ref={ref} tabIndex={-1} id="reader-passage-tools-dialog" role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
             <header><div><span className="ww-page-eyebrow">Your reading space</span><h2 id="passage-tools-title">Passages & find</h2></div><button type="button" onClick={onClose} disabled={busy} aria-label="Close passage tools"><XMarkIcon className="w-5 h-5" /></button></header>
-            <label htmlFor="reader-find">Find in this chapter</label><input id="reader-find" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="A name, phrase, or word" />
-            {query.trim() && <><p role="status">{matches.length} {matches.length === 1 ? 'passage matches' : 'passages match'}</p><div className="reader-find-results">{matches.slice(0, 50).map(match => <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}><strong>Passage {match.index + 1}</strong><span>{match.text.length > 180 ? `${match.text.slice(Math.max(0, match.text.toLowerCase().indexOf(query.toLowerCase()) - 40), Math.max(0, match.text.toLowerCase().indexOf(query.toLowerCase()) - 40) + 180)}…` : match.text}</span></button>)}</div></>}
-            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {paragraphIndex + 1}</h3><blockquote>{blocks[paragraphIndex]}</blockquote><label htmlFor="reader-private-note">Private note (optional)</label><textarea id="reader-private-note" maxLength={4000} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab; save online before closing the browser.</p><button type="button" className="reader-tools-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
-            {status && <p role="status">{status}</p>}{error && <p role="alert">{error}<button type="button" onClick={() => setAttempt(value => value + 1)}>Reload saved passages</button></p>}
-            <section><h3>Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : loading ? <p role="status">Loading your private passages…</p> : !bookmarks.length ? <p>Use the bookmark beside a passage to keep it here.</p> : bookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" onClick={() => { onClose(); onNavigate(bookmark); }}><strong>{chapters.find(chapter => chapter.id === bookmark.chapterId)?.title ?? 'Chapter'} · Passage {bookmark.paragraphIndex + 1}</strong><span>{bookmark.quote.slice(0, 180)}</span>{bookmark.note && <small>{bookmark.note}</small>}</button><button type="button" disabled={busy} aria-label={`Remove saved passage ${bookmark.paragraphIndex + 1}`} onClick={() => remove(bookmark)}>Remove</button></article>)}</section>
+            {visibleBookmarks.length > 0 && <button type="button" className="min-h-11 self-start underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                savedPassagesHeading.current?.scrollIntoView({ block: 'nearest' });
+                savedPassagesHeading.current?.focus({ preventScroll: true });
+            }}>Jump to saved passages</button>}
+            <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2">
+                <input ref={findInputRef} dir="auto" id="reader-find" data-dialog-focus={preferFindFocus && paragraphIndex === null && !recoveredBookmarkId || undefined} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={['reader-find-chapter', isPreview && 'reader-find-preview-help', matches.length > 0 && 'reader-find-keyboard-help', queryPasteWarning && 'reader-find-paste-warning'].filter(Boolean).join(' ') || undefined} type="search" maxLength={FIND_QUERY_LIMIT} value={queryComposition ?? query}
+                    onPaste={event => {
+                        const raw = event.clipboardData.getData('text/plain');
+                        const pasted = raw.replace(/[\r\n]+/g, ' ');
+                        const input = event.currentTarget;
+                        const start = input.selectionStart ?? input.value.length;
+                        const end = input.selectionEnd ?? start;
+                        if (input.value.length - (end - start) + pasted.length > FIND_QUERY_LIMIT) {
+                            event.preventDefault();
+                            setQueryPasteWarning(true);
+                            return;
+                        }
+                        setQueryPasteWarning(false);
+                        if (pasted === raw) return;
+                        event.preventDefault();
+                        input.setRangeText(pasted, start, end, 'end');
+                        if (composingQuery.current) setQueryComposition(input.value);
+                        else updateQuery(input.value);
+                    }}
+                    onCompositionStart={event => { composingQuery.current = true; setQueryComposition(event.currentTarget.value); }}
+                    onCompositionEnd={event => {
+                        if (!composingQuery.current) { event.currentTarget.value = query; return; }
+                        resetQueryComposition();
+                        updateQuery(event.currentTarget.value);
+                    }}
+                    onChange={event => {
+                        setQueryPasteWarning(false);
+                        if (composingQuery.current) setQueryComposition(event.currentTarget.value);
+                        else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query;
+                        else updateQuery(event.currentTarget.value);
+                    }}
+                    onKeyDown={event => {
+                        if (event.key === 'Escape' && ((queryComposition ?? query).length > 0 || queryPasteWarning) && !composingQuery.current
+                            && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            resetQueryComposition();
+                            updateQuery('');
+                            setQueryPasteWarning(false);
+                            return;
+                        }
+                        if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        const first = findResultsRef.current?.querySelector('button');
+                        if (!first) return;
+                        event.preventDefault();
+                        first.focus();
+                    }}
+                    placeholder="A name, phrase, or word" />
+                {(queryComposition ?? query).length > 0 && <button type="button" aria-label="Clear passage search" className="shrink-0 border border-[var(--reader-line)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { resetQueryComposition(); updateQuery(''); setQueryPasteWarning(false); findInputRef.current?.focus({ preventScroll: true }); }}>Clear</button>}
+            </div>
+            {queryPasteWarning && <p id="reader-find-paste-warning" role="status" className="[overflow-wrap:anywhere]">Nothing was pasted. Passage search supports up to {FIND_QUERY_LIMIT.toLocaleString()} characters.</p>}
+            <p id="reader-find-chapter" className="[overflow-wrap:anywhere]">Searching chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p>
+            {matches.length > 0 && <p id="reader-find-keyboard-help">Press Enter or Down Arrow to focus the first match on this page.</p>}
+            {isPreview && <p id="reader-find-preview-help">Only the preview text is searched.</p>}
+            {query.trim() && <>
+                <p role="status" aria-atomic="true" className="[overflow-wrap:anywhere]">
+                    {matches.length === 0 ? <>No passages match <bdi dir="auto">“{query.trim()}”</bdi> in {isPreview ? "this preview" : "this chapter"}.</>
+                        : matches.length > FIND_PAGE_SIZE
+                            ? `Showing ${(firstMatch + 1).toLocaleString()}–${lastMatch.toLocaleString()} of ${matches.length.toLocaleString()} matching passages`
+                            : `${matches.length.toLocaleString()} ${matches.length === 1 ? 'passage matches' : 'passages match'}`}
+                </p>
+                {!matches.length && <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={editPassageSearch}>Edit passage search</button>}
+                {maxFindPage > 0 && <nav aria-label="Passage search pages" className="my-2 flex flex-wrap gap-2">
+                    <p id="reader-find-page-position" className="basis-full">Page {(activeFindPage + 1).toLocaleString()} of {(maxFindPage + 1).toLocaleString()}</p>
+                    {maxFindPage > 1 && <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(0); }}>First matches</button>}
+                    <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(activeFindPage - 1); }}>Previous matches</button>
+                    <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(activeFindPage + 1); }}>Next matches</button>
+                    {maxFindPage > 1 && <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(maxFindPage); }}>Last matches</button>}
+                    <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={editPassageSearch}>Edit passage search</button>
+                </nav>}
+                <div id="reader-find-results" ref={findResultsRef} role={matches.length ? "region" : undefined} aria-label={matches.length ? "Matching passages" : undefined} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => {
+                    const excerpt = findExcerpt(match.text, match.offset, match.lastOffset);
+                    return <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}>
+                        <strong>Passage {(match.index + 1).toLocaleString()}</strong>
+                        <span dir="auto" className="text-start">{excerpt.prefix}{renderHiddenSpoilers(excerpt.before)}<mark className="rounded-sm bg-[var(--reader-accent-soft)] font-semibold text-[var(--reader-ink)]">{renderHiddenSpoilers(excerpt.highlighted)}</mark>{renderHiddenSpoilers(excerpt.after)}</span>
+                    </button>;
+                })}</div>
+            </>}
+            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {(paragraphIndex + 1).toLocaleString()}</h3><p className="[overflow-wrap:anywhere]">In chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p><blockquote dir="auto" className="text-start [overflow-wrap:anywhere]">{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea ref={privateNoteRef} className="scroll-mt-[36px]" dir="auto" id="reader-private-note" data-dialog-focus={preferNoteFocus || undefined} aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); setError(""); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab until you reload or close it. Save online before leaving.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}<button type="button" className="reader-tools-primary aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!busy && !!userId && note.length > PRIVATE_NOTE_LIMIT} aria-disabled={busy || undefined} aria-busy={savingPassage || undefined} aria-describedby={error ? "reader-passage-save-error" : undefined} onClick={save}>{savingPassage ? 'Saving…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
+            {status && <p role="status">{status}</p>}{error && <p id="reader-passage-save-error" role="alert">{error}</p>}
+            <section><h3 ref={savedPassagesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : <>{loadError || (loadedBookmarkContext === bookmarkContext && partialBookmarks) ? <div><p id="reader-reload-bookmark-message" role={loading || !loadError ? 'status' : 'alert'}>{loading ? 'Loading your private passages…' : !loadError ? 'Some saved passages could not be shown. Your other saved passages are still here.' : visibleBookmarks.length ? 'Saved passages could not be loaded. Showing passages already loaded here. Your unsaved note stays here.' : 'Saved passages could not be loaded. Your unsaved note stays here.'}</p><button type="button" aria-describedby="reader-reload-bookmark-message" aria-disabled={loading || undefined} aria-busy={loading} className="aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                if (loading) return;
+                if (event.detail === 0) keyboardReload.current = { context: bookmarkContext, trigger: event.currentTarget };
+                setAttempt(value => value + 1);
+            }}>Reload saved passages</button></div> : loading ? <p role="status">Loading your private passages…</p> : null}{visibleBookmarks.length > 0 && <p role="status">{visibleBookmarks.length.toLocaleString()} saved {visibleBookmarks.length === 1 ? "passage" : "passages"} shown</p>}{visibleBookmarks.length ? visibleBookmarks.map(bookmark => <article key={bookmark.id} className="reader-saved-passage"><button type="button" ref={bookmark.id === recoveredBookmarkId ? recoveredRow : undefined} data-saved-passage-open={bookmark.id} aria-disabled={!hasSavedExcerpt(bookmark.quote) || undefined} aria-labelledby={`reader-saved-passage-title-${encodeURIComponent(bookmark.id)}`} aria-describedby={[`reader-saved-passage-excerpt-${encodeURIComponent(bookmark.id)}`, !hasSavedExcerpt(bookmark.quote) || openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id ? `reader-open-passage-error-${encodeURIComponent(bookmark.id)}` : undefined].filter(Boolean).join(' ')} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                if (!hasSavedExcerpt(bookmark.quote)) return;
+                onNavigate(bookmark, message => {
+                    setOpenError(message ? { id: bookmark.id, message } : null);
+                    if (!message) onClose();
+                });
+            }}><strong id={`reader-saved-passage-title-${encodeURIComponent(bookmark.id)}`}><bdi dir="auto">{bookmarkChapterTitle(bookmark)}</bdi> · Passage {(bookmark.paragraphIndex + 1).toLocaleString()}</strong><span id={`reader-saved-passage-excerpt-${encodeURIComponent(bookmark.id)}`} dir="auto">{savedPassageExcerpt(bookmark.quote)}</span></button>{bookmark.note && <small dir="auto" className="[unicode-bidi:plaintext]"><span className="sr-only">Private note: </span>{bookmark.note}</small>}{(!hasSavedExcerpt(bookmark.quote) || openError?.id === bookmark.id || recoveredBookmarkId === bookmark.id) && <p id={`reader-open-passage-error-${encodeURIComponent(bookmark.id)}`} className="reader-saved-passage-error" role="alert">{!hasSavedExcerpt(bookmark.quote) ? 'This saved passage cannot be located without its excerpt. Any private note you added stays here.' : openError?.id === bookmark.id ? openError.message : 'This passage has changed. Your saved excerpt stays here.'}</p>}<button type="button" disabled={busy && keyboardRemovalId !== bookmark.id} aria-disabled={busy || undefined} aria-label={`Remove saved passage ${(bookmark.paragraphIndex + 1).toLocaleString()} in ${bookmarkChapterTitle(bookmark)}`} aria-describedby={rowRemovalErrors[bookmark.id] ? `reader-remove-passage-error-${encodeURIComponent(bookmark.id)}` : undefined} onClick={event => { if (busy) return; if (bookmark.note?.trim()) { setRemoveTarget(bookmark); setRemoveError(''); } else void remove(bookmark, event.detail === 0 ? event.currentTarget : undefined); }}>Remove</button>{rowRemovalErrors[bookmark.id] && <p id={`reader-remove-passage-error-${encodeURIComponent(bookmark.id)}`} className="reader-saved-passage-error" role="alert">{rowRemovalErrors[bookmark.id]}</p>}</article>) : !loadError && !loading && !partialBookmarks ? <p>Use the bookmark beside a passage to keep it here.</p> : null}</>}</section>
         </section>
+        {/* Keep confirmation colors independent of the Reader’s per-chapter theme. */}
+        {createPortal(<ConfirmDialog isOpen={!!removeTarget} title="Remove this saved passage and note?"
+            message={removeTarget ? <>Removing “<bdi dir="auto">{bookmarkChapterTitle(removeTarget)}</bdi>” · Passage {(removeTarget.paragraphIndex + 1).toLocaleString()} also deletes the private note you saved with it.</> : ''}
+            confirmLabel="Remove passage and note" processingLabel="Removing…" isProcessing={busy} error={removeError}
+            onCancel={() => { setRemoveTarget(null); setRemoveError(''); }}
+            onConfirm={event => { if (removeTarget) void remove(removeTarget, event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null); }} />, document.body)}
     </div>;
 };

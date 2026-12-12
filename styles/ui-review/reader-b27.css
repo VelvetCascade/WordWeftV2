@@ -1,0 +1,19 @@
+/* In a phone's list, reading metadata belongs with the text, not in the
+   54px cover column left over by the implicit grid. */
+@media (max-width: 720px) {
+  .ww-library-v2 .ww-library-books-v2:not(.is-cover-grid) .ww-library-book-v2 > :is(.ww-library-update-badge, .ww-library-next-unread) {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Saved covers are portrait artwork. Leave it uncropped even when an
+   uploaded cover does not exactly match the standard frame. */
+html .ww-app .ww-library-v2 .is-cover-grid .ww-library-book-cover {
+  aspect-ratio: 2 / 3;
+  background: var(--reading-panel);
+}
+
+html .ww-app .ww-library-v2 .is-cover-grid .ww-library-book-cover img {
+  object-fit: contain;
+}

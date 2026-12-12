@@ -33,6 +33,8 @@ export const MentionList = forwardRef((props: MentionListProps, ref) => {
 
     useImperativeHandle(ref, () => ({
         onKeyDown: ({ event }: { event: KeyboardEvent }) => {
+            if (props.items.length === 0) return false
+
             if (event.key === 'ArrowUp') {
                 upHandler()
                 return true

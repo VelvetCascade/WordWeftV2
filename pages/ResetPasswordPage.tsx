@@ -1,10 +1,15 @@
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect } from 'react';
-import { ArrowLeftIcon, CheckCircleIcon, EyeIcon, EyeSlashIcon } from '../components/icons/Icons';
+import React, { useState, useEffect, useRef } from 'react';
+import { ArrowLeftIcon, CheckCircleIcon } from '../components/icons/Icons';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
+
+const PASSWORD_REQUIREMENTS = 'Password does not meet the requirements.';
+const PASSWORD_MISMATCH = 'Passwords do not match.';
+const UNCONFIRMED_RESET = 'WordWeft couldn’t confirm the password update. You can retry, or request a new reset link.';
+const EXPIRED_RESET_LINK = 'Invalid or expired reset link. Please request a new one.';
 
 interface ResetPasswordPageProps {
     token: string;
@@ -15,12 +20,62 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     useEffect(() => { trackEvent('auth', 'reset_password_view'); }, []);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [confirmationChecked, setConfirmationChecked] = useState(false);
+    const [pasteLimitField, setPasteLimitField] = useState<{ field: 'new' | 'confirm'; excess: number } | null>(null);
+    const guardPasswordPaste = (field: 'new' | 'confirm') => (event: React.ClipboardEvent<HTMLInputElement>) => {
+        const input = event.currentTarget;
+        const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+        const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
+        const excess = input.value.length - selected + pasted.length - 64;
+        if (excess > 0) {
+            event.preventDefault();
+            setPasteLimitField({ field, excess });
+        }
+    };
+    const renderPasteWarning = (field: 'new' | 'confirm') => pasteLimitField?.field === field && (
+        <p id="ww-reset-paste-limit" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. The {pasteLimitField?.field === 'new' ? 'new' : 'confirmation'} password can be up to {(64).toLocaleString()} characters. Shorten this entry by {pasteLimitField.excess.toLocaleString()} {pasteLimitField.excess === 1 ? 'character' : 'characters'} before trying again.</p>
+    );
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+    const resetInFlight = useRef(false);
+    const retryButton = useRef<HTMLButtonElement>(null);
+    const returnToRetry = useRef(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    useEffect(() => {
+        const onVisibility = () => {
+            if (!document.hidden) return;
+            setShowNewPassword(false);
+            setShowConfirmPassword(false);
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, []);
+    const [capsLockField, setCapsLockField] = useState<'new' | 'confirm' | null>(null);
+    const checkCapsLock = (field: 'new' | 'confirm') => (event: React.KeyboardEvent<HTMLInputElement>) =>
+        setCapsLockField(event.getModifierState('CapsLock') ? field : null);
+    const newPasswordInput = useRef<HTMLInputElement>(null);
+    const confirmPasswordInput = useRef<HTMLInputElement>(null);
+    const resetConfirmationRef = useRef<HTMLHeadingElement>(null);
+    const expiredLinkHeading = useRef<HTMLHeadingElement>(null);
+    const expiredLink = error === EXPIRED_RESET_LINK;
+    useEffect(() => {
+        if (success) resetConfirmationRef.current?.focus();
+    }, [success]);
+    useEffect(() => {
+        if (expiredLink) expiredLinkHeading.current?.focus();
+    }, [expiredLink]);
+    useEffect(() => {
+        if (isLoading || !returnToRetry.current) return;
+        returnToRetry.current = false;
+        if (error && !success && !expiredLink && document.activeElement === document.body) retryButton.current?.focus();
+    }, [isLoading, error, success, expiredLink]);
+    const requirementsError = error === PASSWORD_REQUIREMENTS;
+    const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
+    const showConfirmationHint = !mismatch && confirmationChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword;
+    const confirmationMatches = confirmationChecked && Boolean(newPassword) && newPassword === confirmPassword;
+    const visibleError = requirementsError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
 
     const validatePassword = (pw: string) => {
         const hasLength = pw.length >= 8 && pw.length <= 64;
@@ -33,32 +88,59 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
     const requirements = [
         { label: "8-64 characters", valid: newPassword.length >= 8 && newPassword.length <= 64 },
-        { label: "One uppercase letter", valid: /[A-Z]/.test(newPassword) },
-        { label: "One lowercase letter", valid: /[a-z]/.test(newPassword) },
-        { label: "One number", valid: /\d/.test(newPassword) },
+        { label: "One uppercase letter (A–Z)", valid: /[A-Z]/.test(newPassword) },
+        { label: "One lowercase letter (a–z)", valid: /[a-z]/.test(newPassword) },
+        { label: "One digit (0–9)", valid: /\d/.test(newPassword) },
         { label: "One special char (@ $ ! % * ? &)", valid: /[@$!%*?&]/.test(newPassword) },
     ];
 
+    const metRequirements = requirements.filter(requirement => requirement.valid).length;
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (resetInFlight.current || expiredLink) return;
         setError(null);
 
         if (!validatePassword(newPassword)) {
-            setError("Password does not meet the requirements.");
+            setError(PASSWORD_REQUIREMENTS);
+            newPasswordInput.current?.focus();
             return;
         }
         if (newPassword !== confirmPassword) {
-            setError("Passwords do not match.");
+            setError(PASSWORD_MISMATCH);
+            confirmPasswordInput.current?.focus();
             return;
         }
 
+        setShowNewPassword(false);
+        setShowConfirmPassword(false);
+        returnToRetry.current = document.activeElement === newPasswordInput.current || document.activeElement === confirmPasswordInput.current;
+        resetInFlight.current = true;
         setIsLoading(true);
         try {
-            await api.resetPassword(token, newPassword);
+            const reply = await api.resetPassword(token, newPassword);
+            let confirmation: unknown;
+            try { confirmation = typeof reply === 'string' ? JSON.parse(reply) : reply; } catch { /* Older successful replies are plain text. */ }
+            if (confirmation && typeof confirmation === 'object') {
+                const result = confirmation as { success?: unknown; status?: unknown };
+                const status = typeof result.status === 'string' ? result.status.trim().toLowerCase() : '';
+                if (result.success === false || result.success === 'false' || /^(?:error|failed|failure)$/.test(status)) {
+                    throw new Error(UNCONFIRMED_RESET);
+                }
+            }
             setSuccess(true);
-        } catch (err: any) {
-            setError(err.message || 'Failed to reset password. The link may have expired.');
+        } catch (failure) {
+            const message = failure instanceof Error ? failure.message : '';
+            const linkExpired = message === EXPIRED_RESET_LINK ||
+                /^(?:this |the )?link (?:has expired|is expired|has already been used)\.?$/i.test(message.trim()) ||
+                /\b(?:invalid|expired)\s+reset\s+(?:link|token)\b|\breset\s+(?:link|token)\s+(?:has\s+expired|is\s+(?:invalid|expired)|(?:(?:has\s+)?(?:already\s+)?been|was)\s+(?:already\s+)?used)\b/i.test(message);
+            if (linkExpired) {
+                setNewPassword('');
+                setConfirmPassword('');
+            }
+            setError(linkExpired ? EXPIRED_RESET_LINK : message || 'Failed to reset password. The link may have expired.');
         } finally {
+            resetInFlight.current = false;
             setIsLoading(false);
         }
     };
@@ -72,36 +154,39 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                     <WordWeftLogo /><span>WordWeft</span>
                 </a>
                 <div className="ww-auth-card">
-                    <button
-                        onClick={() => window.location.hash = '/auth'}
-                        aria-label="Back to sign in" className="ww-reset-back p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors mb-4"
+                    <a
+                        href="/auth"
+                        className="ww-reset-back p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors mb-4"
                     >
-                        <ArrowLeftIcon className="w-5 h-5" /><span>Back to sign in</span>
-                    </button>
+                        <ArrowLeftIcon className="w-5 h-5" aria-hidden="true" /><span>Back to sign in</span>
+                    </a>
 
                     {!token.trim() ? (
                         <div className="text-center py-8">
-                            <h1 className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3">Request a password reset link</h1>
-                            <p className="text-text-body dark:text-dark-text-body mb-6">This page needs the reset link from your email. Open that link, or request a new one from the sign-in page.</p>
-                            <a href="/auth" className="v2-button">Go to sign in</a>
+                            <h1 aria-describedby="missing-reset-link-guidance" className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3">Request a password reset link</h1>
+                            <p id="missing-reset-link-guidance" className="text-text-body dark:text-dark-text-body mb-6">This page needs the reset link from your email. Open that link, or request a new one below.</p>
+                            <a href="/auth?view=forgot" className="v2-button">Request a new reset link</a>
+                        </div>
+                    ) : expiredLink ? (
+                        <div className="text-center py-8">
+                            <h1 ref={expiredLinkHeading} tabIndex={-1} aria-describedby="expired-reset-link-guidance" className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This reset link can’t be used</h1>
+                            <p id="expired-reset-link-guidance" className="text-text-body dark:text-dark-text-body mb-6">It may have expired or already been used. Request a new link to continue.</p>
+                            <a href="/auth?view=forgot" className="v2-button">Request a new reset link</a>
                         </div>
                     ) : success ? (
                         <div className="text-center py-8">
                             <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
                                 <CheckCircleIcon className="w-8 h-8 text-success" />
                             </div>
-                            <h1 className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2 font-sans">
+                            <h1 ref={resetConfirmationRef} tabIndex={-1} aria-describedby="reset-password-next-step" className="ww-reset-confirmation mx-auto w-fit text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2 font-sans">
                                 Password updated
                             </h1>
-                            <p className="text-text-body dark:text-dark-text-body mb-6">
+                            <p id="reset-password-next-step" className="text-text-body dark:text-dark-text-body mb-6">
                                 Your password has been updated successfully. You can now sign in with your new password.
                             </p>
-                            <button
-                                onClick={() => window.location.hash = '/auth'}
-                                className="bg-accent text-white font-sans font-semibold px-8 py-3 rounded-xl hover:bg-primary transition-colors"
-                            >
+                            <a href="/auth" className="v2-button min-h-11">
                                 Sign In
-                            </button>
+                            </a>
                         </div>
                     ) : (
                         <>
@@ -112,57 +197,70 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 Enter your new password below.
                             </p>
 
-                            <form onSubmit={handleSubmit} className="space-y-4">
+                            <form onSubmit={handleSubmit} className="space-y-4" onKeyDown={event => {
+                                if (event.defaultPrevented || event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+                                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || (!showNewPassword && !showConfirmPassword)) return;
+                                event.preventDefault();
+                                setShowNewPassword(false);
+                                setShowConfirmPassword(false);
+                            }}>
                                 <div className="relative">
                                     <label htmlFor="newPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
                                         New Password
                                     </label>
 
-                                    {/* Password Requirements Tooltip */}
-                                    {isPasswordFocused && (
-                                        <div className="absolute bottom-full mb-3 left-0 right-0 bg-white dark:bg-dark-surface p-4 rounded-xl shadow-xl border border-gray-200 dark:border-dark-border z-30 animate-slide-in-bottom">
-                                            <h4 className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Password Requirements</h4>
-                                            <ul className="space-y-1.5">
-                                                {requirements.map((req, i) => (
-                                                    <li key={i} className={`text-xs flex items-center gap-2 transition-colors duration-200 ${req.valid ? 'text-success font-medium' : 'text-gray-500 dark:text-gray-400'}`}>
-                                                        {req.valid ? (
-                                                            <CheckCircleIcon className="w-4 h-4 text-success flex-shrink-0" />
-                                                        ) : (
-                                                            <div className="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-600 flex-shrink-0" />
-                                                        )}
-                                                        <span>{req.label}</span>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                            <div className="absolute top-full left-6 -mt-[6px] w-3 h-3 bg-white dark:bg-dark-surface border-b border-r border-gray-200 dark:border-dark-border transform rotate-45"></div>
-                                        </div>
-                                    )}
-
                                     <div className="relative">
                                         <input
                                             type={showNewPassword ? "text" : "password"}
                                             autoComplete="new-password"
+                                            autoCapitalize="none"
+                                            autoCorrect="off"
+                                            spellCheck={false}
                                             id="newPassword"
+                                            onPaste={guardPasswordPaste('new')}
+                                            onKeyDown={checkCapsLock('new')}
+                                            onKeyUp={checkCapsLock('new')}
+                                            onBlur={() => setCapsLockField(null)}
+                                            ref={newPasswordInput}
+                                            disabled={isLoading}
                                             placeholder="Create a new password"
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
                                             value={newPassword}
-                                            onChange={e => setNewPassword(e.target.value)}
-                                            onFocus={() => setIsPasswordFocused(true)}
-                                            onBlur={() => setIsPasswordFocused(false)}
+                                            onChange={e => { setPasteLimitField(null); setNewPassword(e.target.value); if (requirementsError && validatePassword(e.target.value)) setError(null); }}
+                                            aria-invalid={requirementsError || undefined}
+                                            aria-describedby={[requirementsError ? "ww-reset-requirements-error" : '', 'ww-reset-requirements', pasteLimitField?.field === 'new' ? 'ww-reset-paste-limit' : '',  capsLockField === 'new' ? 'ww-new-password-caps' : ''].filter(Boolean).join(' ')}
                                         />
                                         <button
                                             type="button"
                                             onClick={() => setShowNewPassword(!showNewPassword)}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                                            aria-label={showNewPassword ? "Hide password" : "Show password"}
+                                            disabled={isLoading}
+                                            className="ww-reset-password-toggle"
+                                            aria-controls="newPassword" aria-label={showNewPassword ? "Hide new password" : "Show new password"}
                                         >
-                                            {showNewPassword ? (
-                                                <EyeSlashIcon className="w-5 h-5" />
-                                            ) : (
-                                                <EyeIcon className="w-5 h-5" />
-                                            )}
+                                            {showNewPassword ? 'Hide' : 'Show'}
                                         </button>
+                                    </div>
+                                    {renderPasteWarning('new')}
+                                    {capsLockField === 'new' && <p id="ww-new-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
+                                    {requirementsError && <p id="ww-reset-requirements-error" role="alert" className="mt-2 text-xs font-semibold text-danger">{PASSWORD_REQUIREMENTS}</p>}
+                                    <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
+                                        <h2 className="mb-2 text-sm font-semibold">Password requirements</h2>
+                                        <p role="status" className={newPassword ? "mb-2 text-xs font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{newPassword
+                                            ? `${metRequirements.toLocaleString()} of ${requirements.length.toLocaleString()} requirements met` : ''}</p>
+                                        <ul className="space-y-1.5">
+                                            {requirements.map(req => (
+                                                <li key={req.label} className={`text-xs flex flex-wrap items-center gap-x-2 gap-y-1 ${req.valid ? 'text-success font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
+                                                    {req.valid ? (
+                                                        <CheckCircleIcon className="w-4 h-4 text-success flex-shrink-0" aria-hidden="true" />
+                                                    ) : (
+                                                        <span className="w-4 h-4 rounded-full border border-gray-400 dark:border-gray-600 flex-shrink-0" aria-hidden="true" />
+                                                    )}
+                                                    <span className="grow">{req.label}</span>
+                                                    {newPassword && <span className="shrink-0 text-text-body dark:text-dark-text-body">{req.valid ? 'Met' : 'Still needed'}</span>}
+                                                </li>
+                                            ))}
+                                        </ul>
                                     </div>
                                 </div>
 
@@ -174,37 +272,54 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                         <input
                                             type={showConfirmPassword ? "text" : "password"}
                                             autoComplete="new-password"
+                                            autoCapitalize="none"
+                                            autoCorrect="off"
+                                            spellCheck={false}
                                             id="confirmPassword"
+                                            onPaste={guardPasswordPaste('confirm')}
+                                            onKeyDown={checkCapsLock('confirm')}
+                                            onKeyUp={checkCapsLock('confirm')}
+                                            onBlur={() => { setCapsLockField(null); setConfirmationChecked(true); }}
+                                            ref={confirmPasswordInput}
+                                            disabled={isLoading}
                                             placeholder="Re-enter your new password"
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
                                             value={confirmPassword}
-                                            onChange={e => setConfirmPassword(e.target.value)}
+                                            onChange={e => { setPasteLimitField(null); setConfirmPassword(e.target.value); }}
+                                            aria-invalid={mismatch || showConfirmationHint || undefined}
+                                            aria-describedby={[mismatch ? 'ww-reset-error' : '', pasteLimitField?.field === 'confirm' ? 'ww-reset-paste-limit' : '', showConfirmationHint ? 'ww-reset-confirmation-hint' : confirmationMatches ? 'ww-reset-confirmation-match' : '', capsLockField === 'confirm' ? 'ww-confirm-password-caps' : ''].filter(Boolean).join(' ') || undefined}
                                         />
                                         <button
                                             type="button"
                                             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-                                            aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                                            disabled={isLoading}
+                                            className="ww-reset-password-toggle"
+                                            aria-controls="confirmPassword" aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
                                         >
-                                            {showConfirmPassword ? (
-                                                <EyeSlashIcon className="w-5 h-5" />
-                                            ) : (
-                                                <EyeIcon className="w-5 h-5" />
-                                            )}
+                                            {showConfirmPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
+                                    {renderPasteWarning('confirm')}
                                 </div>
 
-                                {error && <p role="alert" className="text-center text-xs text-danger font-sans pt-2 leading-tight">{error}</p>}
+                                {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
+                                {showConfirmationHint && <p id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger">The confirmation doesn’t match your new password yet.</p>}
+                                {confirmationMatches && <p id="ww-reset-confirmation-match" role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Passwords match.</p>}
+                                {visibleError && <p id="ww-reset-error" role="alert" dir="auto" className="text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}{visibleError === UNCONFIRMED_RESET && <> <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Request a new reset link</a></>}</p>}
+
 
                                 <button
                                     type="submit"
-                                    disabled={isLoading}
-                                    className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100"
+                                    ref={retryButton}
+                                    aria-describedby={isLoading ? "ww-reset-pending" : requirementsError ? "ww-reset-requirements-error" : visibleError ? "ww-reset-error" : undefined}
+                                    aria-disabled={isLoading || undefined}
+                                    aria-busy={isLoading || undefined}
+                                    className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:bg-gray-400 aria-disabled:scale-100 aria-disabled:cursor-wait"
                                 >
-                                    {isLoading ? 'Resetting...' : 'Reset Password'}
+                                    {isLoading ? 'Resetting…' : visibleError && !mismatch ? 'Retry password reset' : 'Reset Password'}
                                 </button>
+                                {isLoading && <p id="ww-reset-pending" role="status" className="text-center text-xs text-text-body dark:text-dark-text-body">Updating your password. You can edit it again if this fails.</p>}
                             </form>
                         </>
                     )}

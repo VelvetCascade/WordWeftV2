@@ -1,0 +1,22 @@
+/* Night text colors are inherited in the chapter warning. Its panel must
+   use Night paper too, even when the rest of WordWeft is set to Light. */
+.reader-experience.reader-v2.reader-theme-dark .content-disclaimer-card {
+  --ww-ink: var(--reader-ink);
+  --ww-paper-strong: var(--reader-panel-solid);
+  --ww-line: var(--reader-line);
+  --ww-muted: var(--reader-muted);
+  --ww-copy: var(--reader-copy);
+  --ww-canvas: var(--reader-bg);
+  --ww-brand-soft: var(--reader-accent-soft);
+  --ww-brand-strong: var(--reader-accent);
+}
+
+.reader-experience.reader-v2.reader-theme-dark .content-disclaimer-card .content-disclaimer-kicker {
+  color: var(--reader-accent);
+}
+
+.reader-experience.reader-v2.reader-theme-dark .content-disclaimer-card .content-disclaimer-actions button.primary {
+  color: var(--reader-panel-solid);
+  background: var(--reader-accent);
+  border-color: var(--reader-accent);
+}

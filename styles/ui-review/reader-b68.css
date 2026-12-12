@@ -1,0 +1,22 @@
+/* The saved-story confirmation and its optional Share action are separate
+   elements, not one run-on message. Give Share its own full-size target. */
+.ww-story-page.ww-story-v2 .ww-library-saved-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ww-story-page.ww-story-v2 .ww-library-saved-nudge > span {
+  flex: 1 1 130px;
+}
+
+.ww-story-page.ww-story-v2 .ww-library-saved-nudge > button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--reading-line);
+  border-radius: 7px;
+  color: var(--reading-umber);
+}

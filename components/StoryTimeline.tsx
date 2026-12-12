@@ -1,26 +1,63 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Flag, Layers, BookOpen } from 'lucide-react';
 import type { Chapter, Character, Scene, StoryBibleEntry } from '../types';
 import { chapterTimeline, chronologyTimeline } from '../utils/storyTimeline';
 import { bibleKinds } from '../utils/storyBible';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/story-planning.css';
 
-export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, onAdd, busy }: {
+function revealLabel(entry: StoryBibleEntry, chapter: Chapter | null): string {
+    if (entry.visibility === 'PRIVATE') return 'Private Bible note';
+    if (!entry.revealChapterId) return 'Reader reveal';
+    if (!chapter) return 'Hidden · chapter unavailable';
+    return chapter.status === 'published' ? 'Reader reveal' : 'Hidden · chapter not released';
+}
+
+export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, onAdd, busy, chapterMapControls, filteredChapterIds, castStatus, hasPositionedMoments }: {
     scenes: Scene[]; chapters: Chapter[]; characters: Character[]; entries: StoryBibleEntry[];
-    onEdit: (scene: Scene) => void; onAdd: (chapterId?: string) => void; busy: boolean;
+    chapterMapControls?: React.ReactNode; filteredChapterIds?: Set<string>; hasPositionedMoments: boolean; castStatus?: 'loading' | 'failed'; onEdit: (scene: Scene) => void; onAdd: (chapterId?: string) => void; busy: boolean;
 }) {
-    const [order, setOrder] = useState<'chapters' | 'chronology'>('chapters');
+    const entryScope = () => window.location.pathname + window.location.search;
+    const [order, setOrder] = useState<'chapters' | 'chronology'>(() => {
+        const saved = readHistoryState().wordWeftTimelineOrder;
+        return saved?.path === entryScope() && saved.mode === 'chronology' ? 'chronology' : 'chapters';
+    });
+    const chooseOrder = (mode: typeof order) => {
+        setOrder(mode);
+        updateHistoryState({ wordWeftTimelineOrder: { path: entryScope(), mode } });
+    };
+    const timelineRef = useRef<HTMLElement>(null);
+    const restoredReveal = useRef(false);
+    useLayoutEffect(() => {
+        if (restoredReveal.current || order !== 'chapters' || !isCurrentHistoryTraversal()) return;
+        const last = readHistoryState().wordWeftTimelineRevealFocus;
+        if (last?.path !== entryScope() || typeof last.id !== 'string') return;
+        const link = Array.from(timelineRef.current?.querySelectorAll<HTMLAnchorElement>('[data-timeline-reveal-id]') ?? [])
+            .find(anchor => anchor.dataset.timelineRevealId === last.id);
+        if (!link) return;
+        restoredReveal.current = true;
+        if (document.activeElement === document.body || document.activeElement === link) link.focus({ preventScroll: true });
+    }, [entries, order]);
+    const rememberRevealFocus = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+        if (event.detail === 0 && event.currentTarget === document.activeElement &&
+            !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            updateHistoryState({ wordWeftTimelineRevealFocus: { path: entryScope(), id } });
+        }
+    };
     const chronology = chronologyTimeline(scenes);
     const card = (scene: Scene) => <article className="ww-timeline-card ww-arrive-quiet" key={scene.id}>
-        <div className="ww-timeline-card-kicker">{scene.kind === 'EVENT' ? <Flag size={15} /> : <Layers size={15} />}<span>{scene.kind === 'EVENT' ? 'Important event' : 'Scene'}{order === 'chronology' && scene.chronologyOrder != null ? ` · ${scene.chronologyOrder}` : ''}</span></div>
-        <h4>{scene.title}</h4><p className="ww-timeline-context">{[scene.time, scene.setting].filter(Boolean).join(' · ') || 'Time and setting not set'}</p>
-        {scene.description && <p>{scene.description}</p>}{scene.characterIds?.length > 0 && <p className="ww-bible-linked-cast">{scene.characterIds.map(id => characters.find(character => character.id === id)?.name || 'Character unavailable').join(' · ')}</p>}
-        {order === 'chronology' && <small>{chapters.find(chapter => chapter.id === scene.chapterId)?.title || 'No chapter linked'}</small>}
+        <div className="ww-timeline-card-kicker">{scene.kind === 'EVENT' ? <Flag size={15} /> : <Layers size={15} />}<span>{scene.kind === 'EVENT' ? 'Important event' : 'Scene'}{order === 'chronology' && scene.chronologyOrder != null ? ` · ${scene.chronologyOrder.toLocaleString()}` : ''}</span></div>
+        <h4 dir="auto" className="text-start">{scene.title}</h4><p className="ww-timeline-context">{scene.time || scene.setting
+            ? [scene.time, scene.setting].filter(Boolean).map((label, index) => <React.Fragment key={index}>{index > 0 && ' · '}<bdi dir="auto">{label}</bdi></React.Fragment>)
+            : 'Time and setting not set'}</p>
+        {scene.description && <p dir="auto" className="text-start [unicode-bidi:plaintext]">{scene.description}</p>}{scene.characterIds?.length > 0 && <p className="ww-bible-linked-cast">{scene.characterIds.map(id => characters.find(character => character.id === id)?.name || (castStatus === 'loading' ? 'Loading character name…' : castStatus === 'failed' ? 'Character name not loaded' : 'Character unavailable')).join(' · ')}</p>}
+        {order === 'chronology' && <small>{scene.chapterId ? (chapters.find(chapter => chapter.id === scene.chapterId)?.title ?? 'Linked chapter unavailable') : 'No chapter linked'}</small>}
         <button type="button" disabled={busy} onClick={() => onEdit(scene)}>Edit {scene.kind === 'EVENT' ? 'event' : 'scene'}</button>
     </article>;
-    return <section className="ww-story-timeline" aria-label="Story timeline"><div className="ww-timeline-heading"><div><h4>Your story, connected.</h4><p>Private planning. Scene placement never changes chapter publication or manuscript order.</p></div><div className="ww-plan-segmented" role="group" aria-label="Timeline order"><button aria-pressed={order === 'chapters'} onClick={() => setOrder('chapters')}>Chapter map</button><button aria-pressed={order === 'chronology'} onClick={() => setOrder('chronology')}>Story chronology</button></div></div>
-        {order === 'chapters' ? <div className="ww-timeline-chapters">{chapterTimeline(scenes, chapters, entries).filter(group => group.chapter || group.scenes.length || group.entries.length).map(group => <section key={group.id} className="ww-timeline-chapter"><header><span className="ww-timeline-number" aria-hidden="true">{group.index >= 0 ? group.index + 1 : '—'}</span><div><h5>{group.title}</h5><small>{group.chapter ? `${group.chapter.status === 'published' ? 'Published' : group.chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'} · ` : ''}{group.scenes.length} {group.scenes.length === 1 ? 'moment' : 'moments'} · {group.entries.length} Bible {group.entries.length === 1 ? 'entry' : 'entries'}</small></div>{group.id!=='initial'&&<button type="button" disabled={busy} onClick={() => onAdd(group.chapter?.id)}>Add scene</button>}</header><div className="ww-timeline-moments">{group.scenes.map(card)}{group.entries.map(entry => <article key={entry.id} className="ww-timeline-reveal"><BookOpen size={16} /><div><span>{entry.visibility === 'PRIVATE' ? 'Private Bible note' : 'Reader reveal'} · {bibleKinds[entry.kind]}</span><h6>{entry.title}</h6></div><a href={`/write/book/${encodeURIComponent(entry.bookId)}/manage?tab=bible&entry=${encodeURIComponent(entry.id)}`}>Open entry</a></article>)}{!group.scenes.length && !group.entries.length && <p className="ww-timeline-empty">No moments planned for this chapter yet.</p>}</div></section>)}</div> : <>
-            <p className="ww-bible-help">Ordered by each scene’s story time position. Use negative positions for earlier events, or the same position for simultaneous moments. Reader reveals stay on the chapter map.</p><div className="ww-timeline-chronology">{chronology.ordered.map(card)}</div>{!chronology.ordered.length && <p className="ww-timeline-empty">Set a story time position on a scene or event to place it here.</p>}{chronology.unplaced.length > 0 && <section className="ww-timeline-unplaced"><h5>Not placed in story time</h5><p className="ww-bible-help">These moments remain in your plan. Edit one to set its position.</p><div className="ww-timeline-chronology">{chronology.unplaced.map(card)}</div></section>}
+    return <section ref={timelineRef} className="ww-story-timeline" aria-label="Story timeline"><div className="ww-timeline-heading"><div><h4>Your story, connected.</h4><p>Private planning. Scene placement never changes chapter publication or manuscript order.</p></div><div className="ww-plan-segmented" role="group" aria-label="Timeline order"><button aria-pressed={order === 'chapters'} onClick={() => chooseOrder('chapters')}>Chapter map</button><button aria-pressed={order === 'chronology'} onClick={() => chooseOrder('chronology')}>Story chronology</button></div></div>
+        {order === 'chapters' ? <>{chapterMapControls}<div className="ww-timeline-chapters">{chapterTimeline(scenes, chapters, entries).filter(group => group.chapter || group.scenes.length || group.entries.length).map(group => <section key={group.id} className="ww-timeline-chapter"><header><span className="ww-timeline-number" aria-hidden="true">{group.index >= 0 ? (group.index + 1).toLocaleString() : '—'}</span><div><h5>{group.title}</h5><small>{group.chapter ? `${group.chapter.status === 'published' ? 'Published' : group.chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'} · ` : ''}{group.scenes.length.toLocaleString()} {group.scenes.length === 1 ? 'moment' : 'moments'} · {group.entries.length.toLocaleString()} Bible {group.entries.length === 1 ? 'entry' : 'entries'}</small></div>{group.id!=='initial'&&<button type="button" disabled={busy} onClick={() => onAdd(group.chapter?.id)}>Add scene</button>}</header><div className="ww-timeline-moments">{group.scenes.map(card)}{group.entries.map(entry => <article key={entry.id} className="ww-timeline-reveal"><BookOpen size={16} /><div><span>{revealLabel(entry, group.chapter)} · {typeof bibleKinds[entry.kind] === 'string' ? bibleKinds[entry.kind] : 'Story detail'}</span><h6 dir="auto">{typeof entry.title === 'string' && entry.title.trim() ? entry.title : 'Untitled story detail'}</h6></div><a data-timeline-reveal-id={entry.id} onClick={event => rememberRevealFocus(event, entry.id)} href={`/write/book/${encodeURIComponent(entry.bookId)}/manage?tab=bible&entry=${encodeURIComponent(entry.id)}`}>Open entry</a></article>)}{!group.scenes.length && !group.entries.length && <p className="ww-timeline-empty">{filteredChapterIds?.has(group.id) ? 'No moments in this chapter match the filters.' : 'No moments planned for this chapter yet.'}</p>}</div></section>)}</div></> : <>
+            <p className="ww-bible-help">Ordered by each scene’s story time position. Use negative positions for earlier events, or the same position for simultaneous moments. Reader reveals stay on the chapter map.</p><div className="ww-timeline-chronology">{chronology.ordered.map(card)}</div>{!chronology.ordered.length && <p className="ww-timeline-empty">{hasPositionedMoments ? "No positioned moments match these filters." : "Set a story time position on a scene or event to place it here."}</p>}{chronology.unplaced.length > 0 && <section className="ww-timeline-unplaced"><h5>Not placed in story time</h5><p className="ww-bible-help">These moments remain in your plan. Edit one to set its position.</p><div className="ww-timeline-chronology">{chronology.unplaced.map(card)}</div></section>}
         </>}
     </section>;
 }
