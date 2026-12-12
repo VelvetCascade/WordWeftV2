@@ -13,9 +13,11 @@ import '../styles/support-v2.css';
 import '../styles/discovery-controls.css';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
 import { manuscriptPlainText } from '../utils/manuscriptText';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 const SEEN_KEY = 'ww_hook_feed_seen';
 const HOOK_GENRE_QUERY_LIMIT = 200;
+const hookDisplayText = (value: unknown) => typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
 
 interface HookFeedPageProps {
     currentUser: User | null;
@@ -206,13 +208,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     }, [current, loading, viewerId]);
     const matchedOpeningGenres = displayOpeningGenres(current?.matchedGenres);
     const previewOpeningGenres = displayOpeningGenres(current?.genres).slice(0, 3);
-    const openingAuthor = typeof current?.authorName === 'string' && current.authorName.trim() ? current.authorName : null;
+    const openingAuthor = hookDisplayText(current?.authorName) || null;
     const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId.trim() : null;
-    const openingTitle = typeof current?.title === 'string' && current.title.trim() ? current.title : 'Untitled story';
-    const openingChapterTitle = typeof current?.chapterTitle === 'string' && current.chapterTitle.trim() ? current.chapterTitle : 'Untitled chapter';
+    const openingTitle = hookDisplayText(current?.title) || 'Untitled story';
+    const openingChapterTitle = hookDisplayText(current?.chapterTitle) || 'Untitled chapter';
     const rawOpeningExcerpt = typeof current?.excerpt === 'string' && current.excerpt.trim() ? current.excerpt : '';
     const openingExcerpt = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawOpeningExcerpt)
-        ? manuscriptPlainText(rawOpeningExcerpt) : rawOpeningExcerpt;
+        ? manuscriptPlainText(rawOpeningExcerpt) : hookDisplayText(rawOpeningExcerpt);
     const numericOpeningLikeCount = hookLikeCount(current?.likesCount);
     const openingLikeCount = numericOpeningLikeCount?.toLocaleString() ?? null;
     const rawMinutes: unknown = current?.readingMinutes;
