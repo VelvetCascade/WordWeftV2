@@ -23,7 +23,7 @@
 .ac-topbar>span,.ac-topbar button { display:flex; align-items:center; gap:9px; }
 .ac-topbar button { cursor:pointer; border:1px solid var(--ac-line); padding:8px 11px; background:white; color:var(--ac-ink); border-radius:8px; font-weight:650; }
 .ac-topbar button:hover { border-color:#b8a497; }
-.ac-topbar button:disabled { opacity:.55; }
+.ac-topbar button[aria-disabled="true"] { cursor:wait; }
 .ac-live-dot { background:#538464; width:7px; height:7px; border-radius:100%; }
 .ac-content { width:min(1450px,100%); padding:36px clamp(22px,4.5vw,68px) 48px; margin:0 auto; }
 .ac-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:30px; margin-bottom:33px; }

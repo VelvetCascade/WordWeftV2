@@ -338,7 +338,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     </aside>
 
     <div className="ac-main">
-      <header className="ac-topbar"><span><ShieldCheck size={15} aria-hidden="true" /> Admin workspace</span><button type="button" disabled={loading} onClick={() => setReload(value => value + 1)}><RefreshCw size={16} className={loading ? 'ac-spin' : ''} /> Refresh</button></header>
+      <header className="ac-topbar"><span><ShieldCheck size={15} aria-hidden="true" /> Admin workspace</span><button type="button" aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={() => { if (!loading) setReload(value => value + 1); }}><RefreshCw size={16} aria-hidden="true" className={loading ? 'ac-spin' : ''} /> {loading ? 'Refreshing…' : 'Refresh'}</button></header>
       <div ref={sectionContent} className="ac-content">
         <div className="ac-intro"><div><p className="ac-kicker">WORDWEFT / ADMINISTRATION</p><h1 ref={sectionHeading} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.sectionEntry; }}>{sections.find(item => item.key === section)?.label}</h1><p>{section === 'overview' ? 'A clear view of the people, stories and activity behind the platform.'
           : section === 'members' ? 'Find accounts, check verification and see publishing activity.'
