@@ -10,9 +10,12 @@ import { CommunityModal } from './CommunityShared';
 import { ResilientImage } from '../ResilientImage';
 
 const POST_TITLE_LIMIT = 140;
-const readAttachmentChapterTitle = (chapter: AttachmentChoice['chapters'][number]) =>
-  typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title.trim()
-    : Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : 'Untitled chapter';
+const readAttachmentChapterLabel = (chapter: AttachmentChoice['chapters'][number]) => {
+  const title = typeof chapter.title === 'string' ? chapter.title.trim() : '';
+  const ordinal = Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : '';
+  return ordinal && title && title.toLocaleLowerCase() !== ordinal.toLocaleLowerCase()
+    ? `${ordinal} · ${title}` : title || ordinal || 'Untitled chapter';
+};
 
 
 interface Props { circles: Circle[]; directoryState?: 'loading' | 'ready' | 'error'; onRetryDirectory?: () => void; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost, keyboard: boolean) => void }
@@ -415,7 +418,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             <option value="">Whole story</option>
             {attachedChapterMissing && <option value={draft.chapterId} disabled>Saved chapter unavailable</option>}
             {chapterAttachment.chapters.filter(chapter => chapter && typeof chapter.id === 'string' && chapter.id.trim()).map(chapter => (
-              <option key={chapter.id} dir="auto" value={chapter.id}>{readAttachmentChapterTitle(chapter)}</option>
+              <option key={chapter.id} dir="auto" value={chapter.id}>{readAttachmentChapterLabel(chapter)}</option>
             ))}
           </select></label>
           {chapterAttachmentBlocked
@@ -424,7 +427,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
               : 'The chapter saved in this draft is no longer available. Choose another chapter or attach the whole story.'}</p>
               {savedChapterCheckFailed && <button type="button" className="community-button min-h-11" onClick={() => setChapterCheckAttempt(value => value + 1)}>Retry chapter check</button>}
             </div>
-            : attachedChapter && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{readAttachmentChapterTitle(attachedChapter)}</bdi></small>}
+            : attachedChapter && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{readAttachmentChapterLabel(attachedChapter)}</bdi></small>}
         </>}
         {errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
       </fieldset>}
