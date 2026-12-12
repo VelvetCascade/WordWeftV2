@@ -363,6 +363,26 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     }, [loadingChallenges, loadingEvents]);
     const eventHeading = useRef<HTMLHeadingElement>(null);
     const returnedEventHeading = useRef(new Map<string, HTMLHeadingElement>());
+    useEffect(() => {
+        if (loadingEvents || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftEventStoryReturn;
+        if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId ||
+            typeof saved.eventId !== 'string' || typeof saved.bookId !== 'string') return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftEventStoryReturn: null });
+            if (document.activeElement !== document.body && !document.activeElement?.matches('.wv-reading-growth h1')) return;
+            const heading = returnedEventHeading.current.get(saved.eventId);
+            const story = heading?.closest('article')?.querySelector<HTMLAnchorElement>(
+                `a[data-event-story="${CSS.escape(saved.bookId)}"]`,
+            );
+            const target = story ?? heading ?? eventHeading.current;
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [loadingEvents, events]);
+
     useLayoutEffect(() => {
         const requested = openingFocus.current;
         if (!requested || requested.trigger.isConnected) return;
@@ -760,7 +780,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     setExpandedEventStoryLists(next);
                                     updateHistoryState({ wordWeftExpandedEventStoryLists: Array.from(next) });
                                 }}>{eventStoryListExpanded ? 'Show fewer stories' : `Show all ${shownStories.length.toLocaleString()} stories`}</button>}
-                                <div id={`event-story-grid-${eventControlId}`}>{visibleEventStories.map(story => <a key={story.bookId} href={`/book/${encodeURIComponent(story.bookId)}`}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
+                                <div id={`event-story-grid-${eventControlId}`}>{visibleEventStories.map(story => <a key={story.bookId} data-event-story={story.bookId} href={`/book/${encodeURIComponent(story.bookId)}`} onClick={click => {
+                                    if (click.defaultPrevented || click.button !== 0 || click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
+                                    const entryId = readHistoryState().wordWeftEntryId;
+                                    updateHistoryState({ wordWeftEventStoryReturn: entryId && click.detail === 0 && document.activeElement === click.currentTarget
+                                        ? { entryId, eventId: event.id, bookId: story.bookId } : null });
+                                }}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
