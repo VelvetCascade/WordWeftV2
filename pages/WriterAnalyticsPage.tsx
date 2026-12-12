@@ -587,13 +587,15 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                             event.preventDefault();
                             event.currentTarget.open = false;
-                            event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+                            const summary = event.currentTarget.querySelector('summary');
+                            summary?.focus({ preventScroll: true });
+                            summary?.scrollIntoView({ block: 'start', behavior: 'instant' });
                         }} onToggle={event => {
                             const open = event.currentTarget.open;
                             setShowDailyData(open);
                             if (window.location.pathname === '/write/analytics') updateHistoryState({ wordWeftAnalyticsDailyData: { path: routePath(), open } });
                         }}>
-                            <summary>View daily data · {trendViewsLabel} {trendPartial ? "in available days" : "in this period"}</summary>
+                            <summary className="scroll-mt-[112px]">View daily data · {trendViewsLabel} {trendPartial ? "in available days" : "in this period"}</summary>
                             {trend.length > 1 && <button type="button" onClick={() => {
                                 const newestFirst = !newestDailyFirst;
                                 setNewestDailyFirst(newestFirst);
