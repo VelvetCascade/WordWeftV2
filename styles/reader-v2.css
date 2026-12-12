@@ -880,3 +880,28 @@
     overflow: visible;
   }
 }
+
+/* Keep shelf controls inside the panel when browser text is enlarged. */
+@media (max-width: 480px) {
+  .ww-story-shelves-panel {
+    padding-inline: 16px;
+  }
+  .ww-story-shelves-panel > div:first-child > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ww-story-shelves-panel > div:first-child > button > svg {
+    width: 24px;
+    height: 24px;
+  }
+  .ww-story-shelves-panel label:has(> input[type="checkbox"]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 12px;
+  }
+  .ww-story-shelves-panel label:has(> input[type="checkbox"]) > span:last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
