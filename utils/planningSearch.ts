@@ -47,7 +47,7 @@ export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: 
         return Number.isFinite(ordinalOnly) ? linked.index + 1 === ordinalOnly : matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
     });
 }
-export const normalizeNoteSearchText = (text: string) => text.normalize('NFC').toLocaleLowerCase();
+export const normalizeNoteSearchText = normalizePlanningSearchText;
 
 export function filterPlanningNotes(notes: Note[], query: string, chapterId?: string) {
     const needle = normalizeNoteSearchText(query.trim());
