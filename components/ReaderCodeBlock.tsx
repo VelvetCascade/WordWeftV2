@@ -5,6 +5,7 @@ import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 export function ReaderCodeBlock({ children, className, tabIndex, style, ...props }: React.HTMLAttributes<HTMLPreElement>) {
     const blockRef = useRef<HTMLPreElement>(null);
     const wrapToggle = useRef<HTMLButtonElement>(null);
+    const applyingWrap = useRef(false);
     const hintId = useId();
     const wrapNoteId = useId();
     const codeId = useId();
@@ -17,7 +18,7 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
         const measure = () => {
             const overflow = getComputedStyle(block).overflowX;
             const canScroll = (overflow === 'auto' || overflow === 'scroll') && block.scrollWidth > block.clientWidth + 1;
-            if (!canScroll && !wrapped && wrapToggle.current === document.activeElement) block.focus({ preventScroll: true });
+            if (!canScroll && !wrapped && !applyingWrap.current && wrapToggle.current === document.activeElement) block.focus({ preventScroll: true });
             setScrollable(canScroll);
         };
         const size = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
@@ -48,13 +49,30 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
         </div>}
         {(scrollable || wrapped) && <button ref={wrapToggle} type="button" aria-pressed={wrapped} aria-describedby={wrapped ? wrapNoteId : undefined} aria-controls={blockId}
             className="inline-flex min-h-11 items-center rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
-            onClick={event => { event.stopPropagation(); setWrapped(value => !value); }}>
+            onClick={event => {
+                event.stopPropagation();
+                const control = event.currentTarget;
+                const keyboard = event.detail === 0 && document.activeElement === control;
+                applyingWrap.current = true;
+                setWrapped(value => !value);
+                requestAnimationFrame(() => {
+                    applyingWrap.current = false;
+                    const block = blockRef.current;
+                    if (!block?.isConnected) return;
+                    const nextControl = wrapToggle.current;
+                    if (keyboard && document.activeElement === document.body) {
+                        (nextControl ?? block).focus({ preventScroll: true });
+                    }
+                    if (nextControl) revealReaderBlock(block, nextControl);
+                    else if (keyboard && document.activeElement === block) revealReaderBlock(block);
+                });
+            }}>
             {wrapped && <span className="mr-1 font-bold" aria-hidden="true">✓</span>}Wrap long code lines
         </button>}
-        {wrapped && <p id={wrapNoteId} className="reader-table-scroll-hint">Wrapped for reading only. The original line breaks are unchanged.</p>}
+        {wrapped && <p id={wrapNoteId} className="reader-table-scroll-hint [@media(max-height:420px)]:sr-only">Wrapped for reading only. The original line breaks are unchanged.</p>}
         <pre {...props} dir={props.dir ?? 'ltr'} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex ?? -1} aria-describedby={describedBy}
             style={wrapped ? { ...style, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } : style}
-            className={`${className || ''} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--reader-accent)]`}>
+            className={`${className || ''} ${wrapped ? '[@media(max-height:420px)]:!mt-0 [@media(max-height:420px)]:!pt-[10px]' : ''} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--reader-accent)]`}>
             {children}
         </pre>
     </>;
