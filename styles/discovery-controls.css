@@ -90,7 +90,8 @@ html .ww-app .ww-library-search{grid-template-columns:24px minmax(0,1fr) auto}
 html .ww-app .ww-library-search>button{grid-column:auto;width:auto;margin-bottom:0}
 html .ww-app .v2-browse-filters .ww-genre-search{width:100%;height:44px;padding:10px 12px}
 html .ww-app .search-overlay-section-label{color:var(--ww-muted)}
-html .ww-app .search-overlay-rating{color:var(--ww-brand)}
+html .ww-app :is(.search-overlay-rating,.hero-search-item-rating){color:var(--ww-brand)}
+html .ww-app :is(.hero-search-group-label,.hero-search-item-meta){color:var(--ww-muted)}
 @media(max-width:760px){
  html .ww-app .ww-library-container{padding-top:18px!important}
  html .ww-app .ww-library-container>h1{font-size:27px!important}
