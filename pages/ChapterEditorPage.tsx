@@ -1190,7 +1190,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         manuscriptChapters.some((item, index) => typeof item.id === 'string' && !!item.id.trim() && matchesChapterSearch(item, index));
     const chapterNavigation = (pane: "desktop" | "mobile") => <><span className="ww-studio-eyebrow"><bdi dir="auto">{storyPresentationTitle}</bdi></span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="text" role="searchbox" inputMode="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} dir="auto" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={composingChapterQuery ?? chapterSearch}
         maxLength={manuscriptQueryLimit} aria-describedby={[chapterSearchPasteWarning ? `editor-manuscript-paste-limit-${pane}` : null,
-            canFocusManuscriptMatch ? `editor-manuscript-search-keys-${pane}` : null].filter(Boolean).join(" ") || undefined}
+            chapterQuery ? `editor-manuscript-search-keys-${pane}` : null].filter(Boolean).join(" ") || undefined}
         onPaste={event => {
             const field = event.currentTarget;
             const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
@@ -1216,10 +1216,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             if (!chapterSearch.trim() || (event.key !== 'ArrowDown' && event.key !== 'Enter')) return;
             const rail = event.currentTarget.closest('.ww-editor-chapter-rail, .ww-editor-mobile-sheet');
             const match = rail?.querySelector<HTMLElement>('.ww-editor-chapter-list :is(a[href],button:not(:disabled)):not([hidden])');
-            if (!match) return;
+            const target = match ?? rail?.querySelector<HTMLElement>('[data-manuscript-search-result]');
+            if (!target) return;
             event.preventDefault();
-            match.focus({ preventScroll: true });
-            match.scrollIntoView({ block: 'nearest' });
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: match ? 'nearest' : 'center', behavior: 'instant' });
         }}
         onCompositionStart={event => { composingChapterSearch.current = true; setComposingChapterQuery(event.currentTarget.value); }}
         onCompositionEnd={event => {
@@ -1234,7 +1235,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setChapterSearchPasteWarning(false);
         setChapterSearch('');
         event.currentTarget.parentElement?.querySelector('input')?.focus({ preventScroll: true });
-    }}>Clear</button>}</div>{chapterSearchPasteWarning && <p id={`editor-manuscript-paste-limit-${pane}`} role="status" className="ww-editor-chapter-empty">Nothing was pasted. Manuscript search supports up to {manuscriptQueryLimit.toLocaleString()} characters.</p>}{canFocusManuscriptMatch && <p id={`editor-manuscript-search-keys-${pane}`} className="ww-editor-chapter-empty">Press Enter or Down Arrow to focus the first matching chapter.</p>}<nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
+    }}>Clear</button>}</div>{chapterSearchPasteWarning && <p id={`editor-manuscript-paste-limit-${pane}`} role="status" className="ww-editor-chapter-empty">Nothing was pasted. Manuscript search supports up to {manuscriptQueryLimit.toLocaleString()} characters.</p>}{chapterQuery && <p id={`editor-manuscript-search-keys-${pane}`} className="ww-editor-chapter-empty">{canFocusManuscriptMatch ? 'Press Enter or Down Arrow to focus the first matching chapter.' : 'Press Enter or Down Arrow to go to the search result message.'}</p>}<nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
         const active = item.id === chapterId;
         const busy = saveState === 'saving' || isLoadingContent;
         const hidden = !matchesChapterSearch(item, index);
@@ -1256,12 +1257,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 setMobilePanel(null);
                 void leaveEditor(path);
             }}>{label}</a>;
-    })}{newChapterMatches && <div className="ww-editor-current-draft" aria-current="location"><span className="ww-editor-chapter-number">{chapterNumber.toLocaleString()}</span><span><bdi dir="auto">{newChapterTitle}</bdi><small>Private draft</small></span></div>}</nav>{chapterQuery && <p className="ww-editor-chapter-empty" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : <>No matching chapters for <bdi dir="auto" className="[overflow-wrap:anywhere]">“{chapterSearch.trim()}”</bdi>.</>}</p>}{chapterQuery && chapterMatchCount === 0 && <button type="button"
+    })}{newChapterMatches && <div className="ww-editor-current-draft" aria-current="location"><span className="ww-editor-chapter-number">{chapterNumber.toLocaleString()}</span><span><bdi dir="auto">{newChapterTitle}</bdi><small>Private draft</small></span></div>}</nav>{chapterQuery && <p data-manuscript-search-result tabIndex={-1} className="ww-editor-chapter-empty focus-visible:outline focus-visible:outline-2" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : <>No matching chapters for <bdi dir="auto" className="[overflow-wrap:anywhere]">“{chapterSearch.trim()}”</bdi>.</>}</p>}{chapterQuery && chapterMatchCount === 0 && <button type="button"
         className="min-h-11 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2"
         onClick={event => {
             const input = event.currentTarget.closest('.ww-editor-chapter-rail, .ww-editor-mobile-sheet')?.querySelector<HTMLInputElement>('.ww-editor-chapter-search input');
             input?.focus({ preventScroll: true });
             input?.select();
+            input?.scrollIntoView({ block: 'center', behavior: 'instant' });
         }}>Edit manuscript search</button>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
     const hasMatureWarnings = contentWarnings.some(warning => matureWarnings.includes(warning));
     const unknownSavedWarningCount = contentWarnings.filter(warning => !Object.hasOwn(warningLabels, warning)).length;
