@@ -964,7 +964,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                                     || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 event.preventDefault();
                                 shelfSelectorRef.current?.focus({ preventScroll: true });
-                                shelfSelectorRef.current?.scrollIntoView({ block: 'nearest' });
+                                shelfSelectorRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
                             }}
                             onPaste={event => {
                                 const { tooLong, normalized } = libraryQueryPaste(event, shelfSearchLimit);
