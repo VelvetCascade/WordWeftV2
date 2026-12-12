@@ -17,6 +17,7 @@ import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
+import { profilePreviewText } from '../utils/searchSuggestionText';
 import { countLabel } from '../utils/profilePresentation';
 import '../styles/discovery-v2.css';
 
@@ -468,6 +469,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                   </div>
                   {authors.map((author, i) => {
                     const idx = books.length + i;
+                    const bio = profilePreviewText(author.bio);
                     return (
                       <a
                         key={author.id}
@@ -485,8 +487,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                         />
                         <div className="hero-search-item-info">
                           <div dir="auto" className="hero-search-item-title">{author.name}</div>
-                          {author.bio && <div className="hero-search-item-meta">
-                            <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{author.bio}</span>
+                          {bio && <div className="hero-search-item-meta">
+                            <span dir="auto" className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{bio}</span>
                           </div>}
                           {Number.isInteger(author.followersCount) && author.followersCount >= 0 && <div className="hero-search-item-meta">{countLabel(author.followersCount, 'follower')}</div>}
                         </div>

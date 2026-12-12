@@ -1,4 +1,5 @@
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
+import { profilePreviewText } from '../utils/searchSuggestionText';
 import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { useDelayedFlag, usePresence } from '../hooks/usePresence';
@@ -335,6 +336,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                 </div>
                                 {authors.map((author, i) => {
                                     const idx = books.length + i;
+                                    const bio = profilePreviewText(author.bio);
                                     return (
                                         <a
                                             key={author.id}
@@ -352,9 +354,9 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             /></span>
                                             <div className="search-overlay-item-text">
                                                 <div dir="auto" className="search-overlay-item-title">{author.name}</div>
-                                                {author.bio && (
+                                                {bio && (
                                                     <div dir="auto" className="search-overlay-item-subtitle !line-clamp-2 [overflow-wrap:anywhere]">
-                                                        {author.bio}
+                                                        {bio}
                                                     </div>
                                                 )}
                                                 {Number.isSafeInteger(author.followersCount) && author.followersCount >= 0 &&
