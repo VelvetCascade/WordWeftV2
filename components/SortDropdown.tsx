@@ -14,6 +14,17 @@ interface SortDropdownProps {
     label?: string;
 }
 
+function revealSortControl(control: HTMLElement) {
+    const bounds = control.getBoundingClientRect();
+    const top = 96;
+    const bottom = window.innerHeight - (window.matchMedia('(max-width: 767px)').matches ? 68 : 12);
+    if (bounds.top < top) {
+        window.scrollBy({ top: bounds.top - top, behavior: 'instant' });
+    } else if (bounds.bottom > bottom) {
+        window.scrollBy({ top: bounds.bottom - bottom, behavior: 'instant' });
+    }
+}
+
 export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onChange, label = 'Sort by' }) => {
     const [isOpen, setIsOpen] = useState(false);
     const present = usePresence(isOpen);
@@ -29,10 +40,15 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
         const inset = 3;
         if (optionBox.bottom > menuBox.bottom - inset) menu.scrollTop += optionBox.bottom - menuBox.bottom + inset;
         else if (optionBox.top < menuBox.top + inset) menu.scrollTop -= menuBox.top - optionBox.top + inset;
+        revealSortControl(option);
     };
     const close = (restoreFocus = false) => {
         setIsOpen(false);
-        if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
+        const trigger = triggerRef.current;
+        if (restoreFocus && trigger) {
+            trigger.focus({ preventScroll: true });
+            revealSortControl(trigger);
+        }
     };
 
     useEffect(() => {
@@ -71,7 +87,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     const selectedOption = options.find(o => o.value === value);
 
     return (
-        <div ref={dropdownRef} className="relative" onKeyDown={keyboard} onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) close(); }}>
+        <div ref={dropdownRef} className="relative min-w-0 max-w-full" onKeyDown={keyboard} onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) close(); }}>
             <button
                 type="button"
                 ref={triggerRef}
@@ -83,13 +99,13 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
           border border-gray-200 dark:border-dark-border
           shadow-sm hover:shadow-md
           hover:border-accent/40 dark:hover:border-accent/40
-          transition-all duration-200 ease-out cursor-pointer whitespace-nowrap"
+          transition-all duration-200 ease-out cursor-pointer max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
             >
                 <span className="text-text-body dark:text-dark-text-body">
                     <span className="block text-left text-[11px] text-text-muted dark:text-dark-text-muted sm:inline sm:text-sm">{label}:</span>{' '}
                     <span className="font-semibold text-text-rich dark:text-dark-text-rich">{selectedOption?.label}</span>
                 </span>
-                <ChevronDownIcon className={`w-4 h-4 text-text-muted dark:text-dark-text-muted transition-transform duration-200 ease-out ${isOpen ? 'rotate-180' : ''}`} />
+                <ChevronDownIcon className={`w-4 h-4 shrink-0 text-text-muted dark:text-dark-text-muted transition-transform duration-200 ease-out ${isOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {/* Dropdown panel */}
@@ -98,7 +114,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
                 role="menu"
                 aria-label={label}
                 data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined}
-                className="ww-presence ww-sort-menu absolute right-0 top-full mt-2 w-64 rounded-2xl overflow-hidden
+                className="ww-presence ww-sort-menu absolute right-0 top-full mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-2xl overflow-hidden
           bg-white dark:bg-dark-surface-alt
           border border-gray-100 dark:border-dark-border
           shadow-xl dark:shadow-2xl
@@ -121,7 +137,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
                                         : 'text-text-body dark:text-dark-text-body hover:bg-gray-50 dark:hover:bg-dark-surface font-medium'
                                     }`}
                             >
-                                <span className="flex-1">{option.label}</span>
+                                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{option.label}</span>
                                 {isSelected && (
                                     <span className="flex-shrink-0 w-2 h-2 rounded-full bg-accent" />
                                 )}
