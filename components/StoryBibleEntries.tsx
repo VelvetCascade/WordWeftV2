@@ -49,6 +49,15 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
         {entry.kind === 'SECRET' && !onEdit ? <details onKeyDown={dismissDetailOnEscape}><summary tabIndex={0}><bdi>{typeof entry.title === "string" && entry.title.trim() ? decodeStoryBibleText(entry.title) || "Untitled reveal" : "Untitled reveal"}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>{linkedCast}</details> : <><h4 dir="auto" id={`${idPrefix}-${encodeURIComponent(entry.id)}`}>{storyDetailTitle(entry.title)}</h4>{typeof entry.detail === "string" && entry.detail.length > 650 && !onEdit ? <details onKeyDown={dismissDetailOnEscape}>
             <summary aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`}><span className="ww-bible-reveal-label">Read full detail</span><span className="ww-bible-hide-label">Show less</span></summary>
             <p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>
+            <button type="button" className="mt-2 rounded px-1 underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                onClick={event => {
+                    const details = event.currentTarget.closest('details');
+                    if (!details) return;
+                    details.open = false;
+                    const summary = details.querySelector('summary');
+                    summary?.focus({ preventScroll: true });
+                    summary?.scrollIntoView({ block: 'center' });
+                }}>Show less</button>
         </details> : <p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>}</>}
         {(entry.kind !== "SECRET" || onEdit) && linkedCast}
         {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId)}</small><div><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy} onClick={event => onEdit(entry, event.currentTarget)}>Edit entry</button><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
