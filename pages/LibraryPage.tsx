@@ -715,6 +715,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         createShelfInFlight.current = true;
         setIsCreatingShelf(true);
         setCreateShelfError('');
+        const unconfirmed = 'WordWeft couldn’t confirm the new shelf. Your name is still here. Check your shelves before trying again.';
         try {
             const previousIds = new Set(user.library.map(shelf => shelf.id));
             const updatedUser = await api.createShelf(user.id, name, newShelfVisibility);
@@ -728,8 +729,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             focusCreateReceipt.current = keyboard && !!createShelfDialogRef.current?.contains(document.activeElement);
             setNewShelfName(''); setNewShelfVisibility('PRIVATE'); setActionStatus('Shelf created. Saved online.');
             setIsCreateShelfOpen(false);
-        } catch {
-            setCreateShelfError('The shelf could not be created. Please try again.');
+        } catch (failure) {
+            const refused = failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
+            setCreateShelfError(refused ? 'The shelf could not be created. Please try again.' : unconfirmed);
         } finally {
             createShelfInFlight.current = false;
             setIsCreatingShelf(false);
