@@ -75,6 +75,11 @@ const readStoryDirectory = (stories: unknown): { items: WriterStoryAnalytics[]; 
     return stories.length && !items.length ? null : { items, incomplete: readable.length !== stories.length };
 };
 
+function revealAnalyticsTable(table: HTMLElement, moveFocus: boolean) {
+    if (moveFocus) table.focus({ preventScroll: true });
+    table.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+}
+
 const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) => {
     const region = React.useRef<HTMLDivElement>(null);
     const [hasOverflow, setHasOverflow] = useState(false);
@@ -110,10 +115,10 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
                     left: atLastColumns ? 0 : element.scrollWidth * (getComputedStyle(element).direction === 'rtl' ? -1 : 1),
                     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
                 });
-                if (event.detail === 0 && document.activeElement === event.currentTarget) element.focus({ preventScroll: true });
+                revealAnalyticsTable(element, event.detail === 0 && document.activeElement === event.currentTarget);
             }}>{atLastColumns ? 'Back to first columns' : 'Show last columns'}</button>
         </div>}
-        <div id="ww-funnel-scroll-region" ref={region} onScroll={event => syncScrollEnd(event.currentTarget)} className="ww-funnel-table-wrap" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={hasOverflow ? 0 : undefined}>
+        <div id="ww-funnel-scroll-region" ref={region} onScroll={event => syncScrollEnd(event.currentTarget)} className="ww-funnel-table-wrap scroll-mt-[112px]" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={hasOverflow ? 0 : undefined}>
             {children}
         </div>
     </>;
@@ -610,11 +615,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     table.scrollLeft = dailyTableEnd ? 0 : table.scrollWidth * (getComputedStyle(table).direction === 'rtl' ? -1 : 1);
                                     const offset = Math.abs(table.scrollLeft);
                                     setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2);
-                                    if (event.detail === 0 && document.activeElement === event.currentTarget) table.focus({ preventScroll: true });
+                                    revealAnalyticsTable(table, event.detail === 0 && document.activeElement === event.currentTarget);
                                 }}>{dailyTableEnd ? 'Back to dates' : 'Jump to chapter releases'}</button>
                             </div>}
                             {releaseDataIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter releases couldn’t be dated. Confirmed releases are still shown.</p>}
-                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; const offset = Math.abs(table.scrollLeft); setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={dailyTableClips ? 0 : undefined} className="ww-trend-table-scroll focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; const offset = Math.abs(table.scrollLeft); setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={dailyTableClips ? 0 : undefined} className="ww-trend-table-scroll scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
                                 <thead><tr><th scope="col" aria-sort={newestDailyFirst ? "descending" : "ascending"}>Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
