@@ -58,7 +58,10 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const dialogRef = useDialog(isOpen, closeOrKeepDraft, !submitting);
     useEffect(() => {
         if (!isOpen) return;
-        if (confirmDiscard) keepEditingRef.current?.focus();
+        if (confirmDiscard) {
+            if (dialogRef.current) dialogRef.current.scrollTop = 0;
+            keepEditingRef.current?.focus();
+        }
         else if (returnToDraft.current) {
             returnToDraft.current = false;
             const reason = returnToReason.current
@@ -66,7 +69,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                 : null;
             (reason || noteRef.current)?.focus();
         }
-    }, [confirmDiscard, isOpen]);
+    }, [confirmDiscard, dialogRef, isOpen]);
     const successHeadingRef = useRef<HTMLHeadingElement>(null);
     const ticketRef = useRef<HTMLElement>(null);
     const reasonsRef = useRef<HTMLFieldSetElement>(null);
@@ -142,7 +145,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
 
     return (
         <div className="report-modal-backdrop" onMouseDown={e => e.target === e.currentTarget && !submitting && closeOrKeepDraft()}>
-            <section className="report-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="report-title">
+            <section className={`report-modal${confirmDiscard ? ' report-modal-discard' : ''}`} ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="report-title">
                 {!confirmDiscard && <div className="report-modal-dismiss"><button type="button" className="report-modal-close max-[640px]:min-h-11 max-[640px]:min-w-11 focus-visible:outline focus-visible:outline-2" disabled={submitting} onClick={closeOrKeepDraft} aria-label="Close report form"><XMarkIcon className="w-5 h-5" /></button></div>}
                 {confirmDiscard ? <div>
                     <p className="report-eyebrow">Unsent report</p>

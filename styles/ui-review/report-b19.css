@@ -30,3 +30,17 @@
   font-size: 0.75rem;
   line-height: 1.5;
 }
+
+/* Keep the discard question in view with its safe action at large text sizes. */
+@media (max-height: 420px) {
+  .ww-app .report-modal.report-modal-discard { padding: 14px 16px; }
+  .ww-app .report-modal-discard .report-eyebrow { margin: 0 0 6px; }
+  .ww-app .report-modal-discard h2 { font-size: 1.2rem; line-height: 1.1; margin-bottom: 8px; }
+  .ww-app .report-modal-discard h2 + p { font-size: .9rem; line-height: 1.25; }
+  .ww-app .report-modal-discard .report-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .ww-app .report-modal-discard .report-actions button { width: auto; flex: 1 1 130px; }
+}
