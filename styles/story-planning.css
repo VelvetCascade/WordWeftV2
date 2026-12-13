@@ -77,3 +77,9 @@
     font-weight: 650;
   }
 }
+
+@media (pointer: coarse) {
+  .ww-story-timeline .ww-plan-segmented button {
+    min-height: 44px;
+  }
+}
