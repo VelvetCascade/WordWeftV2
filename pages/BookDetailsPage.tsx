@@ -637,7 +637,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         if (!retry) return;
         if (retry.key !== bookAccessKey) { authorRetryDestination.current = null; return; }
         if (authorBooksStatus === 'loading') {
-            if (document.activeElement === document.body || document.activeElement === retry.trigger) otherStoriesLoading.current?.focus({ preventScroll: true });
+            const status = otherStoriesLoading.current;
+            if (status && (document.activeElement === document.body || document.activeElement === retry.trigger)) {
+                status.focus({ preventScroll: true });
+                const rect = status.getBoundingClientRect();
+                const height = window.visualViewport?.height ?? window.innerHeight;
+                if (rect.top < 96 || rect.bottom > height - 68) status.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
             return;
         }
         authorRetryDestination.current = null;
