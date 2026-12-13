@@ -116,7 +116,13 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const readableRules = suppliedRules.map((text, index) => ({ text, number: index + 1 })).filter(({ text }) => typeof text === 'string' && text.trim());
   const fallbackRules = ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.'];
   const displayedRules = readableRules.length ? readableRules : fallbackRules.map((text, index) => ({ text, number: index + 1 }));
-  const localRules = <>{readableRules.length < suppliedRules.length && <p className="community-muted" role="status">Some circle rules couldn’t be shown.</p>}<ol>{displayedRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol><a href="/safety">Read the community guidelines <ArrowUpRight size={14} /></a></>;
+  const circleHasUnreadableRules = suppliedRules.length > readableRules.length;
+  const localRules = <>
+    {circleHasUnreadableRules && <p className="community-muted mb-2" role="status">{readableRules.length
+      ? 'Some circle rules couldn’t be shown.'
+      : 'This circle’s own rules aren’t available right now.'}</p>}
+    {circle && !readableRules.length && <p className="community-muted mb-2 font-semibold">General community guidelines</p>}
+    <ol>{displayedRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol><a href="/safety">Read the community guidelines <ArrowUpRight size={14} /></a></>;
   const params = new URLSearchParams(query);
   const desiredType = params.get('type') as PostType;
   const initialType = Object.prototype.hasOwnProperty.call(POST_LABELS, desiredType) ? desiredType : 'UPDATE';
