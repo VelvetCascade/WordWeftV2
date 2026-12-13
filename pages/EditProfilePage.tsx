@@ -125,6 +125,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   const [saveFailure, setSaveFailure] = useState<{ section: 'profile' | 'preferences'; message: string } | null>(null);
   const [saveSucceeded, setSaveSucceeded] = useState<'profile' | 'preferences' | null>(null);
+  const settingsSaveButton = useRef<HTMLButtonElement>(null);
+  const settingsSaveReceipt = useRef<HTMLParagraphElement>(null);
+  const revealSettingsSaveReceipt = useRef(false);
   const [visibilityError, setVisibilityError] = useState('');
   const [visibilitySaved, setVisibilitySaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -285,9 +288,22 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   ].filter(Boolean);
   const saveError = saveFailure?.section === activeSection ? saveFailure.message : null;
   const saveSuccess = saveSucceeded === activeSection ? isDirty ? 'Earlier changes saved. You still have unsaved edits.' : activeSection === 'preferences' ? 'Story preferences saved.' : 'Profile updated successfully!' : '';
+  useLayoutEffect(() => {
+    if (!revealSettingsSaveReceipt.current || isSaving) return;
+    revealSettingsSaveReceipt.current = false;
+    const receipt = settingsSaveReceipt.current;
+    const focused = document.activeElement;
+    if (!saveSuccess || !receipt || (focused !== settingsSaveButton.current && focused !== document.body)) return;
+    receipt.focus({ preventScroll: true });
+    const { top, bottom } = receipt.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    if (top < 90 || bottom > height - 68) receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [isSaving, saveSuccess]);
   useEffect(() => {
     if (!saveSucceeded) return;
-    const timer = window.setTimeout(() => setSaveSucceeded(null), 3000);
+    const timer = window.setTimeout(() => {
+      if (document.activeElement !== settingsSaveReceipt.current) setSaveSucceeded(null);
+    }, 3000);
     return () => window.clearTimeout(timer);
   }, [saveSucceeded]);
 
@@ -414,12 +430,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }
 
     try {
+      const saveButton = settingsSaveButton.current;
+      const keyboardSave = !!saveButton && document.activeElement === saveButton && saveButton.matches(':focus-visible');
       setIsSaving(true);
       const submitted = section === 'preferences' ? preferenceFields : profileFields;
       const payload = section === 'preferences'
         ? { dateOfBirth, allowMatureContent, favoriteGenres: selectedGenres }
         : { name, avatarUrl, avatarFileId, bio, location, website, socials: { twitter, instagram, threads } };
       await onUpdateProfile(payload);
+      revealSettingsSaveReceipt.current = keyboardSave && document.activeElement === saveButton;
       setLastSavedState(previous => {
         try { return JSON.stringify({ ...JSON.parse(previous), ...submitted }); }
         catch { return JSON.stringify({ ...savedDraft, ...submitted }); }
@@ -626,6 +645,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <button type="button" key={id} aria-label={label} aria-current={activeSection === id ? 'true' : undefined} onClick={event => {
                 if (activeSection === id) return;
                 if (activeSection === 'security') setPasswordSuccess(null);
+                if (activeSection === saveSucceeded) setSaveSucceeded(null);
                 focusNewSection.current = event.detail === 0;
                 setActiveSection(id);
               }} className={activeSection === id ? 'active' : ''}>
@@ -945,7 +965,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 {activeSection === "profile" && websiteInvalid && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => websiteField.current?.focus()}>Review website address</button>}
                 {profileHasLinkErrors && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => focusSocialError(socialErrors)}>Review link errors</button>}
                 {saveError && <p id="settings-profile-save-error" dir="auto" role="alert" className="text-sm text-danger font-sans [overflow-wrap:anywhere]">{saveError}</p>}
-                {saveSuccess && <p role="status" className="text-sm text-success dark:text-green-300 font-sans">{saveSuccess}</p>}
+                {saveSuccess && <p ref={settingsSaveReceipt} tabIndex={-1} role="status" className="text-sm text-success dark:text-green-300 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{saveSuccess}</p>}
               </div>
               <div className="flex justify-end gap-4">
                 <button
@@ -957,6 +977,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   Cancel
                 </button>
                 <button
+                  ref={settingsSaveButton}
                   type="submit"
                   aria-disabled={isSaving || undefined}
                   aria-busy={isSaving || undefined}
