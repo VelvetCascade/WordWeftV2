@@ -738,7 +738,8 @@ function searchMatchRanges(value: string, query: string): Array<{ start: number;
     const offsets: Array<{ start: number; end: number }> = [];
     let matchingText: string;
     if (/^[\x00-\x7f]+$/.test(value)) {
-        matchingText = value.toLowerCase();
+        // Apply the same casing to both sides, including dotted/dotless I.
+        matchingText = fold(value);
     } else {
         const chunks: string[] = [];
         const append = (part: string, start: number) => {
