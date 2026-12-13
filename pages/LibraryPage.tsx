@@ -1058,7 +1058,15 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             : null;
         const target = chapterLink ?? libraryBookListRef.current?.querySelector<HTMLAnchorElement>(`${bookSelector}:not([data-library-chapter])`)
             ?? (resumeBook?.id === destination.bookId ? resumeLink.current : null);
-        if (!target) return;
+        if (!target) {
+            // The saved sort can put the visited story past the previously rendered batch.
+            const position = shelfBooks.findIndex(book => book.id === destination.bookId);
+            if (!reviewingSelection && position >= visibleBookCount) {
+                const limit = Math.min(shelfBooks.length, Math.ceil((position + 1) / LIBRARY_BATCH_SIZE) * LIBRARY_BATCH_SIZE);
+                setVisibleBookCount(count => Math.max(count, limit));
+            }
+            return;
+        }
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftLibraryReturn: null });
             if (!target.isConnected || document.activeElement !== document.body) return;
@@ -1083,7 +1091,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             }
         });
         return () => cancelAnimationFrame(frame);
-    }, [renderedShelfBooks, activeShelf.id, activeView, query, user.id, isProgressLoading, resumeBook?.id]);
+    }, [renderedShelfBooks, shelfBooks, visibleBookCount, reviewingSelection, activeShelf.id, activeView, query, user.id, isProgressLoading, resumeBook?.id]);
 
     const shelfStatusEmptyState = activeShelf.books.length > 0
         ? activeView === 'updates'
