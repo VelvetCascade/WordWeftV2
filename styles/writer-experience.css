@@ -59,3 +59,13 @@
   .ww-manage-chapter-filters > div > button { margin-inline-start: auto; }
   .ww-manage-chapter-filters > label > select { font-size: 14px; padding-inline: 4px; }
 }
+
+/* A locked milestone still explains which prerequisite the writer needs. */
+.ww-writer-v2 button.writer-qs-milestone:not(.is-complete):disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.ww-writer-v2 button.writer-qs-milestone:not(.is-complete):disabled > span {
+  opacity: .65;
+}
