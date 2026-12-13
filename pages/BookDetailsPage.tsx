@@ -943,9 +943,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [libraryRemovalError, setLibraryRemovalError] = useState<string | null>(null);
     const [confirmation, setConfirmation] = useState<'library' | 'review' | null>(null);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
-    const [libraryAddError, setLibraryAddError] = useState<{ bookId: string; origin: 'header' | 'actions' } | null>(null);
-    const libraryAddErrorOrigin = libraryAddError?.bookId === bookId ? libraryAddError?.origin : undefined;
-    const libraryAddErrorText = 'Couldn’t add this story. Try again.';
+    const libraryAddInFlight = useRef(false);
+    const libraryAddScope = useRef(bookAccessKey);
+    libraryAddScope.current = bookAccessKey;
+    const [libraryAddCheck, setLibraryAddCheck] = useState<{ scope: string; priorShelfIds: Set<string> } | null>(null);
+    const libraryNeedsCheck = libraryAddCheck?.scope === bookAccessKey;
+    const [libraryAddReceipt, setLibraryAddReceipt] = useState<{ scope: string; text: string } | null>(null);
+    const [libraryAddError, setLibraryAddError] = useState<{ bookId: string; origin: 'header' | 'actions'; scope?: string; message?: string } | null>(null);
+    const libraryAddErrorOrigin = libraryAddError?.bookId === bookId && (!libraryAddError.scope || libraryAddError.scope === bookAccessKey) ? libraryAddError.origin : undefined;
+    const libraryAddErrorText = libraryAddError?.message || 'Couldn’t add this story. Try again.';
     const [reviewError, setReviewError] = useState<string | null>(null);
     const [pendingChapterLikes, setPendingChapterLikes] = useState<Set<string>>(new Set());
     const reviewDialogRef = useDialog(isReviewComposeOpen, () => setIsReviewComposeOpen(false), pendingAction !== 'save-review');
@@ -1185,26 +1191,52 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             return;
         }
 
-        if (pendingAction === 'toggle-library' || pendingAction === 'remove-library') return;
-        if (isBookInLibrary) {
+        if (libraryAddInFlight.current || pendingAction === 'toggle-library' || pendingAction === 'remove-library') return;
+        if (isBookInLibrary && !libraryNeedsCheck) {
             openLibraryRemoval();
             return;
         }
-        setOptimisticInLibrary(true);
+        const previous = libraryNeedsCheck ? libraryAddCheck : null;
+        const recovery = previous ?? { scope: bookAccessKey, priorShelfIds: new Set(currentUser.library.map(shelf => shelf.id)) };
+        const waiting = 'WordWeft couldn’t confirm this library change. Check your library before trying again.';
+        const noteProblem = (message: string) => setLibraryAddError({ bookId: book.id, origin, scope: bookAccessKey, message });
+        if (!previous) setOptimisticInLibrary(true);
+        libraryAddInFlight.current = true;
         setPendingAction('toggle-library');
         setLibraryAddError(null);
+        setLibraryAddReceipt(null);
 
         try {
-            const updatedUser = await api.toggleBookInLibrary(currentUser.id, book);
+            const updatedUser = previous ? await api.getMe() : await api.toggleBookInLibrary(currentUser.id, book);
+            if (libraryAddScope.current !== bookAccessKey) return;
+            if (!updatedUser || updatedUser.id !== currentUser.id || !Array.isArray(updatedUser.library)
+                || updatedUser.library.some(shelf => !shelf?.id || !Array.isArray(shelf.books))) {
+                throw new Error('Unknown library status');
+            }
+            const saved = updatedUser.library.some(shelf => shelf.books.some(item => item.id === book.id));
+            const plausibleAbsence = previous && updatedUser.library.length > 0 &&
+                [...previous.priorShelfIds].every(shelfId => updatedUser.library.some(shelf => shelf.id === shelfId));
+            if (!saved && !plausibleAbsence) throw new Error('Unknown library status');
             onUserUpdate(updatedUser);
-            setOptimisticInLibrary(null);
-            triggerFeedback('FIRST_EXPERIENCE');
-            setShowLibraryNudge(true);
-            setTimeout(() => setShowLibraryNudge(false), 6000);
-        } catch {
-            setOptimisticInLibrary(null);
-            setLibraryAddError({ bookId: book.id, origin });
+            setLibraryAddCheck(null);
+            if (previous) {
+                setLibraryAddReceipt({ scope: bookAccessKey, text: saved ? 'This story is in your library.' : 'This story isn’t in your library. You can add it now.' });
+            } else {
+                triggerFeedback('FIRST_EXPERIENCE');
+                setShowLibraryNudge(true);
+                setTimeout(() => setShowLibraryNudge(false), 6000);
+            }
+        } catch (failure) {
+            if (libraryAddScope.current !== bookAccessKey) return;
+            const refused = !previous && failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
+            if (refused) noteProblem('Couldn’t add this story. Try again.');
+            else {
+                setLibraryAddCheck(recovery);
+                noteProblem(previous ? 'WordWeft couldn’t confirm this library change yet. You can check again.' : waiting);
+            }
         } finally {
+            libraryAddInFlight.current = false;
+            setOptimisticInLibrary(null);
             setPendingAction(null);
         }
     };
@@ -1593,7 +1625,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {canShareStory && <button className="ww-story-header-icon" aria-label="Share this book" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>}
-                        <button className="ww-story-header-icon aria-disabled:cursor-wait aria-disabled:opacity-60" aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={isBookInLibrary} aria-describedby={libraryAddErrorOrigin === 'header' ? 'story-library-add-error' : undefined} onClick={() => void handleToggleLibrary('header')}>
+                        <button className="ww-story-header-icon aria-disabled:cursor-wait aria-disabled:opacity-60" aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : libraryNeedsCheck ? 'Check bookmark status' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={libraryNeedsCheck ? undefined : isBookInLibrary} aria-describedby={libraryAddErrorOrigin === 'header' ? 'story-library-add-error' : undefined} onClick={() => void handleToggleLibrary('header')}>
                             {isBookInLibrary ? (
                                 <BookmarkIconSolid className="w-6 h-6 text-accent transition-colors" />
                             ) : (
@@ -1622,7 +1654,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                             event.preventDefault();
                             handleReadClick();
-                        }}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></a> : <button ref={node => { readingPlaceAction.current = node; }} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} aria-busy={checkingReadingPlace || undefined} aria-describedby={resumeChapterName ? "story-resume-chapter" : undefined} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}{alternateGuestPreview && <a className="ww-story-preview-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(alternateGuestPreview.id)}`}>Read an open preview: <bdi dir="auto">{alternateGuestPreview.title.trim() || `Chapter ${(book.chapters.indexOf(alternateGuestPreview) + 1).toLocaleString()}`}</bdi></a>}<button className="ww-story-save-action aria-disabled:cursor-wait" onClick={() => void handleToggleLibrary('actions')} aria-describedby={libraryAddErrorOrigin === 'actions' ? 'story-library-add-error' : undefined} aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={isBookInLibrary}>{pendingAction === 'toggle-library' ? 'Updating…' : !currentUser ? 'Sign in to add to library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button>{canShareStory && <button className="ww-story-share-action" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>}{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>{isBookInLibrary && shelfSavedFor?.bookId === bookId && shelfSavedFor.viewerId === currentUser?.id && <p className="ww-shelf-help" role="status">Your shelf choices were saved.</p>}
+                        }}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></a> : <button ref={node => { readingPlaceAction.current = node; }} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} onClick={handleReadClick} aria-busy={checkingReadingPlace || undefined} aria-describedby={resumeChapterName ? "story-resume-chapter" : undefined} disabled={resumeIndex === null || checkingReadingPlace}>{mainButtonText}<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>}{alternateGuestPreview && <a className="ww-story-preview-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(alternateGuestPreview.id)}`}>Read an open preview: <bdi dir="auto">{alternateGuestPreview.title.trim() || `Chapter ${(book.chapters.indexOf(alternateGuestPreview) + 1).toLocaleString()}`}</bdi></a>}<button className="ww-story-save-action aria-disabled:cursor-wait" onClick={() => void handleToggleLibrary('actions')} aria-describedby={libraryAddErrorOrigin === 'actions' ? 'story-library-add-error' : undefined} aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={libraryNeedsCheck ? undefined : isBookInLibrary}>{pendingAction === 'toggle-library' ? libraryNeedsCheck ? 'Checking library…' : 'Updating…' : !currentUser ? 'Sign in to add to library' : libraryNeedsCheck ? 'Check library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button>{canShareStory && <button className="ww-story-share-action" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>}{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>{isBookInLibrary && shelfSavedFor?.bookId === bookId && shelfSavedFor.viewerId === currentUser?.id && <p className="ww-shelf-help" role="status">Your shelf choices were saved.</p>}
+                        {libraryAddReceipt?.scope === bookAccessKey && <p className="ww-shelf-help" role="status">{libraryAddReceipt.text}</p>}
                         {libraryAddErrorOrigin === 'actions' && <p id="story-library-add-error" role="alert" className="my-2 text-sm font-semibold text-danger [overflow-wrap:anywhere] dark:text-red-300">{libraryAddErrorText}</p>}
                         {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status"><span id="story-reading-place-error">Your saved reading place could not load.</span> <button type="button" aria-describedby="story-reading-place-error" className="font-semibold underline underline-offset-4 max-[720px]:inline-flex max-[720px]:min-h-11 max-[720px]:items-center" ref={readingPlaceRetry} onClick={event => {
                             keyboardReadingPlaceRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
