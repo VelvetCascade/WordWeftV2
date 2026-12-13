@@ -1,3 +1,4 @@
+import { useReleaseClock } from '../hooks/useReleaseClock';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { plainText } from '../seo/metadata.mjs';
 import { storyUnpublishScheduleNotice } from '../utils/publishing';
@@ -741,17 +742,20 @@ const chapterRowTitle = (chapter: Chapter, index: number) =>
     typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
 
 const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
-    const when = typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
-    const prefix = typeof value === 'string' ? /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(value.trim())?.[0] : undefined;
+    const timestamp = typeof value === 'string' ? value.trim() : '';
+    const hasFullReleaseTime = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?: ?[+-]\d{2}:?\d{2}|Z)$/iu.test(timestamp);
+    const when = hasFullReleaseTime ? Date.parse(timestamp) : NaN;
+    const prefix = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/iu.exec(timestamp)?.[0];
     const calendar = prefix ? new Date(prefix + 'T00:00:00Z') : null;
     const validCalendar = !calendar || (Number.isFinite(calendar.getTime()) && calendar.toISOString().slice(0, 10) === prefix);
     const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
     const floatingTime = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value.trim());
+    const clock = useReleaseClock(validCalendar && !dateOnly && !floatingTime ? when : NaN);
     if ((dateOnly || floatingTime) && validCalendar && prefix && calendar) return <span className="ww-manage-scheduled-time">
         <time dateTime={prefix}>{calendar.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time> · {floatingTime ? 'Release time zone unavailable' : 'Release time unavailable'}
     </span>;
     if (!validCalendar || !Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
-    const passed = when <= Date.now();
+    const passed = when <= clock;
     return <span className="ww-manage-scheduled-time">{passed && <>Scheduled time passed: </>}<time dateTime={new Date(when).toISOString()}>{new Date(when).toLocaleString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
     })}</time></span>;
