@@ -18,10 +18,35 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
     const toggleButton = useRef<HTMLButtonElement>(null);
     const retryButton = useRef<HTMLButtonElement>(null);
     const result = useRef<HTMLDivElement>(null);
+    const loadingNotice = useRef<HTMLParagraphElement>(null);
     const keyboardRetry = useRef(false);
     useLayoutEffect(() => {
         if (!open) { keyboardRetry.current = false; return; }
-        if (loading || !keyboardRetry.current || (!error && !comparison)) return;
+        if (!keyboardRetry.current) return;
+        if (loading) {
+            const toggle = toggleButton.current;
+            const notice = loadingNotice.current;
+            if (document.activeElement === toggle && notice) {
+                const scrollArea = notice.closest<HTMLElement>('[role="region"]');
+                const message = notice.getBoundingClientRect();
+                const button = toggle?.getBoundingClientRect();
+                if (scrollArea && button) {
+                    const areaTop = scrollArea.getBoundingClientRect().top + scrollArea.clientTop;
+                    const areaBottom = areaTop + scrollArea.clientHeight;
+                    if (button.top < areaTop || message.bottom > areaBottom) {
+                        const pairFits = message.bottom - button.top <= scrollArea.clientHeight;
+                        scrollArea.scrollBy({
+                            top: pairFits ? (button.top + message.bottom - areaTop - areaBottom) / 2 : message.top - areaTop,
+                            behavior: 'instant',
+                        });
+                    }
+                } else {
+                    notice.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                }
+            }
+            return;
+        }
+        if (!error && !comparison) return;
         keyboardRetry.current = false;
         if (document.activeElement !== toggleButton.current) return;
         (error ? retryButton.current : result.current)?.focus();
@@ -57,7 +82,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
         {chapter.scheduledAt && <span>{publicationStatusLabel(chapter)}. This schedule will be replaced by publication now.</span>}
         {!chapter.complete && <span role="alert">Add a title and content before publishing this chapter.</span>}
         <button type="button" className="ww-release-comparison-button" disabled={disabled} ref={toggleButton} aria-expanded={open} aria-describedby={`${reviewId}-chapter`} aria-controls={open ? `${reviewId}-content` : undefined} onClick={() => setOpen(value => !value)}>{changeType !== 'UPDATE' ? (open ? 'Hide chapter content' : 'Review chapter content') : (open ? 'Hide differences' : 'Review differences')}</button>
-        {open && <div id={`${reviewId}-content`}>{loading && <p role="status">{changeType === 'UPDATE' ? 'Loading chapter differences…' : 'Loading chapter content…'}</p>}{error && <><p id={`${reviewId}-error`} role="alert" className="[overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby={`${reviewId}-chapter ${reviewId}-error`} className="ww-release-comparison-button" disabled={disabled} ref={retryButton} onClick={event => {
+        {open && <div id={`${reviewId}-content`}>{loading && <p ref={loadingNotice} role="status">{changeType === 'UPDATE' ? 'Loading chapter differences…' : 'Loading chapter content…'}</p>}{error && <><p id={`${reviewId}-error`} role="alert" className="[overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby={`${reviewId}-chapter ${reviewId}-error`} className="ww-release-comparison-button" disabled={disabled} ref={retryButton} onClick={event => {
                 keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
                 if (keyboardRetry.current) toggleButton.current?.focus({ preventScroll: true });
                 setLoading(true);
