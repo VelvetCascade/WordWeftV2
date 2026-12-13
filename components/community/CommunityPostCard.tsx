@@ -117,6 +117,14 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     } catch (err) { onUpdate(post, reactionCommentCount); setError(communityError(err)); } finally { setPending(false); }
   };
   const [pendingVoteId, setPendingVoteId] = useState<string | null>(null);
+  const [voteVerification, setVoteVerification] = useState<'idle' | 'needed' | 'unrecorded'>('idle');
+  const [checkingVote, setCheckingVote] = useState(false);
+  const voteInFlight = useRef(false);
+  const checkVoteButton = useRef<HTMLButtonElement>(null);
+  const voteScope = JSON.stringify([user?.id, post.id]);
+  const currentVoteScope = useRef(voteScope);
+  currentVoteScope.current = voteScope;
+  useEffect(() => { setVoteVerification('idle'); }, [voteScope]);
   const voteSummary = useRef<HTMLElement>(null);
   const keyboardVoteTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -126,18 +134,52 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     if (document.activeElement === document.body || document.activeElement === trigger) voteSummary.current?.focus();
   }, [post.votedOptionId]);
   const vote = async (optionId: string, keyboardTrigger: HTMLButtonElement | null) => {
-    if (!requireAuth() || pending) return;
-    setPending(true); setPendingVoteId(optionId); setError('');
+    if (!requireAuth() || pending || voteInFlight.current || voteVerification === 'needed' || post.votedOptionId) return;
+    voteInFlight.current = true;
+    setPending(true); setPendingVoteId(optionId); setError(''); setVoteVerification('idle');
     try {
       const updated = await api.vote(post.id, optionId);
       if (!updated || updated.id !== post.id || updated.votedOptionId !== optionId
           || !Array.isArray(updated.pollOptions) || !updated.pollOptions.some(option => option?.id === optionId)
           || !updated.pollOptions.every(option => option && typeof option.id === 'string' && typeof option.text === 'string')) {
-        throw new Error('WordWeft didn’t confirm this vote. Check the poll before trying again.');
+        throw new Error('Unconfirmed poll vote');
       }
+      if (currentVoteScope.current !== voteScope) return;
       keyboardVoteTrigger.current = keyboardTrigger;
       onUpdate(updated);
-    } catch (err) { setError(communityError(err)); } finally { setPendingVoteId(null); setPending(false); }
+    } catch {
+      if (currentVoteScope.current === voteScope) {
+        setVoteVerification('needed');
+        if (keyboardTrigger) requestAnimationFrame(() => {
+          if (currentVoteScope.current === voteScope && (document.activeElement === keyboardTrigger || document.activeElement === document.body)) checkVoteButton.current?.focus();
+        });
+      }
+    } finally { voteInFlight.current = false; setPendingVoteId(null); setPending(false); }
+  };
+  const checkVote = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!requireAuth() || voteInFlight.current || pending || voteVerification !== 'needed') return;
+    const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+    voteInFlight.current = true;
+    setCheckingVote(true); setPending(true); setError('');
+    try {
+      const updated = await api.getPost(post.id);
+      if (!updated || updated.id !== post.id || updated.type !== 'POLL' || !Array.isArray(updated.pollOptions)
+          || (updated.votedOptionId !== null && (typeof updated.votedOptionId !== 'string' || !updated.votedOptionId.trim()))) {
+        throw new Error('Unconfirmed poll vote');
+      }
+      if (currentVoteScope.current !== voteScope) return;
+      if (updated.votedOptionId) keyboardVoteTrigger.current = trigger;
+      onUpdate(updated);
+      setVoteVerification(updated.votedOptionId ? 'idle' : 'unrecorded');
+      if (!updated.votedOptionId && trigger) requestAnimationFrame(() => {
+        if (currentVoteScope.current === voteScope && (document.activeElement === trigger || document.activeElement === document.body)) voteSummary.current?.focus();
+      });
+    } catch {
+      if (currentVoteScope.current === voteScope) setError('WordWeft still couldn’t confirm your vote. You can check again without voting.');
+    } finally {
+      voteInFlight.current = false;
+      setCheckingVote(false); setPending(false);
+    }
   };
   const [manualShareUrl, setManualShareUrl] = useState('');
   const manualShareLink = useRef<HTMLInputElement>(null);
@@ -315,8 +357,11 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
             <span className="flex-wrap"><bdi dir="auto">{option.text}</bdi>{post.votedOptionId === option.id && <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold"><Check size={14} aria-hidden="true" /> Your vote</span>}</span>
             <strong>{percentageLabel === null ? <small>{optionCount === null ? 'Votes unavailable' : pollCountLabel(optionCount)}</small>
               : <>{percentageLabel} <small>({optionCount?.toLocaleString()})</small></>}</strong>
-          </div> : <button key={option.id} className="community-poll-option aria-disabled:opacity-70" disabled={own || postLocked || (pending && pendingVoteId !== option.id)} aria-disabled={pendingVoteId === option.id || undefined} aria-busy={pendingVoteId === option.id || undefined} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}><bdi dir="auto">{option.text}</bdi></button>;
-        })}<small ref={voteSummary} tabIndex={post.votedOptionId ? -1 : undefined} className={post.votedOptionId ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{mismatchedVoteTotal ? 'Vote total unconfirmed' : totalVotes !== null ? pollCountLabel(totalVotes) : 'Vote total unavailable'}{post.votedOptionId ? currentVoteLabel ? <> · Your vote: <bdi dir="auto">{currentVoteLabel}</bdi></> : ' · Your vote is recorded. The chosen option is unavailable.' : ' · Results'}{postLocked && ' · Voting is closed'}</> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
+          </div> : <button key={option.id} className="community-poll-option aria-disabled:opacity-70" disabled={own || postLocked || (pending && pendingVoteId !== option.id)} aria-disabled={pendingVoteId === option.id || voteVerification === 'needed' || undefined} aria-busy={pendingVoteId === option.id || undefined} onClick={event => vote(option.id, event.detail === 0 ? event.currentTarget : null)}><bdi dir="auto">{option.text}</bdi></button>;
+        })}{!showResults && voteVerification === 'needed' && <div className="mt-2">
+          <p className="community-muted" role="status">{checkingVote ? 'Checking whether your vote was saved…' : 'WordWeft couldn’t confirm your vote. Check before trying to vote again.'}</p>
+          <button ref={checkVoteButton} type="button" className="community-poll-option min-h-11 focus-visible:outline focus-visible:outline-2" aria-disabled={checkingVote || undefined} aria-busy={checkingVote || undefined} onClick={checkVote}>Check vote</button>
+        </div>}<small ref={voteSummary} tabIndex={post.votedOptionId || voteVerification === 'unrecorded' ? -1 : undefined} className={post.votedOptionId || voteVerification === 'unrecorded' ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{mismatchedVoteTotal ? 'Vote total unconfirmed' : totalVotes !== null ? pollCountLabel(totalVotes) : 'Vote total unavailable'}{post.votedOptionId ? currentVoteLabel ? <> · Your vote: <bdi dir="auto">{currentVoteLabel}</bdi></> : ' · Your vote is recorded. The chosen option is unavailable.' : ' · Results'}{postLocked && ' · Voting is closed'}</> : voteVerification === 'needed' ? '' : voteVerification === 'unrecorded' ? <span role="status">{postLocked ? 'No vote is recorded. Voting is closed.' : 'No vote is recorded. You can choose an option now.'}</span> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
       {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label="Share discussion"><Share2 size={17} /><span>{sharing ? 'Sharing…' : 'Share'}</span></button></footer>}
       {active && <p role="status" aria-atomic="true" className={shared ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{shared ? 'Discussion link copied.' : ''}</p>}
