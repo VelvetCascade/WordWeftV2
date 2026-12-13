@@ -20,6 +20,7 @@ import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
 import { hasQuickRating, profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
 import { countLabel } from '../utils/profilePresentation';
+import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import '../styles/discovery-v2.css';
 
 // ─── Hero Search with Inline Autocomplete ─────────────────────
@@ -898,7 +899,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         if (focusAfterInitialRetry.current) storiesHeading.current?.focus({ preventScroll: true });
         setAttempt(value => value + 1);
       }}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length && shelfSortAvailable ? null : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid">{books.slice(0,3).map((book,index) => {
-        const storyTitle = typeof book.title === 'string' && book.title.trim() ? book.title.trim() : 'Untitled story';
+        const storyTitle = getStoryDisplayTitle(book);
         const featuredGenre = Array.isArray(book.genres) ? book.genres.find(genre => typeof genre === 'string' && genre.trim())?.trim() : undefined;
         const featuredAuthorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
         const featuredAuthorId = typeof book.author?.id === 'string' ? book.author.id.trim() : '';
