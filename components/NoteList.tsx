@@ -147,6 +147,27 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const noNoteSearchMatches = useRef<HTMLParagraphElement>(null);
     const [expanded, setExpanded] = useState(false);
     const expandedRef = useDialog(expanded, () => setExpanded(false), !busyAction);
+    const revealExpandedField = (event: React.FocusEvent<HTMLDivElement>) => {
+        const field = event.target;
+        const pane = event.currentTarget;
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+        // Native Tab scrolling does not account for the sticky title and actions.
+        requestAnimationFrame(() => {
+            if (document.activeElement !== field || !pane.matches('.ww-note-editor-expanded')) return;
+            const frame = pane.getBoundingClientRect();
+            const header = pane.querySelector('.ww-note-editor-heading')?.getBoundingClientRect();
+            const actions = pane.querySelector('.ww-planning-actions')?.getBoundingClientRect();
+            const top = Math.max(frame.top + 8, (header?.bottom ?? frame.top) + 6);
+            const bottom = Math.min(frame.bottom - 8, (actions?.top ?? frame.bottom) - 6);
+            if (bottom <= top) return;
+            const bounds = field.getBoundingClientRect();
+            const label = field.labels?.[0]?.getBoundingClientRect();
+            const start = label && label.top < bounds.top && bounds.bottom - label.top <= bottom - top ? label.top : bounds.top;
+            if (start >= top && bounds.bottom <= bottom) return;
+            const destination = top + Math.max(0, (bottom - top - (bounds.bottom - start)) / 2);
+            pane.scrollBy({ top: start - destination, behavior: 'instant' });
+        });
+    };
     const expandedHeading = useRef<HTMLHeadingElement>(null);
     const expandedSaveError = useRef<HTMLParagraphElement>(null);
     const keepKeyboardSaveFocus = useRef(false);
@@ -214,7 +235,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                 }}>Retry missing notes</button>
         </div>}
         {success && <p ref={noteSaveReceipt} tabIndex={-1} role="status" className="rounded-sm focus-visible:outline focus-visible:outline-2">{success}</p>}
-        {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined}>
+        {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined} onFocusCapture={expanded ? revealExpandedField : undefined}>
             <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => <>
                 <div className="ww-note-editor-heading"><div><h4 ref={expandedHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4>
                     {busyAction === 'save' && <p role="status" className="mt-1 text-xs text-[var(--studio-ink)]">Saving your private note…</p>}
