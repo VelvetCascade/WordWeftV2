@@ -1037,6 +1037,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
     }, [activeView, activeShelf.id, query]);
     const renderedShelfBooks = reviewingSelection ? shelfBooks : shelfBooks.slice(0, visibleBookCount);
+    const hasAvailableSearchMatch = Boolean(query.trim()) && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id));
+    const canJumpToEmptySearch = hasSearchQuery && shelfBooks.length === 0 &&
+        (activeView === 'all' || (!isProgressLoading && !loadError));
     const rememberShelfStory = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-library-story], a[data-library-open-story]') : null;
@@ -1183,10 +1186,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 }} onKeyDown={event => {
                     if ((event.key === 'Enter' || event.key === 'ArrowDown') && query.trim() && composingQuery === null && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                         const first = libraryBookListRef.current?.querySelector<HTMLAnchorElement>('a[data-library-story]');
-                        if (first) {
+                        const target = first ?? (event.key === 'Enter' && canJumpToEmptySearch ? shelfResultsHeading.current : null);
+                        if (target) {
                             event.preventDefault();
-                            first.focus({ preventScroll: true });
-                            first.scrollIntoView({ block: 'center' });
+                            target.focus({ preventScroll: true });
+                            target.scrollIntoView({ block: 'center', behavior: 'instant' });
                             return;
                         }
                     }
@@ -1194,7 +1198,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
                     resetBookSearch();
-                }} aria-describedby={[librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', query.trim() && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id)) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search your library" aria-label="Search your library" />
+                }} aria-describedby={[librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', (hasAvailableSearchMatch || canJumpToEmptySearch) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search your library" aria-label="Search your library" />
                     {(composingQuery ?? query) && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
                         resetBookSearch();
                         bookSearchInputRef.current?.focus();
@@ -1204,7 +1208,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {hasSearchQuery && <p id="library-story-search-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
                     Searching {activeShelf.id === 'all' ? 'all shelves' : <>the shelf <bdi dir="auto">{activeShelf.name}</bdi></>} · {searchViewLabel[activeView]} view
                 </p>}
-                {query.trim() && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id)) && <p id="library-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Press Enter or Down Arrow to focus the first available matching story.</p>}
+                {(hasAvailableSearchMatch || canJumpToEmptySearch) && <p id="library-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{hasAvailableSearchMatch ? 'Press Enter or Down Arrow to focus the first available matching story.' : 'Press Enter in search to go to the results message.'}</p>}
                 {activeShelf && customShelves.some(shelf => shelf.id === activeShelf.id) && <p role="status" className="mb-3 text-sm font-medium [overflow-wrap:anywhere]">Viewing: <bdi>{activeShelf.name}</bdi> · {hasKnownShelfVisibility(activeShelf.visibility) ? `${shelfVisibilityName(activeShelf.visibility)} shelf` : 'Visibility unavailable'}</p>}
                 {hasUnknownSortedProgress && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">Stories with unknown overall progress are listed last.</p>}
                 {progressSortUnavailable && <p id="library-progress-sort-status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
