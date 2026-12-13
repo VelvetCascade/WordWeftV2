@@ -1,3 +1,4 @@
+import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, Send, Target } from 'lucide-react';
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
@@ -46,18 +47,8 @@ const eventFloatingDate = (value: string) => {
     return match?.[1] ?? null;
 };
 const parseEventTime = (value: unknown, allowDateOnly = false): number => {
-    if (typeof value !== 'string' || !value.trim()) return NaN;
-    const text = value.trim();
-    if (/^\d+$/u.test(text)) return NaN;
-    if (!allowDateOnly && /^\d{4}-\d{2}-\d{2}$/u.test(text)) return NaN;
-    const calendarDay = text.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
-    if (calendarDay) {
-        const day = new Date(`${calendarDay}T00:00:00.000Z`);
-        if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== calendarDay) return NaN;
-    }
-    const floating = eventFloatingDate(text);
-    if (floating) return allowDateOnly ? Date.parse(floating + 'T00:00:00Z') : NaN;
-    return Date.parse(text);
+    const { releaseCalendarDate, nextReleaseTime } = storyReleasePresentation(value);
+    return allowDateOnly && releaseCalendarDate ? releaseCalendarDate.getTime() : nextReleaseTime;
 };
 const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     if (event.timing !== 'active' && event.timing !== 'ended' && event.timing !== 'upcoming') return 'unknown';
@@ -152,10 +143,20 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
     });
     const [eventClock, setEventClock] = useState(Date.now);
+    const closingEventFocus = useRef<{ id: string; ownerId?: string; origin: Element } | null>(null);
     useEffect(() => {
         const boundaries = events.flatMap(event => [parseEventTime(event.startAt), parseEventTime(event.endAt) + 1]);
         const next = Math.min(...boundaries.filter(value => Number.isFinite(value) && value > eventClock));
-        const updateClock = () => setEventClock(Date.now());
+        const updateClock = () => {
+            const now = Date.now();
+            const active = document.activeElement;
+            const eventId = active?.closest<HTMLElement>('[data-event-active-picker]')?.dataset.eventActivePicker;
+            const event = eventId ? events.find(candidate => candidate.id === eventId) : null;
+            if (event && active && eventTimingAt(event, eventClock) === 'active' && eventTimingAt(event, now) === 'ended') {
+                closingEventFocus.current = { id: event.id, ownerId: currentUser?.id, origin: active };
+            }
+            setEventClock(now);
+        };
         const timer = Number.isFinite(next) ? window.setTimeout(updateClock, Math.min(2_147_483_647, Math.max(0, next - Date.now()))) : undefined;
         window.addEventListener('focus', updateClock);
         document.addEventListener('visibilitychange', updateClock);
@@ -164,7 +165,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             window.removeEventListener('focus', updateClock);
             document.removeEventListener('visibilitychange', updateClock);
         };
-    }, [events, eventClock]);
+    }, [events, eventClock, currentUser?.id]);
     const [loadingChallenges, setLoadingChallenges] = useState(true);
     const [loadingEvents, setLoadingEvents] = useState(true);
     const [challengeError, setChallengeError] = useState(false);
@@ -387,6 +388,18 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     }, [loadingChallenges, loadingEvents]);
     const eventHeading = useRef<HTMLHeadingElement>(null);
     const returnedEventHeading = useRef(new Map<string, HTMLHeadingElement>());
+    useLayoutEffect(() => {
+        const closed = closingEventFocus.current;
+        if (!closed) return;
+        closingEventFocus.current = null;
+        const active = document.activeElement;
+        if (closed.ownerId !== ownerId || (active !== document.body && active !== closed.origin)) return;
+        const message = returnedEventHeading.current.get(closed.id)?.closest('article')?.querySelector<HTMLElement>('[data-event-closed-message]');
+        if (!message) return;
+        message.focus({ preventScroll: true });
+        const box = message.getBoundingClientRect();
+        if (box.top < 72 || box.bottom > window.innerHeight - 64) message.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [eventClock, ownerId]);
     useEffect(() => {
         if (loadingEvents || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
@@ -839,7 +852,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);
-                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“<bdi dir="auto">{receipt.title}</bdi>” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p>{timing === 'upcoming' ? !Number.isFinite(parseEventTime(event.startAt)) ? 'The exact opening time is unavailable. Submissions aren’t confirmed open.' : parseEventTime(event.startAt) <= eventClock ? 'The scheduled start has passed, but submissions aren’t confirmed open.' : 'Submissions open when the event begins.' : timing === 'ended' ? 'Submissions have closed.' : 'WordWeft couldn’t confirm when this event accepts submissions.'}</p>{openingStatus && <div>
+                            }} className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">“<bdi dir="auto">{receipt.title}</bdi>” is now in this event. <a href={`/book/${encodeURIComponent(receipt.bookId)}`} className="font-semibold underline">View submitted story</a></p>}{!open ? <><p data-event-closed-message={timing === 'ended' || undefined} tabIndex={timing === 'ended' ? -1 : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{timing === 'upcoming' ? !Number.isFinite(parseEventTime(event.startAt)) ? 'The exact opening time is unavailable. Submissions aren’t confirmed open.' : parseEventTime(event.startAt) <= eventClock ? 'The scheduled start has passed, but submissions aren’t confirmed open.' : 'Submissions open when the event begins.' : timing === 'ended' ? 'Submissions have closed.' : 'WordWeft couldn’t confirm when this event accepts submissions.'}</p>{openingStatus && <div>
                                 <p id={`event-opening-status-${encodeURIComponent(event.id)}`} role="status">{openingStatus === 'checking' ? 'Checking whether submissions are open…'
                                     : openingStatus === 'failed' ? 'Couldn’t check the event opening. You can try again.'
                                     : 'The opening hasn’t been confirmed yet.'}</p>
@@ -848,7 +861,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             </div>}{submissionNeedsCheck[event.id] ? <button type="button" aria-describedby={`event-title-${eventControlId}${submissionErrors[event.id] ? ` event-submission-error-${eventControlId}` : ''}`} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} className="wv-button wv-button-plain" onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)}>{submitting.has(event.id) ? 'Checking submission…' : 'Check submission'}</button> : submitting.has(event.id) && <p role="status">Waiting for the result of your submitted story…</p>}</> : !stories ? <p>Submissions are temporarily unavailable for this event.</p> : !currentUser && !eventGenre ? <p>This event’s genre couldn’t be confirmed. Check back before preparing a submission.</p> : !currentUser ? <div>
                                 <p id={`event-guest-requirements-${encodeURIComponent(event.id)}`} className="[overflow-wrap:anywhere]">{eventGenre ? <>To submit, you’ll need a published story in <bdi dir="auto">{eventGenre}</bdi>.</> : "You’ll need a published story in the event’s genre to submit."}</p>
                                 <button type="button" onClick={() => onSignInToEvent(event.id)} aria-describedby={`event-title-${encodeURIComponent(event.id)} event-guest-requirements-${encodeURIComponent(event.id)}`} className="wv-button wv-button-plain">Sign in to submit your story <ArrowRight size={17} aria-hidden="true" /></button>
-                            </div> : eligible.length > 0 ? <div>{selectedStory && <p id={`event-submit-destination-${eventControlId}`} className="mb-2 [overflow-wrap:anywhere]">
+                            </div> : eligible.length > 0 ? <div data-event-active-picker={event.id}>{selectedStory && <p id={`event-submit-destination-${eventControlId}`} className="mb-2 [overflow-wrap:anywhere]">
                                 Submitting to: <strong><bdi dir="auto">{displayTitle}</bdi></strong>
                             </p>}<label htmlFor={`event-story-${eventControlId}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${eventControlId}`} aria-describedby={`event-title-${eventControlId}`} dir="auto" disabled={submitting.has(event.id) || submissionNeedsCheck[event.id]} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
                                 setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }));
