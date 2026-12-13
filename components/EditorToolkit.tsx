@@ -304,7 +304,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         setCurrent(index);
         showFindMatch(matches[index]);
     };
-    const jumpToOutlineEntry = (item: (typeof outline)[number]) => {
+    const jumpToOutlineEntry = (item: (typeof outline)[number], keyboard: boolean) => {
         const node = editor.view.domAtPos(item.position).node;
         let element = node instanceof Element ? node : node.parentElement;
         let collapsed: HTMLDetailsElement | null = null;
@@ -315,7 +315,11 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         const summary = collapsed?.querySelector(':scope > summary');
         if (summary) {
             setOutlineNotice(`“${item.label}” is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Its section start is shown in the editor.`);
-            summary.scrollIntoView({ block: 'nearest' });
+            const toggle = collapsed?.previousElementSibling;
+            const destination = keyboard && toggle instanceof HTMLButtonElement && toggle.getAttribute('aria-controls') === collapsed?.id
+                ? toggle : summary;
+            destination.scrollIntoView({ block: keyboard ? 'center' : 'nearest' });
+            if (keyboard && destination instanceof HTMLElement) destination.focus({ preventScroll: true });
             return;
         }
         setOutlineNotice('');
@@ -352,7 +356,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
                 <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={event => replace(false, event.detail === 0 ? event.currentTarget : undefined)}>Replace</button><button type="button" disabled={!matches.length} ref={replaceAllButton} onClick={event => { if (replaceableMatches.length) { setMessage(''); focusConfirmation.current = event.detail === 0; setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
                 {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" ref={confirmCancelButton} onClick={event => { if (event.detail === 0) replaceAllButton.current?.focus(); setConfirmAll(false); }}>Cancel</button><button type="button" onClick={event => { if (event.detail === 0) input.current?.focus(); replace(true); }}>Confirm replace all</button></div>}
                 {message && <p role="status">{message}</p>}
-            </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={() => jumpToOutlineEntry(item)}><span>{item.kind === 'scene' ? '— ' : ''}{item.label}</span><small>{item.kind === 'heading' ? `H${item.level}` : 'Scene break'}</small></button></li>)}</ol> : <p>Add headings or scene breaks to navigate your chapter here.</p>}{outlineNotice && <p role="status">{outlineNotice}</p>}</>}
+            </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={event => jumpToOutlineEntry(item, event.detail === 0)}><span>{item.kind === 'scene' ? '— ' : ''}{item.label}</span><small>{item.kind === 'heading' ? `H${item.level}` : 'Scene break'}</small></button></li>)}</ol> : <p>Add headings or scene breaks to navigate your chapter here.</p>}{outlineNotice && <p role="status">{outlineNotice}</p>}</>}
         </div>}
     </div>;
 }
