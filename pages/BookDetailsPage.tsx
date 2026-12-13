@@ -805,7 +805,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const reviewRetryButton = useRef<HTMLButtonElement>(null);
     const keyboardReviewRetry = useRef<{ bookId: string; viewerId: string | null; trigger: HTMLButtonElement } | null>(null);
     const guideQuery = new URLSearchParams(window.location.search).get('tab');
-    const requestedGuideTab = guideQuery === 'reviews' ? 'Reviews' : guideQuery === 'characters' ? 'Characters' : guideQuery === 'story-bible' ? 'Story Bible' : null;
+    const requestedGuideTab = guideQuery === 'chapters' ? 'Chapters' : guideQuery === 'reviews' ? 'Reviews' : guideQuery === 'characters' ? 'Characters' : guideQuery === 'story-bible' ? 'Story Bible' : null;
     const storyTabs = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
     const storyTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
     const storyViewerId = currentUser?.id ?? null;
@@ -918,8 +918,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     useEffect(() => {
         if (!requestedGuideTab || isLoading || !book || loadedBookAccessKey !== bookAccessKey || activeTab !== requestedGuideTab || reviewEntryScrolled.current === bookId) return;
         const frame = requestAnimationFrame(() => {
-            document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'instant', block: 'start' });
             reviewEntryScrolled.current = bookId;
+            // The route surface restores the exact Contents heading for this fragment.
+            if (requestedGuideTab === 'Chapters' && window.location.hash === '#published-chapters') return;
+            document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'instant', block: 'start' });
         });
         return () => cancelAnimationFrame(frame);
     }, [requestedGuideTab, activeTab, isLoading, book, bookId, loadedBookAccessKey, bookAccessKey]);
@@ -1893,7 +1895,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 }}>
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
-                            <h3 ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-[96px] font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>
+                            <h3 id="published-chapters" ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-[96px] font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>
                             {chapterRosterIncomplete && book.chapters.length > 0 && <p role="status" className="mb-3 text-sm">Some chapter entries couldn’t be shown. The chapters available to read are below.</p>}
                             {returnedChapterUnavailable && <p role="status" className="mb-3 text-sm">That chapter is no longer available in this list.{showChapterFinder && chapterSearch ? ' Your search is still here.' : ''}</p>}
                             {showChapterFinder && <div className="mb-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-border">

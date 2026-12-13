@@ -41,12 +41,17 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
           || (pathname === '/terms' && /^#terms-[a-z]+(?:-[a-z]+)*$/.test(hash));
         const policySection = policyFragment && !window.history.state?.wordWeftScroll
           ? ref.current?.querySelector<HTMLElement>(`section${hash}`) : null;
-        const targetHeading = policySection?.querySelector<HTMLElement>('h2[tabindex="-1"]');
-        if (policySection && targetHeading) {
-          // A fresh tab can process the fragment before the lazy policy mounts.
+        const policyHeading = policySection?.querySelector<HTMLElement>('h2[tabindex="-1"]');
+        const chapterFragment = /^\/book\/[^/]+$/.test(pathname) && hash === '#published-chapters'
+          && new URLSearchParams(window.location.search).get('tab') === 'chapters';
+        const chapterHeading = chapterFragment
+          ? ref.current?.querySelector<HTMLElement>('#published-chapters[tabindex="-1"]') : null;
+        const targetHeading = policyHeading ?? chapterHeading;
+        if (targetHeading) {
+          // A fresh tab can process the fragment before the lazy page mounts.
           settled = true;
           observer?.disconnect();
-          policySection.scrollIntoView({ block: 'start', behavior: 'instant' });
+          (policySection ?? targetHeading).scrollIntoView({ block: 'start', behavior: 'instant' });
           targetHeading.focus({ preventScroll: true });
           return;
         }
