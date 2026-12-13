@@ -85,3 +85,13 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing .seo-reader-story-link {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+  }
+}
