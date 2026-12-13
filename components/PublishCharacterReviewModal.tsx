@@ -29,6 +29,10 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
     const [isSaving, setIsSaving] = useState(false);
     const [portraitUploading, setPortraitUploading] = useState(false);
     const [error, setError] = useState('');
+    const reviewActions = useRef<HTMLDivElement>(null);
+    React.useLayoutEffect(() => {
+        if (error) reviewActions.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }, [error]);
     const confirmedDrafts = useRef(new Map<string, Partial<Character>>());
     const busy = isSaving || portraitUploading;
     const dialogRef = useDialog(isOpen && characters.length > 0, onClose, !busy);
@@ -147,7 +151,6 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                     <div className="text-xs text-right mt-1 text-gray-500 dark:text-dark-text-body font-medium">Character {currentIndex + 1} of {characters.length}</div>
                     </div>
                     <div className="p-6 md:p-8">
-                    {error && <p className="ww-editor-review-error" role="alert">{error} The chapter hasn’t been published. Retry when you’re ready.</p>}
                     <div className="flex flex-col md:flex-row gap-8">
                         {/* Avatar Column */}
                         <div className="flex flex-col items-center gap-2">
@@ -227,7 +230,8 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
 
                 {/* Footer Controls */}
                 {portraitUploading && <p role="status" className="px-6 pb-2 text-sm font-semibold">Wait for the portrait upload before continuing.</p>}
-                <div className="ww-editor-character-review-footer p-4 md:p-6 border-t border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface flex items-center justify-between">
+                <div ref={reviewActions} className="ww-editor-character-review-footer p-4 md:p-6 border-t border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface flex items-center justify-between">
+                    {error && <p id="publish-character-review-error" className="ww-editor-review-error !mb-0 basis-full [overflow-wrap:anywhere]" role="alert">{error} The chapter hasn’t been published. Retry when you’re ready.</p>}
                     <button 
                         onClick={handleSkip} 
                         disabled={busy}
@@ -262,8 +266,10 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                         {isLast && (
                             <button
                                 onClick={handleSaveAndPublish}
-                                disabled={busy}
-                                className="px-6 py-2 bg-accent text-white font-medium rounded-lg hover:bg-primary transition-all flex items-center gap-2 disabled:opacity-50 shadow-md"
+                                aria-disabled={busy || undefined}
+                                aria-busy={isSaving || undefined}
+                                aria-describedby={error ? 'publish-character-review-error' : undefined}
+                                className="px-6 py-2 bg-accent text-white font-medium rounded-lg hover:bg-primary transition-all flex items-center gap-2 aria-disabled:opacity-50 shadow-md"
                             >
                                 {isSaving ? 'Processing...' : 'Finish & Publish'}
                                 {!isSaving && <CheckCircleIcon className="w-5 h-5" />}
