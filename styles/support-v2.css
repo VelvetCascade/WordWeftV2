@@ -664,3 +664,30 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep return links inside narrow page content, even when their labels wrap. */
+@media (max-width: 205px) {
+  .ww-return-navigation {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding-inline: 8px;
+  }
+
+  .ww-return-navigation > svg {
+    flex-shrink: 0;
+  }
+
+  .ww-return-navigation > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 150px) {
+  .ww-return-navigation {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+  }
+}
