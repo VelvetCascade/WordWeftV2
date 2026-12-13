@@ -28,6 +28,10 @@
 .ww-studio-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 45px; padding: 9px 13px; margin: 3px 0; border-radius: 7px; color: var(--studio-muted); font-size: 13px; text-align: left; }
 .ww-studio-link:hover { color: var(--studio-blue); background: var(--studio-blue-soft); }
 .ww-studio-link.active { color: var(--studio-blue); background: var(--studio-blue-soft); font-weight: 600; }
+.ww-studio-current-marker { display: none; }
+@media (forced-colors: active) {
+  .ww-studio-current-marker { display: inline-block; margin-inline-start: .35em; font-weight: 700; }
+}
 .ww-studio-return { font-size: 13px; }
 .ww-studio-ownership { margin: auto 6px 0; padding-top: 24px; border-top: 1px solid var(--studio-line); color: var(--studio-muted); font-size: 12px; line-height: 1.7; }
 .ww-studio-ownership strong { font-weight: 400; font-size: 13px; }
