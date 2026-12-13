@@ -618,7 +618,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                 setNewestDailyFirst(newestFirst);
                                 if (window.location.pathname === '/write/analytics') updateHistoryState({ wordWeftAnalyticsDailySort: { path: routePath(), newestFirst } });
                             }} aria-pressed={newestDailyFirst}
-                                className="my-2 min-h-11 rounded-lg border border-current px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2">Newest dates first</button>}
+                                className="my-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-current px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2">
+                                <span aria-hidden="true" data-date-order-mark className={newestDailyFirst ? undefined : 'invisible'}>✓</span>
+                                Newest dates first
+                            </button>}
                             {dailyTableClips && <div className="my-2 flex flex-wrap items-center gap-x-3">
                                 <p id="ww-daily-scroll-hint" className="text-sm">Scroll sideways to see chapter releases.</p>
                                 <button type="button" aria-controls="ww-analytics-daily-table" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
