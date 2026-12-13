@@ -227,7 +227,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   useLayoutEffect(() => {
     if (!focusNewSection.current) return;
     focusNewSection.current = false;
-    settingsSectionHeading.current?.focus();
+    const heading = settingsSectionHeading.current;
+    if (activeSection !== 'profile') {
+      heading?.focus();
+      return;
+    }
+    heading?.focus({ preventScroll: true });
+    const bounds = heading?.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    if (bounds && (bounds.top < 82 || bounds.bottom > height - 68)) {
+      heading?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
   }, [activeSection]);
   useEffect(() => {
     if (activeSection === 'security') return;
@@ -631,12 +641,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
           {activeSection !== 'security' && <form onSubmit={handleSave} className={`space-y-6 ${activeSection === 'profile' ? 'ww-settings-profile-form' : ''}`}>
             <header className="ww-settings-panel-head">
-              <div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{activeSection === 'profile' ? 'Public profile' : 'Story preferences'}</h2><p>{activeSection === 'profile' ? 'This is how your author portfolio appears to readers.' : 'Choose what helps WordWeft shape your library.'}</p></div>
+              <div><h2 ref={activeSection === 'preferences' ? settingsSectionHeading : undefined} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{activeSection === 'profile' ? 'Public profile' : 'Story preferences'}</h2><p>{activeSection === 'profile' ? 'This is how your author portfolio appears to readers.' : 'Choose what helps WordWeft shape your library.'}</p></div>
               {isDirty && <span>Unsaved changes</span>}
             </header>
             {activeSection === 'profile' && <>
             <div className="mb-2">
-              <h3 className="text-sm font-semibold">Profile photo</h3>
+              <h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm font-sans text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0">Profile photo</h2>
               <p className="text-sm text-text-body dark:text-dark-text-body">This photo appears on your public profile.</p>
               {Boolean(user.avatarUrl) && !avatarUrl && <p role="status" className="mt-2 text-sm">The photo is removed from this draft. Save changes to update your public profile.</p>}
             </div>
@@ -736,7 +746,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             {/* Socials Section */}
             <div>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4">Social Media Links</h3><p id="profile-social-public-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Saved links appear on your public profile. Clear a field and save to remove its link.</p>
+              <h2 className="font-sans text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4">Social Media Links</h2><p id="profile-social-public-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Saved links appear on your public profile. Clear a field and save to remove its link.</p>
               <div className="space-y-4">
                 <div><label htmlFor="ww-settings-social-twitter" className="mb-1 block text-sm font-medium">X or Twitter</label><div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" aria-hidden="true">
