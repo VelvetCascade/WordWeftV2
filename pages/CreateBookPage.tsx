@@ -58,6 +58,17 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const composingGenreSearch = useRef(false);
     const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
     const genreSearchInput = useRef<HTMLInputElement>(null);
+    const focusGenreSearch = React.useCallback(() => {
+        const field = genreSearchInput.current;
+        if (!field) return;
+        field.focus({ preventScroll: true });
+        requestAnimationFrame(() => {
+            if (!field.isConnected || document.activeElement !== field) return;
+            const bounds = field.getBoundingClientRect();
+            const height = window.visualViewport?.height ?? window.innerHeight;
+            if (bounds.top < 96 || bounds.bottom > height - 68) field.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+    }, []);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
     const [notePasteWarning, setNotePasteWarning] = useState(false);
@@ -115,9 +126,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         if (!origin || isLoadingGenres) return;
         genreRetryOrigin.current = null;
         if (!genresError && (document.activeElement === document.body || document.activeElement === origin)) {
-            genreSearchInput.current?.focus({ preventScroll: true });
+            focusGenreSearch();
         }
-    }, [genresError, isLoadingGenres]);
+    }, [genresError, isLoadingGenres, focusGenreSearch]);
 
     const retryGenres = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (isLoadingGenres) return;
@@ -360,7 +371,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                             composingGenreSearch.current = false;
                                             setGenreSearchDraft(null);
                                             setGenreSearch('');
-                                            genreSearchInput.current?.focus({ preventScroll: true });
+                                            focusGenreSearch();
                                         }}
                                     >Clear</button>}
                                 </div>
@@ -389,7 +400,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     <div className="ww-create-genres" role="group" aria-label="Selected genres outside these results">
                                         {hiddenSelectedGenres.map(genre => <button key={genre} type="button" className="selected max-w-full min-w-0 text-start" aria-label={`Remove ${genre}`} onClick={event => {
                                             toggleGenre(genre);
-                                            if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
+                                            if (event.detail === 0) focusGenreSearch();
                                         }}><Check size={13} className="shrink-0" aria-hidden="true" /><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></button>)}
                                     </div>
                                 </div>}
