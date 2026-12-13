@@ -10,13 +10,14 @@ import { notifyPlanningUpdated } from '../utils/planningTools';
 import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { PlanningLoadState } from './PlanningLoadState';
 import { filterPlanningCharacters, parseCharacterAliases } from '../utils/planningSearch';
+import { manuscriptPlainText } from '../utils/manuscriptText';
 
 type Visibility = 'PUBLIC'|'PRIVATE';
 // Additive contract shared with the reader's spoiler-aware character response.
 type PlanningCharacter = Character & { descriptionVisibility?:Visibility; goalVisibility?:Visibility; spoilerDetails?:string; spoilerChapterId?:string; aliases?:string[]; };
 interface CharacterListProps { bookId:string; ownerId?:string; readOnly?:boolean; compact?:boolean; }
 function characterRevealChapterLabel(chapter: Chapter, index: number) {
-    const title = chapter.title?.trim();
+    const title = typeof chapter.title === 'string' ? manuscriptPlainText(chapter.title.replaceAll('<', '&lt;')) : '';
     return `Chapter ${index + 1}${title ? `: ${title}` : ''}`;
 }
 const MAX_CHARACTER_ALIASES = 20;
