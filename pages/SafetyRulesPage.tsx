@@ -93,9 +93,9 @@ export const SafetyRulesPage: React.FC = () => {
                             ⚠️ Violation may result in content removal, monetization restriction, suspension, or permanent ban.
                         </div>
                     </div>
-                    <div className="mt-5 inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-400 bg-gray-100 dark:bg-dark-surface-alt px-4 py-2 rounded-full">
+                    <div className="mt-5 inline-flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-full bg-gray-100 px-4 py-2 text-sm text-gray-700 dark:bg-dark-surface-alt dark:text-gray-400">
                         <span>Last Updated:</span>
-                        <span className="font-semibold text-text-rich dark:text-dark-text-rich">February 15, 2026</span>
+                        <time dateTime="2026-02-15" className="min-w-0 [overflow-wrap:anywhere] font-semibold text-text-rich dark:text-dark-text-rich">February 15, 2026</time>
                     </div>
                     <p className="mt-3 text-sm text-text-body dark:text-dark-text-body font-medium">
                         Using WordWeft means you agree to these rules.
