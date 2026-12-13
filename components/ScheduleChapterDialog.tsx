@@ -54,6 +54,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     const [errorDetail, setErrorDetail] = useState('');
     const [timeError, setTimeError] = useState('');
     const timeInput = useRef<HTMLInputElement>(null);
+    const timeErrorNotice = useRef<HTMLDivElement>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [confirmed, setConfirmed] = useState(false);
     const dialogRef = useDialog(isOpen, onClose, !isSubmitting);
@@ -68,6 +69,20 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
             setConfirmed(false);
         }
     }, [isOpen, initialScheduledAt]);
+
+    React.useLayoutEffect(() => {
+        const input = timeInput.current;
+        const notice = timeErrorNotice.current;
+        const form = input?.closest('form');
+        if (!isOpen || !timeError || !input || !notice || !form || document.activeElement !== input) return;
+        const top = form.getBoundingClientRect().top + form.clientTop;
+        const bottom = top + form.clientHeight;
+        const field = input.getBoundingClientRect();
+        const error = notice.getBoundingClientRect();
+        if (field.top >= top && error.bottom <= bottom) return;
+        const bothFit = error.bottom - field.top <= form.clientHeight;
+        form.scrollBy({ top: (bothFit ? error.bottom - bottom : field.top - top) + 4, behavior: 'instant' });
+    }, [isOpen, timeError]);
 
     if (!present) return null;
 
@@ -151,13 +166,13 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     required
                     disabled={isSubmitting}
                 />
+                {timeError && <div ref={timeErrorNotice} id="chapter-release-time-error" className="ww-schedule-error" role="alert">{timeError}</div>}
                 <small id="chapter-release-zone">Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
                 <small id="chapter-release-window">Choose a time at least {(2).toLocaleString()} minutes from now and within the next year.</small>
                 {selectedTime && <p id="chapter-release-selected" className="text-sm">Selected local time: <time dateTime={selectedTime.iso}>{selectedTime.label}</time></p>}
                 {timeWindowHint && <small id="chapter-release-window-hint" role="status">{timeWindowHint}</small>}
                 {repeatedOffset && <small id="chapter-release-repeated-time" role="status">This time occurs twice when the clocks go back. WordWeft uses the first occurrence ({repeatedOffset}).</small>}
                 {unchangedReleaseTime && <small id="chapter-release-unchanged">Choose a different date or time to update this schedule.</small>}
-                {timeError && <div id="chapter-release-time-error" className="ww-schedule-error" role="alert">{timeError}</div>}
                 {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" aria-describedby="chapter-schedule-public-scope" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
 
                 {releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime && <small id="chapter-release-confirm-hint">Confirm the release details above to enable scheduling.</small>}
