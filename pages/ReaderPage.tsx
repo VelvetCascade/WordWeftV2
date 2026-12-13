@@ -215,22 +215,22 @@ const CommentItem: React.FC<{
     };
 
     return (
-        <div data-comment-id={comment.id} className={`relative ${depth === 0 ? 'mt-4' : depth <= MAX_READER_THREAD_INDENT ? 'ms-6 mt-3' : 'mt-3'}`}>
+        <div data-comment-id={comment.id} className={`relative ${depth === 0 ? 'mt-4' : depth <= MAX_READER_THREAD_INDENT ? '[margin-inline-start:clamp(8px,3vw,24px)] mt-3' : 'mt-3'}`}>
             {depth > 0 && depth <= MAX_READER_THREAD_INDENT && (
-                <div className="absolute -start-4 top-4 w-4 h-[1px] bg-gray-300 dark:bg-dark-border" aria-hidden="true"></div>
+                <div className="absolute [inset-inline-start:calc(-1*clamp(8px,3vw,24px))] top-4 [inline-size:clamp(8px,3vw,24px)] h-px bg-gray-300 dark:bg-dark-border" aria-hidden="true"></div>
             )}
 
-            <div className={`bg-gray-50 dark:bg-dark-surface-alt p-3 rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
+            <div className={`bg-gray-50 dark:bg-dark-surface-alt p-[clamp(10px,3.2vw,12px)] rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
                 <div className="relative flex items-start gap-2 mb-1">
-                    <div className="reader-comment-avatar w-6 h-6 flex-shrink-0" aria-hidden="true">
+                    <div className="reader-comment-avatar flex-shrink-0 size-[24px]" aria-hidden="true">
                         <ResilientImage
                             src={comment.user?.avatarUrl}
                             fallbackLabel={identity.name}
-                            className="w-6 h-6 rounded-full"
+                            className="size-[24px] rounded-full"
                         />
                     </div>
                     <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline justify-between gap-2">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                             {identity.href ? <a
                                 className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich hover:text-accent"
                                 href={identity.href}
@@ -243,7 +243,7 @@ const CommentItem: React.FC<{
                     </div>
                 </div>
 
-                <div className="flex justify-end gap-3 mt-2">
+                <div className="flex flex-wrap justify-end gap-x-3 mt-2">
                     {(!viewerId || (comment.userId !== viewerId && comment.user?.id !== viewerId)) && <button onClick={() => onReport(comment)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded text-xs font-semibold text-gray-400 hover:text-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>}
                     <button
                         ref={replyTriggerRef}
@@ -290,7 +290,7 @@ const CommentItem: React.FC<{
                             autoFocus
                         />
                         <ReaderCommentCount id={`reply-length-${comment.id}`} value={replyContent} />
-                        <div className="flex justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
                             <button type="button" disabled={isSubmitting} onClick={event => {
                                 restoreReplyFocus.current = event.detail === 0;
                                 setIsReplying(false);
@@ -312,7 +312,7 @@ const CommentItem: React.FC<{
                 )}
             </div>
 
-            <div className={depth < MAX_READER_THREAD_INDENT ? 'border-s-2 border-gray-100 dark:border-dark-border/50 ms-2 ps-0' : ''}>
+            <div className={depth < MAX_READER_THREAD_INDENT ? 'border-s-2 border-gray-100 dark:border-dark-border/50 [margin-inline-start:6px]' : ''}>
                 {replies.map(reply => (
                     <CommentItem
                         key={reply.id}
