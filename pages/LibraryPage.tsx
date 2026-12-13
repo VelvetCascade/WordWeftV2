@@ -331,10 +331,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [loadAttempt, setLoadAttempt] = useState(0);
     const libraryHeading = React.useRef<HTMLHeadingElement>(null);
     const progressRetryButton = React.useRef<HTMLButtonElement>(null);
+    const filteredProgressRetryButton = React.useRef<HTMLButtonElement>(null);
+    const filteredProgressRegion = React.useRef<HTMLDivElement>(null);
     const resumeLink = React.useRef<HTMLAnchorElement>(null);
     const resumeDetailsLink = React.useRef<HTMLAnchorElement>(null);
     const statusTabs = React.useRef<HTMLElement>(null);
-    const pendingProgressRetry = React.useRef<{ userId: string; view: LibraryView; shelfId: string } | null>(null);
+    const pendingProgressRetry = React.useRef<{ userId: string; view: LibraryView; shelfId: string; fromView: boolean } | null>(null);
     React.useLayoutEffect(() => {
         const retry = pendingProgressRetry.current;
         if (!retry) return;
@@ -344,11 +346,31 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
         if (isProgressLoading) return;
         pendingProgressRetry.current = null;
-        if (document.activeElement !== libraryHeading.current) return;
-        const target = loadError ? progressRetryButton.current : resumeLink.current
-            ?? statusTabs.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-        target?.focus();
+        const anchor = retry.fromView ? filteredProgressRegion.current : libraryHeading.current;
+        if (document.activeElement !== anchor) return;
+        const target = loadError
+            ? (retry.fromView ? filteredProgressRetryButton.current : progressRetryButton.current)
+            : (retry.fromView ? shelfResultsHeading.current : null) ?? resumeLink.current
+                ?? statusTabs.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+        if (retry.fromView) {
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        } else target?.focus();
     }, [activeShelfId, activeView, isProgressLoading, loadError, user.id]);
+    const retryLibraryProgress = (event: React.MouseEvent<HTMLButtonElement>, fromView: boolean) => {
+        if (isProgressLoading) return;
+        const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+        pendingProgressRetry.current = keyboard ? { userId: user.id, view: activeView, shelfId: activeShelfId, fromView } : null;
+        if (keyboard) {
+            const anchor = fromView ? filteredProgressRegion.current : libraryHeading.current;
+            anchor?.focus({ preventScroll: true });
+            requestAnimationFrame(() => {
+                if (anchor && document.activeElement === anchor) anchor.scrollIntoView({ block: fromView ? 'start' : 'center', behavior: 'instant' });
+            });
+        }
+        setIsProgressLoading(true);
+        setLoadAttempt(attempt => attempt + 1);
+    };
     const [isCreateShelfOpen, setIsCreateShelfOpen] = useState(false);
     const [newShelfName, setNewShelfName] = useState('');
     const [isCreatingShelf, setIsCreatingShelf] = useState(false);
@@ -1160,19 +1182,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                             : allBooks.length ? 'Find a saved story to start reading.'
                                 : 'Save a story to start building your library.'}</p></div><a href="/category"><BookOpenIcon className="w-4 h-4" />Discover stories</a></header>
                 {!isProgressLoading && resumeCard}
-                {loadError && <div role="alert" className="ww-library-error"><span id="library-progress-error">{loadError}</span><button aria-describedby="library-progress-error" ref={progressRetryButton} type="button" onClick={event => {
-                    const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
-                    pendingProgressRetry.current = keyboard ? { userId: user.id, view: activeView, shelfId: activeShelfId } : null;
-                    if (keyboard) {
-                        const heading = libraryHeading.current;
-                        heading?.focus({ preventScroll: true });
-                        requestAnimationFrame(() => {
-                            if (heading && document.activeElement === heading) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
-                        });
-                    }
-                    setIsProgressLoading(true);
-                    setLoadAttempt(attempt => attempt + 1);
-                }}>Retry</button></div>}
+                {loadError && <div role="alert" className="ww-library-error"><span id="library-progress-error">{loadError}</span><button aria-describedby="library-progress-error" ref={progressRetryButton} type="button" onClick={event => retryLibraryProgress(event, false)}>Retry</button></div>}
                 {actionError && <div role="alert" className="ww-library-error"><span id="library-action-error">{actionError}</span>{privacyToCheck?.userId === user.id && <button type="button" aria-describedby="library-action-error" aria-disabled={checkingPrivacy || bulkBusy || undefined} aria-busy={checkingPrivacy || undefined} onClick={event => void verifyShelfVisibility(event.currentTarget)}>{checkingPrivacy ? 'Checking visibility…' : 'Check shelf visibility'}</button>}<button type="button" disabled={checkingPrivacy} onClick={event => {
                     const origin = actionErrorOrigin.current;
                     const keyboard = event.detail === 0 && event.currentTarget === document.activeElement;
@@ -1361,16 +1371,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         ? <a href={libraryStoryHref(restartedBook)} onClick={event => openLibraryStory(event, () => openReaderFromStory(restartedBook.id, restartChapterIndex, restartedBook.chapters[restartChapterIndex]?.id))}>Start from beginning · Chapter {(restartChapterIndex + 1).toLocaleString()}</a>
                         : <a href={`/book/${encodeURIComponent(restartedBook.id)}`}>Story details</a>}
                 </div>}
-                <div className="ww-library-results-content">
+                <div ref={filteredProgressRegion} tabIndex={-1} className="ww-library-results-content scroll-mt-28">
                     {hasSearchQuery && composingQuery === null && (activeView === 'all' || (!isProgressLoading && !loadError)) && shelfBooks.length === 0 && <p role="status" className="sr-only">
                         {searchMatchesOtherStatuses ? 'No matches in this reading view.' : searchMatchesAllShelves ? 'No matches on this shelf.' : 'No stories match your search.'}
                     </p>}
                     {isProgressLoading && activeView === 'all' && <p role="status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Your saved stories are available while we check your reading place.</p>}
                     {isProgressLoading && activeView !== 'all' ? <div className="ww-library-progress-loading" role="status"><span />Loading your reading place…</div> : loadError && activeView !== 'all' ? <section className="ww-library-empty-v2">
-                        <div><span className="ww-page-eyebrow">Reading progress unavailable</span><h2>This reading view couldn’t load.</h2><p>Your library stories are still available. Try loading your progress again, or browse all stories without progress filters.</p><button type="button" onClick={event => {
+                        <div><span className="ww-page-eyebrow">Reading progress unavailable</span><h2>This reading view couldn’t load.</h2><p>Your library stories are still available. Try loading your progress again, or browse all stories without progress filters.</p><div className="flex flex-wrap gap-2"><button ref={filteredProgressRetryButton} type="button" onClick={event => retryLibraryProgress(event, true)}>Retry loading progress</button><button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingShelfRecoveryFocus.current = { shelfId: activeShelf.id, query };
                             chooseView('all');
-                        }}>Show all stories</button></div>
+                        }}>Show all stories</button></div></div>
                     </section> : <>
 
                         {shelfBooks.length > 0 ? <section className="ww-library-books-section"><div className="ww-library-results-heading"><h2 ref={shelfResultsHeading} dir="auto" tabIndex={-1} className="min-w-0 text-start [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{reviewingSelection ? 'Selected stories · Filters paused' : resumeBook ? 'Also on your shelf' : activeView === 'saved' ? 'Saved for later' : activeView === 'finished' ? 'Stories you finished' : activeView === 'reading' ? 'Your reading shelf' : activeView === 'caughtup' ? 'Stories you’re caught up on' : activeView === 'updates' ? 'Stories with new chapters' : activeShelf?.name ?? 'All stories'}</h2><span role="status" className="ml-3 shrink-0 whitespace-nowrap">{!reviewingSelection && visibleBookCount < shelfBooks.length
