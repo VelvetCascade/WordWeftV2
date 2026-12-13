@@ -341,7 +341,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             row.focus();
             return;
         }
-        if (hasMore && previous.trigger.isConnected) {
+        if ((hasMore || (previous.refresh && listIncomplete && !error)) && previous.trigger.isConnected) {
             previous.trigger.focus({ preventScroll: true });
             const recovery = loadMoreError && !previous.refresh ? olderRecovery.current : null;
             if (recovery) {
@@ -361,7 +361,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const empty = previous.refresh && !filtered.length ? notificationsMain.current?.querySelector<HTMLElement>('#notification-empty-result') : null;
         const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
         (empty || selectedFilter)?.focus();
-    }, [activeFilter, filtered, hasMore, isLoading, loadMoreError, olderNotice, searchQuery]);
+    }, [activeFilter, error, filtered, hasMore, isLoading, listIncomplete, loadMoreError, olderNotice, searchQuery]);
 
     const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
@@ -669,7 +669,18 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 {(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread && <p id="notification-mark-all-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
                     Mark all read includes notifications outside this search or filter.
                 </p>}
-                {listIncomplete && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">Some notifications couldn’t be shown. The available activity is still listed below.</p>}
+                {listIncomplete && <div className="mb-3 text-sm text-text-body dark:text-dark-text-body">
+                    <p id="notification-partial-list" role="status">Some notifications couldn’t be shown. The available activity is still listed below.</p>
+                    {!hasMore && !error && filtered.length > 0 && <button type="button" className="ww-notification-clear-search min-h-11"
+                        aria-describedby="notification-partial-list" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
+                            if (isLoading) return;
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardLoad.current = {
+                                previousIds: new Set(filtered.map(notice => notice.id)), trigger: event.currentTarget,
+                                filter: activeFilter, query: searchQuery, refresh: true,
+                            };
+                            onRetry();
+                        }}>{isLoading ? 'Refreshing notifications…' : 'Refresh latest notifications'}</button>}
+                </div>}
                 {/* Notification List */}
                 {(!error || loadMoreError || filtered.length > 0) && <div className="ww-notification-list bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border overflow-hidden shadow-sm">
                     {filtered.length === 0 ? activeFilter === 'UNREAD' && isMarkingAllRead ? (
