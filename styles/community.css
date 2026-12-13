@@ -493,3 +493,41 @@
     display: block;
   }
 }
+
+/* Keep dismissal controls reachable when the composer is very narrow. */
+@media (max-width: 200px) {
+  .community-modal:has(> .community-composer) .community-modal-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    justify-items: start;
+    padding: 10px 8px;
+  }
+
+  .community-modal:has(> .community-composer) .community-modal-header h2 {
+    overflow-wrap: anywhere;
+  }
+
+  .community-composer .ww-draft-notice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .community-composer .ww-draft-notice > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .community-composer .ww-draft-notice > button {
+    max-inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 4px;
+    gap: 4px;
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+}
