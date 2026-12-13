@@ -376,7 +376,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                         <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={user.name} className="w-10 h-10 shrink-0 rounded-full object-cover" />
                                         <div className="min-w-0">
                                             <h4 id={`${connectionNamePrefix}-${encodeURIComponent(user.id)}`} dir="auto" className="font-sans font-bold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{user.name}{connectionPosition(user) > 0 && <small className="ml-1 font-normal"> · Profile {connectionPosition(user).toLocaleString()}</small>}</h4>
-                                            {connectionBioText(user.bio).trim() && <p dir="auto" className="text-xs text-gray-500 line-clamp-2 max-w-[150px] [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{connectionBioText(user.bio)}</p>}
+                                            {connectionBioText(user.bio).trim() && <p dir="auto" className="text-xs text-gray-500 dark:text-dark-text-body line-clamp-2 max-w-[150px] [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{connectionBioText(user.bio)}</p>}
                                         </div>
                                     </a>
                                     {user.id !== viewerId && <button
