@@ -16,6 +16,7 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
     const id=useId();
     const formRef=useRef<HTMLFormElement>(null);
     const errorRef=useRef<HTMLParagraphElement>(null);
+    const pasteFeedback=useRef<HTMLParagraphElement>(null);
     const keyboardAttempt=useRef(false);
     useLayoutEffect(()=>{
         if(sending||!keyboardAttempt.current)return;
@@ -56,6 +57,15 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
         if(field.value.length-(field.selectionEnd-field.selectionStart)+inserted.length>REPLY_LIMIT){
             event.preventDefault();
             setPasteWarning(true);
+            requestAnimationFrame(() => {
+                const warning = pasteFeedback.current;
+                if (!warning || document.activeElement !== field) return;
+                const box = warning.getBoundingClientRect();
+                const height = window.visualViewport?.height ?? window.innerHeight;
+                const bottom = height - 68;
+                if (box.bottom > bottom) window.scrollBy({ top: box.bottom - bottom + 8, behavior: 'instant' });
+                else if (box.top < 96) warning.scrollIntoView({ block: 'center', behavior: 'instant' });
+            });
         }else setPasteWarning(false);
-    }} rows={3} maxLength={REPLY_LIMIT} aria-invalid={overLimit || undefined} aria-describedby={`${id}-destination ${id}-length ${atLimit || overLimit ? ` ${id}-limit` : ''}${pasteWarning ? ` ${id}-paste-warning` : ''}${error ? ` ${id}-error` : ''}`} autoFocus required/><small id={`${id}-length`} className="block text-text-body dark:text-dark-text-body">{replyLength.toLocaleString()} / {REPLY_LIMIT.toLocaleString()} characters</small>{(atLimit || overLimit) && <p id={`${id}-limit`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">{overLimit ? `Remove ${(replyLength - REPLY_LIMIT).toLocaleString()} ${replyLength - REPLY_LIMIT === 1 ? "character" : "characters"} before posting. Your full reply is still here.` : "Reply limit reached. Remove text to add more."}</p>}{pasteWarning&&<p id={`${id}-paste-warning`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Shorten what you copied or free up space in your reply first.</p>}<FormDraftNotice {...recovery} onDiscard={recovery.discard}/></fieldset><div><button type="button" onClick={onCancel} disabled={sending}>{recovery.value.text.trim() ? 'Keep draft' : 'Cancel'}</button><button className="ww-studio-primary" aria-describedby={error ? `${id}-error` : undefined} disabled={sending||overLimit||!recovery.value.text.trim()} onClick={event=>{keyboardAttempt.current=event.detail===0&&document.activeElement===event.currentTarget;}}>{sending?'Sending…':'Post reply'}<ArrowRight size={16}/></button></div></form>;
+    }} rows={3} maxLength={REPLY_LIMIT} aria-invalid={overLimit || undefined} aria-describedby={`${id}-destination ${id}-length ${atLimit || overLimit ? ` ${id}-limit` : ''}${pasteWarning ? ` ${id}-paste-warning` : ''}${error ? ` ${id}-error` : ''}`} autoFocus required/><small id={`${id}-length`} className="block text-text-body dark:text-dark-text-body">{replyLength.toLocaleString()} / {REPLY_LIMIT.toLocaleString()} characters</small>{(atLimit || overLimit) && <p id={`${id}-limit`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">{overLimit ? `Remove ${(replyLength - REPLY_LIMIT).toLocaleString()} ${replyLength - REPLY_LIMIT === 1 ? "character" : "characters"} before posting. Your full reply is still here.` : "Reply limit reached. Remove text to add more."}</p>}{pasteWarning&&<p ref={pasteFeedback} id={`${id}-paste-warning`} className="text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Shorten what you copied or free up space in your reply first.</p>}<FormDraftNotice {...recovery} onDiscard={recovery.discard}/></fieldset><div><button type="button" onClick={onCancel} disabled={sending}>{recovery.value.text.trim() ? 'Keep draft' : 'Cancel'}</button><button className="ww-studio-primary" aria-describedby={error ? `${id}-error` : undefined} disabled={sending||overLimit||!recovery.value.text.trim()} onClick={event=>{keyboardAttempt.current=event.detail===0&&document.activeElement===event.currentTarget;}}>{sending?'Sending…':'Post reply'}<ArrowRight size={16}/></button></div></form>;
 };
