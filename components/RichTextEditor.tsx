@@ -16,6 +16,7 @@ import { closeHistory } from '@tiptap/pm/history';
 
 import { Character } from '../types';
 import { MentionList } from './MentionList';
+import { normalizePlanningSearchText } from '../utils/planningSearch';
 import { Details, DetailsSummary, DetailsContent } from './extensions/DetailsExtension';
 import { Spoiler } from './extensions/SpoilerExtension';
 import { Footnote } from './extensions/FootnoteExtension';
@@ -451,9 +452,17 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
     const suggestion = {
         items: ({ query }: { query: string }) => {
-            return charactersRef.current
-                .filter((item) => item.name.toLowerCase().startsWith(query.toLowerCase()))
-                .slice(0, 5);
+            const exactQuery = query.normalize('NFC').toLocaleLowerCase();
+            const foldedQuery = normalizePlanningSearchText(query);
+            const exact: Character[] = [];
+            const folded: Character[] = [];
+            for (const character of charactersRef.current) {
+                const name = typeof character?.name === 'string' ? character.name.trim() : '';
+                if (!name) continue;
+                if (name.normalize('NFC').toLocaleLowerCase().startsWith(exactQuery)) exact.push(character);
+                else if (normalizePlanningSearchText(name).startsWith(foldedQuery)) folded.push(character);
+            }
+            return [...exact, ...folded].slice(0, 5);
         },
         render: () => {
             let component: any;

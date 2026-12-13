@@ -10,7 +10,7 @@ export function parseCharacterAliases(value: string): string[] {
     });
 }
 const matches = (query: string, values: unknown[]) => normalizePlanningSearchText(values.filter(Boolean).join(' ')).includes(normalizePlanningSearchText(query.trim()));
-const normalizePlanningSearchText = (value: string) => value.toLocaleLowerCase().normalize('NFC')
+export const normalizePlanningSearchText = (value: string) => value.toLocaleLowerCase().normalize('NFC')
     .replace(/\p{Script=Latin}\p{M}*/gu, chunk => chunk.normalize('NFD').replace(/\p{M}/gu, ''));
 
 export function filterPlanningCharacters(characters: (Character & { aliases?: string[] })[], query: string, visibility = 'all') {
