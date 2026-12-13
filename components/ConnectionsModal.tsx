@@ -106,15 +106,22 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     return name ? [{ ...user, name }] : [];
                 });
                 if (data.length && !readable.length) throw new Error('These connections could not be loaded.');
-                setPartialConnections(readable.length < data.length);
-                const seen = new Set<string>();
-                setUsers(readable.flatMap(user => {
-                    if (seen.has(user.id)) return [];
-                    seen.add(user.id);
-                    const change = refresh.changes.get(user.id);
-                    if (change === false && type === 'following' && userId === viewerId) return [];
-                    return [change === undefined ? user : { ...user, isFollowing: change }];
-                }));
+                const incomplete = readable.length < data.length;
+                setPartialConnections(incomplete);
+                setUsers(previous => {
+                    const seen = new Set<string>();
+                    // An incomplete retry can fill gaps, but can’t confirm
+                    // that a previously visible profile has disappeared.
+                    const rows = preserveUsers && loadedScope === listScope && incomplete
+                        ? [...readable, ...previous] : readable;
+                    return rows.flatMap(user => {
+                        if (seen.has(user.id)) return [];
+                        seen.add(user.id);
+                        const change = refresh.changes.get(user.id);
+                        if (change === false && type === 'following' && userId === viewerId) return [];
+                        return [change === undefined ? user : { ...user, isFollowing: change }];
+                    });
+                });
                 setLoadedScope(listScope);
                 if (preserveUsers && readable.length === data.length && document.activeElement === retryingPartial?.trigger) {
                     const target = connectionInput.current ?? dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]');
