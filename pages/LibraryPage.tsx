@@ -251,7 +251,7 @@ const LibraryBookCard: React.FC<{
             {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={event => onSelect(book.id, event.currentTarget)} /><span className="sr-only">Select {displayTitle}</span></label>}
             {storyUnavailable
                 ? <div className="ww-library-book-cover flex items-center justify-center" aria-hidden="true"><BookOpenIcon className="w-7 h-7" /></div>
-                : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={displayTitle} variant="cover" className="w-full h-full object-cover" /></a>}
+                : <a className="ww-library-book-cover" data-library-open-story={book.id} href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={displayTitle} variant="cover" className="w-full h-full object-cover" /></a>}
             <div className="ww-library-book-copy"><span className="ww-page-eyebrow [overflow-wrap:anywhere]" dir="auto">{book.genres?.[0] || 'A WordWeft story'}</span>{storyUnavailable
                 ? <div className="ww-library-book-title"><h3 dir="auto" tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3></div>
                 : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3 dir="auto">{displayTitle}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(book.author?.name)}</bdi> · {displayStatus}</p>{!storyUnavailable && <p dir="auto" className="ww-library-book-summary whitespace-pre-line text-start [overflow-wrap:anywhere]">{savedSynopsis(book)}</p>}
@@ -266,7 +266,7 @@ const LibraryBookCard: React.FC<{
                     <span className="min-w-0 [overflow-wrap:anywhere]">{nextChapterLabel} {libraryChapterOrdinal(book.chapters, firstUnfinishedIndex).toLocaleString()}{nextUnreadLabel && <>: <bdi dir="auto">{nextUnreadLabel}</bdi></>}</span>
                 </a>
             </p>}
-            <div className="ww-library-book-actions">{!storyUnavailable && <a href={href} onClick={event => openLibraryStory(event, open)} className="ww-library-book-open" tabIndex={-1} aria-hidden="true"><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></a>}<div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${displayTitle} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${displayTitle}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
+            <div className="ww-library-book-actions">{!storyUnavailable && <a href={href} onClick={event => openLibraryStory(event, open)} className="ww-library-book-open" data-library-open-story={book.id} tabIndex={-1} aria-hidden="true"><BookOpenIcon className="w-4 h-4" /><span>{actionLabel}</span></a>}<div><button type="button" onClick={() => onRemove(book.id)} aria-label={`Remove ${displayTitle} from library`} title="Remove from library"><XMarkIcon className="w-4 h-4" /></button>{hasStarted && <button type="button" onClick={() => onRestart(book.id)} aria-label={`Restart ${displayTitle}`} title="Restart progress"><ArrowPathIcon className="w-4 h-4" /></button>}</div></div>
         </article>
     );
 };
@@ -1038,12 +1038,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const renderedShelfBooks = reviewingSelection ? shelfBooks : shelfBooks.slice(0, visibleBookCount);
     const rememberShelfStory = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-library-story]') : null;
-        const bookId = link?.dataset.libraryStory;
-        if (!bookId) return;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-library-story], a[data-library-open-story]') : null;
+        const bookId = link?.dataset.libraryStory ?? link?.dataset.libraryOpenStory;
+        if (!link || !bookId) return;
         const entryId = readHistoryState().wordWeftEntryId;
-        updateHistoryState({ wordWeftLibraryReturn: event.detail === 0 && document.activeElement === link && entryId
-            ? { entryId, userId: user.id, bookId, chapterId: link.dataset.libraryChapter, shelfId: activeShelf.id, view: activeView, query } : null });
+        updateHistoryState({ wordWeftLibraryReturn: entryId
+            ? { entryId, userId: user.id, bookId, chapterId: link.dataset.libraryChapter, shelfId: activeShelf.id, view: activeView, query, keyboard: event.detail === 0 && document.activeElement === link } : null });
     };
     useEffect(() => {
         if (isProgressLoading || !isCurrentHistoryTraversal()) return;
@@ -1062,7 +1062,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftLibraryReturn: null });
             if (!target.isConnected || document.activeElement !== document.body) return;
-            target.focus({ preventScroll: true });
+            if (destination.keyboard !== false) target.focus({ preventScroll: true });
             const bounds = target.getBoundingClientRect();
             const mobile = window.matchMedia('(max-width: 767px)').matches;
             if (bounds.top < 96 || bounds.bottom > window.innerHeight - (mobile ? 68 : 12)) {
