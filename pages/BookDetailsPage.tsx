@@ -1,3 +1,4 @@
+import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { plainText, publicBookTitle } from '../seo/metadata.mjs';
@@ -1839,9 +1840,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     {updatedReviewReceipt?.bookId === bookId && updatedReviewReceipt.reviewerId === currentUser?.id && updatedReviewReceipt.reviewId === currentUserReview.id && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Your review was updated.</p>}
                                     {Array.isArray(currentUserReview.replies) && (() => {
                                         const readable = readableReviewReplies(currentUserReview.replies);
-                                        return <>{readable.length > 0 && <details className="ww-story-own-review-replies">
+                                        return <>{readable.length > 0 && <details className="ww-story-own-review-replies" onKeyDown={event => {
+                                            if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                                                event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            closeDisclosureAndRevealSummary(event.currentTarget);
+                                        }}>
                                             <summary>{readable.length.toLocaleString()} {readable.length === 1 ? 'reply' : 'replies'} to your review</summary>
                                             <ReviewReplies replies={readable} />
+                                            {readable.length >= 4 && <button type="button" className="mt-3 min-h-[44px] rounded px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                                const details = event.currentTarget.closest('details');
+                                                if (details) closeDisclosureAndRevealSummary(details);
+                                            }}>Hide replies to your review</button>}
                                         </details>}
                                         {currentUserReview.replies.some(reply => !isReadableReviewReply(reply)) && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Some replies to your review couldn’t be shown.</p>}</>;
                                     })()}
