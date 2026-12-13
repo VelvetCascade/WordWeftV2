@@ -154,3 +154,17 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 220px) {
+  .fw-confirmations label {
+    flex-direction: column;
+    gap: 5px;
+    min-height: 44px;
+  }
+
+  .fw-confirmations label > span {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
