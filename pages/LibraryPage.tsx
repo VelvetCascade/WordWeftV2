@@ -1065,7 +1065,20 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             if (destination.keyboard !== false) target.focus({ preventScroll: true });
             const bounds = target.getBoundingClientRect();
             const mobile = window.matchMedia('(max-width: 767px)').matches;
-            if (bounds.top < 96 || bounds.bottom > window.innerHeight - (mobile ? 68 : 12)) {
+            const bottom = window.innerHeight - (mobile ? 68 : 12);
+            const title = target === resumeLink.current ? target.closest('.ww-library-resume-v2')?.querySelector('h2') : null;
+            if (title) {
+                // When a story moves to Continue reading, keep its name and action together.
+                const heading = title.getBoundingClientRect();
+                const start = Math.min(heading.top, bounds.top);
+                const end = Math.max(heading.bottom, bounds.bottom);
+                if (end - start <= bottom - 96) {
+                    const shift = start < 96 ? start - 96 : end > bottom ? end - bottom : 0;
+                    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                    return;
+                }
+            }
+            if (bounds.top < 96 || bounds.bottom > bottom) {
                 target.scrollIntoView({ block: 'center', behavior: 'instant' });
             }
         });
