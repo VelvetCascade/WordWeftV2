@@ -37,3 +37,9 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 220px) {
+  html .reader-experience.reader-v2 .reader-end-secondary-actions > button > :is(span, small) {
+    grid-column: 1 / -1;
+  }
+}
