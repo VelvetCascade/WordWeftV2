@@ -705,6 +705,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const copyPendingRef = useRef(false);
     const [copyPending, setCopyPending] = useState(false);
     const pageLinkInput = useRef<HTMLInputElement>(null);
+    const pageLinkWarning = useRef<HTMLParagraphElement>(null);
     const [nativeShareError, setNativeShareError] = useState('');
     const [nativeSharePending, setNativeSharePending] = useState(false);
     const nativeShareActive = useRef(false);
@@ -740,6 +741,24 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         // The formats share a scroll container, not a reading position.
         if (isOpen && sharePanelRef.current) sharePanelRef.current.scrollTop = 0;
     }, [activeTab, isOpen]);
+    React.useLayoutEffect(() => {
+        const input = pageLinkInput.current;
+        const warning = pageLinkWarning.current;
+        const panel = sharePanelRef.current;
+        if (!copyError || !input || !warning || !panel || document.activeElement !== input) return;
+        // Place the instructions beside the selected field after React lays out the alert.
+        const clipTop = panel.getBoundingClientRect().top + panel.clientTop;
+        const clipBottom = clipTop + panel.clientHeight;
+        const warningTop = warning.getBoundingClientRect().top;
+        const inputBox = input.getBoundingClientRect();
+        const span = inputBox.bottom - warningTop;
+        if (warningTop >= clipTop && inputBox.bottom <= clipBottom) return;
+        // If both cannot fit, keep the selected link visible along with as much guidance as possible.
+        const delta = span <= panel.clientHeight
+            ? warningTop - clipTop - Math.min(8, (panel.clientHeight - span) / 2)
+            : inputBox.bottom - clipBottom + 2;
+        panel.scrollBy({ top: delta, behavior: 'instant' });
+    }, [copyError]);
     const chapterId = chapter?.status === 'published' ? chapter.id : '';
     const storyLink = storyShareUrl(book.id);
     const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
@@ -839,9 +858,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 (focused === trigger || focused === input || focused === document.body)) {
                 input.focus({ preventScroll: true });
                 input.select();
-                input.scrollIntoView({ block: 'center' });
                 if (input.selectionStart === 0 && input.selectionEnd === publicUrl.length) {
-                    setCopyError('Link selected. Use your keyboard or copy menu to copy it.');
+                    setCopyError('Link selected. Copy it.');
                     return;
                 }
             }
@@ -1061,8 +1079,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             </details>
                             <hr className="border-gray-200 dark:border-dark-border" />
 
-                            <div className="flex flex-col gap-2">
+                            <div className="flex flex-col gap-[8px]">
                                 <label htmlFor={shareLinkId} className="text-xs font-semibold uppercase tracking-wider text-text-body dark:text-dark-text-body">{linkLabel}</label>
+                                {copyError && <p ref={pageLinkWarning} role="alert" id={`${shareLinkId}-copy-error`} className="-mb-[4px] text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                                 <div className="flex gap-2 max-[480px]:flex-wrap max-[480px]:gap-[8px]">
                                     <input id={shareLinkId} ref={pageLinkInput} dir="ltr" readOnly value={publicUrl} aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm max-[480px]:w-full max-[480px]:flex-none max-[480px]:px-[10px] max-[480px]:py-[8px] text-text-body dark:text-dark-text-body" />
                                     <button
@@ -1076,7 +1095,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                     </button>
                                 </div>
                                 <span className={copyPending ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copyPending ? 'Copying link…' : copied ? `${linkLabel} copied` : ''}</span>
-                                {copyError && <p role="alert" id={`${shareLinkId}-copy-error`} className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
                             </div>
                         </div>
                     )}
