@@ -85,3 +85,14 @@
 .rte-content .pull-quote-cite:has(> br.ProseMirror-trailingBreak:only-child)::before { color:var(--studio-muted); pointer-events:none; float:left; height:0; font-style:italic; }
 .rte-content .pull-quote-text:has(> br.ProseMirror-trailingBreak:only-child)::before { content:'Write a quote…'; }
 .rte-content .pull-quote-cite:has(> br.ProseMirror-trailingBreak:only-child)::before { content:'Attribution (optional)'; }
+
+@media (pointer: coarse), (max-width: 760px) {
+    .rte-toolkit .rte-toolbar-scroll-wrap:has(.rte-scroll-cue) .rte-toolbar-scroll {
+        padding-right: 45px !important;
+    }
+    .rte-toolkit .rte-scroll-cue {
+        width: 44px;
+        min-height: 44px;
+        bottom: 0;
+    }
+}
