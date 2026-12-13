@@ -799,9 +799,16 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     if (event.key !== "Enter" || genreSearchComposing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                     event.preventDefault();
                     if (!genreSearch.trim() || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                    const first = event.currentTarget.form?.querySelector<HTMLButtonElement>('#profile-favorite-genre-options button:not(:disabled):not([aria-disabled="true"])');
-                    first?.focus({ preventScroll: true });
-                    first?.scrollIntoView({ block: 'nearest' });
+                    const form = event.currentTarget.form;
+                    const options = form?.querySelector('#profile-favorite-genre-options');
+                    const target = options?.querySelector<HTMLElement>('[data-profile-genre-choice]:not(:disabled):not([aria-disabled="true"])')
+                      ?? options?.querySelector<HTMLElement>('[data-profile-genre-no-match]')
+                      ?? form?.querySelector<HTMLElement>('#favorite-genre-limit');
+                    if (!target) return;
+                    target.focus({ preventScroll: true });
+                    const rect = target.getBoundingClientRect();
+                    const height = window.visualViewport?.height ?? window.innerHeight;
+                    if (rect.top < 96 || rect.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
                   }}
                   onChange={event => {
                     if (genreSearchComposing.current) setGenreSearchDraft(event.currentTarget.value);
@@ -817,12 +824,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 }}>Clear</button>}
               </div>
               {genreChoicesReady && genreSearch.trim() && !genreSearchComposing.current && filteredGenres.length > 0 && <p role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{filteredGenres.length.toLocaleString()} {filteredGenres.length === 1 ? 'match' : 'matches'} in the genres shown.</p>}
-              <p id={favoritesFull ? "favorite-genre-limit" : undefined} role="status" className="mb-2 text-xs font-medium text-text-body dark:text-dark-text-body">{selectedGenres.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} favorites selected.{favoritesFull && " Remove one to add another."}</p>
+              <p id={favoritesFull ? "favorite-genre-limit" : undefined} tabIndex={favoritesFull ? -1 : undefined} role="status" className="mb-2 text-xs font-medium text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">{selectedGenres.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} favorites selected.{favoritesFull && " Remove one to add another."}</p>
               <div id="profile-favorite-genre-options" className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
                 {filteredGenres.map(genre => (
                   <button
                     key={genre}
                     type="button"
+                    data-profile-genre-choice
                     onClick={() => { if (!favoritesFull || isFavoriteGenre(genre)) toggleGenre(genre); }}
                     aria-pressed={isFavoriteGenre(genre)}
                     aria-disabled={favoritesFull && !isFavoriteGenre(genre) || undefined}
@@ -843,7 +851,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   }
                   setGenreLoadAttempt(attempt => attempt + 1);
                 }}>Retry genres</button></div>}
-                {genreChoicesReady && filteredGenres.length === 0 && <div><p role="status" className="text-xs text-text-body dark:text-dark-text-body py-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>{genreSearch.trim() && <button type="button" className="min-h-11 font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                {genreChoicesReady && filteredGenres.length === 0 && <div><p data-profile-genre-no-match tabIndex={-1} role="status" className="text-xs text-text-body dark:text-dark-text-body py-2 focus-visible:outline focus-visible:outline-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>{genreSearch.trim() && <button type="button" className="min-h-11 font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
                   genreSearchInput.current?.focus();
                   genreSearchInput.current?.select();
                 }}>Edit genre search</button>}</div>}
