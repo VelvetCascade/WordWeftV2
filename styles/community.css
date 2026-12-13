@@ -549,3 +549,31 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Give attachment titles room in both search results and the attached-story summary. */
+@media (max-width: 220px) {
+  .community-composer .community-attachment-picker {
+    padding-inline: 8px;
+  }
+
+  .community-composer .community-attachment-results > button {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 4px;
+    justify-items: start;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+
+  .community-composer .community-attached-summary {
+    flex-direction: column;
+    padding-inline: 6px;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .community-composer .community-attached-summary > button {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+}
