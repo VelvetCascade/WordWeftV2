@@ -331,6 +331,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const googleButtonRef = useRef<HTMLDivElement>(null);
     const [googleButtonReady, setGoogleButtonReady] = useState(false);
+    const [googleButtonCompact, setGoogleButtonCompact] = useState(false);
     const [googleButtonTimedOut, setGoogleButtonTimedOut] = useState(false);
     const [showGoogleAvailability, setShowGoogleAvailability] = useState(false);
     const googleAvailabilityRef = useRef<HTMLParagraphElement>(null);
@@ -450,26 +451,32 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         if (view === 'otp' || view === 'forgot') return; // No Google button on these views
         let waitId: number | undefined;
         let timeoutId: number | undefined;
+        let lastRenderedWidth: number | undefined;
+        const container = googleButtonRef.current?.parentElement;
         const stopWaiting = () => {
             if (waitId !== undefined) window.clearInterval(waitId);
             if (timeoutId !== undefined) window.clearTimeout(timeoutId);
         };
 
         const renderBtn = () => {
-            if (!window.google?.accounts?.id || !googleButtonRef.current) return;
+            const host = googleButtonRef.current;
+            if (!googleGsiInitialized || !window.google?.accounts?.id || !host || !container?.clientWidth) return;
+            const compact = container.clientWidth < 250;
+            const renderWidth = compact ? 0 : Math.min(container.clientWidth, 400);
+            if (lastRenderedWidth === renderWidth) return;
+            lastRenderedWidth = renderWidth;
 
-            // Clear any previous button render to avoid stacking iframes
-            googleButtonRef.current.innerHTML = '';
-
-            window.google.accounts.id.renderButton(googleButtonRef.current, {
+            // Keep Google's standard button where it fits and use its official icon on narrower forms.
+            // Measure the container, not the hidden or compact button host.
+            host.replaceChildren();
+            window.google.accounts.id.renderButton(host, {
                 theme: document.documentElement.classList.contains('dark') ? 'filled_black' : 'outline',
                 size: 'large',
-                type: 'standard',
                 text: view === 'signup' ? 'signup_with' : 'signin_with',
                 shape: 'rectangular',
-                logo_alignment: 'left',
-                width: Math.min(Math.max(googleButtonRef.current.offsetWidth, 250), 400),
+                ...(compact ? { type: 'icon' } : { type: 'standard', logo_alignment: 'left', width: renderWidth }),
             });
+            setGoogleButtonCompact(compact);
             setGoogleButtonReady(true);
         };
 
@@ -493,7 +500,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             }
         });
 
-        return () => { cancelAnimationFrame(rafId); stopWaiting(); };
+        const observer = container && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(renderBtn) : null;
+        if (observer && container) observer.observe(container);
+        else window.addEventListener('resize', renderBtn);
+        return () => {
+            cancelAnimationFrame(rafId);
+            stopWaiting();
+            observer?.disconnect();
+            window.removeEventListener('resize', renderBtn);
+        };
     }, [view]);
 
     const startOtpResendCooldown = () => {
@@ -829,6 +844,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             {/* Google Sign-in Button Container */}
                             <div className={`ww-google-signin w-full flex flex-col justify-center mb-2 ${isLoading ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={isLoading}>
                                 <div ref={googleButtonRef} className={`w-full overflow-hidden rounded-xl ${googleButtonReady ? '' : 'absolute opacity-0 pointer-events-none'}`}></div>
+                                {googleButtonReady && googleButtonCompact && <span aria-hidden="true" className="mt-1 text-sm leading-tight [overflow-wrap:anywhere]">{view === 'signup' ? 'Sign up with Google' : 'Sign in with Google'}</span>}
                                 {!googleButtonReady && <>
                                     <button type="button" className="ww-google-fallback" disabled={isLoading} aria-describedby={showGoogleAvailability ? 'ww-google-availability' : undefined} onClick={() => setShowGoogleAvailability(true)}><img src="/design-v2/assets/google-mark.png" alt="" width={20} height={20} /> Continue with Google</button>
                                     {showGoogleAvailability && <p ref={googleAvailabilityRef} id="ww-google-availability" role="status" className="ww-account-message error mt-2 w-full text-center text-xs text-danger [overflow-wrap:anywhere]" style={{ scrollMarginBlock: 24 }}>{googleAvailabilityMessage}</p>}
