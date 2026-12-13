@@ -6,3 +6,23 @@
 .wv-unavailable .wv-missing-actions .ww-return-navigation {
   margin: 0;
 }
+
+@media (max-width: 260px) {
+  .ww-app .wv-unavailable .wv-empty {
+    width: 100%;
+    min-width: 0;
+    padding: 20px 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-app .wv-unavailable .wv-missing-actions a,
+  .ww-app .wv-unavailable .wv-missing-actions button {
+    max-width: 100%;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+
+  .ww-app .wv-unavailable .wv-missing-actions svg {
+    flex-shrink: 0;
+  }
+}
