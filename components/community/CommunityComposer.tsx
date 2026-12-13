@@ -167,6 +167,26 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const draftCircleBlocked = draftCircleUnavailable || draftCircleUnverified;
   const draftCircleNoticeId = useId();
   const draftCirclePlaceholder = draftCircleUnavailable ? 'Previous circle unavailable' : directoryState === 'loading' ? 'Checking your draft’s circle…' : 'Couldn’t check your draft’s circle';
+  const circlePicker = useRef<HTMLSelectElement>(null);
+  const circleCheckStatus = useRef<HTMLDivElement>(null);
+  const circleRetryButton = useRef<HTMLButtonElement>(null);
+  const pendingCircleRetryFocus = useRef<{ trigger: HTMLButtonElement; waiting: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const pendingRetry = pendingCircleRetryFocus.current;
+    if (!pendingRetry) return;
+    if (directoryState === 'error' && !pendingRetry.waiting && pendingRetry.trigger.isConnected) return;
+    const active = document.activeElement;
+    if (active !== document.body && active !== pendingRetry.trigger && active !== circleCheckStatus.current) {
+      pendingCircleRetryFocus.current = null;
+      return;
+    }
+    if (directoryState === 'loading') pendingRetry.waiting = true;
+    else pendingCircleRetryFocus.current = null;
+    const target = directoryState === 'loading' ? circleCheckStatus.current
+      : directoryState === 'error' ? circleRetryButton.current : circlePicker.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  }, [directoryState]);
   const patch = (value: Partial<PostDraft>) => {
     setDraft(previous => ({ ...previous, ...value }));
     setErrors(previous => {
@@ -280,13 +300,18 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           setFormatHelp(null);
         }}>Use {contextCircle.name}</button>
       </div>}
-      {draftCircleBlocked && <div className="community-publish-audience" role="status" id={draftCircleNoticeId}>
+      {draftCircleBlocked && <div ref={circleCheckStatus} tabIndex={-1} className="community-publish-audience" role="status" id={draftCircleNoticeId}>
         <p>{draftCircleUnavailable ? 'Your draft’s previous circle is no longer available. Choose an available circle to continue. Your draft is still here.'
           : directoryState === 'loading' ? 'Checking where this draft can be posted. Your draft is still here.'
           : 'Couldn’t check where this draft can be posted. Your draft is still here.'}</p>
-        {draftCircleUnverified && directoryState === 'error' && onRetryDirectory && <button type="button" className="community-button" onClick={onRetryDirectory}>Retry circles</button>}
+        {draftCircleUnverified && directoryState === 'error' && onRetryDirectory && <button ref={circleRetryButton} type="button" className="community-button" onClick={event => {
+          if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            pendingCircleRetryFocus.current = { trigger: event.currentTarget, waiting: false };
+          }
+          onRetryDirectory();
+        }}>Retry circles</button>}
       </div>}
-      {!editing && <><label className="community-field">Circle<select aria-label="Circle" aria-describedby={draftCircleBlocked ? draftCircleNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
+      {!editing && <><label className="community-field">Circle<select ref={circlePicker} aria-label="Circle" aria-describedby={draftCircleBlocked ? draftCircleNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
       <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" data-post-format={type} aria-pressed={draft.type === type} data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={() => { if (!allowed.includes(type)) { setFormatHelp(type); return; } setFormatHelp(null); changeFormat(type); }}>{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p>{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={event => {
           if (event.detail === 0 && document.activeElement === event.currentTarget) {
             pendingFormatFocus.current = { type: formatHelp, trigger: event.currentTarget };
