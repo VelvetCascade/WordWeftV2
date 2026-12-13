@@ -937,3 +937,14 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     line-height: 1.2;
   }
 }
+
+@media (max-width: 280px) {
+  .ww-writer-v2 .ww-studio-conversation {
+    padding-inline: 10px;
+  }
+
+  .ww-writer-v2 .ww-studio-conversation h3 {
+    font-size: clamp(16px, 9vw, 22px);
+    overflow-wrap: anywhere;
+  }
+}
