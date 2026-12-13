@@ -37,3 +37,13 @@
     flex-shrink: 0;
   }
 }
+
+@media (max-width: 220px) {
+  .ww-writer-v2 .writer-qs-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-writer-v2 .writer-qs-milestone strong {
+    overflow-wrap: anywhere;
+  }
+}
