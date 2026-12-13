@@ -18,3 +18,19 @@
     grid-area: 2 / 1;
   }
 }
+
+@media (max-width: 230px) {
+  .ww-app .ww-story-page.ww-story-v2 .ww-story-review-item {
+    padding: 12px;
+  }
+
+  .ww-app .ww-story-page.ww-story-v2 .ww-story-review-item > div:first-child {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ww-app .ww-story-page.ww-story-v2 .ww-story-review-item > div:first-child > div {
+    width: 100%;
+    min-width: 0;
+  }
+}
