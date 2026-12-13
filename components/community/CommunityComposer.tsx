@@ -381,14 +381,21 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             if (composingAttachmentQuery.current) setAttachmentComposition(event.currentTarget.value);
             else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query;
             else setQuery(event.currentTarget.value);
-          }} aria-keyshortcuts="ArrowDown" aria-invalid={lookupOverLimit > 0 || !!errors.attachment || undefined}
+          }} aria-keyshortcuts="ArrowDown Enter" aria-invalid={lookupOverLimit > 0 || !!errors.attachment || undefined}
             aria-describedby={[lookupOverLimit > 0 && lookupLimitId, errors.attachment && attachmentErrorId].filter(Boolean).join(' ') || undefined} onKeyDown={event => {
             if (composingAttachmentQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            if (event.defaultPrevented) return;
+            const enter = event.key === 'Enter';
             // Searching for an optional attachment must never submit the post.
-            if (event.key === 'Enter') { event.preventDefault(); return; }
-            if (event.key !== 'ArrowDown' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            const first = attachmentOptions()[0];
-            if (first) { event.preventDefault(); first.focus(); }
+            if (enter) event.preventDefault();
+            if ((!enter && event.key !== 'ArrowDown') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            const target = attachmentOptions()[0] || (enter && query.trim() ? lookupEmpty.current : null);
+            if (!target) return;
+            event.preventDefault();
+            if (enter) {
+              target.focus({ preventScroll: true });
+              target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            } else target.focus();
           }} placeholder="Search stories by title…" /></label>
         {(attachmentComposition ?? query) && <button type="button" className="community-text-button !min-h-[44px] !min-w-[44px] rounded underline focus-visible:outline focus-visible:outline-2"
           aria-label="Clear published story search" onClick={() => {
@@ -426,7 +433,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>)}
         </div>}
-        {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted" ref={lookupEmpty} tabIndex={-1}>No eligible published stories found.</p>}
+        {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={lookupEmpty} tabIndex={-1}>No eligible published stories found.</p>}
         {differingLinkedChoice && <div className="community-publish-audience" role="status">
           <p>This draft still attaches “{draft.attachment?.title}”. You opened it from “{differingLinkedChoice.title}”.</p>
           <button type="button" className="community-button" onClick={() => {
