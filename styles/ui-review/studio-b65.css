@@ -8,3 +8,10 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Full-width tiles keep large values and unavailable labels intact at high zoom. */
+@media (max-width: 280px) {
+  .ww-writer-v2 .ww-studio-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
