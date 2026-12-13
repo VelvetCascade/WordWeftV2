@@ -161,7 +161,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                 className="w-full px-4 py-3 rounded-xl text-sm border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface-alt text-text-rich dark:text-dark-text-rich focus:ring-2 focus:ring-accent focus:border-accent transition-all resize-none leading-relaxed"
                                 data-dialog-focus
                             />
-                            {sendError && <p role="alert" className="text-sm text-danger">{sendError}</p>}
+                            {sendError && <p role="alert" className="text-sm text-danger dark:text-red-300">{sendError}</p>}
                             <div className="flex gap-3">
                                 <button
                                     onClick={dismissIfIdle}
