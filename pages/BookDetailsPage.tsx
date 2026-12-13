@@ -184,8 +184,8 @@ const ReviewRating: React.FC<{ rating: number }> = ({ rating: savedRating }) => 
         return <span className="text-sm text-text-body dark:text-dark-text-body">Rating unavailable</span>;
     }
     return (
-    <span className="inline-flex items-center gap-2 text-xs text-text-body dark:text-dark-text-body">
-        <span className="flex" aria-hidden="true">
+    <span className="inline-flex max-w-full items-center gap-2 text-xs text-text-body dark:text-dark-text-body max-[230px]:flex-col max-[230px]:items-start max-[230px]:gap-1">
+        <span className="flex max-w-full" aria-hidden="true">
             {Array.from({ length: 5 }, (_, index) => {
                 const fill = Math.min(Math.max(rating - index, 0), 1);
                 if (fill <= 0 || fill >= 1) return <StarIcon key={index} className={`w-4 h-4 ${fill ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />;
