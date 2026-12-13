@@ -178,3 +178,18 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     grid-column: 3;
   }
 }
+
+/* Keep quick-search recovery buttons inside the dialog at high magnification. */
+@media (max-width: 180px) {
+  .ww-app .search-overlay-empty {
+    padding-inline: 6px;
+  }
+
+  .ww-app .search-overlay-empty > .ww-recovery-action {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
