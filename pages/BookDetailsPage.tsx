@@ -619,22 +619,29 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (releaseRequest.current === request) releaseRequest.current = null;
         }
     };
-    const pendingKeyboardStoryRetry = useRef<string | null>(null);
+    const pendingKeyboardStoryRetry = useRef<{ accessKey: string; origin: 'story' | 'chapters' } | null>(null);
     const storyLoadRetry = useRef<HTMLButtonElement>(null);
+    const chapterListRetry = useRef<HTMLButtonElement>(null);
     const storyLoadHeading = useRef<HTMLHeadingElement>(null);
-    const retryStory = (event: React.MouseEvent<HTMLButtonElement>) => {
-        pendingKeyboardStoryRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? bookAccessKey : null;
+    const retryStory = (event: React.MouseEvent<HTMLButtonElement>, origin: 'story' | 'chapters' = 'story') => {
+        pendingKeyboardStoryRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
+            ? { accessKey: bookAccessKey, origin } : null;
         setIsLoading(true);
         setLoadAttempt(value => value + 1);
     };
     useEffect(() => {
-        if (!pendingKeyboardStoryRetry.current) return;
-        if (pendingKeyboardStoryRetry.current !== bookAccessKey) { pendingKeyboardStoryRetry.current = null; return; }
+        const pending = pendingKeyboardStoryRetry.current;
+        if (!pending) return;
+        if (pending.accessKey !== bookAccessKey) { pendingKeyboardStoryRetry.current = null; return; }
         if (isLoading || loadedBookAccessKey !== bookAccessKey) return;
         pendingKeyboardStoryRetry.current = null;
         if (document.activeElement !== document.body) return;
-        (loadError ? storyLoadRetry.current : storyLoadHeading.current)?.focus({ preventScroll: true });
-    }, [bookAccessKey, isLoading, loadError, loadedBookAccessKey]);
+        const target = loadError ? storyLoadRetry.current : pending.origin === 'chapters' && book
+            ? chapterListRetry.current ?? chapterListHeadingRef.current ?? storyLoadHeading.current
+            : storyLoadHeading.current;
+        target?.focus({ preventScroll: true });
+        if (pending.origin === 'chapters') target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    }, [book, bookAccessKey, isLoading, loadError, loadedBookAccessKey]);
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
     const markAuthorStoryForReturn = (event: React.MouseEvent<HTMLElement>) => {
         if (event.detail !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
@@ -1888,7 +1895,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 {savedChapterHiddenBySearch && resumeIndex !== null && <button type="button" className="mt-2 min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-dark-border" onClick={showSavedChapterInContents}>Show saved chapter {(resumeIndex + 1).toLocaleString()}</button>}
                             </div>}
                             <div ref={fullChapterListRef} className="ww-story-full-contents" onKeyDown={moveChapterLinkFocus}>
-                                {chapterRosterIncomplete && book.chapters.length === 0 && <div className="ww-section-retry"><p role="status" id="story-chapter-list-unreadable">The chapter list couldn’t be read. Try loading the story again.</p><button type="button" className="v2-button secondary min-h-11" aria-describedby="story-chapter-list-unreadable" onClick={retryStory}>Retry chapter list</button></div>}
+                                {chapterRosterIncomplete && book.chapters.length === 0 && <div className="ww-section-retry"><p role="status" id="story-chapter-list-unreadable">The chapter list couldn’t be read. Try loading the story again.</p><button type="button" className="v2-button secondary min-h-11" aria-describedby="story-chapter-list-unreadable" ref={chapterListRetry} onClick={event => retryStory(event, 'chapters')}>Retry chapter list</button></div>}
                                 {releasedChapterCount === 0 && !(chapterRosterIncomplete && book.chapters.length === 0) && <p className="text-text-body dark:text-dark-text-body">{chapterRosterIncomplete
                                     ? 'No releases could be confirmed from the available chapter entries.'
                                     : hasUnknownReleaseStatus ? 'No releases could be confirmed. Some chapter release statuses are unavailable.'
