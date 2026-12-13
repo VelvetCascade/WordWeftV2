@@ -614,3 +614,10 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 175px) {
+  .wv-features .wv-feature-section h2 {
+    font-size: clamp(.95rem, 12.9vw, 1.5rem) !important;
+    overflow-wrap: anywhere;
+  }
+}
