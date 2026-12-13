@@ -137,3 +137,20 @@
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-commission-table th,.fw-admin-filters button,.fw-admin-status) { color:var(--ww-brand); background:var(--ww-paper-soft); border-color:var(--ww-line); }
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-admin-filters button.active,.fw-admin-status.accepted,.fw-success-icon) { color:var(--ww-teal); background:#243a32; border-color:var(--ww-teal); }
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-form-error,.fw-admin-status.rejected) { color:#edaaa0; background:#382924; border-color:#835148; }
+
+@media (max-width: 260px) {
+  .fw-application-section .fw-form,
+  .fw-confirmations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fw-confirmations :is(#fw-policy-new-tab, nav[aria-describedby="fw-policy-new-tab"]) {
+    min-width: 0;
+    margin-inline: 0;
+  }
+
+  .fw-confirmations nav[aria-describedby="fw-policy-new-tab"] > a {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
