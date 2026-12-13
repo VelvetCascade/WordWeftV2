@@ -944,7 +944,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 {activeSection === "profile" && websiteInvalid && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => websiteField.current?.focus()}>Review website address</button>}
                 {profileHasLinkErrors && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => focusSocialError(socialErrors)}>Review link errors</button>}
                 {saveError && <p id="settings-profile-save-error" dir="auto" role="alert" className="text-sm text-danger font-sans [overflow-wrap:anywhere]">{saveError}</p>}
-                {saveSuccess && <p role="status" className="text-sm text-success font-sans">{saveSuccess}</p>}
+                {saveSuccess && <p role="status" className="text-sm text-success dark:text-green-300 font-sans">{saveSuccess}</p>}
               </div>
               <div className="flex justify-end gap-4">
                 <button
@@ -1091,7 +1091,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </fieldset>
 
             {passwordError && <p id="settings-password-update-error" role="alert" className="text-sm text-danger font-sans">{passwordError}</p>}
-            {passwordSuccess && <p ref={passwordReceiptRef} tabIndex={-1} role="status" className="text-sm text-success font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{passwordSuccess}</p>}
+            {passwordSuccess && <p ref={passwordReceiptRef} tabIndex={-1} role="status" className="text-sm text-success dark:text-green-300 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{passwordSuccess}</p>}
 
             <p className="ww-account-security-note">Your email, birthday, private library and drafts are never shown on your public profile. <a href="/privacy">Read our privacy policy</a>.</p>
             <div className="flex flex-col items-end gap-2">
