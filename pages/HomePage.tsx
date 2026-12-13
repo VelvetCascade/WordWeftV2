@@ -744,7 +744,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     if (genreShelvesLoading || !genreRetryFocus.current) return;
     genreRetryFocus.current = false;
     if (document.activeElement !== document.body && document.activeElement !== genreShelfHeading.current) return;
-    (genreShelvesError || genreShelvesIncomplete ? genreRetryTarget.current : genreShelfHeading.current)?.focus({ preventScroll: true });
+    const target = genreShelvesError || genreShelvesIncomplete ? genreRetryTarget.current : genreShelfHeading.current;
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    const bounds = target.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
   }, [genreShelvesLoading, genreShelvesError, genreShelvesIncomplete, selectedShelf]);
   const shelfScroller = useRef<HTMLDivElement>(null);
   const shelfPositions = useRef(new Map<string, number>());
@@ -843,7 +848,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
     {!availableShelves.length && (genreShelvesLoading || genreShelvesError || genreShelvesAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
-      <div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1} id="home-genre-shelves-heading">Choose a shelf.</h2></div>
+      <div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" id="home-genre-shelves-heading">Choose a shelf.</h2></div>
       {genreShelvesLoading ? <p role="status">Loading genre shelves…</p> : genreShelvesError ? <div className="ww-section-retry" role="alert">
         <p>{genreShelvesError}</p>
         <button ref={genreRetryTarget} type="button" className="v2-button secondary" onClick={event => {
@@ -853,7 +858,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry shelves</button>
       </div> : <p role="status">No genre shelves are available yet.</p>}
     </section>}
-    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1}>Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
         !(event.target instanceof HTMLButtonElement)) return;
       const choices = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-controls="home-genre-shelf-stories"]')];
