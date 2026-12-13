@@ -741,6 +741,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         requestAnimationFrame(() => readerLibraryRemovalTrigger.current?.focus({ preventScroll: true }));
     };
     const [chapterLikeSaving, setChapterLikeSaving] = useState(false);
+    const savingChapterLike = useRef(false);
+    const readerLikeViewer = useRef(currentUser?.id);
+    readerLikeViewer.current = currentUser?.id;
+    const [uncertainReaderLikes, setUncertainReaderLikes] = useState<Set<string>>(() => new Set());
     const [readerActionError, setReaderActionError] = useState('');
     const [endingFollowError, setEndingFollowError] = useState<{ bookId: string; chapterId: string; userId: string; unconfirmed?: boolean } | null>(null);
     const endingFollowOrigin = useRef<HTMLButtonElement | null>(null);
@@ -984,6 +988,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const storyDisplayTitle = getStoryDisplayTitle(book);
     const chapter = book?.chapters[currentChapterIndex];
+    const readerChapterLikeKey = JSON.stringify([currentUser?.id, book?.id, chapter?.id]);
+    const checkingChapterLike = uncertainReaderLikes.has(readerChapterLikeKey);
     const isEmptyPreview = useMemo(() => {
         if (chapterContent?.access !== 'PREVIEW') return false;
         // Discard empty paragraph markup, not readable visual content such as a scene break or image.
@@ -1664,7 +1670,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (!currentUser) handleAuthenticate('login');
             return;
         }
-        if (chapterLikeSaving) return;
+        if (savingChapterLike.current) return;
+        const viewer = currentUser.id;
+        const scope = readerChapterLikeKey;
+        const checking = checkingChapterLike;
+        const stillCurrent = () => readerMountedRef.current && readerLikeViewer.current === viewer;
 
         const prevIsLiked = chapterIsLiked;
         const prevLikes = chapter.likesCount;
@@ -1675,8 +1685,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
 
         setChapterLikeError('');
+        savingChapterLike.current = true;
         setChapterLikeSaving(true);
-        setBook(current => current?.id === book.id ? {
+        if (!checking) setBook(current => current?.id === book.id && stillCurrent() ? {
             ...current,
             chapters: current.chapters.map(item => item.id === chapter.id
                 ? { ...item, isLiked: !prevIsLiked, likesCount: knownCount(prevLikes) ? Math.max(0, prevLikes + likeDiff) : prevLikes }
@@ -1685,33 +1696,42 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         } : current);
 
         try {
-            const updated = await api.toggleChapterLike(book.id, chapter.id);
-            const confirmed = updated?.id === book.id ? updated.chapters.find(item => item.id === chapter.id) : undefined;
-            if (confirmed?.isLiked !== !prevIsLiked) {
+            const updated = checking ? await api.getBookById(book.id) : await api.toggleChapterLike(book.id, chapter.id);
+            const confirmed = updated?.id === book.id && Array.isArray(updated.chapters) ? updated.chapters.find(item => item.id === chapter.id) : undefined;
+            if (!updated || !confirmed || typeof confirmed.isLiked !== 'boolean' || (!checking && confirmed.isLiked !== !prevIsLiked)) {
                 throw new Error('WordWeft didn’t confirm this chapter like. Check the current status before trying again.');
             }
-            setBook(current => current?.id === book.id ? {
+            setBook(current => current?.id === book.id && stillCurrent() ? {
                 ...current,
                 likesCount: knownCount(updated.likesCount) ? updated.likesCount : current.likesCount,
                 chapters: current.chapters.map(item => item.id === chapter.id
                     ? { ...item, isLiked: confirmed.isLiked, likesCount: knownCount(confirmed.likesCount) ? confirmed.likesCount : item.likesCount }
                     : item),
             } : current);
+            if (checking && stillCurrent()) setUncertainReaderLikes(previous => {
+                const next = new Set(previous);
+                next.delete(scope);
+                return next;
+            });
         } catch (e) {
             console.error(e);
             // Revert only this reaction, preserving chapter bodies loaded while it was pending.
-            setBook(current => current?.id === book.id ? {
+            if (!checking) setBook(current => current?.id === book.id && stillCurrent() ? {
                 ...current,
                 chapters: current.chapters.map(item => item.id === chapter.id
                     ? { ...item, isLiked: prevIsLiked, likesCount: prevLikes }
                     : item),
                 likesCount: knownCount(current.likesCount) ? Math.max(0, current.likesCount - appliedBookLikeDiff) : current.likesCount,
             } : current);
-            if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
+            const rejected = !checking && e instanceof api.ApiError && e.status >= 400 && e.status < 500 && e.status !== 408;
+            if (!rejected && stillCurrent()) setUncertainReaderLikes(previous => new Set(previous).add(scope));
+            if (stillCurrent() && activeChapterRef.current === chapter.id) {
                 failedChapterLikeButton.current = likeButton;
-                setChapterLikeError(e instanceof Error ? e.message : 'Your chapter like could not be updated.');
+                setChapterLikeError(checking ? 'WordWeft still couldn’t confirm this chapter like. You can check again.'
+                    : rejected ? e.message : 'WordWeft couldn’t confirm the update. Check the chapter like before trying again.');
             }
         } finally {
+            savingChapterLike.current = false;
             setChapterLikeSaving(false);
         }
     };
@@ -2638,9 +2658,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p id="reader-ending-follow-error" ref={endingFollowFeedback} tabIndex={-1} role="alert" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`}>Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}
                     </>}</div>}
                     <div className="reader-end-secondary-actions">
-                        <button onClick={handleToggleLike} aria-label={currentUser ? "Like chapter" : undefined} aria-pressed={currentUser ? chapterIsLiked : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${chapterIsLiked ? 'active' : ''}`}>
+                        <button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-label={currentUser ? checkingChapterLike ? "Check chapter like" : "Like chapter" : undefined} aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${chapterIsLiked ? 'active' : ''}`}>
                             {chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}
-                            <span>{!currentUser ? 'Sign in to like chapter' : chapterIsLiked ? 'Liked' : 'Like chapter'}</span>{typeof chapter.likesCount === "number" && Number.isSafeInteger(chapter.likesCount) && chapter.likesCount >= 0 && <small>{chapter.likesCount.toLocaleString()}</small>}
+                            <span>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}</span>{!checkingChapterLike && typeof chapter.likesCount === "number" && Number.isSafeInteger(chapter.likesCount) && chapter.likesCount >= 0 && <small>{chapter.likesCount.toLocaleString()}</small>}
                         </button>
                         <button onClick={openChapterShare} aria-haspopup="dialog" aria-controls={isShareModalOpen ? "reader-share-dialog" : undefined}><ShareIcon className="w-5 h-5" /><span>Share</span></button>
                         <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" aria-hidden="true" /><span>Discuss</span>{discussionCount !== null && <small>{formattedDiscussionCount} {discussionCount === 1 ? 'comment' : 'comments'}</small>}</button>
@@ -2660,7 +2680,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     saveProgress();
                 }}>Retry saving your place</button>}{readingMinutes !== null && <span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100))).toLocaleString()} min left in this chapter</span>}</div>}
             </div>
-            {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
+            {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
                 <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>
                     {book.chapters.length > 12 && <button type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
