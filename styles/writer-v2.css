@@ -571,7 +571,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-writer-v2 :is(.ww-create-field,.ww-story-tool-form,.ww-studio-comment form) :is(input,select,textarea) { font-size: 16px; }
 }
 
-.ww-studio-story-menu > div { overflow-y: auto; overscroll-behavior: contain; }
+.ww-studio-story-menu > div { max-width: calc(100vw - 16px); overflow-y: auto; overscroll-behavior: contain; }
 .ww-studio-story-menu > div[data-placement=above] { top: auto; bottom: calc(100% + 4px); }
 .ww-studio-dialog-backdrop { z-index: 90; background: #17203166; backdrop-filter: blur(3px); }
 .ww-story-details-dialog, .ww-studio-dialog { border: 1px solid var(--studio-line); border-radius: 14px; background: var(--studio-paper); color: var(--studio-ink); max-height: calc(100dvh - 40px); }

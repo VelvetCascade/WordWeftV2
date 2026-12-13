@@ -10,6 +10,7 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
     const [placement, setPlacement] = useState<'above' | 'below' | 'overlap'>('below');
     const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
     const [overlapTop, setOverlapTop] = useState<number | undefined>(undefined);
+    const [rightInset, setRightInset] = useState<number | undefined>(undefined);
     const focusAction = (item?: HTMLElement) => {
         const panel = content.current;
         if (!item || !panel) return;
@@ -29,7 +30,12 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
         const position = () => {
             const anchor = trigger.current?.getBoundingClientRect();
             const frame = root.current?.getBoundingClientRect();
-            if (!anchor || !frame || !content.current) return;
+            const panel = content.current;
+            if (!anchor || !frame || !panel) return;
+            const panelWidth = panel.getBoundingClientRect().width;
+            const rightEdge = Math.min(innerWidth - 8, Math.max(frame.right, panelWidth + 8));
+            const inset = frame.right - rightEdge;
+            setRightInset(inset === 0 ? undefined : inset);
             const nav = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect().height || 0;
             const safeTop = 96;
             const safeBottom = innerHeight - nav - 8;
@@ -98,7 +104,7 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
                 });
             }
         }}><MoreHorizontal size={21} /></summary>
-        <div ref={content} className={contentClassName} data-placement={placement} style={{ maxHeight, top: placement === 'overlap' ? overlapTop : undefined }} onClickCapture={event => {
+        <div ref={content} className={contentClassName} data-placement={placement} style={{ maxHeight, right: rightInset, top: placement === 'overlap' ? overlapTop : undefined }} onClickCapture={event => {
             const action = (event.target as HTMLElement).closest('a[href],button:not(:disabled)');
             if (!action) return;
             // Native new-tab or saved-link gestures should leave this menu alone.
