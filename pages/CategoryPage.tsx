@@ -785,7 +785,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="v2-browse-results">
         {/* Sticky Filter Bar */}
         <div className="ww-library-filter sticky top-[72px] z-30 bg-background/80 dark:bg-dark-background/80 backdrop-blur-md -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-8 border-b border-gray-200 dark:border-dark-border">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
             {/* Desktop Filters */}
             <div className="hidden md:flex items-center gap-4">
               <div ref={sortDropdownRef} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setIsSortOpen(false); }}>
@@ -807,10 +807,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
               </button>
             </div>
 
-            <div className="flex items-center gap-2 bg-gray-100 dark:bg-dark-surface-alt p-1 rounded-lg">
+            <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-lg bg-gray-100 p-1 dark:bg-dark-surface-alt">
               {!isLoading && !loadError && <span className="hidden sm:inline px-2 text-xs text-gray-500">{storyCountLabel}</span>}
-              <div role="group" aria-label="Story layout" className="flex items-center gap-2">
-                <span aria-hidden="true" className="px-1 text-xs font-medium text-text-body dark:text-dark-text-body">View</span>
+              <div role="group" aria-label="Story layout" className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-[420px]:gap-[8px]">
+                <span aria-hidden="true" className="px-1 text-xs font-medium text-text-body dark:text-dark-text-body max-[360px]:hidden">View</span>
               <button type="button" aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface shadow-sm' : 'text-gray-500'}`}>
                 <Squares2X2Icon className="w-5 h-5" aria-hidden="true" />
               </button>
