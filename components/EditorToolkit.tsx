@@ -53,6 +53,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     const formOpen = useRef(false);
     const [editingNote, setEditingNote] = useState(false);
     const [editingLink, setEditingLink] = useState(false);
+    const needsLinkSelection = kind === 'link' && !editingLink && selection.current.from === selection.current.to;
     const id = useId();
     const close = () => { formOpen.current = false; setOpen(false); };
     const dialog = useDialog(open, close);
@@ -130,6 +131,13 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         {open && createPortal(<div className="rte-mood-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}>
             <div ref={dialog} className="rte-mood-dialog rte-entry-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}>
                 <header><h2 id={`${id}-title`}>{kind === 'link' ? editingLink ? 'Edit link' : 'Add a link' : editingNote ? 'Edit footnote' : 'Add a footnote'}</h2><button type="button" onClick={close} aria-label="Close"><X size={20} /></button></header>
+                {needsLinkSelection ? <>
+                    <p>Select the words you want to link before adding an address.</p>
+                    <div className="rte-entry-actions"><button type="button" data-dialog-focus onClick={() => {
+                        close();
+                        requestAnimationFrame(() => { if (!editor.isDestroyed) editor.commands.focus(); });
+                    }}>Back to manuscript</button></div>
+                </> : <>
                 <p>{kind === 'link' ? (editingLink ? 'Link the selected words. Leave the address empty to remove the existing link.' : 'Enter an address to link the selected words.') : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
                 <form onSubmit={submit}>
                     <label htmlFor={`${id}-value`}>{kind === 'link' ? 'Web address' : 'Note text'}</label>
@@ -138,6 +146,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                     {error && <p id={`${id}-error`} role="alert" className="rte-tool-error">{error}</p>}
                     <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit" disabled={kind === 'link' && !editingLink && !value.trim()}>{kind === 'link' ? editingLink && !value.trim() ? 'Remove link' : 'Save link' : editingNote ? 'Save note' : 'Add note'}</button></div>
                 </form>
+                </>}
             </div>
         </div>, document.body)}
     </>;
