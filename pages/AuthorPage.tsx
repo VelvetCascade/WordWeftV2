@@ -2,7 +2,7 @@ import { flushHistoryState, readHistoryState, updateHistoryState } from '../util
 import { CalendarDays as CalendarIcon, MapPin as MapPinIcon, Link as LinkIcon, Feather as QuillIcon, Search } from 'lucide-react';
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Author, Book, User } from '../types';
 import { knownCommunityBadges } from '../utils/community';
 import { CommunityFeed } from '../components/community/CommunityFeed';
@@ -75,6 +75,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [shelfRefresh, setShelfRefresh] = useState<{ authorId: string; shelfId: string; failed: boolean } | null>(null);
     const shelfRefreshRequest = useRef<symbol | null>(null);
     const [removedShelfNotice, setRemovedShelfNotice] = useState<{ authorId: string; name: string } | null>(null);
+    const removedShelfReceipt = useRef<HTMLParagraphElement>(null);
+    const focusRemovedShelfFor = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (removedShelfNotice?.authorId !== authorId || focusRemovedShelfFor.current !== authorId) return;
+        focusRemovedShelfFor.current = null;
+        if (document.activeElement !== document.body) return;
+        const receipt = removedShelfReceipt.current;
+        if (!receipt) return;
+        receipt.focus({ preventScroll: true });
+        receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [authorId, removedShelfNotice]);
     const [missingShelfStory, setMissingShelfStory] = useState<{ authorId: string; headingId: string; href: string } | null>(null);
     useEffect(() => () => { shelfRefreshRequest.current = null; }, [authorId]);
     const refreshPublicShelf = async (shelfId: string, trigger: HTMLButtonElement) => {
@@ -82,6 +93,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         const request = Symbol();
         shelfRefreshRequest.current = request;
         setRemovedShelfNotice(null);
+        focusRemovedShelfFor.current = null;
         setShelfRefresh({ authorId, shelfId, failed: false });
         try {
             const refreshed = await api.getAuthorById(authorId);
@@ -91,15 +103,15 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             if (!replacement) {
                 if (!refreshed.publicShelfListComplete) throw new Error('Shelf list incomplete');
                 const removed = author?.publicShelves?.find(shelf => shelf.id === shelfId);
+                if (document.activeElement === trigger) focusRemovedShelfFor.current = authorId;
                 setRemovedShelfNotice({ authorId, name: publicShelfLabel(removed?.name) });
             }
             if (replacement?.booksUnavailable || replacement?.books.some(book =>
                 !book || typeof book.id !== 'string' || !book.id.trim()
                 || (book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
             )) throw new Error('Shelf still unavailable');
-            if (document.activeElement === trigger) {
-                const target = document.getElementById(replacement ? publicShelfHeadingId(shelfId) : 'author-published-stories');
-                target?.focus({ preventScroll: true });
+            if (replacement && document.activeElement === trigger) {
+                document.getElementById(publicShelfHeadingId(shelfId))?.focus({ preventScroll: true });
             }
             setAuthor(previous => previous?.id === authorId ? { ...previous, publicShelves: previous.publicShelves
                 ?.flatMap(shelf => shelf.id !== shelfId ? [shelf] : replacement ? [replacement] : []) } : previous);
@@ -781,7 +793,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
             <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
-            {selectedTab === 'published' && removedShelfNotice?.authorId === authorId && <p role="status" className="container mx-auto px-6 text-sm text-text-body dark:text-dark-text-body">The shelf <bdi dir="auto">{removedShelfNotice.name}</bdi> is no longer listed on this public profile.</p>}
+            {selectedTab === 'published' && removedShelfNotice?.authorId === authorId && <p ref={removedShelfReceipt} tabIndex={-1} role="status" className="container mx-auto rounded-sm px-6 text-sm text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">The shelf <bdi dir="auto">{removedShelfNotice.name}</bdi> is no longer listed on this public profile.</p>}
             {selectedTab === 'published' && publicShelves.length > 0 && <section className="container mx-auto px-6 py-8 max-[480px]:px-[16px]" aria-label="Public shelves"><h2 id="author-public-shelves" tabIndex={-1} className="font-sans text-2xl mb-4 scroll-mt-[136px] max-[480px]:text-[1.125rem] max-[480px]:leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Chosen public shelves</h2>{listedBooks.length > 0 && <a href="#author-published-stories" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => publishedPageHeading.current?.focus({ preventScroll: true }));
                 }}>Skip to published stories</a>}{publicShelves.length > 1 && <nav id="author-shelf-shortcuts" aria-label="Jump to a public shelf" className="mb-4 flex flex-wrap gap-2">
