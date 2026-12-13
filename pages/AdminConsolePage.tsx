@@ -93,11 +93,20 @@ const Metric = ({ label, value, detail }: { label: string; value: unknown; detai
 
 function Overview({ data, navigate }: { data: AdminOverview; navigate: (section: Section, keyboardTrigger?: HTMLButtonElement) => void }) {
   const rawActivity = Array.isArray(data.activity) ? data.activity : null;
-  const activity = rawActivity?.filter(item =>
+  const validActivity = rawActivity?.filter(item =>
     item && typeof item.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.day)
     && recordedDate(item.day + 'T12:00:00')
     && Number.isSafeInteger(item.signups) && item.signups >= 0
     && Number.isSafeInteger(item.stories) && item.stories >= 0) ?? [];
+  const activityByDay = new Map<string, (typeof validActivity)[number]>();
+  const conflictingDays = new Set<string>();
+  for (const day of validActivity) {
+    const expected = activityByDay.get(day.day);
+    if (!expected) activityByDay.set(day.day, day);
+    else if (expected.signups !== day.signups || expected.stories !== day.stories) conflictingDays.add(day.day);
+  }
+  const activity = Array.from(activityByDay.values()).filter(day => !conflictingDays.has(day.day));
+  const incompleteActivity = Boolean(conflictingDays.size || (rawActivity && validActivity.length < rawActivity.length));
   const maximum = activity.reduce((max, item) => Math.max(max, item.signups, item.stories), 1);
   const countPhrase = (count: number, singular: string, plural: string) => `${number(count)} ${count === 1 ? singular : plural}`;
   const signupLabel = (count: number) => countPhrase(count, 'signup', 'signups');
@@ -119,7 +128,7 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
         <div className="ac-panel-heading"><div><span className="ac-kicker">Last seven days</span><h2>Platform activity</h2></div><Activity size={19} /></div>
         {activity.length === 0 ? <p className="ac-muted" role="status">{rawActivity?.length === 0 ? 'No daily activity has been recorded.' : 'Activity chart unavailable.'}</p> : <>
           <div className="ac-chart-legend"><span><i className="ac-dot signups" /> Signups</span><span><i className="ac-dot stories" /> New stories</span></div>
-          {rawActivity && activity.length < rawActivity.length && <p className="ac-muted">Some days could not be shown.</p>}
+          {incompleteActivity && <p className="ac-muted" role="status">Some days could not be shown.</p>}
           <div className="ac-chart" role="img" aria-label={activity.map(item => `${dayLabel(item.day)}: ${signupLabel(item.signups)}, ${storyLabel(item.stories)}`).join('; ')}>
             {activity.map(item => <div className="ac-chart-day" key={item.day}>
               <div className="ac-chart-bars">
