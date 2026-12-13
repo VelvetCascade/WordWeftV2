@@ -341,7 +341,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) {
   .reader-experience.reader-v2 .reader-toc-header .reader-toc-jump-current { min-height: 44px; }
 }
 .reader-experience.reader-v2 .reader-toc-jump-current:focus-visible {
