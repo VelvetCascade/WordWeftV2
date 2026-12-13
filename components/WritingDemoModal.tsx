@@ -21,6 +21,23 @@ const topics = [
     { label: 'Preview & publish', title: 'Review before you release', icon: Send },
 ];
 
+const revealTourTopic = (list: HTMLElement, topic: HTMLButtonElement) => {
+    const viewport = list.getBoundingClientRect();
+    const item = topic.getBoundingClientRect();
+    const left = viewport.left + list.clientLeft;
+    const right = left + list.clientWidth;
+    if (list.scrollWidth > list.clientWidth) {
+        if (item.left < left) list.scrollLeft += item.left - left;
+        else if (item.right > right) list.scrollLeft += item.right - right;
+    }
+    if (list.scrollHeight > list.clientHeight) {
+        const top = viewport.top + list.clientTop;
+        const bottom = top + list.clientHeight;
+        if (item.top < top) list.scrollTop += item.top - top;
+        else if (item.bottom > bottom) list.scrollTop += item.bottom - bottom;
+    }
+};
+
 /** The tour describes the live studio instead of maintaining a second, simulated editor. */
 export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onClose, onStartWriting, finishLabel = 'Start writing', onOpenTool }) => {
     const [step, setStep] = useState(0);
@@ -44,20 +61,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
         if (!isOpen || !list) return;
         const selected = list.querySelector<HTMLButtonElement>('[aria-current="step"]');
         if (!selected) return;
-        const viewport = list.getBoundingClientRect();
-        const item = selected.getBoundingClientRect();
-        const left = viewport.left + list.clientLeft;
-        const right = left + list.clientWidth;
-        if (list.scrollWidth > list.clientWidth) {
-            if (item.left < left) list.scrollLeft += item.left - left;
-            else if (item.right > right) list.scrollLeft += item.right - right;
-        }
-        if (list.scrollHeight > list.clientHeight) {
-            const top = viewport.top + list.clientTop;
-            const bottom = top + list.clientHeight;
-            if (item.top < top) list.scrollTop += item.top - top;
-            else if (item.bottom > bottom) list.scrollTop += item.bottom - bottom;
-        }
+        revealTourTopic(list, selected);
     }, [isOpen, step]);
 
     if (!isOpen) return null;
@@ -73,10 +77,11 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                     <button type="button" onClick={onClose} aria-label="Close writing tools tour" data-dialog-focus><X size={21} aria-hidden="true" /></button>
                 </header>
                 <div className="ww-writing-tour-body">
-                    <nav ref={topicsRef} className="ww-writing-tour-topics" aria-label="Tour topics">
+                    <nav ref={topicsRef} className="ww-writing-tour-topics" aria-label="Tour topics" onFocus={event => {
+                        if (event.target instanceof HTMLButtonElement) revealTourTopic(event.currentTarget, event.target);
+                    }}>
                         {topics.map((topic, index) => <button type="button" key={topic.label} aria-current={step === index ? 'step' : undefined} onClick={() => setStep(index)}><topic.icon size={18} aria-hidden="true" /><span>{topic.label}</span></button>)}
                     </nav>
-                    <p id="writing-tour-topics-phone-help" className="hidden max-[680px]:block border-b border-[var(--tour-line)] px-4 py-2 text-xs text-[var(--tour-muted)]">Swipe the topics to see more, or use Next to go step by step.</p>
                     <div className="ww-writing-tour-content focus:outline focus:outline-2 focus:outline-inset" ref={contentRef} tabIndex={0} role="region" aria-label={`${current.label} guidance`}>
                         <span className="ww-writing-tour-topic-icon"><TopicIcon size={24} aria-hidden="true" /></span>
                         <h3 aria-live="polite">{current.title}</h3>
@@ -112,6 +117,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                             <div className="ww-writing-tour-tip"><Info size={18} aria-hidden="true" /><span>Published chapters open to readers immediately. The release review tells you whether WordWeft will notify followers. Sharing a community release is a separate action.</span></div>
                             {onOpenTool && <div className="ww-writing-tour-tool-actions"><button type="button" onClick={() => openTool('preview')}><BookOpenText size={18} aria-hidden="true" />Open reader preview</button></div>}
                         </>}
+                        <p className="hidden max-[680px]:block !text-xs !leading-relaxed">Swipe topics or use Next.</p>
                     </div>
                 </div>
                 <footer className="ww-writing-tour-footer">

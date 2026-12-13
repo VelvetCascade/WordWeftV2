@@ -138,6 +138,17 @@ const App: React.FC = () => {
     if (accountUpdateEpoch !== sessionEpoch.current) return;
     setCurrentUser(current => accountUpdateEpoch === sessionEpoch.current && sessionAuthenticated.current && current?.id === updatedUser.id ? updatedUser : current);
   }, [accountUpdateEpoch]);
+  const handleFollowingChange = useCallback((targetId: string, following: boolean) => {
+    setCurrentUser(current => {
+      if (accountUpdateEpoch !== sessionEpoch.current || !sessionAuthenticated.current || !current
+          || current.id !== currentUser?.id || !Array.isArray(current.following) || current.following.includes(targetId) === following) return current;
+      return {
+        ...current,
+        following: following ? [...current.following, targetId] : current.following.filter(id => id !== targetId),
+        followingCount: Math.max(0, (current.followingCount ?? current.following.length) + (following ? 1 : -1)),
+      };
+    });
+  }, [accountUpdateEpoch, currentUser?.id]);
 
   // Preserve the complete intended destination through sign-in and onboarding.
   const navigateTo = (target: Page) => {
@@ -567,7 +578,7 @@ const App: React.FC = () => {
       case 'book-details':
         return <BookDetailsPage bookId={page.bookId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignInWithStoryReturn={tab => { setIntendedPage({ ...page, tab }); window.location.hash = '/auth'; }} onSignInToReview={() => { setIntendedPage({ name: 'book-details', bookId: page.bookId, tab: 'reviews' }); window.location.hash = '/auth'; }} />;
       case 'reader':
-        return <ReaderPage bookId={page.bookId} chapterIndex={page.chapterIndex} chapterId={page.chapterId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} />;
+        return <ReaderPage bookId={page.bookId} chapterIndex={page.chapterIndex} chapterId={page.chapterId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} onFollowingChange={handleFollowingChange} />;
       case 'writer-dashboard':
         return <WriterDashboardPage currentUser={currentUser!} onUserUpdate={handleAccountUpdate} />;
       case 'writer-create-book':
@@ -609,16 +620,7 @@ const App: React.FC = () => {
       case 'feedback':
         return <FeedbackPage draftOwner={currentUser?.id ?? null} />;
       case 'author':
-        return <AuthorPage authorId={page.authorId} currentUser={currentUser} onFollowingChange={(targetId, following) => {
-          setCurrentUser(current => {
-            if (accountUpdateEpoch !== sessionEpoch.current || !current || current.id !== currentUser?.id || current.following.includes(targetId) === following) return current;
-            return {
-              ...current,
-              following: following ? [...current.following, targetId] : current.following.filter(id => id !== targetId),
-              followingCount: Math.max(0, (current.followingCount ?? current.following.length) + (following ? 1 : -1))
-            };
-          });
-        }} onSignIn={() => {
+        return <AuthorPage authorId={page.authorId} currentUser={currentUser} onFollowingChange={handleFollowingChange} onSignIn={() => {
           const entry = readHistoryState().wordWeftAuthor;
           const tab = entry?.authorId === page.authorId && (entry.tab === 'published' || entry.tab === 'about' || entry.tab === 'posts') ? entry.tab : undefined;
           const currentRoute = parseRoute(window.location.pathname + window.location.search);

@@ -54,3 +54,7 @@
   .ww-writing-tour-footer { padding: 14px 18px; }
   .ww-writing-tour-footer button { padding-inline: 12px; }
 }
+@media (max-width: 680px) and (max-height: 430px) {
+  .ww-writing-tour-content { padding-top: 12px; }
+  .ww-writing-tour-topic-icon { display: none; }
+}
