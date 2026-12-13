@@ -75,6 +75,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [shelfRefresh, setShelfRefresh] = useState<{ authorId: string; shelfId: string; failed: boolean } | null>(null);
     const shelfRefreshRequest = useRef<symbol | null>(null);
     const [removedShelfNotice, setRemovedShelfNotice] = useState<{ authorId: string; name: string } | null>(null);
+    const [missingShelfStory, setMissingShelfStory] = useState<{ authorId: string; headingId: string; href: string } | null>(null);
     useEffect(() => () => { shelfRefreshRequest.current = null; }, [authorId]);
     const refreshPublicShelf = async (shelfId: string, trigger: HTMLButtonElement) => {
         if (shelfRefreshRequest.current) return;
@@ -219,6 +220,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             if (!destination.isConnected) return;
             updateHistoryState({ wordWeftAuthorStoryReturn: undefined });
             if (!target && !fromShelf) setMissingReturnedStory({ authorId, page });
+            if (!target && fromShelf && shelfHeading && typeof saved.href === 'string') {
+                setMissingShelfStory({ authorId, headingId: shelfHeading.id, href: saved.href });
+            }
             const active = document.activeElement;
             if (active !== document.body && active?.id !== 'main-content' && active !== authorResultHeading.current) return;
             destination.focus({ preventScroll: true });
@@ -792,7 +796,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         heading.scrollIntoView({ block: 'start', behavior: 'instant' });
                     }}><bdi dir="auto">{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <span> · shelf {(index + 1).toLocaleString()}</span>}{shelf.booksUnavailable ? <small className="block font-normal">Shelf unavailable</small>
                         : shelf.incompleteBooks && <small className="block font-normal">Some stories unavailable</small>}</a>)}
-                </nav>}{publicShelves.map((shelf, index) => <div key={shelf.id} className="mb-8"><h3 id={publicShelfHeadingId(shelf.id)} tabIndex={-1} className="text-lg mb-3 break-words scroll-mt-[136px] focus-visible:outline focus-visible:outline-2"><bdi>{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <> · shelf {(index + 1).toLocaleString()}</>}{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}{shelf.incompleteBooks && ' shown'}</>}</h3>{shelf.booksUnavailable || shelf.incompleteBooks ? <div className="mb-2 text-sm text-text-body dark:text-dark-text-body">
+                </nav>}{publicShelves.map((shelf, index) => {
+                const headingId = publicShelfHeadingId(shelf.id);
+                const showMissingStory = missingShelfStory?.authorId === authorId && missingShelfStory.headingId === headingId &&
+                    !shelf.books.some(book => `/book/${encodeURIComponent(book.id)}` === missingShelfStory.href);
+                const missingStoryId = `${headingId}-missing-story`;
+                return <div key={shelf.id} className="mb-8"><h3 id={headingId} aria-describedby={showMissingStory ? missingStoryId : undefined} tabIndex={-1} className="text-lg mb-3 break-words scroll-mt-[136px] focus-visible:outline focus-visible:outline-2"><bdi>{publicShelfLabel(shelf.name)}</bdi>{publicShelfCopies(publicShelfNames[index]) > 1 && <> · shelf {(index + 1).toLocaleString()}</>}{!shelf.booksUnavailable && <> · {countLabel(shelf.books.length, 'story', 'stories')}{shelf.incompleteBooks && ' shown'}</>}</h3>
+                {showMissingStory && <p id={missingStoryId} role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{shelf.booksUnavailable || shelf.incompleteBooks ? 'Your previous story couldn’t be confirmed on this shelf.' : 'That story is no longer listed on this shelf.'}</p>}
+                {shelf.booksUnavailable || shelf.incompleteBooks ? <div className="mb-2 text-sm text-text-body dark:text-dark-text-body">
                 <p role="status" id={`${publicShelfHeadingId(shelf.id)}-refresh`}>{shelfRefresh?.authorId === authorId && shelfRefresh.shelfId === shelf.id
                     ? shelfRefresh.failed ? 'This shelf still couldn’t load. The rest of the portfolio remains available.' : 'Reloading stories on this shelf…'
                     : shelf.incompleteBooks && shelf.books.length ? 'Some stories on this shelf couldn’t be shown. The available stories are still here.' : 'Stories on this shelf could not be loaded.'}</p>
@@ -805,7 +816,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     if (window.location.hash !== '#author-shelf-shortcuts') window.location.hash = '#author-shelf-shortcuts';
                     link.focus({ preventScroll: true });
                     link.scrollIntoView({ block: 'center' });
-                }}>Back to shelf shortcuts</a>}</div>)}</section>}
+                }}>Back to shelf shortcuts</a>}</div>;
+            })}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
                 {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{authorName}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
