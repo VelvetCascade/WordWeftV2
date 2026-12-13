@@ -51,7 +51,7 @@
 .seo-book-grid .seo-missing-cover { margin-bottom: 1rem; }
 .seo-book-header .seo-missing-cover { width: min(100%, 240px); flex: 0 0 auto; }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (pointer: coarse) {
   .seo-chapters a {
     display: inline-flex;
     align-items: center;
