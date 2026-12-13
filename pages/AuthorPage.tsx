@@ -216,7 +216,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const publishedPageHeading = useRef<HTMLHeadingElement>(null);
     const paginationTrigger = useRef<HTMLAnchorElement | null>(null);
     const publishedStoryGrid = useRef<HTMLDivElement>(null);
-    const [missingReturnedStory, setMissingReturnedStory] = useState<{ authorId: string; page: number } | null>(null);
+    const [missingReturnedStory, setMissingReturnedStory] = useState<{ authorId: string; page: number; href: string } | null>(null);
+    const showMissingPublishedStory = missingReturnedStory?.authorId === authorId && missingReturnedStory.page === page
+        && !booksLoading && !booksLoadError
+        && !pageBooks.some(book => `/book/${encodeURIComponent(book.id)}` === missingReturnedStory.href);
     const rememberPublishedStory = (event: React.MouseEvent<HTMLDivElement>, shelfHeadingId?: string) => {
         if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey ||
             event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
@@ -244,7 +247,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         const frame = requestAnimationFrame(() => {
             if (!destination.isConnected) return;
             updateHistoryState({ wordWeftAuthorStoryReturn: undefined });
-            if (!target && !fromShelf) setMissingReturnedStory({ authorId, page });
+            if (!target && !fromShelf && typeof saved.href === 'string') setMissingReturnedStory({ authorId, page, href: saved.href });
             if (!target && fromShelf && shelfHeading && typeof saved.href === 'string') {
                 setMissingShelfStory({ authorId, headingId: shelfHeading.id, href: saved.href });
             }
@@ -848,8 +851,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{authorName}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
                 {selectedTab === 'published' && (
                     <>
-                        <h2 id="author-published-stories" ref={publishedPageHeading} tabIndex={-1} className="mb-4 scroll-mt-[136px] text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories{(page > 1 || hasNextPage) && <> · Page {page.toLocaleString()}</>}</h2>
-                        {missingReturnedStory?.authorId === authorId && missingReturnedStory.page === page && <p role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">That story is no longer listed on this portfolio page.</p>}
+                        <h2 id="author-published-stories" aria-describedby={showMissingPublishedStory ? "author-returned-story-status" : undefined} ref={publishedPageHeading} tabIndex={-1} className="mb-4 scroll-mt-[136px] text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories{(page > 1 || hasNextPage) && <> · Page {page.toLocaleString()}</>}</h2>
+                        {showMissingPublishedStory && <p id="author-returned-story-status" role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">{bookListIncomplete ? 'Your previous story couldn’t be confirmed on this portfolio page.' : 'That story is no longer listed on this portfolio page.'}</p>}
                         {/* Genre tags for the author's works */}
                         {bookStats.genres.length > 0 && (
                             <div className="flex flex-wrap gap-2 mb-8">
