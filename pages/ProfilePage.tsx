@@ -42,14 +42,14 @@ const StatCard: React.FC<{
                 <p className="font-sans text-3xl font-bold tracking-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{value}</p>
             </div>
             <div>
-                <p className="text-sm font-medium text-text-body dark:text-dark-text-body">{label}</p>
+                <p className={`text-sm font-medium text-text-body dark:text-dark-text-body ${onClick ? 'underline underline-offset-2' : ''}`}>{label}</p>
                 {subLabel && <p className="mt-1 text-xs text-gray-400">{subLabel}</p>}
             </div>
         </>
     );
     const className = `ww-profile-stat-card h-full w-full rounded-2xl bg-background p-6 text-left dark:bg-dark-surface-alt ${onClick ? 'cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-dark-surface' : ''}`;
     return onClick
-        ? <button ref={buttonRef} type="button" className={className} onClick={onClick}>{content}</button>
+        ? <button ref={buttonRef} type="button" aria-haspopup="dialog" className={className} onClick={onClick}>{content}</button>
         : <div className={className}>{content}</div>;
 };
 
