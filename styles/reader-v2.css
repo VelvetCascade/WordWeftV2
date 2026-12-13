@@ -1112,3 +1112,21 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Let each saved story use the full row once a cover and details no longer fit side by side. */
+@media (max-width: 220px) {
+  html .ww-library-v2 .ww-library-books-v2:not(.is-cover-grid) .ww-library-book-v2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  html .ww-library-v2 .ww-library-books-v2:not(.is-cover-grid) .ww-library-book-actions {
+    grid-column: 1;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  html .ww-library-v2 .ww-library-books-v2:not(.is-cover-grid) .ww-library-book-chapters {
+    overflow-wrap: anywhere;
+  }
+}
