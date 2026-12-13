@@ -1,4 +1,5 @@
 import { useDialog } from '../hooks/useDialog';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { createPortal } from 'react-dom';
 import { ResilientImage } from './ResilientImage';
 import React, { useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from 'react';
@@ -368,13 +369,17 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     dialogId,
     isOpen,
     onClose,
-    author,
+    author: suppliedAuthor,
     authorBooks,
     authorBooksStatus = 'ready',
     authorBooksIncomplete = false,
     onRetryAuthorBooks,
     url,
 }) => {
+    const author = useMemo(() => {
+        const name = (typeof suppliedAuthor.name === 'string' && decodeDisplayEntities(suppliedAuthor.name).trim()) || 'Unnamed author';
+        return name === suppliedAuthor.name ? suppliedAuthor : { ...suppliedAuthor, name };
+    }, [suppliedAuthor]);
     const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
