@@ -45,7 +45,7 @@
   }
 }
 
-@media (max-width: 540px) {
+@container founding-commission (max-width: 520px) {
   .ww-app .fw-page .fw-commission-table {
     min-width: 0;
     table-layout: fixed;

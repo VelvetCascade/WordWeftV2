@@ -26,7 +26,7 @@
 .fw-program-block li { padding-left:4px; margin-top:7px; }
 .fw-page a,.fw-admin-page a { color:#6b432f; text-underline-offset:3px; }
 .fw-program-block a,.fw-contact-section a { text-decoration:underline; font-weight:500; }
-.fw-table-wrap { overflow-x:auto; margin:16px 0; border:1px solid #dcd7ce; border-radius:7px; }
+.fw-table-wrap { container: founding-commission / inline-size; overflow-x:auto; margin:16px 0; border:1px solid #dcd7ce; border-radius:7px; }
 .fw-commission-table { border-collapse:collapse; width:100%; min-width:520px; font-size:12px; line-height:1.7; background:#fff; }
 .fw-commission-table th,.fw-commission-table td { padding:12px; text-align:left; vertical-align:top; border-right:1px solid #e2ded6; border-bottom:1px solid #e2ded6; }
 .fw-commission-table th { color:#191c1c; background:#f2f1eb; font-weight:500; }
