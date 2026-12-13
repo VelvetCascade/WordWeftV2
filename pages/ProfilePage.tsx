@@ -1,5 +1,5 @@
 import '../styles/account-v2.css';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Book, User } from '../types';
 import { BookCard } from '../components/BookCard';
 import { Footer } from '../components/Footer';
@@ -122,6 +122,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     }, [user.id]);
     const [isShareOpen, setIsShareOpen] = useState(false);
     const [profileLoadError, setProfileLoadError] = useState('');
+    const [portfolioIncomplete, setPortfolioIncomplete] = useState(false);
     const [loadAttempt, setLoadAttempt] = useState(0);
     const portfolioHeading = useRef<HTMLHeadingElement>(null);
     const portfolioRetryButton = useRef<HTMLButtonElement>(null);
@@ -141,12 +142,30 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
         if (retryOwner.current !== user.id) { retryOwner.current = null; return; }
         if (portfolioLoading) return;
         retryOwner.current = null;
-        if (profileLoadError && document.activeElement === portfolioHeading.current) portfolioRetryButton.current?.focus();
-    }, [portfolioLoading, profileLoadError, user.id]);
+        if (document.activeElement !== portfolioHeading.current) return;
+        const target = (profileLoadError || portfolioIncomplete) ? portfolioRetryButton.current : portfolioHeading.current;
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        const bounds = target.getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [portfolioLoading, profileLoadError, portfolioIncomplete, user.id]);
+    const retryPortfolio = (event: React.MouseEvent<HTMLButtonElement>) => {
+        retryOwner.current = event.detail === 0 && document.activeElement === event.currentTarget ? user.id : null;
+        if (retryOwner.current !== null) {
+            portfolioHeading.current?.focus({ preventScroll: true });
+            portfolioHeading.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+        setPortfolioLoading(true);
+        setLoadAttempt(attempt => attempt + 1);
+    };
 
     const [intent] = useState(() => readOptionalValue(`ww_userRole:${user.id}`));
     const hasPrivateDrafts = user.writtenBooks?.some(book => book.publicationStatus === 'draft') ?? false;
-    const hasKnownPublishedWork = user.writtenBooks?.some(book => book.publicationStatus === 'published') ?? false;
+    const knownPublishedIds = useMemo(() => (user.writtenBooks ?? [])
+        .filter(book => book?.publicationStatus === 'published' && typeof book.id === 'string' && book.id.trim())
+        .map(book => book.id), [user.writtenBooks]);
+    const hasKnownPublishedWork = user.writtenBooks?.some(book => book?.publicationStatus === 'published') ?? false;
     const showKnownPortfolioRecovery = hasKnownPublishedWork && (portfolioLoading || !!profileLoadError);
     const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || showKnownPortfolioRecovery || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC').map(shelf => ({
@@ -185,22 +204,28 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
         let active = true;
         setPortfolioLoading(true);
         setProfileLoadError('');
+        setPortfolioIncomplete(false);
         api.getBooksByAuthor(user.id)
             .then(books => {
                 if (!active) return;
                 const readable = [...new Map(books.filter(book => book && typeof book.id === 'string'
                     && book.id.trim() && book.publicationStatus === 'published').map(book => [book.id, book] as const)).values()];
-                if (!readable.length && hasKnownPublishedWork) {
+                const statusConfirmed = new Set(books.filter(book => book && typeof book.id === 'string'
+                    && (book.publicationStatus === 'published' || book.publicationStatus === 'draft')).map(book => book.id));
+                const incomplete = (hasKnownPublishedWork && knownPublishedIds.length === 0)
+                    || knownPublishedIds.some(id => !statusConfirmed.has(id));
+                if (!readable.length && incomplete) {
                     setProfileLoadError('Your published stories are missing from this list. Try loading them again.');
                     return;
                 }
+                setPortfolioIncomplete(incomplete);
                 setWrittenBooks(readable);
             })
             .catch(() => {
                 if (active) setProfileLoadError('Your published stories could not be loaded.');
             }).finally(() => { if (active) setPortfolioLoading(false); });
         return () => { active = false; };
-    }, [user.id, loadAttempt, hasKnownPublishedWork]);
+    }, [user.id, loadAttempt, knownPublishedIds, hasKnownPublishedWork]);
 
     return (
         <div className="account-v2-profile ww-profile-page">
@@ -269,13 +294,12 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                         <div><span>Written by you</span><h2 id="portfolio-heading" ref={portfolioHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your published work</h2><p>This is the work readers see when they visit your portfolio.</p></div>
                         <a href="/write/book/create" className="ww-profile-action-link"><PlusIcon className="h-4 w-4" /> New story</a>
                     </div>
+                    {!portfolioLoading && !profileLoadError && portfolioIncomplete && <div className="ww-section-retry">
+                        <p id="your-profile-portfolio-partial" role="status">Some of your published stories couldn’t be verified in this list. The stories that loaded are shown below.</p>
+                        <button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-partial" className="v2-button secondary" onClick={retryPortfolio}>Retry published work</button>
+                    </div>}
                     {portfolioLoading ? <p role="status" className="py-8 text-sm">Loading your published work…</p>
-                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p id="your-profile-portfolio-error">{profileLoadError}</p><button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-error" className="min-h-11 font-bold underline" onClick={event => {
-                        retryOwner.current = event.detail === 0 && document.activeElement === event.currentTarget ? user.id : null;
-                        if (retryOwner.current !== null) portfolioHeading.current?.focus({ preventScroll: true });
-                        setPortfolioLoading(true);
-                        setLoadAttempt(attempt => attempt + 1);
-                    }}>Retry published work</button></div>
+                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p id="your-profile-portfolio-error">{profileLoadError}</p><button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-error" className="min-h-11 font-bold underline" onClick={retryPortfolio}>Retry published work</button></div>
                     : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} mobileGenreBelowCover onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
                 </section>}
             </div>
