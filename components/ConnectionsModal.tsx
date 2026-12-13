@@ -8,6 +8,7 @@ import { XMarkIcon, UserCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
 import { ResilientImage } from './ResilientImage';
 import { plainText } from '../seo/metadata.mjs';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 const connectionBioText = (value: unknown) => {
     if (typeof value !== 'string') return '';
@@ -99,8 +100,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
             fetchFn(userId).then(data => {
                 if (!active) return;
                 if (!Array.isArray(data)) throw new Error('These connections could not be loaded.');
-                const readable = data.filter(user => user && typeof user.id === 'string' && user.id.trim() &&
-                    typeof user.name === 'string' && user.name.trim());
+                const readable = data.flatMap(user => {
+                    if (!user || typeof user.id !== 'string' || !user.id.trim() || typeof user.name !== 'string') return [];
+                    const name = decodeDisplayEntities(user.name).trim();
+                    return name ? [{ ...user, name }] : [];
+                });
                 if (data.length && !readable.length) throw new Error('These connections could not be loaded.');
                 setPartialConnections(readable.length < data.length);
                 const seen = new Set<string>();
