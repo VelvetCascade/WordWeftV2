@@ -187,3 +187,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 @media (pointer: coarse), (max-width: 730px) {
   .ac-shell :is(.ac-table-link, .ac-table-action) { min-height: 44px; min-width: 44px; }
 }
+
+@media (max-width: 730px) {
+  .ac-brand { min-height: 44px; }
+}

@@ -376,7 +376,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
 
   return <div className="ac-shell">
     <aside className="ac-sidebar" aria-label="Admin console navigation">
-      <a className="ac-brand" href="/"><span className="ac-brand-mark">W</span><span>WordWeft<small>Administration</small></span></a>
+      <a className="ac-brand" href="/" aria-label="WordWeft public home"><span className="ac-brand-mark">W</span><span>WordWeft<small>Administration</small></span></a>
       <div className="ac-sidebar-label">WORKSPACE</div>
       <nav className="ac-sidebar-links" aria-label="Admin sections">
         {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={event => navigate(item.key, event.detail === 0 ? event.currentTarget : undefined)} aria-current={section === item.key ? 'page' : undefined}>
