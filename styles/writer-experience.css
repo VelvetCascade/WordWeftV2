@@ -29,3 +29,33 @@
   overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
 }
 .ww-import-progress-eyebrow bdi { text-transform: none; }
+
+/* Leave room for the query and selected status on very narrow chapter lists. */
+@media (max-width: 260px) {
+  .ww-manage-chapter-filters > div > svg:first-child { display: none; }
+
+  .ww-manage-chapter-filters > label {
+    width: 100%;
+    min-inline-size: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .ww-manage-chapter-filters > label > select {
+    width: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 200px) {
+  .ww-manage-chapter-filters > div { flex-wrap: wrap; }
+  .ww-manage-chapter-filters > div > input {
+    flex: 1 0 100%;
+    padding-inline: 6px;
+  }
+  .ww-manage-chapter-filters > div > button { margin-inline-start: auto; }
+  .ww-manage-chapter-filters > label > select { font-size: 14px; padding-inline: 4px; }
+}
