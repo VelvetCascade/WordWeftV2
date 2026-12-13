@@ -250,11 +250,16 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteChanged = !sameTaste(taste, appliedTaste);
     useEffect(() => {
         if (!currentOpeningKey) return;
-        if (previousOpening.current && previousOpening.current !== currentOpeningKey && !restoreOpeningFocus.current) {
+        if (previousOpening.current && previousOpening.current !== currentOpeningKey && !restoreOpeningFocus.current && !feedRecoveryTrigger.current) {
             cardRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
         }
         previousOpening.current = currentOpeningKey;
     }, [currentOpeningKey]);
+
+    const focusOpeningTitle = useCallback(() => {
+        cardRef.current?.focus({ preventScroll: true });
+        openingHeading.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, []);
 
     useEffect(() => {
         const origin = restoreOpeningFocus.current;
@@ -262,20 +267,19 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         restoreOpeningFocus.current = null;
         if (document.activeElement !== document.body && document.activeElement !== origin) return;
         if (error) retryOpeningButton.current?.focus();
-        else if (current) {
-            cardRef.current?.focus({ preventScroll: true });
-            openingHeading.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
-        }
+        else if (current) focusOpeningTitle();
         else emptyOpeningsHeading.current?.focus();
-    }, [loading, current, error]);
+    }, [loading, current, error, focusOpeningTitle]);
 
     useEffect(() => {
         const trigger = feedRecoveryTrigger.current;
         if (loading || !trigger) return;
         feedRecoveryTrigger.current = null;
         if (document.activeElement !== trigger && document.activeElement !== document.body) return;
-        (error ? retryOpeningButton.current : current ? cardRef.current : emptyOpeningsHeading.current)?.focus();
-    }, [loading, current, error]);
+        if (error) retryOpeningButton.current?.focus();
+        else if (current) focusOpeningTitle();
+        else emptyOpeningsHeading.current?.focus();
+    }, [loading, current, error, focusOpeningTitle]);
 
     const loadFeed = useCallback(async (excluded = seen, requestedTaste = selectedTaste, resume = journeyRef.current) => {
         const generation = ++feedGenerationRef.current;
