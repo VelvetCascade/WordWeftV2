@@ -627,12 +627,15 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const rememberRankedStory = (event: React.MouseEvent<HTMLDivElement>) => {
     if (isLoading || loadedSortMode !== sortMode || event.defaultPrevented || event.button !== 0 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('h3 a[href^="/book/"]') : null;
+    const clicked = event.target instanceof Element ? event.target : null;
+    const control = clicked?.closest('a,button');
+    const link = control instanceof HTMLAnchorElement ? control
+      : !control ? clicked?.closest('article.ww-book-card')?.querySelector<HTMLAnchorElement>('h3 a[href^="/book/"]') : null;
     const href = link?.getAttribute('href');
     const entryId = readHistoryState().wordWeftEntryId;
-    if (!href || !entryId) return;
-    updateHistoryState({ wordWeftHomeRankedStoryReturn: event.detail === 0 && document.activeElement === link
-      ? { entryId, viewerId, path: window.location.pathname + window.location.search, mode: sortMode, href } : undefined });
+    if (!href?.startsWith('/book/') || !entryId) return;
+    updateHistoryState({ wordWeftHomeRankedStoryReturn: { entryId, viewerId, path: window.location.pathname + window.location.search, mode: sortMode, href,
+      keyboard: event.detail === 0 && document.activeElement === link } });
     flushHistoryState();
   };
   useLayoutEffect(() => {
@@ -644,13 +647,17 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         typeof saved.href !== 'string') return;
     const links = Array.from(sortedStories.current?.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]') ?? []);
     const link = links.find(item => item.getAttribute('href') === saved.href);
-    const target = link ?? (loadError ? sortRetryButton.current ?? initialRetryButton.current : shelfHeading.current);
-    if (!target || (document.activeElement !== document.body && document.activeElement?.id !== 'main-content')) return;
-    updateHistoryState({ wordWeftHomeRankedStoryReturn: undefined });
-    target.focus({ preventScroll: true });
-    const bounds = target.getBoundingClientRect();
-    const height = window.visualViewport?.height ?? window.innerHeight;
-    if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const keyboard = saved.keyboard !== false;
+    const target = link ?? (keyboard ? (loadError ? sortRetryButton.current ?? initialRetryButton.current : shelfHeading.current) : null);
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftHomeRankedStoryReturn: undefined });
+      if (!target?.isConnected || (document.activeElement !== document.body && document.activeElement?.id !== 'main-content')) return;
+      if (keyboard) target.focus({ preventScroll: true });
+      const bounds = target.getBoundingClientRect();
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [books, isLoading, loadedSortMode, loadError, sortMode, viewerId]);
   const [activeShelf, setActiveShelf] = useState(() => {
     const saved = readHistoryState().wordWeftHomeShelf;
