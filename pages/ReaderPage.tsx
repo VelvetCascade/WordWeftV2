@@ -2968,7 +2968,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                                 event.preventDefault();
                                 goToChapter(nextReleasedIndex, event.detail === 0);
-                            }}>{nextChapterRequiresSignIn ? 'Open next chapter' : nextChapterIsPreview ? 'Preview next chapter' : 'Read next chapter'} <ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
+                            }}><span className="min-w-0 [overflow-wrap:anywhere]">{nextChapterRequiresSignIn ? 'Open next chapter (sign-in required)' : nextChapterIsPreview ? 'Preview next chapter' : 'Read next chapter'}</span> <ChevronRightIcon className="w-5 h-5 shrink-0" aria-hidden="true" /></a>
                         ) : (
                             <a className="reader-next-chapter-link reader-return-story-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
