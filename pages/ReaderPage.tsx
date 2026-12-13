@@ -716,6 +716,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const chapterRetryButton = useRef<HTMLButtonElement>(null);
     const chapterRetryHeading = useRef<HTMLHeadingElement>(null);
+    const storyEntryErrorHeading = useRef<HTMLHeadingElement>(null);
     const [unavailableChapter, setUnavailableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const restrictedChapterHeading = useRef<HTMLHeadingElement>(null);
     const unavailableChapterHeading = useRef<HTMLHeadingElement>(null);
@@ -2315,8 +2316,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const showChapterRetry = !chapterContent && !!book && !!chapter && retryableChapter?.bookId === book.id && retryableChapter?.chapterId === chapter.id;
     const showBookRetry = !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
     useLayoutEffect(() => {
-        if (document.activeElement === document.body) (missingChapterHeading.current ?? unclassifiedChapterHeading.current ?? chapterRetryHeading.current)?.focus();
-    }, [book?.id, chapter?.id, isLoading, isChapterLoading, chapterContent, showChapterRetry, restrictedChapterId, unavailableChapter]);
+        if (document.activeElement !== document.body) return;
+        const heading = missingChapterHeading.current ?? unclassifiedChapterHeading.current ?? chapterRetryHeading.current
+            ?? (!isLoading ? storyEntryErrorHeading.current : null);
+        heading?.focus();
+    }, [book?.id, chapter?.id, isLoading, isChapterLoading, chapterContent, showChapterRetry, restrictedChapterId, unavailableChapter, bookEntryFailure]);
     if ((isLoading && !showBookRetry) || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} loadingStory={!book} />;
     if (book && !chapter && chapterId) return (
         <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
@@ -2334,7 +2338,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const canRetry = bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
         return <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="reader-book-entry-status">
-                <h1 id="reader-book-entry-status">{canRetry ? 'This story couldn’t load' : 'This story isn’t available'}</h1>
+                <h1 id="reader-book-entry-status" ref={storyEntryErrorHeading} tabIndex={-1}>{canRetry ? 'This story couldn’t load' : 'This story isn’t available'}</h1>
                 <p id="reader-story-retry-state" role="status">{canRetry && isLoading ? 'Loading this story again. You can still browse other stories.' : canRetry ? 'Try loading the story again without losing this chapter’s address.' : 'Check the link, or browse for another story.'}</p>
                 <div className="reader-sign-in-gate-actions">
                     {canRetry && <button type="button" ref={bookRetryButton} aria-busy={isLoading || undefined} aria-disabled={isLoading || undefined} aria-describedby="reader-story-retry-state" className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
