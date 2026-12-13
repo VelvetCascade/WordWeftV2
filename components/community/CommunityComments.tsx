@@ -244,6 +244,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [incompleteComments, setIncompleteComments] = useState(false);
+  const [partialRetryFailed, setPartialRetryFailed] = useState(false);
   const [commentPageNotice, setCommentPageNotice] = useState('');
   const generation = useRef(0);
   const loadedCursors = useRef(new Set<string>());
@@ -251,23 +252,45 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const { user } = useCommunitySession();
   useEffect(() => {
     const controller = new AbortController(); generation.current += 1;
-    loadedCursors.current.clear();
     const request = { postId: post.id, viewerId: user?.id, added: new Map<string, CommunityComment>() };
     initialRead.current = request;
     const keep = retryVisibleComments.current?.postId === post.id && retryVisibleComments.current.viewerId === user?.id;
+    const priorPageCount = keep ? loadedCursors.current.size : 0;
     retryVisibleComments.current = null;
     setKeepingVisibleComments(keep);
-    setLoading(true); setError(''); if (!keep) { setComments([]); setCursor(null); setIncompleteComments(false); } setMore(false); setCommentPageNotice('');
-    api.getComments(post.id, undefined, controller.signal).then(page => {
+    setLoading(true); setError(''); setPartialRetryFailed(false);
+    if (!keep) { loadedCursors.current.clear(); setComments([]); setCursor(null); setIncompleteComments(false); }
+    setMore(false); setCommentPageNotice('');
+    const reload = async () => {
+      const refreshedCursors = new Set<string>();
+      let next: string | null = null;
+      let refreshed: CommunityComment[] = [];
+      let incomplete = false;
+      let repeated = false;
+      for (let index = 0; index <= priorPageCount; index += 1) {
+        const page = await api.getComments(post.id, next ?? undefined, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(page?.items)) throw new Error('WordWeft couldn’t read the comments. Try loading them again.');
+        const readable = page.items.filter(comment => readableComment(comment, post.id));
+        incomplete ||= readable.length !== page.items.length;
+        refreshed = mergeById(refreshed, readable);
+        if (next) refreshedCursors.add(next);
+        next = typeof page.nextCursor === 'string' && page.nextCursor.trim() ? page.nextCursor : null;
+        if (!next) break;
+        if (refreshedCursors.has(next)) { next = null; repeated = true; break; }
+      }
+      // Replace the visible window only after its pages have all answered.
+      loadedCursors.current = refreshedCursors;
+      setIncompleteComments(incomplete);
+      const fresh = mergeById(refreshed, [...request.added.values()]);
+      setComments(previous => keep && incomplete ? mergeById(previous, fresh) : fresh);
+      setCursor(next);
+      if (repeated) setCommentPageNotice('WordWeft couldn’t confirm another page. The comments loaded so far are still here.');
+    };
+    void reload().catch(err => {
       if (controller.signal.aborted) return;
-      if (!Array.isArray(page?.items)) throw new Error('WordWeft couldn’t read the comments. Try loading them again.');
-      const readable = page.items.filter(comment => readableComment(comment, post.id));
-      setIncompleteComments(readable.length !== page.items.length);
-      const fresh = mergeById(readable, [...request.added.values()]);
-      setComments(previous => keep && readable.length !== page.items.length ? mergeById(previous, fresh) : fresh);
-      setCursor(typeof page.nextCursor === 'string' && page.nextCursor.trim() ? page.nextCursor : null);
-    }).catch(err => {
-      if (!controller.signal.aborted) setError(communityError(err));
+      if (keep) setPartialRetryFailed(true);
+      else setError(communityError(err));
     }).finally(() => {
       if (initialRead.current === request) initialRead.current = null;
       if (!controller.signal.aborted) setLoading(false);
@@ -279,7 +302,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   }, [post.id, retry, user?.id]);
   const pagedFocus = useRef<{ trigger: HTMLButtonElement; ids: string[]; failed: boolean } | null>(null);
   const loadMore = async (keyboardTrigger?: HTMLButtonElement, retrying = false) => {
-    if (!cursor || more) return;
+    if (!cursor || more || loading) return;
     const current = generation.current;
     const known = new Set(comments.map(comment => comment.id));
     setMore(true); setCommentPageNotice(''); if (!retrying) setError('');
@@ -426,7 +449,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     {loading && !keepingVisibleComments ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} linked={group.root === linkedComment} post={post} knownCommentIds={loadedCommentIds} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} loadingEarlier={more} onLookForParent={group.orphan && cursor && !error ? loadMore : undefined} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} linked={comment === linkedComment} post={post} knownCommentIds={loadedCommentIds} onUpdate={update} onAdded={added} />)}</div>}</div>)}
     {commentPageNotice && <p role="status" className="community-muted">{commentPageNotice}</p>}
     {incompleteComments && <div className="community-muted">
-      <p id="community-partial-comments" role="status">{loading ? 'Retrying missing comments. The comments already shown are still here.' : 'Some comments couldn’t be shown.'}</p>
+      <p id="community-partial-comments" role="status">{loading ? 'Retrying missing comments. The comments already shown are still here.' : partialRetryFailed ? 'Couldn’t reload missing comments. The comments already shown are still here.' : 'Some comments couldn’t be shown.'}</p>
       <button type="button" className="community-button min-h-11" aria-disabled={loading || undefined} aria-describedby="community-partial-comments" onClick={() => {
         if (loading) return;
         retryVisibleComments.current = { postId: post.id, viewerId: user?.id };
@@ -453,7 +476,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
         firstRetryFocus.current = { trigger: event.currentTarget, postId: post.id, userId: user?.id };
       }
       setRetry(value => value + 1);
-    }} />}{cursor && !error && <button type="button" className="community-button community-load-more" aria-disabled={more || undefined} aria-busy={more || undefined} onClick={event => {
+    }} />}{cursor && !error && <button type="button" className="community-button community-load-more" aria-disabled={more || loading || undefined} aria-busy={more || undefined} onClick={event => {
       void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined);
     }}>{more ? 'Loading…' : 'More comments'}</button>}
   </section>;
