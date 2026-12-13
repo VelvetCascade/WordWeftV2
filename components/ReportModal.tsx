@@ -171,7 +171,14 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                 </div> : <form onSubmit={submit}>
                     <p className="report-eyebrow">Private report</p><h2 id="report-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Tell us what’s wrong.</h2>
                     <p className="report-target [overflow-wrap:anywhere]">Reporting: <strong>{targetLabel && `${targetLabel}: `}<bdi dir="auto">{targetTitle}</bdi></strong></p>
-                    <fieldset ref={reasonsRef} aria-busy={submitting || undefined} disabled={submitting}><legend>Choose the closest reason</legend><div className="report-reasons">
+                    <fieldset ref={reasonsRef} aria-busy={submitting || undefined} disabled={submitting} onFocus={event => {
+                        const reason = event.target;
+                        if (!(reason instanceof HTMLInputElement) || reason.type !== 'radio' || !reason.matches(':focus-visible')) return;
+                        requestAnimationFrame(() => {
+                            if (document.activeElement !== reason) return;
+                            reason.closest('label')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                        });
+                    }}><legend>Choose the closest reason</legend><div className="report-reasons">
                         {CATEGORIES.map(item => <label key={item.value} className={category === item.value ? 'selected' : ''}>
                             <input type="radio" name="report-category" aria-labelledby={`${reasonPrefix}-${item.value}-label`} aria-describedby={`${reasonPrefix}-${item.value}-help`} value={item.value} checked={category === item.value} onChange={() => { setCategory(item.value); if (!receiptUnconfirmed) setError(''); }} />
                             <span><strong id={`${reasonPrefix}-${item.value}-label`}>{item.label}</strong>{category === item.value && <span aria-hidden="true" className="ml-2 text-xs font-semibold">Selected</span>}<small id={`${reasonPrefix}-${item.value}-help`}>{item.help}</small></span>
