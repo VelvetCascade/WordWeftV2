@@ -277,7 +277,11 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       </aside>
       <div className="community-main">
         <div className="community-mobile-circles"><label>Explore a circle<select aria-describedby={!directoryConfirmed ? error ? "community-mobile-directory-error" : loadingCircles ? "community-mobile-directory-loading" : undefined : undefined} value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : 'Circle unavailable'}</option>}{circles.some(item => item.joined) && <optgroup label="Your circles">{circles.filter(item => item.joined).map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}{circles.some(item => !item.joined) && <optgroup label="Explore circles">{circles.filter(item => !item.joined).map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}</select></label>{loadingCircles && !directoryConfirmed && <p id="community-mobile-directory-loading" className="community-muted" role="status">Loading circles… You can still browse all conversations.</p>}{error && !directoryConfirmed && <div><p id="community-mobile-directory-error" className="community-muted">Circles couldn’t load.</p><button type="button" className="community-button min-h-11" aria-describedby="community-mobile-directory-error" onClick={event => {
-          if (event.detail === 0) event.currentTarget.closest('.community-mobile-circles')?.querySelector('select')?.focus({ preventScroll: true });
+          if (event.detail === 0) {
+            const picker = event.currentTarget.closest('.community-mobile-circles')?.querySelector('select');
+            picker?.focus({ preventScroll: true });
+            picker?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+          }
           setRetry(value => value + 1);
         }}>Retry circle list</button></div>}</div>
         {circle && <details key={circle.id} className="community-compact-rules" onKeyDown={event => {
