@@ -401,8 +401,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             }}>Clear genre search</button>}
                             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                                 {filteredGenres.map(g => (
-                                    <button key={g} type="button" aria-pressed={selectedGenreKeys.has(genreSelectionKey(g))} onClick={() => toggleGenre(g)} dir="auto" className={`min-w-0 max-w-full [overflow-wrap:anywhere] px-3 py-1 rounded-full text-start text-xs font-bold transition-colors ${selectedGenreKeys.has(genreSelectionKey(g)) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>
-                                        {g}
+                                    <button key={g} type="button" aria-pressed={selectedGenreKeys.has(genreSelectionKey(g))} onClick={() => toggleGenre(g)} dir="auto" className={`inline-flex min-w-0 max-w-full items-center gap-1 px-3 py-1 rounded-full text-start text-xs font-bold transition-colors ${selectedGenreKeys.has(genreSelectionKey(g)) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>
+                                        {selectedGenreKeys.has(genreSelectionKey(g)) && <span aria-hidden="true" data-genre-selected-mark className="shrink-0">✓</span>}
+                                        <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
                                     </button>
                                 ))}
                                 {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
