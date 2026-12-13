@@ -324,6 +324,17 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const [replyCheckNotice, setReplyCheckNotice] = useState('');
     const replyInFlight = useRef(false);
     const replyTrigger = useRef<HTMLButtonElement>(null);
+    const returnFromReplyComposer = useRef(false);
+    useLayoutEffect(() => {
+        if (isReplying || !returnFromReplyComposer.current) return;
+        returnFromReplyComposer.current = false;
+        const target = replyTrigger.current;
+        if (!target || (document.activeElement !== document.body && document.activeElement !== target)) return;
+        target.focus({ preventScroll: true });
+        const rect = target.getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (rect.top < 96 || rect.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [isReplying]);
     const [replyPosted, setReplyPosted] = useState(false);
     const [replyDiscarded, setReplyDiscarded] = useState(false);
     const replyKeyboardSubmit = useRef(false);
@@ -439,12 +450,13 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
 
                     {isReplying && (
                         <form id={`${repliesId}-composer`} onKeyDown={event => {
-                            if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isReplySending) return;
+                            if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                                event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isReplySending) return;
                             event.preventDefault();
                             event.stopPropagation();
+                            returnFromReplyComposer.current = true;
                             setReplyError('');
                             setIsReplying(false);
-                            replyTrigger.current?.focus({ preventScroll: true });
                         }} onSubmit={handleSubmitReply} className="mt-4 animate-slide-in-bottom">
                             <div className="flex gap-3">
                                 <span aria-hidden="true" className="hidden h-8 w-8 shrink-0 sm:inline-grid"><ResilientImage src={currentUser?.avatarUrl} fallbackLabel={currentUser?.name || "Reader"} alt="" className="h-8 w-8 rounded-full" loading="eager" /></span>
@@ -467,7 +479,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                     {replyCheckNotice && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{replyCheckNotice}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
                                         <button type="button" disabled={isReplySending} onClick={event => {
-                                            if (event.detail === 0 && document.activeElement === event.currentTarget) replyTrigger.current?.focus();
+                                            returnFromReplyComposer.current = event.detail === 0 && document.activeElement === event.currentTarget;
                                             setReplyError('');
                                             setIsReplying(false);
                                         }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">{replyContent.trim() ? "Keep draft" : "Cancel"}</button>
