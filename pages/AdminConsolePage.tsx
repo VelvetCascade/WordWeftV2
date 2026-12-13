@@ -74,13 +74,18 @@ const overviewCountText = (value: unknown) => {
   return count === null ? 'Unavailable' : number(count);
 };
 
-const Metric = ({ label, value, detail }: { label: string; value: unknown; detail: string }) => (
-  <div className="ac-metric">
+const Metric = ({ label, value, detail }: { label: string; value: unknown; detail: string }) => {
+  const count = overviewCount(value);
+  const formatted = count === null ? 'Unavailable' : number(count);
+  const wide = count !== null && Array.from(formatted).length >= 9;
+  return <div className="ac-metric">
     <span>{label}</span>
-    <strong className={overviewCount(value) === null ? 'ac-metric-unavailable' : undefined}>{overviewCountText(value)}</strong>
+    <strong className={count === null ? 'ac-metric-unavailable' : wide ? 'ac-metric-wide' : undefined}>
+      {wide && count !== null ? adminNumberFormat.formatToParts(count).map((part, index) => <React.Fragment key={index}>{part.value}{part.type === 'group' && <wbr />}</React.Fragment>) : formatted}
+    </strong>
     <small>{detail}</small>
-  </div>
-);
+  </div>;
+};
 
 function Overview({ data, navigate }: { data: AdminOverview; navigate: (section: Section, keyboardTrigger?: HTMLButtonElement) => void }) {
   const rawActivity = Array.isArray(data.activity) ? data.activity : null;

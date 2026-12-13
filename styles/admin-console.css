@@ -37,6 +37,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-metric>span { font-size:11px; color:var(--ac-copy); font-weight:650; }
 .ac-metric strong { margin:14px 0 10px; color:var(--ac-ink); font-size:clamp(27px,2.5vw,36px); font-weight:700; letter-spacing:-.055em; line-height:1; font-variant-numeric:tabular-nums; }
 :is(.ac-metric,.ac-breakdown) strong.ac-metric-unavailable { font-size:15px; overflow-wrap:anywhere; }
+.ac-metric strong.ac-metric-wide { font-size:clamp(20px,2.5vw,33px); overflow-wrap:anywhere; }
 .ac-metric small { color:#95877e; font-size:10px; line-height:1.35; }
 .ac-panels { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:17px; margin-bottom:17px; }
 .ac-panel { padding:24px; border:1px solid var(--ac-line); background:var(--ac-paper); border-radius:12px; min-width:0; }
