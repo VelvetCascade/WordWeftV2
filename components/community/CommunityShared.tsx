@@ -5,6 +5,7 @@ import { X, MessageCircle, BadgeCheck } from 'lucide-react';
 import type { User } from '../../types';
 import type { AuthorSummary } from '../../types/community';
 import { knownCommunityBadges } from '../../utils/community';
+import { manuscriptPlainText } from '../../utils/manuscriptText';
 import { ResilientImage } from '../ResilientImage';
 import '../../styles/community.css';
 
@@ -34,7 +35,10 @@ export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: s
   const calendarDate = datePrefix ? new Date(datePrefix + 'T00:00:00Z') : null;
   const calendarValid = !calendarDate || (Number.isFinite(calendarDate.getTime()) && calendarDate.toISOString().slice(0, 10) === datePrefix);
   const dateYear = dateOnly ? formattedDate?.getUTCFullYear() : formattedDate?.getFullYear();
-  const authorName = typeof author?.name === 'string' && author.name.trim() ? author.name.trim() : 'Author unavailable';
+  const savedAuthorName = typeof author?.name === 'string' ? author.name.trim() : '';
+  const readableAuthorName = /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(savedAuthorName)
+    ? manuscriptPlainText(savedAuthorName.replaceAll('<', '&lt;')) : savedAuthorName;
+  const authorName = readableAuthorName || 'Author unavailable';
   const authorId = typeof author?.id === 'string' && author.id.trim() ? author.id.trim() : null;
   const identity = <><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author?.avatarUrl} alt="" fallbackLabel={authorName} className="community-avatar-image" /></span><bdi dir="auto">{authorName}</bdi></>;
   return <div className="community-author relative !block min-h-[38px] ps-12">
