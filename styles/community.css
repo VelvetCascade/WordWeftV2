@@ -459,3 +459,37 @@
     margin-inline: -4px;
   }
 }
+
+@media (max-width: 200px) {
+  .community-post-page .community-post-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 2px;
+    align-items: start;
+  }
+
+  .community-post-page .community-post-header .community-author {
+    grid-area: 1 / 1 / 2 / -1;
+    padding-inline-start: 0;
+  }
+
+  .community-post-page .community-post-header .community-post-menu {
+    grid-area: 1 / 2;
+    align-self: start;
+  }
+
+  .community-post-page .community-post-header .community-avatar {
+    position: static;
+    translate: none;
+    transform: none;
+    margin-block-end: 8px;
+  }
+
+  .community-post-page .community-post-header .community-author-name {
+    display: block;
+  }
+
+  .community-post-page .community-post-header .community-author-name > bdi {
+    display: block;
+  }
+}
