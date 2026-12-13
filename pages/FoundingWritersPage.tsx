@@ -165,6 +165,14 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
   const formHeading = useRef<HTMLHeadingElement>(null);
 
   const scrollToForm = () => formSection.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  const closeProgramDetails = (details: HTMLDetailsElement | null) => {
+    if (!details?.open) return;
+    details.open = false;
+    const summary = details.querySelector<HTMLElement>(':scope > summary');
+    summary?.focus({ preventScroll: true });
+    summary?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  };
+
   const jumpToApplication = () => {
     formHeading.current?.focus({ preventScroll: true });
     scrollToForm();
@@ -282,7 +290,12 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
 
         <section className="fw-program-section" aria-labelledby="founding-program-details">
           <div className="fw-content-shell">
-            <details className="fw-program-details">
+            <details className="fw-program-details" onKeyDown={event => {
+              if (event.key !== 'Escape' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+                  event.nativeEvent.isComposing || !event.currentTarget.open) return;
+              event.preventDefault();
+              closeProgramDetails(event.currentTarget);
+            }}>
             <summary id="founding-program-details">Read before applying <ChevronDown size={18} /></summary>
 
             <section className="fw-program-block">
@@ -335,6 +348,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
               <h3>Promotion of accepted stories</h3>
               <p>WordWeft may feature selected books, excerpts, story descriptions or covers on the platform and WordWeft social channels to introduce writers and stories to readers. The writer keeps ownership. If you have a concern about a particular promotional use, contact us so we can discuss it.</p>
             </section>
+            <div className="fw-program-block">
+              <button type="button" className="fw-secondary-button min-h-11" onClick={event => closeProgramDetails(event.currentTarget.closest('details'))}>Close program details</button>
+            </div>
             </details>
           </div>
         </section>
