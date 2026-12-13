@@ -570,10 +570,13 @@ async function drawQuoteCard(
     ctx.fillText('\u201C', W / 2, 65);
 
     // --- Quote text ---
-    const firstLetter = quoteText.match(/\p{Letter}/u)?.[0] ?? '';
-    const rtlQuote = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u.test(firstLetter);
+    const textDirection = (text: string): 'rtl' | 'ltr' => {
+        const firstLetter = text.match(/\p{Letter}/u)?.[0] ?? '';
+        return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u.test(firstLetter) ? 'rtl' : 'ltr';
+    };
+    const quoteDirection = textDirection(quoteText);
     ctx.save();
-    ctx.direction = rtlQuote ? 'rtl' : 'ltr';
+    ctx.direction = quoteDirection;
     const maxQuoteLines = 7;
     const quoteWidth = W - 200;
     let quoteFontSize = 46;
@@ -601,6 +604,9 @@ async function drawQuoteCard(
     const measureCredit = (text: string, weight: number, initialSize: number, spacing: number, color: string) => {
         let size = initialSize;
         const font = () => `${weight} ${size}px "Inter", sans-serif`;
+        const direction = textDirection(text);
+        ctx.save();
+        ctx.direction = direction;
         ctx.font = font();
         let lines = wrapText(ctx, text, creditWidth);
         while (lines.length > 2 && size > 22) {
@@ -614,7 +620,8 @@ async function drawQuoteCard(
             while (tail.length && ctx.measureText(tail.join('') + '…').width > creditWidth) tail.pop();
             visible[1] = tail.join('').trimEnd() + '…';
         }
-        return { lines: visible, font: font(), spacing, color };
+        ctx.restore();
+        return { lines: visible, font: font(), spacing, color, direction };
     };
     const storyTitle = quoteCredit(publicBookTitle(book)) || 'Untitled story';
     const credits = chapter ? [
@@ -634,7 +641,7 @@ async function drawQuoteCard(
     const quoteStartY = Math.min(preferredQuoteY, lastSafeQuoteY);
 
     ctx.save();
-    ctx.direction = rtlQuote ? 'rtl' : 'ltr';
+    ctx.direction = quoteDirection;
     setQuoteFont();
     ctx.fillStyle = t.text;
     displayedQuote.forEach((line, i) => {
@@ -652,7 +659,9 @@ async function drawQuoteCard(
     ctx.stroke();
 
     let infoY = divY + creditGap;
+    ctx.save();
     for (const credit of credits) {
+        ctx.direction = credit.direction;
         ctx.font = credit.font;
         ctx.fillStyle = credit.color;
         for (const line of credit.lines) {
@@ -660,6 +669,8 @@ async function drawQuoteCard(
             infoY += credit.spacing;
         }
     }
+
+    ctx.restore();
 
     // --- Footer branding ---
     const brandText = 'WORDWEFT';
