@@ -138,7 +138,15 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     if (!target) return;
     pollOptionFocus.current = null;
     if (document.activeElement !== target.trigger && document.activeElement !== document.body) return;
-    formRef.current?.querySelector<HTMLInputElement>(`[data-poll-option-index="${target.index}"]`)?.focus();
+    const option = formRef.current?.querySelector<HTMLInputElement>(`[data-poll-option-index="${target.index}"]`);
+    if (!option) return;
+    option.focus({ preventScroll: true });
+    const panel = option.closest('.community-modal');
+    const header = panel?.querySelector('.community-modal-header')?.getBoundingClientRect();
+    const bounds = option.getBoundingClientRect();
+    if (bounds.top < (header?.bottom ?? 0) || bounds.bottom > (panel?.getBoundingClientRect().bottom ?? window.innerHeight)) {
+      option.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    }
   }, [draft.pollOptions]);
   const didChooseInitialAttachment = useRef(false);
   const [error, setError] = useState('');
