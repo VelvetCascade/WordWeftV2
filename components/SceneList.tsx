@@ -115,6 +115,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         target?.scrollIntoView({block:'center',behavior:'instant'});
     },[loading,loadError,sceneRowsIncomplete]);
     const [editing, setEditing] = useState<Scene | 'new' | null>(null);
+    const [pasteWarning, setPasteWarning] = useState<'title' | 'setting' | 'time' | 'description' | null>(null);
+    useEffect(() => setPasteWarning(null), [editing]);
     const sceneFormHeading = useRef<HTMLHeadingElement>(null);
     useLayoutEffect(() => { if (editing) sceneFormHeading.current?.focus(); }, [editing]);
     const editingSceneId = editing && editing !== 'new' ? editing.id : null;
@@ -224,7 +226,31 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                 onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':draft.kind==='EVENT'?'Save event':'Save scene'}</button></div>} optionalFields={['kind','chronologyOrder']} key={editing==='new'?`new:${newKind}${newChapterScope}`:editing.id} ownerId={ownerId} journey={`scene:${bookId}:${editing==='new'?newDraftJourney:editing.id}`} initial={initial}>{(draft,update)=><>
             <h4 ref={sceneFormHeading} tabIndex={-1} className="font-bold mb-4 scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{editing==='new'?'New moment':'Edit moment'}</h4><div className="ww-planning-fields">
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-kind`}>Moment type</label><select id={`${prefix}-kind`} value={draft.kind} onChange={event=>update({...draft,kind:event.target.value as 'SCENE'|'EVENT'})}><option value="SCENE">Scene</option><option value="EVENT">Important event</option></select></div>
-                {(['title','setting','time','description'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='title'?(draft.kind==='EVENT'?'Event title':'Scene title'):field==='description'?'Description':field==='setting'?'Setting':'Time'}</label>{field==='description'?<textarea dir="auto" id={`${prefix}-${field}`} maxLength={2000} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/>:<input dir="auto" id={`${prefix}-${field}`} autoFocus={field==='title'} maxLength={field==='title'?100:200} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/>}</div>)}
+                {(['title','setting','time','description'] as const).map(field=>{
+                    const id=`${prefix}-${field}`;
+                    const limit=field==='description'?2000:field==='title'?100:200;
+                    const inputProps={
+                        id, dir:'auto' as const, maxLength:limit, value:draft[field],
+                        'aria-describedby':pasteWarning===field?`${id}-paste`:undefined,
+                        onChange:(event:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>{
+                            setPasteWarning(null);update({...draft,[field]:event.currentTarget.value});
+                        },
+                        onPaste:(event:React.ClipboardEvent<HTMLInputElement|HTMLTextAreaElement>)=>{
+                            const input=event.currentTarget;
+                            const replaced=(input.selectionEnd??0)-(input.selectionStart??0);
+                            const source=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n');
+                            const text=field==='description'?source:source.replace(/\n/g,'');
+                            const exceeds=input.value.length-replaced+text.length>limit;
+                            if(exceeds)event.preventDefault();
+                            setPasteWarning(exceeds?field:null);
+                        },
+                    };
+                    return <div className="ww-planning-field" key={field}>
+                        <label htmlFor={id}>{field==='title'?(draft.kind==='EVENT'?'Event title':'Scene title'):field==='description'?'Description':field==='setting'?'Setting':'Time'}</label>
+                        {field==='description'?<textarea {...inputProps}/>:<input {...inputProps} autoFocus={field==='title'}/>}
+                        {pasteWarning===field&&<p id={`${id}-paste`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten your text to fit {limit.toLocaleString()} characters.</p>}
+                    </div>;
+                })}
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-chapter`}>Chapter <small>(optional)</small></label><select id={`${prefix}-chapter`} value={draft.chapterId} aria-describedby={chapterLabels.has(draft.chapterId) ? `${prefix}-linked-chapter` : undefined} onChange={event=>update({...draft,chapterId:event.target.value})}><option value="">No chapter</option>{chapterChoices.map(chapter=><option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}{draft.chapterId&&!chapters.some(chapter=>chapter.id===draft.chapterId)&&<option value={draft.chapterId}>Previously linked chapter · currently unavailable</option>}</select>{chapterLabels.has(draft.chapterId) && <p id={`${prefix}-linked-chapter`} data-scene-linked-chapter className="mt-1 text-xs text-text-muted [overflow-wrap:anywhere] dark:text-dark-text-muted md:hidden">Selected: {chapterLabels.get(draft.chapterId)}</p>}</div>
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-position`}>Story time position <small>(optional)</small></label><input ref={positionRef} id={`${prefix}-position`} type="number" min={-100000} max={100000} step={1} value={draft.chronologyOrder} aria-invalid={positionError ? true : undefined} aria-describedby={`${prefix}-position-hint${positionError ? ` ${prefix}-position-error` : ''}`} onChange={event=>{setPositionError('');update({...draft,chronologyOrder:event.target.value});}}/>{positionError&&<p id={`${prefix}-position-error`} className="text-sm font-semibold text-danger dark:text-red-300" role="alert">{positionError}</p>}<small id={`${prefix}-position-hint`}>A whole number for chronology. Earlier numbers come first; equal numbers mean simultaneous events. This never changes chapter order. Use Time above for dates or labels such as “Day 3”.</small></div>
                 <PlanningLoadState loading={characterData.loading} error={characterData.loadError} retry={characterData.retry} label="character choices"/>
