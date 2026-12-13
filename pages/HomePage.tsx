@@ -548,6 +548,16 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
 };
 
 
+type HomeSortMode = 'most_read' | 'most_viewed' | 'recent_update' | 'new';
+const isHomeSortMode = (value: unknown): value is HomeSortMode =>
+  value === 'most_read' || value === 'most_viewed' || value === 'recent_update' || value === 'new';
+function readHomeSortMode(viewerId: string | null): HomeSortMode {
+  if (typeof window === 'undefined') return 'most_read';
+  const saved = readHistoryState().wordWeftHomeSort;
+  return saved?.path === window.location.pathname + window.location.search && saved.viewerId === viewerId
+    && isHomeSortMode(saved.mode) ? saved.mode : 'most_read';
+}
+
 export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = null }) => {
   const [books, setBooks] = useState<api.ListedBook[]>([]);
   const [rankedGenres, setRankedGenres] = useState<{ name: string; bookCount: number; readCount: number }[]>([]);
@@ -575,8 +585,14 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const genreShelfHeading = useRef<HTMLHeadingElement>(null);
   const genreRetryTarget = useRef<HTMLButtonElement>(null);
   const genreRetryFocus = useRef(false);
-  const [sortMode, setSortMode] = useState<'most_read' | 'most_viewed' | 'recent_update' | 'new'>('most_read');
+  const [sortMode, setSortMode] = useState<HomeSortMode>(() => readHomeSortMode(viewerId));
   const [loadedSortMode, setLoadedSortMode] = useState(sortMode);
+  useEffect(() => { setSortMode(readHomeSortMode(viewerId)); }, [viewerId]);
+  const chooseHomeSort = (mode: string) => {
+    if (!isHomeSortMode(mode)) return;
+    setSortMode(mode);
+    updateHistoryState({ wordWeftHomeSort: { path: window.location.pathname + window.location.search, viewerId, mode } });
+  };
   const [loadedSortComplete, setLoadedSortComplete] = useState(false);
   const shelfHeading = useRef<HTMLHeadingElement>(null);
   const sortRetryButton = useRef<HTMLButtonElement>(null);
@@ -608,6 +624,34 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       : sortedStories.current?.querySelector<HTMLAnchorElement>('h3 a') ?? firstRecoveredStory.current;
     destination?.focus();
   }, [isLoading, loadError, books]);
+  const rememberRankedStory = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (isLoading || loadedSortMode !== sortMode || event.defaultPrevented || event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('h3 a[href^="/book/"]') : null;
+    const href = link?.getAttribute('href');
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!href || !entryId) return;
+    updateHistoryState({ wordWeftHomeRankedStoryReturn: event.detail === 0 && document.activeElement === link
+      ? { entryId, viewerId, path: window.location.pathname + window.location.search, mode: sortMode, href } : undefined });
+    flushHistoryState();
+  };
+  useLayoutEffect(() => {
+    if (isLoading || loadedSortMode !== sortMode || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftHomeRankedStoryReturn;
+    if (!saved || saved.entryId !== state.wordWeftEntryId || saved.viewerId !== viewerId ||
+        saved.path !== window.location.pathname + window.location.search || saved.mode !== sortMode ||
+        typeof saved.href !== 'string') return;
+    const links = Array.from(sortedStories.current?.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]') ?? []);
+    const link = links.find(item => item.getAttribute('href') === saved.href);
+    const target = link ?? (loadError ? sortRetryButton.current ?? initialRetryButton.current : shelfHeading.current);
+    if (!target || (document.activeElement !== document.body && document.activeElement?.id !== 'main-content')) return;
+    updateHistoryState({ wordWeftHomeRankedStoryReturn: undefined });
+    target.focus({ preventScroll: true });
+    const bounds = target.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [books, isLoading, loadedSortMode, loadError, sortMode, viewerId]);
   const [activeShelf, setActiveShelf] = useState(() => {
     const saved = readHistoryState().wordWeftHomeShelf;
     return saved?.path === window.location.pathname + window.location.search && saved.viewerId === viewerId && typeof saved.genre === 'string' && saved.genre.length <= 120 ? saved.genre : '';
@@ -879,7 +923,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         closeDisclosureAndRevealSummary(event.currentTarget);
       }}><summary>Artwork credits</summary><p id="home-artwork-new-tab">Artwork sources open in a new tab.</p><ul>{featuredArtwork.map(art => <li key={art.file}><a href={art.source} target="_blank" rel="noopener noreferrer" aria-describedby="home-artwork-new-tab">{art.title}</a><span>{art.artist}{art.date ? `, ${art.date}` : ''} · {art.genre}</span></li>)}</ul><p>The Metropolitan Museum of Art, Open Access. Public domain images (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer" aria-describedby="home-artwork-new-tab">CC0</a>).</p></details>}
     </section>}
-    {shelfSortAvailable && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading" ref={shelfHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={value => setSortMode(value as typeof sortMode)} /></div>
+    {shelfSortAvailable && <section className="v2-discovery-section v2-shelf" aria-labelledby="shelf-heading"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Your next read</p><h2 id="shelf-heading" ref={shelfHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">A little more to discover.</h2></div><SortDropdown options={SORT_OPTIONS} value={sortMode} onChange={chooseHomeSort} /></div>
       {loadError ? <div className="ww-section-retry" role="alert"><p id="home-sort-error">Couldn’t load “{requestedOrder}”. {books.length ? <>Still showing “{loadedOrder}”.</> : 'There are no earlier stories to show.'}</p><button type="button" ref={sortRetryButton} aria-describedby="home-sort-error" className="v2-button secondary" onClick={event => {
           restoreSortRetryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
           if (restoreSortRetryFocus.current) shelfHeading.current?.focus({ preventScroll: true });
@@ -887,7 +931,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry sort</button></div>
         : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”.{books.length > 0 && <> Still showing “{loadedOrder}”.</>}</p>
         : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `${loadedSortComplete ? 'All ' : ''}${books.length === 1 ? `${books.length.toLocaleString()} story` : `${books.length.toLocaleString()} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.${loadedSortComplete ? '' : ' The full total isn’t confirmed.'}` : loadedSortComplete ? `No stories are available for “${loadedOrder}”.` : `No stories were returned for “${loadedOrder}”.`} Try another sort to see more.</p>}
-      <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} mobileGenreBelowCover onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+      <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading} onClickCapture={rememberRankedStory}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} mobileGenreBelowCover onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
     {!availableShelves.length && (genreShelvesLoading || genreShelvesError || genreShelvesAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
       <div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" id="home-genre-shelves-heading">Choose a shelf.</h2></div>
