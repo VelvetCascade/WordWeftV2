@@ -224,6 +224,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [otp, setOtp] = useState('');
     const [otpCodeRejected, setOtpCodeRejected] = useState(false);
     const otpInput = useRef<HTMLInputElement>(null);
+    const otpRequestReceipt = useRef<HTMLParagraphElement>(null);
     const [otpResendCooldown, setOtpResendCooldown] = useState(0);
     const otpResendAt = useRef(0);
     const [resendingOtp, setResendingOtp] = useState(false);
@@ -678,7 +679,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                : typeof receipt === 'string' ? receipt.trim() || defaultMessage : rawMessage.trim() || defaultMessage;
            setOtp(current => current === oldCode ? '' : current);
            setSuccessMsg(message);
-           if (focusTrigger && document.activeElement === focusTrigger) otpInput.current?.focus();
+           if (focusTrigger && document.activeElement === focusTrigger) {
+               const field = otpInput.current;
+               field?.focus();
+               requestAnimationFrame(() => {
+                   const receipt = otpRequestReceipt.current;
+                   if (!field || document.activeElement !== field || !receipt) return;
+                   const bottom = (window.visualViewport?.offsetTop ?? 0) + (window.visualViewport?.height ?? innerHeight) - 12;
+                   const offset = receipt.getBoundingClientRect().bottom - bottom;
+                   if (offset > 0) window.scrollBy({ top: offset, behavior: 'instant' });
+               });
+           }
            startOtpResendCooldown();
         } catch (err: any) {
            setError(getFriendlyError(err));
@@ -831,7 +842,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         inputRef={otpInput}
                                         invalid={otpCodeRejected}
                                         label="Verification Code"
-                                        extraDescription={error ? "ww-auth-form-error otp-email-destination" : "otp-email-destination"}
+                                        extraDescription={["otp-email-destination", error ? "ww-auth-form-error" : undefined, successMsg ? "otp-request-receipt" : undefined].filter(Boolean).join(" ")}
                                         helpText={`${otp.length.toLocaleString()} of ${(6).toLocaleString()} digits entered. Keep any leading zero.`}
                                         type="text"
                                         placeholder="······"
@@ -845,6 +856,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         required={true}
                                     />
                                 </div>
+                                {successMsg && <p ref={otpRequestReceipt} id="otp-request-receipt" dir="auto" role="status" className="ww-account-message success mb-3 text-xs text-success font-sans leading-tight font-semibold [overflow-wrap:anywhere]">{successMsg}</p>}
                                 <button
                                     type="button"
                                     disabled={otpResendCooldown > 0 || isLoading}
@@ -929,7 +941,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {error && <p id="ww-auth-form-error" role="alert" dir="auto" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>}
-                        {successMsg && (view !== 'forgot' || resetRequested) && <p id={view === 'forgot' ? 'reset-request-receipt' : undefined} role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold [overflow-wrap:anywhere]">{view === 'forgot' ? <>If an account uses <bdi dir="ltr">{resetRequestedEmail}</bdi>, a reset link is on its way. Check your inbox and spam folder.</> : successMsg}</p>}
+                        {successMsg && view !== 'otp' && (view !== 'forgot' || resetRequested) && <p id={view === 'forgot' ? 'reset-request-receipt' : undefined} role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold [overflow-wrap:anywhere]">{view === 'forgot' ? <>If an account uses <bdi dir="ltr">{resetRequestedEmail}</bdi>, a reset link is on its way. Check your inbox and spam folder.</> : successMsg}</p>}
 
                         <button type="submit" aria-describedby={error ? "ww-auth-form-error" : undefined} onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             {isLoading ? 'Processing...' : (
