@@ -6,7 +6,7 @@
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  inline-size: 56px;
+  inline-size: max(56px, 2.75rem);
   block-size: 44px;
   color: var(--ww-brand);
   background: var(--ww-paper-soft);
@@ -20,7 +20,7 @@
 }
 
 .ww-app .account-v2-auth :is(#newPassword, #confirmPassword) {
-  padding-inline-end: 64px;
+  padding-inline-end: max(64px, calc(2.75rem + 8px));
 }
 
 /* Keep the checklist heading subordinate to the form title. */
