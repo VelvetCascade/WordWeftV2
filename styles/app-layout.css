@@ -226,3 +226,27 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
     line-height: 1;
   }
 }
+
+/* Give the home link and the three header actions separate targets at high zoom. */
+@media (max-width: 239px) {
+  html .v2-nav-wrap { margin-inline: 1px; }
+  html .v2-nav-wrap > .v2-nav { grid-template-columns: minmax(44px, 1fr) auto; gap: 0; padding-inline: 0; }
+
+  html .v2-nav .v2-brand {
+    justify-self: start;
+    inline-size: 44px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: center;
+  }
+
+  html .v2-nav .v2-brand > span { display: none; }
+  html .v2-nav-actions { gap: 0; }
+  html .v2-nav-actions > :is(.v2-icon-button, .v2-signin) {
+    inline-size: 44px;
+    min-inline-size: 44px;
+    flex: 0 0 44px;
+  }
+
+  html .v2-nav .v2-signin { padding-inline: 0; justify-content: center; text-align: center; }
+}
