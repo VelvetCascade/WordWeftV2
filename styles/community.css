@@ -531,3 +531,21 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep full post-format labels and their selected marks in the composer. */
+@media (max-width: 200px) {
+  .community-modal > .community-composer {
+    padding-inline: 8px;
+  }
+
+  .community-composer .community-formats button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 4px;
+    max-inline-size: 100%;
+    padding-inline: 7px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+}
