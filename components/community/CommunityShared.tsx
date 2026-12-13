@@ -32,11 +32,16 @@ export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: s
   const dateSource = typeof date === 'string' ? date.trim() : '';
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateSource);
   const datePrefix = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/.exec(dateSource)?.[0];
-  const formattedDate = dateSource ? new Date(dateOnly ? `${dateSource}T00:00:00Z` : dateSource) : null;
+  // An old timestamp without an offset is not an exact instant. An assumed
+  // local zone can even silently shift the clock time across a DST gap.
+  const floatingDay = /^(\d{4}-\d{2}-\d{2})[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/i.exec(dateSource)?.[1];
+  const dayOnly = dateOnly ? dateSource : floatingDay;
+  const invalidUnzonedClock = datePrefix && !dateOnly && !floatingDay && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(dateSource);
+  const formattedDate = dateSource && !invalidUnzonedClock ? new Date(dayOnly ? `${dayOnly}T00:00:00Z` : dateSource) : null;
   const calendarDate = datePrefix ? new Date(datePrefix + 'T00:00:00Z') : null;
   const calendarValid = !calendarDate || (Number.isFinite(calendarDate.getTime()) && calendarDate.toISOString().slice(0, 10) === datePrefix);
-  const dateYear = dateOnly ? formattedDate?.getUTCFullYear() : formattedDate?.getFullYear();
-  const currentYear = dateOnly ? new Date().getUTCFullYear() : new Date().getFullYear();
+  const dateYear = dayOnly ? formattedDate?.getUTCFullYear() : formattedDate?.getFullYear();
+  const currentYear = dayOnly ? new Date().getUTCFullYear() : new Date().getFullYear();
   const savedAuthorName = typeof author?.name === 'string' ? author.name.trim() : '';
   const readableAuthorName = /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(savedAuthorName)
     ? manuscriptPlainText(savedAuthorName.replaceAll('<', '&lt;')) : savedAuthorName;
@@ -45,7 +50,7 @@ export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: s
   const identity = <><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author?.avatarUrl} alt="" fallbackLabel={authorName} className="community-avatar-image" /></span><bdi dir="auto">{authorName}</bdi></>;
   return <div className="community-author relative !block min-h-[38px] ps-12">
   {authorId ? <a href={`/author/${encodeURIComponent(authorId)}`} className="community-author-name">{identity}</a> : <span className="community-author-name">{identity}</span>}<span className="community-badges">{knownCommunityBadges(author?.badges).map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date != null && (calendarValid && formattedDate && Number.isFinite(formattedDate.getTime())
-    ? <time dateTime={dateSource}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', year: dateYear === currentYear ? undefined : 'numeric', ...(dateOnly ? { timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit' }) })}</time>
+    ? <time dateTime={dayOnly ?? dateSource}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', year: dateYear === currentYear ? undefined : 'numeric', ...(dayOnly ? { timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit' }) })}{floatingDay && ' · Time zone unavailable'}</time>
     : <span className="community-muted text-xs">Date unavailable</span>)}
 </div>;
 };
