@@ -834,15 +834,20 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     updateHistoryState({ wordWeftHomeShelfStoryReturn: undefined });
     shelf.scrollTo({ left: saved.left, behavior: 'instant' });
     shelfPositions.current.set(selectedShelf, shelf.scrollLeft);
-    const active = document.activeElement;
-    if (!saved.keyboard || active !== document.body && active?.id !== 'main-content' && active !== link) return;
-    link.focus({ preventScroll: true });
-    const bounds = link.getBoundingClientRect();
-    const rail = shelf.getBoundingClientRect();
-    const height = window.visualViewport?.height ?? window.innerHeight;
-    if (bounds.left < rail.left || bounds.right > rail.right || bounds.top < 96 || bounds.bottom > height - 68) {
-      link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-    }
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!link.isConnected || active !== document.body && active?.id !== 'main-content' && active !== link) return;
+      if (saved.keyboard) link.focus({ preventScroll: true });
+      const bounds = link.getBoundingClientRect();
+      const rail = shelf.getBoundingClientRect();
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      const outsideVertically = bounds.top < 96 || bounds.bottom > height - 68;
+      if (bounds.left < rail.left || bounds.right > rail.right || outsideVertically) {
+        link.scrollIntoView({ block: outsideVertically ? 'center' : 'nearest', inline: 'nearest', behavior: 'instant' });
+        shelfPositions.current.set(selectedShelf, shelf.scrollLeft);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [genreBooks, genreShelvesLoading, selectedShelf, viewerId]);
   const [shelfClips, setShelfClips] = useState(false);
   useEffect(() => {
