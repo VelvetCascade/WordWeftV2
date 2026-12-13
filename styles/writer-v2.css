@@ -107,7 +107,7 @@
 .ww-studio-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 13px 16px; margin: 14px 0; border: 1px solid #e9c8c5; border-radius: 7px; background: #fff3f1; color: #a5403b; font-size: 14px; line-height: 1.6; }
 .ww-studio-alert button { min-height: 36px; text-decoration: underline; }
 .ww-studio-empty { display: grid; justify-items: center; gap: 14px; padding: 55px 20px; text-align: center; color: var(--studio-muted); }
-.ww-studio-empty h3 { color: var(--studio-ink); font-size: 22px; font-weight: 600; }
+.ww-studio-empty :is(h2, h3) { color: var(--studio-ink); font-size: 22px; font-weight: 600; }
 .ww-studio-empty p { max-width: 400px; font-size: 13px; line-height: 1.7; }
 .ww-studio-comment { margin-bottom: 24px; padding: 25px; border-radius: 11px; border: 1px solid var(--studio-line); background: var(--studio-paper); }
 .ww-studio-comment header { display: flex; align-items: center; gap: 13px; }
