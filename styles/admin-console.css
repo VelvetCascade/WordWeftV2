@@ -208,3 +208,28 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-activity-counts ul { display: grid; gap: 8px; margin-block-end: 8px; }
 .ac-activity-counts li { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; padding-block: 6px; border-block-end: 1px solid var(--ac-line); color: var(--ac-copy); }
 .ac-activity-counts time { font-weight: 650; color: var(--ac-ink); }
+
+@media (max-width: 360px) {
+  .ac-pager {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ac-pager > span,
+  .ac-pager > button:nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .ac-pager > span {
+    margin-inline: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-pager > button {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+}
