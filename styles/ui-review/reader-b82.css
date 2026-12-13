@@ -37,3 +37,11 @@
     white-space: nowrap;
   }
 }
+
+@media (forced-colors: active) {
+  .reader-experience.reader-v2 .reader-discussion-scopes button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
