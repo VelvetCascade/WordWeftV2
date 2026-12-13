@@ -43,7 +43,12 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     const context = useWriterEditorState(editor);
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState('');
-    const [error, setError] = useState('');
+    const [feedback, setFeedback] = useState<{ kind: 'input' | 'selection'; message: string } | null>(null);
+    const error = feedback?.message;
+    const updateValue = (next: string) => {
+        setValue(next);
+        setFeedback(current => current?.kind === 'input' ? null : current);
+    };
     const selection = useRef<EditorEntryTarget>({ from: 0, to: 0, notePosition: null, deleted: false });
     const formOpen = useRef(false);
     const [editingNote, setEditingNote] = useState(false);
@@ -59,7 +64,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         const existingLink = kind === 'link' ? editor.getAttributes('link').href || '' : '';
         setEditingLink(Boolean(existingLink));
         setValue(kind === 'link' ? existingLink : note?.attrs.note || '');
-        setError(''); formOpen.current = true; setOpen(true);
+        setFeedback(null); formOpen.current = true; setOpen(true);
     };
     useEffect(() => {
         const followTarget = ({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) => {
@@ -77,20 +82,20 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     }, [editor, kind, shortcut]);
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
-        if (selection.current.deleted) { setError('The selected content changed while this form was open. Close it and select the content again.'); return; }
+        if (selection.current.deleted) { setFeedback({ kind: 'selection', message: 'The selected content changed while this form was open. Close it and select the content again.' }); return; }
         const input = value.trim();
         if (kind === 'link' && input) {
             if (!editingLink && selection.current.from === selection.current.to) {
-                setError('No link was added. Close this form and select the words you want to link.');
+                setFeedback({ kind: 'selection', message: 'No link was added. Close this form and select the words you want to link.' });
                 return;
             }
             const candidate = /^(https?:|mailto:|tel:|\/|#)/i.test(input) ? input : `https://${input}`;
             if (!/^(https?:\/\/[^\s/]+[^\s]*|mailto:[^\s@]+@[^\s@]+|tel:[+\d\s()-]+|\/[^\s]*|#[^\s]*)$/i.test(candidate)) {
-                setError('Enter a valid web address, email link, or page anchor.'); return;
+                setFeedback({ kind: 'input', message: 'Enter a valid web address, email link, or page anchor.' }); return;
             }
             if (/^https?:/i.test(candidate)) {
                 try { new URL(candidate); } catch {
-                    setError('Enter a valid web address, email link, or page anchor.'); return;
+                    setFeedback({ kind: 'input', message: 'Enter a valid web address, email link, or page anchor.' }); return;
                 }
             }
             const chain = editor.chain().focus().setTextSelection(selection.current);
@@ -103,10 +108,10 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
             if (selection.current.from === selection.current.to) chain.extendMarkRange('link');
             chain.unsetLink().run();
         } else {
-            if (!input) { setError('Write a note before adding it.'); return; }
+            if (!input) { setFeedback({ kind: 'input', message: 'Write a note before adding it.' }); return; }
             if (selection.current.notePosition !== null) {
                 const position = selection.current.notePosition;
-                if (editor.state.doc.nodeAt(position)?.type.name !== 'footnote') { setError('This note moved. Close this form and select it again.'); return; }
+                if (editor.state.doc.nodeAt(position)?.type.name !== 'footnote') { setFeedback({ kind: 'selection', message: 'This note moved. Close this form and select it again.' }); return; }
                 editor.chain().focus().setNodeSelection(position).command(({ tr }) => { closeHistory(tr); return true; }).updateAttributes('footnote', { note: input }).setNodeSelection(position).run();
             } else {
                 // A footnote belongs after the selected words; it never replaces them.
@@ -128,8 +133,8 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                 <p>{kind === 'link' ? (editingLink ? 'Link the selected words. Leave the address empty to remove the existing link.' : 'Enter an address to link the selected words.') : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
                 <form onSubmit={submit}>
                     <label htmlFor={`${id}-value`}>{kind === 'link' ? 'Web address' : 'Note text'}</label>
-                    {kind === 'link' ? <input id={`${id}-value`} data-dialog-focus value={value} onChange={event => setValue(event.target.value)} placeholder="https://example.com" inputMode="url" autoComplete="url" aria-describedby={error ? `${id}-error` : undefined} aria-invalid={!!error} />
-                        : <textarea id={`${id}-value`} data-dialog-focus rows={4} value={value} onChange={event => setValue(event.target.value)} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={!!error} />}
+                    {kind === 'link' ? <input id={`${id}-value`} data-dialog-focus value={value} onChange={event => updateValue(event.target.value)} placeholder="https://example.com" inputMode="url" autoComplete="url" aria-describedby={error ? `${id}-error` : undefined} aria-invalid={feedback?.kind === 'input'} />
+                        : <textarea id={`${id}-value`} data-dialog-focus rows={4} value={value} onChange={event => updateValue(event.target.value)} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={feedback?.kind === 'input'} />}
                     {error && <p id={`${id}-error`} role="alert" className="rte-tool-error">{error}</p>}
                     <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit" disabled={kind === 'link' && !editingLink && !value.trim()}>{kind === 'link' ? editingLink && !value.trim() ? 'Remove link' : 'Save link' : editingNote ? 'Save note' : 'Add note'}</button></div>
                 </form>
