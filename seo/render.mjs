@@ -68,8 +68,12 @@ const warningRow = (label, values) => {
 
 export function renderPublicBody(route, data) {
   if (route.kind === 'catalog') {
-    const label = route.value ? `${route.value} stories` : 'Stories and novels';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${h(label)}</h1><p>${h(metadataFor(route, data).description)}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${data.incompleteStories ? '<p role="status">Some stories on this page could not be shown.</p>' : ''}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
+    const genre = route.value ? `<bdi dir="auto">${h(route.value)}</bdi>` : '';
+    const label = genre ? `${genre} stories` : 'Stories and novels';
+    const lead = genre
+      ? route.filter === 'tag' ? `Explore published stories tagged ${genre} on WordWeft.` : `Read stories in ${genre} on WordWeft.`
+      : h(metadataFor(route, data).description);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${data.incompleteStories ? '<p role="status">Some stories on this page could not be shown.</p>' : ''}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
