@@ -853,3 +853,25 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
   .ww-writer-v2 .ww-manage-chapter-menu { align-self: flex-end; }
   .ww-writer-v2 .ww-manage-chapter-menu > summary { min-inline-size: 44px; }
 }
+
+/* Fit all Writing tools, including the keyboard focus-mode exit, at high zoom. */
+@media (max-width: 280px) {
+  .ww-editor-mobile-tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-inline: 2px;
+  }
+  .ww-editor-mobile-tools.has-focus-exit { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  .ww-editor-mobile-tools button,
+  .ww-editor-mobile-tools.has-focus-exit button {
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding-inline: 0;
+    line-height: 1.1;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .ww-editor-mobile-tools button > svg { flex-shrink: 0; }
+}
