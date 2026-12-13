@@ -722,7 +722,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     <div className="ww-referrer-list" role="list" aria-label="Reader sources">{referrers.map(source => (
                                         <div role="listitem" key={source.source}><span dir="auto">{sourceLabel(source.source)}</span><strong>{isAnalyticsCount(source.readers) ? formatCountLabel(source.readers, 'reader') : 'Reader count unavailable'}</strong><small>{isAnalyticsCount(source.views) ? formatCountLabel(source.views, 'view') : 'View count unavailable'}</small></div>
                                     ))}</div>
-                                ) : <p className="ww-analytics-honest-empty">Sources appear after readers arrive.</p>}
+                                ) : <p className="ww-analytics-honest-empty">{readerCount === 0 ? 'Sources appear after readers arrive.' : 'No reader sources were recorded.'}</p>}
                             </section>
                             <section className="ww-analytics-panel ww-engagement-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Engagement</span><h2>Story response</h2></div></div>
