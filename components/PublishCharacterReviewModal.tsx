@@ -133,7 +133,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                     <div className="w-full bg-gray-200 dark:bg-dark-border h-1.5 rounded-full mt-4 overflow-hidden">
                         <div className="bg-accent h-full transition-all duration-300" style={{ width: `${progressPercentage}%` }}></div>
                     </div>
-                    <div className="text-xs text-right mt-1 text-gray-500 font-medium">Character {currentIndex + 1} of {characters.length}</div>
+                    <div className="text-xs text-right mt-1 text-gray-500 dark:text-dark-text-body font-medium">Character {currentIndex + 1} of {characters.length}</div>
                     </div>
                     <div className="p-6 md:p-8">
                     {error && <p className="ww-editor-review-error" role="alert">{error} The chapter hasn’t been published. Retry when you’re ready.</p>}
