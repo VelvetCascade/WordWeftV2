@@ -44,7 +44,7 @@ export const AboutPage: React.FC = () => {
                     event.currentTarget.open = false;
                     const summary = event.currentTarget.querySelector('summary');
                     summary?.focus({ preventScroll: true });
-                    summary?.scrollIntoView({ block: 'nearest' });
+                    summary?.scrollIntoView({ block: 'center', behavior: 'instant' });
                 }} onToggle={event => {
                     if (window.location.pathname === '/about') updateHistoryState({ wordWeftAboutOriginOpen: event.currentTarget.open });
                 }}>
@@ -55,7 +55,7 @@ export const AboutPage: React.FC = () => {
                         disclosure.open = false;
                         const summary = disclosure.querySelector('summary');
                         summary?.focus({ preventScroll: true });
-                        summary?.scrollIntoView({ block: 'nearest' });
+                        summary?.scrollIntoView({ block: 'center', behavior: 'instant' });
                     }}>Close why we started WordWeft</button></div>
                 </details>
             </div>
