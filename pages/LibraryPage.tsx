@@ -414,6 +414,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         updateHistoryState({ wordWeftLibrary: { userId: user.id, shelfId: activeShelfId, view: activeView, query, sort, shelfQuery, visibleCount: visibleBookCount } });
     }, [user.id, activeShelfId, activeView, query, sort, shelfQuery, visibleBookCount]);
     const shelfSearchRef = React.useRef<HTMLInputElement>(null);
+    const shelfNoMatchRef = React.useRef<HTMLParagraphElement>(null);
     const [isOrganizing, setIsOrganizing] = useState(false);
     const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
     const [showSelectedOnly, setShowSelectedOnly] = useState(false);
@@ -1235,6 +1236,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                                     resetShelfSearch();
                                     return;
                                 }
+                                if (event.key === 'Enter' && !event.repeat && hasNoShelfMatches) {
+                                    event.preventDefault();
+                                    shelfNoMatchRef.current?.focus({ preventScroll: true });
+                                    shelfNoMatchRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                    return;
+                                }
                                 if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !shelfMatchCount) return;
                                 event.preventDefault();
                                 shelfSelectorRef.current?.focus({ preventScroll: true });
@@ -1267,7 +1274,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     {shelfPasteTooLong && <p id="library-shelf-search-limit" role="status">Nothing was pasted. Shelf search supports up to {shelfSearchLimit.toLocaleString()} characters.</p>}
                     {normalizedShelfQuery && shelfQueryDraft === null && shelfMatchCount > 0 && <p role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{shelfMatchCount.toLocaleString()} matching {shelfMatchCount === 1 ? 'shelf' : 'shelves'}. Your current shelf hasn’t changed. <span id="library-shelf-search-shortcut">Press Enter to move to the shelf picker.</span></p>}
                     {hasNoShelfMatches && <div className="ww-library-shelf-no-match">
-                        <p role="status" className="[overflow-wrap:anywhere]">No shelves match <bdi dir="auto">“{shelfQuery.trim()}”</bdi>. Your current shelf hasn’t changed.</p>
+                        <p ref={shelfNoMatchRef} tabIndex={-1} role="status" className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No shelves match <bdi dir="auto">“{shelfQuery.trim()}”</bdi>. Your current shelf hasn’t changed.</p>
                         <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                             const search = shelfSearchRef.current;
                             search?.focus();
