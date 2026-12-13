@@ -194,6 +194,12 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-demo-search:focus-within { outline:2px solid #28675e; outline-offset:3px; }
 .dark .wv-demo-search:focus-within { outline-color:var(--ww-brand); }
 .wv-demo-search input:focus-visible { outline:none; }
+@media (max-width:260px) {
+  .wv-demo-search { flex-direction:column; align-items:stretch; gap:2px; padding-block:6px; }
+  .wv-demo-search > label > svg { display:none; }
+  .wv-demo-search input { min-height:44px; }
+  .wv-demo-search > button { align-self:flex-end; }
+}
 .wv-demo-link { display:inline-flex; align-items:center; gap:8px; margin-top:15px; min-height:44px; color:#6b432f; font-size:12px; }
 .wv-feature-end { margin-top:46px; padding:36px; background:#edf2ec; border-radius:10px; }
 .wv-feature-end p:not(.wv-eyebrow) { color:#59635b; line-height:1.8; font-size:15px; }
