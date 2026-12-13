@@ -172,6 +172,23 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         };
     }, []);
 
+    const retryAlert = error && <div className="v2-notifications-error" role="alert"><p id="notification-preview-retry-error">{olderLoadError ? 'Couldn’t load earlier activity.' : error}</p>{onRetry && <button type="button" aria-describedby="notification-preview-retry-error" aria-label={olderLoadError ? "Retry loading earlier notifications" : undefined} data-notice-retry onClick={event => {
+        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            if (olderLoadError) {
+                keyboardLoad.current = {
+                    trigger: event.currentTarget,
+                    lastId: notifications.at(-1)?.id ?? null,
+                    previousIds: new Set(notifications.map(item => item.id)),
+                };
+            } else {
+                keyboardRetry.current = event.currentTarget;
+                previewHeading.current?.focus({ preventScroll: true });
+            }
+        }
+        setRetryingFailedList(olderLoadError ? 'older' : 'all');
+        onRetry();
+    }} disabled={isLoading}>{olderLoadError ? 'Retry' : 'Reload notifications'}</button>}</div>;
+
     return <>
         <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setBlockedLink(""); setIsOpen(true); }}
             aria-label="Notifications" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? 'notification-preview' : undefined} aria-describedby={hasKnownUnread ? unreadDescriptionId : undefined}>
@@ -197,22 +214,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                     }}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : hasKnownUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : 'Read status unavailable'}</button>}</div>}
                     {retryingFailedList && isLoading && <p className="v2-notifications-error" role="status">{retryingFailedList === 'older' ? 'Loading earlier notifications…' : 'Reloading notification preview…'}</p>}
                     {blockedLink && <p className="v2-notifications-error" role="status">{blockedLink}</p>}
-                    {error && <div className="v2-notifications-error" role="alert"><p id="notification-preview-retry-error">{error}</p>{onRetry && <button type="button" aria-describedby="notification-preview-retry-error" data-notice-retry onClick={event => {
-                        if (event.detail === 0 && document.activeElement === event.currentTarget) {
-                            if (olderLoadError) {
-                                keyboardLoad.current = {
-                                    trigger: event.currentTarget,
-                                    lastId: notifications.at(-1)?.id ?? null,
-                                    previousIds: new Set(notifications.map(item => item.id)),
-                                };
-                            } else {
-                                keyboardRetry.current = event.currentTarget;
-                                previewHeading.current?.focus({ preventScroll: true });
-                            }
-                        }
-                        setRetryingFailedList(olderLoadError ? 'older' : 'all');
-                        onRetry();
-                    }} disabled={isLoading}>{olderLoadError ? 'Retry loading earlier notifications' : 'Reload notifications'}</button>}</div>}
+                    {!olderLoadError && retryAlert}
                     {listIncomplete && notifications.length > 0 && !error && <div className="v2-notifications-error"><p id="notification-preview-partial" role="status">{isLoading ? 'Retrying missing notifications…' : 'Some notifications couldn’t be shown. The available notices are below.'}</p>{onRetry && <button type="button" aria-describedby="notification-preview-partial" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
                         if (isLoading) return;
                         keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
@@ -254,6 +256,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         })}
                         {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : listIncomplete ? 'Notifications couldn’t be shown.' : hasMore ? 'No notifications in this batch.' : hasKnownUnread ? 'Unread notifications aren’t shown here.' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : hasMore ? 'Older activity is still available.' : listIncomplete || hasKnownUnread ? 'Open all notifications to check again.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
                         {olderNotice && <p className="v2-notifications-empty" role="status">{olderNotice}</p>}
+                        {olderLoadError && retryAlert}
                         {hasMore && (notifications.length > 0 || !isLoading) && !error && <button type="button" className="v2-notifications-load focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
                             if (isLoading) return;
                             const last = notifications[notifications.length - 1];
