@@ -1,6 +1,6 @@
 import '../styles/account-v2.css';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowLeftIcon, CheckCircleIcon } from '../components/icons/Icons';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 import * as api from '../api/client';
@@ -73,6 +73,21 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     }, [isLoading, error, success, expiredLink]);
     const requirementsError = error === PASSWORD_REQUIREMENTS;
     const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
+    const [mismatchAttempt, setMismatchAttempt] = useState(0);
+    const resetError = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const field = confirmPasswordInput.current;
+        const message = resetError.current;
+        if (!mismatch || !field || !message || document.activeElement !== field) return;
+        const viewport = window.visualViewport;
+        const top = (viewport?.offsetTop ?? 0) + 16;
+        const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 16;
+        const fieldTop = field.getBoundingClientRect().top;
+        const messageBottom = message.getBoundingClientRect().bottom;
+        if (messageBottom - fieldTop > bottom - top) return;
+        const shift = fieldTop < top ? fieldTop - top : messageBottom > bottom ? messageBottom - bottom : 0;
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    }, [mismatch, mismatchAttempt]);
     const showConfirmationHint = !mismatch && confirmationChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword;
     const confirmationMatches = confirmationChecked && Boolean(newPassword) && newPassword === confirmPassword;
     const visibleError = requirementsError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
@@ -108,6 +123,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         }
         if (newPassword !== confirmPassword) {
             setError(PASSWORD_MISMATCH);
+            setMismatchAttempt(attempt => attempt + 1);
             confirmPasswordInput.current?.focus();
             return;
         }
@@ -306,7 +322,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                 {showConfirmationHint && <p id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger">The confirmation doesn’t match your new password yet.</p>}
                                 {confirmationMatches && <p id="ww-reset-confirmation-match" role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Passwords match.</p>}
-                                {visibleError && <p id="ww-reset-error" role="alert" dir="auto" className="text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}{visibleError === UNCONFIRMED_RESET && <> <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Request a new reset link</a></>}</p>}
+                                {visibleError && <p id="ww-reset-error" ref={resetError} role="alert" dir="auto" className="text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}{visibleError === UNCONFIRMED_RESET && <> <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Request a new reset link</a></>}</p>}
 
 
                                 <button
