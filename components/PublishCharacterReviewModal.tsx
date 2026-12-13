@@ -17,11 +17,12 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
 }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const characterHeading = useRef<HTMLHeadingElement>(null);
-    const moveToCharacter = useRef(false);
+    const moveToCharacter = useRef<'keyboard' | 'pointer' | null>(null);
     React.useLayoutEffect(() => {
-        if (!moveToCharacter.current) return;
-        moveToCharacter.current = false;
-        characterHeading.current?.focus({ preventScroll: true });
+        const input = moveToCharacter.current;
+        if (!input) return;
+        moveToCharacter.current = null;
+        if (input === 'keyboard') characterHeading.current?.focus({ preventScroll: true });
         characterHeading.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [currentIndex]);
     const [drafts, setDrafts] = useState<Record<string, Partial<Character>>>({});
@@ -69,14 +70,14 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
 
     const handleNext = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!busy && currentIndex < characters.length - 1) {
-            moveToCharacter.current = event.detail === 0;
+            moveToCharacter.current = event.detail === 0 ? 'keyboard' : 'pointer';
             setCurrentIndex(currentIndex + 1);
         }
     };
 
     const handlePrev = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!busy && currentIndex > 0) {
-            moveToCharacter.current = event.detail === 0;
+            moveToCharacter.current = event.detail === 0 ? 'keyboard' : 'pointer';
             setCurrentIndex(currentIndex - 1);
         }
     };
