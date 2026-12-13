@@ -33,6 +33,8 @@ const decodeStoryBibleText = (text: string) => /&(?:amp|quot|apos|lt|gt|nbsp|#(?
     ? manuscriptPlainText(text.replaceAll('<', '&lt;').replaceAll('>', '&gt;')) : text;
 const storyDetailTitle = (title: unknown) => typeof title === 'string' && title.trim() ? decodeStoryBibleText(title) || 'Untitled story detail' : 'Untitled story detail';
 
+export const storyBibleCharacterName = (name: unknown): string => typeof name === 'string' ? decodeStoryBibleText(name).trim() : '';
+
 export function StoryBibleEntries({ entries, characters = [], chapters = [], onEdit, onDelete, busy = false, showUnavailableCast = false }: {
     entries: StoryBibleEntry[]; characters?: Character[]; chapters?: Chapter[]; showUnavailableCast?: boolean;
     onEdit?: (entry: StoryBibleEntry, source: HTMLButtonElement) => void; onDelete?: (entry: StoryBibleEntry) => void; busy?: boolean;
@@ -40,7 +42,7 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
     const idPrefix = React.useId();
     const linkedCharacterName = (id: string) => {
         const name = Array.isArray(characters) ? characters.find(character => character?.id === id)?.name : undefined;
-        return (typeof name === 'string' && decodeStoryBibleText(name).trim()) || 'Character unavailable';
+        return storyBibleCharacterName(name) || 'Character unavailable';
     };
     const readableDetail = (detail: unknown) => typeof detail === "string" && detail.trim() ? decodeStoryBibleText(detail) || "Detail text unavailable." : "Detail text unavailable.";
     return <div className="ww-bible-entries">{entries.map(entry => {
