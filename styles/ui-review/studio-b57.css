@@ -65,3 +65,33 @@
     pointer-events: none;
   }
 }
+
+@media (forced-colors: active) {
+  .crop-modal-container .crop-zoom-slider {
+    forced-color-adjust: none;
+    color: ButtonText;
+    background: Canvas;
+    border-color: ButtonText;
+  }
+
+  .crop-modal-container .crop-zoom-slider::-webkit-slider-runnable-track {
+    height: 2px;
+    background: ButtonText;
+  }
+
+  .crop-modal-container .crop-zoom-slider::-webkit-slider-thumb {
+    margin-block-start: -6.5px;
+    background: ButtonText;
+    box-shadow: none;
+  }
+
+  .crop-modal-container .crop-zoom-slider::-moz-range-track {
+    height: 2px;
+    background: ButtonText;
+  }
+
+  .crop-modal-container .crop-zoom-slider::-moz-range-thumb {
+    background: ButtonText;
+    box-shadow: none;
+  }
+}
