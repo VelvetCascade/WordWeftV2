@@ -967,3 +967,18 @@
     border-bottom-color: Highlight;
   }
 }
+
+@media (max-width: 245px) {
+  .reader-experience.reader-v2 .reader-settings-panel .reader-setting-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reader-experience.reader-v2 .reader-settings-panel .reader-segmented {
+    flex-wrap: wrap;
+  }
+
+  .reader-experience.reader-v2 .reader-settings-panel .reader-segmented button {
+    min-inline-size: 44px;
+    overflow-wrap: anywhere;
+  }
+}
