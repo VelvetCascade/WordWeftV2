@@ -129,6 +129,8 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const [compositionDraft, setCompositionDraft] = useState<string | null>(null);
     const composingNotesSearch = useRef(false);
     const noteSearch = useRef<HTMLInputElement>(null);
+    const noteSearchResults = useRef<HTMLDivElement>(null);
+    const noNoteSearchMatches = useRef<HTMLParagraphElement>(null);
     const [expanded, setExpanded] = useState(false);
     const expandedRef = useDialog(expanded, () => setExpanded(false), !busyAction);
     const expandedHeading = useRef<HTMLHeadingElement>(null);
@@ -218,15 +220,25 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             onChange={event => {
                 if (composingNotesSearch.current) setCompositionDraft(event.currentTarget.value);
                 else setQuery(event.currentTarget.value);
+            }} onKeyDown={event => {
+                if (event.key !== 'Enter' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                    composingNotesSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !query.trim()) return;
+                const target = noteSearchResults.current?.querySelector<HTMLElement>('[data-note-result-title]') ?? noNoteSearchMatches.current;
+                if (!target) return;
+                event.preventDefault();
+                target.focus({ preventScroll: true });
+                const rect = target.getBoundingClientRect();
+                const height = window.visualViewport?.height ?? window.innerHeight;
+                if (rect.top < 96 || rect.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
             }} /></label>{compositionDraft === null && query && visibleNotes.length > 0 && <button type="button" aria-label="Clear notes search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-4" onClick={() => {
             setQuery('');
             noteSearch.current?.focus();
         }}>Clear</button>}</div>}
-        {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p className="ww-planning-no-results" role="status">No notes match your search. <button type="button" onClick={event => {
+        {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p ref={noNoteSearchMatches} tabIndex={-1} className="ww-planning-no-results rounded-sm focus-visible:outline focus-visible:outline-2" role="status">No notes match your search. <button type="button" onClick={event => {
             setQuery('');
             if (event.detail === 0) noteSearch.current?.focus();
         }}>Clear search</button></p>}
-        <div className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" className="text-start font-bold text-lg mb-2">{noteTitle(note.title)}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>{typeof note.content === 'string' ? <NoteCardBody content={note.content} bodyQuery={normalizeNoteSearchText(noteText(note.title)).includes(normalizeNoteSearchText(query.trim())) ? '' : query} /> : <p className="ww-planning-help">Note text unavailable</p>}<div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={event => openNoteEditor(note, event.currentTarget)}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
+        <div ref={noteSearchResults} className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" data-note-result-title tabIndex={-1} className="mb-2 text-start text-lg font-bold focus-visible:outline focus-visible:outline-2">{noteTitle(note.title)}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>{typeof note.content === 'string' ? <NoteCardBody content={note.content} bodyQuery={normalizeNoteSearchText(noteText(note.title)).includes(normalizeNoteSearchText(query.trim())) ? '' : query} /> : <p className="ww-planning-help">Note text unavailable</p>}<div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={event => openNoteEditor(note, event.currentTarget)}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
         <ConfirmDialog isOpen={!!deleteTarget} title="Delete note?" message={`“${noteTitle(deleteTarget?.title)}” will be permanently removed.`} confirmLabel="Delete note" processingLabel="Deleting…" isProcessing={busyAction === 'delete'} error={deleteError} onCancel={() => { setDeleteTarget(null); setDeleteError(''); }} onConfirm={remove} />
     </div>;
 };
