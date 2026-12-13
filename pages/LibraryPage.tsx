@@ -219,6 +219,12 @@ const libraryCompletion = (book: LibraryBook, progress?: BookProgress) =>
     !isReadingFinished(book.chapters, progress) ? 'unfinished'
         : libraryChapterListUnconfirmed(book.chapters) ? 'unconfirmed' : 'finished';
 
+const libraryDisplayProgress = (book: LibraryBook, progress?: BookProgress): number | null => {
+    const overall = knownLibraryProgress(progress?.overallProgress);
+    // A cached 100% may predate a new chapter. Don’t show it while the list says otherwise.
+    return overall === 100 && libraryCompletion(book, progress) !== 'finished' ? null : overall;
+};
+
 const LibraryBookCard: React.FC<{
     book: LibraryBook;
     progressInfo?: BookProgress;
@@ -265,7 +271,7 @@ const LibraryBookCard: React.FC<{
     const href = showDetails ? `/book/${encodeURIComponent(book.id.trim())}` : libraryStoryHref(book, progressInfo);
     const open = () => showDetails ? navigatePath(href) : onOpen(book);
     const displayTitle = libraryStoryTitle(book.title);
-    const overallProgress = knownLibraryProgress(progressInfo?.overallProgress);
+    const overallProgress = libraryDisplayProgress(book, progressInfo);
     const readingActionHint = React.useId();
     const rawStatus = normalizedReadingStatus(book.readingStatus);
     const displayStatus = rawStatus === 'ongoing' ? 'Ongoing' : rawStatus === 'hiatus' ? 'Hiatus' : rawStatus === 'completed' ? 'Completed' : 'Story status unavailable';
@@ -869,7 +875,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             if (displaySort === 'progress') {
                 const progressFor = (book: LibraryBook) => {
                     const saved = allProgress[book.id];
-                    return !saved || isUnavailableSavedDraft(book, user.id) ? 0 : knownLibraryProgress(saved.overallProgress);
+                    return !saved || isUnavailableSavedDraft(book, user.id) ? 0 : libraryDisplayProgress(book, saved);
                 };
                 const a = progressFor(left), b = progressFor(right);
                 if ((a === null) !== (b === null)) return a === null ? 1 : -1;
@@ -884,7 +890,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         });
     }, [booksByView, activeView, matchingShelfIds, displaySort, allProgress, user.id]);
     const hasUnknownSortedProgress = displaySort === 'progress' && filteredBooks.some(book =>
-        !isUnavailableSavedDraft(book, user.id) && allProgress[book.id] && knownLibraryProgress(allProgress[book.id].overallProgress) === null);
+        !isUnavailableSavedDraft(book, user.id) && allProgress[book.id] && libraryDisplayProgress(book, allProgress[book.id]) === null);
 
     const listFilters = JSON.stringify([activeShelfId, activeView, query, sort]);
     const previousListFilters = React.useRef(listFilters);
@@ -1075,7 +1081,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const resumeReadDate = Number.isFinite(resumeReadTime) ? new Date(resumeReadTime) : null;
     const rawResumeReadDate = resumeProgress?.lastReadTimestamp;
     const resumeDateOnly = typeof rawResumeReadDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawResumeReadDate.trim());
-    const resumeOverall = knownLibraryProgress(resumeProgress?.overallProgress);
+    const resumeOverall = resumeBook ? libraryDisplayProgress(resumeBook, resumeProgress) : null;
     const resumeIndex = resumeBook ? libraryResumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;
     const resumeChapter = resumeBook?.chapters[resumeIndex];
     const resumeCompletedCount = resumeBook ? completedChapterCount(libraryChapterRows(resumeBook.chapters).map(row => row.chapter), resumeProgress) : 0;
