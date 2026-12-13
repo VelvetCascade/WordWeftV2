@@ -28,6 +28,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
     const [searchComposition, setSearchComposition] = useState<string | null>(null);
     const isComposingSearch = useRef(false);
     const searchInput = useRef<HTMLInputElement>(null);
+    const noSearchResults = useRef<HTMLDivElement>(null);
     const [kind, setKind] = useState('');
     const [chapterFilter, setChapterFilter] = useState(() => new URLSearchParams(location.search).get('chapter') || '');
     const [preview, setPreview] = useState(false);
@@ -160,6 +161,15 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
         </>; }}</PlanningDraftForm>}
         {!collection.loading && !collection.loadError && !collection.data.length && !editing && <div className="ww-tool-empty"><span>Living world</span><h4>Your world, revealed at the right time.</h4><p>Start with a character’s changing goal, a relationship, or a rule of your world. New entries are private until you choose to share them.</p><button ref={firstEntryButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { newEntryOrigin.current = 'empty'; setEditing('new'); }}>Create the first entry →</button></div>}
         {collection.data.length > 0 && <><div className="ww-planning-controls"><div className="min-w-0"><label htmlFor={`${prefix}-search`}>Search Story Bible</label><div className="flex min-w-0 items-center gap-2"><input className="min-w-0 flex-1 [&::-webkit-search-cancel-button]:appearance-none" ref={searchInput} type="search" dir="auto" id={`${prefix}-search`} value={searchComposition ?? query}
+            onKeyDown={event => {
+                const result = noSearchResults.current;
+                if (!result || !searchTerm || event.key !== 'Enter' || event.defaultPrevented
+                    || isComposingSearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                result.focus({ preventScroll: true });
+                result.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }}
             onCompositionStart={event => { isComposingSearch.current = true; setSearchComposition(event.currentTarget.value); }}
             onCompositionEnd={event => { isComposingSearch.current = false; setQuery(event.currentTarget.value); setSearchComposition(null); }}
             onChange={event => {
@@ -177,7 +187,13 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
             <div role="status" aria-atomic="true" className="ww-bible-help">
                 {(searchTerm || kind || chapterFilter) && entries.length > 0 ? `${entries.length.toLocaleString()} matching ${entries.length === 1 ? 'entry' : 'entries'}` : ''}
             </div>
-            <StoryBibleEntries entries={entries} characters={cast.data} chapters={chapters} busy={busy || !!editing} onEdit={(entry, source) => { editEntryOrigin.current = source; setEditing(entry); setSuccess(''); }} onDelete={canPersist ? setDeleting : undefined} />{!entries.length && <p role="status">No entries match these filters. <button type="button" onClick={event => { setQuery(''); setKind(''); setChapterFilter(''); if (event.detail === 0) searchInput.current?.focus(); }}>Clear filters</button></p>}
+            <StoryBibleEntries entries={entries} characters={cast.data} chapters={chapters} busy={busy || !!editing} onEdit={(entry, source) => { editEntryOrigin.current = source; setEditing(entry); setSuccess(''); }} onDelete={canPersist ? setDeleting : undefined} />{!entries.length && <div ref={noSearchResults} tabIndex={-1} role="group" aria-labelledby={`${prefix}-search-empty`} className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><p id={`${prefix}-search-empty`} role="status">No entries match these filters.</p><button type="button" className="min-h-11 rounded-md px-2 font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={event => {
+                setQuery(''); setKind(''); setChapterFilter('');
+                if (event.detail === 0) {
+                    searchInput.current?.focus({ preventScroll: true });
+                    searchInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                }
+            }}>Clear filters</button></div>}
         </>}
         <ConfirmDialog isOpen={canPersist&&!!deleting} title="Delete Story Bible entry?" message={`“${deleting?.title || 'This entry'}” will be removed from your plan and reader guides.`} error={error} confirmLabel="Delete entry" isProcessing={busy} onCancel={() => { setDeleting(null); setError(''); }} onConfirm={remove} />
     </div>;
