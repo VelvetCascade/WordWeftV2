@@ -556,7 +556,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                         <ShareIcon className="w-5 h-5 shrink-0 text-accent max-[480px]:size-[20px]" />
                         Share Profile
                     </h3>
-                    <button onClick={onClose} aria-label="Close share dialog" className="inline-flex size-11 shrink-0 max-[480px]:size-[44px] items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500 focus-visible:outline focus-visible:outline-2">
+                    <button onClick={onClose} aria-label="Close share dialog" className="inline-flex size-11 shrink-0 max-[480px]:size-[44px] items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500 dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">
                         <XMarkIcon className="w-6 h-6 max-[480px]:size-[24px]" />
                     </button>
                 </div>
