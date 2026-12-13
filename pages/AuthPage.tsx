@@ -257,7 +257,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, [view]);
     const verificationFocusTrigger = useRef<Element | null>(null);
     const signInRetryTrigger = useRef<HTMLElement | null>(null);
-    const signInErrorNotice = useRef<HTMLParagraphElement>(null);
+    const authFormErrorNotice = useRef<HTMLParagraphElement>(null);
     const otpRetry = useRef<{ trigger: HTMLElement; replaceCode: boolean } | null>(null);
     useEffect(() => {
         if (isLoading) return;
@@ -279,7 +279,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         if (view === 'login' && error && trigger?.isConnected &&
             (document.activeElement === document.body || document.activeElement === trigger)) {
             trigger.focus({ preventScroll: true });
-            signInErrorNotice.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            authFormErrorNotice.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         }
     }, [error, isLoading, view]);
     useEffect(() => {
@@ -304,7 +304,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         const trigger = resetRetryTrigger.current;
         resetRetryTrigger.current = null;
         if (view === 'forgot' && error && trigger?.isConnected &&
-            (document.activeElement === document.body || document.activeElement === trigger)) trigger.focus();
+            (document.activeElement === document.body || document.activeElement === trigger)) {
+            trigger.focus({ preventScroll: true });
+            authFormErrorNotice.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        }
     }, [error, isLoading, view]);
 
     // Google Auth State
@@ -833,7 +836,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {view !== 'otp' && (
-                            <InputField id="email" label="Email Address" type="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); if ((view === "login" || view === "forgot") && error) setError(null); }} />
+                            <InputField id="email" label="Email Address" extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); if ((view === "login" || view === "forgot") && error) setError(null); }} />
                         )}
 
                         {view === 'otp' && (
@@ -873,6 +876,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             </div>
                         )}
 
+                        {view === 'forgot' && error && <p ref={authFormErrorNotice} id="ww-auth-form-error" role="alert" dir="auto" className="scroll-mb-[12px] ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>}
+
                         {(view === 'login' || view === 'signup') && (
                             <InputField
                                 id="password"
@@ -896,7 +901,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             </InputField>
                         )}
 
-                        {view === 'login' && error && <p ref={signInErrorNotice} id="ww-auth-form-error" role="alert" dir="auto" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>}
+                        {view === 'login' && error && <p ref={authFormErrorNotice} id="ww-auth-form-error" role="alert" dir="auto" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>}
 
                         {view === 'login' && (
                             <div className="flex justify-end">
@@ -944,7 +949,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             </>
                         )}
 
-                        {view !== 'login' && error && <p id="ww-auth-form-error" role="alert" dir="auto" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>}
+                        {view !== 'login' && view !== 'forgot' && error && <p id="ww-auth-form-error" role="alert" dir="auto" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>}
                         {successMsg && view !== 'otp' && (view !== 'forgot' || resetRequested) && <p id={view === 'forgot' ? 'reset-request-receipt' : undefined} role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold [overflow-wrap:anywhere]">{view === 'forgot' ? <>If an account uses <bdi dir="ltr">{resetRequestedEmail}</bdi>, a reset link is on its way. Check your inbox and spam folder.</> : successMsg}</p>}
 
                         <button type="submit" aria-describedby={error ? "ww-auth-form-error" : undefined} onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
