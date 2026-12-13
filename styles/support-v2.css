@@ -469,3 +469,17 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 44px), 1fr));
   }
 }
+
+/* The question number must not squeeze the heading at high magnification. */
+@media (max-width: 260px) {
+  .wv-feedback-group legend {
+    display: block;
+    font-size: clamp(12.5px, 7.7vw, 17px);
+    overflow-wrap: anywhere;
+  }
+
+  .wv-feedback-group legend > span {
+    display: block;
+    margin-block-end: 3px;
+  }
+}
