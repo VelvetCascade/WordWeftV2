@@ -20,7 +20,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (pointer: coarse) {
   .seo-landing .seo-pagination[aria-label="Pagination"] {
     align-items: center;
     flex-wrap: wrap;
