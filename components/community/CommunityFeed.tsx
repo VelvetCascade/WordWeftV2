@@ -8,6 +8,7 @@ import { flushHistoryState, readHistoryState, updateHistoryState } from '../../u
 import { isCurrentHistoryTraversal } from '../../utils/navigation';
 
 const MAX_RESTORED_COMMUNITY_PAGES = 12;
+const postKeyFromHref = (href: string) => /^\/community\/post\/([^/?#]+)(?:[?#]|$)/.exec(href)?.[1];
 const readableFeedCursor = (cursor: unknown): string | null => typeof cursor === 'string' && cursor.trim() ? cursor : null;
 const readableFeedItems = (items: CommunityPost[]) => {
   if (!Array.isArray(items)) throw new Error('The conversations in this feed could not be read.');
@@ -97,6 +98,18 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     : !authorId && /^\/community(?:\/circle\/[^/]+)?$/.test(window.location.pathname)
       ? JSON.stringify([entryPath, viewerId, mode, circle ?? null, type ?? null])
       : null;
+  const [returnedPostNotice, setReturnedPostNotice] = useState<{ journey: string; postKey: string; keyboard: boolean } | null>(null);
+  const returnedPostNoticeRef = useRef<HTMLParagraphElement>(null);
+  const showReturnedPostNotice = !loading && returnedPostNotice && returnedPostNotice.journey === journeyKey &&
+    !posts.some(post => encodeURIComponent(post.id) === returnedPostNotice.postKey);
+  useLayoutEffect(() => {
+    const notice = returnedPostNoticeRef.current;
+    const active = document.activeElement;
+    if (!showReturnedPostNotice || !notice || (active !== document.body && active?.id !== 'main-content')) return;
+    if (returnedPostNotice?.keyboard) notice.focus({ preventScroll: true });
+    const bounds = notice.getBoundingClientRect();
+    if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [showReturnedPostNotice, returnedPostNotice]);
   const rememberPostReturn = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!journeyKey || event.defaultPrevented || event.button !== 0
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
@@ -122,7 +135,13 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
       const link = Array.from(feed.current?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
         .find(candidate => candidate.getAttribute('href') === opened.href);
-      if (!link) return;
+      if (!link) {
+        const postKey = postKeyFromHref(opened.href);
+        if (postKey && !posts.some(post => encodeURIComponent(post.id) === postKey)) {
+          setReturnedPostNotice({ journey: journeyKey, postKey, keyboard: opened.keyboard !== false });
+        }
+        return;
+      }
       if (opened.keyboard !== false) link.focus({ preventScroll: true });
       const box = link.getBoundingClientRect();
       if (box.top < 72 || box.bottom > window.innerHeight - 64) {
@@ -151,7 +170,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     const opened = entry.wordWeftCommunityPostReturn;
     const postHref = isCurrentHistoryTraversal() && journeyKey && opened?.journeyKey === journeyKey &&
       opened.entryId === entry.wordWeftEntryId && typeof opened.href === 'string'
-      ? /^\/community\/post\/([^/?#]+)(?:[?#]|$)/.exec(opened.href)?.[1] : undefined;
+      ? postKeyFromHref(opened.href) : undefined;
     const recover = async () => {
       let items: CommunityPost[] = [], next: string | null = null, count = 0;
       const seenCursors = new Set<string>();
@@ -257,6 +276,9 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   };
   if (restricted) return <CommunityEmpty title="Make this space your own">Sign in to see {mode === 'following' ? 'the writers you follow' : mode === 'saved' ? 'your saved conversations' : 'your joined circles'}.<button className="community-button primary" onClick={requireAuth}>Sign in to continue</button></CommunityEmpty>;
   return <div ref={feed} onClickCapture={rememberPostReturn} role="region" aria-label="Community conversations" tabIndex={-1} className="community-feed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-busy={loading || loadingMore}>
+    {showReturnedPostNotice && <p ref={returnedPostNoticeRef} role="status" tabIndex={-1} className="community-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+      {cursor || incompleteFeed || error ? 'The discussion you opened isn’t in the conversations loaded so far.' : 'The discussion you opened is no longer listed here.'}
+    </p>}
     {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
         ? previous.map(item => item.id === updated.id ? updated : item)
         : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
