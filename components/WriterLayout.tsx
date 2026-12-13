@@ -18,6 +18,42 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
   const [moreOpen, setMoreOpen] = useState(false);
   const moreDialogRef = useDialog(moreOpen, () => setMoreOpen(false));
   const desktopSidebar = useRef<HTMLElement>(null);
+  const mobileNav = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const mobile = window.matchMedia(mobileStudioViewport);
+    let lastDesktopLink: HTMLAnchorElement | null = null;
+    const remember = (event: Event) => {
+      const target = event.target;
+      const link = target instanceof Element ? target.closest<HTMLAnchorElement>('a[href]') : null;
+      lastDesktopLink = link && desktopSidebar.current?.contains(link) ? link : null;
+    };
+    const focusMobileEquivalent = () => {
+      const previous = lastDesktopLink;
+      const activeElement = document.activeElement;
+      if (!mobile.matches || !previous?.isConnected ||
+        (activeElement !== document.body && !desktopSidebar.current?.contains(activeElement))) return;
+      const nav = mobileNav.current;
+      const sameDestination = Array.from(nav?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+        .find(link => link.getAttribute('href') === previous.getAttribute('href'));
+      const nextControl = sameDestination ?? nav?.querySelector<HTMLButtonElement>('button');
+      if (!nextControl?.getClientRects().length) return;
+      nextControl.focus({ preventScroll: true });
+      const bounds = nextControl.getBoundingClientRect();
+      if (bounds.top < 76 || bounds.bottom > window.innerHeight - 12) {
+        nextControl.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    };
+    document.addEventListener('focusin', remember);
+    document.addEventListener('pointerdown', remember);
+    mobile.addEventListener('change', focusMobileEquivalent);
+    return () => {
+      document.removeEventListener('focusin', remember);
+      document.removeEventListener('pointerdown', remember);
+      mobile.removeEventListener('change', focusMobileEquivalent);
+    };
+  }, []);
+
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -87,7 +123,7 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
         </nav>
         <div className="ww-studio-ownership"><strong>Your work stays yours.</strong><p>Private until you publish.<br />Always yours to keep.</p></div>
       </aside>
-      <nav className="ww-studio-mobile-nav" aria-label="Writer studio">
+      <nav ref={mobileNav} className="ww-studio-mobile-nav" aria-label="Writer studio">
         {destinations.slice(0, 3).map(item => <a key={item.id} href={item.path} className={active === item.id ? 'active' : ''} aria-current={active === item.id ? 'page' : undefined}><item.icon size={20} strokeWidth={1.6} /><span>{item.id === 'stories' ? 'Stories' : item.id === 'comments' ? 'Comments' : item.label}</span></a>)}
         <button type="button" className={activeOverflow ? "active" : undefined} aria-description={activeOverflow ? `Current section: ${activeOverflow.label}` : undefined} onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="ww-studio-more"><Menu size={20} strokeWidth={1.6} /><span>More</span></button>
       </nav>
