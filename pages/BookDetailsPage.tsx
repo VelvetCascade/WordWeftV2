@@ -1710,6 +1710,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
         }
     };
+    const revealChapterTitle = (link: HTMLElement, behavior: ScrollBehavior = 'instant') => {
+        const viewport = window.visualViewport;
+        const viewportTop = viewport?.offsetTop ?? 0;
+        const top = viewportTop + 96;
+        const bottom = viewportTop + (viewport?.height ?? window.innerHeight) - 68;
+        const bounds = link.getBoundingClientRect();
+        // Center titles that fit. For a title taller than the usable area, show its beginning.
+        const start = top + Math.max(0, (bottom - top - bounds.height) / 2);
+        window.scrollBy({ top: bounds.top - start, behavior });
+    };
     const showSavedChapterInContents = () => {
         if (savedChapterHiddenBySearch) {
             setPausedChapterSearch(chapterSearch);
@@ -1719,10 +1729,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         requestAnimationFrame(() => {
             const chapterLink = currentChapterLinkRef.current;
             chapterLink?.focus({ preventScroll: true });
-            chapterLink?.closest('article')?.scrollIntoView({
-                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-                block: 'center',
-            });
+            if (chapterLink) revealChapterTitle(chapterLink, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
         });
     };
 
@@ -1925,7 +1932,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             if (!target) return;
                                             event.preventDefault();
                                             target.focus({ preventScroll: true });
-                                            (firstMatch?.closest('article') ?? target).scrollIntoView({ block: 'center', behavior: 'instant' });
+                                            if (firstMatch) revealChapterTitle(firstMatch);
+                                            else target.scrollIntoView({ block: 'center', behavior: 'instant' });
                                         }}
                                         onCompositionStart={event => { chapterSearchComposing.current = true; setComposingChapterSearch(event.currentTarget.value); }}
                                         onCompositionEnd={event => {
