@@ -235,13 +235,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         && !booksLoading && !booksLoadError
         && !pageBooks.some(book => `/book/${encodeURIComponent(book.id)}` === missingReturnedStory.href);
     const rememberPublishedStory = (event: React.MouseEvent<HTMLDivElement>, shelfHeadingId?: string) => {
-        if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey ||
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey ||
             event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
         const link = event.target.closest<HTMLAnchorElement>('a[href^="/book/"]');
         const href = link?.getAttribute('href');
         const entryId = readHistoryState().wordWeftEntryId;
-        if (!link || document.activeElement !== link || !href || !entryId) return;
-        updateHistoryState({ wordWeftAuthorStoryReturn: { authorId, entryId, page, href, titleLink: !!link.closest('h3'), shelfHeadingId } });
+        if (!link || !href || !entryId) return;
+        const keyboard = event.detail === 0 && document.activeElement === link;
+        updateHistoryState({ wordWeftAuthorStoryReturn: { authorId, entryId, page, href, titleLink: !!link.closest('h3'), shelfHeadingId, keyboard } });
         flushHistoryState();
     };
     useEffect(() => {
@@ -261,13 +262,15 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         const frame = requestAnimationFrame(() => {
             if (!destination.isConnected) return;
             updateHistoryState({ wordWeftAuthorStoryReturn: undefined });
+            const keyboard = saved.keyboard !== false;
+            if (!keyboard && !target) return;
             if (!target && !fromShelf && typeof saved.href === 'string') setMissingReturnedStory({ authorId, page, href: saved.href });
             if (!target && fromShelf && shelfHeading && typeof saved.href === 'string') {
                 setMissingShelfStory({ authorId, headingId: shelfHeading.id, href: saved.href });
             }
             const active = document.activeElement;
             if (active !== document.body && active?.id !== 'main-content' && active !== authorResultHeading.current) return;
-            destination.focus({ preventScroll: true });
+            if (keyboard) destination.focus({ preventScroll: true });
             const bounds = destination.getBoundingClientRect();
             if (bounds.top < 70 || bounds.bottom > window.innerHeight - 80) destination.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
