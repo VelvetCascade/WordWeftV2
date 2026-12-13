@@ -168,3 +168,19 @@
     text-decoration: underline;
   }
 }
+
+/* Keep the alternate route easy to tap when a public page cannot load. */
+.seo-recovery-browse {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.seo-recovery-browse:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

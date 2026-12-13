@@ -139,7 +139,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const actionPath = canRetry ? route.path + (route.page > 1 ? `?page=${route.page}` : '') : firstPageLink ? route.path : '';
     const actionLabel = firstPageLink ? 'Go to first page' : 'Try again';
     const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${actionLabel}</a></p>` : '';
-    return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}<a href="/category">Browse stories</a>`), { noindex: true, persistNoindex: noindex }) };
+    return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}<a class="seo-recovery-browse" href="/category">Browse stories</a>`), { noindex: true, persistNoindex: noindex }) };
   };
   if (!['http:', 'https:'].includes(url.protocol)) return error(404, 'Page not found', 'This address is unavailable.');
   if (host === 'wordweftstudio.com') return redirect(SITE_ORIGIN + url.pathname + url.search);
