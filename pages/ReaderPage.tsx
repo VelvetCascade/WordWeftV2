@@ -697,9 +697,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const stored = localStorage.getItem('ww_reader_preferences');
             const preferences = readReaderPreferences(stored, globalTheme);
             if (!stored && window.matchMedia('(min-width: 721px)').matches) preferences.fontSize = 19;
-            return preferences;
+            const lampMode = readLampMode(stored ? JSON.parse(stored)?.lampMode : undefined);
+            // A saved lamp setting always renders Night, even if an older preference omitted the theme.
+            if (lampMode !== 'off') preferences.contentTheme = 'dark';
+            return { ...preferences, lampMode };
         } catch {
-            return readReaderPreferences(null, globalTheme);
+            return { ...readReaderPreferences(null, globalTheme), lampMode: 'off' as const };
         }
     });
     const [book, setBook] = useState<Book | null>(null);
@@ -749,7 +752,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         } catch { setCanSaveAtmosphere(false); }
     }, [atmosphereIntensity]);
     const [contentTheme, setContentTheme] = useState<ContentTheme>(initialReaderPreferences.contentTheme);
-    const [lampMode, setLampMode] = useState<LampReadingMode>(() => { try { return readLampMode(JSON.parse(localStorage.getItem('ww_reader_preferences') || '{}').lampMode); } catch { return 'off'; } });
+    const [lampMode, setLampMode] = useState<LampReadingMode>(initialReaderPreferences.lampMode);
     const [pointerLimit, setPointerLimit] = useState(() => typeof window === 'undefined' ? null : lampPointerLimit(window.matchMedia(LAMP_FINE_POINTER_QUERY).matches, window.matchMedia(LAMP_REDUCED_MOTION_QUERY).matches));
     const activeLampMode = lampMode === 'pointer' && pointerLimit ? 'reading' : lampMode;
     useEffect(() => {
