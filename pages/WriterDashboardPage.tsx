@@ -622,7 +622,11 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 {commentsError&&<div role="alert" className="ww-studio-alert"><span id="writer-inbox-request-error" dir="auto" className="[overflow-wrap:anywhere]">{comments.length ? commentsError : 'Reader comments couldn’t load. Try again.'}</span><button type="button" ref={inboxRetryButton} aria-describedby="writer-inbox-request-error" onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                         inboxRetryFocus.current = replyScope;
-                        inboxHeading.current?.focus({ preventScroll: true });
+                        const heading = inboxHeading.current;
+                        heading?.focus({ preventScroll: true });
+                        requestAnimationFrame(() => {
+                            if (heading && document.activeElement === heading) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        });
                     }
                     setCommentsLoading(true);
                     setCommentsRefresh(value => value + 1);
