@@ -57,3 +57,21 @@
         text-overflow: clip;
     }
 }
+
+/* On very narrow screens, give suggestion text the space used by optional artwork. */
+@media (max-width: 245px) {
+    .ww-app .search-overlay-item {
+        min-height: 44px;
+        gap: 6px;
+        padding-inline: 8px;
+    }
+
+    .ww-app .search-overlay-item :is(.search-overlay-book-cover, .search-overlay-avatar, .search-overlay-arrow) {
+        display: none;
+    }
+
+    .ww-app .search-overlay-item-subtitle {
+        flex-wrap: wrap;
+        gap: 2px 6px;
+    }
+}
