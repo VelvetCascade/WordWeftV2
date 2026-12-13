@@ -407,13 +407,16 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       }
       if (!active || requestSequence !== requestSequenceRef.current) return;
       restoringPageRef.current = 0;
-      setPartialRetry(keepReadable && partial ? 'still-incomplete' : 'idle');
+      const more = browseMore(res.hasMore);
+      const total = browseCount(res.totalElements);
+      const reportedMissing = more === false && Number.isSafeInteger(total) && total > content.length;
+      setPartialRetry(keepReadable && (partial || reportedMissing) ? 'still-incomplete' : 'idle');
       setBooks(previous => keepReadable && partial ? appendBrowsePage(content, previous) : content);
       setCatalogPartial(partial);
       setPage(loadedPage);
-      setHasMore(browseMore(res.hasMore) === true);
-      setPagingUnconfirmed(typeof browseMore(res.hasMore) !== "boolean");
-      setTotalBooks(browseCount(res.totalElements));
+      setHasMore(more === true);
+      setPagingUnconfirmed(typeof more !== "boolean");
+      setTotalBooks(total);
       setIsLoading(false);
       if (window.location.pathname === '/category') applyMetadata(metadataFor(parseRoute('/category'), { books: content.filter(isPublicBook) }));
     };
@@ -915,9 +918,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] ? <bdi dir="auto">{selectedGenres[0]}</bdi> : "All genres"} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
         {!isLoading && !loadError && hasIncompleteCatalog && <div className="mb-3 text-sm">
-          <p id="browse-partial-status" role="status">{reportedCountMismatch && partialRetry !== 'pending' ? 'WordWeft reported more stories than it could show. The available stories are below.' : partialRetry === 'pending' ? 'Retrying missing stories. You can still open the available stories below.'
+          <p id="browse-partial-status" role="status">{partialRetry === 'pending' ? 'Retrying missing stories. You can still open the available stories below.'
             : partialRetry === 'failed' ? 'The missing stories still couldn’t be loaded. Your earlier results are still below.'
-            : partialRetry === 'still-incomplete' ? 'Some stories still couldn’t be shown after retrying. Your earlier results are still below.'
+            : partialRetry === 'still-incomplete' ? 'Some stories still couldn’t be shown after retrying. The available stories are below.'
+            : reportedCountMismatch ? 'WordWeft reported more stories than it could show. The available stories are below.'
             : 'Some stories couldn’t be shown. The available stories are below.'}</p>
           <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby="browse-partial-status"
             aria-disabled={partialRetry === 'pending' || isLoadingMore || undefined} aria-busy={partialRetry === 'pending' || undefined} onClick={event => {
