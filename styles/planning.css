@@ -64,3 +64,11 @@
     text-underline-offset: 4px;
   }
 }
+
+@media (forced-colors: active) {
+  .ww-planning-scope button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
