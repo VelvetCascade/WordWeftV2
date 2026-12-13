@@ -53,7 +53,7 @@
  .search-overlay-container{width:100%;max-height:calc(100dvh - 24px);overflow-y:auto}
  .search-overlay-input-wrapper{padding:10px!important;position:sticky;top:0;background:var(--ww-paper);z-index:1}
  .search-overlay-icon{width:18px;flex-shrink:0}
- .search-overlay-input{font-size:16px!important}
+ .search-overlay-input{min-block-size:44px;font-size:16px!important}
  .ww-overlay-submit{padding-inline:10px}
  .ww-search-scope{padding:10px 14px}
 }
