@@ -152,8 +152,12 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         if (!trigger || isLoading) return;
         keyboardRetry.current = null;
         if (document.activeElement !== document.body && document.activeElement !== trigger && document.activeElement !== previewHeading.current) return;
+        if (!error && listIncomplete && trigger.isConnected && trigger.hasAttribute('data-notice-retry-partial')) {
+            if (document.activeElement !== trigger) trigger.focus();
+            return;
+        }
         dialogRef.current?.querySelector<HTMLElement>(error ? '[data-notice-retry]' : '[data-notice-row], [data-notice-empty]')?.focus();
-    }, [dialogRef, error, isLoading, isOpen, notifications]);
+    }, [dialogRef, error, isLoading, isOpen, listIncomplete, notifications]);
     useLayoutEffect(() => {
         const id = keyboardReadRow.current;
         if (!isOpen) { keyboardReadRow.current = null; return; }
@@ -215,7 +219,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                     {retryingFailedList && isLoading && <p className="v2-notifications-error" role="status">{retryingFailedList === 'older' ? 'Loading earlier notifications…' : 'Reloading notification preview…'}</p>}
                     {blockedLink && <p className="v2-notifications-error" role="status">{blockedLink}</p>}
                     {!olderLoadError && retryAlert}
-                    {listIncomplete && notifications.length > 0 && !error && <div className="v2-notifications-error"><p id="notification-preview-partial" role="status">{isLoading ? 'Retrying missing notifications…' : 'Some notifications couldn’t be shown. The available notices are below.'}</p>{onRetry && <button type="button" aria-describedby="notification-preview-partial" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
+                    {listIncomplete && notifications.length > 0 && !error && <div className="v2-notifications-error"><p id="notification-preview-partial" role="status">{isLoading ? 'Retrying missing notifications…' : 'Some notifications couldn’t be shown. The available notices are below.'}</p>{onRetry && <button type="button" data-notice-retry-partial aria-describedby="notification-preview-partial" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
                         if (isLoading) return;
                         keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
                         onRetry();
