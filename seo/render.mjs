@@ -135,11 +135,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const noindex = preview || (!!host && host !== new URL(SITE_ORIGIN).host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1'));
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) };
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
-  const error = (status, title, message, { backToFirstPage = false } = {}) => {
+  const error = (status, title, message, { backToFirstPage = false, chapterListPath = null } = {}) => {
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
-    const actionPath = canRetry ? route.path + (route.page > 1 ? `?page=${route.page}` : '') : firstPageLink ? route.path : '';
-    const actionLabel = firstPageLink ? 'Go to first page' : 'Try again';
+    const actionPath = canRetry ? route.path + (route.page > 1 ? `?page=${route.page}` : '') : firstPageLink ? route.path : chapterListPath || '';
+    const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath ? 'View published chapters' : 'Try again';
     const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${actionLabel}</a></p>` : '';
     return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}<a class="seo-recovery-browse" href="/category">Browse stories</a>`), { noindex: true, persistNoindex: noindex }) };
   };
@@ -185,11 +185,14 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     if (['book', 'chapter', 'legacy-chapter'].includes(route.kind)) {
       data = await fetchJson(`/book/${segment(route.id)}${route.kind === 'chapter' ? `?chapterId=${segment(route.chapterId)}` : ''}`);
       if (!data || !isPublicBook(data) || !publicChapters(data).length) return error(404, 'Story unavailable', 'This story is not publicly available.');
+      const unavailableChapter = () => error(404, 'Chapter unavailable', 'This chapter is not publicly available. You can still browse this story’s published chapters.', {
+        chapterListPath: bookPath(route.id) + '?tab=chapters#published-chapters',
+      });
       if (route.kind === 'legacy-chapter') {
         const chapter = publicChapters(data)[route.index];
-        return chapter ? redirect(chapterPath(data.id, chapter.id)) : error(404, 'Chapter unavailable', 'This chapter is not publicly available.');
+        return chapter ? redirect(chapterPath(data.id, chapter.id)) : unavailableChapter();
       }
-      if (route.kind === 'chapter' && !publicChapters(data).some(ch => ch.id === route.chapterId)) return error(404, 'Chapter unavailable', 'This chapter is not publicly available.');
+      if (route.kind === 'chapter' && !publicChapters(data).some(ch => ch.id === route.chapterId)) return unavailableChapter();
     } else if (route.kind === 'author') {
       data = await fetchJson(`/author/${segment(route.id)}?page=${route.page}`);
       if (!data) return error(404, 'Author page unavailable', 'This author page is unavailable.');
