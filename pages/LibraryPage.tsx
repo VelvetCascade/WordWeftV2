@@ -112,11 +112,22 @@ const knownLibraryTimestamp = (value: unknown): number => {
 const knownLibraryReadTime = knownLibraryTimestamp;
 function countNewReleasedChapters(chapters: LibraryBook['chapters'], progress?: BookProgress): number {
     if (!progress || !Object.values(progress.chapters ?? {}).some(row => (knownChapterProgress(row?.progress) ?? 0) > 0)) return 0;
-    const lastRead = knownLibraryReadTime(progress.lastReadTimestamp);
+    const lastReadText = typeof progress.lastReadTimestamp === 'string' ? progress.lastReadTimestamp.trim() : '';
+    const lastRead = knownLibraryReadTime(lastReadText);
     if (!Number.isFinite(lastRead)) return 0;
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
+    const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|T| )/;
     return new Set(chapters.filter(chapter => {
-        if (chapter.status !== 'published' || !hasLibraryChapterId(chapter) ||
-            !(knownLibraryTimestamp(chapter.publishedAt) > lastRead)) return false;
+        if (chapter.status !== 'published' || !hasLibraryChapterId(chapter)) return false;
+        const releaseText = typeof chapter.publishedAt === 'string' ? chapter.publishedAt.trim() : '';
+        const releasedAt = knownLibraryTimestamp(releaseText);
+        if (!Number.isFinite(releasedAt)) return false;
+        if (dateOnly.test(lastReadText) || dateOnly.test(releaseText)) {
+            // A calendar date doesn’t establish which event happened first on that day.
+            const readDay = calendarDay.exec(lastReadText)?.[0];
+            const releaseDay = calendarDay.exec(releaseText)?.[0];
+            if (!readDay || !releaseDay || releaseDay <= readDay) return false;
+        } else if (releasedAt <= lastRead) return false;
         // A recorded 0% is still unread; an unreadable progress value is not a confirmed zero.
         const saved = progress.chapters?.[chapter.id];
         return !saved || knownChapterProgress(saved.progress) === 0;
