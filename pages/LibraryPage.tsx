@@ -1195,9 +1195,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         }
                     }
                     if (event.key !== 'Escape' || (!query && !librarySearchPasteWarning) || composingQuery !== null || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
-                        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
-                    resetBookSearch();
+                    if (event.repeat) return;
+                    if (librarySearchPasteWarning) setLibrarySearchPasteWarning(false);
+                    else resetBookSearch();
                 }} aria-describedby={[librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', (hasAvailableSearchMatch || canJumpToEmptySearch) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search your library" aria-label="Search your library" />
                     {(composingQuery ?? query) && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
                         resetBookSearch();
