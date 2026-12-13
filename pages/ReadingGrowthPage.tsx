@@ -1,4 +1,5 @@
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, CircleHelp, Clock, Send, Target } from 'lucide-react';
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
@@ -90,7 +91,7 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
 const readEventProse = (value: unknown) => {
     if (typeof value !== 'string') return '';
     const prompt = value.trim();
-    return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(prompt) ? manuscriptPlainText(prompt) : prompt;
+    return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(prompt) ? manuscriptPlainText(prompt) : decodeDisplayEntities(prompt);
 };
 
 const hasEventStoryId = (story: GenreEvent['stories'][number]) =>
