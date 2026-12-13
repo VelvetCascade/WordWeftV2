@@ -309,9 +309,18 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const firstNewCard = cards?.[pending.nextIndex];
         if (firstNewCard) { firstNewCard.focus(); return; }
         if (emptyFinalPage && searchEndNotice.current) { searchEndNotice.current.focus(); return; }
-        if (button) { button.focus({ preventScroll: true }); return; }
+        if (button) {
+            button.focus({ preventScroll: true });
+            const recovery = searchError && loadingPage > 0 ? button.parentElement : null;
+            if (recovery) requestAnimationFrame(() => {
+                if (!recovery.isConnected || document.activeElement !== button) return;
+                const box = recovery.getBoundingClientRect();
+                window.scrollBy({ top: (box.top + box.bottom - window.innerHeight) / 2, behavior: 'instant' });
+            });
+            return;
+        }
         resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${pending.tab}"]`)?.focus();
-    }, [isLoading, emptyFinalPage]);
+    }, [isLoading, emptyFinalPage, loadingPage, searchError]);
 
     React.useLayoutEffect(() => {
         const retry = searchRetryFocus.current;
@@ -653,11 +662,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         {newPageCount?.tab === activeTab && <p role="status" className="wv-hint mt-3">{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</p>}
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
-                            <div className="search-results-load-more">
-                                {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{searchError === unconfirmedSearchPage ? unconfirmedSearchPage : 'More results couldn’t be loaded.'} Your current results are still here.</p>}
-                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn aria-disabled:cursor-wait aria-disabled:opacity-70">
+                            <div className="search-results-load-more flex-col items-center gap-2">
+                                {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="m-0 max-w-full text-center text-sm leading-tight text-text-body dark:text-dark-text-body">{searchError === unconfirmedSearchPage ? unconfirmedSearchPage : 'Couldn’t load more results.'}</p>}
+                                <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : undefined} aria-label={!isLoading && searchError ? `Retry loading more ${activeTab === 'books' ? 'books' : 'users'}` : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn min-h-11 aria-disabled:cursor-wait aria-disabled:opacity-70">
                                     {isLoading ? `Loading more ${activeTab === 'books' ? 'books' : 'users'}…` : searchError
-                                        ? `Retry loading more ${activeTab === 'books' ? 'books' : 'users'}`
+                                        ? 'Retry'
                                         : `Load more ${activeTab === 'books' ? 'books' : 'users'}`}
                                 </button>
                             </div>

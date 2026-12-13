@@ -196,6 +196,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const notificationSearch = useRef<HTMLInputElement>(null);
     const notificationsMain = useRef<HTMLDivElement>(null);
     const olderRecovery = useRef<HTMLDivElement>(null);
+    const olderListStatus = useRef<HTMLParagraphElement>(null);
     const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string; refresh?: boolean } | null>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
     const revealAllActivity = () => {
@@ -343,10 +344,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             }
             return;
         }
+        if (!previous.refresh && olderNotice && !hasMore && olderListStatus.current) {
+            olderListStatus.current.focus({ preventScroll: true });
+            olderListStatus.current.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         const empty = previous.refresh && !filtered.length ? notificationsMain.current?.querySelector<HTMLElement>('#notification-empty-result') : null;
         const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
         (empty || selectedFilter)?.focus();
-    }, [activeFilter, filtered, hasMore, isLoading, loadMoreError, searchQuery]);
+    }, [activeFilter, filtered, hasMore, isLoading, loadMoreError, olderNotice, searchQuery]);
 
     const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
@@ -766,7 +772,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                     }}>Back to notification search</button>}
                     {/* Load More */}
-                    {olderNotice && <p role="status" className="border-t px-4 py-3 text-center text-sm text-text-body dark:text-dark-text-body">{olderNotice}</p>}
+                    {olderNotice && <p ref={olderListStatus} tabIndex={-1} role="status" className="border-t px-4 py-3 text-center text-sm text-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 dark:text-dark-text-body">{olderNotice}</p>}
                     {((loadMoreError && !noUnreadToFind) || canLoadMoreInView) && <div ref={olderRecovery} className={loadMoreError ? "flex flex-col items-stretch rounded-lg border border-danger/30 bg-danger/5 p-2" : undefined}>
                     {loadMoreError && !noUnreadToFind && <p id="notification-older-load-error" role="alert" className="m-0 px-2 py-1 text-center text-sm leading-tight text-danger">Couldn’t load older activity.</p>}
                     {canLoadMoreInView && (
