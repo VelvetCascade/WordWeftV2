@@ -2011,7 +2011,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
         const requested = query.get('paragraph');
         if (requested !== null && /^\d+$/.test(requested)) {
-            const timer = window.setTimeout(() => { const index = Number(requested); if (index < getParagraphs().length) scrollToParagraph(index); else setReaderActionError('This passage is no longer available.'); }, 180);
+            const timer = window.setTimeout(() => {
+                const index = Number(requested);
+                if (index >= getParagraphs().length) {
+                    setReaderActionError('This passage is no longer available.');
+                    return;
+                }
+                // A slow chapter can arrive after the reader has already chosen a control.
+                // Leave both focus and scroll in their hands in that case.
+                const active = document.activeElement;
+                if (active !== document.body && active !== chapterHeadingRef.current) return;
+                scrollToParagraph(index);
+            }, 180);
             readerEntryQueryRef.current = null;
             return () => window.clearTimeout(timer);
         }
