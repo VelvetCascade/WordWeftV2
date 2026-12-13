@@ -251,7 +251,16 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                 <MoodPicker editor={editor} />
                 <EditorEntryButton editor={editor} kind="link" shortcut><LinkIconSvg /></EditorEntryButton>
             </div>
-            {overflow && <button className="rte-scroll-cue" type="button" onPointerDown={preserveEditorSelection} aria-label={scrollEnd ? 'Scroll to first formatting tools' : 'Scroll to more formatting tools'} onClick={() => scrollRef.current?.scrollBy({ left: scrollEnd ? -scrollRef.current.scrollWidth : 180, behavior: 'auto' })}>{scrollEnd ? '‹' : '›'}</button>}
+            {overflow && <button className="rte-scroll-cue" type="button" onPointerDown={preserveEditorSelection} aria-label={scrollEnd ? 'Scroll to first formatting tools' : 'Scroll to more formatting tools'} onClick={event => {
+                const tools = scrollRef.current;
+                if (!tools) return;
+                if (!scrollEnd) {
+                    tools.scrollBy({ left: 180, behavior: 'auto' });
+                    return;
+                }
+                tools.scrollTo({ left: 0, behavior: 'instant' });
+                if (event.detail === 0) tools.querySelector<HTMLElement>('select:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
+            }}>{scrollEnd ? '‹' : '›'}</button>}
             </div>
             <EditorNavigation editor={editor} />
             <div className="rte-toolbar-pinned" role="group" aria-label="History and more tools">
