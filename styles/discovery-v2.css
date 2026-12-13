@@ -111,3 +111,10 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     text-underline-offset: 4px;
   }
 }
+
+@media (pointer: coarse) {
+  .v2-genre-tabs button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
