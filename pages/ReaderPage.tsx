@@ -128,6 +128,11 @@ function ReaderCommentDate({ value, className }: { value: unknown; className: st
 const normalizeReaderComment = (comment: Comment): Comment =>
     comment.paragraphIndex == null ? { ...comment, paragraphIndex: null } : comment;
 
+type ReaderCommentCheck = { body: string; knownIds: Set<string>; completeBefore: boolean; paragraphIndex: number | null };
+class ReaderCommentNotConfirmed extends Error {}
+const readableReaderComment = (comment: Comment, bookId: string, chapterId: string) =>
+    !!comment && typeof comment.id === 'string' && !!comment.id.trim() && comment.bookId === bookId && comment.chapterId === chapterId && typeof comment.content === 'string';
+
 const readerCommentIdentity = (comment: Comment) => {
     const name = typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name : null;
     const id = typeof comment.user?.id === 'string' && comment.user.id.trim() ? comment.user.id : null;
@@ -328,6 +333,7 @@ const CommentDrawer: React.FC<{
     originParagraphIndex: number | null;
     paragraphText?: string;
     onAddComment: (content: string, parentId?: string | null) => Promise<void>;
+    onCheckComment: (attempt: ReaderCommentCheck) => Promise<'posted' | 'absent'>;
     onReportComment: (comment: Comment) => void;
     viewerId?: string;
     onSignInToComment?: (commentId?: string) => void;
@@ -335,7 +341,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [missingPassageCommentId, setMissingPassageCommentId] = useState<string | null>(null);
     useEffect(() => { setMissingPassageCommentId(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -367,6 +373,9 @@ const CommentDrawer: React.FC<{
     };
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [failedSubmit, setFailedSubmit] = useState<{ draftKey: string; message: string } | null>(null);
+    const [unconfirmedComments, setUnconfirmedComments] = useState<Record<string, ReaderCommentCheck>>({});
+    const commentCheck = unconfirmedComments[draftKey];
+    const [commentCheckNotice, setCommentCheckNotice] = useState<{ draftKey: string; text: string } | null>(null);
     const submitError = failedSubmit?.draftKey === draftKey ? failedSubmit.message : '';
     const [postedComment, setPostedComment] = useState<{ draftKey: string } | null>(null);
     const postingNotice = postedComment?.draftKey === draftKey
@@ -443,23 +452,37 @@ const CommentDrawer: React.FC<{
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH || submittingRef.current) return;
+        if (submittingRef.current || (!commentCheck && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH))) return;
+        const checking = commentCheck;
+        const attempt = checking ?? { body: newComment, knownIds: new Set(comments.map(comment => comment.id)), completeBefore: commentsConfirmed, paragraphIndex };
         const form = e.currentTarget;
         const submit = (e.nativeEvent as SubmitEvent).submitter;
         const keyboardSubmit = submit?.matches(':focus-visible');
         submittingRef.current = true;
         setIsSubmitting(true);
         setFailedSubmit(null);
+        setCommentCheckNotice(null);
         setPostedComment(previous => previous?.draftKey === draftKey ? null : previous);
         try {
-            await onAddComment(newComment, null);
-            setNewComment('', newComment);
+            if (checking) {
+                const result = await onCheckComment(checking);
+                setUnconfirmedComments(previous => { const next = { ...previous }; delete next[draftKey]; return next; });
+                if (result === 'absent') {
+                    setCommentCheckNotice({ draftKey, text: 'No matching comment was found. Your draft is still here to post.' });
+                    return;
+                }
+            } else await onAddComment(newComment, null);
+            setNewComment('', attempt.body);
             setPostedComment({ draftKey });
             if (keyboardSubmit && submit === document.activeElement && form.isConnected) {
                 form.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
             }
         } catch (error) {
-            setFailedSubmit({ draftKey, message: error instanceof Error ? error.message : 'Your comment could not be posted. Please try again.' });
+            const refused = !checking && error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+            if (!refused) setUnconfirmedComments(previous => ({ ...previous, [draftKey]: attempt }));
+            setFailedSubmit({ draftKey, message: checking ? 'WordWeft still couldn’t confirm this comment. You can check again.'
+                : refused ? error.message || 'Your comment could not be posted. Please try again.'
+                  : 'WordWeft couldn’t confirm this comment. Your draft is still here. Check before posting again.' });
         } finally { submittingRef.current = false; setIsSubmitting(false); }
     };
 
@@ -538,6 +561,7 @@ const CommentDrawer: React.FC<{
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
                     {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={() => onSignInToComment()}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>{topLevelComments.length > 0 ? 'Select a passage thread above to reply, or open a passage in the chapter.' : 'Open a passage in the chapter to start a discussion.'}</p> : <form onSubmit={handleSubmit}>
                         {submitError && <p id="reader-new-comment-error" role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{submitError}</p>}
+                        {commentCheckNotice?.draftKey === draftKey && <p role="status" className="mb-2 text-xs text-text-body dark:text-dark-text-body">{commentCheckNotice.text}</p>}
                         {postingNotice && <p role="status" className="mb-2 text-xs font-semibold text-text-body dark:text-dark-text-body">{postingNotice}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <p id="reader-new-comment-target" className="mb-2 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
@@ -557,12 +581,12 @@ const CommentDrawer: React.FC<{
                         <button
                             type="submit"
                             aria-describedby={submitError ? 'reader-new-comment-error' : undefined}
-                            disabled={!isSubmitting && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH)}
+                            disabled={!isSubmitting && !commentCheck && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH)}
                             aria-disabled={isSubmitting || undefined}
                             aria-busy={isSubmitting}
                             className="w-full bg-accent text-white font-sans font-semibold py-2 rounded-lg hover:bg-primary transition-colors disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
-                            {isSubmitting ? 'Posting...' : 'Post Comment'}
+                            {isSubmitting ? commentCheck ? 'Checking comment…' : 'Posting...' : commentCheck ? 'Check comment' : 'Post Comment'}
                         </button>
                     </form>}
                 </div>
@@ -1640,12 +1664,36 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const handleAddComment = async (content: string, parentId: string | null = null) => {
         if (!book || !chapter) return;
-        const newComment = normalizeReaderComment(await api.addChapterComment(bookId, chapter.id, activeParagraphIndex, content, parentId));
+        const result = await api.addChapterComment(bookId, chapter.id, activeParagraphIndex, content, parentId);
+        if (!readableReaderComment(result, bookId, chapter.id) || result.userId !== currentUser?.id || result.content.trim() !== content.trim()
+            || (result.parentId ?? null) !== parentId || (result.paragraphIndex ?? null) !== activeParagraphIndex) {
+            throw new ReaderCommentNotConfirmed();
+        }
+        const newComment = normalizeReaderComment(result);
         if (readerMountedRef.current && activeChapterRef.current === chapter.id) {
             if (commentsRequestRef.current?.chapterId === chapter.id) commentsRequestRef.current.additions.unshift(newComment);
             setComments(prev => [newComment, ...prev.filter(item => item.id !== newComment.id)]);
         }
         triggerFeedback('COMMENT_SYSTEM', 3000);
+    };
+
+    const checkReaderComment = async (attempt: ReaderCommentCheck): Promise<'posted' | 'absent'> => {
+        if (!book || !chapter || !currentUser || !attempt.completeBefore) throw new ReaderCommentNotConfirmed();
+        const viewerId = currentUser.id;
+        const raw = await api.getChapterComments(bookId, chapter.id);
+        if (!readerMountedRef.current || activeChapterRef.current !== chapter.id || readerLikeViewer.current !== viewerId
+            || !Array.isArray(raw) || raw.some(comment => !readableReaderComment(comment, bookId, chapter.id))) throw new ReaderCommentNotConfirmed();
+        const ids = new Set(raw.map(comment => comment.id));
+        if (ids.size !== raw.length || [...attempt.knownIds].some(id => !ids.has(id))) throw new ReaderCommentNotConfirmed();
+        const matches = raw.filter(comment => !attempt.knownIds.has(comment.id) && comment.userId === viewerId
+            && (comment.parentId ?? null) === null && (comment.paragraphIndex ?? null) === attempt.paragraphIndex && comment.content.trim() === attempt.body.trim());
+        if (matches.length > 1) throw new ReaderCommentNotConfirmed();
+        if (matches.length) {
+            const confirmed = normalizeReaderComment(matches[0]);
+            if (commentsRequestRef.current?.chapterId === chapter.id) commentsRequestRef.current.additions.unshift(confirmed);
+            setComments(previous => [confirmed, ...previous.filter(comment => comment.id !== confirmed.id)]);
+        }
+        return matches.length === 1 ? 'posted' : 'absent';
     };
 
     const findHighlightedParagraph = useRef<HTMLElement | null>(null);
@@ -2960,6 +3008,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 originParagraphIndex={discussionOriginPassage}
                 paragraphText={activeParagraphIndex !== null ? maskedPassages[activeParagraphIndex]?.text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
+                onCheckComment={checkReaderComment}
                 onSignInToComment={currentUser ? undefined : commentId => handleAuthenticate('login', commentId)}
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${readerCommentIdentity(comment).name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
