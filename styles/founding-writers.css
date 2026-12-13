@@ -87,7 +87,7 @@
 .fw-admin-header p:last-child { color:#6c716d; font-size:14px; max-width:800px; line-height:1.8; }
 .fw-admin-filters { display:flex; flex-wrap:wrap; gap:10px; padding:28px 0; }
 .fw-admin-filters button { min-height:44px; padding:10px 16px; font-size:13px; border-radius:8px; border:1px solid #e2ded6; color:#5a645b; }
-.fw-admin-filters button.active { color:#28675e; border-color:#28675e; background:#edf2ec; }
+.fw-admin-filters button.active { color:#28675e; border-color:#28675e; background:#edf2ec; font-weight:700; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:4px; }
 .fw-admin-list { display:grid; gap:14px; }
 .fw-admin-card { border:1px solid #e2ded6; border-radius:10px; background:#fff; }
 .fw-admin-card > summary { display:flex; gap:20px; align-items:center; padding:25px; cursor:pointer; list-style:none; }
