@@ -1040,7 +1040,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 {passwordFieldMessage('newPassword')}
                 <PasswordRequirements password={newPassword} isVisible={showNewPasswordRequirements} />
               </div>
-              <div>
+              <div onBlur={event => {
+                if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                  setConfirmPasswordChecked(true);
+                }
+              }}>
                 <label htmlFor="confirmPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
                   Confirm New Password
                 </label>
@@ -1050,7 +1054,6 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     id="confirmPassword" autoComplete="new-password" name="confirm-new-password"
                     value={confirmPassword}
                     onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
-                    onBlur={() => setConfirmPasswordChecked(true)}
                     aria-invalid={passwordFieldError?.field === 'confirmPassword' || showConfirmationMismatch || undefined}
                     aria-describedby={[passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : showConfirmationMismatch ? 'settings-confirm-password-mismatch' : '', capsLockPasswordField === 'confirmPassword' && 'confirmPassword-caps-lock'].filter(Boolean).join(' ') || undefined}
                     placeholder="Confirm new password"

@@ -280,7 +280,13 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                     </div>
                                 </div>
 
-                                <div>
+                                <div onBlur={event => {
+                                    // Show/Hide belongs to the same field. Don't validate while
+                                    // the person is just checking what they've typed so far.
+                                    if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                                        setConfirmationChecked(true);
+                                    }
+                                }}>
                                     <label htmlFor="confirmPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
                                         Confirm Password
                                     </label>
@@ -295,7 +301,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             onPaste={guardPasswordPaste('confirm')}
                                             onKeyDown={checkCapsLock('confirm')}
                                             onKeyUp={checkCapsLock('confirm')}
-                                            onBlur={() => { setCapsLockField(null); setConfirmationChecked(true); }}
+                                            onBlur={() => setCapsLockField(null)}
                                             ref={confirmPasswordInput}
                                             disabled={isLoading}
                                             placeholder="Re-enter your new password"
