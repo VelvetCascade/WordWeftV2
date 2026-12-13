@@ -14,3 +14,9 @@
 .reader-experience.reader-v2 .reader-copy {
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 230px) {
+  html .ww-story-page.ww-story-v2 .ww-story-stats-v2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
