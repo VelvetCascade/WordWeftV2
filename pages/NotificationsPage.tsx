@@ -358,8 +358,22 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
     const shownUnreadCount = presentedUnreadStatus === 'known' ? unreadCount : 0;
     const hasConfirmedUnread = shownUnreadCount > 0 || visibleUnreadCount > 0;
+    const [missingReturnedNoticeView, setMissingReturnedNoticeView] = useState<{ viewer: string; filter: string; query: string } | null>(null);
+    const missingReturnedNotice = useRef<HTMLParagraphElement>(null);
+    const showMissingReturnedNotice = Boolean(viewerId && missingReturnedNoticeView?.viewer === viewerId
+        && missingReturnedNoticeView.filter === activeFilter && missingReturnedNoticeView.query === searchQuery);
+    useLayoutEffect(() => {
+        const notice = missingReturnedNotice.current;
+        const active = document.activeElement;
+        if (!showMissingReturnedNotice || !notice || (active !== document.body && active?.id !== 'main-content')) return;
+        notice.focus({ preventScroll: true });
+        const bounds = notice.getBoundingClientRect();
+        if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
+            notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+    }, [showMissingReturnedNotice]);
     useEffect(() => {
-        if (!viewerId || !isCurrentHistoryTraversal()) return;
+        if (!viewerId || isLoading || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftNotificationReturn;
         if (saved?.viewerId !== viewerId || saved.entryId !== state.wordWeftEntryId || typeof saved.id !== 'string') return;
@@ -368,7 +382,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const focusTarget = row?.matches('.ww-notification-row:is(button,a[href])') ? row : readOnOpen
             ? notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-row:is(button,a[href])') ?? unreadFilter.current
             : null;
-        if (!focusTarget) return;
+        if (!focusTarget) {
+            if (!isLoading && !error && !hasMore && !listIncomplete && !notifications.some(notification => notification.id === saved.id)) {
+                updateHistoryState({ wordWeftNotificationReturn: undefined });
+                setMissingReturnedNoticeView({ viewer: viewerId, filter: activeFilter, query: searchQuery });
+            }
+            return;
+        }
         const frame = requestAnimationFrame(() => {
             if (!focusTarget.isConnected) return;
             updateHistoryState({ wordWeftNotificationReturn: undefined });
@@ -379,7 +399,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             if (bounds.top < 70 || bounds.top > window.innerHeight - 80) focusTarget.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
-    }, [viewerId, filtered, activeFilter, notifications]);
+    }, [viewerId, filtered, activeFilter, searchQuery, notifications, isLoading, error, hasMore, listIncomplete]);
 
     const unreadListIncomplete = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && (shownUnreadCount > 0 || Boolean(listIncomplete));
     const noUnreadToFind = activeFilter === 'UNREAD' && unreadCountStatus === 'known' && !hasConfirmedUnread;
@@ -625,6 +645,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                 {searchNavigationAvailable && <p id="notification-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{filtered.length > 0 ? 'Press Enter in search to go to the first match.' : 'Press Enter in search to go to the results message.'}</p>}
                 </div>
+                {showMissingReturnedNotice && <p ref={missingReturnedNotice} role="status" tabIndex={-1} className="mb-3 text-sm text-text-body focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body">The notification you opened is no longer listed.</p>}
                 <div id="notification-filter-results" role="tabpanel" aria-labelledby={`notification-filter-${activeFilter}`} className="min-w-0">
                 {normalizedSearch && !isLoading && (!error || retrySingleRead || retryAllRead) && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
                     {filtered.length.toLocaleString()} {filtered.length === 1 ? 'match' : 'matches'} in {hasMore || listIncomplete ? 'loaded notifications' : 'notifications'}
