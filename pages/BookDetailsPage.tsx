@@ -225,8 +225,10 @@ const ReviewTimestamp = ({ value, long = false }: { value: unknown; long?: boole
     return label && parsed ? <time dateTime={parsed.dateTime}>{label}</time> : <>Date unavailable</>;
 };
 
+const knownReviewerName = (name: unknown) => typeof name === 'string' ? decodeLegacyStoryText(name).trim() : '';
+
 const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: string; className: string }> = ({ user, fallback, className }) => {
-    const name = typeof user?.name === 'string' && user.name.trim() ? user.name : null;
+    const name = knownReviewerName(user?.name);
     const id = typeof user?.id === 'string' ? user.id.trim() || null : null;
     return name && id
         ? <a href={`/author/${encodeURIComponent(id)}`} dir="auto" className={`${className} hover:text-accent`}>{name}</a>
@@ -261,7 +263,7 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
             <div key={reply.id} className="bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-xl">
                 <div className="ww-story-review-reply-byline relative flex items-center gap-2 mb-2">
                     <span aria-hidden="true" className="ww-review-reply-avatar inline-grid h-6 w-6 shrink-0">
-                        <ResilientImage src={reply.user?.avatarUrl} fallbackLabel={reply.user?.name || "Reader"} className="h-6 w-6 rounded-full" />
+                        <ResilientImage src={reply.user?.avatarUrl} fallbackLabel={knownReviewerName(reply.user?.name) || "Reader"} className="h-6 w-6 rounded-full" />
                     </span>
                     <ReviewAuthorName user={reply.user} fallback="Reply author unavailable" className="ww-review-reply-profile-link min-w-0 [overflow-wrap:anywhere] font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich focus-visible:outline-accent" />
                     <span className="text-xs text-text-body dark:text-dark-text-body"><ReviewTimestamp value={reply.timestamp} /></span>
@@ -381,7 +383,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
         <div className="ww-story-review-item ww-arrive-quiet bg-surface dark:bg-dark-surface p-6 rounded-2xl border border-gray-200/80 dark:border-dark-border">
             <div className="relative flex items-start gap-4">
                 <span aria-hidden="true" className="inline-grid h-12 w-12 shrink-0">
-                    <ResilientImage src={review.user?.avatarUrl} fallbackLabel={review.user?.name || "Reader"} className="h-12 w-12 rounded-full" />
+                    <ResilientImage src={review.user?.avatarUrl} fallbackLabel={knownReviewerName(review.user?.name) || "Reader"} className="h-12 w-12 rounded-full" />
                 </span>
                 <div className="flex-1 min-w-0">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3 mb-1">
@@ -448,7 +450,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                 <span aria-hidden="true" className="hidden h-8 w-8 shrink-0 sm:inline-grid"><ResilientImage src={currentUser?.avatarUrl} fallbackLabel={currentUser?.name || "Reader"} alt="" className="h-8 w-8 rounded-full" loading="eager" /></span>
                                 <div className="flex-1">
                                     <label htmlFor={`${repliesId}-draft`} className="mb-1 block text-sm font-semibold text-text-body dark:text-dark-text-body">Your reply</label>
-                                    <p id={`${repliesId}-replying-to`} className="mb-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">Replying to <bdi dir="auto">{typeof review.user?.name === 'string' && review.user.name.trim() ? review.user.name.trim() : 'a reviewer whose name is unavailable'}</bdi></p>
+                                    <p id={`${repliesId}-replying-to`} className="mb-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">Replying to <bdi dir="auto">{knownReviewerName(review.user?.name) || 'a reviewer whose name is unavailable'}</bdi></p>
                                     <textarea
                                         id={`${repliesId}-draft`}
                                         aria-describedby={`${repliesId}-replying-to`}
