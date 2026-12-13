@@ -263,3 +263,11 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (forced-colors: active) {
+  .account-v2-settings .ww-settings-nav > button[aria-current="true"] strong {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
