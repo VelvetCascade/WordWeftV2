@@ -92,7 +92,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
           <AgeRatingBadge rating={book.ageRating} compact />
         </div>}
         {book.isAIGenerated === true && <div className="mt-1"><AIBadge className="max-w-full" /></div>}
-        <p><StoryCardAuthor author={book.author} /></p>
+        <p><StoryCardAuthor author={book.author} linkClassName="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[600px]:inline-flex max-[600px]:min-h-[44px] max-[600px]:min-w-[44px] max-[600px]:max-w-full max-[600px]:items-center" /></p>
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
           <span title="Views"><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" /> {viewsKnown ? <>{views.toLocaleString()}<span className="sr-only"> {views === 1 ? "view" : "views"}</span></> : "Views unavailable"}</span>
