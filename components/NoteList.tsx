@@ -1,3 +1,4 @@
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import React, { useState, useEffect, useId, useCallback, useLayoutEffect, useRef } from 'react';
 import type { Note } from '../types';
 import * as api from '../api/client';
@@ -181,11 +182,11 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     };
     const scopedNotes = filterPlanningNotes(notes, '', scopedChapterId);
     const visibleNotes = filterPlanningNotes(notes, query, scopedChapterId);
-    const scopeLabel = scopedChapterId ? chapterTitle || 'This chapter' : 'Story-wide';
+    const scopeLabel = scopedChapterId ? (decodeDisplayEntities(noteText(chapterTitle)).trim() || 'This chapter') : 'Story-wide';
     return <div className="ww-story-tool ww-notes-tool">
         <div className="ww-story-tool-heading"><div>{!compact && <><span>Private notebook</span><h3>Notes</h3></>}<p>Collect research, loose lines, and questions. Only you can see these notes.</p></div><button ref={addNoteButton} className="ww-story-tool-add" disabled={!!editing} onClick={event => openNoteEditor('new', event.currentTarget)}><span>+</span>Add note</button></div>
         <div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={scope === 'story'} disabled={!!editing} onClick={() => changeScope('story')}>Story-wide notes</button>{availableChapterId && <button aria-pressed={scope === 'chapter'} disabled={!!editing} onClick={() => changeScope('chapter')}>This chapter</button>}</div>
-        <p className="ww-planning-help">{scopedChapterId ? `Notes linked to ${scopeLabel}.` : 'Notes for the whole story, without a chapter link.'}{chapterId === 'new' && ' Save this chapter first to add chapter notes.'}{editing && ' Finish or cancel this note to change scope.'}</p>
+        <p className="ww-planning-help">{scopedChapterId ? <>Notes linked to <bdi dir="auto">{scopeLabel}</bdi>.</> : 'Notes for the whole story, without a chapter link.'}{chapterId === 'new' && ' Save this chapter first to add chapter notes.'}{editing && ' Finish or cancel this note to change scope.'}</p>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="notes" />
         {success && <p ref={noteSaveReceipt} tabIndex={-1} role="status" className="rounded-sm focus-visible:outline focus-visible:outline-2">{success}</p>}
         {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined}>
@@ -193,7 +194,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                 <div className="ww-note-editor-heading"><div><h4 ref={expandedHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4>
                     {busyAction === 'save' && <p role="status" className="mt-1 text-xs text-[var(--studio-ink)]">Saving your private note…</p>}
                 </div><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
-                <div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>
+                <div className="ww-planning-badges"><span>Private</span><span><bdi dir="auto">{scopeLabel}</bdi></span></div>
                 {error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
                 <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} dir="auto" autoFocus maxLength={NOTE_TITLE_LIMIT} value={draft.title} aria-describedby={titlePasteWarning ? `${prefix}-title-paste-warning` : undefined} onPaste={event => {
                     const field = event.currentTarget;
@@ -246,7 +247,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             setQuery('');
             if (event.detail === 0) noteSearch.current?.focus();
         }}>Clear search</button></p>}
-        <div ref={noteSearchResults} className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" data-note-result-title tabIndex={-1} className="mb-2 text-start text-lg font-bold focus-visible:outline focus-visible:outline-2">{noteTitle(note.title)}</h4><div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>{typeof note.content === 'string' ? <NoteCardBody content={note.content} bodyQuery={normalizeNoteSearchText(noteText(note.title)).includes(normalizeNoteSearchText(query.trim())) ? '' : query} /> : <p className="ww-planning-help">Note text unavailable</p>}<div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={event => openNoteEditor(note, event.currentTarget)}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
+        <div ref={noteSearchResults} className="ww-story-tool-grid grid grid-cols-1 md:grid-cols-2 gap-4">{visibleNotes.map(note => <article key={note.id} className="p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" data-note-result-title tabIndex={-1} className="mb-2 text-start text-lg font-bold focus-visible:outline focus-visible:outline-2">{noteTitle(note.title)}</h4><div className="ww-planning-badges"><span>Private</span><span><bdi dir="auto">{scopeLabel}</bdi></span></div>{typeof note.content === 'string' ? <NoteCardBody content={note.content} bodyQuery={normalizeNoteSearchText(noteText(note.title)).includes(normalizeNoteSearchText(query.trim())) ? '' : query} /> : <p className="ww-planning-help">Note text unavailable</p>}<div className="ww-planning-card-actions"><button disabled={!!editing || !!busyAction} onClick={event => openNoteEditor(note, event.currentTarget)}>Edit</button><button disabled={note.id === editingNoteId || !!busyAction} onClick={() => { setDeleteError(''); setDeleteTarget(note); }}>Delete</button></div>{note.id === editingNoteId && <p className="ww-planning-help">Finish or cancel this edit before deleting the note.</p>}</article>)}</div>
         <ConfirmDialog isOpen={!!deleteTarget} title="Delete note?" message={`“${noteTitle(deleteTarget?.title)}” will be permanently removed.`} confirmLabel="Delete note" processingLabel="Deleting…" isProcessing={busyAction === 'delete'} error={deleteError} onCancel={() => { setDeleteTarget(null); setDeleteError(''); }} onConfirm={remove} />
     </div>;
 };
