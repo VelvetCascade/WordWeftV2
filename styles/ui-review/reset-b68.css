@@ -29,3 +29,22 @@
   letter-spacing: normal;
   margin: 0 0 .5rem !important;
 }
+
+/* Give authentication fields their full writing width before the visibility control. */
+@media (max-width: 220px) {
+  html .ww-app .account-v2-auth .ww-auth-card :is(#password, #confirmPassword, #newPassword) {
+    padding-inline: 8px !important;
+  }
+
+  html .ww-app .account-v2-auth .ww-auth-card :is(#password, #confirmPassword, #newPassword) + button[aria-controls] {
+    position: static;
+    transform: none;
+    translate: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    margin-block-start: 4px;
+  }
+}
