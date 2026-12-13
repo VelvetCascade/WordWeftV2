@@ -1018,3 +1018,30 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     flex-direction: column;
   }
 }
+
+/* Keep longer content-warning choices and their selected mark inside the form. */
+@media (max-width: 200px) {
+  .ww-writer-v2 .ww-create-genres[aria-labelledby="create-content-warnings-label"] > button {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding-inline: 7px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-create-genres[aria-labelledby="create-content-warnings-label"] > button > span {
+    flex: none;
+  }
+}
+
+@media (max-width: 155px) {
+  .ww-writer-v2 .ww-create-genres[aria-labelledby="create-content-warnings-label"] > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: start;
+    gap: 2px;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
