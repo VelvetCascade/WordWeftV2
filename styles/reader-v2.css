@@ -993,3 +993,16 @@
     font-size: clamp(22px, 12vw, 30px) !important;
   }
 }
+
+@media (max-width: 230px) {
+  .ww-story-page.ww-story-v2 .ww-story-actions-v2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-actions-v2 > :is(button, a) {
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 10px;
+    overflow-wrap: anywhere;
+  }
+}
