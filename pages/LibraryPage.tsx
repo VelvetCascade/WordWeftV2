@@ -330,6 +330,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         setActionErrorMessage(message);
     };
     const [createShelfError, setCreateShelfError] = useState('');
+    const [checkingEarlierShelf, setCheckingEarlierShelf] = useState<string | null>(null);
+    const [earlierShelfReceipt, setEarlierShelfReceipt] = useState<{ userId: string; name: string; result: 'saved' | 'absent' | 'unconfirmed' } | null>(null);
+    const newShelfNameInput = React.useRef<HTMLInputElement>(null);
+    const activeShelfCheckUser = React.useRef<string | null>(user.id);
+    React.useLayoutEffect(() => {
+        activeShelfCheckUser.current = user.id;
+        return () => { activeShelfCheckUser.current = null; };
+    }, [user.id]);
     const [shelfNamePasteTooLong, setShelfNamePasteTooLong] = useState(0);
     const [actionStatus, setActionStatus] = useState<React.ReactNode>('');
     const [privacyReceipt, setPrivacyReceipt] = useState<{ name: string; visibility: 'PUBLIC' | 'PRIVATE' } | null>(null);
@@ -780,6 +788,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
     const openCreateShelf = () => {
         setCreatedShelf(null);
+        setEarlierShelfReceipt(null);
         setNewShelfName('');
         setNewShelfVisibility('PRIVATE');
         setCreateShelfError('');
@@ -794,12 +803,43 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         shelf.name.trim().normalize('NFC').toLocaleLowerCase() === newShelfName.trim().normalize('NFC').toLocaleLowerCase());
     const shelfCheckKey = (name: string) => JSON.stringify([user.id, name.trim().normalize('NFC').toLocaleLowerCase()]);
     const pendingShelfCheck = pendingShelfChecks[shelfCheckKey(newShelfName)];
+    const earlierShelfChecks = Object.entries(pendingShelfChecks)
+        .filter(([key, item]) => item.userId === user.id && key !== shelfCheckKey(newShelfName));
     const finishShelfCreation = (updatedUser: User, added: Shelf, visibility: 'PUBLIC' | 'PRIVATE', keyboard: boolean) => {
         setCreatedShelf({ id: added.id, name: added.name, visibility });
         onUserUpdate(updatedUser);
         focusCreateReceipt.current = keyboard && !!createShelfDialogRef.current?.contains(document.activeElement);
         setNewShelfName(''); setNewShelfVisibility('PRIVATE'); setActionStatus('Shelf created. Saved online.');
         setIsCreateShelfOpen(false);
+    };
+    const verifyEarlierShelf = async (key: string, trigger: HTMLButtonElement) => {
+        const request = pendingShelfChecks[key];
+        if (!request || request.userId !== user.id || createShelfInFlight.current) return;
+        createShelfInFlight.current = true;
+        setCheckingEarlierShelf(key);
+        setEarlierShelfReceipt(null);
+        try {
+            const updatedUser = await api.getMe();
+            if (activeShelfCheckUser.current !== request.userId) return;
+            if (!updatedUser || updatedUser.id !== request.userId || !Array.isArray(updatedUser.library)
+                || updatedUser.library.some(shelf => !shelf || typeof shelf.id !== 'string' || !shelf.id.trim() || typeof shelf.name !== 'string')) {
+                throw new Error('Could not confirm the shelf list.');
+            }
+            const added = updatedUser.library.filter(shelf => !request.previousIds.has(shelf.id) && shelf.name === request.name);
+            const found = added.length === 1 && added[0].visibility === request.visibility;
+            const absent = !added.length && updatedUser.library.length > 0
+                && [...request.previousIds].every(id => updatedUser.library.some(shelf => shelf.id === id));
+            if (!found && !absent) throw new Error('The shelf check is incomplete.');
+            setPendingShelfChecks(previous => { const next = { ...previous }; delete next[key]; return next; });
+            if (found) onUserUpdate(updatedUser);
+            setEarlierShelfReceipt({ userId: request.userId, name: request.name, result: found ? 'saved' : 'absent' });
+            if (document.activeElement === trigger) newShelfNameInput.current?.focus({ preventScroll: true });
+        } catch {
+            if (activeShelfCheckUser.current === request.userId) setEarlierShelfReceipt({ userId: request.userId, name: request.name, result: 'unconfirmed' });
+        } finally {
+            createShelfInFlight.current = false;
+            setCheckingEarlierShelf(null);
+        }
     };
     const createShelf = async (keyboard = false) => {
         const name = newShelfName.trim();
@@ -1195,7 +1235,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 </div>
             </div>
 
-            {isCreateShelfOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !isCreatingShelf) setIsCreateShelfOpen(false); }}><div ref={createShelfDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-shelf-title" className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-dark-surface"><div className="mb-6 flex items-center justify-between"><div><span className="ww-page-eyebrow">Organize your reading</span><h2 id="create-shelf-title" className="mt-1 text-xl font-bold">Create a shelf</h2></div><button type="button" aria-label="Close create shelf dialog" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="grid min-h-11 min-w-11 place-items-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt disabled:opacity-50"><XMarkIcon className="h-6 w-6" /></button></div><label className="block text-sm font-semibold">Shelf name<input dir="auto" data-dialog-focus readOnly={isCreatingShelf} aria-invalid={shelfNameTooLong || undefined} aria-describedby={['library-shelf-name-limit', duplicateShelfName && 'library-shelf-duplicate-name', shelfNamePasteTooLong && 'library-shelf-name-paste-limit', createShelfError && 'create-shelf-error'].filter(Boolean).join(' ')} value={newShelfName} onPaste={event => {
+            {isCreateShelfOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !isCreatingShelf) setIsCreateShelfOpen(false); }}><div ref={createShelfDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-shelf-title" className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-dark-surface"><div className="mb-6 flex items-center justify-between"><div><span className="ww-page-eyebrow">Organize your reading</span><h2 id="create-shelf-title" className="mt-1 text-xl font-bold">Create a shelf</h2></div><button type="button" aria-label="Close create shelf dialog" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="grid min-h-11 min-w-11 place-items-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt disabled:opacity-50"><XMarkIcon className="h-6 w-6" /></button></div><label className="block text-sm font-semibold">Shelf name<input ref={newShelfNameInput} dir="auto" data-dialog-focus readOnly={isCreatingShelf} aria-invalid={shelfNameTooLong || undefined} aria-describedby={['library-shelf-name-limit', duplicateShelfName && 'library-shelf-duplicate-name', shelfNamePasteTooLong && 'library-shelf-name-paste-limit', createShelfError && 'create-shelf-error'].filter(Boolean).join(' ')} value={newShelfName} onPaste={event => {
                 const field = event.currentTarget;
                 const incoming = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
                 const start = field.selectionStart ?? field.value.length;
@@ -1206,7 +1246,18 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
                 event.preventDefault();
                 void createShelf(true);
-            }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><p id="library-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'mt-2 text-sm text-danger dark:text-red-300' : 'mt-2 text-sm text-text-body dark:text-dark-text-body'}>{shelfNameLength.toLocaleString()}/{shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ` · Remove ${(shelfNameLength - shelfNameLimit).toLocaleString()} ${shelfNameLength - shelfNameLimit === 1 ? 'character' : 'characters'} to create this shelf.` : ''}</p>{shelfNamePasteTooLong > 0 && <p id="library-shelf-name-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Shorten the shelf name by {shelfNamePasteTooLong.toLocaleString()} {shelfNamePasteTooLong === 1 ? 'character' : 'characters'}.</p>}{duplicateShelfName && <p id="library-shelf-duplicate-name" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">A shelf already has this name. A different name will make it easier to find.</p>}<fieldset disabled={isCreatingShelf || !!pendingShelfCheck} className="ww-shelf-visibility-options disabled:opacity-70"><legend>Who can see this shelf?</legend><label><input type="radio" name="new-shelf-visibility" checked={(pendingShelfCheck?.visibility ?? newShelfVisibility) === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="new-shelf-visibility" aria-describedby={newShelfVisibility === "PUBLIC" ? "new-library-shelf-public-explanation" : undefined} checked={(pendingShelfCheck?.visibility ?? newShelfVisibility) === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your public profile</label></fieldset>{(pendingShelfCheck?.visibility ?? newShelfVisibility) === "PUBLIC" && <p id="new-library-shelf-public-explanation" className="mt-2 text-sm text-text-body dark:text-dark-text-body">The shelf name will appear on your public profile. No stories are shared until you add them.</p>}{isCreatingShelf && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">{pendingShelfCheck ? 'Checking whether this shelf already exists.' : `Creating this shelf as ${newShelfVisibility === 'PUBLIC' ? 'Public' : 'Private'}. You can edit it again if saving fails.`}</p>}<div className="sticky bottom-0 z-10 mt-6 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface">{createShelfError && <p id="create-shelf-error" role="alert" className="mb-2 text-sm text-danger dark:text-red-300">{createShelfError}</p>}<div className="flex gap-3"><button type="button" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="flex-1 rounded-xl bg-gray-100 py-3 font-bold dark:bg-dark-surface-alt">Cancel</button><button type="button" disabled={!shelfNameLength || shelfNameTooLong} aria-describedby={[createShelfError && "create-shelf-error", shelfNameTooLong && "library-shelf-name-limit", newShelfVisibility === "PUBLIC" && "new-library-shelf-public-explanation"].filter(Boolean).join(" ") || undefined} aria-disabled={isCreatingShelf || undefined} aria-busy={isCreatingShelf || undefined} onClick={event => void createShelf(event.detail === 0)} className="flex-1 rounded-xl bg-accent py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isCreatingShelf ? pendingShelfCheck ? 'Checking shelves…' : 'Creating…' : pendingShelfCheck ? 'Check shelves' : newShelfVisibility === 'PUBLIC' ? 'Create public shelf' : 'Create shelf'}</button></div></div></div></div>}
+            }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><p id="library-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'mt-2 text-sm text-danger dark:text-red-300' : 'mt-2 text-sm text-text-body dark:text-dark-text-body'}>{shelfNameLength.toLocaleString()}/{shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ` · Remove ${(shelfNameLength - shelfNameLimit).toLocaleString()} ${shelfNameLength - shelfNameLimit === 1 ? 'character' : 'characters'} to create this shelf.` : ''}</p>{shelfNamePasteTooLong > 0 && <p id="library-shelf-name-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Shorten the shelf name by {shelfNamePasteTooLong.toLocaleString()} {shelfNamePasteTooLong === 1 ? 'character' : 'characters'}.</p>}{duplicateShelfName && <p id="library-shelf-duplicate-name" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">A shelf already has this name. A different name will make it easier to find.</p>}{earlierShelfChecks.map(([key, request], index) => <div key={key} className="mt-3 rounded-lg border border-border p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                <p id={`earlier-shelf-check-${index}`}>Earlier shelf “<bdi dir="auto" className="[overflow-wrap:anywhere]">{request.name}</bdi>” wasn’t confirmed.</p>
+                <button type="button" className="mt-1 min-h-11 rounded-sm px-1 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                    aria-describedby={`earlier-shelf-check-${index}`} aria-disabled={isCreatingShelf || !!checkingEarlierShelf || undefined}
+                    aria-busy={checkingEarlierShelf === key || undefined} onClick={event => void verifyEarlierShelf(key, event.currentTarget)}>
+                    {checkingEarlierShelf === key ? 'Checking earlier shelf…' : 'Check earlier shelf'}
+                </button>
+            </div>)}{earlierShelfReceipt?.userId === user.id && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                {earlierShelfReceipt.result === 'saved' ? <>“<bdi dir="auto">{earlierShelfReceipt.name}</bdi>” was saved. Your new shelf name is unchanged.</>
+                    : earlierShelfReceipt.result === 'absent' ? <>No saved shelf named “<bdi dir="auto">{earlierShelfReceipt.name}</bdi>” was listed. Your new shelf name is unchanged.</>
+                    : <>WordWeft still couldn’t check the earlier shelf “<bdi dir="auto">{earlierShelfReceipt.name}</bdi>”. You can check it again.</>}
+            </p>}<fieldset disabled={isCreatingShelf || !!pendingShelfCheck} className="ww-shelf-visibility-options disabled:opacity-70"><legend>Who can see this shelf?</legend><label><input type="radio" name="new-shelf-visibility" checked={(pendingShelfCheck?.visibility ?? newShelfVisibility) === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="new-shelf-visibility" aria-describedby={newShelfVisibility === "PUBLIC" ? "new-library-shelf-public-explanation" : undefined} checked={(pendingShelfCheck?.visibility ?? newShelfVisibility) === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your public profile</label></fieldset>{(pendingShelfCheck?.visibility ?? newShelfVisibility) === "PUBLIC" && <p id="new-library-shelf-public-explanation" className="mt-2 text-sm text-text-body dark:text-dark-text-body">The shelf name will appear on your public profile. No stories are shared until you add them.</p>}{isCreatingShelf && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">{pendingShelfCheck ? 'Checking whether this shelf already exists.' : `Creating this shelf as ${newShelfVisibility === 'PUBLIC' ? 'Public' : 'Private'}. You can edit it again if saving fails.`}</p>}<div className="sticky bottom-0 z-10 mt-6 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface">{createShelfError && <p id="create-shelf-error" role="alert" className="mb-2 text-sm text-danger dark:text-red-300">{createShelfError}</p>}<div className="flex gap-3"><button type="button" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="flex-1 rounded-xl bg-gray-100 py-3 font-bold dark:bg-dark-surface-alt">Cancel</button><button type="button" disabled={!shelfNameLength || shelfNameTooLong} aria-describedby={[createShelfError && "create-shelf-error", shelfNameTooLong && "library-shelf-name-limit", newShelfVisibility === "PUBLIC" && "new-library-shelf-public-explanation"].filter(Boolean).join(" ") || undefined} aria-disabled={isCreatingShelf || !!checkingEarlierShelf || undefined} aria-busy={isCreatingShelf || undefined} onClick={event => void createShelf(event.detail === 0)} className="flex-1 rounded-xl bg-accent py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isCreatingShelf ? pendingShelfCheck ? 'Checking shelves…' : 'Creating…' : pendingShelfCheck ? 'Check shelves' : newShelfVisibility === 'PUBLIC' ? 'Create public shelf' : 'Create shelf'}</button></div></div></div></div>}
 
             <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? 'Remove this book?' : 'Restart this book?'} message={libraryAction?.kind === 'remove' ? `${pendingStoryTitle ? `“${pendingStoryTitle}”` : 'This story'} will be removed from your library and all your shelves. You can save it again later.${customShelves.some(shelf => shelf.id === activeShelfId) ? ' To remove it only from this shelf, use Shelf tools → Organize stories.' : ''}` : (pendingStoryTitle ? <>Your reading progress for “<bdi dir="auto">{pendingStoryTitle}</bdi>” will return to the beginning.</> : 'Your saved reading progress will return to the beginning.')} confirmLabel={libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} error={libraryActionError} tone={libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={event => void runLibraryAction(event.detail === 0)} />
             <ConfirmDialog
