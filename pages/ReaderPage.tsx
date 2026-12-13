@@ -186,7 +186,7 @@ const readableReaderComment = (comment: Comment, bookId: string, chapterId: stri
     !!comment && typeof comment.id === 'string' && !!comment.id.trim() && comment.bookId === bookId && comment.chapterId === chapterId && typeof comment.content === 'string';
 
 const readerCommentIdentity = (comment: Comment) => {
-    const name = typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name : null;
+    const name = typeof comment.user?.name === 'string' ? decodeDisplayEntities(comment.user.name).trim() : '';
     const id = typeof comment.user?.id === 'string' && comment.user.id.trim() ? comment.user.id : null;
     return { name: name || 'Reader unavailable', href: name && id ? `/author/${encodeURIComponent(id)}` : null };
 };
