@@ -415,3 +415,20 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Wrap the conversation count below its heading when both won’t fit side by side. */
+@media (max-width: 480px) {
+  .community-comments > header {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+  }
+
+  .community-comments > header > :is(h2, span) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .community-comments > header > span { border-radius: 8px; }
+}
