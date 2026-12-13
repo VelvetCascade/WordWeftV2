@@ -1617,7 +1617,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const scrollToParagraph = (index: number) => {
         const el = document.getElementById(`paragraph-${index}`);
         if (el) {
-            el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
+            const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+            const bounds = el.getBoundingClientRect();
+            const height = window.visualViewport?.height ?? window.innerHeight;
+            const headerBottom = document.querySelector('.reader-header-visible')?.getBoundingClientRect().bottom ?? 0;
+            const start = Math.max(92, headerBottom + 18);
+            // Center compact passages, but begin at the first line of longer ones.
+            if (bounds.height > Math.max(120, height - start - 80)) {
+                window.scrollBy({ top: bounds.top - start, behavior });
+            } else {
+                el.scrollIntoView({ behavior, block: 'center' });
+            }
             el.tabIndex = -1; window.requestAnimationFrame(() => { if (el.isConnected) el.focus({ preventScroll: true }); });
             findHighlightedParagraph.current?.classList.remove('highlight-animation');
             findHighlightedParagraph.current = el;
