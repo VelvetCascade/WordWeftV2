@@ -955,3 +955,13 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 210px) {
+  .ww-studio-mobile-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ww-studio-mobile-nav > :is(a, button) {
+    min-height: 48px;
+  }
+}
