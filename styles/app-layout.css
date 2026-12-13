@@ -270,3 +270,26 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
     display: contents;
   }
 }
+
+/* Keep the home introduction readable instead of widening the grid at high zoom. */
+@media (max-width: 280px) {
+  html .ww-app .v2-discovery .v2-home-hero { grid-template-columns: minmax(0, 1fr); }
+  html .ww-app .v2-discovery .v2-hero-copy { min-inline-size: 0; }
+  html .ww-app .v2-discovery .v2-hero-copy h1 {
+    font-size: clamp(23px, 16vw, 31px) !important;
+    text-wrap: wrap !important;
+  }
+  html .ww-app .v2-discovery .v2-hero-copy .ww-page-eyebrow {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+  html .ww-app .v2-discovery .v2-hero-underline {
+    max-inline-size: 100%;
+    margin-inline: 0 auto;
+  }
+  html .ww-app .v2-discovery .v2-hero-actions .v2-button {
+    max-inline-size: 100%;
+    padding-inline: 8px;
+    white-space: normal;
+  }
+}
