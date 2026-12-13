@@ -334,7 +334,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     </div>}
                     {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice.action === 'followed' ? 'Following' : notice.action === 'unchanged-following' ? 'Still following' : notice.action === 'unchanged-not-following' ? 'Not following' : 'Unfollowed'} <bdi dir="auto">{notice.name}</bdi>.{notice.action === 'removed' && ' They are no longer in your Following list.'}</p>}
                     {showLoading ? (
-                        <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
+                        <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
                     ) : error ? (
                         <div className="p-8 text-center" role="alert"><p id="connections-load-error" dir="auto" className="text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby="connections-load-error" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
                             retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
