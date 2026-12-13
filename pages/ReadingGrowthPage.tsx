@@ -153,6 +153,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         const ids: unknown = readHistoryState().wordWeftExpandedEventStoryLists;
         return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
     });
+    const setEventStoryListExpanded = (eventId: string, expanded: boolean) => {
+        const next = new Set(expandedEventStoryLists);
+        if (expanded) next.add(eventId);
+        else next.delete(eventId);
+        setExpandedEventStoryLists(next);
+        updateHistoryState({ wordWeftExpandedEventStoryLists: Array.from(next) });
+    };
     const [eventClock, setEventClock] = useState(Date.now);
     const closingEventFocus = useRef<{ id: string; ownerId?: string; origin: Element } | null>(null);
     useEffect(() => {
@@ -418,12 +425,23 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId ||
             typeof saved.eventId !== 'string' || typeof saved.bookId !== 'string') return;
         const frame = requestAnimationFrame(() => {
-            updateHistoryState({ wordWeftEventStoryReturn: null });
-            if (document.activeElement !== document.body && !document.activeElement?.matches('.wv-reading-growth h1')) return;
+            if (document.activeElement !== document.body && !document.activeElement?.matches('.wv-reading-growth h1')) {
+                updateHistoryState({ wordWeftEventStoryReturn: null });
+                return;
+            }
             const heading = returnedEventHeading.current.get(saved.eventId);
             const story = heading?.closest('article')?.querySelector<HTMLAnchorElement>(
                 `a[data-event-story="${CSS.escape(saved.bookId)}"]`,
             );
+            if (!story && heading && !expandedEventStoryLists.has(saved.eventId)) {
+                const event = events.find(item => item.id === saved.eventId);
+                if (Array.isArray(event?.stories) && event.stories.some(item => hasEventStoryId(item) && item.bookId.trim() === saved.bookId)) {
+                    // New submissions can move the story below the preview on Back.
+                    setEventStoryListExpanded(saved.eventId, true);
+                    return;
+                }
+            }
+            updateHistoryState({ wordWeftEventStoryReturn: null });
             const keyboard = saved.keyboard !== false;
             if (!keyboard && !story) return;
             const target = story ?? heading ?? eventHeading.current;
@@ -435,7 +453,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             }
         });
         return () => cancelAnimationFrame(frame);
-    }, [loadingEvents, events]);
+    }, [loadingEvents, events, expandedEventStoryLists]);
 
     useLayoutEffect(() => {
         const requested = openingFocus.current;
@@ -807,13 +825,6 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const eventStoryPreviewSize = 6;
                         const hasMoreEventStories = shownStories.length > eventStoryPreviewSize;
                         const eventStoryListExpanded = expandedEventStoryLists.has(event.id);
-                        const setEventStoryListExpanded = (expanded: boolean) => {
-                            const next = new Set(expandedEventStoryLists);
-                            if (expanded) next.add(event.id);
-                            else next.delete(event.id);
-                            setExpandedEventStoryLists(next);
-                            updateHistoryState({ wordWeftExpandedEventStoryLists: Array.from(next) });
-                        };
                         const visibleEventStories = eventStoryListExpanded ? shownStories : shownStories.slice(0, eventStoryPreviewSize);
                         const submittedIds = new Set(stories?.map(story => story.bookId));
                         const eligible = eligibleBooks(event);
@@ -851,7 +862,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             </div>}{stories?.length === 0 && <p className="wv-hint">{submissionNeedsCheck[event.id] ? "No stories were listed at the last check." : "No stories have been added to this event yet."}</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{hasMoreEventStories && !eventStoryListExpanded
                                 ? `Showing ${visibleEventStories.length.toLocaleString()} of ${shownStories.length.toLocaleString()} stories`
                                 : `${shownStories.length.toLocaleString()} ${shownStories.length === 1 ? 'story' : 'stories'} shown`}</p>
-                                {hasMoreEventStories && <button type="button" aria-expanded={eventStoryListExpanded} aria-controls={`event-story-grid-${eventControlId}`} data-event-story-list-toggle className="wv-button wv-button-plain my-2" onClick={() => setEventStoryListExpanded(!eventStoryListExpanded)}>{eventStoryListExpanded ? 'Show fewer stories' : `Show all ${shownStories.length.toLocaleString()} stories`}</button>}
+                                {hasMoreEventStories && <button type="button" aria-expanded={eventStoryListExpanded} aria-controls={`event-story-grid-${eventControlId}`} data-event-story-list-toggle className="wv-button wv-button-plain my-2" onClick={() => setEventStoryListExpanded(event.id, !eventStoryListExpanded)}>{eventStoryListExpanded ? 'Show fewer stories' : `Show all ${shownStories.length.toLocaleString()} stories`}</button>}
                                 <div id={`event-story-grid-${eventControlId}`}>{visibleEventStories.map(story => <a key={story.bookId} data-event-story={story.bookId} href={`/book/${encodeURIComponent(story.bookId)}`} onClick={click => {
                                     if (click.defaultPrevented || click.button !== 0 || click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
                                     const entryId = readHistoryState().wordWeftEntryId;
@@ -860,7 +871,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 }}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div>
                                 {hasMoreEventStories && eventStoryListExpanded && <button type="button" aria-controls={`event-story-grid-${eventControlId}`} aria-expanded="true" className="wv-button wv-button-plain mt-3" onClick={click => {
                                     const toggle = click.currentTarget.closest('section')?.querySelector<HTMLButtonElement>('[data-event-story-list-toggle]');
-                                    setEventStoryListExpanded(false);
+                                    setEventStoryListExpanded(event.id, false);
                                     requestAnimationFrame(() => {
                                         if (!toggle?.isConnected) return;
                                         toggle.focus({ preventScroll: true });
