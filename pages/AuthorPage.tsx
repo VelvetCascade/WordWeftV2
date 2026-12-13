@@ -21,6 +21,7 @@ import { applyAuthorMetadata } from '../utils/entityMetadata';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { authorPath, isPublicBook, parseRoute, plainText, publicChapters } from '../seo/metadata.mjs';
 import { authorRating, countLabel, profileSocialLink, profileWebsiteLink, summarizeStoryCount } from '../utils/profilePresentation';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { formatAuthorBio } from '../utils/authorBio';
 import { ResilientImage } from '../components/ResilientImage';
 
@@ -557,7 +558,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         );
     }
 
-    const authorName = (typeof author.name === "string" && author.name.trim()) || "Unnamed author";
+    const authorName = (typeof author.name === "string" && decodeDisplayEntities(author.name).trim()) || "Unnamed author";
     const joinDate = formatJoinDate(author.joinDate);
     const favoriteGenres = Array.isArray(author.favoriteGenres) ? author.favoriteGenres
         .filter(genre => typeof genre === 'string' && genre.trim())

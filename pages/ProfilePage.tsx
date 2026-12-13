@@ -25,6 +25,7 @@ import { readOptionalValue } from '../utils/optionalStorage';
 import { countLabel, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import * as api from '../api/client';
 import { manuscriptPlainText } from '../utils/manuscriptText';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 const StatCard: React.FC<{
     icon: React.ReactNode;
@@ -73,6 +74,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const [writtenBooks, setWrittenBooks] = useState<Book[]>([]);
     const [portfolioLoading, setPortfolioLoading] = useState(true);
     const readerLevel = typeof user.stats?.readerLevel === 'string' ? user.stats.readerLevel.trim() : '';
+    const profileName = (typeof user.name === 'string' && decodeDisplayEntities(user.name).trim()) || 'Your profile';
     type ConnectionList = 'followers' | 'following';
     const resumeOwnConnectionVisit = useRef<{ targetId: string; query: string; keyboard: boolean } | undefined>(undefined);
     const [restoredConnections] = useState<ConnectionList | null>(() => {
@@ -235,7 +237,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     <span className="ww-page-eyebrow">Your profile</span>
                     <div className="ww-profile-identity mt-5 flex flex-col items-start gap-8 md:flex-row">
                         <div className="ww-profile-avatar relative shrink-0">
-                            <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={user.name} className="h-32 w-32 rounded-3xl border-4 border-white object-cover shadow-lifted dark:border-dark-surface" />
+                            <ResilientImage src={user.avatarUrl} alt="" aria-hidden="true" fallbackLabel={profileName} className="h-32 w-32 rounded-3xl border-4 border-white object-cover shadow-lifted dark:border-dark-surface" />
                             {readerLevel && <div className="absolute -bottom-3 start-0 max-w-36 rounded-xl bg-white p-1.5 shadow-md dark:bg-dark-surface">
                                 <bdi dir="auto" className="block rounded-lg bg-[#EAF1ED] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-yellow-900 [overflow-wrap:anywhere]">{readerLevel}</bdi>
                             </div>}
@@ -244,7 +246,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                         <div className="ww-profile-info w-full flex-1">
                             <div className="flex flex-col gap-5 md:flex-row md:justify-between">
                                 <div className="min-w-0">
-                                    <h1 dir="auto" className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{user.name}</h1>
+                                    <h1 dir="auto" className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{profileName}</h1>
                                     <p dir="auto" className="max-w-2xl whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext] text-lg leading-relaxed text-text-body dark:text-dark-text-body">{bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
                                         {joinedDateLabel && joinedMonth && <p>Joined <time dateTime={joinedMonth}>{joinedDateLabel}</time></p>}
