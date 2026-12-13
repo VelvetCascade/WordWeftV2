@@ -577,7 +577,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     // the viewer's access should reload the story's account-specific data.
     const bookAccessKey = JSON.stringify([bookId, currentUser?.id ?? null, currentUser?.dateOfBirth ?? null, currentUser?.allowMatureContent ?? false]);
     const [loadedBookAccessKey, setLoadedBookAccessKey] = useState<string | null>(null);
-    const [releaseCheck, setReleaseCheck] = useState<{ scope: string; status: 'pending' | 'failed' | 'checked' | 'new'; firstNewChapterId?: string } | null>(null);
+    const [releaseCheck, setReleaseCheck] = useState<{ scope: string; status: 'pending' | 'failed' | 'checked' | 'new' | 'refreshed'; firstNewChapterId?: string } | null>(null);
     const releaseRequest = useRef<symbol | null>(null);
     const releaseScope = JSON.stringify([bookAccessKey, loadAttempt]);
     const currentReleaseCheck = releaseCheck?.scope === releaseScope ? releaseCheck.status : null;
@@ -587,6 +587,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const request = Symbol();
         releaseRequest.current = request;
         const previouslyPublished = new Set(book.chapters.filter(chapter => chapter.status === 'published').map(chapter => chapter.id));
+        const earlierRosterIncomplete = chapterRosterIncomplete
+            || book.chapters.some(chapter => !['published', 'scheduled', 'draft'].includes(chapter.status));
         setReleaseCheck({ scope: releaseScope, status: 'pending' });
         try {
             const fresh = await api.getBookById(bookId);
@@ -598,7 +600,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 || (previouslyPublished.has(chapter.id) && !['published', 'scheduled', 'draft'].includes(chapter.status)))) {
                 throw new Error('Chapter list unavailable');
             }
-            const newRelease = freshChapters.find(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
+            const newRelease = earlierRosterIncomplete ? undefined
+                : freshChapters.find(chapter => chapter.status === 'published' && !previouslyPublished.has(chapter.id));
             setChapterRosterIncomplete(false);
             setBook(previous => {
                 if (previous?.id !== bookId) return previous;
@@ -612,7 +615,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     }),
                 };
             });
-            setReleaseCheck({ scope: releaseScope, status: newRelease ? 'new' : 'checked', firstNewChapterId: newRelease?.id });
+            setReleaseCheck({ scope: releaseScope, status: earlierRosterIncomplete ? 'refreshed' : newRelease ? 'new' : 'checked', firstNewChapterId: newRelease?.id });
         } catch {
             if (releaseRequest.current === request) setReleaseCheck({ scope: releaseScope, status: 'failed' });
         } finally {
@@ -1742,7 +1745,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {releaseDateUnavailable && <div className="ww-next-release" role="status"><span>Scheduled release</span><strong>Release date unavailable.</strong><small>You can still check for a new chapter.</small></div>}
                         {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || releaseCalendarDate || releaseDateUnavailable || currentReleaseCheck) && <div className="mb-4">
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} aria-busy={currentReleaseCheck === 'pending' || undefined} aria-describedby="story-release-check-status" onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
-                            <p id="story-release-check-status" className="mt-2 text-sm" role="status">{currentReleaseCheck === 'pending' ? 'Checking the latest chapter list.' : currentReleaseCheck === 'failed' ? 'Couldn’t check for new chapters. Your previous chapter list is still shown.' : currentReleaseCheck === 'new' ? 'The chapter list now includes a new release.' : currentReleaseCheck === 'checked' ? 'Chapter list checked. No new release was found.' : ''}</p>
+                            <p id="story-release-check-status" className="mt-2 text-sm" role="status">{currentReleaseCheck === 'pending' ? 'Checking the latest chapter list.' : currentReleaseCheck === 'failed' ? 'Couldn’t check for new chapters. Your previous chapter list is still shown.' : currentReleaseCheck === 'new' ? 'The chapter list now includes a new release.' : currentReleaseCheck === 'refreshed' ? 'Chapter list refreshed. The earlier list was incomplete, so WordWeft can’t tell which chapters are new.' : currentReleaseCheck === 'checked' ? 'Chapter list checked. No new release was found.' : ''}</p>
                             {firstNewChapter && <a className="mt-2 inline-block max-w-full min-h-11 content-center [overflow-wrap:anywhere] font-semibold underline" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(firstNewChapter.id)}`} onClick={event => {
                                 if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 event.preventDefault();
