@@ -168,6 +168,7 @@
 .ww-writer-v2 .ww-manage-tabs small { display: inline; min-width: 0; height: auto; background: none; color: inherit; font-size: 14px; margin-left: 5px; }
 .ww-manage-workspace-toolbar { display: flex; align-items: center; gap: 20px; margin-bottom: 25px; }
 .ww-manage-workspace-toolbar .ww-studio-story-menu { margin-left: auto; }
+@media (pointer:coarse), (max-width:600px) { .ww-manage-workspace-toolbar .ww-studio-story-menu > div > :is(a,button) { min-height:44px; } }
 .ww-manage-guide-note { padding: 17px 20px; margin-bottom: 20px; background: var(--studio-blue-soft); color: var(--studio-blue); border-radius: 7px; font-size: 13px; line-height: 1.7; }
 .ww-writer-v2 .ww-manage-section-head { display: none; }
 .ww-writer-v2 .ww-manage-chapter-list { gap: 0; display: block; border: 1px solid var(--studio-line); border-radius: 10px; background: var(--studio-paper); }
