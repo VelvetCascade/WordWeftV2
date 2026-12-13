@@ -27,6 +27,8 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
     const [accepted, setAccepted] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
+    const profileSaveOrigin = React.useRef<Element | null>(null);
+    const profileSaveError = React.useRef<HTMLParagraphElement>(null);
     const dialogRef = useDialog(true, onCancel, !isLoading);
     React.useLayoutEffect(() => {
         const field = bioField.current;
@@ -42,6 +44,21 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
             ? { top: input.top, bottom: message.bottom } : message;
         panel.scrollBy({ top: (bounds.top + bounds.bottom - top - bottom) / 2, behavior: 'instant' });
     }, [bioPasteWarning, dialogRef]);
+    React.useLayoutEffect(() => {
+        const origin = profileSaveOrigin.current;
+        const notice = profileSaveError.current;
+        const panel = dialogRef.current;
+        if (isLoading || !origin) return;
+        profileSaveOrigin.current = null;
+        if (!error || !notice || !panel || (document.activeElement !== origin && document.activeElement !== document.body)) return;
+        notice.focus({ preventScroll: true });
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const bounds = notice.getBoundingClientRect();
+        if (bounds.top < top + 6 || bounds.bottom > top + panel.clientHeight - 6) {
+            const padding = Math.max(6, (panel.clientHeight - bounds.height) / 2);
+            panel.scrollBy({ top: bounds.top - top - padding, behavior: 'instant' });
+        }
+    }, [dialogRef, error, isLoading]);
     const cancelHint = "Cancel leaves sign-in without saving this profile.";
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -66,6 +83,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
             return;
         }
         if (!accepted) { setError('Please accept the Terms and Privacy Policy to continue.'); return; }
+        profileSaveOrigin.current = document.activeElement;
         setIsLoading(true);
         try {
             const updatedUser = await api.updateUserProfile(user.id, { name: username, bio, dateOfBirth: birthday });
@@ -173,7 +191,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                     <p id="google-profile-policy-new-tab" className="text-sm text-text-body dark:text-dark-text-body">The Terms and Privacy Policy open in a new tab.</p>
                     </fieldset>
                     {isLoading && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving your profile. You can edit it again if saving fails.</p>}
-                    {error && <p id="google-profile-save-error" role="alert" className="break-words rounded-xl border border-danger/20 bg-danger/10 p-4 text-sm text-danger">{error}</p>}
+                    {error && <p id="google-profile-save-error" ref={profileSaveError} tabIndex={-1} role="alert" className="break-words rounded-xl border border-danger/20 bg-danger/10 p-[12px] text-sm leading-tight text-danger dark:text-red-300 focus-visible:outline focus-visible:outline-2">{error}</p>}
                     <div className="flex gap-4 pt-4">
                         <button
                             type="button"
