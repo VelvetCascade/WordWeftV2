@@ -119,6 +119,10 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     : post.body == null && (post.attachment || post.type !== 'UPDATE') ? '' : 'Post text unavailable.';
   const showResults = !!post.votedOptionId || post.canEdit;
   const contentWarnings = communityVisibleWarnings(post.contentWarnings);
+  const warningLabels = [...new Set(contentWarnings.map(warning => {
+    const label = WARNING_LABELS[warning];
+    return typeof label === 'string' ? label : 'Content note unavailable';
+  }))];
   const hidden = contentWarnings.length > 0 && !revealed;
   const postLikeCountId = React.useId();
   const active = post.status === 'ACTIVE';
@@ -396,7 +400,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     {!showContent ? <p className="community-tombstone">{post.status === 'DELETED' ? 'This post has been deleted by its author.' : post.status === 'REMOVED' ? 'This post has been removed by moderation.' : 'This post is currently unavailable.'}</p> : <>
       {!active && <p className="community-moderation-preview">Removed post · visible to moderators only</p>}
       {hidden && detail && <h1 className="community-post-title">Discussion with a content warning</h1>}
-      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{contentWarnings.map((warning, i) => <li key={i}>{WARNING_LABELS[warning] || 'Content note unavailable'}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
+      {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{warningLabels.map(label => <li key={label}>{label}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
         {contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle min-h-11" aria-describedby={visiblePostTitleId} ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content</button>}
         {!detail && !postTitle && post.type === 'UPDATE' && <h2 className="community-post-title"><a href={href}>Community update</a></h2>}
         {!detail && recommendationHeading && <h2 id={visiblePostTitleId} className="community-post-title"><a href={href}>{recommendationHeading}</a></h2>}
