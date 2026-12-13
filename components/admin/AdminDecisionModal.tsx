@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { useDialog } from '../../hooks/useDialog';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import {
   moderateAdminStory, moderateAdminUser,
@@ -18,14 +19,8 @@ export const AdminDecisionModal: React.FC<{
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const focusRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useDialog(true, onClose, !saving);
   const isRemoval = target.action === 'REMOVE' || target.action === 'SUSPEND';
-  useEffect(() => {
-    focusRef.current?.focus();
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !saving) onClose(); };
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
-  }, [onClose, saving]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving || reason.trim().length < 10) return;
@@ -46,9 +41,9 @@ export const AdminDecisionModal: React.FC<{
   return <div className="ac-dialog-backdrop" onMouseDown={event => {
     if (event.target === event.currentTarget && !saving) onClose();
   }}>
-    <section role="dialog" aria-modal="true" aria-labelledby="ac-decision-heading" className="ac-dialog">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ac-decision-heading" className="ac-dialog">
       <header className="ac-dialog-header"><div><span className="ac-kicker">ADMINISTRATOR ACTION</span>
-        <h2 id="ac-decision-heading">{target.action === 'SUSPEND' ? 'Suspend member' :
+        <h2 id="ac-decision-heading" tabIndex={-1} data-dialog-focus-if-clipped>{target.action === 'SUSPEND' ? 'Suspend member' :
           target.action === 'REINSTATE' ? 'Reinstate member' :
           target.action === 'REMOVE' ? 'Remove story from public view' : 'Restore story visibility'}</h2>
       </div><button type="button" className="ac-dialog-close" aria-label="Close dialog" onClick={onClose} disabled={saving}><X size={19} /></button></header>
@@ -62,7 +57,7 @@ export const AdminDecisionModal: React.FC<{
       </div>
       <form onSubmit={event => void submit(event)} className="ac-decision-form">
         <label htmlFor="ac-decision-reason">Reason for this action <strong>Required</strong></label>
-        <textarea id="ac-decision-reason" ref={focusRef} minLength={10} maxLength={1000} required
+        <textarea id="ac-decision-reason" data-dialog-focus minLength={10} maxLength={1000} required
           value={reason} onChange={event => setReason(event.target.value)}
           placeholder="Describe the policy issue, evidence, or reason for reversal." />
         <small>Saved to MongoDB moderation history. No email is sent. At least 10 characters.</small>
@@ -81,6 +76,6 @@ export const AdminDecisionModal: React.FC<{
           </button>
         </div>
       </form>
-    </section>
+    </div>
   </div>;
 };
