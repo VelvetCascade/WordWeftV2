@@ -1702,11 +1702,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     })}
                 </div>
 
-                <div id="story-guide-panel" role="tabpanel" aria-labelledby={`story-guide-tab-${storyTabs.indexOf(activeTab)}`} tabIndex={0} className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]">
+                <div id="story-guide-panel" role="tabpanel" aria-labelledby={`story-guide-tab-${storyTabs.indexOf(activeTab)}`} tabIndex={0} className="ww-story-tab-content max-w-4xl mx-auto mb-16 min-h-[400px]" onFocus={event => {
+                    if (event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
+                    const heading = activeTab === 'Chapters' ? chapterListHeadingRef.current : activeTab === 'Reviews' ? reviewRecoveryHeading.current : null;
+                    if (!heading) return;
+                    heading.focus({ preventScroll: true });
+                    const box = heading.getBoundingClientRect();
+                    const height = window.visualViewport?.height ?? window.innerHeight;
+                    if (box.top < 96 || box.bottom > height - 68) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+                }}>
                     {activeTab === 'Chapters' && (
                         <section className="animate-fade-in">
-                            {chapterRosterIncomplete && book.chapters.length > 0 && <p role="status" className="mb-3 text-sm">Some chapter entries couldn’t be shown. The chapters available to read are below.</p>}
                             <h3 ref={chapterListHeadingRef} tabIndex={-1} className="mb-4 scroll-mt-[96px] font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Chapters</h3>
+                            {chapterRosterIncomplete && book.chapters.length > 0 && <p role="status" className="mb-3 text-sm">Some chapter entries couldn’t be shown. The chapters available to read are below.</p>}
                             {returnedChapterUnavailable && <p role="status" className="mb-3 text-sm">That chapter is no longer available in this list.{showChapterFinder && chapterSearch ? ' Your search is still here.' : ''}</p>}
                             {showChapterFinder && <div className="mb-4 rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-border">
                                 <label className="block text-sm font-semibold" htmlFor="story-chapter-search">Find a chapter</label>
