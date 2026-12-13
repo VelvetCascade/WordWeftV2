@@ -199,6 +199,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
                 const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
                 const hasMore = result.hasMore === 'true' ? true : result.hasMore === 'false' ? false : result.hasMore;
+                if (!books.length && hasMore === true) throw new Error('The catalogue returned no stories but reported another page.');
                 const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
                 if (restoreFocus && !visible.incompleteStories) partialRetryReturn.current = path;
                 setData(visible);
