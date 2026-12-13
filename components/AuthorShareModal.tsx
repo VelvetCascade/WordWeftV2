@@ -173,6 +173,9 @@ function getPosterText(author: AuthorShareModalProps['author'], books: Book[], i
             return true;
         }).length;
     }, 0);
+    const chapterTotalIncomplete = incomplete || books.some(book => book.chapters.some(chapter =>
+        chapter?.status !== 'published' && chapter?.status !== 'draft' && chapter?.status !== 'scheduled',
+    ));
     const wordsRead = author.stats?.totalWordsRead;
     const showWordsRead = author.publicReadingStats === true && typeof wordsRead === 'number'
         && Number.isSafeInteger(wordsRead) && wordsRead >= 0;
@@ -184,7 +187,7 @@ function getPosterText(author: AuthorShareModalProps['author'], books: Book[], i
             { label: incomplete ? 'Stories Shown' : 'Published Works', value: count(books.length) },
             { label: 'Followers', value: followers === undefined ? 'Unavailable' : followers.toLocaleString() },
             showWordsRead ? { label: 'Words Read', value: wordsRead.toLocaleString() }
-                : { label: incomplete ? 'Known Chapters' : 'Published Chapters', value: count(chapters) },
+                : { label: chapterTotalIncomplete ? 'Known Published Chapters' : 'Published Chapters', value: count(chapters) },
         ] as const,
     };
 }
