@@ -10292,7 +10292,8 @@ body {
 .reader-aa { font-family: 'WordWeft Serif', serif; font-size: 1.05rem; font-weight: 700; }
 .reader-dock-divider { width: 1px; height: 25px; margin: 0 3px; background: var(--reader-line); }
 
-.reader-dock-progress { display: grid; grid-template-columns: 18px 74px 18px; align-items: center; gap: 7px; padding: 0 7px; color: var(--reader-muted); font-family: 'Rubik', sans-serif; font-size: 0.55rem; text-align: center; }
+.reader-dock-progress { display: grid; grid-template-columns: max-content 74px max-content; align-items: center; gap: 7px; padding: 0 7px; color: var(--reader-muted); font-family: 'Rubik', sans-serif; font-size: 0.55rem; text-align: center; }
+.reader-dock-progress :is(strong, small) { min-inline-size: 14px; white-space: nowrap; }
 .reader-dock-progress strong { color: var(--reader-ink); font-size: 0.62rem; }
 .reader-dock-progress i { height: 3px; overflow: hidden; background: var(--reader-line); border-radius: 999px; }
 .reader-dock-progress i span { display: block; height: 100%; background: var(--reader-accent); border-radius: inherit; }
@@ -10384,7 +10385,7 @@ body {
     .reader-dock :is(button,a) { width: 44px; height: 44px; }
     .reader-dock button[data-label='Focus'] { display: none; }
     .reader-dock-divider { margin-inline: 1px; }
-    .reader-dock-progress { grid-template-columns: 14px 46px 14px; gap: 5px; padding-inline: 3px; }
+    .reader-dock-progress { grid-template-columns: max-content 46px max-content; gap: 5px; padding-inline: 3px; }
     .reader-settings-panel { width: 100%; padding: 20px 16px max(20px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; }
     .reader-setting-grid { grid-template-columns: 1fr; gap: 16px; }
     .reader-setting-group-wide { grid-column: auto; }

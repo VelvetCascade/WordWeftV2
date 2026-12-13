@@ -501,7 +501,7 @@
   .reader-experience.reader-v2 .reader-chapter-end { margin-top: 30px; }
   .reader-experience.reader-v2 .reader-chapter-end h2 { font-size: 27px !important; }
   .reader-experience.reader-v2 .reader-end-primary-actions :is(button, .reader-next-chapter-link) { width: 100%; }
-  .reader-experience.reader-v2 .reader-dock-progress { grid-template-columns: 14px 34px 14px; gap: 3px; }
+  .reader-experience.reader-v2 .reader-dock-progress { grid-template-columns: max-content 34px max-content; gap: 3px; }
   .reader-experience.reader-v2 .reader-dock :is(button,a) { width: 44px; flex-shrink: 0; }
   .reader-experience.reader-v2 .reader-dock { gap: 0; padding: 4px; max-width: calc(100% - 16px); }
   .reader-experience.reader-v2 .reader-dock-divider { margin-inline: 0; }
