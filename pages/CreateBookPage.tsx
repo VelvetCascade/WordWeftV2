@@ -58,6 +58,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const composingGenreSearch = useRef(false);
     const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
     const genreSearchInput = useRef<HTMLInputElement>(null);
+    const genreMatches = useRef<HTMLDivElement>(null);
+    const genreNoMatches = useRef<HTMLParagraphElement>(null);
     const focusGenreSearch = React.useCallback(() => {
         const field = genreSearchInput.current;
         if (!field) return;
@@ -355,6 +357,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span role="status" aria-atomic="true">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "genre" : "genres"} selected</span></div>
                                 <div className="flex flex-wrap items-center gap-2">
                                 <input className="flex-1 min-w-[12ch]" id="genre-search" ref={genreSearchInput} type="search" dir="auto" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
+                                    aria-describedby={genreSearch.trim() && filteredGenres.length ? "create-story-genre-keyboard" : undefined}
                                     onCompositionStart={event => { composingGenreSearch.current = true; setGenreSearchDraft(event.currentTarget.value); }}
                                     onCompositionEnd={event => { if (!composingGenreSearch.current) { event.currentTarget.value = genreSearch; return; } composingGenreSearch.current = false; setGenreSearch(event.currentTarget.value); setGenreSearchDraft(null); }}
                                     onChange={event => {
@@ -362,7 +365,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                         if (composingGenreSearch.current) setGenreSearchDraft(next);
                                         else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = genreSearch;
                                         else setGenreSearch(next);
-                                    }} onKeyDown={event => { if (event.key === 'Enter' && !composingGenreSearch.current && !event.nativeEvent.isComposing && event.keyCode !== 229) event.preventDefault(); }} />
+                                    }} onKeyDown={event => {
+                                        if (event.key !== 'Enter' || composingGenreSearch.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                                        event.preventDefault();
+                                        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !genreSearch.trim()) return;
+                                        const target = genreMatches.current?.querySelector<HTMLElement>('[data-create-genre-match]') ?? genreNoMatches.current;
+                                        target?.focus({ preventScroll: true });
+                                        target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                    }} />
                                     {(genreSearchDraft ?? genreSearch) && <button
                                         type="button"
                                         aria-label="Clear genre search"
@@ -378,7 +388,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <p role="status" aria-atomic="true" className="text-sm text-text-body dark:text-dark-text-body">
                                     {(!isLoadingGenres && !genresError || allGenres.length > 0) && genreSearch.trim() ? `${filteredGenres.length.toLocaleString()} matching ${genresIncomplete ? 'available ' : ''}${filteredGenres.length === 1 ? 'genre' : 'genres'}` : ''}
                                 </p>
-                                <div className="ww-create-genres">
+                                {genreSearch.trim() && filteredGenres.length > 0 && <p id="create-story-genre-keyboard" className="text-sm">Press Enter to go to the first match.</p>}
+                                <div ref={genreMatches} className="ww-create-genres">
                                     <div className={isLoadingGenres || genresError || genresIncomplete ? 'w-full' : 'hidden'}>
                                         {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <p role="alert">{allGenres.length > 0 ? 'More genres couldn’t be loaded. You can keep using the choices shown below.' : genresError}</p> : genresIncomplete ? <p role="status">Some genres couldn’t be shown.</p> : null}
                                         {(genreAttempt > 0 && isLoadingGenres || genresError || genresIncomplete) && <button
@@ -389,10 +400,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     </div>
                                     {(allGenres.length > 0 || !isLoadingGenres && !genresError) && <>
                                         {filteredGenres.length ? filteredGenres.map(g => (
-                                        <button key={g} type="button" aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={`max-w-full min-w-0 text-start ${selectedGenres.includes(g) ? 'selected' : ''}`}>
+                                        <button key={g} type="button" data-create-genre-match aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={`max-w-full min-w-0 text-start ${selectedGenres.includes(g) ? 'selected' : ''}`}>
                                             {selectedGenres.includes(g) && <Check size={13} className="shrink-0" aria-hidden="true" />}<bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
                                         </button>
-                                        )) : <p>{genreSearch.trim() ? genresIncomplete ? 'No matches in the genres that loaded. Retry to check the rest.' : 'No genres match your search.' : 'No genres are available right now.'}</p>}
+                                        )) : <p ref={genreNoMatches} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{genreSearch.trim() ? genresIncomplete ? 'No matches in the genres that loaded. Retry to check the rest.' : 'No genres match your search.' : 'No genres are available right now.'}</p>}
                                     </>}
                                 </div>
                                 {hiddenSelectedGenres.length > 0 && <div>
