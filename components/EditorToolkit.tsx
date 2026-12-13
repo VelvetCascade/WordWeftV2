@@ -186,6 +186,13 @@ function collapsedEditorSummary(editor: Editor, position: number) {
     return summary;
 }
 
+function openableEditorSection(summary: Element) {
+    const details = summary.parentElement;
+    const toggle = details?.previousElementSibling;
+    return details instanceof HTMLDetailsElement && !details.open && details.id
+        && toggle instanceof HTMLButtonElement && toggle.getAttribute('aria-controls') === details.id ? toggle : null;
+}
+
 export function EditorNavigation({ editor }: { editor: Editor }) {
     const [panel, setPanel] = useState<'find' | 'outline' | null>(null);
     const [query, setQuery] = useState('');
@@ -197,6 +204,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const [message, setMessage] = useState('');
     const [outlineNotice, setOutlineNotice] = useState('');
     const [findNotice, setFindNotice] = useState('');
+    const [canOpenFindSection, setCanOpenFindSection] = useState(false);
     const input = useRef<HTMLInputElement>(null);
     const replaceAllButton = useRef<HTMLButtonElement>(null);
     const singleReplaceTrigger = useRef<HTMLButtonElement>(null);
@@ -257,10 +265,12 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const showFindMatch = useCallback((match: ReturnType<typeof findEditorMatches>[number]) => {
         const summary = collapsedEditorSummary(editor, match.from);
         if (summary) {
+            setCanOpenFindSection(!!openableEditorSection(summary));
             setFindNotice(`This match is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Your writing cursor hasn’t moved.`);
             summary.scrollIntoView({ block: 'nearest' });
             return;
         }
+        setCanOpenFindSection(false);
         setFindNotice('');
         editor.commands.setTextSelection(match);
         editor.view.dispatch(editor.state.tr.scrollIntoView());
@@ -270,7 +280,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         setCurrent(0);
         const first = findEditorMatches(editor.state.doc, query, caseSensitive)[0];
         if (first) showFindMatch(first);
-        else setFindNotice('');
+        else { setFindNotice(''); setCanOpenFindSection(false); }
     }, [editor, query, caseSensitive, panel, showFindMatch]);
     useEffect(() => {
         if (panel === 'find') input.current?.focus();
@@ -304,6 +314,17 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         setCurrent(index);
         showFindMatch(matches[index]);
     };
+    const openFindMatchSection = () => {
+        const match = matches[Math.min(current, matches.length - 1)];
+        if (!match) return;
+        const summary = collapsedEditorSummary(editor, match.from);
+        const toggle = summary ? openableEditorSection(summary) : null;
+        // Only open one level at a time, and only in Studio. This does not
+        // change how the section is saved or shown to readers.
+        toggle?.click();
+        showFindMatch(match);
+        input.current?.focus({ preventScroll: true });
+    };
     const jumpToOutlineEntry = (item: (typeof outline)[number], keyboard: boolean) => {
         const node = editor.view.domAtPos(item.position).node;
         let element = node instanceof Element ? node : node.parentElement;
@@ -315,9 +336,8 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         const summary = collapsed?.querySelector(':scope > summary');
         if (summary) {
             setOutlineNotice(`“${item.label}” is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Its section start is shown in the editor.`);
-            const toggle = collapsed?.previousElementSibling;
-            const destination = keyboard && toggle instanceof HTMLButtonElement && toggle.getAttribute('aria-controls') === collapsed?.id
-                ? toggle : summary;
+            const toggle = openableEditorSection(summary);
+            const destination = keyboard && toggle ? toggle : summary;
             destination.scrollIntoView({ block: keyboard ? 'center' : 'nearest' });
             if (keyboard && destination instanceof HTMLElement) destination.focus({ preventScroll: true });
             return;
@@ -352,7 +372,10 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
                     <button type="button" onClick={() => navigate(-1)} disabled={!matches.length} aria-label="Previous match"><ChevronUp size={18} /></button><button type="button" onClick={() => navigate(1)} disabled={!matches.length} aria-label="Next match"><ChevronDown size={18} /></button>
                 </div>
                 <div className="rte-find-options"><span role="status" aria-live="polite">{query ? matches.length ? `${Math.min(current + 1, matches.length)} of ${matches.length} matches` : 'No matches' : 'Search this chapter'}</span><label><input type="checkbox" checked={caseSensitive} onChange={event => { setCaseSensitive(event.target.checked); setCurrent(0); setConfirmAll(false); }} /> Match case</label></div>
-                {findNotice && matches.length > 0 && <p role="status">{findNotice}</p>}
+                {findNotice && matches.length > 0 && <div>
+                    <p role="status">{findNotice}</p>
+                    {canOpenFindSection && <button type="button" className="mt-2 min-h-11" onClick={openFindMatchSection}>Open matching section</button>}
+                </div>}
                 <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} dir="auto" className="text-start" value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={event => replace(false, event.detail === 0 ? event.currentTarget : undefined)}>Replace</button><button type="button" disabled={!matches.length} ref={replaceAllButton} onClick={event => { if (replaceableMatches.length) { setMessage(''); focusConfirmation.current = event.detail === 0; setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
                 {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? ` with “${replacement}”` : ' with empty text'}?</span><button type="button" ref={confirmCancelButton} onClick={event => { if (event.detail === 0) replaceAllButton.current?.focus(); setConfirmAll(false); }}>Cancel</button><button type="button" onClick={event => { if (event.detail === 0) input.current?.focus(); replace(true); }}>Confirm replace all</button></div>}
                 {message && <p role="status">{message}</p>}
