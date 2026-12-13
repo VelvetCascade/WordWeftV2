@@ -420,3 +420,19 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the fallback Google sign-in label inside its own control, not outside it. */
+@media (max-width: 200px) {
+  .account-v2-auth .ww-auth-card .ww-google-fallback {
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-auth .ww-auth-card .ww-google-fallback img {
+    flex: none;
+  }
+}
