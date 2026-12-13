@@ -436,19 +436,55 @@ const ReaderCharacterDemo: React.FC = () => {
     const [characterOpen, setCharacterOpen] = useState(false);
     const [characterHovered, setCharacterHovered] = useState(false);
     const characterNote = React.useId();
+    const characterButton = useRef<HTMLButtonElement>(null);
+    const noteText = useRef<HTMLParagraphElement>(null);
+    const keyboardPreview = useRef(false);
+    const ignoreHoverUntilMove = useRef(false);
     const showCard = characterOpen || characterHovered;
+    useLayoutEffect(() => {
+        if (!characterOpen || !keyboardPreview.current) return;
+        keyboardPreview.current = false;
+        const note = noteText.current;
+        if (document.activeElement !== characterButton.current) return;
+        note?.focus({ preventScroll: true });
+        const content = note?.closest('.wj-content');
+        if (note && content) {
+            const offset = note.getBoundingClientRect().top - content.getBoundingClientRect().top - 8;
+            content.scrollBy({ top: offset, behavior: 'instant' });
+        } else {
+            note?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+    }, [characterOpen]);
     return (
-        <div className="wj-mini-demo wj-mini-character">
+        <div className="wj-mini-demo wj-mini-character" onKeyDown={event => {
+            if (!characterOpen || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            ignoreHoverUntilMove.current = true;
+            setCharacterHovered(false);
+            setCharacterOpen(false);
+            characterButton.current?.focus({ preventScroll: true });
+            characterButton.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }}>
             <p className="wj-char-text">
                 "You can't be serious," said{' '}
                 <button
                     type="button"
+                    ref={characterButton}
                     className="wj-char-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                     aria-expanded={showCard}
                     aria-controls={characterNote}
-                    onPointerEnter={event => { if (event.pointerType === 'mouse') setCharacterHovered(true); }}
+                    onPointerEnter={event => { if (event.pointerType === 'mouse' && !ignoreHoverUntilMove.current) setCharacterHovered(true); }}
+                    onPointerMove={event => {
+                        if (event.pointerType === 'mouse' && ignoreHoverUntilMove.current) {
+                            ignoreHoverUntilMove.current = false;
+                            setCharacterHovered(true);
+                        }
+                    }}
                     onPointerLeave={() => setCharacterHovered(false)}
-                    onClick={() => {
+                    onClick={event => {
+                        keyboardPreview.current = event.detail === 0 && !characterOpen;
                         setCharacterHovered(false);
                         setCharacterOpen(value => !value);
                     }}
@@ -457,7 +493,7 @@ const ReaderCharacterDemo: React.FC = () => {
                 </button>
                 , drawing her blade.
             </p>
-            <div id={characterNote}>
+            <div id={characterNote} aria-hidden={!showCard || undefined} hidden={!showCard && ignoreHoverUntilMove.current}>
                 <AnimatePresence>
                 {showCard && (
                     <motion.div
@@ -470,7 +506,7 @@ const ReaderCharacterDemo: React.FC = () => {
                         <div>
                             <strong>Elara Nightshade</strong>
                             <span className="wj-char-card-role">Protagonist</span>
-                            <p>A scholar turned warrior, haunted by prophecy.</p>
+                            <p ref={noteText} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">A scholar turned warrior, haunted by prophecy.</p>
                         </div>
                     </motion.div>
                 )}
