@@ -20,6 +20,12 @@ function characterRevealChapterLabel(chapter: Chapter, index: number) {
     const title = typeof chapter.title === 'string' ? manuscriptPlainText(chapter.title.replaceAll('<', '&lt;')) : '';
     return `Chapter ${index + 1}${title ? `: ${title}` : ''}`;
 }
+const readableCharacter = (character: PlanningCharacter | null | undefined): character is PlanningCharacter =>
+    !!character && typeof character.id === 'string' && Boolean(character.id.trim()) &&
+    typeof character.name === 'string' && Boolean(character.name.trim()) &&
+    (['role', 'description', 'goal', 'imageUrl', 'spoilerDetails', 'spoilerChapterId'] as const)
+        .every(field => character[field] == null || typeof character[field] === 'string') &&
+    (character.aliases == null || (Array.isArray(character.aliases) && character.aliases.every(alias => typeof alias === 'string')));
 const MAX_CHARACTER_ALIASES = 20;
 const CHARACTER_IDENTITY_LIMIT = 50;
 const MAX_CHARACTER_ALIAS_LENGTH = 100;
@@ -31,12 +37,25 @@ const aliasValidation = (aliases: string[]) => {
 const emptyCharacter = {name:'',role:'',aliases:'',description:'',goal:'',imageUrl:'',imageFileId:'',descriptionVisibility:'PUBLIC' as Visibility,goalVisibility:'PRIVATE' as Visibility,spoilerDetails:'',spoilerChapterId:''};
 const Preview = CharacterPreview as React.ComponentType<{character:PlanningCharacter|null;isOpen:boolean;onClose:()=>void;previewChapterId?:string;chapters?:Chapter[];characters?:Character[]}>;
 export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnly=false,compact=false})=>{
-    const {data:characters,setData:setCharacters,loading,loadError,retry}=usePlanningCollection<PlanningCharacter>(bookId,useCallback(()=>api.getCharactersByBookId(bookId),[bookId,ownerId]));
+    const {data:characterRecords,setData:setCharacters,loading,loadError,retry}=usePlanningCollection<PlanningCharacter>(bookId,useCallback(()=>api.getCharactersByBookId(bookId),[bookId,ownerId]));
+    const characters=Array.isArray(characterRecords)?characterRecords.filter(readableCharacter):[];
+    const rosterIncomplete=!Array.isArray(characterRecords)||characters.length!==characterRecords.length;
     const [query,setQuery]=useState('');
     const [queryComposing,setQueryComposing]=useState<string|null>(null);
     const composingQuery=useRef(false);
     const characterSearchRef=useRef<HTMLInputElement>(null);
     const firstCharacterMatch=useRef<HTMLHeadingElement>(null);
+    const emptyCharacterHeading=useRef<HTMLHeadingElement>(null);
+    const rosterRetryOrigin=useRef<HTMLButtonElement|null>(null);
+    useLayoutEffect(()=>{
+        if(loading||!rosterRetryOrigin.current)return;
+        const trigger=rosterRetryOrigin.current;
+        rosterRetryOrigin.current=null;
+        if(rosterIncomplete||loadError||(document.activeElement!==trigger&&document.activeElement!==document.body))return;
+        const target=firstCharacterMatch.current??characterSearchRef.current??emptyCharacterHeading.current;
+        target?.focus({preventScroll:true});
+        target?.scrollIntoView({block:'center',behavior:'instant'});
+    },[loading,loadError,rosterIncomplete]);
     const [visibility,setVisibility]=useState('all');
     const [chapterError,setChapterError]=useState('');
     const [chapterAttempt,setChapterAttempt]=useState(0);
@@ -82,13 +101,16 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         try{
             const payload={...draft,aliases,name:draft.name.trim(),bookId,spoilerChapterId:draft.spoilerChapterId||null,imageFileId:draft.imageFileId||undefined};
             const saved=editing==='new'?await api.createCharacter(payload):await api.updateCharacter(editing.id,payload);
-            setCharacters(current=>editing==='new'?[...current,saved]:current.map(char=>char.id===saved.id?saved:char));
+            setCharacters(current=>{
+                const records=Array.isArray(current)?current:[];
+                return editing==='new'?[...records,saved]:records.map(char=>char?.id===saved.id?saved:char);
+            });
             clear();setEditing(null);setSuccess('Character saved online.');notifyPlanningUpdated(bookId);
         }catch(failure){setSaveError(failure instanceof Error?failure.message:'The character could not be saved. Your draft is kept here.');}finally{setBusyAction(null);}
     };
     const remove=async()=>{
         if(!deleteTarget||deleteTarget.id===editingCharacterId||busyAction)return;setBusyAction('delete');setDeleteError('');
-        try{await api.deleteCharacter(deleteTarget.id);setCharacters(current=>current.filter(char=>char.id!==deleteTarget.id));setDeleteTarget(null);notifyPlanningUpdated(bookId);}catch(failure){setDeleteError(failure instanceof Error&&failure.message?failure.message:'The character could not be deleted.');}finally{setBusyAction(null);}
+        try{await api.deleteCharacter(deleteTarget.id);setCharacters(current=>Array.isArray(current)?current.filter(char=>char?.id!==deleteTarget.id):[]);setDeleteTarget(null);notifyPlanningUpdated(bookId);}catch(failure){setDeleteError(failure instanceof Error&&failure.message?failure.message:'The character could not be deleted.');}finally{setBusyAction(null);}
     };
     const initial=editing&&editing!=='new'?{name:editing.name||'',role:editing.role||'',aliases:(editing.aliases||[]).join(', '),description:editing.description||'',goal:editing.goal||'',imageUrl:editing.imageUrl||'',imageFileId:editing.imageFileId||'',descriptionVisibility:editing.descriptionVisibility||'PUBLIC',goalVisibility:editing.goalVisibility||'PRIVATE',spoilerDetails:editing.spoilerDetails||'',spoilerChapterId:editing.spoilerChapterId||''}:emptyCharacter;
     const publicCharacter=(char:PlanningCharacter):PlanningCharacter=>({...char,description:char.descriptionVisibility==='PRIVATE'?'':char.description,goal:char.goalVisibility==='PUBLIC'?char.goal:'',spoilerDetails:char.spoilerDetails,aliases:[]});
@@ -106,6 +128,15 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const visibleCharacters=filterPlanningCharacters(readOnly?characters.map(publicCharacter):characters,query,visibility);
     return <div className="ww-story-tool ww-characters-tool"><div className="ww-story-tool-heading"><div>{!compact&&<><span>Story guide</span><h3>Characters</h3></>}<p>{readOnly ? 'Meet the characters and explore the details the writer has chosen to share.' : 'Keep motivations and relationships close to the manuscript. Choose which details readers can see.'}</p></div>{!readOnly&&ownerId&&<button ref={addCharacterRef} className="ww-story-tool-add" disabled={!!editing} onClick={event=>{editOrigin.current=event.currentTarget;setEditing('new');setSuccess('');}}><span>+</span>Add character</button>}</div>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="characters"/>
+        {rosterIncomplete&&!loadError&&<div className="ww-studio-alert">
+            <p id={`${prefix}-partial-roster`} role="status">{loading?'Retrying character profiles…':characters.length?'Some character profiles couldn’t be shown. Available characters are still listed.':'The character list couldn’t be read.'}</p>
+            <button type="button" className="min-h-11 focus-visible:outline focus-visible:outline-2" aria-describedby={`${prefix}-partial-roster`}
+                aria-disabled={loading||undefined} aria-busy={loading||undefined} onClick={event=>{
+                    if(loading)return;
+                    rosterRetryOrigin.current=event.detail===0&&document.activeElement===event.currentTarget?event.currentTarget:null;
+                    retry();
+                }}>Retry missing characters</button>
+        </div>}
         {success&&<p role="status">{success}</p>}
         {editing&&ownerId&&<PlanningDraftForm disabled={busyAction==='save'||isImageUploading} key={editing==='new'?'new':editing.id} ownerId={ownerId} journey={`character:${bookId}:${editing==='new'?'new':editing.id}`} initial={initial}>{(draft,update,clear)=>{
             const aliasError=aliasValidation(parseCharacterAliases(draft.aliases));
@@ -140,7 +171,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                 <details className="ww-planning-preview"><summary>Public reader preview</summary><div className="ww-planning-field mt-3"><label htmlFor={`${prefix}-preview-chapter`}>Preview reading context</label><select id={`${prefix}-preview-chapter`} value={previewChapterId} onChange={event=>setPreviewChapterId(event.target.value)}><option value="">Before a chapter reveal</option>{chapters.map((ch,index)=>ch.status==='published'?<option key={ch.id} value={ch.id}>{characterRevealChapterLabel(ch,index)}</option>:null)}</select></div><h5 dir="auto">{draft.name||'Character name'}</h5><p dir="auto">{draft.role}</p>{draft.descriptionVisibility==='PUBLIC'&&draft.description&&<><h5>Background</h5><p dir="auto">{draft.description}</p></>}{draft.goalVisibility==='PUBLIC'&&draft.goal&&<><h5>Current goal</h5><p dir="auto">{draft.goal}</p></>}{draft.spoilerDetails&&(spoilerAvailable?<details><summary>Reveal spoiler details</summary><p dir="auto">{draft.spoilerDetails}</p></details>:<p>Spoiler details are hidden in this chapter context.</p>)}{draft.descriptionVisibility==='PRIVATE'&&draft.goalVisibility==='PRIVATE'&&<p>Background and goal are private.</p>}</details>
             </div>{saveError&&<p role="alert" className="ww-studio-alert ww-character-save-error">{saveError}</p>}<div className="ww-planning-actions"><button disabled={!!busyAction||isImageUploading} onClick={event=>{restoreOnCancel.current=event.detail===0;setEditing(null);}}>Cancel</button><button className="primary" disabled={!draft.name.trim()||!!aliasError||!!busyAction||isImageUploading} onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':isImageUploading?'Uploading portrait…':'Save character'}</button></div></>;
         }}</PlanningDraftForm>}
-        {!editing&&!loading&&!loadError&&!characters.length&&<div className="ww-tool-empty"><span>Cast</span><h4>{readOnly ? 'No character profiles have been shared yet.' : 'Who carries this story?'}</h4><p>{readOnly ? 'You can still read the story without a character guide.' : 'Start with the person whose choices move the plot. Their details can evolve as you write.'}</p>{!readOnly&&ownerId&&<button ref={firstCharacterRef} onClick={()=>{editOrigin.current='empty';setEditing('new');}}>Create the first character →</button>}</div>}
+        {!editing&&!loading&&!loadError&&!rosterIncomplete&&!characters.length&&<div className="ww-tool-empty"><span>Cast</span><h4 ref={emptyCharacterHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2">{readOnly ? 'No character profiles have been shared yet.' : 'Who carries this story?'}</h4><p>{readOnly ? 'You can still read the story without a character guide.' : 'Start with the person whose choices move the plot. Their details can evolve as you write.'}</p>{!readOnly&&ownerId&&<button ref={firstCharacterRef} onClick={()=>{editOrigin.current='empty';setEditing('new');}}>Create the first character →</button>}</div>}
         {!!characters.length&&<div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search characters<input ref={characterSearchRef} id={`${prefix}-search`} dir="auto" type="search" value={queryComposing??query} placeholder={readOnly ? 'Name, role, or public detail' : 'Name, alias, role, or detail'}
             aria-describedby={query.trim() && queryComposing===null && visibleCharacters.length>0 ? `${prefix}-search-help` : undefined}
             onKeyDown={event=>{
