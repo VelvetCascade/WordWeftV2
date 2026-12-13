@@ -1638,7 +1638,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             </div>
 
             <div className="container mx-auto px-4 sm:px-6 py-12">
-                <nav className="ww-story-breadcrumb max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center" aria-label="Breadcrumb"><a href="/category">Read</a><span aria-hidden="true">›</span>{displayStoryGenres[0] && <><a dir="auto" href={`/genre/${encodeURIComponent(displayStoryGenres[0])}`}>{displayStoryGenres[0]}</a><span aria-hidden="true">›</span></>}<span dir="auto" aria-current="page">{storyDisplayTitle}</span></nav>
+                <nav className="ww-story-breadcrumb max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center max-[640px]:[&_a]:min-w-[44px] max-[640px]:[&_a]:justify-center" aria-label="Breadcrumb"><a href="/category">Read</a><span aria-hidden="true">›</span>{displayStoryGenres[0] && <><a dir="auto" href={`/genre/${encodeURIComponent(displayStoryGenres[0])}`}>{displayStoryGenres[0]}</a><span aria-hidden="true">›</span></>}<span dir="auto" aria-current="page">{storyDisplayTitle}</span></nav>
                 <section className="ww-story-hero-v2">
                     <div className="ww-story-art-column">
                         <ResilientImage src={book.coverUrl} alt="" aria-hidden="true" fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
