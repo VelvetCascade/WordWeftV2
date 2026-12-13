@@ -3042,11 +3042,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                         {identity.href ? <a href={identity.href} tabIndex={-1} aria-hidden="true" className="shrink-0">{portrait}</a>
                                             : <span className="shrink-0" aria-hidden="true">{portrait}</span>}
                                         <div className="min-w-0 flex-1">
-                                            <div className="flex items-baseline justify-between gap-2">
-                                                <h4 className="reader-discussion-author min-w-0 [overflow-wrap:anywhere] font-sans font-bold">
+                                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                                                <h4 className="reader-discussion-author min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere] font-sans font-bold">
                                                     {identity.href ? <a href={identity.href} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{identity.name}</a> : identity.name}
                                                 </h4>
-                                                <ReaderCommentDate className="reader-discussion-date shrink-0 text-xs" value={comment.createdAt} />
+                                                <ReaderCommentDate className="reader-discussion-date min-w-0 max-w-full shrink-0 text-xs [overflow-wrap:anywhere]" value={comment.createdAt} />
                                             </div>
 
                                             {comment.paragraphIndex !== null && (
