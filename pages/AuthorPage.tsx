@@ -982,9 +982,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Bio Section */}
                         {hasAuthorBio && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
-                                <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
+                                <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About <bdi dir="auto">{authorName}</bdi></span>
-                                </h3>
+                                </h2>
                                 <p dir="auto" className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
                                     {authorBioText}
                                 </p>
@@ -994,9 +994,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Favorite Genres */}
                         {hasFavoriteGenres && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
-                                <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
+                                <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <BookOpenIcon className="w-5 h-5 text-accent" /> Favorite Genres
-                                </h3>
+                                </h2>
                                 <div className="flex flex-wrap gap-2.5">
                                     {favoriteGenres.map(g => (
                                         <a
@@ -1019,9 +1019,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Reading Stats (public) */}
                         {publicStats && showReadingActivity && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
-                                <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-6 flex items-center gap-2">
+                                <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-6 flex items-center gap-2">
                                     <TrophyIcon className="w-5 h-5 text-accent" /> Reading Activity
-                                </h3>
+                                </h2>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{readerLevel ? <bdi dir="auto">{readerLevel}</bdi> : 'Unavailable'}</p>
@@ -1046,9 +1046,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Details Card */}
                         {(joinDate || profileLocation || website) && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
-                                <h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
+                                <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <UserGroupIcon className="w-5 h-5 text-accent" /> Details
-                                </h3>
+                                </h2>
                                 <div className="space-y-3">
                                     {joinDate && (
                                         <div className="flex items-center gap-3 text-text-body dark:text-dark-text-body">
