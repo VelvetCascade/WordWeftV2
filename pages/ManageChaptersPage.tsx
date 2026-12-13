@@ -883,7 +883,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [isCreatingImportedCharacters, setIsCreatingImportedCharacters] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
     const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean } | null>(null);
-    const [failedImport, setFailedImport] = useState<{ scope: string; file: File; reason: string } | null>(null);
+    const [failedImport, setFailedImport] = useState<{ scope: string; file: File; reason: string; priorChapterIds?: Set<string> } | null>(null);
+    const [checkingFailedImport, setCheckingFailedImport] = useState(false);
+    const importCheckInFlight = useRef(false);
+    const importStatusRef = useRef<HTMLDivElement>(null);
     const preflightSequence = useRef(0);
     const importUndoKey = `ww:import-undo:${currentUser.id}:${bookId}`;
     const [undoImport, setUndoImport] = useState<{ importId: string; count: number } | null>(() => { try { return parseImportUndo(JSON.parse(readOptionalSessionValue(importUndoKey) || 'null')); } catch { return null; } });
@@ -891,6 +894,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [undoImportError, setUndoImportError] = useState('');
     useEffect(() => { try { const value = JSON.parse(readOptionalSessionValue(importUndoKey) || 'null'); setUndoImport(parseImportUndo(value)); } catch { setUndoImport(null); } setShowUndoImport(false); setStagedImport(null); setImportImageNotice(''); }, [importUndoKey]);
     const importFailureScope = `${importUndoKey}:${activeTab}`;
+    const currentImportFailureScope = useRef(importFailureScope);
+    currentImportFailureScope.current = importFailureScope;
     useEffect(() => { setFailedImport(null); }, [importFailureScope]);
     const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -1331,6 +1336,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setErrorMsg(null);
         setImportNotice('');
         setImportImageNotice('');
+        let uploadStarted = false;
+        const priorChapterIds = new Set(book?.chapters.map(chapter => chapter.id));
         try {
             validateManuscriptFile(file.name, file.size);
             setImportFileName(file.name);
@@ -1339,6 +1346,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             setImportElapsedSeconds(0);
             releaseImportNavigationLockRef.current = lockNavigation('Your manuscript is still being imported.');
             setIsImporting(true);
+            uploadStarted = true;
             const result = await api.importManuscript(bookId, file, (phase, percent) => {
                 setImportPhase(phase);
                 setImportPercent(percent);
@@ -1363,13 +1371,60 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 }
             }
         } catch (error) {
-            setFailedImport({ scope: importFailureScope, file, reason: error instanceof Error && error.message ? error.message : 'WordWeft could not confirm the manuscript import.' });
+            const refused = error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+            setFailedImport({
+                scope: importFailureScope, file,
+                reason: error instanceof Error && error.message ? error.message : 'WordWeft could not confirm the manuscript import.',
+                priorChapterIds: uploadStarted && !refused ? priorChapterIds : undefined,
+            });
         } finally {
             releaseImportNavigationLockRef.current?.();
             releaseImportNavigationLockRef.current = null;
             setIsImporting(false);
             isImportingRef.current = false;
             if (importInputRef.current) importInputRef.current.value = '';
+        }
+    };
+
+    const checkFailedManuscriptImport = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        const recovery = failedImport;
+        if (!recovery?.priorChapterIds || recovery.scope !== importFailureScope || importCheckInFlight.current) return;
+        const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+        importCheckInFlight.current = true;
+        setCheckingFailedImport(true);
+        try {
+            const snapshot = await api.getMe();
+            if (currentImportFailureScope.current !== recovery.scope) return;
+            const saved = snapshot?.writtenBooks?.find(story => story.id === bookId)?.chapters;
+            if (!snapshot || snapshot.id !== currentUser.id || !Array.isArray(saved)
+                || saved.some(chapter => typeof chapter?.id !== 'string' || !chapter.id.trim())
+                || new Set(saved.map(chapter => chapter.id)).size !== saved.length
+                || ![...recovery.priorChapterIds].every(id => saved.some(chapter => chapter.id === id))) {
+                throw new Error('Unchecked chapter list');
+            }
+            const added = saved.filter(chapter => !recovery.priorChapterIds!.has(chapter.id));
+            if (added.some(chapter => chapter.status !== 'draft' || chapter.publishedAt)) throw new Error('Unexpected chapter changes');
+            onUserUpdate(snapshot);
+            if (added.length === 0) {
+                setFailedImport({ ...recovery, priorChapterIds: undefined, reason: 'No new chapters were found in the saved list. Review the file to try again.' });
+            } else {
+                const count = added.length.toLocaleString();
+                setFailedImport(null);
+                setImportNotice(`${count} new private ${added.length === 1 ? 'draft is' : 'drafts are'} in the saved chapter list. Review them before importing again.`);
+                if (trigger) requestAnimationFrame(() => {
+                    if (currentImportFailureScope.current === recovery.scope && (document.activeElement === document.body || document.activeElement === trigger)) {
+                        importStatusRef.current?.focus({ preventScroll: true });
+                        importStatusRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    }
+                });
+            }
+        } catch {
+            if (currentImportFailureScope.current === recovery.scope) {
+                setFailedImport({ ...recovery, reason: 'WordWeft still couldn’t confirm the saved chapter list. Check again before reimporting.' });
+            }
+        } finally {
+            importCheckInFlight.current = false;
+            setCheckingFailedImport(false);
         }
     };
 
@@ -1423,13 +1478,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {failedImport?.scope === importFailureScope && <div className="ww-manage-error">
                 <p role="alert" id="manuscript-import-failure" className="[overflow-wrap:anywhere]">Import was not confirmed for “<bdi dir="auto">{failedImport.file.name}</bdi>”. <bdi dir="auto">{failedImport.reason}</bdi></p>
-                <p>Check your chapter list before trying again. Reviewing this file again won’t import it.</p>
+                <p>{failedImport.priorChapterIds ? 'Check the saved chapter list first so you don’t import the same chapters twice.' : 'Reviewing this file again won’t import it.'}</p>
                 <div className="flex flex-wrap gap-3">
-                    <button type="button" className="ww-studio-text-link" aria-describedby="manuscript-import-failure" onClick={() => void prepareManuscriptImport(failedImport.file)}>Review this file again</button>
-                    <button type="button" className="ww-studio-text-link" onClick={event => { if (event.detail === 0 && document.activeElement === event.currentTarget) importReturnHeading.current?.focus(); setFailedImport(null); }}>Dismiss</button>
+                    <button type="button" className="ww-studio-text-link" aria-describedby="manuscript-import-failure" aria-disabled={checkingFailedImport || undefined} aria-busy={checkingFailedImport || undefined} onClick={event => failedImport.priorChapterIds ? void checkFailedManuscriptImport(event) : void prepareManuscriptImport(failedImport.file)}>{checkingFailedImport ? 'Checking chapter list…' : failedImport.priorChapterIds ? 'Check chapter list' : 'Review this file again'}</button>
+                    <button type="button" className="ww-studio-text-link" disabled={checkingFailedImport} onClick={event => { if (event.detail === 0 && document.activeElement === event.currentTarget) importReturnHeading.current?.focus(); setFailedImport(null); }}>Dismiss</button>
                 </div>
             </div>}
-            {(importNotice || importImageNotice) && <div className="ww-manage-import-notice" role="status">{importNotice}{importNotice && importImageNotice ? ' ' : ''}{importImageNotice}</div>}
+            {(importNotice || importImageNotice) && <div ref={importStatusRef} tabIndex={-1} className="ww-manage-import-notice focus-visible:outline focus-visible:outline-2" role="status">{importNotice}{importNotice && importImageNotice ? ' ' : ''}{importImageNotice}</div>}
             {undoImport && <div className="ww-manage-import-notice">{undoImport.count.toLocaleString()} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
 
             <div className="ww-manage-workspace">
