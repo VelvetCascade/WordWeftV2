@@ -31,3 +31,33 @@ html .reader-experience.reader-v2 .reader-settings-heading {
     padding-inline: 8px;
   }
 }
+
+@media (max-width: 245px) {
+  /* Keep Close beside the heading; let the save status use the full row. */
+  html .reader-experience.reader-v2 .reader-settings-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 4px 6px;
+    align-items: center;
+    padding: 8px 12px;
+  }
+
+  html .reader-experience.reader-v2 .reader-settings-heading > div {
+    display: contents;
+  }
+
+  html .reader-experience.reader-v2 .reader-settings-heading [role="heading"] {
+    grid-area: 1 / 1;
+    overflow-wrap: anywhere;
+  }
+
+  html .reader-experience.reader-v2 .reader-settings-heading > button {
+    grid-area: 1 / 2;
+  }
+
+  html .reader-experience.reader-v2 .reader-settings-heading p {
+    grid-area: 2 / 1 / 3 / -1;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
