@@ -774,7 +774,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         onClick={() => goBackOrReplace('/')}
                         disabled={isLoading}
                         className="ww-auth-close absolute top-4 right-4 p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-surface-alt transition-colors"
-                        aria-label="Close sign in"
+                        aria-label={view === 'signup' ? 'Close sign-up' : view === 'forgot' ? 'Close password reset' : view === 'otp' ? 'Close email verification' : 'Close sign in'}
                     >
                         <XMarkIcon className="w-6 h-6" />
                     </button>
