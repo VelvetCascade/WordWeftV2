@@ -1124,7 +1124,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                         onClick={handleCopyLink} aria-disabled={copyPending || undefined} aria-busy={copyPending || undefined}
                                         aria-describedby={copyError ? `${shareLinkId}-copy-error` : undefined}
                                         aria-label={copyPending ? `Copying ${linkLabel.toLowerCase()}` : copied ? `${linkLabel} copied` : `Copy ${linkLabel.toLowerCase()}`}
-                                        className={`px-4 py-2 rounded-xl font-semibold max-[480px]:min-h-[44px] max-[480px]:min-w-[44px] max-[480px]:px-[10px] max-[480px]:py-[6px] max-[480px]:[&>svg]:size-[20px] flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}
+                                        className={`px-4 py-2 rounded-xl font-semibold max-[480px]:min-h-[44px] max-[480px]:min-w-[44px] max-[480px]:px-[10px] max-[480px]:py-[6px] max-[480px]:[&>svg]:size-[20px] flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success dark:bg-green-300/10 dark:text-green-300' : 'bg-accent text-white hover:bg-primary'}`}
                                     >
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                         <span className="hidden text-xs max-[480px]:inline">{copyPending ? 'Copying…' : copied ? 'Copied' : `Copy ${linkLabel.toLowerCase()}`}</span>
