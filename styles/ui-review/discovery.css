@@ -48,3 +48,12 @@
         background: CanvasText;
     }
 }
+
+@media (max-width: 600px) {
+    .ww-app .search-overlay-item-title {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        overflow: visible;
+        text-overflow: clip;
+    }
+}
