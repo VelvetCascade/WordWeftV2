@@ -113,8 +113,10 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     ? loadingCircles || error ? 'Any conversations shown below are still from the circle in this link.' : 'Choose another circle to keep exploring.'
     : 'Updates, conversations, and company for the writing life.');
   const suppliedRules = Array.isArray(circle?.rules) ? circle.rules : [];
-  const readableRules = suppliedRules.filter(rule => typeof rule === 'string' && rule.trim());
-  const localRules = <>{readableRules.length < suppliedRules.length && <p className="community-muted" role="status">Some circle rules couldn’t be shown.</p>}<ol>{(readableRules.length ? readableRules : ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.']).map((rule, index) => <li key={index}><span>{(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 text-start [overflow-wrap:anywhere]">{rule}</p></li>)}</ol><a href="/safety">Read the community guidelines <ArrowUpRight size={14} /></a></>;
+  const readableRules = suppliedRules.map((text, index) => ({ text, number: index + 1 })).filter(({ text }) => typeof text === 'string' && text.trim());
+  const fallbackRules = ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.'];
+  const displayedRules = readableRules.length ? readableRules : fallbackRules.map((text, index) => ({ text, number: index + 1 }));
+  const localRules = <>{readableRules.length < suppliedRules.length && <p className="community-muted" role="status">Some circle rules couldn’t be shown.</p>}<ol>{displayedRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol><a href="/safety">Read the community guidelines <ArrowUpRight size={14} /></a></>;
   const params = new URLSearchParams(query);
   const desiredType = params.get('type') as PostType;
   const initialType = Object.prototype.hasOwnProperty.call(POST_LABELS, desiredType) ? desiredType : 'UPDATE';
