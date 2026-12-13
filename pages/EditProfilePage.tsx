@@ -934,7 +934,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               </div>
             </div>
 
-            <section className="rounded-2xl border border-gray-200 dark:border-dark-border p-5 bg-gray-50 dark:bg-dark-surface-alt/40">
+            <section className="ww-account-content-preferences rounded-2xl border border-gray-200 dark:border-dark-border p-5 bg-gray-50 dark:bg-dark-surface-alt/40">
               <h3 ref={birthdaySettingsHeading} tabIndex={-1} className="rounded-sm font-sans font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Content preferences</h3>
               <p id="birthday-privacy-help" className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
@@ -950,7 +950,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 setBirthDateError(false);
                 birthDateInput.current?.focus();
               }}>Use saved date</button></div>}
-              <label className="mt-4 flex items-start gap-3 cursor-pointer">
+              <label className="ww-account-mature-choice mt-4 flex items-start gap-3 cursor-pointer">
                 <input type="checkbox" className="mt-1" checked={allowMatureContent} disabled={canChooseMatureStories !== true} aria-describedby={canChooseMatureStories !== true ? 'mature-preference-eligibility' : maturePreferenceReset ? 'mature-preference-reset' : undefined} onChange={e => { setAllowMatureContent(e.target.checked); setMaturePreferenceReset(false); }} />
                 <span><strong className="block text-sm text-text-rich dark:text-dark-text-rich">Include mature stories</strong><small className="text-xs text-text-body dark:text-dark-text-body">Show 18+/21+ stories in discovery when your age permits. You’ll still see chapter-specific warnings.</small></span>
               </label>
