@@ -286,3 +286,10 @@
         min-height: 44px;
     }
 }
+
+@media (forced-colors: active) {
+  .account-v2-author .ww-author-tabs button[aria-selected="true"] > span[aria-hidden="true"] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
