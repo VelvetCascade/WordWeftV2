@@ -39,6 +39,15 @@ const readableNotificationText = (value: unknown) => typeof value === 'string'
     ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
     : '';
 
+const notificationDisplayCopy = (notice: AppNotification) => {
+    const { actor, message } = notificationCopy(notice);
+    return {
+        actor: readableNotificationText(actor),
+        message: readableNotificationText(message),
+        bookTitle: readableNotificationText(notice.metadata?.bookTitle),
+    };
+};
+
 const NOTIFICATION_QUERY_LIMIT = 200;
 const notificationPreferenceKeys: Array<keyof NotificationPreferences> = ['follows', 'comments', 'storyUpdates', 'systemAnnouncements'];
 const completeNotificationPreferences = (value: NotificationPreferences | undefined): value is NotificationPreferences =>
@@ -314,8 +323,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const filtered = notifications.filter(n => {
         const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? !n.read : getTypeCategory(n.type) === activeFilter);
         if (!matchesFilter || !searchTerms.length) return matchesFilter;
-        const { actor, message } = notificationCopy(n);
-        const bookTitle = typeof n.metadata?.bookTitle === 'string' ? n.metadata.bookTitle : '';
+        const { actor, message, bookTitle } = notificationDisplayCopy(n);
         const fields = [actor, message, bookTitle].map(normalizeNotificationSearch);
         return searchTerms.every(term => fields.some(field => field.includes(term)));
     });
@@ -691,9 +699,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     ) : (
                         groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={readableNotificationDay(group.day, group.items[0]?.createdAt)}><h2 className="ww-notification-day">{readableNotificationDay(group.day, group.items[0]?.createdAt)}</h2>{group.items.map(n => {
                             const target = getNotificationTarget(n);
-                            const rawCopy = notificationCopy(n);
-                            const copy = { actor: readableNotificationText(rawCopy.actor), message: readableNotificationText(rawCopy.message) };
-                            const bookTitle = readableNotificationText(n.metadata?.bookTitle);
+                            const copy = notificationDisplayCopy(n);
+                            const { bookTitle } = copy;
                             const commentId = notificationEntityId(n.metadata?.commentId);
                             const discussionHref = target?.name === 'reader' && ['NEW_COMMENT', 'COMMENT_REPLY'].includes(n.type)
                                 ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId || '')}?discussion=all${commentId ? `&comment=${encodeURIComponent(commentId)}` : ''}` : undefined;
