@@ -837,12 +837,12 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
 
 // ─── Author Result Card ───────────────────────────────────────
 
-function authorSearchExcerpt(author: SearchAuthorResult, query: string): string {
+function authorSearchExcerpt(author: SearchAuthorResult, query: string, displayName: string): string {
     const bio = formatAuthorBio(author.bio);
     const fallback = readerPassageExcerpt(bio, 100);
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return fallback;
-    if (searchMatchRanges(author.name, term).length || searchMatchRanges(fallback, term).length) return fallback;
+    if (searchMatchRanges(displayName, term).length || searchMatchRanges(fallback, term).length) return fallback;
     const [match] = searchMatchRanges(bio, term);
     if (!match) return fallback;
     const start = Math.max(0, match.start - Math.max(0, Math.min(24, 100 - (match.end - match.start))));
@@ -859,26 +859,27 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         const key = genre.toLocaleLowerCase();
         if (!genres.has(key)) genres.set(key, genre);
     }
-    const bioExcerpt = authorSearchExcerpt(author, query);
+    const displayName = (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(author.name) ? decodeSearchText(author.name) : author.name).trim() || 'Unnamed author';
+    const bioExcerpt = authorSearchExcerpt(author, query, displayName);
     const rawFollowers: unknown = author.followersCount;
     const followers = typeof rawFollowers === 'string' && /^\d+$/.test(rawFollowers.trim()) ? Number(rawFollowers) : rawFollowers;
     return <a
         href={`/author/${encodeURIComponent(author.id)}`}
         data-search-author-result={author.id}
         className="search-author-card"
-        aria-label={`View profile: ${author.name}`}
+        aria-label={`View profile: ${displayName}`}
         style={{ animationDelay: `${Math.min(index * 80, 180)}ms` }}
     >
         <ResilientImage
             src={author.avatarUrl}
             alt=""
             aria-hidden="true"
-            fallbackLabel={author.name}
+            fallbackLabel={displayName}
             variant="avatar"
             className="search-author-card-avatar"
         />
         <div className="search-author-card-info">
-            <h3 dir="auto" className="search-author-card-name">{highlightBookSearchMatch(author.name, query)}</h3>
+            <h3 dir="auto" className="search-author-card-name">{highlightBookSearchMatch(displayName, query)}</h3>
             {bioExcerpt && (
                 <p dir="auto" className="search-author-card-bio text-start">
                     {highlightBookSearchMatch(bioExcerpt, query)}
