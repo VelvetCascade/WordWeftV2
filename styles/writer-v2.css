@@ -805,3 +805,19 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
   }
   .ww-writer-v2 .ww-create-actions > .ww-create-submit > svg { flex-shrink: 0; }
 }
+
+/* Keep the private preview and Story actions reachable at high zoom. */
+@media (max-width: 320px) {
+  .ww-manage-workspace-toolbar { flex-wrap: wrap; gap: 6px 10px; }
+
+  .ww-manage-workspace-toolbar > :is(.ww-studio-status, .ww-studio-text-link) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-manage-workspace-toolbar > .ww-studio-text-link { min-height: 44px; }
+  .ww-manage-workspace-toolbar > .ww-studio-text-link > svg { flex-shrink: 0; }
+  .ww-manage-workspace-toolbar .ww-studio-story-menu > summary { min-inline-size: 44px; }
+}
