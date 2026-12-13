@@ -62,16 +62,19 @@ const bookMatchesLibrarySearch = (book: LibraryBook, words: string[]) => {
 
 type LibrarySort = 'recent' | 'title' | 'progress';
 type LibraryView = 'reading' | 'saved' | 'finished' | 'caughtup' | 'updates' | 'all';
-type LibraryEntryState = { userId: string; shelfId: string; view: LibraryView; query: string; sort: LibrarySort; shelfQuery: string; visibleCount: number };
+type LibraryEntryState = { userId: string; shelfId: string; view: LibraryView; query: string; sort: LibrarySort; shelfQuery: string; visibleCount: number; shelfUnavailable?: boolean };
 const libraryViews = new Set<LibraryView>(['reading', 'saved', 'finished', 'caughtup', 'updates', 'all']);
 const librarySorts = new Set<LibrarySort>(['recent', 'title', 'progress']);
 
 function readLibraryEntry(user: User): LibraryEntryState | null {
     const entry = readHistoryState().wordWeftLibrary as Partial<LibraryEntryState> | undefined;
     if (!entry || entry.userId !== user.id || !entry.view || !libraryViews.has(entry.view)) return null;
+    const storedShelfId = typeof entry.shelfId === 'string' && entry.shelfId.trim() ? entry.shelfId : 'all';
+    const shelfUnavailable = storedShelfId !== 'all' && !user.library.some(shelf => shelf.id === storedShelfId);
     return {
         userId: user.id,
-        shelfId: typeof entry.shelfId === 'string' && user.library.some(shelf => shelf.id === entry.shelfId) ? entry.shelfId : 'all',
+        shelfId: shelfUnavailable ? 'all' : storedShelfId,
+        shelfUnavailable,
         view: entry.view,
         query: typeof entry.query === 'string' ? entry.query : '',
         sort: entry.sort && librarySorts.has(entry.sort) ? entry.sort : 'recent',
@@ -295,6 +298,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [allProgress, setAllProgress] = useState<Record<string, BookProgress>>({});
     const [entry] = useState(() => readLibraryEntry(user));
     const [activeShelfId, setActiveShelfId] = useState(entry?.shelfId ?? 'all');
+    const [showUnavailableShelf, setShowUnavailableShelf] = useState(Boolean(entry?.shelfUnavailable));
     const [activeView, setActiveView] = useState<LibraryView>(entry?.view ?? 'reading');
     const viewChosen = React.useRef(!!entry);
     const chooseView = (view: LibraryView) => { viewChosen.current = true; setActiveView(view); };
@@ -757,7 +761,15 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return [{ id: 'all', name: 'All books', books: allBooks }, ...withoutAll];
     }, [shelves, allBooks]);
 
-    const activeShelf = navigationShelves.find(shelf => shelf.id === activeShelfId) ?? navigationShelves[0];
+    const selectedShelf = navigationShelves.find(shelf => shelf.id === activeShelfId);
+    const activeShelf = selectedShelf ?? navigationShelves[0];
+    const shelfStillAvailable = Boolean(selectedShelf);
+    useEffect(() => {
+        if (!shelfStillAvailable) {
+            setShowUnavailableShelf(true);
+            setActiveShelfId('all');
+        } else if (activeShelfId !== 'all') setShowUnavailableShelf(false);
+    }, [activeShelfId, shelfStillAvailable]);
     const normalizedShelfQuery = normalizeLibrarySearch(shelfQuery.trim());
     const shelfNameMatches = (shelf: Shelf) => normalizeLibrarySearch(shelf.name).includes(normalizedShelfQuery);
     const shelfMatchCount = normalizedShelfQuery ? navigationShelves.filter(shelf => shelf.id !== 'all' && shelfNameMatches(shelf)).length : 0;
@@ -1209,6 +1221,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     }}><XMarkIcon className="h-4 w-4" aria-hidden="true" /></button>}
                 </div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} dir={shelfSelectorDirection} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={progressSortUnavailable ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : isProgressLoading ? "Reading progress (loading…)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
                 {librarySearchPasteWarning && <p id="library-search-paste-warning" role="status" className="mb-3 text-sm">Nothing was pasted. Library search supports up to {librarySearchLimit.toLocaleString()} characters.</p>}
+                {showUnavailableShelf && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">
+                    That shelf isn’t available here. Showing all shelves instead.
+                </p>}
                 {hasSearchQuery && <p id="library-story-search-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
                     Searching {activeShelf.id === 'all' ? 'all shelves' : <>the shelf <bdi dir="auto">{activeShelf.name}</bdi></>} · {searchViewLabel[activeView]} view
                 </p>}
