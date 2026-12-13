@@ -18,3 +18,13 @@ html.dark .ww-library-v2 .ww-library-error {
   background: #412522;
   border-color: #86514b;
 }
+
+/* Keep the recovery action below the message when they cannot fit side by side. */
+@media (max-width: 220px) {
+  .ww-library-v2 .ww-library-error {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+}
