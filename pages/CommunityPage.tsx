@@ -111,6 +111,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const membershipViewer = useRef(viewerId);
   const membershipKey = (circleId: string) => JSON.stringify([viewerId ?? null, circleId]);
   const needsMembershipCheck = (circleId: string) => !!membershipChecks[membershipKey(circleId)];
+  const directoryMembershipIncomplete = !!viewerId && circles.some(item => needsMembershipCheck(item.id));
   useLayoutEffect(() => {
     membershipViewer.current = viewerId;
     return () => { membershipViewer.current = undefined; };
@@ -262,8 +263,10 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     </header>
     <div className="community-layout">
       <aside className="community-left">
-        {user && <><div className="community-side-heading"><h2>Your circles</h2>{directoryConfirmed && <span>{circles.filter(item => item.joined).length.toLocaleString()}</span>}</div>
-        <nav className="community-circle-nav" aria-label="Your circles">{directoryConfirmed && circles.filter(item => item.joined).map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{item.name}</bdi><small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}{directoryConfirmed && !circles.some(item => item.joined) && <p className="community-muted">Join a circle to make its conversations part of your feed.</p>}</nav></>}
+        {user && <><div className="community-side-heading"><h2>Your circles</h2>{directoryConfirmed && !directoryMembershipIncomplete && <span>{circles.filter(item => item.joined).length.toLocaleString()}</span>}</div>
+        <nav className="community-circle-nav" aria-label="Your circles">{directoryConfirmed && circles.filter(item => item.joined).map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{item.name}</bdi><small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}{directoryConfirmed && (directoryMembershipIncomplete
+          ? <p className="community-muted">Some memberships haven’t been confirmed yet.</p>
+          : !circles.some(item => item.joined) && <p className="community-muted">Join a circle to make its conversations part of your feed.</p>)}</nav></>}
         <div className="community-side-heading"><h2>Explore circles</h2>{directoryConfirmed && <span>{circles.filter(item => !item.joined).length.toLocaleString()}</span>}</div>
         <nav ref={exploreCircles} tabIndex={-1} className="community-circle-nav scroll-mt-[128px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore circles">{!directoryConfirmed ? <p className="community-muted">{error ? 'Circle list unavailable. Use Try again beside the feed.' : 'Loading circles…'}</p>
           : circles.length === 0 ? <p className="community-muted">No circles are listed yet.</p>
