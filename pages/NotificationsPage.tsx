@@ -758,7 +758,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 <div className="ww-notification-copy flex-1 min-w-0 font-sans">
                                     <p dir={copy.actor ? undefined : "auto"} className={`m-0 text-start text-sm leading-relaxed ${!n.read ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
                                         {copy.actor && (
-                                            <bdi dir="auto" className="font-bold text-accent dark:text-accent mr-1">{copy.actor}</bdi>
+                                            <><bdi dir="auto" className="font-bold text-accent dark:text-accent">{copy.actor}</bdi>{' '}</>
                                         )}
                                         {copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}
                                     </p>
