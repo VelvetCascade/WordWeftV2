@@ -50,3 +50,30 @@
     grid-area: 3 / 2;
   }
 }
+
+@media (max-width: 280px) {
+  .ww-writer-v2 .ww-studio-resume.ww-studio-resume-empty {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .ww-writer-v2 .ww-studio-resume-empty h2 {
+    font-size: clamp(20px, 11vw, 25px);
+  }
+
+  .ww-writer-v2 .ww-studio-resume-empty > .ww-studio-empty-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ww-writer-v2 .ww-studio-resume-empty > .ww-studio-primary {
+    min-width: 0;
+    max-width: 100%;
+    gap: 6px;
+    padding-inline: 9px;
+    overflow-wrap: anywhere;
+  }
+}
