@@ -118,3 +118,48 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     min-inline-size: 44px;
   }
 }
+
+@media (max-width: 600px) {
+  .v2-home-search .hero-search-input,
+  .v2-home-search .hero-search-clear,
+  .v2-home-search .hero-search-submit {
+    min-height: 44px;
+  }
+
+  .v2-home-search .hero-search-clear {
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 320px) {
+  .v2-home-search .hero-search-input-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 4px;
+    height: auto;
+    padding: 4px 6px;
+  }
+
+  .v2-home-search .hero-search-icon {
+    display: none;
+  }
+
+  .v2-home-search .hero-search-input-row:not(:has(.hero-search-clear)) .hero-search-input {
+    grid-column: 1 / -1;
+  }
+
+  .v2-home-search .hero-search-input {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .v2-home-search .hero-search-clear {
+    width: 44px;
+    height: 44px;
+  }
+
+  .v2-home-search .hero-search-submit {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+}
