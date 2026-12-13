@@ -276,3 +276,7 @@
 .dark .account-v2-settings form p.text-danger {
     color: #fca5a5;
 }
+
+.dark .account-v2-notifications #notification-older-load-error {
+    color: #fca5a5;
+}
