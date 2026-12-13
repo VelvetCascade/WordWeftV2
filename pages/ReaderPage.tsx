@@ -1,5 +1,5 @@
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
-import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { useReleaseClock } from '../hooks/useReleaseClock';
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import { applyMetadata } from '../utils/pageMetadata';
@@ -64,7 +64,7 @@ const handleChapterListKeys = (event: React.KeyboardEvent<HTMLElement>) => {
             target.focus({ preventScroll: true });
             target.scrollIntoView({ block: 'nearest' });
         };
-const knownChapterTitle = (title: unknown) => typeof title === 'string' ? title.trim() : '';
+const knownChapterTitle = (title: unknown) => typeof title === 'string' ? decodeDisplayEntities(title).trim() : '';
 const contentsChapterTitle = (title: unknown) => knownChapterTitle(title) || 'Untitled chapter';
 const knownChapterProgress = (value: unknown) => {
     const percent = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
