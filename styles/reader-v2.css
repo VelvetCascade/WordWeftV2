@@ -1040,3 +1040,28 @@
     flex-wrap: wrap;
   }
 }
+
+/* Keep the chapter discussion title and comment action inside the narrow reader. */
+@media (max-width: 220px) {
+  .reader-experience.reader-v2 > section.reader-discussion {
+    padding-inline: 12px !important;
+  }
+
+  .reader-experience.reader-v2 .reader-discussion-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .reader-experience.reader-v2 .reader-discussion-head h2 {
+    max-inline-size: 100%;
+    font-size: clamp(20px, 13vw, 25px) !important;
+    overflow-wrap: anywhere;
+  }
+
+  .reader-experience.reader-v2 .reader-discussion-head > button {
+    max-inline-size: 100%;
+    padding-inline: 8px;
+    white-space: normal;
+  }
+}
