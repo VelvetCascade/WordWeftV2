@@ -700,3 +700,20 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     min-height: 44px;
   }
 }
+
+@media (max-width: 760px) {
+  .ww-writer-v2 .ww-manage-chapter-menu > .ww-manage-chapter-actions {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: min(252px, calc(100vw - 40px));
+    gap: 4px !important;
+    padding: 6px !important;
+  }
+  .ww-writer-v2 .ww-manage-chapter-menu > .ww-manage-chapter-actions > :is(a, button) {
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: flex-start;
+    font-size: 14px !important;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+}
