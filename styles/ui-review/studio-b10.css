@@ -16,11 +16,26 @@
   .ac-shell .ac-table:has(.ac-story) :is(th, td):nth-last-child(-n+2) {
     position: relative;
     z-index: 2;
+    padding-inline: 6px;
+    width: 1%;
   }
 
   .ac-shell .ac-table:has(.ac-story) td:nth-last-child(-n+2) {
     background: var(--ac-paper);
   }
+
+  .ac-shell .ac-story {
+    min-width: 0;
+    max-width: clamp(75px, calc(100vw - 245px), 200px);
+    gap: 6px;
+  }
+
+  .ac-shell .ac-story > div { min-width: 0; }
+  .ac-shell .ac-story .ac-story-cover { width: 28px; height: 36px; }
+}
+
+@media (max-width: 360px) {
+  .ac-shell .ac-story .ac-story-cover { display: none; }
 }
 
 /* The guide's section labels and active marker should be readable in dark mode. */
