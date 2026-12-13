@@ -176,3 +176,17 @@
     flex-direction: column-reverse;
   }
 }
+
+/* In the narrow tour, leave each Desktop and Phone explanation the full card width. */
+@media (max-width: 205px) {
+  .ww-writing-tour .ww-writing-tour-locations {
+    gap: 9px;
+    padding: 7px 5px;
+  }
+
+  .ww-writing-tour .ww-writing-tour-locations > span {
+    flex-direction: column;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+}
