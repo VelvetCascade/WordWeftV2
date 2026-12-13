@@ -443,3 +443,21 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     margin-inline-end: .25em;
   }
 }
+
+/* Keep the privacy guidance readable even when the support form is highly zoomed. */
+@media (max-width: 240px) {
+  .ww-support-incident {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-support-incident label {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ww-support-incident label > span {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
