@@ -17,6 +17,16 @@ const completionLabels: Record<FoundingWriterApplication['expectedCompletionPeri
   MORE_THAN_6_MONTHS: 'More than 6 months',
 };
 
+const confirmationFields = [
+  ['ageConfirmed', 'Age requirement'],
+  ['rightsConfirmed', 'Publication rights'],
+  ['completionCommitted', 'Commitment to finish'],
+  ['weeklyPublishingCommitted', 'Weekly publishing'],
+  ['earningsDisclaimerConfirmed', 'Earnings disclaimer'],
+  ['termsConfirmed', 'Terms and Privacy'],
+  ['chaptersConfirmed', 'Minimum drafted chapters'],
+] as const;
+
 const submissionDate = (value: unknown) => {
   const text = typeof value === "string" ? value.trim() : "";
   const day = /^\d{4}-\d{2}-\d{2}/.exec(text)?.[0];
@@ -139,7 +149,9 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail"><dt>Planned chapters</dt><dd>{chapterTotalLabel(application.plannedChapterCount)}</dd></div>
           <div className="fw-admin-detail"><dt>Expected completion</dt><dd>{completionLabels[application.expectedCompletionPeriod]}</dd></div>
           <div className="fw-admin-detail"><dt>Writing sample link</dt><dd><ExternalLink href={application.writingSampleUrl}>{application.writingSampleUrl || 'Not provided'}</ExternalLink></dd></div>
-          <div className="fw-admin-detail"><dt>Confirmations</dt><dd>Age, rights, completion, weekly publishing, earnings disclaimer, Terms and Privacy confirmed.</dd></div>
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Confirmations</dt><dd><ul role="list" className="m-0 grid list-none gap-x-4 gap-y-1 p-0 sm:grid-cols-2">
+            {confirmationFields.map(([field, label]) => <li key={field}>{label}: <strong>{application[field] === true ? 'Confirmed' : application[field] === false ? 'Not confirmed' : 'Not recorded'}</strong></li>)}
+          </ul></dd></div>
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Story description</dt><dd dir="auto" className="[unicode-bidi:plaintext]">{application.storyDescription}</dd></div>
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Pasted writing sample</dt><dd dir="auto" className="[unicode-bidi:plaintext]">{application.pastedWritingSample || 'Not provided'}</dd></div>
         </dl>
