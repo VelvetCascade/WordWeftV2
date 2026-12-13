@@ -2415,7 +2415,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     }
                 } else {
                     setReaderActionError('');
-                    if (event.detail === 0 && document.activeElement === event.currentTarget) chapterHeadingRef.current?.focus({ preventScroll: true });
+                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                        const heading = chapterHeadingRef.current;
+                        const height = window.visualViewport?.height ?? window.innerHeight;
+                        const headingBounds = heading?.getBoundingClientRect();
+                        const headingIsVisible = headingBounds && headingBounds.top >= 72 && headingBounds.bottom <= height - 72;
+                        const visiblePassage = headingIsVisible ? null : Array.from(
+                            moodContentRef.current?.querySelectorAll<HTMLElement>('.reader-comment-block') ?? [],
+                        ).find(passage => {
+                            const bounds = passage.getBoundingClientRect();
+                            const visibleHeight = Math.min(bounds.bottom, height - 72) - Math.max(bounds.top, 100);
+                            return bounds.height > 0 && visibleHeight >= Math.min(32, bounds.height);
+                        });
+                        const returnTarget = visiblePassage ?? heading;
+                        if (visiblePassage) visiblePassage.tabIndex = -1;
+                        returnTarget?.focus({ preventScroll: true });
+                    }
                 }
             }} aria-label="Dismiss message"><XMarkIcon className="w-4 h-4" /></button></div>}
 
