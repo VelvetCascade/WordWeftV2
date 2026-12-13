@@ -27,10 +27,12 @@ export const WhatsNewPopup: React.FC = () => {
         }
     }, []);
 
-    const handleDismiss = () => {
+    const handleDismiss = (restoreKeyboardFocus = false) => {
         setIsVisible(false);
         writeOptionalValue('hasSeenWhatsNewPopup_v1', 'true');
         setHasDismissed(true);
+        const target = priorNoticeFocus.current;
+        if (restoreKeyboardFocus && target?.isConnected) target.focus({ preventScroll: true });
     };
 
     const handleDiscover = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -51,15 +53,14 @@ export const WhatsNewPopup: React.FC = () => {
                 if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
                 event.preventDefault();
                 event.stopPropagation();
-                handleDismiss();
-                if (priorNoticeFocus.current?.isConnected) priorNoticeFocus.current.focus({ preventScroll: true });
+                handleDismiss(true);
             }} className="bg-surface dark:bg-dark-surface border border-gray-200/80 dark:border-dark-border shadow-xl rounded-2xl p-5 w-[calc(100vw-2rem)] sm:w-88 md:w-96 relative max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain group">
                 {/* Decorative corner element */}
                 <div className="absolute top-0 right-0 -mt-10 -mr-10 w-32 h-32 bg-accent/15 rounded-full blur-2xl"></div>
 
                 {/* Dismiss trigger */}
                 <button
-                    onClick={handleDismiss}
+                    onClick={event => handleDismiss(event.detail === 0)}
                     className="absolute top-3 right-3 z-20 text-gray-400 hover:text-text-body dark:hover:text-dark-text-body transition-colors inline-flex size-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt focus:outline-none focus:ring-2 focus:ring-accent"
                     aria-label="Dismiss whats new popup"
                 >
