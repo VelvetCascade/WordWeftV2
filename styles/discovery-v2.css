@@ -206,3 +206,24 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     overflow-wrap: anywhere;
   }
 }
+
+/* Give the filter heading and Close separate rows when both cannot fit. */
+@media (max-width: 185px) {
+  #browse-mobile-filters > div:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  #browse-mobile-filters > div:first-child > h3 {
+    grid-row: 2;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  #browse-mobile-filters > div:first-child > button {
+    grid-row: 1;
+    justify-self: end;
+    max-width: 100%;
+  }
+}
