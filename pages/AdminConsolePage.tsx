@@ -1,3 +1,4 @@
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CheckCircle2, ClipboardList,
   FileText, History, LayoutDashboard, LockKeyhole, RefreshCw, Search, Settings2,
@@ -450,7 +451,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           page={page} onPage={setPage} pageData={stories} loading={loading} searchChanging={searchChanging} error={error} onRetry={retrySection}>
           <table className="ac-table"><thead><tr><th>Story</th><th>Status</th><th>Chapters</th><th>Reads</th><th>Views</th><th>Created</th><th>Details</th><th>Action</th></tr></thead><tbody>
             {stories?.items.map(story => {
-              const title = typeof story.title === 'string' && story.title.trim() ? story.title.trim() : 'Untitled story';
+              const title = (typeof story.title === 'string' ? decodeDisplayEntities(story.title).trim() : '') || 'Untitled story';
               const status = typeof story.status === 'string' ? story.status.trim() : '';
               const statusKey = status.toLowerCase();
               return <tr key={story.id}>
