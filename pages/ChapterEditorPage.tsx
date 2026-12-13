@@ -331,6 +331,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [saveState, setSaveState] = useState<'saved' | 'saving' | 'unsaved'>('saved');
     const [publishState, setPublishState] = useState<'idle' | 'publishing'>('idle');
     const [saveError, setSaveError] = useState('');
+    const [retryingSaveBanner, setRetryingSaveBanner] = useState(false);
     const expectedRevisionRef = useRef(chapter?.editRevision ?? 0);
     const conflictRef = useRef(false);
     const [serverDraft, setServerDraft] = useState<Chapter | null>(null);
@@ -802,6 +803,19 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             } else if (status === 'published') {
                 setPublishState('idle');
             }
+        }
+    };
+
+    const retrySaveFromBanner = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (retryingSaveBanner || isSavingRef.current) return;
+        const button = event.currentTarget;
+        const keyboard = event.detail === 0 && document.activeElement === button;
+        setRetryingSaveBanner(true);
+        try {
+            await handleSave('preserve', content, title);
+            if (saveSucceededRef.current && keyboard && document.activeElement === button) titleInputRef.current?.focus();
+        } finally {
+            setRetryingSaveBanner(false);
         }
     };
 
@@ -1343,7 +1357,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 }}><ArrowLeftIcon className="w-5 h-5" aria-hidden="true" /></a><div><strong><bdi dir="auto">{storyPresentationTitle}</bdi></strong><span>Chapter {chapterNumber.toLocaleString()} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span><small className={`ww-editor-mobile-save ${saveState}`} aria-live="polite">{getSaveText()}</small></div></div>
                 <div className="ww-editor-actions"><div className={`ww-editor-save-state ${saveState}`} role="status" aria-live="polite"><Cloud size={17} />{getSaveText()}</div><button className="ww-editor-focus" onClick={() => setIsFocusMode(!isFocusMode)} title={isFocusMode ? 'Exit focus mode' : 'Focus mode'} aria-label="Focus mode" aria-pressed={isFocusMode}>{isFocusMode ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button className="ww-editor-preview" onClick={openPreview} disabled={isLoadingContent || !!contentLoadError}><EyeIcon className="w-4 h-4" /><span>Preview</span></button><button className="ww-editor-publish-button" aria-describedby={!canReviewVisibility ? 'unknown-chapter-visibility-hint' : publishNeedsText ? 'empty-chapter-publish-hint' : undefined} disabled={!canReviewVisibility || publishState === 'publishing' || saveState === 'saving' || isLoadingContent || !!contentLoadError || wordCount === 0} onClick={() => void openPublicationReview()}>{publishState === 'publishing' ? 'Publishing…' : chapter?.status === 'published' ? 'Publish updates' : 'Publish'}<ArrowRight size={18} /></button></div>
             </header>
-            {saveError && <div className="ww-editor-save-error" role="alert"><span>{saveError}</span>{saveError.includes('date of birth') ? <button onClick={() => void leaveEditor('/edit-profile')}>Open Profile Settings</button> : <button onClick={() => handleSave('preserve', content, title)} disabled={saveState === 'saving'}>Retry save</button>}</div>}
+            {(saveError || retryingSaveBanner) && <div className="ww-editor-save-error" role={retryingSaveBanner ? 'status' : 'alert'}>
+                <span>{retryingSaveBanner ? 'Retrying save. Your draft is still here.' : saveError}</span>
+                {!retryingSaveBanner && saveError.includes('date of birth')
+                    ? <button onClick={() => void leaveEditor('/edit-profile')}>Open Profile Settings</button>
+                    : <button type="button" onClick={retrySaveFromBanner} aria-disabled={saveState === 'saving' || retryingSaveBanner || undefined}
+                        aria-busy={retryingSaveBanner || undefined}>{retryingSaveBanner ? 'Retrying save…' : 'Retry save'}</button>}
+            </div>}
             {keptDeviceCopy && <div className="ww-editor-session-notice"><span role="status">Your previous version is kept on this device.</span><button type="button" onClick={() => exportDraft('html', keptDeviceCopy)}>Download previous device copy</button></div>}
             {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}{serverDraftError && <small className="block" role="alert">{serverDraftError}</small>}</span><button type="button" ref={compareDraftTrigger} aria-disabled={readingServerDraft || undefined} aria-busy={readingServerDraft || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                 if (readingServerDraft) return;
