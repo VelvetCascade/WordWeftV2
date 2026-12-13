@@ -166,6 +166,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       return { status: 200, headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' }, body: xml(entries) };
     }
     if (route.kind === 'catalog' && route.page === 0) return error(404, 'This catalogue page number is invalid.', 'Open the first page to browse this collection.');
+    if (route.kind === 'author' && route.page === 0) return error(404, 'This author page number is invalid.', 'Open the first page to see this author’s published stories.', { backToFirstPage: true });
     if (route.kind === 'missing' || route.page === 0) return error(404, 'Page not found', 'This page is unavailable.');
     if (route.kind === 'static' && route.path === '/' && renderHome) {
       let groups = { stories: [], novels: [], poems: [] };
