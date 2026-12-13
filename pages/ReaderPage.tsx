@@ -447,6 +447,29 @@ const CommentDrawer: React.FC<{
     const chapterScopeButtonRef = useRef<HTMLButtonElement>(null);
     const allScopeButtonRef = useRef<HTMLButtonElement>(null);
     const discussionResultsRef = useRef<HTMLDivElement>(null);
+    const [scrollWholeDiscussion, setScrollWholeDiscussion] = useState(false);
+    useLayoutEffect(() => {
+        const panel = dialogRef.current;
+        const results = discussionResultsRef.current;
+        if (!isOpen || !panel || !results) return;
+        const fixedSections = Array.from(panel.children).filter(child => child !== results);
+        // The headline, filters or composer can grow after opening (for
+        // example when text settings change or a post error appears).
+        const fit = () => {
+            const chromeHeight = fixedSections.reduce((sum, section) => sum + section.getBoundingClientRect().height, 0);
+            setScrollWholeDiscussion(panel.clientHeight - chromeHeight < 112);
+        };
+        fit();
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+        observer?.observe(panel);
+        fixedSections.forEach(section => observer?.observe(section));
+        const onResize = () => fit();
+        window.addEventListener('resize', onResize);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', onResize);
+        };
+    }, [isOpen, dialogRef]);
     const keyboardDiscussionRetry = useRef<number | null>(null);
     const retryComments = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (event.detail === 0 && !initialCommentId) {
@@ -467,14 +490,15 @@ const CommentDrawer: React.FC<{
         if (!target) return;
         const viewport = results.getBoundingClientRect();
         const row = target.getBoundingClientRect();
-        if (row.top < viewport.top) results.scrollTop += row.top - viewport.top;
-        else if (row.bottom > viewport.bottom) results.scrollTop += row.top - viewport.top;
+        if (scrollWholeDiscussion) target.scrollIntoView({ block: 'nearest' });
+        else if (row.top < viewport.top || row.bottom > viewport.bottom) results.scrollTop += row.top - viewport.top;
         target.tabIndex = target.matches('button') ? 0 : -1;
         target.focus({ preventScroll: true });
-    }, [isOpen, initialCommentId, commentsLoading, commentsSettled, commentsError]);
+    }, [isOpen, initialCommentId, commentsLoading, commentsSettled, commentsError, scrollWholeDiscussion]);
     useLayoutEffect(() => {
         if (discussionResultsRef.current) discussionResultsRef.current.scrollTop = 0;
-    }, [scope]);
+        if (dialogRef.current?.dataset.discussionScroll === 'whole') dialogRef.current.scrollTop = 0;
+    }, [scope, dialogRef]);
     const present = usePresence(isOpen);
     const submittingRef = useRef(false);
     const openedCommentFocus = useRef<string | null>(null);
@@ -555,6 +579,7 @@ const CommentDrawer: React.FC<{
             <div className="absolute inset-0 bg-black/20 backdrop-blur-sm"></div>
             <div
                 className="reader-thread-panel relative w-full max-w-md h-full flex flex-col"
+                data-discussion-scroll={scrollWholeDiscussion ? 'whole' : undefined}
                 ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-thread-title" aria-describedby="reader-thread-chapter"
                 onClick={e => e.stopPropagation()}
             >

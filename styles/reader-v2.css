@@ -900,6 +900,19 @@
 /* Give the focused missing-chapter heading a visible recovery cue. */
 .reader-experience #missing-chapter-heading:focus { outline: 2px solid var(--reader-accent, #79472f) !important; outline-offset: 4px; }
 
+/* When the top and bottom controls leave too little room for comments,
+   scroll the discussion as one surface instead of clipping the composer. */
+.reader-experience.reader-v2 .reader-thread-panel[data-discussion-scroll="whole"] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.reader-experience.reader-v2 .reader-thread-panel[data-discussion-scroll="whole"] > * {
+  flex: none;
+}
+.reader-experience.reader-v2 .reader-thread-panel[data-discussion-scroll="whole"] > [role="region"] {
+  overflow: visible;
+}
+
 /* At short heights the discussion header, filters and composer can be
    taller than the drawer. Let them share one reachable scroll surface. */
 @media (max-height: 480px) {
