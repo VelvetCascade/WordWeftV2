@@ -79,6 +79,17 @@ const ReviewCard: React.FC<{
   const [saving, setSaving] = useState(false);
   const savingReview = useRef(false);
   const [message, setMessage] = useState('');
+  const saveFeedback = useRef<HTMLParagraphElement>(null);
+  const keyboardSaveTrigger = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (saving || !message || !keyboardSaveTrigger.current) return;
+    const trigger = keyboardSaveTrigger.current;
+    keyboardSaveTrigger.current = null;
+    if (message === 'Review saved.' || document.activeElement !== trigger) return;
+    const feedback = saveFeedback.current;
+    feedback?.focus({ preventScroll: true });
+    feedback?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [message, saving]);
   const clearSaveReceipt = () => setMessage(previous => previous === 'Review saved.' ? '' : previous);
   const [downloading, setDownloading] = useState(false);
   const downloadingFile = useRef(false);
@@ -172,11 +183,15 @@ const ReviewCard: React.FC<{
               }} /></label>
           <p id={`${reviewNotesId}-count`} className="text-xs">{notes.length.toLocaleString()} of {reviewNotesLimit.toLocaleString()} characters</p>
           {notesPasteWarning && <p id={`${reviewNotesId}-paste`} role="status" className="text-sm text-danger dark:text-red-300">Nothing was pasted. Shorten the text or make room in your notes first.</p>}
-          <button className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story`} onClick={save}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
+          <button className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story`} onClick={event => {
+          if (savingReview.current) return;
+          keyboardSaveTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+          void save();
+        }}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
         {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
         {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
-        {message && <p className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
+        {message && <p ref={saveFeedback} tabIndex={message === 'Review saved.' ? undefined : -1} className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
       </div>
     </details>
   );
