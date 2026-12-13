@@ -789,6 +789,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [readingProgress]);
     const [progressSaveState, setProgressSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const [progressLoadState, setProgressLoadState] = useState<'idle' | 'loading' | 'retrying' | 'error'>('idle');
+    const currentProgressLoadState = useRef(progressLoadState);
+    currentProgressLoadState.current = progressLoadState;
     const retryLoadProgress = useRef<((restoreScroll?: boolean) => Promise<void>) | null>(null);
     const contentsProgressLabel = useRef<HTMLSpanElement>(null);
     const keyboardProgressRetry = useRef<HTMLButtonElement | null>(null);
@@ -1697,6 +1699,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     useEffect(() => {
         if (!isTocVisible || !currentUser) return;
+        const state = currentProgressLoadState.current;
+        // If Contents recovers a failed initial read, reconcile the reader's save status too,
+        // but do not move the reader away from their current place.
+        if (retryLoadProgress.current && state === 'error') {
+            setProgressLoadState('retrying');
+            void retryLoadProgress.current(false);
+            return;
+        }
+        if (retryLoadProgress.current && (state === 'loading' || state === 'retrying')) return;
         let active = true;
         api.getReadingProgressForBook(currentUser.id, bookId).then(progress => { if (active) setReadingProgress(progress); }).catch(() => {});
         return () => { active = false; };
