@@ -153,12 +153,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [isFollowLoading, setIsFollowLoading] = useState(false);
     const followScope = JSON.stringify([authorId, currentUser?.id ?? null]);
     const [isFollowStatusChecking, setIsFollowStatusChecking] = useState(false);
+    const [followNeedsCheck, setFollowNeedsCheck] = useState(false);
+    const authorFollowButton = useRef<HTMLButtonElement>(null);
     const followStatusRequest = useRef<string | null>(null);
     const followMutation = useRef<string | null>(null);
     const currentFollowScope = useRef(followScope);
     currentFollowScope.current = followScope;
     const [followError, setFollowError] = useState('');
-    const [followReceipt, setFollowReceipt] = useState<'followed' | 'unfollowed' | null>(null);
+    const [followReceipt, setFollowReceipt] = useState<'followed' | 'unfollowed' | 'confirmed-following' | 'confirmed-not-following' | null>(null);
     const resumedPublicConnectionVisit = useRef<{ targetId: string; query: string; keyboard: boolean } | undefined>(undefined);
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(() => {
         if (!isCurrentHistoryTraversal()) return null;
@@ -380,22 +382,36 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         setIsFollowStatusChecking(false);
         followStatusRequest.current = null;
         followMutation.current = null;
+        setIsFollowStatusChecking(false);
+        setFollowNeedsCheck(false);
         setFollowError('');
         setFollowReceipt(null);
     }, [followScope]);
 
-    const checkFollowStatus = async () => {
+    const checkFollowStatus = async (trigger: HTMLButtonElement, keyboard: boolean) => {
         if (!author || !currentUser || isFollowLoading || followStatusRequest.current) return;
         followStatusRequest.current = followScope;
         setIsFollowStatusChecking(true);
         try {
-            const refreshed = await api.getAuthorById(author.id);
+            const following = await api.getUserFollowing(currentUser.id);
             if (currentFollowScope.current !== followScope) return;
-            if (!refreshed || refreshed.id !== author.id) throw new Error('Could not check this author.');
-            setAuthor(current => current?.id === refreshed.id ? { ...current, isFollowing: refreshed.isFollowing, followersCount: refreshed.followersCount } : current);
-            setFollowReceipt(refreshed.isFollowing ? 'followed' : 'unfollowed');
+            if (!Array.isArray(following) || following.some(profile => !profile || typeof profile.id !== 'string' || !profile.id.trim())) {
+                throw new Error('Could not confirm the Following list.');
+            }
+            const confirmed = following.some(profile => profile.id.trim() === author.id);
+            setAuthor(current => current?.id === author.id ? {
+                ...current,
+                isFollowing: confirmed,
+                followersCount: current.followersCount === undefined || current.isFollowing === confirmed
+                    ? current.followersCount : Math.max(0, current.followersCount + (confirmed ? 1 : -1)),
+            } : current);
+            setFollowReceipt(confirmed ? 'confirmed-following' : 'confirmed-not-following');
+            setFollowNeedsCheck(false);
             setFollowError('');
-            onFollowingChange?.(author.id, refreshed.isFollowing === true);
+            onFollowingChange?.(author.id, confirmed);
+            if (keyboard && document.activeElement === trigger) requestAnimationFrame(() => {
+                if (currentFollowScope.current === followScope && document.activeElement === document.body) authorFollowButton.current?.focus();
+            });
         } catch {
             if (currentFollowScope.current === followScope) setFollowError('WordWeft still couldn’t check this author’s follow status. No new follow request was sent.');
         } finally {
@@ -407,7 +423,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     };
 
     const handleFollowToggle = async () => {
-        if (!author || isFollowLoading || isFollowStatusChecking || followMutation.current === followScope) return;
+        if (!author || isFollowLoading || isFollowStatusChecking || followNeedsCheck || followMutation.current === followScope) return;
         if (!currentUser) { onSignIn(); return; }
         
         followMutation.current = followScope;
@@ -443,6 +459,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             // Revert on failure
             setAuthor(current => current?.id === prevAuthor.id ? prevAuthor : current);
             const unconfirmed = !(error instanceof api.ApiError) || error.status >= 500 || error.status === 408;
+            setFollowNeedsCheck(unconfirmed);
             setFollowError(unconfirmed
                 ? 'WordWeft couldn’t confirm whether you’re following this author. The button shows the last known state.'
                 : error instanceof Error ? error.message : 'This follow could not be updated.');
@@ -667,11 +684,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     {authorName}
                                 </h1>
                                 {isOwnProfile ? <a href="/edit-profile" className="ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 bg-accent text-white hover:bg-primary shadow-lg hover:shadow-xl transition-all">Edit profile</a> : <button
+                                    ref={authorFollowButton}
                                     onClick={handleFollowToggle}
                                     aria-label={currentUser ? "Follow author" : undefined}
                                     aria-pressed={currentUser ? (isFollowLoading ? author.isFollowing !== true : author.isFollowing === true) : undefined}
                                     aria-describedby={followError ? "author-profile-name author-follow-error" : "author-profile-name"}
-                                    aria-disabled={isFollowLoading || undefined}
+                                    aria-disabled={isFollowLoading || followNeedsCheck || isFollowStatusChecking || undefined}
                                     aria-busy={isFollowLoading}
                                     className={`ww-author-action px-7 py-2.5 rounded-full text-sm font-bold flex items-center gap-2 transition-all transform active:scale-95 flex-shrink-0 aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
                                         author.isFollowing 
@@ -700,10 +718,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 </button>
                                 {!isOwnProfile && <button onClick={() => currentUser ? setIsReportOpen(true) : onSignIn()} className="min-h-11 rounded-full px-3 py-2.5 text-xs font-semibold text-gray-500 hover:text-danger focus-visible:outline focus-visible:outline-2" title={currentUser ? "Report profile" : undefined}>{currentUser ? "Report" : "Sign in to report"}</button>}
                             </div>
-                            {followReceipt && <p role="status" className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">You {followReceipt} <bdi dir="auto">{authorName}</bdi>.</p>}
+                            {followReceipt && <p role="status" className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">{followReceipt === 'confirmed-following' ? 'You’re following ' : followReceipt === 'confirmed-not-following' ? 'You’re not following ' : `You ${followReceipt} `}<bdi dir="auto">{authorName}</bdi>.</p>}
                             {followError && <div className="mb-3">
                                 <p id="author-follow-error" role="alert" dir="auto" className="text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>
-                                <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-describedby="author-follow-error" aria-disabled={isFollowStatusChecking || undefined} aria-busy={isFollowStatusChecking || undefined} onClick={() => void checkFollowStatus()}>{isFollowStatusChecking ? 'Checking follow status…' : 'Check follow status'}</button>
+                                <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-describedby="author-follow-error" aria-disabled={isFollowStatusChecking || undefined} aria-busy={isFollowStatusChecking || undefined} onClick={event => void checkFollowStatus(event.currentTarget, event.detail === 0)}>{isFollowStatusChecking ? 'Checking follow status…' : 'Check follow status'}</button>
                             </div>}
 
                             {/* Bio */}
