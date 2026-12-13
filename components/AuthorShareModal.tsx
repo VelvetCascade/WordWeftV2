@@ -403,10 +403,16 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
             || (authorBooksStatus === 'ready' && cardStatus === 'loading')) return;
         retryCardFocus.current = false;
         if (document.activeElement !== cardIntroRef.current) return;
-        const next = authorBooksStatus === 'error' ? bookListRetryButton.current
+        const next = authorBooksStatus === 'error' || (cardStatus === 'ready' && authorBooksIncomplete) ? bookListRetryButton.current
             : cardStatus === 'error' ? cardRetryButton.current : cardDownloadButton.current;
         next?.focus();
-    }, [activeTab, authorBooksStatus, cardStatus, isOpen]);
+    }, [activeTab, authorBooksIncomplete, authorBooksStatus, cardStatus, isOpen]);
+    const retryAuthorBooks = (event: React.MouseEvent<HTMLButtonElement>) => {
+        retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+        if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });
+        setCardStatus('loading');
+        onRetryAuthorBooks?.();
+    };
 
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
@@ -611,7 +617,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {/* ========== PORTFOLIO CARD TAB ========== */}
                     {activeTab === 'card' && (
                         <div className="animate-fade-in flex flex-col items-center">
-                            <p ref={cardIntroRef} tabIndex={-1} className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
+                            <p ref={cardIntroRef} id={`${tabId}-portfolio-story-note`} tabIndex={-1} className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
                                 {authorBooksStatus === 'ready' && authorBooksIncomplete
                                     ? 'Some stories couldn’t be loaded. The card uses only the public stories WordWeft could check.'
                                     : authorBooksStatus === 'ready' && publicCardBooks.length === 0
@@ -619,15 +625,13 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     : 'Download a portfolio card featuring stories readers can find without signing in.'}
                             </p>
 
+                            {authorBooksStatus === 'ready' && authorBooksIncomplete && onRetryAuthorBooks &&
+                                <button type="button" ref={bookListRetryButton} aria-describedby={`${tabId}-portfolio-story-note`} className="min-h-11 mb-3 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={retryAuthorBooks}>Retry stories</button>}
                             {authorBooksStatus === 'loading' && <p role="status" className="mb-3 text-sm">Waiting for published stories before building the card…</p>}
                             {authorBooksStatus === 'error' && <div className="mb-3 w-full text-sm">
                                 <p role="alert" id={`${tabId}-portfolio-stories-error`}>Published stories couldn’t be loaded. You can still share the profile link.</p>
                                 <div className="flex flex-wrap gap-x-4">
-                                    {onRetryAuthorBooks && <button type="button" ref={bookListRetryButton} aria-describedby={`${tabId}-portfolio-stories-error`} className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
-                                        retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
-                                        if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });
-                                        onRetryAuthorBooks();
-                                    }}>Retry stories</button>}
+                                    {onRetryAuthorBooks && <button type="button" ref={bookListRetryButton} aria-describedby={`${tabId}-portfolio-stories-error`} className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={retryAuthorBooks}>Retry stories</button>}
                                     <button type="button" className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
                                         setActiveTab('quick');
                                         if (event.detail === 0) shareTabButtons.current.quick?.focus();
