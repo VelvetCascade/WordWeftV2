@@ -32,3 +32,9 @@
     grid-column: auto;
   }
 }
+
+@media (max-width: 260px) {
+  .account-v2-settings .ww-settings-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
