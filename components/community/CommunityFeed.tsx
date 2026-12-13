@@ -10,11 +10,11 @@ import { isCurrentHistoryTraversal } from '../../utils/navigation';
 const MAX_RESTORED_COMMUNITY_PAGES = 12;
 const postKeyFromHref = (href: string) => /^\/community\/post\/([^/?#]+)(?:[?#]|$)/.exec(href)?.[1];
 const readableFeedCursor = (cursor: unknown): string | null => typeof cursor === 'string' && cursor.trim() ? cursor : null;
-const readableFeedItems = (items: CommunityPost[]) => {
+const readableFeedItems = (items: CommunityPost[], canContinue = false) => {
   if (!Array.isArray(items)) throw new Error('The conversations in this feed could not be read.');
   const readable = items.filter(post => post && typeof post.id === 'string' && post.id.trim()
     && typeof post.body === 'string' && post.author && post.circle && Array.isArray(post.contentWarnings));
-  if (items.length && !readable.length) throw new Error('The conversations in this feed could not be read.');
+  if (items.length && !readable.length && !canContinue) throw new Error('The conversations in this feed could not be read.');
   return { readable, incomplete: readable.length < items.length };
 };
 
@@ -179,10 +179,11 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
           if (next) seenCursors.add(next);
           const result = await api.getFeed({ mode, circle, authorId, type, cursor: next ?? undefined }, controller.signal);
           if (controller.signal.aborted) return;
-          const { readable, incomplete } = readableFeedItems(result.items);
+          const nextCursor = readableFeedCursor(result.nextCursor);
+          const { readable, incomplete } = readableFeedItems(result.items, nextCursor !== null && !seenCursors.has(nextCursor));
           if (incomplete) setIncompleteFeed(true);
           items = mergeById(items, readable);
-          next = readableFeedCursor(result.nextCursor);
+          next = nextCursor;
           count++;
         } while (next && !seenCursors.has(next) && count < target);
         // Fresh conversations can move a visited discussion past the pages
@@ -230,10 +231,11 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     try {
       const page = await api.getFeed({ mode, circle, authorId, type, cursor });
       if (current === generation.current) {
-        const { readable, incomplete } = readableFeedItems(page.items);
+        const nextCursor = readableFeedCursor(page.nextCursor);
+        const canContinue = nextCursor !== null && nextCursor !== cursor && !loadedCursors.current.has(nextCursor);
+        const { readable, incomplete } = readableFeedItems(page.items, canContinue);
         if (incomplete) setIncompleteFeed(true);
         const pageItems = mode === 'saved' ? readable.filter(post => !confirmedRemovals.current.has(post.id)) : readable;
-        const nextCursor = readableFeedCursor(page.nextCursor);
         const previousIds = new Set(renderedPosts.current.map(existing => existing.id));
         const newCount = new Set(pageItems.filter(post => !previousIds.has(post.id)).map(post => post.id)).size;
         const hasNewPosts = newCount > 0;
@@ -282,7 +284,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
         ? previous.map(item => item.id === updated.id ? updated : item)
         : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
-    {incompleteFeed && !loading && <p role="status" className="community-muted mt-4">Some conversations couldn’t be shown.</p>}
+    {incompleteFeed && !loading && <p role="status" className="community-muted mt-4">{!posts.length && cursor ? 'No readable conversations on this page. You can check the next page.' : 'Some conversations couldn’t be shown.'}</p>}
     {error && <CommunityError message={error} retryLabel={cursor ? "Retry more conversations" : undefined} retryPending={!!cursor && loadingMore} onRetry={event => {
       if (cursor) {
         const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined;
