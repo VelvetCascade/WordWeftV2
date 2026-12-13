@@ -191,3 +191,11 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 @media (max-width: 730px) {
   .ac-brand { min-height: 44px; }
 }
+
+@media (forced-colors: active) {
+  .ac-sidebar-links button[aria-current="page"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
