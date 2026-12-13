@@ -42,3 +42,14 @@
     justify-content: center;
   }
 }
+
+/* Four 44px header actions need two rows once the inner width drops below 176px. */
+@media (max-width: 187px) {
+  html .reader-experience.reader-v2 .reader-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
+    justify-content: center;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+}
