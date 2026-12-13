@@ -143,6 +143,22 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     }, [currentUser.id]);
 
     const [showAllTagPreviews, setShowAllTagPreviews] = useState(false);
+    const tagPreviewToggle = useRef<HTMLButtonElement>(null);
+    const firstNewTag = useRef<HTMLLIElement>(null);
+    const revealTagPreviewFromKeyboard = useRef(false);
+    useLayoutEffect(() => {
+        if (!revealTagPreviewFromKeyboard.current) return;
+        revealTagPreviewFromKeyboard.current = false;
+        if (document.activeElement !== tagPreviewToggle.current) return;
+        const target = showAllTagPreviews ? firstNewTag.current : tagPreviewToggle.current;
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        const bounds = target.getBoundingClientRect();
+        const mobile = window.matchMedia('(max-width: 767px)').matches;
+        if (bounds.top < 96 || bounds.bottom > window.innerHeight - (mobile ? 68 : 12)) {
+            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+    }, [showAllTagPreviews]);
     const enteredTags = tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
     const tagKeys = new Set<string>();
     const parsedTags = enteredTags.filter(tag => {
@@ -384,8 +400,11 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             <small id="story-tags-help">Separate tags with commas. Use Save as draft when you’re ready.</small>
                             {repeatedTagCount > 0 && <p role="status" className="text-sm">{repeatedTagCount.toLocaleString()} repeated {repeatedTagCount === 1 ? 'tag will' : 'tags will'} only be used once.</p>}
                             {parsedTags.length > 0 && <ul id="create-story-tag-preview" aria-label="Tag preview" className="mt-2 flex flex-wrap gap-2">
-                                {(showAllTagPreviews ? parsedTags : parsedTags.slice(0, 8)).map((tag, index) => <li key={index} className="max-w-full rounded-full border border-current px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}
-                            </ul>}{parsedTags.length > 8 && <button type="button" aria-expanded={showAllTagPreviews} aria-controls="create-story-tag-preview" onClick={() => setShowAllTagPreviews(value => !value)} className="mt-1 min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{showAllTagPreviews ? 'Show fewer tags' : `Show all ${parsedTags.length.toLocaleString()} tags`}</button>}{!parsedTags.length && selectedGenres.length > 0 && <small>Your selected genres will be used as tags if you leave this blank.</small>}</div>
+                                {(showAllTagPreviews ? parsedTags : parsedTags.slice(0, 8)).map((tag, index) => <li key={index} ref={index === 8 ? firstNewTag : undefined} tabIndex={index === 8 ? -1 : undefined} className="max-w-full rounded-full border border-current px-2 py-1 text-xs [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{tag}</bdi></li>)}
+                            </ul>}{parsedTags.length > 8 && <button type="button" ref={tagPreviewToggle} aria-expanded={showAllTagPreviews} aria-controls="create-story-tag-preview" onClick={event => {
+                                revealTagPreviewFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                                setShowAllTagPreviews(value => !value);
+                            }} className="mt-1 min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{showAllTagPreviews ? 'Show fewer tags' : `Show all ${parsedTags.length.toLocaleString()} tags`}</button>}{!parsedTags.length && selectedGenres.length > 0 && <small>Your selected genres will be used as tags if you leave this blank.</small>}</div>
                         </section>
 
                         <section className="ww-create-section">
