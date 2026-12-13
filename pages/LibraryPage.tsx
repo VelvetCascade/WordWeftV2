@@ -1072,7 +1072,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {loadError && <div role="alert" className="ww-library-error"><span id="library-progress-error">{loadError}</span><button aria-describedby="library-progress-error" ref={progressRetryButton} type="button" onClick={event => {
                     const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
                     pendingProgressRetry.current = keyboard ? { userId: user.id, view: activeView, shelfId: activeShelfId } : null;
-                    if (keyboard) libraryHeading.current?.focus({ preventScroll: true });
+                    if (keyboard) {
+                        const heading = libraryHeading.current;
+                        heading?.focus({ preventScroll: true });
+                        requestAnimationFrame(() => {
+                            if (heading && document.activeElement === heading) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        });
+                    }
                     setIsProgressLoading(true);
                     setLoadAttempt(attempt => attempt + 1);
                 }}>Retry</button></div>}
