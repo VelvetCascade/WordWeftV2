@@ -254,7 +254,8 @@
 
 @media (max-width: 600px) {
   /* Keep the two portfolio destinations independently tappable below the cover. */
-  .account-v2-profile .ww-account-story-grid .ww-book-info > :is(h3, p) > a[href] {
+  .account-v2-profile .ww-account-story-grid .ww-book-info > :is(h3, p) > a[href],
+  .account-v2-author .ww-account-story-grid .ww-book-info > h3 > a[href] {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
