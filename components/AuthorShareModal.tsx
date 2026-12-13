@@ -561,12 +561,12 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                 </div>
 
                 {/* Content */}
-                <div ref={sharePanelRef} id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${activeTab}`} className={`p-6 overflow-y-auto max-h-[70vh] custom-scrollbar ${activeTab === "card" ? "max-[480px]:px-[12px]" : ""}`}>
+                <div ref={sharePanelRef} id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${activeTab}`} className="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar max-[480px]:px-[12px]">
                     {/* ========== QUICK SHARE TAB ========== */}
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
-                            <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                {typeof author.avatarUrl === "string" && author.avatarUrl.trim() && <span className="w-16 h-16 shrink-0 overflow-hidden rounded-full shadow-sm" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="w-full h-full object-cover" /></span>}
+                            <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl max-[480px]:gap-[8px] max-[480px]:p-[12px]">
+                                {typeof author.avatarUrl === "string" && author.avatarUrl.trim() && <span className="w-16 h-16 shrink-0 overflow-hidden rounded-full shadow-sm max-[480px]:size-[48px]" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="w-full h-full object-cover" /></span>}
                                 <div className="flex-1 min-w-0">
                                     <h4 dir="auto" className="font-sans font-bold leading-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{author.name}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1">{publicCardBooks.length > 0 ? 'WordWeft Author' : 'WordWeft profile'}</p>
@@ -581,7 +581,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
 
                             {nativeShareError && <p id={`${tabId}-native-share-error`} role="alert" className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
 
-                            <div className="ww-share-channels grid grid-cols-5 gap-3">
+                            <div className="ww-share-channels grid grid-cols-5 gap-3 max-[480px]:gap-x-[8px] max-[480px]:[&>a>div]:size-[44px] max-[480px]:[&>button>div]:size-[44px] max-[480px]:[&>a>div>svg]:size-[22px] max-[480px]:[&>button>div>svg]:size-[22px]">
                                 <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></a>
                                 <a href={shareLinks.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-[#1877F2] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><FacebookIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Facebook</span></a>
                                 <a href={shareLinks.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-[#25D366] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><WhatsAppIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">WhatsApp</span></a>
