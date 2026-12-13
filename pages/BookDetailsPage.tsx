@@ -296,6 +296,19 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const [areRepliesExpanded, setAreRepliesExpanded] = useState(restoreExpanded);
     const repliesId = React.useId();
     const repliesToggle = useRef<HTMLButtonElement>(null);
+    const returnFromReplies = useRef<HTMLButtonElement | null>(null);
+    useLayoutEffect(() => {
+        const trigger = returnFromReplies.current;
+        if (areRepliesExpanded || !trigger) return;
+        returnFromReplies.current = null;
+        if (document.activeElement !== document.body && document.activeElement !== trigger) return;
+        const target = repliesToggle.current;
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        const rect = target.getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (rect.top < 96 || rect.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [areRepliesExpanded]);
     const readableReplies = readableReviewReplies(review.replies);
     const repliesCount = readableReplies.length;
     const partialReplies = Array.isArray(review.replies) && review.replies.some(reply => !isReadableReviewReply(reply));
@@ -450,11 +463,10 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             {areRepliesExpanded && <>
                                 <ReviewReplies replies={readableReplies} />
                                 {repliesCount >= 4 && <button type="button" className="min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
-                                    onClick={() => {
+                                    onClick={event => {
+                                        returnFromReplies.current = event.currentTarget;
                                         setAreRepliesExpanded(false);
                                         rememberExpanded(review.id, false);
-                                        repliesToggle.current?.focus({ preventScroll: true });
-                                        repliesToggle.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
                                     }}>Hide replies and return to review</button>}
                             </>}
                         </div>
