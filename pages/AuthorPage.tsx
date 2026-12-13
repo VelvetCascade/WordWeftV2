@@ -77,6 +77,19 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [removedShelfNotice, setRemovedShelfNotice] = useState<{ authorId: string; name: string } | null>(null);
     const removedShelfReceipt = useRef<HTMLParagraphElement>(null);
     const focusRemovedShelfFor = useRef<string | null>(null);
+    const recoverShelfFocus = useRef<{ authorId: string; headingId: string; trigger: HTMLButtonElement } | null>(null);
+    useLayoutEffect(() => {
+        const requested = recoverShelfFocus.current;
+        if (!requested || shelfRefresh) return;
+        recoverShelfFocus.current = null;
+        if (requested.authorId !== authorId || (document.activeElement !== document.body && document.activeElement !== requested.trigger)) return;
+        const heading = document.getElementById(requested.headingId);
+        if (!heading) return;
+        heading.focus({ preventScroll: true });
+        const bounds = heading.getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (bounds.top < 96 || bounds.bottom > height - 68) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [author, authorId, shelfRefresh]);
     useLayoutEffect(() => {
         if (removedShelfNotice?.authorId !== authorId || focusRemovedShelfFor.current !== authorId) return;
         focusRemovedShelfFor.current = null;
@@ -111,7 +124,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 || (book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
             )) throw new Error('Shelf still unavailable');
             if (replacement && document.activeElement === trigger) {
-                document.getElementById(publicShelfHeadingId(shelfId))?.focus({ preventScroll: true });
+                recoverShelfFocus.current = { authorId, headingId: publicShelfHeadingId(shelfId), trigger };
             }
             setAuthor(previous => previous?.id === authorId ? { ...previous, publicShelves: previous.publicShelves
                 ?.flatMap(shelf => shelf.id !== shelfId ? [shelf] : replacement ? [replacement] : []) } : previous);
