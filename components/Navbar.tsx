@@ -104,7 +104,11 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
             className={path === item.href ? 'font-semibold underline underline-offset-4' : undefined} target={opensInNewTab ? '_blank' : undefined} rel={opensInNewTab ? 'noopener noreferrer' : undefined}>
             <item.icon size={18} aria-hidden="true" />{item.label}{opensInNewTab && <><span className="sr-only"> (opens in a new tab)</span><ExternalLink size={15} aria-hidden="true" className="ml-auto shrink-0" /></>}
           </a>;
-        })}{currentUser?.roles?.includes('ROLE_ADMIN') && <><a href="/admin"><ShieldCheck size={18} />Admin console</a><a href="/admin/founding-writers"><Feather size={18} />Writer applications</a></>}{onForYouClick && <button onClick={() => { setMenuOpen(false); onForYouClick(); }}><Compass size={18} />Personalized discovery</button>}</div>
+        })}{currentUser?.roles?.includes('ROLE_ADMIN') && [
+          { href: '/admin', label: 'Admin console', Icon: ShieldCheck },
+          { href: '/admin/founding-writers', label: 'Writer applications', Icon: Feather },
+        ].map(({ href, label, Icon }) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined}
+          className={path === href ? 'font-semibold underline underline-offset-4' : undefined}><Icon size={18} aria-hidden="true" />{label}</a>)}{onForYouClick && <button onClick={() => { setMenuOpen(false); onForYouClick(); }}><Compass size={18} />Personalized discovery</button>}</div>
         <div className="v2-menu-group"><button onClick={toggleTheme}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}{theme === 'light' ? 'Use dark appearance' : 'Use light appearance'}</button>{themeSaveIssue && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.</p>}{isAuthenticated ? <button disabled={isLoggingOut} onClick={() => void onLogout()}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
       </div>
     </div>}
