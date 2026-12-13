@@ -332,6 +332,30 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         challengeSection.current?.querySelector<HTMLElement>('[data-challenge-recovery-target]')?.focus();
     }, [loadingChallenges, challengeError, challenges, ownerId]);
     const eventSection = useRef<HTMLElement>(null);
+    const eventLinkNotice = useRef<HTMLParagraphElement>(null);
+    const [eventLinkFragment, setEventLinkFragment] = useState('');
+    useEffect(() => {
+        const readFragment = () => {
+            try {
+                const id = decodeURIComponent(window.location.hash.slice(1));
+                setEventLinkFragment(id.startsWith('event-title-') ? id : '');
+            } catch { setEventLinkFragment(''); }
+        };
+        readFragment();
+        window.addEventListener('hashchange', readFragment);
+        return () => window.removeEventListener('hashchange', readFragment);
+    }, []);
+    const eventLinkMissing = !!eventLinkFragment && !loadingEvents && !eventError && !eventIncomplete &&
+        loadedOpeningScope === openingDirectoryScope &&
+        !events.some(event => `event-title-${encodeURIComponent(event.id)}` === eventLinkFragment);
+    useEffect(() => {
+        if (!eventLinkMissing || isCurrentHistoryTraversal()) return;
+        const active = document.activeElement;
+        if (active !== document.body && !active?.matches('.wv-reading-growth h1')) return;
+        const notice = eventLinkNotice.current;
+        notice?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        notice?.focus({ preventScroll: true });
+    }, [eventLinkMissing, eventLinkFragment]);
     const initialSectionHandled = useRef(false);
     useEffect(() => {
         if (initialSectionHandled.current || loadingChallenges || loadingEvents) return;
@@ -723,7 +747,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 </section>
                 <section ref={eventSection} className="wv-growth-section" aria-labelledby="events-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Curated by WordWeft</p><h2 id="events-title" ref={eventHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Genre events</h2><p>A prompt and a collection of stories, with a clear moment for writers to share their work.</p></div></div>
-                    {missingReturnedEvent && !eventError && <p className="wv-hint" role="status">That event is no longer listed. You can browse the other genre events below.</p>}
+                    {eventLinkMissing && <p ref={eventLinkNotice} tabIndex={-1} className="wv-hint mb-3 focus-visible:outline focus-visible:outline-2" role="status">The event in this link is not listed. You can browse the available genre events below.</p>}
+                    {missingReturnedEvent && !eventLinkMissing && !eventError && <p className="wv-hint" role="status">That event is no longer listed. You can browse the other genre events below.</p>}
                     {!loadingEvents && !eventError && eventIncomplete && <div className="wv-hint mb-3">
                         <p role="status" id="event-partial-status">{partialEventsStatus === 'failed' ? 'Couldn’t load the missing events. The available events are still below.' : partialEventsStatus === 'still-incomplete' ? 'Some events still couldn’t be shown. The events already loaded are still here.' : 'Some genre events couldn’t be shown. The available events are listed below.'}</p>
                         <button type="button" className="wv-button wv-button-plain" aria-describedby="event-partial-status" aria-disabled={partialEventsStatus === 'pending' || undefined} aria-busy={partialEventsStatus === 'pending' || undefined} onClick={click => {
