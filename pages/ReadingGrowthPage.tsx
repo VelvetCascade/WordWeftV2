@@ -424,9 +424,15 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             const story = heading?.closest('article')?.querySelector<HTMLAnchorElement>(
                 `a[data-event-story="${CSS.escape(saved.bookId)}"]`,
             );
+            const keyboard = saved.keyboard !== false;
+            if (!keyboard && !story) return;
             const target = story ?? heading ?? eventHeading.current;
-            target?.focus({ preventScroll: true });
-            target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            if (!target) return;
+            if (keyboard) target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (keyboard || bounds.top < 72 || bounds.bottom > window.innerHeight - 64) {
+                target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
         });
         return () => cancelAnimationFrame(frame);
     }, [loadingEvents, events]);
@@ -849,8 +855,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 <div id={`event-story-grid-${eventControlId}`}>{visibleEventStories.map(story => <a key={story.bookId} data-event-story={story.bookId} href={`/book/${encodeURIComponent(story.bookId)}`} onClick={click => {
                                     if (click.defaultPrevented || click.button !== 0 || click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
                                     const entryId = readHistoryState().wordWeftEntryId;
-                                    updateHistoryState({ wordWeftEventStoryReturn: entryId && click.detail === 0 && document.activeElement === click.currentTarget
-                                        ? { entryId, eventId: event.id, bookId: story.bookId } : null });
+                                    updateHistoryState({ wordWeftEventStoryReturn: entryId
+                                        ? { entryId, eventId: event.id, bookId: story.bookId, keyboard: click.detail === 0 && document.activeElement === click.currentTarget } : null });
                                 }}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div>
                                 {hasMoreEventStories && eventStoryListExpanded && <button type="button" aria-controls={`event-story-grid-${eventControlId}`} aria-expanded="true" className="wv-button wv-button-plain mt-3" onClick={click => {
                                     const toggle = click.currentTarget.closest('section')?.querySelector<HTMLButtonElement>('[data-event-story-list-toggle]');
