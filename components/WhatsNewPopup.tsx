@@ -61,7 +61,7 @@ export const WhatsNewPopup: React.FC = () => {
                 {/* Dismiss trigger */}
                 <button
                     onClick={event => handleDismiss(event.detail === 0)}
-                    className="absolute top-3 right-3 z-20 text-gray-400 hover:text-text-body dark:hover:text-dark-text-body transition-colors inline-flex size-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt focus:outline-none focus:ring-2 focus:ring-accent"
+                    className="absolute top-3 right-3 z-20 text-text-body dark:text-gray-400 hover:text-text-body dark:hover:text-dark-text-body transition-colors inline-flex size-11 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt focus:outline-none focus:ring-2 focus:ring-accent"
                     aria-label="Dismiss whats new popup"
                 >
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
