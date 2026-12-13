@@ -74,3 +74,23 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* For the narrowest reading panes, even three full touch targets do not fit
+   inside the dock. Keep every control on screen in DOM order. */
+@media (max-width: 150px) {
+  html .reader-experience.reader-v2 .reader-dock {
+    grid-template-columns: repeat(2, 44px);
+    justify-content: center;
+    column-gap: 0;
+  }
+
+  html .reader-experience.reader-v2 .reader-dock > :is(a, button, [data-label]) {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  html .reader-experience.reader-v2 .reader-dock > [data-label='Discuss'] {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
