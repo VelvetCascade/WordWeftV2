@@ -1077,6 +1077,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (book && chapter && window.location.pathname === chapterPath(book.id, chapter.id)) applyMetadata(metadataFor(parseRoute(chapterPath(book.id, chapter.id)), book));
     }, [book, chapter]);
     const [optimisticBookmarked, setOptimisticBookmarked] = useState<boolean | null>(null);
+    const readerBookmarkInFlight = useRef(false);
+    const bookmarkScope = JSON.stringify([currentUser?.id, bookId]);
+    const activeBookmarkScope = useRef(bookmarkScope);
+    activeBookmarkScope.current = bookmarkScope;
+    const [bookmarkVerification, setBookmarkVerification] = useState<{ scope: string; shelfIds: Set<string> } | null>(null);
+    const bookmarkNeedsCheck = bookmarkVerification?.scope === bookmarkScope;
+    const [bookmarkReceipt, setBookmarkReceipt] = useState<{ scope: string; text: string } | null>(null);
     const isBookmarked = useMemo(
         () => (optimisticBookmarked !== null
             ? optimisticBookmarked
@@ -1084,7 +1091,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         [currentUser, bookId, optimisticBookmarked],
     );
     const bookmarkPendingLabel = readerAccountAction === 'bookmark'
-        ? isBookmarked ? 'Saving to library…' : 'Removing from library…'
+        ? bookmarkNeedsCheck ? 'Checking library…' : isBookmarked ? 'Saving to library…' : 'Removing from library…'
         : undefined;
     const hasStoryNote = typeof book?.customDisclaimer === 'string' && book.customDisclaimer.trim();
     const hasChapterNote = typeof chapter?.disclaimerNote === 'string' && chapter.disclaimerNote.trim();
@@ -1742,36 +1749,56 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             handleAuthenticate('login');
             return;
         }
-        if (readerAccountActionPending) return;
-        if (isBookmarked && !removalConfirmed) {
+        if (readerAccountActionPending || readerBookmarkInFlight.current) return;
+        const previous = bookmarkNeedsCheck ? bookmarkVerification : null;
+        if (isBookmarked && !removalConfirmed && !previous) {
             readerLibraryRemovalTrigger.current = opener ?? null;
             setReaderLibraryRemovalError('');
             setReaderLibraryRemoval({ bookId: book.id, userId: currentUser.id });
             return;
         }
         if (removalConfirmed && (readerLibraryRemoval?.bookId !== book.id || readerLibraryRemoval.userId !== currentUser.id)) return;
-        const nextState = !removalConfirmed;
+        const recovery = previous ?? { scope: bookmarkScope, shelfIds: new Set(currentUser.library.map(shelf => shelf.id)) };
         setReaderActionError('');
         setReaderLibraryRemovalError('');
-        setOptimisticBookmarked(nextState);
+        setBookmarkReceipt(null);
+        if (!previous) setOptimisticBookmarked(!removalConfirmed);
+        readerBookmarkInFlight.current = true;
         setReaderAccountAction('bookmark');
         try {
-            const updatedUser = removalConfirmed
+            const updatedUser = previous ? await api.getMe() : removalConfirmed
                 ? await api.removeBookFromLibrary(currentUser.id, book.id)
                 : await api.toggleBookInLibrary(currentUser.id, book);
+            if (activeBookmarkScope.current !== bookmarkScope) return;
+            if (!updatedUser || updatedUser.id !== currentUser.id || !Array.isArray(updatedUser.library)
+                || updatedUser.library.some(shelf => !shelf?.id || !Array.isArray(shelf.books))) {
+                throw new Error('Unknown library status');
+            }
+            const saved = updatedUser.library.some(shelf => shelf.books.some(item => item.id === book.id));
+            const plausibleAbsence = previous && updatedUser.library.length > 0 &&
+                [...previous.shelfIds].every(id => updatedUser.library.some(shelf => shelf.id === id));
+            if (!saved && !removalConfirmed && !plausibleAbsence) throw new Error('Unknown library status');
             latestLibraryRevision.current += 1;
             onUserUpdate(updatedUser);
-            setOptimisticBookmarked(null);
+            setBookmarkVerification(null);
+            if (previous) {
+                setBookmarkReceipt({ scope: bookmarkScope, text: saved ? 'This story is in your library.' : 'This story isn’t in your library. You can save it now.' });
+            }
             if (removalConfirmed) dismissReaderLibraryRemoval();
         } catch (error) {
-            console.error('Unable to update bookmark', error);
-            setOptimisticBookmarked(null);
-            const message = error instanceof Error ? error.message : 'Your library could not be updated.';
+            if (activeBookmarkScope.current !== bookmarkScope) return;
             if (removalConfirmed) {
-                setReaderLibraryRemovalError(message);
+                setReaderLibraryRemovalError(error instanceof Error ? error.message : 'Your library could not be updated.');
                 requestAnimationFrame(() => readerLibraryRemovalDialog.current?.querySelector<HTMLButtonElement>('[data-dialog-focus]')?.focus({ preventScroll: true }));
-            } else setReaderActionError(message);
+            } else if (!previous && error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408) {
+                setReaderActionError('This story couldn’t be saved to your library. Try again.');
+            } else {
+                setBookmarkVerification(recovery);
+                setReaderActionError(previous ? 'WordWeft couldn’t confirm your bookmark yet. You can check again.' : 'WordWeft couldn’t confirm this save. Check your bookmark before trying again.');
+            }
         } finally {
+            readerBookmarkInFlight.current = false;
+            setOptimisticBookmarked(null);
             setReaderAccountAction(null);
         }
     };
@@ -2464,6 +2491,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <MoodAtmosphere contentRef={moodContentRef} intensity={atmosphereIntensity} active={chapterContent.access !== 'AUTH_REQUIRED'} />
 
             {contentsPresent && renderTableOfContents()}
+            {bookmarkReceipt?.scope === bookmarkScope && <p role="status" className="sr-only">{bookmarkReceipt.text}</p>}
 
             {(chapterLikeError || readerActionError) && <div className="reader-action-error" role="alert"><span id="reader-action-error-message">{chapterLikeError || readerActionError}</span><button type="button" aria-describedby="reader-action-error-message" onClick={event => {
                 if (chapterLikeError) {
@@ -2517,7 +2545,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <strong dir="auto" title={chapterDisplayTitle}>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
-                        <button onClick={event => void handleToggleBookmark(event.currentTarget)} aria-disabled={readerAccountActionPending || undefined} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-70 ${isBookmarked ? 'reader-action-active' : ''}`} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
+                        <button onClick={event => void handleToggleBookmark(event.currentTarget)} aria-disabled={readerAccountActionPending || undefined} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-70 ${isBookmarked ? 'reader-action-active' : ''}`} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : bookmarkNeedsCheck ? 'Check library bookmark' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
                             {isBookmarked ? <BookmarkIconSolid className="w-5 h-5 text-accent" /> : <BookmarkIcon className="w-5 h-5" />}
                         </button>
                         <button onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined}><span className="reader-aa">Aa</span></button>
@@ -2530,7 +2558,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 </div>
             </header>
 
-            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" id="reader-more-actions-dialog" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(moreActionsTriggerRef.current); }} disabled={readerAccountActionPending} aria-busy={!!bookmarkPendingLabel}><BookmarkIcon className="w-5 h-5" />{bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save to library' : isBookmarked ? 'Remove from library' : 'Save to library')}</button><button aria-haspopup="dialog" onClick={event => { setIsReaderMoreOpen(false); openPassageFind(event); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button aria-haspopup="dialog" onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button>{(!currentUser?.id || currentUser.id !== writerId) && <button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button>}</div></div>}
+            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" id="reader-more-actions-dialog" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(moreActionsTriggerRef.current); }} disabled={readerAccountActionPending} aria-busy={!!bookmarkPendingLabel}><BookmarkIcon className="w-5 h-5" />{bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save to library' : bookmarkNeedsCheck ? 'Check library bookmark' : isBookmarked ? 'Remove from library' : 'Save to library')}</button><button aria-haspopup="dialog" onClick={event => { setIsReaderMoreOpen(false); openPassageFind(event); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button aria-haspopup="dialog" onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button>{(!currentUser?.id || currentUser.id !== writerId) && <button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button>}</div></div>}
 
             {isFocusMode && (
                 <button ref={exitFocusModeRef} className="reader-focus-exit" aria-keyshortcuts={singleKeyShortcuts ? 'F' : undefined} onClick={() => setIsFocusMode(false)}>
