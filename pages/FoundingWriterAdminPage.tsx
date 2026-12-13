@@ -140,8 +140,8 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail"><dt>Expected completion</dt><dd>{completionLabels[application.expectedCompletionPeriod]}</dd></div>
           <div className="fw-admin-detail"><dt>Writing sample link</dt><dd><ExternalLink href={application.writingSampleUrl}>{application.writingSampleUrl || 'Not provided'}</ExternalLink></dd></div>
           <div className="fw-admin-detail"><dt>Confirmations</dt><dd>Age, rights, completion, weekly publishing, earnings disclaimer, Terms and Privacy confirmed.</dd></div>
-          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Story description</dt><dd>{application.storyDescription}</dd></div>
-          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Pasted writing sample</dt><dd>{application.pastedWritingSample || 'Not provided'}</dd></div>
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Story description</dt><dd dir="auto" className="[unicode-bidi:plaintext]">{application.storyDescription}</dd></div>
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Pasted writing sample</dt><dd dir="auto" className="[unicode-bidi:plaintext]">{application.pastedWritingSample || 'Not provided'}</dd></div>
         </dl>
         <div className="fw-admin-review">
           <label className="fw-field">Application status<select aria-describedby={`${reviewNotesId}-story`} disabled={saving} value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
