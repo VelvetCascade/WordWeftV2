@@ -485,7 +485,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                     </button>
                 </div>
             </div>
-            <ConfirmDialog isOpen={!!discardDestination} title="Discard story detail changes?" message={discardDestination === 'profile' ? 'Your story details have not been saved. Keep editing to retain them, or discard them and open Profile Settings.' : 'Your changes have not been saved. Keep editing to save them, or discard them to close story details.'} confirmLabel={discardDestination === 'profile' ? 'Discard and open Profile Settings' : 'Discard changes'} processingLabel="Discarding…" onConfirm={discardDestination === 'profile' ? openProfileSettings : onClose} onCancel={() => setDiscardDestination(null)} />
+            <ConfirmDialog isOpen={!!discardDestination} title="Discard story detail changes?" cancelLabel="Keep editing" message={discardDestination === 'profile' ? 'Your story details have not been saved. Keep editing to retain them, or discard them and open Profile Settings.' : 'Your changes have not been saved. Keep editing to save them, or discard them to close story details.'} confirmLabel={discardDestination === 'profile' ? 'Discard and open Profile Settings' : 'Discard changes'} processingLabel="Discarding…" onConfirm={discardDestination === 'profile' ? openProfileSettings : onClose} onCancel={() => setDiscardDestination(null)} />
         </div>
     );
 };
