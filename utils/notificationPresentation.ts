@@ -1,3 +1,9 @@
+import { manuscriptPlainText } from './manuscriptText.ts';
+
+export const readableNotificationText = (value: unknown) => typeof value === 'string'
+    ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
+    : '';
+
 /** Show the recorded time rather than claiming a future-dated notice happened just now. */
 export function futureNotificationTime(date: Date, now = Date.now()): string | null {
     return date.getTime() > now + 60_000
@@ -7,14 +13,14 @@ export function futureNotificationTime(date: Date, now = Date.now()): string | n
 
 /** Older notifications include the actor in the message; newer ones send it as metadata. */
 export function notificationCopy(notification: { message?: unknown; metadata?: { actorName?: unknown } | null }) {
-    const rawActor = notification.metadata?.actorName;
-    const actor = typeof rawActor === 'string' ? rawActor.trim() : '';
-    const text = typeof notification.message === 'string' ? notification.message.trim() : '';
-    const message = text || 'Notification details unavailable';
-    const afterActor = actor && text.slice(0, actor.length).toLocaleLowerCase() === actor.toLocaleLowerCase()
-        ? text.slice(actor.length) : '';
-    const remainder = /^(?:\s|[:：])/u.test(afterActor) ? afterActor.replace(/^\s*[:：]?\s*/u, '') : '';
-    return { actor, message: remainder || message };
+    const actor = readableNotificationText(notification.metadata?.actorName);
+    const text = readableNotificationText(notification.message);
+    const unavailable = 'Notification details unavailable';
+    const startsWithActor = Boolean(actor) && text.slice(0, actor.length).toLocaleLowerCase() === actor.toLocaleLowerCase();
+    const afterActor = startsWithActor ? text.slice(actor.length) : '';
+    const hasActorBoundary = startsWithActor && (!afterActor || /^(?:\s|[:：])/u.test(afterActor));
+    const remainder = hasActorBoundary ? afterActor.replace(/^\s*[:：]?\s*/u, '') : text;
+    return { actor, message: remainder || unavailable };
 }
 
 /** A stored clock time without an offset cannot establish when it happened. */

@@ -5,10 +5,9 @@ import type { AppNotification, User, NavigateTo, NotificationPreferences } from 
 import type { Page } from '../App';
 import { communityNotificationPostTarget } from '../utils/community';
 import * as api from '../api/client';
-import { manuscriptPlainText } from '../utils/manuscriptText';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction, notificationTimestamp, notificationCalendarDay, notificationFloatingDay } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, readableNotificationText, groupNotificationDays, notificationAction, notificationTimestamp, notificationCalendarDay, notificationFloatingDay } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
@@ -35,15 +34,11 @@ interface NotificationsPageProps {
     onRetry: () => void;
 }
 
-const readableNotificationText = (value: unknown) => typeof value === 'string'
-    ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
-    : '';
-
 const notificationDisplayCopy = (notice: AppNotification) => {
     const { actor, message } = notificationCopy(notice);
     return {
-        actor: readableNotificationText(actor),
-        message: readableNotificationText(message),
+        actor,
+        message,
         bookTitle: readableNotificationText(notice.metadata?.bookTitle),
     };
 };

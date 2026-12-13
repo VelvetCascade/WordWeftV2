@@ -6,7 +6,6 @@ import { communityNotificationPostTarget } from '../utils/community';
 import { isNavigationLocked, navigatePath, restoreLockedNavigation } from '../utils/navigation';
 import { notificationCopy, notificationDestinationExpected, notificationEntityId } from '../utils/notificationPresentation';
 import { ResilientImage } from './ResilientImage';
-import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import '../styles/notification-toast.css';
 
 interface NotificationToastProps {
@@ -88,10 +87,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         });
     };
     if (!notification) return null;
-    const { actor, message } = notificationCopy({
-        message: typeof notification.message === 'string' ? decodeDisplayEntities(notification.message) : undefined,
-        metadata: { actorName: typeof notification.metadata?.actorName === 'string' ? decodeDisplayEntities(notification.metadata.actorName) : undefined },
-    });
+    const { actor, message } = notificationCopy(notification);
 
     const communityTarget = communityNotificationPostTarget(notification);
     const destination = (): Page | null => {
