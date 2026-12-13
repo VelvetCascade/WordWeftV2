@@ -1532,13 +1532,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 }
                             }}
                             onKeyDown={event => {
-                                if (event.key === 'Escape' && chapterSearch && !event.defaultPrevented && !event.nativeEvent.isComposing
+                                if (event.key === 'Escape' && (chapterSearch || chapterSearchPasteWarning) && !event.defaultPrevented && !event.nativeEvent.isComposing
                                     && event.nativeEvent.keyCode !== 229 && !composingChapterSearch.current
                                     && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                                     event.preventDefault();
                                     event.stopPropagation();
-                                    setChapterSearchPasteWarning(false);
-                                    changeChapterControls('', chapterFilter);
+                                    if (chapterSearchPasteWarning) setChapterSearchPasteWarning(false);
+                                    else changeChapterControls('', chapterFilter);
                                     return;
                                 }
                                 if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

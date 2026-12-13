@@ -1917,12 +1917,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             }
                                         }}
                                         onKeyDown={event => {
-                                            if (event.key === 'Escape' && (chapterSearch || chapterSearchPasteWarning) && composingChapterSearch === null && !event.nativeEvent.isComposing
+                                            if (event.key === 'Escape' && (chapterSearch || chapterSearchPasteWarning) && composingChapterSearch === null
+                                                && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229
                                                 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                                                 event.preventDefault();
                                                 event.stopPropagation();
-                                                if (chapterSearch) setChapterSearch('');
-                                                else setChapterSearchPasteWarning(false);
+                                                if (chapterSearchPasteWarning) setChapterSearchPasteWarning(false);
+                                                else setChapterSearch('');
                                                 return;
                                             }
                                             if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterQuery || composingChapterSearch !== null
