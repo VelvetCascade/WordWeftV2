@@ -33,10 +33,19 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
   .v2-notifications-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 @media (max-width: 760px) and (max-height: 320px) {
+  .v2-notifications-panel { max-height: calc(100dvh - 8px); }
+  .v2-notifications-footer { min-height: 44px; padding: 6px 12px max(6px, env(safe-area-inset-bottom)); }
   .v2-notifications-heading { padding-block: 6px 2px; }
   .v2-notifications-heading small { display: none; }
   .v2-notifications-heading h2 { margin-block-start: 0; }
   .v2-notifications-tools { padding-block-end: 0; }
+}
+@media (max-width: 245px) {
+  .v2-notifications-heading { gap: 6px; padding-inline: 10px; }
+  .v2-notifications-heading > div { min-width: 0; }
+  .v2-notifications-heading > div > h2 { font-size: 20px; overflow-wrap: anywhere; }
+  .v2-notifications-heading > button { flex: 0 0 44px; }
+  .v2-notifications-tools { gap: 8px; padding-inline: 10px; }
 }
 @media (max-width: 420px) {
   .v2-notifications-partial { display: grid; justify-content: stretch; justify-items: start; gap: 2px; }
