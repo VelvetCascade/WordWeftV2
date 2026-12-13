@@ -26,3 +26,9 @@
     grid-column: 1 / -1;
   }
 }
+
+@media (max-width: 300px) {
+  .ww-app .ww-library-v2 .ww-library-status-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
