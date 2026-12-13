@@ -1,4 +1,6 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../utils/navigation';
 import { LockClosedIcon } from './icons/Icons';
 import type { ReaderAuthView } from '../utils/readerAuthIntent';
 
@@ -26,6 +28,38 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     const headingId = useId();
     const shownPreview = locked ? preview : undefined;
     const canReturnToStory = Boolean((locked || onRetryAccess) && storyHref);
+    const loginButton = useRef<HTMLButtonElement>(null);
+    const signupButton = useRef<HTMLButtonElement>(null);
+    const chapterPath = () => window.location.pathname + window.location.search;
+    const openAuth = (event: React.MouseEvent<HTMLButtonElement>, view: ReaderAuthView) => {
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (entryId) {
+            updateHistoryState({ wordWeftReaderGateReturn: { entryId, path: chapterPath(), view,
+                keyboard: event.detail === 0 && document.activeElement === event.currentTarget } });
+            flushHistoryState();
+        }
+        onAuthenticate(view);
+    };
+    useEffect(() => {
+        if (onRetryAccess || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftReaderGateReturn;
+        if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.path !== chapterPath()
+            || (saved.view !== 'login' && saved.view !== 'signup')) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftReaderGateReturn: null });
+            const active = document.activeElement;
+            if (active !== document.body && active?.id !== 'main-content') return;
+            const target = saved.view === 'signup' ? signupButton.current : loginButton.current;
+            if (!target) return;
+            if (saved.keyboard) target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 72 || bounds.bottom > window.innerHeight - 68) {
+                target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [onRetryAccess]);
 
     return (
         <section className="reader-sign-in-gate" aria-labelledby={headingId}>
@@ -47,8 +81,8 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             {!onRetryAccess && <p id={`${headingId}-return`}>A free account lets you finish the chapter, save your place and follow the writer. We’ll return you to this story after sign-in.</p>}
             <div className="reader-sign-in-gate-actions">
                 {onRetryAccess ? <button type="button" className="reader-sign-in-primary" aria-describedby={`${headingId}-chapter`} onClick={event => onRetryAccess(event.detail === 0)}>Check chapter access again</button> : <>
-                <button type="button" className="reader-sign-in-primary" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={() => onAuthenticate('login')}>Sign in</button>
-                <button type="button" className="reader-sign-in-secondary" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={() => onAuthenticate('signup')}>Create account</button></>}
+                <button type="button" ref={loginButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'login')}>Sign in</button>
+                <button type="button" ref={signupButton} className="reader-sign-in-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'signup')}>Create account</button></>}
             </div>
             {shownPreview && <p id={`${headingId}-preview`} className="[overflow-wrap:anywhere]">Preview chapter: <bdi dir="auto">{shownPreview.title}</bdi>{shownPreview.verified && <span className="mt-1 block">This preview is available without signing in.</span>}</p>}
             {(shownPreview || canReturnToStory) && <div className="flex flex-wrap justify-center gap-x-3">
