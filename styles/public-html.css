@@ -1,6 +1,15 @@
 /* Public HTML must also work before JavaScript starts. */
-/* Keep chapter links comfortable to tap above the phone breakpoint too. */
+/* Keep public navigation comfortable to tap above the phone breakpoint too. */
 @media (width > 700px) and (pointer: coarse) {
+  .seo-public-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .seo-landing .seo-pagination[aria-label="Chapters"] {
     flex-wrap: wrap;
     gap: 0.5rem 1rem;
