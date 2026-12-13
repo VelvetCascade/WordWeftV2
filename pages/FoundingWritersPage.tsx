@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Upload } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Upload } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { submitFoundingWriterApplication } from '../api/client';
 import { analytics } from '../utils/analyticsService';
@@ -448,7 +448,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                     <p id="fw-policy-new-tab" className="ml-7 text-sm">Policy links open in a new tab. Your application stays here.</p>
                     <nav aria-label="Application policies" aria-describedby="fw-policy-new-tab" className="ml-7 flex flex-wrap gap-x-4 gap-y-1">
                       {[['/terms', 'Terms of Service'], ['/privacy', 'Privacy Policy'], ['/safety', 'Safety & Content Rules']].map(([href, name]) => (
-                        <a key={href} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-sm text-xs font-semibold text-text-body focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body">{name}</a>
+                        <a key={href} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-sm text-xs font-semibold text-text-body focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body">{name}<ArrowUpRight size={13} className="shrink-0" aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
                       ))}
                     </nav>
                   </div>
