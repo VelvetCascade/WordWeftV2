@@ -22,7 +22,8 @@ const sections: { key: Section; label: string; icon: typeof LayoutDashboard }[] 
   { key: 'settings', label: 'Operations', icon: Settings2 },
 ];
 
-const number = (value: number | null | undefined) => new Intl.NumberFormat('en-US').format(value ?? 0);
+const adminNumberFormat = new Intl.NumberFormat();
+const number = (value: number | null | undefined) => adminNumberFormat.format(value ?? 0);
 const isKnownCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const storyCount = (value: unknown) => isKnownCount(value) ? number(value) : 'Unavailable';
 const calendarOnlyDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
@@ -57,7 +58,7 @@ const isPastLastAdminPage = (page: number, size: number, total: number) => page 
 const Pager = ({ page, total, size, onChange, countSummary }: { page: number; total: number; size: number; onChange: (value: number, event: React.MouseEvent<HTMLButtonElement>) => void; countSummary?: string }) => {
   const pastLastPage = isPastLastAdminPage(page, size, total);
   return <nav className="ac-pager" aria-label="Table pages">
-    <span>{pastLastPage ? 'No results on this page' : total === 0 ? 'No results' : countSummary ?? `${page * size + 1}–${Math.min((page + 1) * size, total)} of ${number(total)}`}</span>
+    <span>{pastLastPage ? 'No results on this page' : total === 0 ? 'No results' : countSummary ?? `${number(page * size + 1)}–${number(Math.min((page + 1) * size, total))} of ${number(total)}`}</span>
     {pastLastPage && <button type="button" onClick={event => onChange(0, event)}>First page</button>}
     <button type="button" disabled={page === 0} onClick={event => onChange(page - 1, event)}>Previous</button>
     <button type="button" disabled={(page + 1) * size >= total} onClick={event => onChange(page + 1, event)}>Next</button>
@@ -364,7 +365,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       <div className="ac-sidebar-label">WORKSPACE</div>
       <nav className="ac-sidebar-links" aria-label="Admin sections">
         {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={event => navigate(item.key, event.detail === 0 ? event.currentTarget : undefined)} aria-current={section === item.key ? 'page' : undefined}>
-          <item.icon size={18} /> {item.label} {item.key === 'reports' && overview && overview.pendingReports > 0 && <span className="ac-nav-count">{overview.pendingReports}</span>}
+          <item.icon size={18} /> {item.label} {item.key === 'reports' && overview && overview.pendingReports > 0 && <span className="ac-nav-count">{number(overview.pendingReports)}</span>}
         </button>)}
         <a href="/admin/founding-writers"><FileText size={18} /> Writer applications <ArrowDownRight size={15} /></a>
       </nav>
