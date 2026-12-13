@@ -168,3 +168,26 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the chapter picker and its instructions inside the application at high zoom. */
+@media (max-width: 200px) {
+  .fw-application-section {
+    padding-inline: 8px;
+  }
+
+  .fw-application-section .fw-sample-group {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    padding-inline: 6px;
+  }
+
+  .fw-sample-group :is(.fw-field, #fw-chapter-file) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .fw-field #fw-chapter-file::file-selector-button {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+}
