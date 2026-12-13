@@ -25,3 +25,15 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Use full-width chapter-end actions when three tap targets no longer fit. */
+@media (max-width: 220px) {
+  html .reader-experience.reader-v2 .reader-end-secondary-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html .reader-experience.reader-v2 .reader-end-secondary-actions > button {
+    min-inline-size: min(44px, 100%);
+    overflow-wrap: anywhere;
+  }
+}
