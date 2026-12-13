@@ -840,7 +840,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         setNewShelfName(''); setNewShelfVisibility('PRIVATE'); setActionStatus('Shelf created. Saved online.');
         setIsCreateShelfOpen(false);
     };
-    const verifyEarlierShelf = async (key: string, trigger: HTMLButtonElement) => {
+    const verifyEarlierShelf = async (key: string, trigger: HTMLButtonElement, keyboard: boolean) => {
         const request = pendingShelfChecks[key];
         if (!request || request.userId !== user.id || createShelfInFlight.current) return;
         createShelfInFlight.current = true;
@@ -861,7 +861,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             setPendingShelfChecks(previous => { const next = { ...previous }; delete next[key]; return next; });
             if (found) onUserUpdate(updatedUser);
             setEarlierShelfReceipt({ userId: request.userId, name: request.name, result: found ? 'saved' : 'absent' });
-            if (document.activeElement === trigger) newShelfNameInput.current?.focus({ preventScroll: true });
+            if (document.activeElement === trigger) {
+                const field = newShelfNameInput.current;
+                field?.focus({ preventScroll: true });
+                if (keyboard) requestAnimationFrame(() => {
+                    if (field && document.activeElement === field) field.scrollIntoView({ block: 'center', behavior: 'instant' });
+                });
+            }
         } catch {
             if (activeShelfCheckUser.current === request.userId) setEarlierShelfReceipt({ userId: request.userId, name: request.name, result: 'unconfirmed' });
         } finally {
@@ -1306,7 +1312,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 <p id={`earlier-shelf-check-${index}`}>Earlier shelf “<bdi dir="auto" className="[overflow-wrap:anywhere]">{request.name}</bdi>” wasn’t confirmed.</p>
                 <button type="button" className="mt-1 min-h-11 rounded-sm px-1 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
                     aria-describedby={`earlier-shelf-check-${index}`} aria-disabled={isCreatingShelf || !!checkingEarlierShelf || undefined}
-                    aria-busy={checkingEarlierShelf === key || undefined} onClick={event => void verifyEarlierShelf(key, event.currentTarget)}>
+                    aria-busy={checkingEarlierShelf === key || undefined} onClick={event => void verifyEarlierShelf(key, event.currentTarget, event.detail === 0)}>
                     {checkingEarlierShelf === key ? 'Checking earlier shelf…' : 'Check earlier shelf'}
                 </button>
             </div>)}{earlierShelfReceipt?.userId === user.id && <p role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
