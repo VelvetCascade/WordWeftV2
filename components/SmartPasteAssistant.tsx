@@ -97,7 +97,7 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                                     </h3>
                                     <CharacterSuggestionList candidates={candidates} selectedNames={selectedNames} disabled={isProcessing} onToggle={name => { setError(""); toggle(name); }} />
                                     <p className="text-sm font-semibold" role="status">{selected.length.toLocaleString()} of {candidates.length.toLocaleString()} {candidates.length === 1 ? "suggestion" : "suggestions"} selected</p>
-                                    <p className="text-xs text-gray-400">Review the passage before adding names. Uncertain matches start unselected.</p>
+                                    <p className="text-xs text-text-body dark:text-gray-400">Review the passage before adding names. Uncertain matches start unselected.</p>
                                 </div>
                             )}
 
