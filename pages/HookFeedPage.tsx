@@ -156,6 +156,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const tasteDialog = useRef<HTMLDialogElement>(null);
     const tasteSearch = useRef<HTMLInputElement>(null);
+    const tasteGenreResults = useRef<HTMLDivElement>(null);
+    const emptyTasteGenreResults = useRef<HTMLParagraphElement>(null);
     const focusTasteSearchOnOpen = useRef(false);
     const removedTasteChip = useRef<{ index: number; trigger: HTMLButtonElement } | null>(null);
     useLayoutEffect(() => {
@@ -684,6 +686,18 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" disabled={savingTaste} onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
                         <input ref={tasteSearch} type="search" dir="auto" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreComposition ?? genreQuery} maxLength={HOOK_GENRE_QUERY_LIMIT}
                             aria-describedby={genrePasteTooLong ? "hook-genre-paste-limit" : undefined}
+                            aria-keyshortcuts={genreQuery.trim() ? "Enter" : undefined}
+                            onKeyDown={event => {
+                                if (event.key !== 'Enter' || !genreQuery.trim() || event.repeat || event.defaultPrevented
+                                    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || composingGenre.current
+                                    || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                                const result = tasteGenreResults.current?.querySelector<HTMLButtonElement>('button:not([disabled])')
+                                    ?? emptyTasteGenreResults.current;
+                                if (!result) return;
+                                event.preventDefault();
+                                result.focus({ preventScroll: true });
+                                result.scrollIntoView({ block: 'center' });
+                            }}
                             onPaste={event => {
                                 const input = event.currentTarget;
                                 const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
@@ -704,7 +718,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         }}>Clear genre search</button>}<div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map((genre, index) => <button type="button" key={genre} disabled={savingTaste} onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) removedTasteChip.current = { index, trigger: event.currentTarget };
                             setTaste(previous => toggleTasteGenre(previous, genre));
-                        }} aria-label={`Remove ${genre}`}><bdi dir="auto">{genre}</bdi> <X size={13} /></button>)}</div><div className="wv-taste-genres">{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60"><bdi dir="auto">{genre}</bdi></button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
+                        }} aria-label={`Remove ${genre}`}><bdi dir="auto">{genre}</bdi> <X size={13} /></button>)}</div><div className="wv-taste-genres" ref={tasteGenreResults}>{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60"><bdi dir="auto">{genre}</bdi></button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
                         {genresFailed && <div role="status" className="wv-error">
                             <p>The full genre list couldn’t be loaded. You can still use the genres shown here.</p>
                             <button type="button" className="wv-button" disabled={savingTaste} onClick={event => {
@@ -715,7 +729,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         {!genresPending && !genresFailed && genreQuery.trim() && catalog.length > 0 && <p role="status" className="wv-hint shrink-0">
                             {catalog.length.toLocaleString()} matching {catalog.length === 1 ? 'genre' : 'genres'}
                         </p>}
-                        {!genresPending && !genresFailed && catalog.length === 0 && <p role="status">{genres.length === 0 && taste.length === 0 ? "No genres are available to choose right now." : genreQuery.trim() ? <>No genres match <bdi dir="auto">“{genreQuery.trim()}”</bdi>. Try another name.</> : "No genres match. Try another name."}</p>}
+                        {!genresPending && !genresFailed && catalog.length === 0 && <p ref={emptyTasteGenreResults} role="status" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{genres.length === 0 && taste.length === 0 ? "No genres are available to choose right now." : genreQuery.trim() ? <>No genres match <bdi dir="auto">“{genreQuery.trim()}”</bdi>. Try another name.</> : "No genres match. Try another name."}</p>}
                         {tasteError && <p id="hook-taste-save-error" className="wv-error !mt-2 shrink-0 [overflow-wrap:anywhere]" role="alert">{tasteError}</p>}
                         <div className="wv-taste-footer"><span role="status">{savingTaste && <span className="mb-1 block">Wait for your genres to save before making more changes.</span>}{taste.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} genres selected{tasteLimitReached && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}{!tasteChanged && !savingTaste && <span className="mt-1 block">No genre changes to save.</span>}</span><button type="button" disabled={!tasteChanged} aria-describedby={tasteError ? "hook-taste-save-error" : undefined} aria-disabled={savingTaste || undefined} aria-busy={savingTaste || undefined} onClick={() => void saveTaste()} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
                     </section>
