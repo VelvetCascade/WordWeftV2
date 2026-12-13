@@ -788,3 +788,20 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     line-height: 1.2;
   }
 }
+
+/* The New Story form must fit even when native format options have long labels. */
+@media (max-width: 320px) {
+  .ww-writer-v2 :is(.ww-create-form, .ww-create-main, .ww-create-aside) {
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-writer-v2 .ww-create-label-row { flex-wrap: wrap; gap: 6px; }
+  .ww-writer-v2 .ww-create-actions > .ww-create-submit {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .ww-writer-v2 .ww-create-actions > .ww-create-submit > svg { flex-shrink: 0; }
+}
