@@ -193,3 +193,21 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     overflow-wrap: anywhere;
   }
 }
+
+/* Give the filter's genre query its own row when Clear would cover it. */
+@media (max-width: 175px) {
+  #browse-mobile-filters div:has(> input[aria-label="Search genres"]) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  #browse-mobile-filters input[aria-label="Search genres"] {
+    padding-inline: 6px;
+  }
+
+  #browse-mobile-filters button[aria-label="Clear genre search"] {
+    align-self: flex-end;
+    max-inline-size: 100%;
+  }
+}
