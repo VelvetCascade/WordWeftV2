@@ -77,6 +77,7 @@
 .account-v2-profile .ww-profile-stat-card p.text-xs{display:none}.account-v2-author .ww-author-stats>div{flex-direction:row}
 .account-v2-author .ww-author-tabs{position:static!important;border-color:var(--account-line);background:transparent!important;box-shadow:none;backdrop-filter:none}
 .account-v2-author .ww-author-tabs button{font:500 14px/1.4 'Rubik',sans-serif!important;min-height:52px;padding:0 20px!important}.account-v2-author .ww-author-tabs button:first-child{padding-left:0!important}
+@media (max-width:640px) { .account-v2-author .ww-author-tabs button:focus-visible { outline-offset:-3px; } }
 .account-v2-author .ww-author-content{padding-top:30px!important}
 .account-v2-author .ww-account-story-grid,.account-v2-profile .ww-account-story-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:36px 26px}
 .account-v2-author .ww-account-story-grid .ww-book-cover-wrap,.account-v2-profile .ww-account-story-grid .ww-book-cover-wrap{aspect-ratio:1.55!important;height:auto!important;border-radius:8px!important}
