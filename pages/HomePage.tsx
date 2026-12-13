@@ -143,7 +143,17 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   }, []);
 
   const [missingReturnQuery, setMissingReturnQuery] = useState<string | null>(null);
+  const revealInlineSearchField = () => {
+    if (suggestionsRef.current?.dataset.heroPlacement !== 'inline') return;
+    const input = inputRef.current;
+    requestAnimationFrame(() => {
+      if (input?.isConnected && document.activeElement === input) {
+        input.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      }
+    });
+  };
   const updateQuery = (val: string) => {
+    revealInlineSearchField();
     setMissingReturnQuery(null);
     setPasteTooLong(false);
     setPartialRetry('idle');
@@ -189,7 +199,27 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     setSelectedIndex(index);
     const list = suggestionsRef.current;
     const option = list?.querySelectorAll<HTMLElement>('.hero-search-item')[index];
+    if (index < 0) revealInlineSearchField();
     if (!list || !option) return;
+    if (list.dataset.heroPlacement === 'inline') {
+      const reveal = () => {
+        if (!option.isConnected || !option.classList.contains('hero-search-item-active')) return;
+        const viewport = window.visualViewport;
+        const viewportTop = viewport?.offsetTop ?? 0;
+        const viewportBottom = viewportTop + (viewport?.height ?? innerHeight);
+        const nav = document.querySelector<HTMLElement>('.v2-nav-wrap')?.getBoundingClientRect();
+        const dock = document.querySelector<HTMLElement>('.v2-bottom-nav')?.getBoundingClientRect();
+        const top = Math.max(viewportTop, nav && nav.height ? nav.bottom : viewportTop) + 4;
+        const bottom = Math.min(viewportBottom, dock && dock.height ? dock.top : viewportBottom) - 4;
+        if (bottom <= top) return;
+        const row = option.getBoundingClientRect();
+        if (row.top >= top && row.bottom <= bottom) return;
+        const desiredTop = top + Math.max(0, (bottom - top - row.height) / 2);
+        window.scrollBy({ top: row.top - desiredTop, behavior: 'instant' });
+      };
+      requestAnimationFrame(() => { reveal(); requestAnimationFrame(reveal); });
+      return;
+    }
     const viewport = list.getBoundingClientRect();
     const row = option.getBoundingClientRect();
     if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
@@ -263,6 +293,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       }
     } else if (e.key === 'Escape' && isFocused && meetsMinimumSearchLength(query)) {
       e.preventDefault();
+      revealInlineSearchField();
       setIsFocused(false);
       setSelectedIndex(-1);
     }
@@ -271,10 +302,10 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const shortQuery = queryDraft === null && Boolean(query.trim()) && !meetsMinimumSearchLength(query);
   const showDropdown = isFocused && queryDraft === null && meetsMinimumSearchLength(query);
 
-  const [suggestionPlacement, setSuggestionPlacement] = useState<{ above: boolean; room: number } | null>(null);
+  const [suggestionPlacement, setSuggestionPlacement] = useState<{ position: 'above' | 'below' | 'inline'; room: number } | null>(null);
   useLayoutEffect(() => {
     if (!showDropdown) return;
-    const anchor = inputRef.current?.closest<HTMLElement>('.hero-search-wrapper');
+    const anchor = inputRef.current?.closest<HTMLElement>('.hero-search-input-row');
     if (!anchor) return;
     const viewport = window.visualViewport;
     const header = document.querySelector<HTMLElement>('.v2-nav-wrap');
@@ -293,8 +324,10 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       const aboveRoom = field.top - top - 16;
       const belowRoom = bottom - field.bottom - 16;
       const above = belowRoom < 160 && aboveRoom > belowRoom;
-      const room = Math.max(0, Math.floor(above ? aboveRoom : belowRoom));
-      setSuggestionPlacement(previous => previous?.above === above && previous.room === room ? previous : { above, room });
+      const inline = (viewport?.height ?? innerHeight) <= 360 && (viewport?.width ?? innerWidth) <= 480;
+      const position = inline ? 'inline' : above ? 'above' : 'below';
+      const room = inline ? 0 : Math.max(0, Math.floor(above ? aboveRoom : belowRoom));
+      setSuggestionPlacement(previous => previous?.position === position && previous.room === room ? previous : { position, room });
     };
     const queueMeasure = () => { if (!frame) frame = requestAnimationFrame(measure); };
     measure();
@@ -400,7 +433,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
           {/* Inline Autocomplete Dropdown */}
           {showDropdown && (
             <div id="home-quick-suggestions" role="region" aria-label="Quick search suggestions" className="hero-search-dropdown" ref={suggestionsRef}
-              data-hero-placement={suggestionPlacement ? (suggestionPlacement.above ? 'above' : 'below') : undefined}
+              data-hero-placement={suggestionPlacement?.position}
               style={suggestionPlacement ? { '--hero-suggestion-room': suggestionPlacement.room + 'px' } as React.CSSProperties : undefined}>
               {isLoading && (
                 <div className="hero-search-loading" role="status">

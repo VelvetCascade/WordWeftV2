@@ -163,3 +163,24 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     min-height: 44px;
   }
 }
+
+/* With a very short visible viewport, use the page instead of a zero-height popup. */
+.ww-app .v2-discovery .hero-search-dropdown[data-hero-placement="inline"] {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  margin-top: 8px;
+}
+
+.ww-app .v2-discovery [data-hero-placement="inline"] .hero-search-item {
+  min-height: 44px;
+  padding: 8px;
+}
+
+.ww-app .v2-discovery [data-hero-placement="inline"] :is(.hero-search-item-cover, .hero-search-item-meta, .hero-search-item-arrow) {
+  display: none;
+}
+
+.ww-app .v2-discovery .hero-search-wrapper:has([data-hero-placement="inline"]) {
+  overflow-anchor: none;
+}
