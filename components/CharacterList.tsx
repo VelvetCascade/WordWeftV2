@@ -28,6 +28,7 @@ const readableCharacter = (character: PlanningCharacter | null | undefined): cha
     (character.aliases == null || (Array.isArray(character.aliases) && character.aliases.every(alias => typeof alias === 'string')));
 const MAX_CHARACTER_ALIASES = 20;
 const CHARACTER_IDENTITY_LIMIT = 50;
+type CharacterProseField = 'description' | 'goal' | 'spoilerDetails';
 const MAX_CHARACTER_ALIAS_LENGTH = 100;
 const aliasValidation = (aliases: string[]) => {
     if (aliases.length > MAX_CHARACTER_ALIASES) return `Use up to ${MAX_CHARACTER_ALIASES} different aliases. Remove ${aliases.length - MAX_CHARACTER_ALIASES} to save.`;
@@ -63,7 +64,8 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [chapterCheck,setChapterCheck]=useState<{bookId:string;attempt:number;result:'loaded'|'failed'}|null>(null);
     const [editing,setEditing]=useState<PlanningCharacter|'new'|null>(null);
     const [identityPasteWarnings,setIdentityPasteWarnings]=useState({name:false,role:false});
-    useEffect(()=>setIdentityPasteWarnings({name:false,role:false}),[editing]);
+    const [prosePasteWarning,setProsePasteWarning]=useState<CharacterProseField|null>(null);
+    useEffect(()=>{setIdentityPasteWarnings({name:false,role:false});setProsePasteWarning(null);},[editing]);
     const addCharacterRef=useRef<HTMLButtonElement>(null);
     const firstCharacterRef=useRef<HTMLButtonElement>(null);
     const editOrigin=useRef<HTMLButtonElement|'empty'|null>(null);
@@ -87,6 +89,17 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [isImageUploading,setIsImageUploading]=useState(false);
     const [previewChapterId,setPreviewChapterId]=useState('');
     const prefix=useId();
+    const checkProsePaste=(event:React.ClipboardEvent<HTMLTextAreaElement>,key:CharacterProseField)=>{
+        const field=event.currentTarget;
+        const selection=(field.selectionEnd??0)-(field.selectionStart??0);
+        const pasted=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n');
+        const exceeds=field.value.length-selection+pasted.length>field.maxLength;
+        if(exceeds)event.preventDefault();
+        setProsePasteWarning(exceeds?key:null);
+    };
+    const proseWarningId=(field:CharacterProseField)=>`${prefix}-${field}-paste`;
+    const proseWarning=(field:CharacterProseField,limit:number)=>prosePasteWarning===field&&
+        <p id={proseWarningId(field)} role="status" className="text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten your text to fit {limit.toLocaleString()} characters.</p>;
     useEffect(()=>{setEditing(null);setSelectedCharacter(null);setDeleteTarget(null);setDeleteError('');setSuccess('');setQuery('');setVisibility('all');setPreviewChapterId('');},[bookId,ownerId]);
     useEffect(()=>{
         let active=true;setChapters([]);setChapterError('');
@@ -164,8 +177,14 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                     </div>;
                 })}</div>
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-aliases`}>Aliases <small>(optional)</small></label><input id={`${prefix}-aliases`} dir="auto" aria-invalid={aliasError ? true : undefined} aria-describedby={`${prefix}-aliases-hint${aliasError ? ` ${prefix}-aliases-error` : ''}`} value={draft.aliases} placeholder="Pen name, nickname, secret identity" onChange={event=>update({...draft,aliases:event.target.value})}/><small id={`${prefix}-aliases-hint`}>Separate up to 20 names with commas (100 characters each). Aliases are private planning names; use public background for names readers should see.</small>{aliasError && <p id={`${prefix}-aliases-error`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">{aliasError}</p>}</div>
-                {(['description','goal'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='description'?'Background':'Goal / motivation'} <small>{draft[field].length}/{field==='description'?500:200}</small></label><textarea id={`${prefix}-${field}`} dir="auto" maxLength={field==='description'?500:200} value={draft[field]} onChange={event=>update({...draft,[field]:event.target.value})}/><label htmlFor={`${prefix}-${field}-visibility`}>{field==='description'?'Background':'Goal'} visibility</label><select id={`${prefix}-${field}-visibility`} value={draft[field==='description'?'descriptionVisibility':'goalVisibility']} onChange={event=>update({...draft,[field==='description'?'descriptionVisibility':'goalVisibility']:event.target.value as Visibility})}><option value="PRIVATE">Private · only you</option><option value="PUBLIC">Public · shown to readers</option></select></div>)}
-                <div className="ww-planning-field"><label htmlFor={`${prefix}-spoilers`}>Spoiler details <small>(optional · {draft.spoilerDetails.length}/2000)</small></label><textarea id={`${prefix}-spoilers`} dir="auto" maxLength={2000} value={draft.spoilerDetails} onChange={event=>update({...draft,spoilerDetails:event.target.value})}/><label htmlFor={`${prefix}-reveal`}>Reveal spoiler details</label><select id={`${prefix}-reveal`} value={draft.spoilerChapterId} onChange={event=>update({...draft,spoilerChapterId:event.target.value})}><option value="">Reader can choose to reveal from the start</option>{chapters.map((ch,index)=><option value={ch.id} key={ch.id}>From {characterRevealChapterLabel(ch,index)}{ch.status === 'scheduled' ? ' · scheduled, not yet released' : ch.status === 'draft' ? ' · draft' : ''}</option>)}{draft.spoilerChapterId&&!chapters.some(ch=>ch.id===draft.spoilerChapterId)&&<option value={draft.spoilerChapterId}>Previously selected chapter · currently unavailable</option>}</select><small>Spoilers tied to an unreleased chapter stay hidden until it’s published. Private fields stay hidden; spoiler details require the reader to choose Reveal.</small></div>
+                {(['description','goal'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='description'?'Background':'Goal / motivation'} <small>{draft[field].length}/{field==='description'?500:200}</small></label><textarea id={`${prefix}-${field}`} dir="auto" maxLength={field==='description'?500:200} value={draft[field]}
+                    aria-describedby={prosePasteWarning===field?proseWarningId(field):undefined}
+                    onPaste={event=>checkProsePaste(event,field)}
+                    onChange={event=>{setProsePasteWarning(null);update({...draft,[field]:event.target.value});}}/>{proseWarning(field,field==='description'?500:200)}<label htmlFor={`${prefix}-${field}-visibility`}>{field==='description'?'Background':'Goal'} visibility</label><select id={`${prefix}-${field}-visibility`} value={draft[field==='description'?'descriptionVisibility':'goalVisibility']} onChange={event=>update({...draft,[field==='description'?'descriptionVisibility':'goalVisibility']:event.target.value as Visibility})}><option value="PRIVATE">Private · only you</option><option value="PUBLIC">Public · shown to readers</option></select></div>)}
+                <div className="ww-planning-field"><label htmlFor={`${prefix}-spoilers`}>Spoiler details <small>(optional · {draft.spoilerDetails.length}/2000)</small></label><textarea id={`${prefix}-spoilers`} dir="auto" maxLength={2000} value={draft.spoilerDetails}
+                    aria-describedby={prosePasteWarning==='spoilerDetails'?proseWarningId('spoilerDetails'):undefined}
+                    onPaste={event=>checkProsePaste(event,'spoilerDetails')}
+                    onChange={event=>{setProsePasteWarning(null);update({...draft,spoilerDetails:event.target.value});}}/>{proseWarning('spoilerDetails',2000)}<label htmlFor={`${prefix}-reveal`}>Reveal spoiler details</label><select id={`${prefix}-reveal`} value={draft.spoilerChapterId} onChange={event=>update({...draft,spoilerChapterId:event.target.value})}><option value="">Reader can choose to reveal from the start</option>{chapters.map((ch,index)=><option value={ch.id} key={ch.id}>From {characterRevealChapterLabel(ch,index)}{ch.status === 'scheduled' ? ' · scheduled, not yet released' : ch.status === 'draft' ? ' · draft' : ''}</option>)}{draft.spoilerChapterId&&!chapters.some(ch=>ch.id===draft.spoilerChapterId)&&<option value={draft.spoilerChapterId}>Previously selected chapter · currently unavailable</option>}</select><small>Spoilers tied to an unreleased chapter stay hidden until it’s published. Private fields stay hidden; spoiler details require the reader to choose Reveal.</small></div>
                 {chapterError&&<div className="ww-studio-alert" role="alert">{chapterError}<button onClick={()=>setChapterAttempt(value=>value+1)}>Retry chapter choices</button></div>}
                 <ImageUpload value={draft.imageUrl} onChange={(url,fileId)=>update({...draft,imageUrl:url,imageFileId:fileId||''})} label="Portrait (optional)" aspectRatio={1} cropShape="circle" disabled={!!busyAction} onBusyChange={setIsImageUploading}/>
                 <details className="ww-planning-preview"><summary>Public reader preview</summary><div className="ww-planning-field mt-3"><label htmlFor={`${prefix}-preview-chapter`}>Preview reading context</label><select id={`${prefix}-preview-chapter`} value={previewChapterId} onChange={event=>setPreviewChapterId(event.target.value)}><option value="">Before a chapter reveal</option>{chapters.map((ch,index)=>ch.status==='published'?<option key={ch.id} value={ch.id}>{characterRevealChapterLabel(ch,index)}</option>:null)}</select></div><h5 dir="auto">{draft.name||'Character name'}</h5><p dir="auto">{draft.role}</p>{draft.descriptionVisibility==='PUBLIC'&&draft.description&&<><h5>Background</h5><p dir="auto">{draft.description}</p></>}{draft.goalVisibility==='PUBLIC'&&draft.goal&&<><h5>Current goal</h5><p dir="auto">{draft.goal}</p></>}{draft.spoilerDetails&&(spoilerAvailable?<details><summary>Reveal spoiler details</summary><p dir="auto">{draft.spoilerDetails}</p></details>:<p>Spoiler details are hidden in this chapter context.</p>)}{draft.descriptionVisibility==='PRIVATE'&&draft.goalVisibility==='PRIVATE'&&<p>Background and goal are private.</p>}</details>
