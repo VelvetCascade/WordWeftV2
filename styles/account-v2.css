@@ -327,3 +327,24 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Preserve the logo and the whole home-link label at very narrow zoom widths. */
+@media (max-width: 220px) {
+  .account-v2-auth .ww-auth-form-shell > .ww-account-brand {
+    max-inline-size: calc(100% + 12px);
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    font-size: 20px !important;
+  }
+
+  .account-v2-auth .ww-account-brand > .ww-brand-logo {
+    flex: none;
+    inline-size: 22px;
+    block-size: 22px;
+  }
+
+  .account-v2-auth .ww-account-brand > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
