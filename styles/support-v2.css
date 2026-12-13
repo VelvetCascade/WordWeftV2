@@ -107,6 +107,11 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-feedback-group-fields { clear:both; display:grid; gap:16px; padding-top:6px; }
 .wv-feedback-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .wv-feedback-options label,.wv-feedback-check { min-height:46px; display:flex; gap:10px; align-items:center; padding:12px; border:1px solid var(--support-line); border-radius:7px; background:var(--support-paper); color:#59635b; font-size:12px; line-height:1.6; cursor:pointer; }
+.wv-feedback-options label > input,.wv-feedback-check > input { flex-shrink:0; }
+.wv-feedback-options label > span,.wv-feedback-check > span { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:200px) {
+  .wv-feedback-options label,.wv-feedback-check { flex-direction:column; align-items:flex-start; gap:6px; }
+}
 .wv-feedback-options label.is-selected,.wv-feedback-check.is-selected { border-color:#28675e; background:#edf2ec; color:#28675e; }
 .wv-feedback-form input:is([type=radio],[type=checkbox]) { width:16px; height:16px; flex-shrink:0; accent-color:#28675e; }
 .wv-feedback-rating { display:flex; gap:8px; }
