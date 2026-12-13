@@ -103,3 +103,11 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     max-height: min(360px, var(--hero-suggestion-room));
   }
 }
+
+@media (forced-colors: active) {
+  .v2-genre-tabs button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
