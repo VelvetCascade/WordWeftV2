@@ -75,7 +75,9 @@ export function renderPublicBody(route, data) {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
     const portfolio = data.portfolioUnavailable
       ? `<p>Published stories couldn’t be loaded.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry published stories</a>`
-      : data.books.length ? bookCards(data.books) : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
+      : data.books.length
+        ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry missing stories</a>` : '') + bookCards(data.books)
+        : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
     return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(publicAuthorProfileName(data.author))}</bdi></h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
   }
   const book = data, chapters = publicChapters(book);
@@ -190,6 +192,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         return error(404, 'No stories on this page', 'Go to the first page to see this author’s published stories.', { backToFirstPage: true });
       }
       if (!Array.isArray(data.books)) data = { ...data, books: [], portfolioUnavailable: true };
+      else {
+        const books = catalogStoryRows(data.books);
+        const incompleteStories = hasIncompleteCatalogStories(data.books);
+        data = { ...data, books, incompleteStories, portfolioUnavailable: incompleteStories && !books.length };
+      }
     } else {
       data = await fetchJson(`/catalog?page=${route.page}${route.filter ? `&${route.filter}=${segment(route.value)}` : ''}`);
       if (data && !Array.isArray(data.books)) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
