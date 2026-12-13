@@ -331,7 +331,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     {showLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
                     ) : error ? (
-                        <div className="p-8 text-center" role="alert"><p id="connections-load-error" dir="auto" className="text-sm text-danger [overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby="connections-load-error" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
+                        <div className="p-8 text-center" role="alert"><p id="connections-load-error" dir="auto" className="text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{error}</p><button type="button" aria-describedby="connections-load-error" data-connection-retry-result className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white" onClick={event => {
                             retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
                             setRetry(value => value + 1);
                         }}>Try again</button></div>
@@ -396,7 +396,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                         {pendingUsers.has(user.id) ? needsCheck ? 'Checking…' : 'Updating…' : needsCheck ? 'Check follow status' : user.isFollowing === true ? 'Following' : viewerId ? 'Follow' : 'Sign in to follow'}
                                     </button>}
                                 </div>
-                                {rowError && <p id={`${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}`} role="alert" dir="auto" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{rowError}</p>}
+                                {rowError && <p id={`${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}`} role="alert" dir="auto" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{rowError}</p>}
                                 </div>;
                             })}
                         </div>
