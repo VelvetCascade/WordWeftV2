@@ -555,7 +555,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 <Search className="h-12 w-12 text-accent" aria-hidden="true" />
                 <h1 ref={authorResultHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Author Not Found</h1>
                 <p className="text-text-body dark:text-dark-text-body">This profile doesn't exist or may have been removed.</p>
-                <a href="/search" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Find another author</a>
+                <a href="/search" className="inline-flex min-h-11 items-center font-semibold text-accent dark:text-dark-text-rich underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Find another author</a>
                 <ReturnNavigation fallbackPath="/" fallbackLabel="Go Home" />
             </div>
         );
