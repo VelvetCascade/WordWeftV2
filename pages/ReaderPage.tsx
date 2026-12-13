@@ -834,31 +834,72 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readingProfileScopeRef = useRef(readingProfileScope);
     readingProfileScopeRef.current = readingProfileScope;
     const trackedAccessEventsRef = useRef(new Set<string>());
-    const appearanceAnchorRef = useRef<{ element: HTMLElement; top: number; text: ReaderTextAnchor | null } | null>(null);
-    const changeAppearance = useCallback((update: () => void) => {
+    type AppearanceAnchor = { element: HTMLElement; top: number; text: ReaderTextAnchor | null };
+    const appearanceAnchorRef = useRef<AppearanceAnchor | null>(null);
+    const captureAppearanceAnchor = useCallback((preferred?: HTMLElement): AppearanceAnchor | null => {
         const readingLine = 100;
-        const blocks = Array.from(moodContentRef.current?.querySelectorAll<HTMLElement>('.reader-comment-block') ?? []);
-        const element = blocks.find(block => block.getBoundingClientRect().bottom > readingLine);
-        if (element) {
-            const top = element.getBoundingClientRect().top;
-            const paragraph = element.firstElementChild;
-            const text = top < readingLine && paragraph instanceof HTMLParagraphElement
-                ? captureReaderTextAnchor(paragraph, readingLine)
-                : null;
-            appearanceAnchorRef.current = { element, top, text };
-        } else appearanceAnchorRef.current = null;
-        update();
+        const bounds = preferred?.isConnected ? preferred.getBoundingClientRect() : null;
+        const element = bounds && bounds.top <= readingLine && bounds.bottom > readingLine ? preferred :
+            Array.from(moodContentRef.current?.querySelectorAll<HTMLElement>('.reader-comment-block') ?? [])
+                .find(block => block.getBoundingClientRect().bottom > readingLine);
+        if (!element) return null;
+        const top = element.getBoundingClientRect().top;
+        const paragraph = element.firstElementChild;
+        const text = top < readingLine && paragraph instanceof HTMLParagraphElement
+            ? captureReaderTextAnchor(paragraph, readingLine)
+            : null;
+        return { element, top, text };
     }, []);
-    useLayoutEffect(() => {
-        const anchor = appearanceAnchorRef.current;
-        appearanceAnchorRef.current = null;
+    const restoreAppearanceAnchor = useCallback((anchor: AppearanceAnchor | null) => {
         if (!anchor?.element.isConnected) return;
         const currentTextTop = anchor.text ? currentReaderTextTop(anchor.text) : null;
         const offset = currentTextTop !== null && anchor.text
             ? currentTextTop - anchor.text.top
             : anchor.element.getBoundingClientRect().top - anchor.top;
-        window.scrollBy({ top: offset, behavior: 'instant' });
-    }, [fontSize, readerFont, readerWidth, lineHeight, contentTheme]);
+        if (Math.abs(offset) > 1) window.scrollBy({ top: offset, behavior: 'instant' });
+    }, []);
+    const changeAppearance = useCallback((update: () => void) => {
+        appearanceAnchorRef.current = captureAppearanceAnchor();
+        update();
+    }, [captureAppearanceAnchor]);
+    useLayoutEffect(() => {
+        const anchor = appearanceAnchorRef.current;
+        appearanceAnchorRef.current = null;
+        restoreAppearanceAnchor(anchor);
+    }, [fontSize, readerFont, readerWidth, lineHeight, contentTheme, restoreAppearanceAnchor]);
+    useEffect(() => {
+        if (isChapterLoading || !chapterContent || (chapterContent.access !== 'FULL' && chapterContent.access !== 'PREVIEW')) return;
+        let width = window.innerWidth;
+        let place = captureAppearanceAnchor();
+        let readFrame: number | null = null;
+        let resizeFrame: number | null = null;
+        const onScroll = () => {
+            if (window.innerWidth !== width || resizeFrame !== null || readFrame !== null) return;
+            readFrame = requestAnimationFrame(() => {
+                readFrame = null;
+                if (window.innerWidth === width && resizeFrame === null) place = captureAppearanceAnchor(place?.element);
+            });
+        };
+        const onResize = () => {
+            if (window.innerWidth === width) return;
+            width = window.innerWidth;
+            if (readFrame !== null) { cancelAnimationFrame(readFrame); readFrame = null; }
+            if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
+            resizeFrame = requestAnimationFrame(() => {
+                restoreAppearanceAnchor(place);
+                place = captureAppearanceAnchor(place?.element);
+                resizeFrame = null;
+            });
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onResize);
+        return () => {
+            window.removeEventListener('scroll', onScroll);
+            window.removeEventListener('resize', onResize);
+            if (readFrame !== null) cancelAnimationFrame(readFrame);
+            if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
+        };
+    }, [bookId, chapterContent, isChapterLoading, captureAppearanceAnchor, restoreAppearanceAnchor]);
     const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
     const contentsTriggerRef = useRef<HTMLElement | null>(null);
     const contentsListPlace = useRef(0);
