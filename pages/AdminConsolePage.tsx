@@ -188,7 +188,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
   return <section className="ac-panel ac-directory">
     <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div>{draftQuery === null && !searchChanging && !loading && !error && <span className="ac-count">{number(pageData?.total)}</span>}</div>
     <div className="ac-filters">
-      <label className="ac-search"><Search size={18} /><input ref={searchRef} value={draftQuery ?? query}
+      <label className="ac-search"><Search size={18} /><input ref={searchRef} dir="auto" className="text-start" value={draftQuery ?? query}
         onCompositionStart={event => { composing.current = true; setDraftQuery(event.currentTarget.value); }}
         onCompositionEnd={event => {
           if (!composing.current) return;
