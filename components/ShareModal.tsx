@@ -1012,7 +1012,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             )}
                             {nativeShareError && <p id={`${shareLinkId}-device-error`} role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
 
-                            <div className="ww-share-channels grid grid-cols-4 gap-3">
+                            <div className="ww-share-channels grid grid-cols-4 gap-3 [&>a]:min-h-[44px] [&>a>div]:size-12 [&>a>div]:max-w-full max-[600px]:[&>a>div]:size-[44px]">
                                 <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
                                     <div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div>
                                     <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span>

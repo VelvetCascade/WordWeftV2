@@ -1,5 +1,6 @@
-/* Four destinations should not leave one isolated icon beneath a row of three. */
-@media (max-width: 420px) {
+/* Sharing books and chapters has four destinations. Keep them in two equal
+   rows wherever the mobile layout would otherwise leave an isolated link. */
+@media (max-width: 600px) {
   html .ww-share-dialog .ww-share-channels {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
