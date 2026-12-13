@@ -2304,12 +2304,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const index = Number(requested);
             if (!/^\d+$/.test(requested) || !Number.isSafeInteger(index)) {
                 setReaderActionError('This passage link is incomplete or invalid.');
+                // An unusable link should not block the normal saved reading position.
+                setResumedChapterId(current => current === chapterContent.chapterId ? null : current);
                 readerEntryQueryRef.current = null;
                 return;
             }
             const timer = window.setTimeout(() => {
                 if (index >= getParagraphs().length) {
                     setReaderActionError('This passage is no longer available.');
+                    setResumedChapterId(current => current === chapterContent.chapterId ? null : current);
                     return;
                 }
                 // A slow chapter can arrive after the reader has already chosen a control.
