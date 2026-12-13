@@ -1,7 +1,7 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -41,6 +41,19 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
     const [alreadyAdded, setAlreadyAdded] = useState(false);
     const [ideaUpdate, setIdeaUpdate] = useState<{ action: "added" | "removed"; name: string } | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+    const revealInputAfterAdd = useRef(false);
+    useLayoutEffect(() => {
+        if (!revealInputAfterAdd.current) return;
+        revealInputAfterAdd.current = false;
+        const field = inputRef.current;
+        if (!field || document.activeElement !== field) return;
+        const bounds = field.getBoundingClientRect();
+        const viewport = window.visualViewport;
+        const mobile = window.matchMedia('(max-width: 767px)').matches;
+        const top = (viewport?.offsetTop ?? 0) + 96;
+        const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - (mobile ? 68 : 12);
+        if (bounds.top < top || bounds.bottom > bottom) field.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [ideaUpdate]);
     const removeButtons = useRef(new Map<string, HTMLButtonElement>());
     const remove = (tag: string, index: number, event: React.MouseEvent<HTMLButtonElement>) => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
@@ -61,12 +74,15 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         }
         onChange([...tags, value]); setInput(''); setAlreadyAdded(false);
         setIdeaUpdate({ action: "added", name: value });
-        if (returnToInput) inputRef.current?.focus();
+        if (returnToInput) {
+            revealInputAfterAdd.current = true;
+            inputRef.current?.focus({ preventScroll: true });
+        }
     };
     return <div><div className="wv-feedback-tags">{tags.map((tag, index) => <span key={tag} className="max-w-full"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{tag}</bdi><button type="button" aria-label={`Remove ${tag}`} ref={node => {
         if (node) removeButtons.current.set(tag, node);
         else removeButtons.current.delete(tag);
-    }} className="shrink-0 gap-1 px-2" onClick={event => remove(tag, index, event)}><X size={14} aria-hidden="true" /><span>Remove</span></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input dir="auto" ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={[missingIdea && "feedback-feature-unsaved", alreadyAdded && matchesExistingTag && "feedback-feature-duplicate"].filter(Boolean).join(" ") || undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); add(); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={event => add(event.detail === 0 && document.activeElement === event.currentTarget)} disabled={!input.trim()} className="wv-button shrink-0 whitespace-nowrap disabled:!cursor-not-allowed"><Plus size={16} aria-hidden="true" /> Add idea</button></div>{input && <button type="button" aria-label="Clear feature idea" className="!min-h-[44px] !min-w-[44px] rounded px-1 text-xs font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+    }} className="shrink-0 gap-1 px-2" onClick={event => remove(tag, index, event)}><X size={14} aria-hidden="true" /><span>Remove</span></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input dir="auto" ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={[missingIdea && "feedback-feature-unsaved", alreadyAdded && matchesExistingTag && "feedback-feature-duplicate"].filter(Boolean).join(" ") || undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); add(true); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={event => add(event.detail === 0 && document.activeElement === event.currentTarget)} disabled={!input.trim()} className="wv-button shrink-0 whitespace-nowrap disabled:!cursor-not-allowed"><Plus size={16} aria-hidden="true" /> Add idea</button></div>{input && <button type="button" aria-label="Clear feature idea" className="!min-h-[44px] !min-w-[44px] rounded px-1 text-xs font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
         setInput(''); setAlreadyAdded(false); inputRef.current?.focus({ preventScroll: true });
     }}>Clear idea</button>}<p id="feedback-ideas-update" role="status" className="wv-hint [overflow-wrap:anywhere]">{ideaUpdate && <><bdi dir="auto">{ideaUpdate.name}</bdi>{ideaUpdate.action === "added" ? " added to your ideas." : " removed from your ideas."}</>}</p>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add idea to include this idea, or clear the field before sending.</p>}{alreadyAdded && matchesExistingTag && <p id="feedback-feature-duplicate" role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
