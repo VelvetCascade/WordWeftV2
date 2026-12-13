@@ -119,7 +119,7 @@ const eventStoryLabels = (books: Book[]) => {
         const ordered = group.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
         const openings = ordered.map(book => {
             const title = book.chapters.find(chapter => chapter.status === 'published')?.title;
-            return typeof title === 'string' ? title.trim() : '';
+            return decodeGrowthLabel(title);
         });
         ordered.forEach((book, index) => {
             const opening = openings[index];
