@@ -1,6 +1,6 @@
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, Send, Target } from 'lucide-react';
+import { ArrowRight, BookMarked, BookOpen, CalendarDays, Check, CircleHelp, Clock, Send, Target } from 'lucide-react';
 import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
 import { Footer } from '../components/Footer';
@@ -791,11 +791,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const goalLabelId = `challenge-goal-label-${encodeURIComponent(challenge.id)}`;
                         const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && !completionDisagrees && (!isCompleted || percent === 100);
                         const progressLabel = challengeProgressLabel(challenge, hasPercent);
+                        const MembershipIcon = completionDisagrees ? CircleHelp : goalReachedAwaitingConfirmation ? Clock : Check;
                         return <article key={challenge.id} className="wv-challenge-card" aria-labelledby={`challenge-title-${encodeURIComponent(challenge.id)}`}>
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
                             if (node) joinStatusTargets.current.set(challenge.id, node);
                             else joinStatusTargets.current.delete(challenge.id);
-                        }}><Check size={14} /> {completionDisagrees ? 'Completion unconfirmed' : isCompleted ? 'Completed' : goalReachedAwaitingConfirmation ? 'Goal reached · awaiting confirmation' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{challenge.description}</p>}
+                        }}><MembershipIcon size={14} aria-hidden="true" /> {completionDisagrees ? 'Completion unconfirmed' : isCompleted ? 'Completed' : goalReachedAwaitingConfirmation ? 'Goal reached · awaiting confirmation' : 'Joined'}</span>}</div><h3 id={`challenge-title-${encodeURIComponent(challenge.id)}`} dir="auto" tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{challenge.title}</h3>{typeof challenge.description === 'string' && challenge.description.trim() && (challenge.metric !== 'minutes' || challenge.description.trim() !== estimatedMinutesGuidance) && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{challenge.description}</p>}
                         {challenge.metric === 'minutes' && <div className="mt-2 text-xs leading-relaxed text-[var(--support-ink)]">{estimatedMinutesGuidance}</div>}
                         <div className="wv-challenge-progress">
                             <div><span id={goalLabelId}>{progressLabel}</span>{tracked && hasPercent && <span>{challengePercentLabel(percent)}</span>}</div>
