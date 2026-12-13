@@ -1,5 +1,6 @@
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
 import { hasQuickRating, profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { navigatePath } from '../utils/navigation';
 import { useDialog } from '../hooks/useDialog';
 import { useDelayedFlag, usePresence } from '../hooks/usePresence';
@@ -14,6 +15,7 @@ import { X } from 'lucide-react';
 import { ResilientImage } from './ResilientImage';
 
 const QUICK_SEARCH_LIMIT = 200;
+const readableSuggestionName = (value: unknown) => typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
 const distinctSuggestions = <T extends { id: string },>(items: T[]) => {
     const ids = new Set<string>();
     return items.filter(item => {
@@ -91,8 +93,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         try {
             const result = await api.searchAutocomplete(q);
             if (!requestGateRef.current?.isLatest(requestId)) return;
-            setBooks(distinctSuggestions(result.books || []));
-            setAuthors(distinctSuggestions(result.authors || []));
+            setBooks(distinctSuggestions(result.books || []).map(book => ({
+                ...book,
+                title: getStoryDisplayTitle(book),
+                author: book.author && typeof book.author === 'object'
+                    ? { ...book.author, name: readableSuggestionName(book.author.name) } : undefined,
+            })));
+            setAuthors(distinctSuggestions(result.authors || []).map(author => ({
+                ...author,
+                name: readableSuggestionName(author.name) || 'Unnamed author',
+            })));
             setIncompleteSuggestions(!!result.incompleteResults);
             setResultQuery(q.trim());
         } catch (e) {
