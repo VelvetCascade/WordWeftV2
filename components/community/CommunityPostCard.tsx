@@ -232,7 +232,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     }
   };
   const [manualShareUrl, setManualShareUrl] = useState('');
-  const manualShareLink = useRef<HTMLInputElement>(null);
+  const manualShareLink = useRef<HTMLTextAreaElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
   const manualShareTrigger = useRef<HTMLButtonElement | null>(null);
   const returnFromManualShare = useRef<'keyboard' | 'pointer' | null>(null);
@@ -440,7 +440,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label="Share discussion"><Share2 size={17} /><span>{sharing ? 'Sharing…' : 'Share'}</span></button></footer>}
       {active && <p role="status" aria-atomic="true" className={shared ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{shared ? 'Discussion link copied.' : ''}</p>}
     </>}
-    {manualShareUrl && <div className="px-4 pb-4" onKeyDown={event => {
+    {manualShareUrl && <div className="px-4 pb-4 max-[245px]:px-2" onKeyDown={event => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
@@ -449,7 +449,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     }}>
       <label className="community-field">
         <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
-        <input ref={manualShareLink} aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
+        <textarea ref={manualShareLink} aria-label="Discussion link" readOnly rows={2} wrap="soft" dir="ltr" value={manualShareUrl} onFocus={event => event.currentTarget.select()} className="!min-h-11 !resize-none max-h-[min(50dvh,12rem)] [field-sizing:content] [overflow-wrap:anywhere] max-[245px]:!px-2" />
       </label>
       <button type="button" className="community-button min-h-11" onClick={event => hideManualShare(event.detail === 0 ? 'keyboard' : 'pointer')}>Hide link</button>
     </div>}
