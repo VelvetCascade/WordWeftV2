@@ -35,8 +35,8 @@ const storyDetailTitle = (title: unknown) => typeof title === 'string' && title.
 
 export const storyBibleCharacterName = (name: unknown): string => typeof name === 'string' ? decodeStoryBibleText(name).trim() : '';
 
-export function StoryBibleEntries({ entries, characters = [], chapters = [], onEdit, onDelete, busy = false, showUnavailableCast = false }: {
-    entries: StoryBibleEntry[]; characters?: Character[]; chapters?: Chapter[]; showUnavailableCast?: boolean;
+export function StoryBibleEntries({ entries, characters = [], chapters = [], onEdit, onDelete, busy = false, showUnavailableCast = false, listRef }: {
+    entries: StoryBibleEntry[]; listRef?: React.Ref<HTMLDivElement>; characters?: Character[]; chapters?: Chapter[]; showUnavailableCast?: boolean;
     onEdit?: (entry: StoryBibleEntry, source: HTMLButtonElement) => void; onDelete?: (entry: StoryBibleEntry) => void; busy?: boolean;
 }) {
     const idPrefix = React.useId();
@@ -45,13 +45,13 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
         return storyBibleCharacterName(name) || 'Character unavailable';
     };
     const readableDetail = (detail: unknown) => typeof detail === "string" && detail.trim() ? decodeStoryBibleText(detail) || "Detail text unavailable." : "Detail text unavailable.";
-    return <div className="ww-bible-entries">{entries.map(entry => {
+    return <div ref={listRef} className="ww-bible-entries">{entries.map(entry => {
         const entryTitle = storyDetailTitle(entry.title);
         const linkedIds = Array.isArray(entry.characterIds) ? [...new Set(entry.characterIds.flatMap(id => typeof id === 'string' && id.trim() ? [id.trim()] : []))] : [];
         const linkedCast = ((Array.isArray(characters) && characters.length > 0) || showUnavailableCast) && linkedIds.length > 0 && <p className="ww-bible-linked-cast"><span className="mr-1 font-semibold">Characters:</span>{linkedIds.map((id, index) => <React.Fragment key={`${id}:${index}`}>{index > 0 && ' · '}<bdi dir="auto">{linkedCharacterName(id)}</bdi></React.Fragment>)}</p>;
         return <article key={entry.id} className="ww-bible-entry ww-arrive-quiet">
         <div className="ww-bible-entry-meta"><span>{typeof bibleKinds[entry.kind] === 'string' ? bibleKinds[entry.kind] : 'Story detail'}</span>{onEdit && <span>{entry.visibility === 'PRIVATE' ? 'Private plan' : entry.visibility === 'PUBLIC' ? entry.revealChapterId ? 'Chapter reveal' : 'Public from the start' : 'Visibility unavailable'}</span>}</div>
-        {entry.kind === 'SECRET' && !onEdit ? <details onKeyDown={dismissDetailOnEscape}><summary tabIndex={0}><bdi>{typeof entry.title === "string" && entry.title.trim() ? decodeStoryBibleText(entry.title) || "Untitled reveal" : "Untitled reveal"}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>{linkedCast}</details> : <><h4 dir="auto" id={`${idPrefix}-${encodeURIComponent(entry.id)}`}>{entryTitle}</h4>{typeof entry.detail === "string" && entry.detail.length > 650 && !onEdit ? <details onKeyDown={dismissDetailOnEscape}>
+        {entry.kind === 'SECRET' && !onEdit ? <details onKeyDown={dismissDetailOnEscape}><summary tabIndex={0}><bdi>{typeof entry.title === "string" && entry.title.trim() ? decodeStoryBibleText(entry.title) || "Untitled reveal" : "Untitled reveal"}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>{linkedCast}</details> : <><h4 dir="auto" id={`${idPrefix}-${encodeURIComponent(entry.id)}`} data-story-bible-result={onEdit ? true : undefined} tabIndex={onEdit ? -1 : undefined} className={onEdit ? "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" : undefined}>{entryTitle}</h4>{typeof entry.detail === "string" && entry.detail.length > 650 && !onEdit ? <details onKeyDown={dismissDetailOnEscape}>
             <summary><span className="ww-bible-reveal-label">Read full detail</span><span className="ww-bible-reveal-label sr-only"> for <bdi>{entryTitle}</bdi></span><span className="ww-bible-hide-label">Show less</span><span className="ww-bible-hide-label sr-only"> of <bdi>{entryTitle}</bdi></span></summary>
             <p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>
             <button type="button" className="mt-2 rounded px-1 underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
