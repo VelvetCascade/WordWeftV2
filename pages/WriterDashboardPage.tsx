@@ -435,6 +435,13 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         };
     },[view,currentUser.id]);
     const inboxComments = filterWriterComments(comments,currentUser.id,inboxFilter,inboxBookId,lastInboxVisit,repliesByThread);
+    const newFilterOmitsUndatedActivity = inboxFilter === 'new' && !commentsLoading &&
+        Number.isFinite(writerCommentTimestamp(lastInboxVisit)) && (() => {
+            const visible = new Set(inboxComments);
+            return filterWriterComments(comments,currentUser.id,'all',inboxBookId,lastInboxVisit,repliesByThread).some(thread =>
+                !visible.has(thread) && [thread, ...(repliesByThread.get(thread) ?? []).map(({ comment }) => comment)].some(activity =>
+                    activity.userId !== currentUser.id && !Number.isFinite(writerCommentTimestamp(activity.createdAt))));
+        })();
     useLayoutEffect(() => {
         if (view !== 'comments' || readView() !== 'comments' || readInboxThread() || commentsLoading || resolvedConversationSource !== commentsSourceKey) return;
         const saved = readHistoryState().wordWeftWriterInboxReturn;
@@ -657,6 +664,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 {returnedThreadUnavailable && <p role="status" className="mb-2 text-sm">That discussion is no longer shown here. Your inbox filters are still applied.</p>}
                 {inboxStoryTitle && <p role="status" className="mb-2 text-sm font-medium text-[var(--studio-ink)] [overflow-wrap:anywhere]">Showing comments for: <bdi>{inboxStoryTitle}</bdi></p>}
                 <p id="writer-inbox-filter-help" className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
+                {newFilterOmitsUndatedActivity && <p role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">Some reader activity has no usable date. Check All comments to review those conversations.</p>}
                 {commentsError&&<div role="alert" className="ww-studio-alert"><span id="writer-inbox-request-error" dir="auto" className="[overflow-wrap:anywhere]">{comments.length ? commentsError : 'Reader comments couldn’t load. Try again.'}</span><button type="button" ref={inboxRetryButton} aria-describedby="writer-inbox-request-error" onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                         inboxRetryFocus.current = replyScope;
