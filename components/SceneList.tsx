@@ -31,14 +31,22 @@ const restoreSceneFilters = (bookId: string, ownerId: string): SceneFilters => {
 };
 export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters = [], compact = false }) => {
     const {data:loadedScenes,setData:setScenes,loading,loadError,retry}=usePlanningCollection<Scene>(bookId,useCallback(()=>api.getScenesByBookId(bookId),[bookId,ownerId]));
-    const scenes = React.useMemo(() => {
+    const { scenes, sceneRowsIncomplete } = React.useMemo(() => {
+        if (!Array.isArray(loadedScenes)) return { scenes: [], sceneRowsIncomplete: true };
         const seen = new Set<string>();
-        return loadedScenes.filter(scene => {
-            if (!scene.id) return true;
+        let incomplete = false;
+        const readable = loadedScenes.filter(scene => {
+            if (!scene || typeof scene.id !== 'string' || !scene.id.trim() ||
+                !(['title','description','setting','time','chapterId'] as const).every(field => scene[field] == null || typeof scene[field] === 'string') ||
+                (scene.characterIds != null && (!Array.isArray(scene.characterIds) || !scene.characterIds.every(id => typeof id === 'string')))) {
+                incomplete = true;
+                return false;
+            }
             if (seen.has(scene.id)) return false;
             seen.add(scene.id);
             return true;
         });
+        return { scenes: readable, sceneRowsIncomplete: incomplete };
     }, [loadedScenes]);
     const characterData=usePlanningCollection<Character>(bookId,useCallback(()=>api.getCharactersByBookId(bookId),[bookId,ownerId]));
     const characters=characterData.data;
@@ -96,6 +104,16 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const sceneSearchInput=useRef<HTMLInputElement>(null);
     const sceneSearchResults = useRef<HTMLDivElement>(null);
     const sceneSearchEmpty = useRef<HTMLParagraphElement>(null);
+    const partialSceneRetry=useRef<HTMLButtonElement|null>(null);
+    useLayoutEffect(()=>{
+        if(loading||!partialSceneRetry.current)return;
+        const trigger=partialSceneRetry.current;
+        partialSceneRetry.current=null;
+        if(sceneRowsIncomplete||loadError||(document.activeElement!==trigger&&document.activeElement!==document.body))return;
+        const target=sceneSearchResults.current?.querySelector<HTMLElement>('[data-scene-search-match]')??sceneSearchInput.current;
+        target?.focus({preventScroll:true});
+        target?.scrollIntoView({block:'center',behavior:'instant'});
+    },[loading,loadError,sceneRowsIncomplete]);
     const [editing, setEditing] = useState<Scene | 'new' | null>(null);
     const sceneFormHeading = useRef<HTMLHeadingElement>(null);
     useLayoutEffect(() => { if (editing) sceneFormHeading.current?.focus(); }, [editing]);
@@ -130,7 +148,10 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                 !Array.isArray(saved.characterIds)) {
                 throw new Error(`WordWeft didn’t confirm this ${draft.kind === 'EVENT' ? 'event' : 'scene'} save. Your draft is still here.`);
             }
-            setScenes(current => editing === 'new' ? [...current, saved] : current.map(scene => scene.id === saved.id ? saved : scene));
+            setScenes(current => {
+                const records=Array.isArray(current)?current:[];
+                return editing === 'new' ? [...records, saved] : records.map(scene => scene?.id === saved.id ? saved : scene);
+            });
             clear(); setEditing(null); setSuccess(`${draft.kind==='EVENT'?'Event':'Scene'} saved online.`); notifyPlanningUpdated(bookId);
         } catch(failure) { setError(failure instanceof Error ? failure.message : 'The scene could not be saved. Your draft is kept here.'); }
         finally { actionLock.current=false; setBusyAction(null); }
@@ -139,7 +160,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         if (!deleteTarget || deleteTarget.id === editingSceneId || actionLock.current) return;
         actionLock.current=true;
         setBusyAction('delete'); setError('');
-        try { await api.deleteScene(deleteTarget.id); setScenes(current=>current.filter(scene=>scene.id!==deleteTarget.id)); setDeleteTarget(null); notifyPlanningUpdated(bookId); }
+        try { await api.deleteScene(deleteTarget.id); setScenes(current=>Array.isArray(current)?current.filter(scene=>scene?.id!==deleteTarget.id):[]); setDeleteTarget(null); notifyPlanningUpdated(bookId); }
         catch(failure) { setError(failure instanceof Error ? failure.message : 'The scene could not be deleted.'); }
         finally { actionLock.current=false; setBusyAction(null); }
     };
@@ -187,6 +208,15 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         <div className="ww-story-tool-heading"><div>{!compact&&<><span>Story map</span><h3>Scenes & timeline</h3></>}<p>Plan where each turning point happens, who is present, and what changes.</p></div><div className="ww-story-tool-heading-actions"><button disabled={!!editing||!!busyAction} onClick={()=>openNew('','EVENT')}>Add event</button><button className="ww-story-tool-add" disabled={!!editing||!!busyAction} onClick={()=>openNew()}><span aria-hidden="true">+</span>Add scene</button></div></div>
         <div className="ww-plan-viewbar"><div role="group" aria-label="Planning view" className="ww-plan-segmented"><button aria-pressed={view==='list'} onClick={()=>changeView('list')}>List</button><button aria-pressed={view==='timeline'} onClick={()=>changeView('timeline')}>Timeline</button></div><span>Scenes and events are private writer notes.</span></div>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="scenes"/>
+        {sceneRowsIncomplete&&!loadError&&<div className="ww-studio-alert">
+            <p id={`${prefix}-partial-scenes`} role="status">{loading?'Retrying scenes…':scenes.length?'Some scenes couldn’t be shown. Available scenes are still listed.':'The scene list couldn’t be read.'}</p>
+            <button type="button" className="min-h-11 focus-visible:outline focus-visible:outline-2" aria-describedby={`${prefix}-partial-scenes`}
+                aria-disabled={loading||undefined} aria-busy={loading||undefined} onClick={event=>{
+                    if(loading)return;
+                    partialSceneRetry.current=event.detail===0&&document.activeElement===event.currentTarget?event.currentTarget:null;
+                    retry();
+                }}>Retry missing scenes</button>
+        </div>}
         {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p role="status">{success}</p>}
         {editing && <PlanningDraftForm disabled={busyAction==='save'} renderActions={(draft, _update, clear) => <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={cancelEditing}>Cancel</button><button className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2"
                 disabled={!draft.title.trim() || (!!busyAction && busyAction !== 'save')}
@@ -201,7 +231,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                 <fieldset><legend className="text-sm font-semibold mb-2">Characters in this moment</legend><div className="flex flex-wrap gap-2">{!characterData.loading&&!characterData.loadError&&!characters.length&&<p className="ww-planning-help">Add a character in Characters to link your cast here.</p>}{characters.map(character=><button type="button" className="px-3 py-2 rounded-full border text-sm" key={character.id} aria-pressed={draft.characterIds.includes(character.id)} onClick={()=>update({...draft,characterIds:draft.characterIds.includes(character.id)?draft.characterIds.filter(id=>id!==character.id):[...draft.characterIds,character.id]})}>{draft.characterIds.includes(character.id)?'✓ ':''}{character.name}</button>)}{!characterData.loading&&!characterData.loadError&&draft.characterIds.filter(id=>!characters.some(character=>character.id===id)).map(id=><button type="button" key={id} className="px-3 py-2 rounded-full border text-sm" onClick={()=>update({...draft,characterIds:draft.characterIds.filter(candidate=>candidate!==id)})}>Remove unavailable character link</button>)}</div>{(characterData.loading||characterData.loadError)&&draft.characterIds.some(id=>!characters.some(character=>character.id===id))&&<p className="ww-planning-help" role="status">{characterData.loadError?'Existing character links are kept. Retry character choices to check them.':'Existing character links are kept while choices load.'}</p>}</fieldset>
             </div>
         </>}</PlanningDraftForm>}
-        {view==='list' && !editing && !loading && !loadError && !scenes.length && <div className="ww-tool-empty"><span>Sequence</span><h4>Map the moments that matter.</h4><p>Capture a setting, conflict, or reveal. Link it to a chapter whenever you’re ready.</p><button onClick={()=>openNew()}>Plan the first scene →</button></div>}
+        {view==='list' && !editing && !loading && !loadError && !sceneRowsIncomplete && !scenes.length && <div className="ww-tool-empty"><span>Sequence</span><h4>Map the moments that matter.</h4><p>Capture a setting, conflict, or reveal. Link it to a chapter whenever you’re ready.</p><button onClick={()=>openNew()}>Plan the first scene →</button></div>}
         {!!scenes.length && planningFilters}
         {canJumpToSceneMatch && <p id={`${prefix}-search-keys`} className="ww-planning-help">{visibleScenes.length ? 'Press Enter in search to go to the first matching scene.' : 'Press Enter in search to go to the results message.'}</p>}
         {!loading&&!loadError&&!!scenes.length&&!visibleScenes.length&&<p ref={sceneSearchEmpty} tabIndex={-1} className="ww-planning-no-results focus-visible:outline focus-visible:outline-2" role="status">No scenes match these filters. {view === 'timeline' && visibleReveals.length > 0 && 'Matching Story Bible entries are in Chapter map. '}<button type="button" onClick={clearPlanningFilters}>Clear filters</button></p>}
