@@ -1066,3 +1066,9 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     min-inline-size: 44px;
   }
 }
+
+@media (max-width: 130px) {
+  .ww-studio-more {
+    padding-inline: 8px;
+  }
+}
