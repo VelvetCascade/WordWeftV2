@@ -461,3 +461,11 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     max-inline-size: 100%;
   }
 }
+
+/* Let the five feedback ratings reflow rather than squeezing their tap areas. */
+@media (max-width: 320px) {
+  .wv-feedback-rating {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 44px), 1fr));
+  }
+}
