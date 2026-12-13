@@ -2096,7 +2096,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {(searchable || !!(currentUser && (knownOverall || readingProgress))) && <div className="reader-toc-options">
                     {searchable && <div className="reader-toc-finder">
                         <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
-                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby={[hasAvailableChapter || query ? "reader-toc-search-shortcut" : "", contentsPasteTooLong ? "reader-toc-paste-limit" : ""].filter(Boolean).join(" ") || undefined} dir="auto" id="reader-toc-chapter-search"  onKeyDown={event => {
+                        <div><input aria-controls="reader-contents-chapter-list" aria-describedby={[hasAvailableChapter || query ? "reader-toc-search-shortcut" : "", contentsPasteTooLong ? "reader-toc-paste-limit" : ""].filter(Boolean).join(" ") || undefined} dir="auto" id="reader-toc-chapter-search" onKeyDown={event => {
+                            if (event.key === "Escape" && contentsPasteTooLong && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+                                && !event.defaultPrevented && !composingContentsQuery.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setContentsPasteTooLong(false);
+                                return;
+                            }
                             if ((event.key !== "ArrowDown" && (event.key !== "Enter" || !query)) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented || composingContentsQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                             const dialog = contentsDialogRef.current;
                             const target = dialog?.querySelector<HTMLElement>(".reader-toc-list a[data-contents-chapter-id][href]")
