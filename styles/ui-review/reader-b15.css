@@ -5,3 +5,10 @@
     outline-offset: -3px;
   }
 }
+
+@media (forced-colors: active) {
+  html .ww-story-page.ww-story-v2 .ww-story-tabs button[aria-selected="false"] {
+    border-bottom-width: 0 !important;
+    padding-bottom: 2px !important;
+  }
+}
