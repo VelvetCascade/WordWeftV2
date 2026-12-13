@@ -18,6 +18,8 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
     const [bio, setBio] = useState('');
     const [bioPasteTooLong, setBioPasteTooLong] = useState(false);
     const [birthday, setBirthday] = useState('');
+    const [birthdayError, setBirthdayError] = useState('');
+    const birthdayGroup = React.useRef<HTMLDivElement>(null);
     const [accepted, setAccepted] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
@@ -38,7 +40,11 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
         const today = new Date();
         const minimumAgeDate = new Date(today.getFullYear() - 13, today.getMonth(), today.getDate());
         if (!birthday || !Number.isFinite(birthDate.getTime()) || birthDate > minimumAgeDate) {
-            setError('You must be at least 13 years old to join WordWeft. Please enter your birthday.');
+            setBirthdayError('You must be at least 13. Check your birth year.');
+            requestAnimationFrame(() => {
+                birthdayGroup.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                birthdayGroup.current?.querySelector<HTMLSelectElement>('select[id$="-year"]')?.focus({ preventScroll: true });
+            });
             return;
         }
         if (!accepted) { setError('Please accept the Terms and Privacy Policy to continue.'); return; }
@@ -120,7 +126,9 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                         {bioPasteTooLong && <p id="google-profile-bio-paste" role="status" className="mt-2 text-sm">This paste would exceed the bio limit. Your existing bio was kept.</p>}
                     </div>
 
-                    <ModernBirthdaySelector value={birthday} onChange={setBirthday} />
+                    <div ref={birthdayGroup}>
+                        <ModernBirthdaySelector value={birthday} onChange={date => { setBirthday(date); setBirthdayError(''); }} yearError={birthdayError || undefined} />
+                    </div>
                     <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1" /><span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms</a> and <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</span></label>
                     <p className="text-sm text-text-body dark:text-dark-text-body">The Terms and Privacy Policy open in a new tab.</p>
                     </fieldset>

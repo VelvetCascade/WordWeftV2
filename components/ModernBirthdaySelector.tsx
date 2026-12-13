@@ -5,7 +5,7 @@ const birthdayDigits = new Intl.NumberFormat(undefined, { useGrouping: false });
 const MONTHS = Array.from({ length: 12 }, (_, index) => monthLabels.format(new Date(Date.UTC(2000, index, 1))));
 
 /** Native selectors keep birthday entry reachable by keyboard and touch. */
-export const ModernBirthdaySelector: React.FC<{ value: string; onChange: (value: string) => void }> = ({ value, onChange }) => {
+export const ModernBirthdaySelector: React.FC<{ value: string; onChange: (value: string) => void; yearError?: string }> = ({ value, onChange, yearError }) => {
     const id = useId();
     const [year, setYear] = useState(value.slice(0, 4));
     const [month, setMonth] = useState(value.slice(5, 7).replace(/^0/, ''));
@@ -43,8 +43,9 @@ export const ModernBirthdaySelector: React.FC<{ value: string; onChange: (value:
         <div className="grid grid-cols-[1.7fr_1fr_1.2fr] gap-2 max-[360px]:grid-cols-2">
             <div className="min-w-0 max-[360px]:col-span-2"><label htmlFor={`${id}-month`} className="sr-only">Birth month</label><select id={`${id}-month`} value={month} required onChange={event => update('month', event.target.value)} className="w-full px-3 h-12"><option value="" disabled>Month</option>{MONTHS.map((name, index) => <option value={index + 1} key={name}>{name}</option>)}</select></div>
             <div><label htmlFor={`${id}-day`} className="sr-only">Birth day</label><select id={`${id}-day`} value={day} required aria-describedby={dayNeedsChoice ? `${id}-choose-day` : undefined} onChange={event => update('day', event.target.value)} className="w-full px-3 h-12"><option value="" disabled>Day</option>{Array.from({ length: daysInMonth }, (_, index) => <option key={index} value={index + 1}>{birthdayDigits.format(index + 1)}</option>)}</select></div>
-            <div><label htmlFor={`${id}-year`} className="sr-only">Birth year</label><select id={`${id}-year`} value={year} required onChange={event => update('year', event.target.value)} className="w-full px-3 h-12"><option value="" disabled>Year</option>{Array.from({ length: 110 }, (_, index) => <option key={index} value={currentYear - index}>{birthdayDigits.format(currentYear - index)}</option>)}</select></div>
+            <div><label htmlFor={`${id}-year`} className="sr-only">Birth year</label><select id={`${id}-year`} value={year} required aria-invalid={yearError ? true : undefined} aria-describedby={yearError ? `${id}-year-error` : undefined} onChange={event => update('year', event.target.value)} className="w-full px-3 h-12"><option value="" disabled>Year</option>{Array.from({ length: 110 }, (_, index) => <option key={index} value={currentYear - index}>{birthdayDigits.format(currentYear - index)}</option>)}</select></div>
         </div>
+        {yearError && <p id={`${id}-year-error`} role="alert" className="mt-2 text-sm text-danger dark:text-red-300">{yearError}</p>}
         {dayNeedsChoice && <p id={`${id}-choose-day`} role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Choose a day that exists in the selected month and year.</p>}
         <p className="text-xs mt-2 text-gray-500 dark:text-dark-text-body">Your birthday stays private. WordWeft is for ages 13 and up.</p>
     </fieldset>;
