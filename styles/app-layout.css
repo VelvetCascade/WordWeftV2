@@ -52,7 +52,14 @@ html .ww-app .ww-create-book-shell { max-width: none; }
 html .reader-experience.reader-v2 .reader-header { left: 24px !important; right: 24px !important; top: 16px !important; }
 html .reader-experience.reader-v2 .reader-progress-track { left: 38px; right: 38px; top: 83px; }
 html .reader-experience.reader-v2 .reader-settings-panel { right: 24px; top: 102px; }
-html .reader-experience.reader-v2 .reader-conversation-rail { right: 24px; width: 248px; top: 120px; }
+html .reader-experience.reader-v2 .reader-conversation-rail {
+  right: 24px;
+  width: 248px;
+  top: 120px;
+  max-height: calc(100dvh - 132px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
 .reader-outline-rail { display: none; }
 .ww-notification-workspace { min-width: 0; }
 @media (min-width: 1000px) {
