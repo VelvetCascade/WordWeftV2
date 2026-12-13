@@ -199,7 +199,7 @@ const ReviewCard: React.FC<{
 
 export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [filter, setFilter] = useState<'ALL' | FoundingWriterApplicationStatus>('ALL');
-  const [requestedFilter, setRequestedFilter] = useState<typeof filter | null>(null);
+  const [requestedChange, setRequestedChange] = useState<{ kind: 'filter'; value: typeof filter } | { kind: 'refresh' } | null>(null);
   const dirtyReviews = useRef(new Set<string>());
   const onDirty = useCallback((id: string, dirty: boolean) => {
     if (dirty) dirtyReviews.current.add(id);
@@ -229,9 +229,19 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
     setFilter(value);
     setMovedReview(null);
   };
+  const refreshApplications = () => {
+    if (loading || refreshPending.current) return;
+    refreshPending.current = true;
+    setReload(value => value + 1);
+  };
+  const chooseRefresh = () => {
+    if (loading || refreshPending.current) return;
+    if (dirtyReviews.current.size > 0) setRequestedChange({ kind: 'refresh' });
+    else refreshApplications();
+  };
   const chooseFilter = (value: typeof filter) => {
     if (value === filter) return;
-    if (dirtyReviews.current.size > 0) setRequestedFilter(value);
+    if (dirtyReviews.current.size > 0) setRequestedChange({ kind: 'filter', value });
     else applyFilter(value);
   };
   const currentFilter = useRef(filter);
@@ -292,7 +302,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
       <div className="fw-shell">
         <header className="fw-admin-header">
           <div><p className="fw-eyebrow">WordWeft administration</p><h1>Founding Writer applications</h1><p>Review each story proposal, keep private notes and move the application to Pending, Accepted or Rejected.</p></div>
-          <button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={() => { if (loading || refreshPending.current) return; refreshPending.current = true; setReload(value => value + 1); }}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
+          <button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={chooseRefresh}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
         </header>
         <nav className="fw-admin-filters" aria-label="Filter applications by status">
           {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
@@ -314,12 +324,16 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
           <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
         </div>}
-        <ConfirmDialog isOpen={requestedFilter !== null} title="Discard unsaved review edits?"
-          message={`Changing the filter will discard unsaved notes and status selections in this list. ${dirtyReviews.current.size.toLocaleString()} ${dirtyReviews.current.size === 1 ? "review has" : "reviews have"} unsaved changes. Save a review first if you want to keep those changes.`}
-          cancelLabel="Keep editing" confirmLabel="Discard and switch" tone="warning"
-          onCancel={() => setRequestedFilter(null)} onConfirm={() => {
-            if (requestedFilter !== null) applyFilter(requestedFilter);
-            setRequestedFilter(null);
+        <ConfirmDialog isOpen={requestedChange !== null}
+          title={requestedChange?.kind === 'refresh' ? 'Refresh with unsaved review edits?' : 'Discard unsaved review edits?'}
+          message={requestedChange?.kind === 'refresh'
+            ? 'If a review is no longer in this list after refreshing, its unsaved edits will be lost. Keep editing if you want to save first.'
+            : `Changing the filter will discard unsaved notes and status selections in this list. ${dirtyReviews.current.size.toLocaleString()} ${dirtyReviews.current.size === 1 ? "review has" : "reviews have"} unsaved changes. Save a review first if you want to keep those changes.`}
+          cancelLabel="Keep editing" confirmLabel={requestedChange?.kind === 'refresh' ? 'Refresh anyway' : 'Discard and switch'} tone={requestedChange?.kind === 'refresh' ? 'primary' : 'warning'}
+          onCancel={() => setRequestedChange(null)} onConfirm={() => {
+            if (requestedChange?.kind === 'filter') applyFilter(requestedChange.value);
+            else if (requestedChange?.kind === 'refresh') refreshApplications();
+            setRequestedChange(null);
           }} />
       </div>
     </section>
