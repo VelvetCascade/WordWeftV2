@@ -1,5 +1,5 @@
 import { build, loadEnv } from 'vite';
-import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile, cp, rm } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { staticPages } from '../seo/content.mjs';
@@ -20,8 +20,17 @@ if (!/^https?:\/\//.test(apiBase)) throw new Error('SEO_API_BASE_URL must be an 
 if (env.VERCEL_ENV && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(apiBase).hostname)) throw new Error('Vercel deployments require a reachable backend; set SEO_API_BASE_URL and VITE_API_BASE_URL to the deployed API.');
 await build({ configFile: false, ssr: { noExternal: true }, define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBase), 'import.meta.env.VITE_GOOGLE_CLIENT_ID': '""', 'process.env.NODE_ENV': '"production"' }, build: { ssr: 'seo/static-entry.tsx', outDir: 'dist-ssr', emptyOutDir: true, rollupOptions: { output: { entryFileNames: 'static.mjs' } } } });
 const { renderStatic } = await import(pathToFileURL(resolve('dist-ssr/static.mjs')).href);
-const template = await readFile('dist/index.html', 'utf8');
-if (!template.includes('<!--SEO_HEAD-->') || !template.includes('<!--SEO_BODY-->')) throw new Error('SEO template markers missing');
+const clientTemplate = await readFile('dist/index.html', 'utf8');
+if (!clientTemplate.includes('<!--SEO_HEAD-->') || !clientTemplate.includes('<!--SEO_BODY-->')) throw new Error('SEO template markers missing');
+// Without JavaScript, Vite never loads the route styles for the public support pages.
+const staticSupportStyles = (await readdir('dist/assets'))
+    .filter(name => /^(?:support-v2|founding-writers)-[a-zA-Z0-9_-]+\.css$/.test(name))
+    .sort()
+    .map(name => `<link rel="stylesheet" href="/assets/${name}">`)
+    .join('');
+const template = staticSupportStyles
+    ? clientTemplate.replace('</head>', `<noscript>${staticSupportStyles}</noscript></head>`)
+    : clientTemplate;
 const bodies = Object.fromEntries(Object.keys(staticPages).map(path => [path, renderStatic(path)]));
 await writeFile(join(functions, 'template.html'), template);
 await writeFile(join(functions, 'static-bodies.json'), JSON.stringify(bodies));
