@@ -215,6 +215,11 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const singleReplaceTrigger = useRef<HTMLButtonElement>(null);
     const confirmCancelButton = useRef<HTMLButtonElement>(null);
     const focusConfirmation = useRef(false);
+    useLayoutEffect(() => {
+        if (panel === 'find') return;
+        focusConfirmation.current = false;
+        setConfirmAll(false);
+    }, [panel]);
     useEffect(() => {
         if (!confirmAll || !focusConfirmation.current) return;
         focusConfirmation.current = false;
@@ -313,6 +318,10 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         return () => document.removeEventListener('keydown', keydown);
     }, [editor]);
     const close = () => { setPanel(null); editor.commands.focus(); };
+    const cancelReplaceAll = (keyboard: boolean) => {
+        setConfirmAll(false);
+        if (keyboard) replaceAllButton.current?.focus();
+    };
     const navigate = (step: number) => {
         if (!matches.length) return;
         const index = (Math.min(current, matches.length - 1) + step + matches.length) % matches.length;
@@ -379,7 +388,14 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             <button type="button" onPointerDown={preserveEditorSelection} onClick={() => setPanel(panel === 'find' ? null : 'find')} aria-label="Find and replace" aria-expanded={panel === 'find'} aria-controls={`${id}-panel`} title="Find and replace (Ctrl/Cmd+F)"><Search size={16} /><span>Find</span></button>
             <button type="button" onPointerDown={preserveEditorSelection} onClick={() => setPanel(panel === 'outline' ? null : 'outline')} aria-label="Outline" aria-expanded={panel === 'outline'} aria-controls={`${id}-panel`}><ListTree size={16} /><span>Outline</span></button>
         </div>
-        {panel && <div id={`${id}-panel`} ref={region} className="rte-tool-panel" role="region" aria-label={panel === 'find' ? 'Find and replace' : 'Chapter outline'} onKeyDown={event => { if (event.key !== 'Escape') return; if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) { event.stopPropagation(); return; } event.preventDefault(); close(); }}>
+        {panel && <div id={`${id}-panel`} ref={region} className="rte-tool-panel" role="region" aria-label={panel === 'find' ? 'Find and replace' : 'Chapter outline'} onKeyDown={event => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            event.stopPropagation();
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            event.preventDefault();
+            if (panel === 'find' && confirmAll) cancelReplaceAll(true);
+            else close();
+        }}>
             <header><strong>{panel === 'find' ? 'Find and replace' : 'Chapter outline'}</strong><button type="button" onClick={close} aria-label={`Close ${panel === 'find' ? 'find and replace' : 'outline'}`}><X size={18} /></button></header>
             {panel === 'find' ? <>
                 <div className="rte-find-row"><label htmlFor={`${id}-query`}>Find</label><input ref={input} id={`${id}-query`} dir="auto" className="text-start" value={query} onChange={event => { setQuery(event.target.value); setCurrent(0); setConfirmAll(false); setMessage(''); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); navigate(event.shiftKey ? -1 : 1); } }} placeholder="Word or phrase" />
@@ -391,7 +407,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
                     {canOpenFindSection && <button type="button" className="mt-2 min-h-11" onClick={openFindMatchSection}>Open matching section</button>}
                 </div>}
                 <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} dir="auto" className="text-start" value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={event => replace(false, event.detail === 0 ? event.currentTarget : undefined)}>Replace</button><button type="button" disabled={!matches.length} ref={replaceAllButton} onClick={event => { if (replaceableMatches.length) { setMessage(''); focusConfirmation.current = event.detail === 0; setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
-                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? <> with “<bdi dir="auto">{replacement}</bdi>”</> : ' with empty text'}?</span><button type="button" ref={confirmCancelButton} onClick={event => { if (event.detail === 0) replaceAllButton.current?.focus(); setConfirmAll(false); }}>Cancel</button><button type="button" onClick={event => { if (event.detail === 0) input.current?.focus(); replace(true); }}>Confirm replace all</button></div>}
+                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? <> with “<bdi dir="auto">{replacement}</bdi>”</> : ' with empty text'}?</span><button type="button" ref={confirmCancelButton} onClick={event => cancelReplaceAll(event.detail === 0)}>Cancel</button><button type="button" onClick={event => { if (event.detail === 0) input.current?.focus(); replace(true); }}>Confirm replace all</button></div>}
                 {message && <p role="status">{message}</p>}
             </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={event => jumpToOutlineEntry(item, event.detail === 0)}><span dir="auto" className="text-start">{item.kind === 'scene' ? '— ' : ''}{item.label}</span><small>{item.kind === 'heading' ? `H${item.level}` : 'Scene break'}</small></button></li>)}</ol> : <p>Add headings or scene breaks to navigate your chapter here.</p>}{outlineNotice && <p role="status">{outlineNotice}</p>}</>}
         </div>}
