@@ -1065,3 +1065,14 @@
     white-space: normal;
   }
 }
+
+/* Keep both reader dialog close buttons in view when the titles need the row. */
+@media (max-width: 170px) {
+  html .reader-experience.reader-v2 .reader-more-panel > div:first-child,
+  html .reader-experience.reader-v2 .reader-tools-panel > header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+}
