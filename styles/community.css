@@ -432,3 +432,18 @@
 
   .community-comments > header > span { border-radius: 8px; }
 }
+
+@media (max-width: 178px) {
+  .community-poll-result {
+    padding-inline: 8px;
+  }
+
+  .community-poll-result.selected > span:not(.community-poll-bar) > span {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .community-poll-result.selected > span:not(.community-poll-bar) > span > svg {
+    display: none;
+  }
+}
