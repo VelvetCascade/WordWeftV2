@@ -145,7 +145,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
     'aria-invalid': blankField === field || undefined,
     'aria-describedby': blankField === field ? `fw-${field}-blank` : undefined,
   });
-  const [uploadPercent, setUploadPercent] = useState(0);
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
   const setField = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm(previous => ({ ...previous, [field]: value }));
@@ -236,7 +236,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
       return;
     }
     setSubmitting(true);
-    setUploadPercent(0);
+    setUploadPercent(null);
     setError('');
 
     analytics.trackEvent('founding_writers', 'submit_attempt', 'Application');
@@ -268,7 +268,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
       analytics.trackEvent('founding_writers', 'submit_error', 'Application submission failed');
     } finally {
       setSubmitting(false);
-      setUploadPercent(0);
+      setUploadPercent(null);
     }
   };
 
@@ -524,10 +524,12 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                 {submitting ? (
                   <div className="fw-upload-progress-card" role="status" aria-live="polite">
                     <div className="fw-upload-progress-header">
-                      <div className="fw-upload-progress-status"><span className="fw-upload-spinner" aria-hidden="true" /><span>{uploadPercent >= 100 ? 'Recording your application…' : 'Uploading manuscript…'}</span></div>
-                      <span className="fw-upload-progress-percent" aria-hidden="true">{new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(uploadPercent / 100)}</span>
+                      <div className="fw-upload-progress-status"><span className="fw-upload-spinner" aria-hidden="true" /><span>{uploadPercent === 100 ? 'Recording your application…' : 'Uploading manuscript…'}</span></div>
+                      {uploadPercent !== null && <span className="fw-upload-progress-percent" aria-hidden="true">{new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(uploadPercent / 100)}</span>}
                     </div>
-                    <div className="fw-upload-track" role="progressbar" aria-label="Manuscript upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadPercent}><div className="fw-upload-fill" style={{ width: `${Math.max(6, uploadPercent)}%` }} /></div>
+                    <div className="fw-upload-track" role="progressbar" aria-label="Manuscript upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadPercent ?? undefined} aria-valuetext={uploadPercent === null ? 'Upload percentage not yet available' : undefined}>
+                      {uploadPercent !== null && <div className="fw-upload-fill" style={{ width: `${uploadPercent}%` }} />}
+                    </div>
                     <div className="fw-upload-progress-footer"><span className="fw-upload-filename"><bdi dir="auto">{chapterFile?.name}</bdi> {chapterFile?.size ? `(${chapterFileSizeLabel(chapterFile.size)})` : ''}</span><span>Please keep this page open until complete.</span></div>
                   </div>
                 ) : (
