@@ -22,3 +22,10 @@
     border-radius: inherit;
   }
 }
+
+/* Give the shelf count room without shrinking the picker or its text. */
+@media (max-width: 270px) {
+  .ww-library-v2 .ww-library-page-content .ww-library-tools-v2 > .ww-library-shelf-select > select {
+    padding-inline: 6px;
+  }
+}
