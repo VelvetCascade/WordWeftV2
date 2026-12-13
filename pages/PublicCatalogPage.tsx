@@ -59,7 +59,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const refreshPath = useRef<string | null>(null);
     const [jumpError, setJumpError] = useState(false);
     const [alreadyThere, setAlreadyThere] = useState(false);
-    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null } | null>(null);
+    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null; keyboard: boolean } | null>(null);
     const returnedStoryNotice = useRef<HTMLParagraphElement>(null);
     const keyboardPageJumpButton = useRef<HTMLButtonElement | null>(null);
     const unavailableHere = returnedStoryUnavailable?.path === path ? returnedStoryUnavailable : null;
@@ -67,8 +67,11 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     useLayoutEffect(() => {
         const notice = returnedStoryNotice.current;
         if (!unavailableHere || !notice || document.activeElement !== document.body) return;
-        notice.focus({ preventScroll: true });
-        notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+        if (unavailableHere.keyboard) notice.focus({ preventScroll: true });
+        const bounds = notice.getBoundingClientRect();
+        if (unavailableHere.keyboard || bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
+            notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
     }, [unavailableHere]);
     const renderUnavailableNotice = () => <p ref={returnedStoryNotice} tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2" role="status">{data?.incompleteStories ? 'That story isn’t in the results loaded so far.' : 'That story is no longer listed on this page.'}</p>;
     const catalog = useRef<HTMLDivElement>(null);
@@ -124,7 +127,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             updateHistoryState({ wordWeftCatalogReturn: null });
             const keyboard = destination.keyboard !== false;
             if (!target) {
-                if (keyboard) setReturnedStoryUnavailable({ path, nearBookId: fallbackCard?.dataset.catalogStory ?? null });
+                setReturnedStoryUnavailable({ path, nearBookId: fallbackCard?.dataset.catalogStory ?? null, keyboard });
                 return;
             }
             if (!target.isConnected || document.activeElement !== document.body) return;
