@@ -423,7 +423,25 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
                           : file.size > 5 * 1024 * 1024 ? 'This chapter file is over 5 MB. Choose a smaller file.'
                             : !/\.(pdf|docx|txt)$/i.test(file.name) ? 'Choose a PDF, DOCX or TXT file.' : '';
                         setChapterFileError(error);
-                        if (error) event.currentTarget.value = '';
+                        if (error) {
+                          const field = event.currentTarget;
+                          field.value = '';
+                          requestAnimationFrame(() => {
+                            if (!field.isConnected || (document.activeElement !== field && document.activeElement !== document.body)) return;
+                            const notice = document.getElementById('fw-upload-error');
+                            if (!notice || notice.textContent !== error) return;
+                            const input = field.getBoundingClientRect();
+                            const message = notice.getBoundingClientRect();
+                            const top = (document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 12;
+                            const bottom = (window.visualViewport?.height ?? window.innerHeight) - (window.matchMedia('(max-width: 767px)').matches ? 68 : 16);
+                            if (message.bottom - input.top <= bottom - top) {
+                              const shift = input.top < top ? input.top - top : message.bottom > bottom ? message.bottom - bottom : 0;
+                              if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                            } else if (message.top < top || message.bottom > bottom) {
+                              notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+                            }
+                          });
+                        }
                         setChapterFile(error ? null : file);
                         changeChapterConfirmation(null);
                       }} /></label>
