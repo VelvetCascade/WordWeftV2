@@ -1022,7 +1022,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-6 flex items-center gap-2">
                                     <TrophyIcon className="w-5 h-5 text-accent" /> Reading Activity
                                 </h2>
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <div className="grid grid-cols-2 max-[320px]:grid-cols-1 md:grid-cols-4 gap-4">
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{readerLevel ? <bdi dir="auto">{readerLevel}</bdi> : 'Unavailable'}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Reader Level</p>
