@@ -667,7 +667,22 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const filterApplyLabel = draftSortChanged && draftGenreChanged ? 'Apply genre and sort' : draftSortChanged ? 'Apply sort' : draftGenreChanged ? 'Apply genre' : 'Done';
   const filterDrawer = (
     <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setIsFilterOpen(false)}>
-      <div className="absolute bottom-0 left-0 right-0 ww-catalog-filter-sheet max-h-[85dvh] overflow-y-auto bg-white dark:bg-dark-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={e => e.stopPropagation()} ref={filterRef} tabIndex={-1} id="browse-mobile-filters" role="dialog" aria-modal="true" aria-labelledby="mobile-filter-heading">
+      <div className="absolute bottom-0 left-0 right-0 ww-catalog-filter-sheet max-h-[85dvh] overflow-y-auto bg-white dark:bg-dark-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={e => e.stopPropagation()} onFocusCapture={event => {
+        const drawer = event.currentTarget;
+        const target = event.target;
+        const footer = drawer.querySelector('.ww-catalog-apply');
+        if (!(target instanceof HTMLElement) || !footer || footer.contains(target) || getComputedStyle(footer).position !== 'sticky') return;
+        requestAnimationFrame(() => {
+          if (!target.isConnected || document.activeElement !== target) return;
+          const top = drawer.getBoundingClientRect().top + 4;
+          const bottom = footer.getBoundingClientRect().top - 4;
+          const bounds = target.getBoundingClientRect();
+          if (top >= bottom) return;
+          const offset = bounds.top < top || bounds.height > bottom - top ? bounds.top - top
+            : bounds.bottom > bottom ? bounds.bottom - bottom : 0;
+          if (offset) drawer.scrollBy({ top: offset, behavior: 'instant' });
+        });
+      }} ref={filterRef} tabIndex={-1} id="browse-mobile-filters" role="dialog" aria-modal="true" aria-labelledby="mobile-filter-heading">
         <div className="flex justify-between items-center mb-4">
           <h3 id="mobile-filter-heading" className="font-sans text-xl font-bold dark:text-dark-text-rich">Filters</h3>
           <button type="button" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 focus-visible:outline focus-visible:outline-2" aria-label={hasDraftFilterChanges ? 'Close without applying filters' : 'Close filters'} onClick={() => setIsFilterOpen(false)}><span className="text-sm font-semibold">{hasDraftFilterChanges ? 'Discard changes' : 'Close'}</span><XMarkIcon className="h-5 w-5 dark:text-dark-text-body" aria-hidden="true" /></button>
