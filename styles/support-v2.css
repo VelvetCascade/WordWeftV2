@@ -509,3 +509,16 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Give feature examples room on narrow screens, including without JavaScript. */
+@media (max-width: 240px) {
+  .wv-feature-demo { padding-inline: 8px; }
+
+  .wv-feature-demo .wv-demo-prose {
+    overflow-wrap: anywhere;
+  }
+
+  .wv-feature-demo .wv-demo-prose :is(h3, h4) {
+    font-size: clamp(18px, 9vw, 24px);
+  }
+}
