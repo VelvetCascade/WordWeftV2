@@ -40,28 +40,38 @@ export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, o
     const restoredReveal = useRef(false);
     useLayoutEffect(() => {
         if (restoredReveal.current || order !== 'chapters' || !isCurrentHistoryTraversal()) return;
-        const last = readHistoryState().wordWeftTimelineRevealFocus;
-        if (last?.path !== entryScope() || typeof last.id !== 'string') return;
+        const state = readHistoryState();
+        const last = state.wordWeftTimelineRevealFocus;
+        if (last?.path !== entryScope() || last.entryId !== state.wordWeftEntryId || typeof last.id !== 'string') return;
         const link = Array.from(timelineRef.current?.querySelectorAll<HTMLAnchorElement>('[data-timeline-reveal-id]') ?? [])
             .find(anchor => anchor.dataset.timelineRevealId === last.id);
         if (!link) return;
-        restoredReveal.current = true;
-        if (document.activeElement !== document.body && document.activeElement !== link) return;
-        link.focus({ preventScroll: true });
         const frame = requestAnimationFrame(() => {
-            if (!link.isConnected || document.activeElement !== link) return;
+            restoredReveal.current = true;
+            updateHistoryState({ wordWeftTimelineRevealFocus: undefined });
+            const active = document.activeElement;
+            if (!link.isConnected || (active !== document.body && active !== link && active?.id !== 'main-content')) return;
+            if (last.keyboard) link.focus({ preventScroll: true });
             const bounds = link.getBoundingClientRect();
-            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
+            const heading = link.closest('.ww-timeline-reveal')?.querySelector('h6')?.getBoundingClientRect();
+            const top = Math.min(bounds.top, heading?.top ?? bounds.top);
+            const bottom = Math.max(bounds.bottom, heading?.bottom ?? bounds.bottom);
+            const safeBottom = window.innerHeight - 68;
+            if (bottom - top <= safeBottom - 96) {
+                const shift = top < 96 ? top - 96 : bottom > safeBottom ? bottom - safeBottom : 0;
+                if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+            } else if (bounds.top < 96 || bounds.bottom > safeBottom) {
                 link.scrollIntoView({ block: 'center', behavior: 'instant' });
             }
         });
         return () => cancelAnimationFrame(frame);
     }, [entries, order]);
     const rememberRevealFocus = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-        if (event.detail === 0 && event.currentTarget === document.activeElement &&
-            !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-            updateHistoryState({ wordWeftTimelineRevealFocus: { path: entryScope(), id } });
-        }
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (entryId) updateHistoryState({ wordWeftTimelineRevealFocus: {
+            path: entryScope(), id, entryId, keyboard: event.detail === 0 && event.currentTarget === document.activeElement,
+        } });
     };
     const chronology = chronologyTimeline(scenes);
     const linkedChapterLabels = new Map(chapters.map((chapter, index) => [
