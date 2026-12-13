@@ -39,7 +39,7 @@ html { scroll-behavior: auto; }
 @keyframes ww-polish-enter { from { opacity: .6; } to { opacity: 1; } }
 
 /* Keep suggestion geometry steady during the debounce and request. */
-.ww-search-progress { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 20px; font-size: 12px; color: var(--ww-muted); }
+.ww-search-progress { min-height: 28px; display: flex; align-items: center; gap: 8px; padding: 4px 20px; font-size: 12px; color: var(--ww-muted); }
 .ww-search-progress .search-overlay-spinner { width: 14px; height: 14px; }
 .search-overlay-results[aria-busy="true"] .search-overlay-section { opacity: .65; }
 .search-overlay-results .search-overlay-item:disabled { cursor: wait; }
