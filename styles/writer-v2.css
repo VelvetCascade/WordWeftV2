@@ -687,3 +687,16 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     color: var(--studio-teal);
   }
 }
+
+@media (max-width: 760px) {
+  .ww-writer-v2 .ww-manage-chapter-card [data-studio-chapter-link] {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  .ww-writer-v2 .ww-manage-chapter-card .ww-manage-chapter-menu > summary {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
