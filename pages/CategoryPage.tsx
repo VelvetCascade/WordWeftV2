@@ -389,6 +389,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           if (!Array.isArray(next?.content) || (next.page != null && browsePageNumber(next.page) !== loadedPage + 1)) throw new Error("This page of stories could not be loaded.");
           const available = readableBrowseBooks(next.content);
           if (next.content.length && !available.length) throw new Error('This page of stories could not be loaded.');
+          // An empty page is only a confirmed end when the server says so.
+          // Leave the earlier pages in place so Retry can load this exact page.
+          if (!next.content.length && browseMore(next.hasMore) !== false) throw new Error('The next page didn’t add any stories.');
           partial = partial || available.length < next.content.length;
           res = next;
           const combined = appendBrowsePage(content, available);
