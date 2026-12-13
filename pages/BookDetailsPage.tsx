@@ -272,7 +272,8 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
     </div>
 );
 
-const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void>; restoreExpanded: boolean; rememberExpanded: (id: string, open: boolean) => void }> = ({ review, currentUser, onReply, restoreExpanded, rememberExpanded }) => {
+type ReviewReplyCheck = { content: string; priorIds: Set<string> };
+const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: (reviewId: string, content: string) => Promise<void>; onCheckReply: (reviewId: string, attempt: ReviewReplyCheck) => Promise<'posted' | 'absent'>; restoreExpanded: boolean; rememberExpanded: (id: string, open: boolean) => void }> = ({ review, currentUser, onReply, onCheckReply, restoreExpanded, rememberExpanded }) => {
     const [isReplying, setIsReplying] = useState(false);
     const readReplyDrafts = () => {
         const state = readHistoryState();
@@ -317,6 +318,8 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const [isReplySending, setIsReplySending] = useState(false);
     const [replyError, setReplyError] = useState('');
     const [replyErrorDetail, setReplyErrorDetail] = useState('');
+    const [replyCheck, setReplyCheck] = useState<ReviewReplyCheck | null>(null);
+    const [replyCheckNotice, setReplyCheckNotice] = useState('');
     const replyInFlight = useRef(false);
     const replyTrigger = useRef<HTMLButtonElement>(null);
     const [replyPosted, setReplyPosted] = useState(false);
@@ -334,26 +337,40 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!replyContent.trim() || replyInFlight.current) return;
+        if ((!replyCheck && !replyContent.trim()) || replyInFlight.current) return;
+        const checking = replyCheck;
+        const attempt = checking ?? { content: replyContent, priorIds: new Set(readableReplies.map(reply => reply.id)) };
         const submitTrigger = replyKeyboardSubmit.current ? document.activeElement : null;
         replyKeyboardSubmit.current = false;
         replyInFlight.current = true;
         setIsReplySending(true);
         setReplyError('');
         setReplyErrorDetail('');
+        setReplyCheckNotice('');
         try {
-            await onReply(review.id, replyContent);
-            if (submitTrigger && document.activeElement === submitTrigger) restoreReplyFocus.current = submitTrigger;
+            if (checking) {
+                const result = await onCheckReply(review.id, checking);
+                setReplyCheck(null);
+                if (result === 'absent') {
+                    setReplyCheckNotice('No matching reply was found in the saved thread. Your draft is still here to post.');
+                    return;
+                }
+            } else await onReply(review.id, replyContent);
             setReplyPosted(true);
-            updateReplyContent('');
-            setIsReplying(false);
+            if (!checking || replyContent === checking.content) {
+                if (submitTrigger && document.activeElement === submitTrigger) restoreReplyFocus.current = submitTrigger;
+                updateReplyContent('');
+                setIsReplying(false);
+            } else setReplyCheckNotice('Your newer draft is still here.');
             setAreRepliesExpanded(true);
             rememberExpanded(review.id, true);
         } catch (failure) {
-            setReplyErrorDetail(failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408 ? failure.message.trim() : '');
-            setReplyError(failure instanceof ReviewReplyNotConfirmed
-                ? 'WordWeft didn’t confirm this reply. Your draft is still here. Check the thread before trying again.'
-                : 'Your reply could not be posted. Please try again.');
+            const refused = !checking && failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
+            if (refused) setReplyErrorDetail(failure.message.trim());
+            else setReplyCheck(attempt);
+            setReplyError(checking ? 'WordWeft still couldn’t confirm this reply. You can check again without posting.'
+                : refused ? 'Your reply could not be posted. Please try again.'
+                  : 'WordWeft couldn’t confirm this reply. Check the thread before trying again. Your draft is still here.');
         } finally {
             replyInFlight.current = false;
             setIsReplySending(false);
@@ -437,7 +454,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                         aria-describedby={`${repliesId}-replying-to`}
                                         dir="auto"
                                         value={replyContent}
-                                        onChange={e => { updateReplyContent(e.target.value); setReplyError(''); }}
+                                        onChange={e => { updateReplyContent(e.target.value); if (!replyCheck) setReplyError(''); }}
                                         readOnly={isReplySending}
                                         placeholder="Write a reply..."
                                         className="w-full p-3 rounded-xl border border-gray-300 dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body focus:ring-2 focus:ring-accent text-sm resize-none"
@@ -445,13 +462,14 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                         autoFocus
                                     />
                                     {replyError && <p id={`${repliesId}-reply-error`} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300 [overflow-wrap:anywhere]">{replyError}{replyErrorDetail && <span dir="auto" className="mt-1 block text-start">{replyErrorDetail}</span>}</p>}
+                                    {replyCheckNotice && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{replyCheckNotice}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
                                         <button type="button" disabled={isReplySending} onClick={event => {
                                             if (event.detail === 0 && document.activeElement === event.currentTarget) replyTrigger.current?.focus();
                                             setReplyError('');
                                             setIsReplying(false);
                                         }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">{replyContent.trim() ? "Keep draft" : "Cancel"}</button>
-                                        <button type="submit" onClick={event => { replyKeyboardSubmit.current = event.detail === 0; }} disabled={!replyContent.trim()} aria-describedby={replyError ? `${repliesId}-reply-error` : undefined} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? 'Posting reply…' : 'Post Reply'}</button>
+                                        <button type="submit" onClick={event => { replyKeyboardSubmit.current = event.detail === 0; }} disabled={!replyCheck && !replyContent.trim()} aria-describedby={replyError ? `${repliesId}-reply-error` : undefined} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? replyCheck ? 'Checking reply…' : 'Posting reply…' : replyCheck ? 'Check reply' : 'Post Reply'}</button>
                                     </div>
                                 </div>
                             </div>
@@ -1379,6 +1397,26 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setAllReviews(previous => previous.map(review => review.id === reviewId ? updatedReview : review));
     };
 
+    const replyCheckScope = useRef(bookAccessKey);
+    replyCheckScope.current = bookAccessKey;
+    const checkReplyToReview = async (reviewId: string, attempt: ReviewReplyCheck): Promise<'posted' | 'absent'> => {
+        if (!currentUser) throw new ReviewReplyNotConfirmed();
+        const viewerId = currentUser.id;
+        const result = await api.getBookReviews(bookId, true);
+        if (replyCheckScope.current !== bookAccessKey) throw new ReviewReplyNotConfirmed();
+        const savedReview = Array.isArray(result) ? result.find(review => review?.id === reviewId && review.bookId === bookId) : undefined;
+        if (!savedReview || !Array.isArray(savedReview.replies) || savedReview.replies.some(reply => !isReadableReviewReply(reply))) {
+            throw new ReviewReplyNotConfirmed();
+        }
+        const ids = new Set(savedReview.replies.map(reply => reply.id));
+        if (ids.size !== savedReview.replies.length || [...attempt.priorIds].some(id => !ids.has(id))) throw new ReviewReplyNotConfirmed();
+        const matches = savedReview.replies.filter(reply => !attempt.priorIds.has(reply.id)
+            && reply.user?.id === viewerId && reply.content.trim() === attempt.content.trim());
+        if (matches.length > 1) throw new ReviewReplyNotConfirmed();
+        setAllReviews(previous => previous.map(review => review.id === reviewId ? savedReview : review));
+        return matches.length === 1 ? 'posted' : 'absent';
+    };
+
     const chapterLikeRequests = useRef(new Set<string>());
     const chapterLikeChecks = useRef(new Set<string>());
     const chapterLikeScope = useRef(bookAccessKey);
@@ -1940,6 +1978,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         review={review}
                                         currentUser={currentUser}
                                         onReply={handleReplyToReview}
+                                        onCheckReply={checkReplyToReview}
                                         restoreExpanded={reviewRepliesToRestore.current?.includes(review.id) ?? false}
                                         rememberExpanded={rememberReviewReplies}
                                     />
