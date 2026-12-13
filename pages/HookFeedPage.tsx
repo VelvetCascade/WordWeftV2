@@ -692,7 +692,22 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <span className="font-semibold">Feed genres:</span>{' '}
                     {appliedTaste.map((genre, position) => <React.Fragment key={genre}>{position > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
                 </p>}
-                {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
+                {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onFocusCapture={event => {
+                    const dialog = event.currentTarget;
+                    const target = event.target;
+                    const header = dialog.querySelector('.wv-taste-header');
+                    if (!(target instanceof HTMLElement) || !header || header.contains(target) || getComputedStyle(header).position !== 'sticky') return;
+                    requestAnimationFrame(() => {
+                        if (!dialog.open || !target.isConnected || document.activeElement !== target) return;
+                        const top = header.getBoundingClientRect().bottom + 4;
+                        const bottom = dialog.getBoundingClientRect().bottom - 4;
+                        const bounds = target.getBoundingClientRect();
+                        if (top >= bottom) return;
+                        const offset = bounds.top < top ? bounds.top - top
+                            : bounds.bottom > bottom && bounds.height <= bottom - top ? bounds.bottom - bottom : 0;
+                        if (offset) dialog.scrollBy({ top: offset, behavior: 'instant' });
+                    });
+                }} onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" disabled={savingTaste} onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
                         <input ref={tasteSearch} type="search" dir="auto" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreComposition ?? genreQuery} maxLength={HOOK_GENRE_QUERY_LIMIT}
