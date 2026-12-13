@@ -186,6 +186,24 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const retryCatalogButton = useRef<HTMLButtonElement>(null);
   const emptyCatalogHeading = useRef<HTMLHeadingElement>(null);
   const catalogSummary = useRef<HTMLParagraphElement>(null);
+  const focusAfterEmptyGenreReset = useRef<{ sawLoading: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const pending = focusAfterEmptyGenreReset.current;
+    const summary = catalogSummary.current;
+    if (!pending || !summary || selectedGenres.length > 0) return;
+    if (document.activeElement !== summary) { focusAfterEmptyGenreReset.current = null; return; }
+    if (isLoading) { pending.sawLoading = true; return; }
+    if (!pending.sawLoading && !books.length && !loadError) return;
+    const frame = requestAnimationFrame(() => {
+      focusAfterEmptyGenreReset.current = null;
+      if (!summary.isConnected || document.activeElement !== summary) return;
+      const bounds = summary.getBoundingClientRect();
+      const { top, bottom } = sortViewport();
+      const shift = bounds.top < top ? bounds.top - top : bounds.bottom > bottom ? bounds.bottom - bottom : 0;
+      if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedGenres.length, isLoading, books.length, loadError]);
   const mobileFiltersTrigger = useRef<HTMLButtonElement>(null);
   const focusAfterFilterApply = useRef(false);
   useEffect(() => {
@@ -884,7 +902,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{selectedGenres.length > 0 ? 'Try another genre or clear the current filter.' : 'Check back for new stories.'}</p>
             {!selectedGenres.length && <a href="/hooks" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-accent px-6 py-2.5 font-semibold text-white focus-visible:outline focus-visible:outline-2">Explore story openings</a>}
             {selectedGenres.length > 0 && <button onClick={event => {
-              if (event.detail === 0 && document.activeElement === event.currentTarget) catalogSummary.current?.focus({ preventScroll: true });
+              if (event.detail === 0 && document.activeElement === event.currentTarget && catalogSummary.current) {
+                focusAfterEmptyGenreReset.current = { sawLoading: false };
+                catalogSummary.current.focus({ preventScroll: true });
+              }
               setSelectedGenres([]);
             }} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Show all stories</button>}
           </div>
