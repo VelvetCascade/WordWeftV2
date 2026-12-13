@@ -16,7 +16,16 @@ function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: Diff
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget.open = false;
-        event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+        const summary = event.currentTarget.querySelector('summary');
+        if (!summary) return;
+        summary.focus({ preventScroll: true });
+        summary.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const manuscript = summary.closest<HTMLElement>('.ww-diff-manuscript');
+        const labels = manuscript?.querySelector('.ww-diff-column-labels');
+        if (manuscript && labels) {
+            const covered = labels.getBoundingClientRect().bottom - summary.getBoundingClientRect().top;
+            if (covered > 0) manuscript.scrollTop -= covered + 2;
+        }
     }}><summary>{open ? "Hide" : "Show"} {rows.length.toLocaleString()} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
         {open && <>{render(rows.slice(0, limit), focusRow)}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={event => { if (event.detail === 0) setFocusRow(limit); setLimit(value => value + 100); }}>Show next {nextCount.toLocaleString()} unchanged {nextCount === 1 ? 'line' : 'lines'}</button>}</>}
     </details>;
