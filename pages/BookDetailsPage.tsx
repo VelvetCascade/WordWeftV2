@@ -1554,9 +1554,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             shownTagKeys.add(key);
             return true;
         });
+    const savedChapterId = typeof readingProgress?.lastReadChapterId === 'string' ? readingProgress.lastReadChapterId.trim() : '';
+    const firstReleasedChapterIndex = book.chapters.findIndex(chapter => chapter.status === 'published');
+    const savedReleasedChapterIndex = savedChapterId
+        ? book.chapters.findIndex(chapter => chapter.status === 'published' && chapter.id === savedChapterId) : -1;
+    const hasSavedLaterChapter = firstReleasedChapterIndex >= 0 && savedReleasedChapterIndex > firstReleasedChapterIndex;
     const hasStartedReading = Boolean(
-        readingProgress
-        && book.chapters.some(chapter => chapter.status === 'published' && (knownChapterProgress(readingProgress.chapters?.[chapter.id]?.progress) ?? 0) > 0),
+        readingProgress && (hasSavedLaterChapter
+        || book.chapters.some(chapter => chapter.status === 'published' && (knownChapterProgress(readingProgress.chapters?.[chapter.id]?.progress) ?? 0) > 0)),
     );
     const rawStoryProgress: unknown = readingProgress?.overallProgress;
     const storyProgressPercent = typeof rawStoryProgress === 'string' && /^\d+(?:\.\d+)?$/.test(rawStoryProgress.trim())
