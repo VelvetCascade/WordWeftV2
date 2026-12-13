@@ -732,3 +732,30 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
   .ww-editor-character-review .ww-editor-character-review-footer { position: static; gap: 8px; padding: 8px 12px; }
   .ww-editor-character-review-footer > div { flex-wrap: wrap; gap: 8px; }
 }
+
+@media (max-height: 520px) {
+  .ww-story-details-dialog { overflow: hidden; }
+  .ww-story-details-dialog > .ww-story-details-header,
+  .ww-story-details-dialog > .ww-story-details-footer {
+    flex: none;
+    gap: 6px;
+    padding: 6px 12px;
+  }
+  .ww-story-details-dialog > .ww-story-details-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 12px;
+    overscroll-behavior: contain;
+  }
+  .ww-story-details-dialog > .ww-story-details-footer > p {
+    flex-basis: 100%;
+    max-width: none;
+    max-height: 60px;
+    margin: 0;
+    overflow-y: auto;
+  }
+  .ww-story-details-dialog > .ww-story-details-footer > button {
+    padding: 4px 10px;
+    line-height: 1.2;
+  }
+}

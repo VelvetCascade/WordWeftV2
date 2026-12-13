@@ -269,11 +269,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving && !isCoverUploading) requestClose(); }}>
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="story-details-title" aria-busy={isSaving || isCoverUploading} className="ww-story-details-dialog bg-white dark:bg-dark-surface w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
-                <div className="p-6 border-b dark:border-dark-border flex justify-between items-center">
+                <div className="ww-story-details-header p-6 border-b dark:border-dark-border flex justify-between items-center">
                     <h3 id="story-details-title" tabIndex={-1} data-dialog-focus className="text-xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Story details</h3>
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} aria-label="Close story details"><XMarkIcon className="w-6 h-6 text-gray-500" /></button>
                 </div>
-                <div className="p-6 overflow-y-auto">
+                <div className="ww-story-details-scroll p-6 overflow-y-auto">
                     {isDirty && navigationReminder && <p className="ww-planning-help mb-4 font-semibold" role="status">Story details stayed open to protect your edits. Save your changes, or close this window and choose whether to discard them.</p>}
                     <form id="edit-book-form" onSubmit={handleSave}><fieldset disabled={isSaving} className="ww-pending-fields space-y-4">
                         <div>
@@ -476,7 +476,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         </div>
                     </fieldset></form>
                 </div>
-                <div className="p-6 border-t dark:border-dark-border flex justify-end gap-3">
+                <div className="ww-story-details-footer p-6 border-t dark:border-dark-border flex justify-end gap-3">
                     {!isDirty && <p id="story-details-no-edits" className="mr-auto text-xs text-text-body dark:text-dark-text-body">No unsaved story detail changes.</p>}
                     {saveError && <p id="story-details-save-error" dir="auto" className="mr-auto min-w-0 max-w-sm text-xs font-semibold text-red-600 dark:text-red-400 [overflow-wrap:anywhere]" role="alert">{saveError}</p>}
                     <button onClick={requestClose} disabled={isSaving || isCoverUploading} className="px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-lg disabled:opacity-50">Cancel</button>
