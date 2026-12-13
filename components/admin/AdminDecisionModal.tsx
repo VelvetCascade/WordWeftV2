@@ -96,7 +96,7 @@ export const AdminDecisionModal: React.FC<{
       </form>
     </div>
   </div>
-  <ConfirmDialog
+  <div className="ac-draft-discard-layer"><ConfirmDialog
     isOpen={confirmDiscard}
     title="Discard this moderation draft?"
     message="Closing removes the reason and any internal note you typed here. No moderation action will be applied."
@@ -105,6 +105,6 @@ export const AdminDecisionModal: React.FC<{
     tone="warning"
     onCancel={() => { setConfirmDiscard(false); restoreFocusIfLost(discardOrigin.current); }}
     onConfirm={() => { onClose(); restoreFocusIfLost(opener.current); }}
-  />
+  /></div>
   </>;
 };
