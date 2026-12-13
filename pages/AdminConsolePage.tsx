@@ -65,10 +65,19 @@ const Pager = ({ page, total, size, onChange, countSummary }: { page: number; to
   </nav>;
 };
 
-const Metric = ({ label, value, detail }: { label: string; value: number; detail: string }) => (
+const overviewCount = (value: unknown) => {
+  const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
+};
+const overviewCountText = (value: unknown) => {
+  const count = overviewCount(value);
+  return count === null ? 'Unavailable' : number(count);
+};
+
+const Metric = ({ label, value, detail }: { label: string; value: unknown; detail: string }) => (
   <div className="ac-metric">
     <span>{label}</span>
-    <strong>{number(value)}</strong>
+    <strong className={overviewCount(value) === null ? 'ac-metric-unavailable' : undefined}>{overviewCountText(value)}</strong>
     <small>{detail}</small>
   </div>
 );
@@ -83,9 +92,9 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
   const maximum = activity.reduce((max, item) => Math.max(max, item.signups, item.stories), 1);
   return <>
     <div className="ac-metrics">
-      <Metric label="Total members" value={data.users} detail={`+${number(data.newUsers7d)} in the last 7 days`} />
+      <Metric label="Total members" value={data.users} detail={overviewCount(data.newUsers7d) === null ? 'New member count unavailable.' : `+${overviewCountText(data.newUsers7d)} in the last 7 days`} />
       <Metric label="Active authors" value={data.authors} detail="With at least one published story" />
-      <Metric label="Published stories" value={data.publishedStories} detail={`${number(data.draftStories)} drafts across the platform`} />
+      <Metric label="Published stories" value={data.publishedStories} detail={overviewCount(data.draftStories) === null ? 'Draft count unavailable.' : `${overviewCountText(data.draftStories)} drafts across the platform`} />
       <Metric label="Published chapters" value={data.publishedChapters} detail="Currently visible chapters" />
       <Metric label="Total story reads" value={data.totalReads} detail="Recorded book read count" />
       <Metric label="New stories" value={data.newStories7d} detail="Created in the last 7 days" />
@@ -111,18 +120,18 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
         <div className="ac-panel-heading"><div><span className="ac-kicker">Action required</span><h2>Review queue</h2></div><ClipboardList size={19} /></div>
         <button className="ac-queue-row" type="button" onClick={event => navigate('reports', event.detail === 0 ? event.currentTarget : undefined)}>
           <span className="ac-queue-icon"><ShieldAlert size={20} /></span><span><strong>Content reports</strong><small>Review member-submitted reports</small></span>
-          <b>{number(data.pendingReports)}</b><ArrowRight size={17} />
+          <b>{overviewCountText(data.pendingReports)}</b><ArrowRight size={17} />
         </button>
         <a className="ac-queue-row" href="/admin/founding-writers">
           <span className="ac-queue-icon"><FileText size={20} /></span><span><strong>Founding Writer applications</strong><small>Screen applicants and manuscripts</small></span>
-          <b>{number(data.pendingApplications)}</b><ArrowRight size={17} />
+          <b>{overviewCountText(data.pendingApplications)}</b><ArrowRight size={17} />
         </a>
-        <div className="ac-quiet-summary"><CheckCircle2 size={18} /><span>{number(data.verifiedUsers)} verified accounts · {number(data.applications)} writer applications received</span></div>
+        <div className="ac-quiet-summary"><CheckCircle2 size={18} /><span>{overviewCount(data.verifiedUsers) === null ? 'Verified account count unavailable' : `${overviewCountText(data.verifiedUsers)} verified accounts`} · {overviewCount(data.applications) === null ? 'Writer application count unavailable' : `${overviewCountText(data.applications)} writer applications received`}</span></div>
       </section>
     </div>
     <section className="ac-panel ac-summary">
       <div><span className="ac-kicker">Catalog snapshot</span><h2>What's on WordWeft</h2><p>Live counts from the production database, not sample traffic or analytics estimates.</p></div>
-      <div className="ac-breakdown"><div><strong>{number(data.stories)}</strong><span>All stories</span></div><div><strong>{number(data.publishedStories)}</strong><span>Published</span></div><div><strong>{number(data.draftStories)}</strong><span>Drafts</span></div></div>
+      <div className="ac-breakdown"><div><strong className={overviewCount(data.stories) === null ? 'ac-metric-unavailable' : undefined}>{overviewCountText(data.stories)}</strong><span>All stories</span></div><div><strong className={overviewCount(data.publishedStories) === null ? 'ac-metric-unavailable' : undefined}>{overviewCountText(data.publishedStories)}</strong><span>Published</span></div><div><strong className={overviewCount(data.draftStories) === null ? 'ac-metric-unavailable' : undefined}>{overviewCountText(data.draftStories)}</strong><span>Drafts</span></div></div>
       <button type="button" className="ac-text-button" onClick={event => navigate('stories', event.detail === 0 ? event.currentTarget : undefined)}>Browse story directory <ArrowRight size={17} /></button>
     </section>
   </>;
@@ -357,6 +366,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     setReload(value => value + 1);
   };
 
+  const pendingReportsCount = overviewCount(overview?.pendingReports);
   if (!isAdmin) return <div className="ac-denied"><LockKeyhole size={32} /><h1>Administrator access required</h1><p>This private area is only available to WordWeft administrators.</p><a href="/">Return to WordWeft</a></div>;
 
   return <div className="ac-shell">
@@ -365,7 +375,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       <div className="ac-sidebar-label">WORKSPACE</div>
       <nav className="ac-sidebar-links" aria-label="Admin sections">
         {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={event => navigate(item.key, event.detail === 0 ? event.currentTarget : undefined)} aria-current={section === item.key ? 'page' : undefined}>
-          <item.icon size={18} /> {item.label} {item.key === 'reports' && overview && overview.pendingReports > 0 && <span className="ac-nav-count">{number(overview.pendingReports)}</span>}
+          <item.icon size={18} /> {item.label} {item.key === 'reports' && pendingReportsCount !== null && pendingReportsCount > 0 && <span className="ac-nav-count">{number(pendingReportsCount)}</span>}
         </button>)}
         <a href="/admin/founding-writers"><FileText size={18} /> Writer applications <ArrowDownRight size={15} /></a>
       </nav>
