@@ -190,3 +190,19 @@
     min-inline-size: 0;
   }
 }
+
+/* Preserve the Editor tool names when there is no room beside their icons. */
+@media (max-width: 205px) {
+  .ww-writing-tour .ww-writing-tour-tool-actions button {
+    inline-size: 100%;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 4px;
+    padding-inline: 6px;
+    text-align: center;
+  }
+
+  .ww-writing-tour .ww-writing-tour-tool-actions button > svg {
+    flex-shrink: 0;
+  }
+}
