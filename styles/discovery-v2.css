@@ -184,3 +184,25 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
 .ww-app .v2-discovery .hero-search-wrapper:has([data-hero-placement="inline"]) {
   overflow-anchor: none;
 }
+
+/* At high zoom the List cover must not use up the story's entire text column. */
+@media (max-width: 205px) {
+  .ww-app .v2-browse-results .v2-story-list-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 7px;
+  }
+
+  .ww-app .v2-browse-results .v2-story-list-item > .ww-list-cover-link {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    aspect-ratio: 3 / 4;
+  }
+
+  .ww-app .v2-browse-results .v2-story-list-item h3 {
+    overflow-wrap: anywhere;
+  }
+}
