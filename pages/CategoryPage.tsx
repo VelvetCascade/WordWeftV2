@@ -1,5 +1,5 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
@@ -244,6 +244,32 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       .find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
     destination?.focus();
   }, [books, isLoadingMore]);
+  const rememberVisitedStory = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="/book/"]') : null;
+    const href = link?.getAttribute('href');
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!link || !href || !entryId) return;
+    updateHistoryState({ wordWeftBrowseStoryReturn: {
+      entryId, href, path: window.location.pathname, keyboard: event.detail === 0 && document.activeElement === link,
+    } });
+  };
+  useEffect(() => {
+    if (isLoading || loadError || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftBrowseStoryReturn;
+    if (!saved || saved.entryId !== state.wordWeftEntryId || saved.path !== window.location.pathname) return;
+    const links = catalogResults.current?.querySelectorAll<HTMLAnchorElement>('.ww-book-info h3 a[href], [data-catalog-open]');
+    const title = Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href);
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftBrowseStoryReturn: null });
+      if (!title?.isConnected || document.activeElement !== document.body) return;
+      if (saved.keyboard) title.focus({ preventScroll: true });
+      const bounds = title.getBoundingClientRect();
+      if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) title.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [books, isLoading, loadError, viewMode]);
   const requestSequenceRef = useRef(0);
   const journeyPathRef = useRef(window.location.pathname);
   const initialFiltersRef = useRef({ genre: selectedGenres[0], sort: sortOption });
@@ -925,13 +951,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             }} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Show all stories</button>}
           </div>
         ) : viewMode === 'grid' ? (
-          <div ref={catalogResults} className="ww-catalog-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-10">
+          <div ref={catalogResults} onClickCapture={rememberVisitedStory} className="ww-catalog-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-10">
             {books.map(book => (
               <BookCard key={book.id} book={book} coverTabStop={false} mobileGenreBelowCover onClick={() => navigatePath(`/book/${book.id}`)} />
             ))}
           </div>
         ) : (
-          <div ref={catalogResults} className="flex flex-col gap-6">
+          <div ref={catalogResults} onClickCapture={rememberVisitedStory} className="flex flex-col gap-6">
             {books.map(book => (
               <BookListItem key={book.id} book={book} onClick={() => navigatePath(`/book/${encodeURIComponent(book.id)}`)} />
             ))}
