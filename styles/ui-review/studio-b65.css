@@ -108,3 +108,9 @@
     max-width: 100%;
   }
 }
+
+@media (max-width: 260px) {
+  .ww-writer-v2 .ww-analytics-header select {
+    padding-inline: 8px 14px;
+  }
+}
