@@ -199,6 +199,15 @@ function openLibraryStory(event: React.MouseEvent<HTMLAnchorElement>, open: () =
     open();
 }
 
+const libraryChapterListUnconfirmed = (chapterRows: LibraryBook['chapters']) => chapterRows.some(chapter =>
+    (chapter.status === 'published' && !hasLibraryChapterId(chapter))
+    || !['published', 'draft', 'scheduled'].includes(chapter.status),
+);
+
+const libraryCompletion = (book: LibraryBook, progress?: BookProgress) =>
+    !isReadingFinished(book.chapters, progress) ? 'unfinished'
+        : libraryChapterListUnconfirmed(book.chapters) ? 'unconfirmed' : 'finished';
+
 const LibraryBookCard: React.FC<{
     book: LibraryBook;
     progressInfo?: BookProgress;
@@ -210,12 +219,13 @@ const LibraryBookCard: React.FC<{
     onRestart: (bookId: string) => void;
     selecting: boolean; selected: boolean; selectionBusy: boolean; onSelect: (id: string, control: HTMLInputElement) => void;
 }> = ({ book, progressInfo, readingPlaceUnavailable, readingPlaceLoading = false, storyUnavailable, onOpen, onRemove, onRestart, selecting, selected, selectionBusy, onSelect }) => {
-    const isCompleted = !storyUnavailable && !readingPlaceUnavailable && isReadingFinished(book.chapters, progressInfo);
+    const completion = !storyUnavailable && !readingPlaceUnavailable ? libraryCompletion(book, progressInfo) : 'unfinished';
+    const isCompleted = completion === 'finished';
+    const completionUnconfirmed = completion === 'unconfirmed';
     const publishedCount = new Set(book.chapters.flatMap(chapter =>
         chapter?.status === 'published' && typeof chapter.id === 'string' && chapter.id.trim() ? [chapter.id.trim()] : [],
     )).size;
-    const unknownChapterStatus = book.chapters.some(chapter => (chapter.status === 'published' && !hasLibraryChapterId(chapter))
-        || (chapter.status !== 'published' && chapter.status !== 'draft' && chapter.status !== 'scheduled'));
+    const unknownChapterStatus = libraryChapterListUnconfirmed(book.chapters);
     const releasedChapterLabel = publishedCount ? `${publishedCount.toLocaleString()} ${unknownChapterStatus ? 'known published' : 'published'} ${publishedCount === 1 ? 'chapter' : 'chapters'}`
         : unknownChapterStatus ? 'Released chapter count unavailable' : 'Chapters coming soon';
     const hasStarted = !storyUnavailable && !readingPlaceUnavailable && hasStartedReleasedChapter(book, progressInfo);
@@ -240,15 +250,16 @@ const LibraryBookCard: React.FC<{
         : nextKnownProgress !== null && nextKnownProgress > 0 ? 'Next unfinished: chapter' : 'Next unread: chapter';
     const chapter = book.chapters[chapterIndex];
     const currentChapterTitle = knownLibraryTitle(chapter?.title);
-    const href = readingPlaceUnavailable ? `/book/${encodeURIComponent(book.id.trim())}` : libraryStoryHref(book, progressInfo);
-    const open = () => readingPlaceUnavailable ? navigatePath(href) : onOpen(book);
+    const showDetails = readingPlaceUnavailable || completionUnconfirmed;
+    const href = showDetails ? `/book/${encodeURIComponent(book.id.trim())}` : libraryStoryHref(book, progressInfo);
+    const open = () => showDetails ? navigatePath(href) : onOpen(book);
     const displayTitle = libraryStoryTitle(book.title);
     const overallProgress = knownLibraryProgress(progressInfo?.overallProgress);
     const readingActionHint = React.useId();
     const rawStatus = normalizedReadingStatus(book.readingStatus);
     const displayStatus = rawStatus === 'ongoing' ? 'Ongoing' : rawStatus === 'hiatus' ? 'Hiatus' : rawStatus === 'completed' ? 'Completed' : 'Story status unavailable';
     const newChapterCount = storyUnavailable || readingPlaceUnavailable ? 0 : countNewReleasedChapters(book.chapters, progressInfo);
-    const actionLabel = readingPlaceUnavailable || !publishedCount ? 'Story details' : isCompleted ? displayStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
+    const actionLabel = showDetails || !publishedCount ? 'Story details' : isCompleted ? displayStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
     return (
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
             {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={event => onSelect(book.id, event.currentTarget)} /><span className="sr-only">Select {displayTitle}</span></label>}
@@ -258,7 +269,7 @@ const LibraryBookCard: React.FC<{
             <div className="ww-library-book-copy"><span className="ww-page-eyebrow [overflow-wrap:anywhere]" dir="auto">{book.genres?.[0] || 'A WordWeft story'}</span>{storyUnavailable
                 ? <div className="ww-library-book-title"><h3 dir="auto" tabIndex={-1} data-library-unavailable-title className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3></div>
                 : <a className="ww-library-book-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={readingActionHint} data-library-story={book.id} href={href} onClick={event => openLibraryStory(event, open)}><h3 dir="auto">{displayTitle}</h3></a>}{!storyUnavailable && <span className="sr-only" id={readingActionHint}>{actionLabel}</span>}<p className="ww-library-book-author [overflow-wrap:anywhere]"><bdi dir="auto">{libraryAuthorLabel(book.author?.name)}</bdi> · {displayStatus}</p>{!storyUnavailable && <p dir="auto" className="ww-library-book-summary whitespace-pre-line text-start [overflow-wrap:anywhere]">{savedSynopsis(book)}</p>}
-                {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{displayStatus === 'Completed' ? 'Finished story' : displayStatus === 'Hiatus' ? 'Caught up · Story on hiatus' : displayStatus === 'Ongoing' ? 'Caught up · Ongoing story' : 'Caught up · Story status unavailable'}</span> : hasStarted ? <div className="ww-library-book-progress">{overallProgress !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label={`Reading progress for ${displayTitle}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress} aria-valuetext={libraryProgressLabel(overallProgress)}><span style={{ width: `${overallProgress}%` }} /></div>}<p>{chapter ? <>{hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} {libraryChapterOrdinal(book.chapters, chapterIndex).toLocaleString()}{currentChapterTitle && <>: <bdi dir="auto">{currentChapterTitle}</bdi></>}</> : 'Reading in progress'} · {overallProgress === null ? 'Overall progress unavailable' : `${libraryProgressLabel(overallProgress)} read`}</p></div> : <p className="ww-library-book-chapters">{releasedChapterLabel} · {readingPlaceLoading ? 'Checking reading place…' : readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
+                {storyUnavailable ? <p className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{displayStatus === 'Completed' ? 'Finished story' : displayStatus === 'Hiatus' ? 'Caught up · Story on hiatus' : displayStatus === 'Ongoing' ? 'Caught up · Ongoing story' : 'Caught up · Story status unavailable'}</span> : completionUnconfirmed ? <p className="ww-library-book-chapters">Available chapters read · Full chapter list unconfirmed</p> : hasStarted ? <div className="ww-library-book-progress">{overallProgress !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label={`Reading progress for ${displayTitle}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress} aria-valuetext={libraryProgressLabel(overallProgress)}><span style={{ width: `${overallProgress}%` }} /></div>}<p>{chapter ? <>{hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} {libraryChapterOrdinal(book.chapters, chapterIndex).toLocaleString()}{currentChapterTitle && <>: <bdi dir="auto">{currentChapterTitle}</bdi></>}</> : 'Reading in progress'} · {overallProgress === null ? 'Overall progress unavailable' : `${libraryProgressLabel(overallProgress)} read`}</p></div> : <p className="ww-library-book-chapters">{releasedChapterLabel} · {readingPlaceLoading ? 'Checking reading place…' : readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
             </div>
             {newChapterCount > 0 && <span className="ww-library-update-badge">{newReleasedChaptersLabel(newChapterCount)}</span>}
             {hasStarted && !isCompleted && nextUnreadId && <p className="ww-library-next-unread min-w-0">
@@ -746,7 +757,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         const book = savedBooks.get(id);
                         return book && !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, item) ? [{ book, item }] : [];
                     });
-                    const hasUnfinished = started.some(({ book, item }) => !isReadingFinished(book.chapters, item));
+                    const hasUnfinished = started.some(({ book, item }) => libraryCompletion(book, item) !== 'finished');
                     if (!hasUnfinished) setActiveView(started.length ? started.some(({ book }) => normalizedReadingStatus(book.readingStatus) === 'completed') ? 'finished' : 'caughtup' : 'saved');
                 }
             })
@@ -818,7 +829,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const groups: Record<LibraryView, LibraryBook[]> = { all: [], reading: [], saved: [], finished: [], caughtup: [], updates: [] };
         for (const book of activeShelf.books) {
             const progress = allProgress[book.id];
-            const finished = isReadingFinished(book.chapters, progress);
+            const finished = libraryCompletion(book, progress) === 'finished';
             const started = hasStartedReleasedChapter(book, progress);
             groups.all.push(book);
             if (isUnavailableSavedDraft(book, user.id)) { groups.saved.push(book); continue; }
@@ -1033,6 +1044,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const hasSearchQuery = !reviewingSelection && Boolean(query.trim());
     const searchViewLabel: Record<LibraryView, string> = { all: 'All stories', reading: 'Reading', saved: 'Saved', finished: 'Finished', caughtup: 'Caught up', updates: 'New chapters' };
     const searchMatchesOtherStatuses = activeView !== 'all' && filteredBooks.length === 0 && !!matchingShelfIds?.size;
+    // If all identifiable chapters are read, don’t guess a resume target for an unconfirmed list.
     const resumeBook = !loadError && !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, allProgress[book.id]) && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left, right) => {
         const leftRead = knownLibraryReadTime(allProgress[left.id]?.lastReadTimestamp);
         const rightRead = knownLibraryReadTime(allProgress[right.id]?.lastReadTimestamp);
