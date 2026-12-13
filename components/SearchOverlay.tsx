@@ -168,7 +168,15 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         const option = overlay?.querySelector<HTMLElement>('.search-overlay-item-active');
         if (!overlay || !option) return;
         const backdropScroll = overlay.scrollTop;
+        const panel = option.closest<HTMLElement>('.search-overlay-container');
+        const form = panel?.querySelector('form');
+        const scrollPadding = panel?.style.scrollPaddingBlockStart;
+        // Center within the usable area, not under the pinned search form.
+        if (panel && form && getComputedStyle(form).position === 'sticky') {
+            panel.style.scrollPaddingBlockStart = `${form.getBoundingClientRect().height}px`;
+        }
         option.scrollIntoView({ block: 'center' });
+        if (panel) panel.style.scrollPaddingBlockStart = scrollPadding ?? '';
         overlay.scrollTop = backdropScroll;
     }, [isOpen, overlayRef, selectedByKeyboard, selectedIndex, suggestionsPending]);
 
