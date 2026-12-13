@@ -183,3 +183,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .dark .ac-dialog { background:#2a241f; color:#f5ece4; }
 .dark .ac-decision-form textarea { background:#352c26; color:#f5ece4; border-color:#675449; }
 @media(max-width:520px) { .ac-dialog { padding:19px; } .ac-dialog-header h2 { font-size:24px; } }
+
+@media (pointer: coarse), (max-width: 730px) {
+  .ac-shell :is(.ac-table-link, .ac-table-action) { min-height: 44px; min-width: 44px; }
+}
