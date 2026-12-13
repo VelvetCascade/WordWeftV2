@@ -339,3 +339,37 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     font-size: 11px;
   }
 }
+
+/* Keep each admin destination intact when the horizontal strip cannot show a whole link. */
+@media (max-width: 180px) {
+  .ac-shell .ac-brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-shell .ac-brand small { font-size: 9px; }
+
+  .ac-shell .ac-sidebar-links {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+
+  .ac-shell .ac-sidebar-links > :is(button, a) {
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding-inline: 6px;
+    gap: 5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-shell .ac-sidebar-links > :is(button, a) > svg {
+    flex: none;
+  }
+
+  .ac-shell .ac-sidebar-links > a > svg:last-child { display: none; }
+}
