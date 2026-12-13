@@ -1045,3 +1045,24 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     font-size: 12px;
   }
 }
+
+/* Keep a full Close target beside the Studio menu title at high magnification. */
+@media (max-width: 205px) {
+  .ww-studio-more {
+    padding-inline: 12px;
+  }
+
+  .ww-studio-more > header {
+    gap: 6px;
+  }
+
+  .ww-studio-more > header > strong {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-studio-more > header > button {
+    flex: 0 0 44px;
+    min-inline-size: 44px;
+  }
+}
