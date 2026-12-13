@@ -45,3 +45,15 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
     text-underline-offset: 4px;
   }
 }
+
+@media (forced-colors: active) {
+  .ww-notification-preferences .ww-notification-switch-track {
+    outline: 2px solid ButtonText;
+    outline-offset: -2px;
+  }
+
+  .account-v2-notifications .ww-notification-preferences .ww-notification-switch-track > span {
+    forced-color-adjust: none;
+    background: ButtonText !important;
+  }
+}
