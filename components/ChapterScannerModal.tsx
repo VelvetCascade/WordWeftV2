@@ -56,8 +56,19 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     useEffect(() => {
         if (!isOpen || !stepFocusRequested.current) return;
         stepFocusRequested.current = false;
-        stepContent.current?.scrollTo(0, 0);
-        stepHeading.current?.focus({ preventScroll: true });
+        const content = stepContent.current;
+        const heading = stepHeading.current;
+        content?.scrollTo(0, 0);
+        heading?.focus({ preventScroll: true });
+        if (!content || !heading) return;
+        const bounds = heading.getBoundingClientRect();
+        const viewport = content.getBoundingClientRect();
+        if (bounds.top < viewport.top + 8 || bounds.bottom > viewport.bottom - 8) {
+            const top = bounds.height > viewport.height - 16
+                ? bounds.top - viewport.top - 8
+                : (bounds.top + bounds.bottom - viewport.top - viewport.bottom) / 2;
+            content.scrollBy({ top, behavior: 'instant' });
+        }
     }, [isOpen, step]);
 
     useEffect(() => {
