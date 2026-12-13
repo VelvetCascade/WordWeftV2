@@ -108,3 +108,25 @@
   .ww-writing-tour .ww-writing-tour-header { padding: 8px; gap: 8px; }
   .ww-writing-tour .ww-writing-tour-header h2 { font-size: 18px; }
 }
+
+/* Keep each swipeable tour topic readable without widening its card. */
+@media (max-width: 205px) {
+  .ww-writing-tour .ww-writing-tour-topics button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 4px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .ww-writing-tour .ww-writing-tour-topics button > span {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writing-tour .ww-writing-tour-content {
+    overflow-wrap: anywhere;
+  }
+}
