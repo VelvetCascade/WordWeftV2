@@ -677,7 +677,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 title: decodeGrowthLabel(updated.title) || item.title,
                 description: typeof updated.description === 'string' ? updated.description : item.description,
                 metric: updated.metric === 'minutes' || updated.metric === 'chapters' || updated.metric === 'books' ? updated.metric : item.metric,
-                progress: confirmedProgress ?? item.progress,
+                // A pre-join placeholder is not confirmed reading progress.
+                ...(confirmedProgress === null ? {} : { progress: confirmedProgress }),
                 target: confirmedTarget !== null && confirmedTarget > 0 ? confirmedTarget : item.target,
             } : item));
         } catch (failure) {
