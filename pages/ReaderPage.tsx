@@ -2785,12 +2785,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 {chapterContent.access === 'PREVIEW' ? (
                     <ReaderSignInGate locked={false} onRetryAccess={retrySignedInChapterAccess}
                         storyHref={currentUser ? `/book/${encodeURIComponent(book.id)}` : undefined}
+                        onReturnToStory={() => returnToStory(book.id)}
                         bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
                         locked
                         onRetryAccess={retrySignedInChapterAccess}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
+                        onReturnToStory={() => returnToStory(book.id)}
                         bookTitle={storyDisplayTitle}
                         chapterTitle={chapterDisplayTitle}
                         onAuthenticate={handleAuthenticate}
