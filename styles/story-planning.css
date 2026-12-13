@@ -70,3 +70,10 @@
     outline-offset: 3px;
     border-radius: 4px;
 }
+
+@media (forced-colors: active) {
+  .ww-plan-segmented button[aria-pressed="true"] {
+    border: 2px solid ButtonText;
+    font-weight: 650;
+  }
+}
