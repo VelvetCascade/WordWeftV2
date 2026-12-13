@@ -667,7 +667,21 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </button>
                             {cardDownloadMessage === 'requested' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
                             {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
-                            {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                            {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
+                                if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing
+                                    || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                event.currentTarget.open = false;
+                                const summary = event.currentTarget.querySelector('summary');
+                                if (!summary) return;
+                                summary.focus({ preventScroll: true });
+                                const frame = sharePanelRef.current?.getBoundingClientRect();
+                                const bounds = summary.getBoundingClientRect();
+                                if (frame && (bounds.top < frame.top || bounds.bottom > frame.bottom)) {
+                                    summary.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                                }
+                            }}>
                                 <summary tabIndex={0} className="min-h-11 cursor-pointer py-3 font-semibold focus-visible:outline focus-visible:outline-2">Read card as text</summary>
                                 <div className="space-y-2 pb-3 [overflow-wrap:anywhere]">
                                     <p className="font-semibold"><bdi>{author.name}</bdi></p>
