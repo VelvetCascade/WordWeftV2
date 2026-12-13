@@ -684,6 +684,22 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             const rowId = `notification-${n.id}`;
                             return <Row
                                 key={n.id} id={rowId} href={notificationHref} tabIndex={actionable ? undefined : -1}
+                                onFocus={event => {
+                                    const row = event.currentTarget;
+                                    if (event.target !== row || !row.matches(':focus-visible')) return;
+                                    requestAnimationFrame(() => {
+                                        if (document.activeElement !== row || !row.isConnected) return;
+                                        const lead = row.querySelector('.ww-notification-copy > p');
+                                        if (!lead) return;
+                                        const bounds = lead.getBoundingClientRect();
+                                        const x = bounds.left + bounds.width / 2;
+                                        const y = bounds.top + Math.min(16, bounds.height / 2);
+                                        if (y >= 0 && y < window.innerHeight && row.contains(document.elementFromPoint(x, y))) return;
+                                        const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+                                        const top = Math.max(12, (header?.bottom ?? 0) + 12);
+                                        window.scrollBy({ top: row.getBoundingClientRect().top - top, behavior: 'instant' });
+                                    });
+                                }}
                                 onClick={actionable ? (event: React.MouseEvent<HTMLElement>) => {
                                     if (notificationHref) {
                                         if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
