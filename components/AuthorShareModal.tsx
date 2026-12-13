@@ -167,14 +167,14 @@ function getPosterText(author: AuthorShareModalProps['author'], books: Book[], i
         const ids = new Set<string>();
         return sum + publicChapters(book).filter(chapter => {
             const id = typeof chapter.id === 'string' ? chapter.id.trim() : '';
-            if (!id) return true;
-            if (ids.has(id)) return false;
+            if (!id || ids.has(id)) return false;
             ids.add(id);
             return true;
         }).length;
     }, 0);
     const chapterTotalIncomplete = incomplete || books.some(book => book.chapters.some(chapter =>
-        chapter?.status !== 'published' && chapter?.status !== 'draft' && chapter?.status !== 'scheduled',
+        (chapter?.status !== 'published' && chapter?.status !== 'draft' && chapter?.status !== 'scheduled')
+        || (chapter.status === 'published' && (typeof chapter.id !== 'string' || !chapter.id.trim())),
     ));
     const wordsRead = author.stats?.totalWordsRead;
     const showWordsRead = author.publicReadingStats === true && typeof wordsRead === 'number'
@@ -187,7 +187,7 @@ function getPosterText(author: AuthorShareModalProps['author'], books: Book[], i
             { label: incomplete ? 'Stories Shown' : 'Published Works', value: count(books.length) },
             { label: 'Followers', value: followers === undefined ? 'Unavailable' : followers.toLocaleString() },
             showWordsRead ? { label: 'Words Read', value: wordsRead.toLocaleString() }
-                : { label: chapterTotalIncomplete ? 'Known Published Chapters' : 'Published Chapters', value: count(chapters) },
+                : { label: chapterTotalIncomplete ? 'Known Published Chapters' : 'Published Chapters', value: chapterTotalIncomplete && chapters === 0 ? 'Unavailable' : count(chapters) },
         ] as const,
     };
 }
