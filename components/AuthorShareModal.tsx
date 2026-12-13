@@ -595,7 +595,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             <hr className="border-gray-200 dark:border-dark-border" />
 
                             <div className="flex flex-col gap-2">
-                                <label htmlFor={`${tabId}-public-link`} className="cursor-text text-xs font-semibold uppercase tracking-wider text-gray-500">Profile Link</label>
+                                <label htmlFor={`${tabId}-public-link`} className="cursor-text text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-[var(--ww-muted)]">Profile Link</label>
                                 <div className="flex gap-2">
                                     <input id={`${tabId}-public-link`} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
                                     <button onClick={handleCopyLink} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} aria-busy={copying || undefined} aria-disabled={copying || undefined} aria-label={copying ? 'Copying author link' : copied ? 'Author link copied' : 'Copy author link'} className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}>
