@@ -113,7 +113,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-state { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:65px 20px; color:var(--ac-copy); text-align:center; }
 .ac-state h3 { margin:0; }
 .ac-state p { margin:0; line-height:1.6; font-size:12px; }
-.ac-state button { margin-top:7px; }
+.ac-state button { margin-top:7px; min-height:44px; min-width:44px; }
 .ac-spin { animation:ac-spin 1s linear infinite; }
 @keyframes ac-spin { to { transform:rotate(360deg); } }
 .ac-empty { padding:50px 20px!important; text-align:center; color:#99887d!important; font-size:12px!important; }
