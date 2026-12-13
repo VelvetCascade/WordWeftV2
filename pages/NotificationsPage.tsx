@@ -483,9 +483,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         setShowSettings(false);
                         preferencesToggle.current?.focus();
                     }} className="ww-notification-preferences bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border shadow-sm p-5 mb-5 max-[480px]:p-[16px] animate-fade-in">
-                        <h3 id="notification-preferences-heading" ref={preferencesHeading} tabIndex={-1} className="font-sans m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                        <h2 id="notification-preferences-heading" ref={preferencesHeading} tabIndex={-1} className="font-sans tracking-[-0.015em] m-0 mb-4 text-[15px] font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             Notification Preferences
-                        </h3>
+                        </h2>
                         <p id="notification-preferences-save-help" className="mb-2 text-sm text-text-body dark:text-dark-text-body">Each switch saves on its own. There’s no separate Save button.</p>
                         {invalidPreferences ? <div className="mb-3">
                             <p role="status" id="notification-pref-check">{checkingPreferences ? 'Checking your notification preferences…'
