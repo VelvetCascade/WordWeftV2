@@ -15,6 +15,7 @@ interface GoogleProfileCompletionProps {
 export function GoogleProfileCompletion({ user, onComplete, onCancel }: GoogleProfileCompletionProps) {
     const [username, setUsername] = useState('');
     const [usernameCleaned, setUsernameCleaned] = useState(false);
+    const [usernamePasteTooLong, setUsernamePasteTooLong] = useState(false);
     const [bio, setBio] = useState('');
     const [bioPasteWarning, setBioPasteWarning] = useState(0);
     const bioPasteTooLong = bioPasteWarning > 0;
@@ -107,8 +108,29 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                                 type="text"
                                 required
                                 value={username}
-                                aria-describedby={usernameCleaned ? "google-username-rules google-username-cleaned" : "google-username-rules"}
+                                aria-describedby={["google-username-rules", usernameCleaned && "google-username-cleaned", usernamePasteTooLong && "google-username-paste-limit"].filter(Boolean).join(" ")}
+                                onPaste={event => {
+                                    const input = event.currentTarget;
+                                    const pasted = event.clipboardData.getData('text/plain');
+                                    const clean = pasted.replace(/[^a-zA-Z0-9_]/g, '');
+                                    const from = input.selectionStart ?? input.value.length;
+                                    const to = input.selectionEnd ?? from;
+                                    if (input.value.length - (to - from) + clean.length > input.maxLength) {
+                                        event.preventDefault();
+                                        setUsernameCleaned(false);
+                                        setUsernamePasteTooLong(true);
+                                    } else if (pasted !== clean) {
+                                        event.preventDefault();
+                                        setUsernamePasteTooLong(false);
+                                        setUsernameCleaned(true);
+                                        if (clean) {
+                                            input.setRangeText(clean, from, to, 'end');
+                                            setUsername(input.value);
+                                        }
+                                    }
+                                }}
                                 onChange={e => {
+                                    setUsernamePasteTooLong(false);
                                     const clean = e.target.value.replace(/[^a-zA-Z0-9_]/g, '');
                                     setUsernameCleaned(clean !== e.target.value);
                                     setUsername(clean);
@@ -117,7 +139,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                                 placeholder="creative_writer42"
                             />
                         </div>
-                        <p id="google-username-rules" className="text-xs text-text-body dark:text-dark-text-body mt-2">Use 3–20 characters: A–Z, a–z, 0–9, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}
+                        <p id="google-username-rules" className="text-xs text-text-body dark:text-dark-text-body mt-2">Use 3–20 characters: A–Z, a–z, 0–9, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}{usernamePasteTooLong && <p id="google-username-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. The username can be up to {(20).toLocaleString()} characters.</p>}
                     </div>
 
                     <div>
