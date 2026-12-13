@@ -48,6 +48,13 @@
 .fw-field em { display:block; margin-top:7px; color:#555a55; font-size:11px; font-style:normal; text-align:right; }
 .fw-field input[type=file] { padding:12px; font-size:12px; }
 .fw-field input[type=file]::file-selector-button { padding:7px 10px; margin-right:12px; border:1px solid #d9d3c9; border-radius:5px; background:#f5f2eb; color:#6b432f; font:500 11px 'Rubik',sans-serif; cursor:pointer; }
+/* The status under the chapter picker already shows the full filename. Give
+   the native button the space instead of squeezing in a clipped second copy. */
+.fw-field #fw-chapter-file { padding:4px; color:transparent !important; }
+.fw-field #fw-chapter-file::file-selector-button {
+  inline-size:100%; min-height:44px; margin:0; padding:8px;
+  font:600 .8rem/1.25 'Rubik',sans-serif; white-space:normal; overflow-wrap:anywhere;
+}
 .fw-sample-group { display:grid; gap:14px; padding:18px; border:1px solid #dce3d7; border-radius:8px; background:#f6f7f1; }
 .fw-sample-group strong { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:500; }
 .fw-sample-group p { font-size:11px; color:#6c716d; line-height:1.8; margin:6px 0 0; overflow-wrap:anywhere; }
