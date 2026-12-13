@@ -412,9 +412,17 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
             : cardStatus === 'error' ? cardRetryButton.current : cardDownloadButton.current;
         next?.focus();
     }, [activeTab, authorBooksIncomplete, authorBooksStatus, cardStatus, isOpen]);
-    const retryAuthorBooks = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const preserveCardRetryFocus = (event: React.MouseEvent<HTMLButtonElement>) => {
         retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
-        if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });
+        if (!retryCardFocus.current) return;
+        const intro = cardIntroRef.current;
+        intro?.focus({ preventScroll: true });
+        requestAnimationFrame(() => {
+            if (intro && document.activeElement === intro) intro.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+    };
+    const retryAuthorBooks = (event: React.MouseEvent<HTMLButtonElement>) => {
+        preserveCardRetryFocus(event);
         setCardStatus('loading');
         onRetryAuthorBooks?.();
     };
@@ -644,8 +652,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 </div>
                             </div>}
                             {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="font-semibold underline" onClick={event => {
-                                retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
-                                if (retryCardFocus.current) cardIntroRef.current?.focus({ preventScroll: true });
+                                preserveCardRetryFocus(event);
                                 setCardAttempt(value => value + 1);
                             }}>Try again</button></p>}
                             {/* Canvas Preview */}
