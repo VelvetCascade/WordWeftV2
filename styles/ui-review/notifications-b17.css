@@ -11,3 +11,15 @@
     min-width: 0;
   }
 }
+
+/* At high zoom, keep long filter labels out of their neighbors. */
+@media (max-width: 280px) {
+  .ww-app .account-v2-notifications .ww-notification-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ww-app .account-v2-notifications .ww-notification-tabs > button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
