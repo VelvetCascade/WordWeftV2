@@ -173,6 +173,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteReturnFocus = useRef<HTMLButtonElement | null>(null);
     const cardRef = useRef<HTMLElement>(null);
     const openStoryLink = useRef<HTMLAnchorElement>(null);
+    const openAuthorLink = useRef<HTMLAnchorElement>(null);
     const restoreOpeningFocus = useRef<boolean | HTMLButtonElement>(false);
     const feedRecoveryTrigger = useRef<HTMLButtonElement | null>(null);
     const retryOpeningButton = useRef<HTMLButtonElement>(null);
@@ -183,21 +184,24 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const current = cards[index];
     const currentOpeningKey = current ? hookOpeningKey(current) : '';
+    const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId.trim() : null;
     const currentReactionError = current && reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId ? reactionError : null;
     const checkingReaction = currentReactionError?.needsCheck === true;
-    const saveOpeningReturn = useCallback((target?: 'card' | 'link') => {
+    const saveOpeningReturn = useCallback((target?: 'card' | 'link' | 'author') => {
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftHookReturn: target && current && entryId
-            ? { entryId, viewerId, bookId: current.bookId, chapterId: current.chapterId, target }
+            ? { entryId, viewerId, bookId: current.bookId, chapterId: current.chapterId, target, ...(target === 'author' ? { authorId: openingAuthorId } : {}) }
             : undefined });
-    }, [current, viewerId]);
+    }, [current, openingAuthorId, viewerId]);
     useEffect(() => {
         if (loading || !current || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const destination = state.wordWeftHookReturn;
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.viewerId !== viewerId ||
             destination.bookId !== current.bookId || destination.chapterId !== current.chapterId) return;
-        const control = destination.target === 'link' ? openStoryLink.current : cardRef.current;
+        const control = destination.target === 'link' ? openStoryLink.current
+            : destination.target === 'author' && destination.authorId === openingAuthorId ? openAuthorLink.current ?? cardRef.current
+                : cardRef.current;
         if (!control) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftHookReturn: undefined });
@@ -207,11 +211,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             if (rect.top < 80 || rect.bottom > window.innerHeight - 70) control.scrollIntoView({ block: 'center' });
         });
         return () => cancelAnimationFrame(frame);
-    }, [current, loading, viewerId]);
+    }, [current, loading, openingAuthorId, viewerId]);
     const matchedOpeningGenres = displayOpeningGenres(current?.matchedGenres);
     const previewOpeningGenres = displayOpeningGenres(current?.genres).slice(0, 3);
     const openingAuthor = hookDisplayText(current?.authorName) || null;
-    const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId.trim() : null;
     const openingTitle = hookDisplayText(current?.title) || 'Untitled story';
     const openingChapterTitle = hookDisplayText(current?.chapterTitle) || 'Untitled chapter';
     const rawOpeningExcerpt = typeof current?.excerpt === 'string' && current.excerpt.trim() ? current.excerpt : '';
@@ -752,7 +755,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <div className="wv-hook-reading">
                         <div className="wv-hook-identity"><div className="wv-hook-meta"><span dir="auto">{openingChapterTitle}</span><span>{openingReadingTime}</span></div>
                         <h2 dir="auto">{openingTitle}</h2>{openingAuthor && openingAuthorId
-                            ? <a className="wv-hook-author" href={`/author/${encodeURIComponent(openingAuthorId)}`}>by <bdi dir="auto">{openingAuthor}</bdi></a>
+                            ? <a className="wv-hook-author" ref={openAuthorLink} href={`/author/${encodeURIComponent(openingAuthorId)}`} onClick={event => {
+                                if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                saveOpeningReturn(event.detail === 0 && document.activeElement === event.currentTarget ? 'author' : undefined);
+                            }}>by <bdi dir="auto">{openingAuthor}</bdi></a>
                             : <span className="wv-hook-author">{openingAuthor ? <>by <bdi dir="auto">{openingAuthor}</bdi></> : 'Author unavailable'}</span>}</div>
                         {matchedOpeningGenres.length > 0 && <p className="wv-hook-match">Matched to {matchedOpeningGenres.map((genre, index) => <React.Fragment key={genre}>{index > 0 && ' + '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}</p>}
                         {openingExcerpt
