@@ -177,8 +177,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             setResultCounts(previous => ({
                 ...(previous.query === q.trim() ? previous : {}),
                 query: q.trim(),
-                ...(data.books ? { books: verifiedTotal(data.books.total, visibleBookCount) } : {}),
-                ...(data.authors ? { authors: verifiedTotal(data.authors.total, visibleAuthorCount) } : {}),
+                ...(data.books ? { books: verifiedTotal(data.books.total, visibleBookCount) } : data.unavailable === 'books' ? { books: undefined } : {}),
+                ...(data.authors ? { authors: verifiedTotal(data.authors.total, visibleAuthorCount) } : data.unavailable === 'authors' ? { authors: undefined } : {}),
             }));
             if (page === 0) {
                 if (keepReadable && data.unavailable) {
