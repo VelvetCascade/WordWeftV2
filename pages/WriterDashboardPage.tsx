@@ -12,7 +12,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
 import { DisclosureMenu } from '../components/DisclosureMenu';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
-import { loadWriterComments, writerCommentTimestamp, writerCommentTargets, filterWriterComments, writerThreadReplies, writerCommentPath, isWriterCommentPassage, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
+import { loadWriterComments, writerCommentTimestamp, writerCommentDayWithoutTimeZone, writerCommentActivityTimestamp, writerCommentTargets, filterWriterComments, writerThreadReplies, writerCommentPath, isWriterCommentPassage, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
 
 import { WriterReplyForm } from '../components/WriterReplyForm';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
@@ -56,8 +56,16 @@ function InboxReaderMessage({ text, context }: { text: string; context: string }
 function InboxCommentDate({ value }: { value: string | null | undefined }) {
     const timestamp = writerCommentTimestamp(value);
     if (!Number.isFinite(timestamp) || typeof value !== 'string') return <span className="ww-studio-comment-date">Date unavailable</span>;
+    const source = value.trim();
+    const dayWithoutTimeZone = writerCommentDayWithoutTimeZone(source);
+    if (dayWithoutTimeZone) {
+        const calendarDay = new Date(`${dayWithoutTimeZone}T00:00:00Z`);
+        return <time dateTime={dayWithoutTimeZone}>{calendarDay.toLocaleDateString(undefined, {
+            year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+        })} · Time zone not specified</time>;
+    }
     const date = new Date(timestamp);
-    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(source);
     const displayed = date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', ...(dateOnly ? { timeZone: 'UTC' } : {}) });
     const exact = dateOnly ? undefined : date.toLocaleString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
@@ -440,7 +448,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             const visible = new Set(inboxComments);
             return filterWriterComments(comments,currentUser.id,'all',inboxBookId,lastInboxVisit,repliesByThread).some(thread =>
                 !visible.has(thread) && [thread, ...(repliesByThread.get(thread) ?? []).map(({ comment }) => comment)].some(activity =>
-                    activity.userId !== currentUser.id && !Number.isFinite(writerCommentTimestamp(activity.createdAt))));
+                    activity.userId !== currentUser.id && !Number.isFinite(writerCommentActivityTimestamp(activity.createdAt))));
         })();
     useLayoutEffect(() => {
         if (view !== 'comments' || readView() !== 'comments' || readInboxThread() || commentsLoading || resolvedConversationSource !== commentsSourceKey) return;
@@ -664,7 +672,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 {returnedThreadUnavailable && <p role="status" className="mb-2 text-sm">That discussion is no longer shown here. Your inbox filters are still applied.</p>}
                 {inboxStoryTitle && <p role="status" className="mb-2 text-sm font-medium text-[var(--studio-ink)] [overflow-wrap:anywhere]">Showing comments for: <bdi>{inboxStoryTitle}</bdi></p>}
                 <p id="writer-inbox-filter-help" className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
-                {newFilterOmitsUndatedActivity && <p role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">Some reader activity has no usable date. Check All comments to review those conversations.</p>}
+                {newFilterOmitsUndatedActivity && <p role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">Some reader activity has no confirmed time. Check All comments to review those conversations.</p>}
                 {commentsError&&<div role="alert" className="ww-studio-alert"><span id="writer-inbox-request-error" dir="auto" className="[overflow-wrap:anywhere]">{comments.length ? commentsError : 'Reader comments couldn’t load. Try again.'}</span><button type="button" ref={inboxRetryButton} aria-describedby="writer-inbox-request-error" onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                         inboxRetryFocus.current = replyScope;

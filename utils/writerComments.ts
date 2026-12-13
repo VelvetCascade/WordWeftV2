@@ -24,6 +24,15 @@ export function writerCommentTargets(books: readonly Book[]): ChapterCommentTarg
     );
 }
 
+/** A date plus a local clock still has no absolute time without an offset. */
+export const writerCommentDayWithoutTimeZone = (value: unknown) =>
+    typeof value === 'string'
+        ? /^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/u.exec(value.trim())?.[1]
+        : undefined;
+
+export const writerCommentActivityTimestamp = (value: unknown): number =>
+    writerCommentDayWithoutTimeZone(value) ? NaN : writerCommentTimestamp(value);
+
 export function writerCommentTimestamp(value: unknown): number {
     const source = typeof value === 'string' ? value.trim() : '';
     if (!source || /^\d+$/u.test(source)) return NaN;
@@ -140,7 +149,7 @@ export function filterWriterComments(comments: readonly ReaderComment[], writerI
         const replied = replies.some(reply => reply.userId === writerId);
         if (filter === 'replied') return replied;
         if (filter === 'unanswered') return !replied;
-        if (filter === 'new') return [comment, ...replies].some(activity => activity.userId !== writerId && (!Number.isFinite(priorVisit) || writerCommentTimestamp(activity.createdAt) > priorVisit));
+        if (filter === 'new') return [comment, ...replies].some(activity => activity.userId !== writerId && (!Number.isFinite(priorVisit) || writerCommentActivityTimestamp(activity.createdAt) > priorVisit));
         return true;
     });
 }
