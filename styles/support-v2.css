@@ -486,19 +486,19 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 
 /* Leave room for the full FAQ question and its disclosure icon at high zoom. */
 @media (max-width: 240px) {
-  .wv-discovery-faq .wv-faq summary {
+  :is(.wv-discovery-faq, .wv-help-grid) .wv-faq summary {
     gap: 6px;
     overflow-wrap: anywhere;
   }
 }
 
 @media (max-width: 155px) {
-  .wv-discovery-faq .wv-faq summary {
+  :is(.wv-discovery-faq, .wv-help-grid) .wv-faq summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .wv-discovery-faq .wv-faq summary > svg { justify-self: end; }
+  :is(.wv-discovery-faq, .wv-help-grid) .wv-faq summary > svg { justify-self: end; }
 }
 
 /* Keep both rating-scale endpoints in view when the labels no longer fit side by side. */
