@@ -239,3 +239,14 @@
   .signup-password-rule { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 8px; row-gap: 2px; }
   .signup-password-rule .signup-password-rule-status { grid-column: 2; max-width: none; text-align: start; }
 }
+
+/* Keep notification text readable when large type leaves a narrow message column. */
+@media (max-width: 480px) {
+  .account-v2-notifications .ww-notification-row > :is(.ww-notification-symbol, .ww-notification-avatar) {
+    width: clamp(28px, 9vw, 40px);
+    height: clamp(28px, 9vw, 40px);
+  }
+  .account-v2-notifications .ww-notification-unread-dot {
+    display: none; /* The visible Unread label remains. */
+  }
+}

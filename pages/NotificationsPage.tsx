@@ -747,7 +747,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             >
                                 {/* Icon / Avatar */}
                                 {n.metadata?.actorAvatar ? (
-                                    <ResilientImage src={n.metadata.actorAvatar} alt="" aria-hidden="true" fallbackLabel={copy.actor} className="w-10 h-10 rounded-full object-cover flex-shrink-0 shadow-sm" />
+                                    <ResilientImage src={n.metadata.actorAvatar} alt="" aria-hidden="true" fallbackLabel={copy.actor} className="ww-notification-avatar w-10 h-10 rounded-full object-cover flex-shrink-0 shadow-sm" />
                                 ) : (
                                     <div className="ww-notification-symbol w-10 h-10 rounded-full bg-gray-100 dark:bg-dark-surface-alt flex items-center justify-center flex-shrink-0 text-xl shadow-inner text-gray-700 dark:text-gray-300">
                                         {getNotificationIcon(n.type)}
@@ -776,7 +776,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 </div>
                                 {/* Unread dot */}
                                 {!n.read && (
-                                    <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0 mt-3" />
+                                    <span aria-hidden="true" className="ww-notification-unread-dot w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0 mt-3" />
                                 )}
                             </Row>;
                         })}</section>)
