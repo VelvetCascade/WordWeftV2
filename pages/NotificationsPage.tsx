@@ -532,7 +532,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 </button>
                             </div>
                         ))}
-                        <button type="button" className="ww-notification-clear-search mt-3 min-h-11" onClick={() => { setShowSettings(false); preferencesToggle.current?.focus(); }}>Close preferences</button>
+                        <button type="button" className="ww-notification-clear-search mt-3 min-h-11" aria-label="Close preferences" onClick={() => { setShowSettings(false); preferencesToggle.current?.focus(); }}><span className="hidden max-[150px]:inline">Close</span><span className="max-[150px]:hidden">Close preferences</span></button>
                     </div>
                 )}
 
