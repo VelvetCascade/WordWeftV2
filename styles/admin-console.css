@@ -273,3 +273,37 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 330px) {
+  .ac-queue-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 16px;
+    grid-template-areas: "icon count arrow" "label label label";
+    gap: 6px;
+  }
+
+  .ac-queue-row > .ac-queue-icon {
+    grid-area: icon;
+    width: 28px;
+    height: 28px;
+  }
+
+  .ac-queue-row > span:nth-child(2) {
+    grid-area: label;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-queue-row > b {
+    grid-area: count;
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-queue-row > svg {
+    grid-area: arrow;
+    width: 16px;
+  }
+}
