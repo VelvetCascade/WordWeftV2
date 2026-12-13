@@ -238,7 +238,11 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const attachedStoryTitle = typeof post.attachment?.title === "string" && post.attachment.title.trim() ? post.attachment.title.trim() : "Untitled story";
   const postActionTitleId = React.useId();
   const warningSummaryId = React.useId();
-  const visiblePostTitleId = showContent && !hidden && postTitle ? postActionTitleId : undefined;
+  const recommendedStory = communityCardLabel(post.attachment?.title);
+  const recommendationHeading = post.type === 'RECOMMENDATION' && !postTitle
+    ? recommendedStory ? <>Recommendation: <bdi dir="auto" className="[overflow-wrap:anywhere]">{recommendedStory}</bdi></> : 'Reading recommendation'
+    : null;
+  const visiblePostTitleId = showContent && !hidden && (postTitle || recommendationHeading) ? postActionTitleId : undefined;
   const circle = post.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
   const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
@@ -261,7 +265,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       event.stopPropagation();
       setMenuOpen(false);
       menuTrigger.current?.focus({ preventScroll: true });
-    }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu"><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for <bdi dir="auto" className="[overflow-wrap:anywhere]">{post.title}</bdi></> : "Post actions"}</p>
+    }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu"><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for {postTitle ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{postTitle}</bdi> : recommendationHeading}</> : "Post actions"}</p>
       {post.canEdit && post.status === 'ACTIVE' && <>{circle && Array.isArray(post.contentWarnings) && <button onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           menuTrigger.current?.focus({ preventScroll: true });
@@ -286,9 +290,10 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       {hidden ? <div className="community-warning-gate"><ShieldAlert size={22} aria-hidden="true" /><strong>Read on your terms</strong><ul id={warningSummaryId} aria-label="Content warnings" className="m-0 list-disc pl-4">{contentWarnings.map((warning, i) => <li key={i}>{WARNING_LABELS[warning] || 'Content note unavailable'}</li>)}</ul><button className="community-button" ref={warningToggle} aria-describedby={warningSummaryId} onClick={event => setWarningRevealed(true, event)} aria-expanded={false}>Reveal post</button></div> : <div className="community-post-content">
         {contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle min-h-11" aria-describedby={visiblePostTitleId} ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content</button>}
         {!detail && !postTitle && post.type === 'UPDATE' && <h2 className="community-post-title"><a href={href}>Community update</a></h2>}
+        {!detail && recommendationHeading && <h2 id={visiblePostTitleId} className="community-post-title"><a href={href}>{recommendationHeading}</a></h2>}
         {detail && !postTitle && post.type !== 'UPDATE' && post.type !== 'RECOMMENDATION' && <h1 className="community-post-title">{post.type === 'POLL' ? 'Community poll' : post.type === 'WORKSHOP' ? 'Writing workshop' : post.type === 'RELEASE' ? 'New release' : 'Community discussion'}</h1>}
         {detail && !postTitle && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
-          ? <h1 className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : typeof post.attachment?.title === 'string' && post.attachment.title.trim() ? <>Recommendation: <bdi dir="auto">{post.attachment.title.trim()}</bdi></> : "Reading recommendation"}</h1>
+          ? <h1 id={visiblePostTitleId} className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : recommendationHeading}</h1>
           : postTitle && (detail ? <h1 id={visiblePostTitleId} dir="auto" className="community-post-title">{postTitle}</h1> : <h2 id={visiblePostTitleId} dir="auto" className="community-post-title"><a href={href}>{postTitle}</a></h2>)}
         <p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{readableBody}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
