@@ -1312,10 +1312,17 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             const inserted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
             const exceedsLimit = field.value.length - (field.selectionEnd - field.selectionStart) + inserted.length > field.maxLength;
             setAuthorNotePasteWarning(exceedsLimit);
-            if (exceedsLimit) event.preventDefault();
+            if (exceedsLimit) {
+                event.preventDefault();
+                requestAnimationFrame(() => {
+                    if (document.activeElement !== field) return;
+                    const warning = document.getElementById(`chapter-author-note-paste-warning-${location}`);
+                    warning?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                });
+            }
         }} placeholder="Add context without spoiling the chapter." /></label>
-        {!chapterDetailsUnavailable && <p id={`chapter-author-note-count-${location}`} className="text-sm text-text-body dark:text-dark-text-body">{disclaimerNote.length.toLocaleString()} of {(1000).toLocaleString()} characters used.</p>}
         {authorNotePasteWarning && <p id={`chapter-author-note-paste-warning-${location}`} role="status">Nothing was pasted. Shorten what you copied or free up space in your author note first.</p>}
+        {!chapterDetailsUnavailable && <p id={`chapter-author-note-count-${location}`} className="text-sm text-text-body dark:text-dark-text-body">{disclaimerNote.length.toLocaleString()} of {(1000).toLocaleString()} characters used.</p>}
         <details className={`chapter-disclosure-editor ${contentWarnings.length ? hasMatureWarnings ? 'has-warnings has-mature-warnings' : 'has-warnings' : ''}`}>
             <summary><span id={`editor-chapter-warning-label-${location}`} className="ww-editor-warning-label">{contentWarnings.length ? <AlertTriangle size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}Content warnings</span><span className="ww-editor-warning-count">{isLoadingContent ? 'Loading' : contentLoadError ? 'Unavailable' : contentWarnings.length ? `${contentWarnings.length.toLocaleString()} selected` : 'None'}<ChevronDown size={15} aria-hidden="true" /></span></summary>
             <p id={`editor-chapter-warning-help-${location}`} className="ww-editor-warning-guidance">Optional: select what applies. Readers see these before opening this chapter. Violence, strong language, substance use and discrimination require Teen (13+) or higher; gore, sexual content, abuse and self harm require Mature (18+).</p>
