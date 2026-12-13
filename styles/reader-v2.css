@@ -960,4 +960,10 @@
     border: 2px solid ButtonText;
     font-weight: 600;
   }
+  .ww-library-v2 .ww-library-status-tabs button:not([aria-pressed="true"]) {
+    border-bottom-style: hidden;
+  }
+  .ww-library-v2 .ww-library-status-tabs button[aria-pressed="true"] {
+    border-bottom-color: Highlight;
+  }
 }
