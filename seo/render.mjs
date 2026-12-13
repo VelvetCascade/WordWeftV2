@@ -78,7 +78,7 @@ export function renderPublicBody(route, data) {
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
     const portfolio = data.portfolioUnavailable
-      ? `<p>Published stories couldn’t be loaded.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry published stories</a>`
+      ? `<p>${data.portfolioWrongPage ? 'WordWeft returned a different page. Retry to load the requested stories.' : 'Published stories couldn’t be loaded.'}</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry published stories</a>`
       : data.books.length
         ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry missing stories</a>` : '') + bookCards(data.books)
         : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
@@ -191,12 +191,15 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     } else if (route.kind === 'author') {
       data = await fetchJson(`/author/${segment(route.id)}?page=${route.page}`);
       if (!data) return error(404, 'Author page unavailable', 'This author page is unavailable.');
-      if (route.page > 1 && Array.isArray(data.books) && !data.books.length) {
-        if (!data.author) return error(404, 'Author page unavailable', 'This author page is unavailable.');
-        return error(404, 'No stories on this page', 'Go to the first page to see this author’s published stories.', { backToFirstPage: true });
-      }
+      const portfolioPage = typeof data.page === 'string' && /^\d+$/.test(data.page.trim()) ? Number(data.page) : data.page;
       if (!Array.isArray(data.books)) data = { ...data, books: [], portfolioUnavailable: true };
-      else {
+      else if (portfolioPage != null && portfolioPage !== route.page) {
+        data = { ...data, books: [], portfolioUnavailable: true, portfolioWrongPage: true };
+      } else {
+        if (route.page > 1 && !data.books.length) {
+          if (!data.author) return error(404, 'Author page unavailable', 'This author page is unavailable.');
+          return error(404, 'No stories on this page', 'Go to the first page to see this author’s published stories.', { backToFirstPage: true });
+        }
         const books = catalogStoryRows(data.books);
         const incompleteStories = hasIncompleteCatalogStories(data.books);
         data = { ...data, books, incompleteStories, portfolioUnavailable: incompleteStories && !books.length };
