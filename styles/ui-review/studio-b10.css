@@ -10,6 +10,19 @@
   background: var(--ac-paper);
 }
 
+/* On narrow screens, the last columns must stay clickable when they
+   overlap the pinned title at the end of the horizontal scroll. */
+@media (max-width: 480px) {
+  .ac-shell .ac-table:has(.ac-story) :is(th, td):nth-last-child(-n+2) {
+    position: relative;
+    z-index: 2;
+  }
+
+  .ac-shell .ac-table:has(.ac-story) td:nth-last-child(-n+2) {
+    background: var(--ac-paper);
+  }
+}
+
 /* The guide's section labels and active marker should be readable in dark mode. */
 .dark .ww-writer-v2 .ww-editor-world-guide > nav button {
   color: var(--studio-muted);
