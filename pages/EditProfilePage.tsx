@@ -11,7 +11,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ImageUpload } from '../components/ImageUpload';
 import { ResilientImage } from '../components/ResilientImage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { goBackOrReplace } from '../utils/navigation';
+import { getReturnNavigation, goBackOrReplace } from '../utils/navigation';
 import '../styles/quality.css';
 import { MAX_FAVORITE_GENRES } from '../utils/onboarding';
 
@@ -567,6 +567,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
 
   const [confirmCancelSettings, setConfirmCancelSettings] = useState(false);
+  const backLabel = getReturnNavigation('/profile', 'Back to your profile').label;
   const discardSettingsAndLeave = () => {
     setConfirmCancelSettings(false);
     updateHistoryState({ wordWeftSettings: undefined });
@@ -590,10 +591,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           <button
             type="button"
             onClick={handleCancel}
-            aria-label="Back to your profile"
-            className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-dark-surface-alt transition-colors"
+            aria-label={backLabel}
+            title={backLabel}
+            className="group/back relative shrink-0 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-dark-surface-alt transition-colors"
           >
-            <ArrowLeftIcon className="w-6 h-6" />
+            <ArrowLeftIcon aria-hidden="true" className="w-6 h-6" />
+            <span aria-hidden="true" className="pointer-events-none invisible absolute start-0 top-full z-30 mt-1 w-max max-w-[calc(100vw-3rem)] rounded-md bg-text-rich px-2 py-1 text-sm font-semibold text-background group-hover/back:visible group-focus-visible/back:visible dark:bg-dark-text-rich dark:text-dark-background">{backLabel}</span>
           </button>
           <div><p className="ww-page-eyebrow">Your settings</p><h1 className="font-sans text-3xl font-bold text-text-rich dark:text-dark-text-rich">{activeSection === 'profile' ? 'Profile settings' : activeSection === 'preferences' ? 'Story preferences' : 'Privacy & security'}</h1></div>
         </div>
