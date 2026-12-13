@@ -103,7 +103,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                 const readable = data.flatMap(user => {
                     if (!user || typeof user.id !== 'string' || !user.id.trim() || typeof user.name !== 'string') return [];
                     const name = decodeDisplayEntities(user.name).trim();
-                    return name ? [{ ...user, name }] : [];
+                    return name ? [{ ...user, id: user.id.trim(), name }] : [];
                 });
                 if (data.length && !readable.length) throw new Error('These connections could not be loaded.');
                 const incomplete = readable.length < data.length;
