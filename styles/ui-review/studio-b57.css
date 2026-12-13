@@ -95,3 +95,11 @@
     box-shadow: none;
   }
 }
+
+@media (pointer: coarse) {
+  .crop-modal-container .crop-toolbar-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: center;
+  }
+}
