@@ -96,3 +96,15 @@
         bottom: 0;
     }
 }
+
+@media (forced-colors: active) {
+    .rte-toolkit .rte-toolbar-btn[aria-pressed="true"] { position: relative; }
+    .rte-toolkit .rte-toolbar-btn[aria-pressed="true"]::before {
+        content: "";
+        position: absolute;
+        inset: 1px;
+        border: 2px solid Highlight;
+        border-radius: inherit;
+        pointer-events: none;
+    }
+}
