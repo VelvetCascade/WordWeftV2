@@ -250,3 +250,23 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
 
   html .v2-nav .v2-signin { padding-inline: 0; justify-content: center; text-align: center; }
 }
+
+/* Four 44px controls need a second row when the viewport is narrower
+   than their combined width. Keep their keyboard order unchanged. */
+@media (max-width: 179px) {
+  html .v2-nav-wrap > .v2-nav {
+    grid-template-columns: repeat(2, minmax(44px, 1fr));
+    justify-items: center;
+    height: auto;
+    gap: 2px 4px;
+    padding-block: 3px;
+  }
+
+  html .v2-nav > .v2-brand {
+    justify-self: center;
+  }
+
+  html .v2-nav > .v2-nav-actions {
+    display: contents;
+  }
+}
