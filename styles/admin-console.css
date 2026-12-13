@@ -173,7 +173,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-decision-form label>strong { font-size:10px; color:#945e4c; }
 .ac-decision-form textarea { width:100%; min-height:96px; border:1px solid #d7c8bb; border-radius:8px; padding:12px; background:white; color:#332720; resize:vertical; font-size:12px; line-height:1.6; }
 .ac-decision-form textarea:focus { outline:2px solid #ba9579; outline-offset:1px; }
-.ac-decision-form small { color:#8c7b70; font-size:10px; line-height:1.55; }
+.ac-decision-form small { color:#6d5d51; font-size:10px; line-height:1.55; }
 .ac-decision-error { padding:11px; border:1px solid #f1cdcc; background:#fff0ed; color:#a2443e; font-size:12px; line-height:1.5; }
 .ac-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; margin-top:14px; }
 .ac-dialog-actions button { border:1px solid #ded1c4; border-radius:8px; background:white; color:#59473c; padding:11px 17px; font-size:12px; font-weight:700; cursor:pointer; }
@@ -181,6 +181,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-dialog-actions button.ac-primary { background:#496c4a; color:white; border-color:#496c4a; }
 .ac-dialog-actions button:disabled { opacity:.5; cursor:not-allowed; }
 .dark .ac-dialog { background:#2a241f; color:#f5ece4; }
+.dark .ac-decision-form small { color:#d0baa9; }
 .dark .ac-decision-form textarea { background:#352c26; color:#f5ece4; border-color:#675449; }
 @media(max-width:520px) { .ac-dialog { padding:19px; } .ac-dialog-header h2 { font-size:24px; } }
 

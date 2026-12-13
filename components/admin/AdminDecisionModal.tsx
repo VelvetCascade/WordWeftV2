@@ -57,15 +57,15 @@ export const AdminDecisionModal: React.FC<{
       </div>
       <form onSubmit={event => void submit(event)} className="ac-decision-form">
         <label htmlFor="ac-decision-reason">Reason for this action <strong>Required</strong></label>
-        <textarea id="ac-decision-reason" data-dialog-focus minLength={10} maxLength={1000} required
+        <textarea id="ac-decision-reason" aria-describedby="ac-decision-reason-help" data-dialog-focus minLength={10} maxLength={1000} required
           value={reason} onChange={event => setReason(event.target.value)}
           placeholder="Describe the policy issue, evidence, or reason for reversal." />
-        <small>Saved to MongoDB moderation history. No email is sent. At least 10 characters.</small>
+        <small id="ac-decision-reason-help">Enter at least 10 characters. The reason is saved in the moderation history.</small>
         <label htmlFor="ac-decision-note">Internal case note <span>Optional · admin-only</span></label>
-        <textarea id="ac-decision-note" value={note} maxLength={2000}
+        <textarea id="ac-decision-note" aria-describedby="ac-decision-note-help" value={note} maxLength={2000}
           onChange={event => setNote(event.target.value)}
           placeholder="Additional context for other administrators reviewing this action…" />
-        <small>Notes are recorded in the existing MongoDB moderation audit log. This action does not send an email.</small>
+        <small id="ac-decision-note-help">This note goes in the admin moderation log. No email is sent.</small>
         {error && <p className="ac-decision-error" role="alert">{error}</p>}
         <div className="ac-dialog-actions">
           <button type="button" onClick={onClose} disabled={saving}>Cancel</button>
