@@ -58,3 +58,11 @@
   .ww-writing-tour-content { padding-top: 12px; }
   .ww-writing-tour-topic-icon { display: none; }
 }
+
+@media (forced-colors: active) {
+  .ww-writing-tour-topics button[aria-current="step"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
