@@ -129,3 +129,35 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
     grid-row: 1;
   }
 }
+
+/* The preview title gets a full row rather than wrapping beside Close. */
+@media (max-width: 175px) {
+  .v2-notifications-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 5px;
+  }
+
+  .v2-notifications-heading > div {
+    display: contents;
+  }
+
+  .v2-notifications-heading small {
+    grid-area: 1 / 1;
+    align-self: center;
+    letter-spacing: .02em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-notifications-heading > div > h2 {
+    grid-area: 2 / 1 / 2 / -1;
+    margin: 0;
+    font-size: clamp(1rem, 14vw, 1.15rem);
+    overflow-wrap: anywhere;
+  }
+
+  .v2-notifications-heading > button {
+    grid-area: 1 / 2;
+  }
+}
