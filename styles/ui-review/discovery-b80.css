@@ -7,9 +7,21 @@
         row-gap: 8px;
     }
 
+    .ww-app .search-results-page .search-results-bar-input { min-block-size: 44px; }
+
     .ww-app .search-results-page .search-results-bar-btn {
         grid-column: 1 / -1;
         width: 100%;
         min-height: 44px;
     }
+}
+
+
+@media (max-width: 220px) {
+    /* Leave room to tap and edit the query even with the Clear button shown. */
+    .ww-app .search-results-page .search-results-bar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ww-app .search-results-page .search-results-bar-icon { display: none; }
 }
