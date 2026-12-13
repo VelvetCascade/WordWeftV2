@@ -500,3 +500,12 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 
   .wv-discovery-faq .wv-faq summary > svg { justify-self: end; }
 }
+
+/* Keep both rating-scale endpoints in view when the labels no longer fit side by side. */
+@media (max-width: 220px) {
+  .wv-feedback-rating-labels {
+    flex-direction: column;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+}
