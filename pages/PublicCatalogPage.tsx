@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ResilientImage } from '../components/ResilientImage';
@@ -59,8 +59,17 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const refreshPath = useRef<string | null>(null);
     const [jumpError, setJumpError] = useState(false);
     const [alreadyThere, setAlreadyThere] = useState(false);
-    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState(false);
-    useEffect(() => { setReturnedStoryUnavailable(false); setJumpError(false); setAlreadyThere(false); }, [path]);
+    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null } | null>(null);
+    const returnedStoryNotice = useRef<HTMLParagraphElement>(null);
+    const unavailableHere = returnedStoryUnavailable?.path === path ? returnedStoryUnavailable : null;
+    useEffect(() => { setReturnedStoryUnavailable(null); setJumpError(false); setAlreadyThere(false); }, [path]);
+    useLayoutEffect(() => {
+        const notice = returnedStoryNotice.current;
+        if (!unavailableHere || !notice || document.activeElement !== document.body) return;
+        notice.focus({ preventScroll: true });
+        notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [unavailableHere]);
+    const renderUnavailableNotice = () => <p ref={returnedStoryNotice} tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2" role="status">{data?.incompleteStories ? 'That story isn’t in the results loaded so far.' : 'That story is no longer listed on this page.'}</p>;
     const catalog = useRef<HTMLDivElement>(null);
     const catalogHeading = useRef<HTMLHeadingElement>(null);
     const retryPathFromKeyboard = useRef<string | null>(null);
@@ -95,14 +104,16 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         const visibleCards = catalog.current?.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]');
         const fallbackCard = visibleCards?.length && Number.isSafeInteger(destination.position) && destination.position >= 0
             ? visibleCards[Math.min(visibleCards.length - 1, destination.position)] : null;
-        const nextFocus = target ?? fallbackCard ?? catalog.current?.querySelector<HTMLElement>('[data-catalog-empty]') ?? catalogHeading.current;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftCatalogReturn: null });
-            if (!target) setReturnedStoryUnavailable(true);
-            if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
-            nextFocus.focus({ preventScroll: true });
-            const bounds = nextFocus.getBoundingClientRect();
-            if (bounds.top < 96 || bounds.top >= window.innerHeight) nextFocus.scrollIntoView({ block: 'center', behavior: 'instant' });
+            if (!target) {
+                setReturnedStoryUnavailable({ path, nearBookId: fallbackCard?.dataset.catalogStory ?? null });
+                return;
+            }
+            if (!target.isConnected || document.activeElement !== document.body) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.top >= window.innerHeight) target.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
     }, [data, path]);
@@ -196,8 +207,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     setRefreshingPartial(true);
                     setRetry(value => value + 1);
                 }}>{refreshingPartial ? 'Retrying missing stories…' : 'Retry missing stories'}</button></div>}
-                {returnedStoryUnavailable && <p className="wv-hint" role="status">That story is no longer listed on this page.</p>}
-                <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive"><a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
+                {unavailableHere && !unavailableHere.nearBookId && renderUnavailableNotice()}
+                <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive">{unavailableHere?.nearBookId === book.id && renderUnavailableNotice()}<a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     const entryId = readHistoryState().wordWeftEntryId;
                     updateHistoryState({ wordWeftCatalogReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId
