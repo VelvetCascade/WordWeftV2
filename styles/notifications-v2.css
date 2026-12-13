@@ -80,3 +80,31 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
     background: ButtonText !important;
   }
 }
+
+/* The preview's status and action need separate rows at high magnification. */
+@media (max-width: 205px) {
+  .v2-notifications-tools {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-notifications-tools > button {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .v2-notifications-tools > button > svg {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 155px) {
+  .v2-notifications-tools > button {
+    flex-direction: column;
+    gap: 3px;
+  }
+}
