@@ -42,3 +42,9 @@
 .ww-app .wv-feedback-tags > span > button {
   flex-shrink: 0;
 }
+
+@media (max-width: 280px) {
+  .ww-app .wv-features .wv-feature-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
