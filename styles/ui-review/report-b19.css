@@ -87,3 +87,24 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Match each reason control to its heading rather than stretching the radio
+   through the explanation. The label is the full keyboard focus target. */
+.ww-app .report-modal .report-reasons input[type="radio"] {
+  align-self: start;
+  flex: 0 0 16px;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 2px;
+}
+
+@supports selector(label:has(input:focus-visible)) {
+  .ww-app .report-modal .report-reasons label:has(input:focus-visible) {
+    outline: 2px solid var(--ww-brand-strong);
+    outline-offset: 1px;
+  }
+
+  .ww-app .report-modal .report-reasons input[type="radio"]:focus-visible {
+    outline: none !important;
+  }
+}
