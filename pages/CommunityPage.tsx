@@ -13,6 +13,8 @@ import { CommunityModeration } from '../components/community/CommunityModeration
 import { ResilientImage } from '../components/ResilientImage';
 
 interface Props { currentUser: User | null; onSignIn: () => void; circleSlug?: string; query?: string }
+const readableSavedInterests = (value: CommunityMe | null | undefined) =>
+  Array.isArray(value?.interests) && value.interests.every(interest => typeof interest === 'string' && Boolean(interest.trim()));
 const circleMembershipValue = (value: unknown): boolean | null =>
   value === true || value === 'true' ? true : value === false || value === 'false' ? false : null;
 const hasCircleMemberCount = (value: unknown): value is number =>
@@ -97,7 +99,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   };
   useLayoutEffect(() => {
     if (!retryingInterests || meLoading) return;
-    if (me && document.activeElement === retryInterestsButton.current) interestsButton.current?.focus();
+    if (readableSavedInterests(me) && document.activeElement === retryInterestsButton.current) interestsButton.current?.focus();
     setRetryingInterestsFor(null);
   }, [retryingInterests, meLoading, me]);
   const directoryConfirmed = directoryViewer === (viewerId ?? null) && !loadingCircles && !error;
@@ -220,6 +222,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       if (controller.signal.aborted) return;
       setMe(result);
       setPermissionViewerId(viewerId);
+      if (!readableSavedInterests(result)) setMeError('Your saved community interests couldn’t be loaded. No choices were changed.');
     }).catch(() => {
       if (!controller.signal.aborted) setMeError('Community interests could not be loaded.');
     }).finally(() => {
@@ -380,7 +383,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           {publishedPostId && <div className="community-welcome-note mb-4" role="status">
             <p ref={publishedReceipt} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your post was published.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPostId)}`}>View published post</a>
           </div>}
-          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError || retryingInterests ? 'community-interests-load-error' : undefined} onClick={() => { if (!meLoading && requireAuth()) { if (me) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
+          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError || retryingInterests ? 'community-interests-load-error' : undefined} onClick={() => { if (!meLoading && requireAuth()) { if (readableSavedInterests(me)) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
           {(meError || retryingInterests) && <div className="community-error">
             <p id="community-interests-load-error" role={meError ? "alert" : "status"}>{meError || 'Checking community interests…'}</p>
             <button ref={retryInterestsButton} type="button" aria-describedby="community-interests-load-error" className="community-button" aria-busy={retryingInterests || undefined}
@@ -397,7 +400,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       </aside>
     </div>
     {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => { focusPublishedReceipt.current = keyboard; setPublishedPostId(post.id); setRefreshKey(value => value + 1); changeDesk(false); }} />}
-    {settings && me && <CommunitySettings me={me} onSaved={value => { setMe(value); setInterestsSavedFor(viewerId || null); }} onClose={() => setSettings(false)} />}
+    {settings && me && readableSavedInterests(me) && <CommunitySettings me={me} onSaved={value => { setMe(value); setInterestsSavedFor(viewerId || null); }} onClose={() => setSettings(false)} />}
   </div>;
 };
 export const CommunityPage: React.FC<Props> = ({ currentUser, onSignIn, ...props }) => <CommunitySession user={currentUser} onSignIn={onSignIn}><CommunityContent {...props} /></CommunitySession>;
