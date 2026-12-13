@@ -150,7 +150,13 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         if (!draft.content.trim() || busyAction || !editing) return;
         keepKeyboardSaveFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
         // Keep keyboard focus in the editor while its fields are disabled.
-        if (keepKeyboardSaveFocus.current) expandedHeading.current?.focus({ preventScroll: true });
+        if (keepKeyboardSaveFocus.current) {
+            const heading = expandedHeading.current;
+            heading?.focus({ preventScroll: true });
+            requestAnimationFrame(() => {
+                if (heading && document.activeElement === heading) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+            });
+        }
         setBusyAction('save'); setError(''); setSuccess('');
         try {
             const payload = { ...draft, title: draft.title.trim(), bookId, chapterId: scopedChapterId || null };
@@ -185,6 +191,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined}>
             <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => <>
                 <div className="ww-note-editor-heading"><h4 ref={expandedHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
+                {busyAction === 'save' && <p role="status" className="text-sm text-[var(--studio-ink)]">Saving your private note…</p>}
                 <div className="ww-planning-badges"><span>Private</span><span>{scopeLabel}</span></div>
                 {error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
                 <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} dir="auto" autoFocus maxLength={NOTE_TITLE_LIMIT} value={draft.title} aria-describedby={titlePasteWarning ? `${prefix}-title-paste-warning` : undefined} onPaste={event => {
