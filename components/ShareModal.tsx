@@ -7,6 +7,7 @@ import type { Book } from '../types';
 import { ShareIcon, LinkIcon, DocumentDuplicateIcon, XMarkIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { storyShareUrl } from '../utils/shareLinks';
+import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { chapterPath, publicBookTitle } from '../seo/metadata.mjs';
 
 interface ShareModalProps {
@@ -789,10 +790,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
     const linkLabel = chapterId ? 'Chapter link' : 'Story link';
 
-    const storyTitle = publicBookTitle(book);
+    const storyTitle = getStoryDisplayTitle(book);
     const chapterTitle = typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter';
     const shareTitle = chapter ? `${storyTitle} - ${chapterTitle}` : storyTitle;
-    const realAuthorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+    const realAuthorName = quoteCredit(book.author?.name);
     const authorName = realAuthorName || 'an unknown author';
 
     // Context-aware share text
@@ -967,7 +968,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             // A closed share dialog must not download a file on a late response.
             if (attempt !== imageExportAttempt.current) return;
             const link = document.createElement('a');
-            const cleanTitle = (quoteCredit(storyTitle) || storyTitle).normalize('NFKC')
+            const originalStoryTitle = publicBookTitle(book);
+            const cleanTitle = (quoteCredit(originalStoryTitle) || originalStoryTitle).normalize('NFKC')
                 .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]+/gu, ' ').trim().toLocaleLowerCase().replace(/\s+/gu, '-');
             const label = canvasCharacters(cleanTitle).slice(0, 64).join('').replace(/^[.\-]+|[.\-]+$/g, '') || 'story';
             link.download = `wordweft-${label}-${filenamePrefix}.png`;
