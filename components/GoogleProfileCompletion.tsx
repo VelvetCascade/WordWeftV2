@@ -117,7 +117,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                                 placeholder="creative_writer42"
                             />
                         </div>
-                        <p id="google-username-rules" className="text-xs text-text-body dark:text-dark-text-body mt-2">3–20 letters, numbers, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}
+                        <p id="google-username-rules" className="text-xs text-text-body dark:text-dark-text-body mt-2">Use 3–20 characters: A–Z, a–z, 0–9, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}
                     </div>
 
                     <div>
