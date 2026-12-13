@@ -42,11 +42,14 @@ function catalogDisplayTitle(book: { title?: unknown }) {
     return manuscriptPlainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story';
 }
 
-function CatalogByline({ book }: { book: { author?: { id?: unknown; name?: unknown } | null; authorId?: unknown } }) {
+function CatalogByline({ book, onOpen }: {
+    book: { id: string; author?: { id?: unknown; name?: unknown } | null; authorId?: unknown };
+    onOpen: React.MouseEventHandler<HTMLAnchorElement>;
+}) {
     const author = publicBookAuthor(book);
     const id = author?.id;
     const name = author?.name && manuscriptPlainText(author.name.replaceAll('<', '&lt;')) || 'Author unavailable';
-    return id ? <a dir="auto" className="wv-catalog-author" href={authorPath(id)}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
+    return id ? <a dir="auto" className="wv-catalog-author" data-catalog-author={book.id} href={authorPath(id)} onClick={onOpen}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
 }
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
@@ -59,7 +62,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const refreshPath = useRef<string | null>(null);
     const [jumpError, setJumpError] = useState(false);
     const [alreadyThere, setAlreadyThere] = useState(false);
-    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null; keyboard: boolean } | null>(null);
+    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null; keyboard: boolean; byline?: boolean } | null>(null);
     const returnedStoryNotice = useRef<HTMLParagraphElement>(null);
     const keyboardPageJumpButton = useRef<HTMLButtonElement | null>(null);
     const unavailableHere = returnedStoryUnavailable?.path === path ? returnedStoryUnavailable : null;
@@ -73,7 +76,9 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             notice.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
     }, [unavailableHere]);
-    const renderUnavailableNotice = () => <p ref={returnedStoryNotice} tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2" role="status">{data?.incompleteStories ? 'That story isn’t in the results loaded so far.' : 'That story is no longer listed on this page.'}</p>;
+    const renderUnavailableNotice = () => <p ref={returnedStoryNotice} tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2" role="status">{unavailableHere?.byline
+        ? data?.incompleteStories ? 'That author link isn’t in the results loaded so far.' : 'That author link is no longer shown on this page.'
+        : data?.incompleteStories ? 'That story isn’t in the results loaded so far.' : 'That story is no longer listed on this page.'}</p>;
     const catalog = useRef<HTMLDivElement>(null);
     const catalogHeading = useRef<HTMLHeadingElement>(null);
     const retryPathFromKeyboard = useRef<string | null>(null);
@@ -119,7 +124,11 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         const destination = state.wordWeftCatalogReturn;
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.path !== path ||
             typeof destination.bookId !== 'string') return;
-        const target = catalog.current?.querySelector<HTMLAnchorElement>(`a[data-catalog-story="${CSS.escape(destination.bookId)}"]`);
+        const storyTarget = catalog.current?.querySelector<HTMLAnchorElement>(`a[data-catalog-story="${CSS.escape(destination.bookId)}"]`);
+        const byline = typeof destination.bylineHref === 'string';
+        const authorTarget = byline
+            ? catalog.current?.querySelector<HTMLAnchorElement>(`a[data-catalog-author="${CSS.escape(destination.bookId)}"]`) : null;
+        const target = byline ? (authorTarget?.getAttribute('href') === destination.bylineHref ? authorTarget : null) : storyTarget;
         const visibleCards = catalog.current?.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]');
         const fallbackCard = visibleCards?.length && Number.isSafeInteger(destination.position) && destination.position >= 0
             ? visibleCards[Math.min(visibleCards.length - 1, destination.position)] : null;
@@ -127,7 +136,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             updateHistoryState({ wordWeftCatalogReturn: null });
             const keyboard = destination.keyboard !== false;
             if (!target) {
-                setReturnedStoryUnavailable({ path, nearBookId: fallbackCard?.dataset.catalogStory ?? null, keyboard });
+                setReturnedStoryUnavailable({ path, nearBookId: storyTarget?.dataset.catalogStory ?? fallbackCard?.dataset.catalogStory ?? null, keyboard, byline });
                 return;
             }
             if (!target.isConnected || document.activeElement !== document.body) return;
@@ -213,6 +222,15 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const canCheckNextPage = !error && data?.books.length > 0 && typeof data.hasMore !== 'boolean' && route.page < 100000;
     const lastKnownPage = !error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories ? route.page : null;
     const jumpPageLimit = lastKnownPage ?? 100000;
+    const rememberCardLink = (event: React.MouseEvent<HTMLAnchorElement>, bookId: string, position: number, byline = false) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftCatalogReturn: entryId ? {
+            entryId, path, bookId, position,
+            keyboard: event.detail === 0 && document.activeElement === event.currentTarget,
+            ...(byline ? { bylineHref: event.currentTarget.getAttribute('href') } : {}),
+        } : null });
+    };
     return <div className="wv-support">
         <div ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? <><bdi dir="auto">{route.value}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
@@ -232,12 +250,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     setRetry(value => value + 1);
                 }}>{refreshingPartial ? 'Retrying missing stories…' : 'Retry missing stories'}</button></div>}
                 {unavailableHere && !unavailableHere.nearBookId && renderUnavailableNotice()}
-                <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive">{unavailableHere?.nearBookId === book.id && renderUnavailableNotice()}<a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => {
-                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                    const entryId = readHistoryState().wordWeftEntryId;
-                    updateHistoryState({ wordWeftCatalogReturn: entryId
-                        ? { entryId, path, bookId: book.id, position, keyboard: event.detail === 0 && document.activeElement === event.currentTarget } : null });
-                }}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={catalogDisplayTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{catalogDisplayTitle(book)}</h2></a><CatalogByline book={book} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
+                <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive">{unavailableHere?.nearBookId === book.id && renderUnavailableNotice()}<a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onClick={event => rememberCardLink(event, book.id, position)}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={catalogDisplayTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{catalogDisplayTitle(book)}</h2></a><CatalogByline book={book} onOpen={event => rememberCardLink(event, book.id, position, true)} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
