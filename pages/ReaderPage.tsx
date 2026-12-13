@@ -3015,6 +3015,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     ) : (
                         previewDiscussionRoots.slice(0, 3).map(comment => {
                             const identity = readerCommentIdentity(comment);
+                            const openLabel = comment.paragraphIndex === null ? 'Open chapter discussion'
+                                : `Open paragraph ${(comment.paragraphIndex + 1).toLocaleString()} discussion`;
                             const portrait = <ResilientImage src={comment.user?.avatarUrl} alt="" fallbackLabel={identity.name} className="w-10 h-10 rounded-full flex-shrink-0" />;
                             return (
                                 <div
@@ -3072,9 +3074,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                             <button
                                                 type="button"
                                                 className="reader-discussion-open mt-3 text-xs font-semibold hover:underline"
+                                                aria-label={`${openLabel} from ${identity.name}`}
                                                 onClick={(event) => { event.stopPropagation(); openCommentDrawer(comment.paragraphIndex, undefined, comment.id); }}
                                             >
-                                                Open discussion
+                                                {openLabel}
                                             </button>
                                         </div>
                                     </div>
