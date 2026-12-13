@@ -811,7 +811,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 aria-selected={selectedTab === key} tabIndex={tabStop === key ? 0 : -1} onFocus={() => setFocusedTab(key)} onClick={() => setActiveTab(key)}
                                 className={`relative px-6 py-4 font-sans font-semibold text-sm transition-colors ${selectedTab === key ? 'text-accent' : 'text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                                 {label}
-                                {selectedTab === key && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full" />}
+                                {selectedTab === key && <span aria-hidden="true" className="absolute bottom-0 left-0 right-0 h-0.5 bg-[var(--account-umber)] rounded-full" />}
                             </button>
                         ))}
                     </div>
