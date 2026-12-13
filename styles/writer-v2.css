@@ -985,3 +985,13 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     margin-block-start: 8px;
   }
 }
+
+/* Keep genre search inside the form without giving up space for its query. */
+@media (max-width: 200px) {
+  .ww-writer-v2 .ww-create-field #genre-search {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    flex-basis: 100%;
+    padding-inline: 8px;
+  }
+}
