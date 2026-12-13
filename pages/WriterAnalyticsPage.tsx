@@ -498,7 +498,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     ? 'Showing last loaded statistics while refreshing.' : 'Gathering your reader signals…'}</p>}
                 {(storyListState === 'failed' || storyListState === 'partial') && <p role="alert"><span id="writer-story-list-error">{storyListState === 'partial' ? 'Some stories couldn’t be shown in the story picker.' : 'The full story list could not load.'}</span> <button type="button" aria-describedby="writer-story-list-error" ref={storyListRetryButton} onClick={event => {
                     storyListFocusRecovery.current = event.detail === 0 && document.activeElement === event.currentTarget ? selectedBookId : null;
-                    if (storyListFocusRecovery.current !== null) storyPicker.current?.focus({ preventScroll: true });
+                    if (storyListFocusRecovery.current !== null) {
+                        const picker = storyPicker.current;
+                        picker?.focus({ preventScroll: true });
+                        requestAnimationFrame(() => {
+                            if (picker && document.activeElement === picker) picker.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        });
+                    }
                     setStoryListAttempt(value => value + 1);
                 }}>Retry story list</button></p>}
                 {storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
