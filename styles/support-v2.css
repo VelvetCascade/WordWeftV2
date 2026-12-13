@@ -27,6 +27,12 @@
 .wv-help-search:focus-within { outline:2px solid #28675e; outline-offset:3px; }
 .dark .wv-help-search:focus-within { outline-color:var(--ww-brand); }
 .wv-help-search input:focus-visible { outline:none; }
+@media (max-width:260px) {
+  .wv-help-search { flex-direction:column; align-items:stretch; gap:2px; padding:4px 12px; }
+  .wv-help-search > svg { display:none; }
+  .wv-help-search input { flex:none; min-height:44px; padding-block:8px; }
+  .wv-help-search > button { align-self:flex-end; }
+}
 .wv-help-grid { gap:64px; margin-top:48px; }
 .wv-faq { border-bottom:1px solid var(--support-line); }
 .wv-faq summary { cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:65px; list-style:none; font:500 14px/1.6 'Rubik',sans-serif; color:var(--support-ink); }
