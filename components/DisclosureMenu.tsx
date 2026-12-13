@@ -56,7 +56,19 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
         const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) close(); };
         const keyboard = (event: KeyboardEvent) => {
             if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !root.current?.contains(document.activeElement)) return;
-            if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                close(true);
+                const anchor = trigger.current;
+                if (anchor) {
+                    const bounds = anchor.getBoundingClientRect();
+                    const dockHeight = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect().height || 0;
+                    if (bounds.top < 96 || bounds.bottom > innerHeight - dockHeight - 8) {
+                        anchor.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                    }
+                }
+                return;
+            }
             if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
             const items = Array.from(content.current?.querySelectorAll<HTMLElement>('a[href],button:not(:disabled)') || []);
             if (!items.length) return;
