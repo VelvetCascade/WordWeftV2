@@ -3,7 +3,7 @@ import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 
 import '../styles/discovery-controls.css';
 import { meetsMinimumSearchLength, searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import type { SearchBookResult, SearchAuthorResult, SearchFullResponse } from '../types';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
@@ -375,7 +375,14 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
         }
     };
-    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<'story' | 'profile' | null>(null);
+    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<{ kind: 'story' | 'profile'; keyboard: boolean } | null>(null);
+    const missingSearchResultNotice = React.useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const notice = missingSearchResultNotice.current;
+        if (!notice || !returnedResultUnavailable || returnedResultUnavailable.keyboard || document.activeElement !== document.body) return;
+        const bounds = notice.getBoundingClientRect();
+        if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [returnedResultUnavailable]);
     useEffect(() => { setReturnedResultUnavailable(null); }, [query, inputValue, activeTab, viewerId]);
     const rememberVisitedResult = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -405,8 +412,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             updateHistoryState({ wordWeftSearchReturn: null });
             const keyboard = destination.keyboard !== false;
             if (!target) {
+                setReturnedResultUnavailable({ kind: isStory ? 'story' : 'profile', keyboard });
                 if (!keyboard) return;
-                setReturnedResultUnavailable(isStory ? 'story' : 'profile');
             }
             if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
             if (keyboard) nextFocus.focus({ preventScroll: true });
@@ -510,7 +517,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
                 {!submittedQueryTooLong && !canRunSearch(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
-                {returnedResultUnavailable && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable} is no longer in these results. Your search is still here.</p>}
+                {returnedResultUnavailable && <p ref={missingSearchResultNotice} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable.kind} is no longer in these results. Your search is still here.</p>}
                 {/* Tabs */}
                 <div className="search-results-tabs" role="group" aria-label="Search result types" onKeyDown={event => {
                     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
