@@ -606,3 +606,11 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* The two Features headline lines must fit the page at high magnification. */
+@media (max-width: 175px) {
+  .wv-features .wv-feature-hero h1 {
+    font-size: clamp(1.125rem, 16vw, 2rem) !important;
+    overflow-wrap: anywhere;
+  }
+}
