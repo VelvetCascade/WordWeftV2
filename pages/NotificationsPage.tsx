@@ -8,7 +8,7 @@ import * as api from '../api/client';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction, notificationTimestamp, notificationCalendarDay } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, groupNotificationDays, notificationAction, notificationTimestamp, notificationCalendarDay, notificationFloatingDay } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
@@ -98,7 +98,7 @@ const getTimeAgo = (date: Date): string => {
 };
 
 const readableNotificationDay = (label: string, value: string | undefined) => {
-    if (notificationCalendarDay(value)) return label;
+    if (notificationCalendarDay(value) || notificationFloatingDay(value)) return label;
     const date = new Date(notificationTimestamp(value));
     if (!Number.isFinite(date.getTime())) return label;
     const activeDay = date.toDateString();
@@ -117,8 +117,9 @@ const NotificationTimestamp = ({ value }: { value: unknown }) => {
     const timestamp = notificationTimestamp(value);
     if (!Number.isFinite(timestamp)) return <span className={className} data-notification-timestamp>Date unavailable</span>;
     const date = new Date(timestamp);
-    const calendarDay = notificationCalendarDay(value);
-    if (calendarDay) return <time className={className} data-notification-timestamp dateTime={calendarDay}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>;
+    const floatingDay = notificationFloatingDay(value);
+    const calendarDay = notificationCalendarDay(value) ?? floatingDay;
+    if (calendarDay) return <time className={className} data-notification-timestamp dateTime={calendarDay}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}{floatingDay && ' · Time zone unavailable'}</time>;
     const precise = preciseNotificationTime(date);
     const displayed = getTimeAgo(date);
     return <time className={className} data-notification-timestamp dateTime={date.toISOString()} title={precise}>{displayed === precise ? displayed : <>

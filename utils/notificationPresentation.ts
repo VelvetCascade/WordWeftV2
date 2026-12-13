@@ -17,15 +17,22 @@ export function notificationCopy(notification: { message?: unknown; metadata?: {
     return { actor, message: remainder || message };
 }
 
+/** A stored clock time without an offset cannot establish when it happened. */
+export function notificationFloatingDay(value: unknown): string | null {
+    const text = typeof value === 'string' ? value.trim() : '';
+    return /^(\d{4}-\d{2}-\d{2})[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/i.exec(text)?.[1] ?? null;
+}
+
 export function notificationTimestamp(value: unknown): number {
     const text = typeof value === 'string' ? value.trim() : '';
     if (!text || /^\d+$/u.test(text)) return NaN;
-    const day = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(text)?.[0];
+    const floatingDay = notificationFloatingDay(text);
+    const day = floatingDay ?? /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u.exec(text)?.[0];
     if (day) {
         const calendar = new Date(day + 'T00:00:00Z');
         if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) return NaN;
     }
-    return Date.parse(text);
+    return Date.parse(floatingDay ?? text);
 }
 
 export const notificationCalendarDay = (value: unknown) =>
@@ -41,7 +48,7 @@ export function groupNotificationDays<T extends {createdAt: string}>(notificatio
             return b.timestamp - a.timestamp;
         });
     for (const { notification, timestamp } of byDate) {
-        const day = Number.isNaN(timestamp) ? 'Date unavailable' : new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', ...(notificationCalendarDay(notification.createdAt) ? { timeZone: 'UTC' } : {}) });
+        const day = Number.isNaN(timestamp) ? 'Date unavailable' : new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', ...(notificationCalendarDay(notification.createdAt) || notificationFloatingDay(notification.createdAt) ? { timeZone: 'UTC' } : {}) });
         groups.set(day, [...(groups.get(day) || []), notification]);
     }
     return [...groups].map(([day, items]) => ({day, items}));
