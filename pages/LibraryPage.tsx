@@ -205,7 +205,7 @@ const LibraryBookCard: React.FC<{
     onOpen: (book: LibraryBook) => void;
     onRemove: (bookId: string) => void;
     onRestart: (bookId: string) => void;
-    selecting: boolean; selected: boolean; selectionBusy: boolean; onSelect: (id: string) => void;
+    selecting: boolean; selected: boolean; selectionBusy: boolean; onSelect: (id: string, control: HTMLInputElement) => void;
 }> = ({ book, progressInfo, readingPlaceUnavailable, readingPlaceLoading = false, storyUnavailable, onOpen, onRemove, onRestart, selecting, selected, selectionBusy, onSelect }) => {
     const isCompleted = !storyUnavailable && !readingPlaceUnavailable && isReadingFinished(book.chapters, progressInfo);
     const publishedCount = new Set(book.chapters.flatMap(chapter =>
@@ -248,7 +248,7 @@ const LibraryBookCard: React.FC<{
     const actionLabel = readingPlaceUnavailable || !publishedCount ? 'Story details' : isCompleted ? displayStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
     return (
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
-            {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={() => onSelect(book.id)} /><span className="sr-only">Select {displayTitle}</span></label>}
+            {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={event => onSelect(book.id, event.currentTarget)} /><span className="sr-only">Select {displayTitle}</span></label>}
             {storyUnavailable
                 ? <div className="ww-library-book-cover flex items-center justify-center" aria-hidden="true"><BookOpenIcon className="w-7 h-7" /></div>
                 : <a className="ww-library-book-cover" href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={displayTitle} variant="cover" className="w-full h-full object-cover" /></a>}
@@ -512,7 +512,24 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         ? selectedNotOnShelf.filter(id => !knownPrivateDraftIds.has(id)) : selectedNotOnShelf;
     const blockedPublicDraftCount = selectedNotOnShelf.length - addableSelected.length;
     const removableSelected = [...selectedBooks].filter(id => targetShelfBooks.has(id));
-    const toggleSelectedBook = (id: string) => { if (!bulkBusy) setSelectedBooks(ids => { const next = new Set(ids); if (next.has(id)) next.delete(id); else if (next.size < LIBRARY_SELECTION_LIMIT) next.add(id); return next; }); };
+    const pendingSelectionFocus = React.useRef<number | null>(null);
+    const toggleSelectedBook = (id: string, control: HTMLInputElement) => {
+        if (bulkBusy) return;
+        if (reviewingSelection && selectedBooks.has(id)) {
+            if (document.activeElement === control && control.matches(':focus-visible')) {
+                const currentControls = Array.from(libraryBookListRef.current?.querySelectorAll('.ww-library-book-select input') ?? []);
+                const index = currentControls.indexOf(control);
+                pendingSelectionFocus.current = index >= 0 ? index : null;
+            }
+            if (selectedBooks.size === 1) setShowSelectedOnly(false);
+        }
+        setSelectedBooks(ids => {
+            const next = new Set(ids);
+            if (next.has(id)) next.delete(id);
+            else if (next.size < LIBRARY_SELECTION_LIMIT) next.add(id);
+            return next;
+        });
+    };
     const organizeSelected = async (operation: 'ADD'|'REMOVE', confirmed?: Pick<PendingPublicAdd, 'shelfId' | 'bookIds'>, keyboardTrigger?: HTMLButtonElement) => {
         const shelfId = confirmed?.shelfId ?? bulkShelfId;
         const shelfName = customShelves.find(shelf => shelf.id === shelfId)?.name;
@@ -996,6 +1013,19 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         : resumeProgress?.lastReadChapterIndex === resumeIndex));
     const shelfBooks = reviewingSelection ? allBooks.filter(book => selectedBooks.has(book.id)) : resumeBook ? filteredBooks.filter(book => book.id !== resumeBook.id) : filteredBooks;
     const shelfResultsHeading = React.useRef<HTMLHeadingElement>(null);
+    React.useLayoutEffect(() => {
+        const previousIndex = pendingSelectionFocus.current;
+        if (previousIndex === null) return;
+        pendingSelectionFocus.current = null;
+        if (document.activeElement !== document.body) return;
+        const remaining = reviewingSelection
+            ? libraryBookListRef.current?.querySelectorAll<HTMLInputElement>('.ww-library-book-select input')
+            : undefined;
+        const target = (remaining?.length ? remaining[Math.min(previousIndex, remaining.length - 1)] : null)
+            ?? shelfResultsHeading.current ?? bookSearchInputRef.current;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [reviewingSelection, selectedBooks]);
     const pendingShelfRecoveryFocus = React.useRef<{ shelfId: string; query: string; view?: LibraryView } | null>(null);
     React.useLayoutEffect(() => {
         const request = pendingShelfRecoveryFocus.current;
