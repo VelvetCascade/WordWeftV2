@@ -431,3 +431,15 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     text-underline-offset: 4px;
   }
 }
+
+@media (max-width: 280px) {
+  .ww-app .wv-support.wv-legal .wv-policy-prose h2 {
+    display: block;
+    font-size: clamp(20px, 12vw, 24px) !important;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-app .wv-legal .wv-policy-prose h2 > span:first-child {
+    margin-inline-end: .25em;
+  }
+}
