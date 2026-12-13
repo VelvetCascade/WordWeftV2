@@ -365,7 +365,16 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced. Undo restores your words.`);
         setConfirmAll(false);
     };
-    return <div className="rte-navigation">
+    return <div className="rte-navigation" onKeyDown={event => {
+        if (panel !== 'outline' || event.key !== 'Tab' || event.defaultPrevented) return;
+        const navigation = event.currentTarget;
+        // Let the browser move focus normally, then uncover the manuscript.
+        requestAnimationFrame(() => {
+            if (!navigation.contains(document.activeElement)) {
+                setPanel(current => current === 'outline' ? null : current);
+            }
+        });
+    }}>
         <div className="rte-navigation-buttons" role="group" aria-label="Manuscript navigation">
             <button type="button" onPointerDown={preserveEditorSelection} onClick={() => setPanel(panel === 'find' ? null : 'find')} aria-label="Find and replace" aria-expanded={panel === 'find'} aria-controls={`${id}-panel`} title="Find and replace (Ctrl/Cmd+F)"><Search size={16} /><span>Find</span></button>
             <button type="button" onPointerDown={preserveEditorSelection} onClick={() => setPanel(panel === 'outline' ? null : 'outline')} aria-label="Outline" aria-expanded={panel === 'outline'} aria-controls={`${id}-panel`}><ListTree size={16} /><span>Outline</span></button>
