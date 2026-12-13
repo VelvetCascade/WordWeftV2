@@ -315,6 +315,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       : getAdminReports(page, filter);
     void request.then(result => {
       if (!active) return;
+      if (section !== 'overview') {
+        const pageValue = (result as { page?: unknown } | null)?.page;
+        const confirmedPage = typeof pageValue === 'string' && /^\d+$/.test(pageValue.trim()) ? Number(pageValue) : pageValue;
+        if (pageValue !== undefined && confirmedPage !== page) {
+          throw new Error(`WordWeft returned a different page. Try again to load page ${(page + 1).toLocaleString()}.`);
+        }
+      }
       if (section === 'overview') setOverview(result as AdminOverview);
       if (section === 'members') setUsers(result as AdminPage<AdminUser>);
       if (section === 'stories') setStories(result as AdminPage<AdminStory>);
