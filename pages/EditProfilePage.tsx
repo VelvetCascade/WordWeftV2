@@ -153,7 +153,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [confirmPasswordChecked, setConfirmPasswordChecked] = useState(false);
-  const [capsLockInPassword, setCapsLockInPassword] = useState(false);
+  const [capsLockPasswordField, setCapsLockPasswordField] = useState<'currentPassword' | 'newPassword' | 'confirmPassword' | null>(null);
   const [copiedEmailStatus, setCopiedEmailStatus] = useState<{ owner: string; outcome: "copied" | "manual" } | null>(null);
   const accountEmailInput = useRef<HTMLInputElement>(null);
   const copyAccountEmail = async () => {
@@ -228,6 +228,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setShowNewPassword(false);
     setShowConfirmPassword(false);
     setIsNewPasswordFocused(false);
+    setCapsLockPasswordField(null);
     setPasswordError(null);
     setPasswordSuccess(null);
   }, [activeSection]);
@@ -478,6 +479,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   }
   function passwordFieldMessage(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
     return passwordFieldError?.field === field && <p id={`${field}-error`} role="alert" className="mt-2 text-sm text-danger">{passwordFieldError.message}</p>;
+  }
+
+  function passwordCapsNotice(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
+    return capsLockPasswordField === field && <p id={`${field}-caps-lock`} role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>;
   }
 
   const handlePasswordChange = async (e: React.FormEvent) => {
@@ -926,9 +931,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </div>
             <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
             <fieldset aria-label="Password fields" onKeyUp={event => {
-              if (event.target instanceof HTMLInputElement) setCapsLockInPassword(event.getModifierState('CapsLock'));
+              if (!(event.target instanceof HTMLInputElement)) return;
+              const field = event.target.id;
+              if (field === 'currentPassword' || field === 'newPassword' || field === 'confirmPassword') {
+                setCapsLockPasswordField(event.getModifierState('CapsLock') ? field : null);
+              }
             }} onBlur={event => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setCapsLockInPassword(false);
+              if (event.target instanceof HTMLInputElement || !event.currentTarget.contains(event.relatedTarget)) setCapsLockPasswordField(null);
             }} disabled={isPasswordSaving} className="m-0 min-w-0 space-y-6 border-0 p-0 disabled:opacity-70">
               <div>
                 <label htmlFor="currentPassword" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
@@ -941,7 +950,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     value={currentPassword}
                     onChange={e => { setCurrentPassword(e.target.value); clearPasswordFieldError('currentPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'currentPassword' || undefined}
-                    aria-describedby={[passwordFieldError?.field === 'currentPassword' && 'currentPassword-error', capsLockInPassword && 'settings-password-caps-lock'].filter(Boolean).join(' ') || undefined}
+                    aria-describedby={[passwordFieldError?.field === 'currentPassword' && 'currentPassword-error', capsLockPasswordField === 'currentPassword' && 'currentPassword-caps-lock'].filter(Boolean).join(' ') || undefined}
                     placeholder="Enter current password"
                     className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                   />
@@ -956,6 +965,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     {showCurrentPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
+                {passwordCapsNotice('currentPassword')}
                 {passwordFieldMessage('currentPassword')}
               </div>
               <div className="relative">
@@ -972,7 +982,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-describedby={[
                       passwordFieldError?.field === 'newPassword' ? 'newPassword-error' : '',
                       showNewPasswordRequirements ? 'new-password-requirements' : '',
-                      capsLockInPassword ? 'settings-password-caps-lock' : '',
+                      capsLockPasswordField === 'newPassword' ? 'newPassword-caps-lock' : '',
                     ].filter(Boolean).join(' ') || undefined}
                     onFocus={() => setIsNewPasswordFocused(true)}
                     onBlur={() => setIsNewPasswordFocused(false)}
@@ -990,6 +1000,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     {showNewPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
+                {passwordCapsNotice('newPassword')}
                 {passwordFieldMessage('newPassword')}
                 <PasswordRequirements password={newPassword} isVisible={showNewPasswordRequirements} />
               </div>
@@ -1005,7 +1016,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
                     onBlur={() => setConfirmPasswordChecked(true)}
                     aria-invalid={passwordFieldError?.field === 'confirmPassword' || showConfirmationMismatch || undefined}
-                    aria-describedby={[passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : showConfirmationMismatch ? 'settings-confirm-password-mismatch' : '', capsLockInPassword && 'settings-password-caps-lock'].filter(Boolean).join(' ') || undefined}
+                    aria-describedby={[passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : showConfirmationMismatch ? 'settings-confirm-password-mismatch' : '', capsLockPasswordField === 'confirmPassword' && 'confirmPassword-caps-lock'].filter(Boolean).join(' ') || undefined}
                     placeholder="Confirm new password"
                     className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                   />
@@ -1020,12 +1031,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     {showConfirmPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
+                {passwordCapsNotice('confirmPassword')}
                 {passwordFieldMessage('confirmPassword')}
                 {showConfirmationMismatch && <p id="settings-confirm-password-mismatch" role="status" className="text-sm text-danger">The confirmation doesn’t match your new password yet.</p>}
               </div>
             </fieldset>
 
-            {capsLockInPassword && <p id="settings-password-caps-lock" role="status" className="text-sm font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
             {passwordError && <p id="settings-password-update-error" role="alert" className="text-sm text-danger font-sans">{passwordError}</p>}
             {passwordSuccess && <p role="status" className="text-sm text-success font-sans">{passwordSuccess}</p>}
 
