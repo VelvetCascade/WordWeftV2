@@ -377,15 +377,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     };
     const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<'story' | 'profile' | null>(null);
     useEffect(() => { setReturnedResultUnavailable(null); }, [query, inputValue, activeTab, viewerId]);
-    const rememberKeyboardResult = (event: React.MouseEvent<HTMLDivElement>) => {
+    const rememberVisitedResult = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result], a[data-search-author-result]') : null;
         const bookId = link?.dataset.searchBookResult;
         const authorId = link?.dataset.searchAuthorResult;
         if (!bookId && !authorId) return;
         const entryId = readHistoryState().wordWeftEntryId;
-        updateHistoryState({ wordWeftSearchReturn: event.detail === 0 && document.activeElement === link && entryId
-            ? { entryId, path: window.location.href, viewerId, ...(bookId ? { bookId } : { authorId }) } : null });
+        updateHistoryState({ wordWeftSearchReturn: entryId
+            ? { entryId, path: window.location.href, viewerId, keyboard: event.detail === 0 && document.activeElement === link, ...(bookId ? { bookId } : { authorId }) } : null });
     };
     useEffect(() => {
         if (!isCurrentHistoryTraversal() || isLoading || searchError) return;
@@ -403,11 +403,16 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const nextFocus = target ?? resultsContainerRef.current?.querySelector<HTMLInputElement>('.search-results-bar input');
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftSearchReturn: null });
-            if (!target) setReturnedResultUnavailable(isStory ? 'story' : 'profile');
+            const keyboard = destination.keyboard !== false;
+            if (!target) {
+                if (!keyboard) return;
+                setReturnedResultUnavailable(isStory ? 'story' : 'profile');
+            }
             if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
-            nextFocus.focus({ preventScroll: true });
-            const bounds = nextFocus.getBoundingClientRect();
-            if (bounds.top < 96 || bounds.top >= window.innerHeight) nextFocus.scrollIntoView({ block: 'center', behavior: 'instant' });
+            if (keyboard) nextFocus.focus({ preventScroll: true });
+            const label = target?.querySelector('h3') ?? nextFocus;
+            const bounds = label.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) label.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
     }, [results, activeTab, isLoading, searchError, viewerId]);
@@ -421,7 +426,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
     return (
         <div className="search-results-page">
-            <div ref={resultsContainerRef} onClickCapture={rememberKeyboardResult} className="container mx-auto px-4 md:px-6 py-8">
+            <div ref={resultsContainerRef} onClickCapture={rememberVisitedResult} className="container mx-auto px-4 md:px-6 py-8">
                 <div className="v2-search-heading"><p className="ww-page-eyebrow">Follow your curiosity</p><h1>Find your next story.</h1><p>Search story titles, genres, tags, summaries and descriptions, or people’s usernames and bios.</p></div>
                 {/* Search Bar */}
                 <form onSubmit={handleSearch} className="search-results-bar" role="search" aria-label="Search WordWeft">
