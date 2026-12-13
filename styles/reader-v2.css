@@ -110,11 +110,11 @@
 .ww-chapter-timeline-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: var(--reading-umber, #6B432F); font: 500 11px/1.5 Rubik, sans-serif; text-transform: uppercase; }
 .ww-chapter-timeline-meta span:last-child { color: var(--reading-muted, #77736D); text-transform: none; }
 .is-current .ww-chapter-timeline-meta span:last-child { color: var(--reading-umber, #6B432F); font-weight: 600; }
-.ww-story-page.ww-story-v2 .ww-chapter-timeline-content h4 { color: var(--reading-ink) !important; font: 700 17px/1.4 'WordWeft Serif', Georgia, serif !important; margin: 6px 0 0; }
-.ww-chapter-timeline-content h4 a { display: block; }
-.ww-chapter-timeline-content h4 a:hover { color: var(--reading-umber); }
+.ww-story-page.ww-story-v2 .ww-chapter-timeline-content :is(h3,h4) { color: var(--reading-ink) !important; font: 700 17px/1.4 'WordWeft Serif', Georgia, serif !important; margin: 6px 0 0; }
+.ww-chapter-timeline-content :is(h3,h4) a { display: block; }
+.ww-chapter-timeline-content :is(h3,h4) a:hover { color: var(--reading-umber); }
 @media (max-width: 640px) {
-  .ww-chapter-timeline-content h4 a[data-chapter-read] {
+  .ww-chapter-timeline-content :is(h3,h4) a[data-chapter-read] {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: center;
