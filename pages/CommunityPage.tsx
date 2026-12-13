@@ -63,6 +63,12 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [publishedPostId, setPublishedPostId] = useState<string | null>(null);
   const publishOpener = useRef<HTMLElement | null>(null);
   const exploreCircles = useRef<HTMLElement>(null);
+  const communityTitle = useRef<HTMLHeadingElement>(null);
+  const mobileCirclePicker = useRef<HTMLSelectElement>(null);
+  const [feedDirectoryRetry, setFeedDirectoryRetry] = useState<{
+    path: string; viewerId?: string; trigger: HTMLButtonElement | null;
+  } | null>(null);
+
   const publishedReceipt = useRef<HTMLParagraphElement>(null);
   const focusPublishedReceipt = useRef(false);
   useEffect(() => {
@@ -118,6 +124,29 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   }, [viewerId]);
   useEffect(() => { setMembershipErrors({}); setJoining([]); }, [viewerId]);
   const circle = circles.find(item => item.slug === circleSlug);
+  const retryDirectoryFromFeed = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (loadingCircles) return;
+    const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+    setFeedDirectoryRetry({ path: communityJourneyPath(), viewerId, trigger });
+    setLoadingCircles(true);
+    setRetry(value => value + 1);
+  };
+  useLayoutEffect(() => {
+    if (!feedDirectoryRetry || loadingCircles) return;
+    setFeedDirectoryRetry(null);
+    const { path, viewerId: requestViewer, trigger } = feedDirectoryRetry;
+    if (error || !trigger || requestViewer !== viewerId || path !== communityJourneyPath() ||
+      (document.activeElement !== trigger && (trigger.isConnected || document.activeElement !== document.body))) return;
+    const list = exploreCircles.current;
+    const picker = mobileCirclePicker.current;
+    const target = circleSlug ? communityTitle.current
+      : list?.getClientRects().length ? list : picker?.getClientRects().length ? picker : communityTitle.current;
+    target?.focus({ preventScroll: true });
+    const bounds = target?.getBoundingClientRect();
+    if (bounds && (bounds.top < 96 || bounds.bottom > (window.visualViewport?.height ?? window.innerHeight) - 68)) {
+      target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }, [circleSlug, error, feedDirectoryRetry, loadingCircles, viewerId]);
   const circleNameFirstLetter = (typeof circle?.name === 'string' ? circle.name.match(/\p{L}/u)?.[0] : '') ?? '';
   const circlePickerDirection = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u.test(circleNameFirstLetter) ? 'rtl' : 'ltr';
   const canComposeInContext = !circleSlug || !!circle;
@@ -257,7 +286,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const navigateFeed = (nextMode: FeedMode) => { changeDesk(false); window.location.hash = communityFeedLink(nextMode); };
   return <div className="community-page">
     <header className={`community-hero ${circle ? 'community-circle-hero' : ''}`}>
-      <div><p className="community-eyebrow">{circle ? (circle.official ? 'OFFICIAL WORDWEFT CIRCLE' : 'WORDWEFT CIRCLE') : circleSlug ? 'WORDWEFT CIRCLE' : 'WORDWEFT COMMUNITY'}</p><h1 dir="auto">{circleHeader}</h1><p dir="auto" className="[unicode-bidi:plaintext]">{circleDescription}</p>
+      <div><p className="community-eyebrow">{circle ? (circle.official ? 'OFFICIAL WORDWEFT CIRCLE' : 'WORDWEFT CIRCLE') : circleSlug ? 'WORDWEFT CIRCLE' : 'WORDWEFT COMMUNITY'}</p><h1 ref={communityTitle} tabIndex={-1} dir="auto" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{circleHeader}</h1><p dir="auto" className="[unicode-bidi:plaintext]">{circleDescription}</p>
         {circle && <div className="community-circle-hero-actions"><span><Users size={16} /> {circleMemberLabel(circle.memberCount)}</span><button className={`community-button focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-70 ${circle.joined ? '' : 'primary'}`} aria-disabled={joining.includes(circle.id) || undefined} aria-busy={joining.includes(circle.id)} aria-pressed={needsMembershipCheck(circle.id) ? undefined : circle.joined} aria-describedby={membershipErrors[circle.id] ? 'circle-membership-error' : undefined} onClick={() => join(circle)}>{joining.includes(circle.id) ? needsMembershipCheck(circle.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(circle.id) ? 'Check circle membership' : circle.joined ? 'Joined · Leave circle' : user ? 'Join circle' : 'Sign in to join circle'}</button></div>}
         {circle && membershipErrors[circle.id] && <p id="circle-membership-error" dir="auto" className="community-error mt-2 [overflow-wrap:anywhere]" role="alert">{membershipErrors[circle.id]}</p>}{circle && membershipNotices[membershipKey(circle.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(circle.id)]}</p>}
       </div>
@@ -281,7 +310,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         }}>Explore circles <ArrowUpRight size={15} /></button><a href="/safety">Community guidelines <ArrowUpRight size={13} /></a><p>A little kindness makes a better story.</p></div>
       </aside>
       <div className="community-main">
-        <div className="community-mobile-circles"><label>Explore a circle<select dir={circlePickerDirection} aria-describedby={!directoryConfirmed ? error ? "community-mobile-directory-error" : loadingCircles ? "community-mobile-directory-loading" : undefined : undefined} value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : 'Circle unavailable'}</option>}{circles.some(item => item.joined) && <optgroup label="Your circles">{circles.filter(item => item.joined).map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}{circles.some(item => !item.joined) && <optgroup label="Explore circles">{circles.filter(item => !item.joined).map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}</select></label>{loadingCircles && !directoryConfirmed && <p id="community-mobile-directory-loading" className="community-muted" role="status">Loading circles… You can still browse all conversations.</p>}{error && !directoryConfirmed && <div><p id="community-mobile-directory-error" className="community-muted">Circles couldn’t load.</p><button type="button" className="community-button min-h-11" aria-describedby="community-mobile-directory-error" onClick={event => {
+        <div className="community-mobile-circles"><label>Explore a circle<select ref={mobileCirclePicker} dir={circlePickerDirection} aria-describedby={!directoryConfirmed ? error ? "community-mobile-directory-error" : loadingCircles ? "community-mobile-directory-loading" : undefined : undefined} value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : 'Circle unavailable'}</option>}{circles.some(item => item.joined) && <optgroup label="Your circles">{circles.filter(item => item.joined).map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}{circles.some(item => !item.joined) && <optgroup label="Explore circles">{circles.filter(item => !item.joined).map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}</select></label>{loadingCircles && !directoryConfirmed && <p id="community-mobile-directory-loading" className="community-muted" role="status">Loading circles… You can still browse all conversations.</p>}{error && !directoryConfirmed && <div><p id="community-mobile-directory-error" className="community-muted">Circles couldn’t load.</p><button type="button" className="community-button min-h-11" aria-describedby="community-mobile-directory-error" onClick={event => {
           if (event.detail === 0) {
             const picker = event.currentTarget.closest('.community-mobile-circles')?.querySelector('select');
             picker?.focus({ preventScroll: true });
@@ -321,7 +350,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
               aria-disabled={retryingInterests || undefined} onClick={retryInterests}>{retryingInterests ? 'Retrying interests…' : 'Retry interests'}</button>
           </div>}
           {!!viewerId && interestsSavedFor === viewerId && <p role="status" className="community-publish-audience">Your community interests were saved.</p>}
-          {error && <CommunityError message={error} onRetry={() => setRetry(value => value + 1)} />}
+          {(error || feedDirectoryRetry) && <CommunityError message={error || 'Checking the circle directory…'} onRetry={retryDirectoryFromFeed} retryPending={loadingCircles} />}
           {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: type || undefined }} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); setType(''); }} />}
         </>}
       </div>
