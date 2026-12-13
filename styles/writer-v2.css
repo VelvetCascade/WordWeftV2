@@ -965,3 +965,23 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     min-height: 48px;
   }
 }
+
+/* Preserve the back link without squeezing the new-story introduction off screen. */
+@media (max-width: 240px) {
+  .ww-writer-v2 .ww-create-book-heading {
+    flex-direction: column;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+
+  .ww-writer-v2 .ww-create-book-heading > div {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-create-book-heading h1 {
+    font-size: clamp(24px, 12vw, 32px) !important;
+    margin-block-start: 8px;
+  }
+}
