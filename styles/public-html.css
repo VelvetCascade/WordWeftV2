@@ -129,3 +129,42 @@
 .ww-app > .seo-static-nav {
   column-gap: 6px;
 }
+
+.ww-app > .seo-static-menu {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .ww-app > .seo-static-menu {
+    display: block;
+    margin: .5rem 1rem;
+  }
+
+  .seo-static-menu > summary {
+    width: fit-content;
+    min-block-size: 44px;
+    padding: .65rem 1rem;
+    border: 1px solid var(--ww-line);
+    border-radius: .55rem;
+    background: var(--ww-paper);
+    color: var(--ww-ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .seo-static-menu > nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem 1rem;
+    padding: .25rem;
+  }
+
+  .seo-static-menu > nav a {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-inline: .5rem;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+  }
+}
