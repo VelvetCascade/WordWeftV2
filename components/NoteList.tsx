@@ -69,6 +69,11 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
         }}>
             <summary className="ww-studio-text-link min-h-11 cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{open ? 'Show less' : 'Read full note'}</summary>
             <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>
+            <button type="button" className="ww-studio-text-link mt-2 min-h-[44px] font-semibold underline focus-visible:outline focus-visible:outline-2"
+                onClick={event => {
+                    const details = event.currentTarget.closest('details');
+                    if (details) closeDisclosureAndRevealSummary(details);
+                }}>Close full note</button>
         </details>
         {!open && <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{matchExcerpt ?? excerpt + '…'}</p>}
     </>;
