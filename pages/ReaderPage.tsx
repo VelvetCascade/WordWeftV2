@@ -2029,9 +2029,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (comment) { readerEntryQueryRef.current = null; return; }
         }
         const requested = query.get('paragraph');
-        if (requested !== null && /^\d+$/.test(requested)) {
+        if (requested !== null) {
+            const index = Number(requested);
+            if (!/^\d+$/.test(requested) || !Number.isSafeInteger(index)) {
+                setReaderActionError('This passage link is incomplete or invalid.');
+                readerEntryQueryRef.current = null;
+                return;
+            }
             const timer = window.setTimeout(() => {
-                const index = Number(requested);
                 if (index >= getParagraphs().length) {
                     setReaderActionError('This passage is no longer available.');
                     return;
