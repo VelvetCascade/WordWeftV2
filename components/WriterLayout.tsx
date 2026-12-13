@@ -66,6 +66,8 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
     { id: 'analytics', label: 'Statistics', icon: ChartNoAxesCombined, path: '/write/analytics' },
     { id: 'guide', label: 'Story guide', icon: Users, path: guideBookId ? `/write/book/${guideBookId}/manage?tab=characters` : '/write?view=stories' },
   ];
+  const activeOverflow = destinations.slice(3).find(item => item.id === active);
+
   return (
     <div className="ww-writer-v2 ww-writer-shell">
       <aside ref={desktopSidebar} className="ww-studio-sidebar" aria-label="Writer studio navigation">
@@ -87,10 +89,10 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
       </aside>
       <nav className="ww-studio-mobile-nav" aria-label="Writer studio">
         {destinations.slice(0, 3).map(item => <a key={item.id} href={item.path} className={active === item.id ? 'active' : ''} aria-current={active === item.id ? 'page' : undefined}><item.icon size={20} strokeWidth={1.6} /><span>{item.id === 'stories' ? 'Stories' : item.id === 'comments' ? 'Comments' : item.label}</span></a>)}
-        <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="ww-studio-more"><Menu size={20} strokeWidth={1.6} /><span>More</span></button>
+        <button type="button" className={activeOverflow ? "active" : undefined} aria-description={activeOverflow ? `Current section: ${activeOverflow.label}` : undefined} onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="ww-studio-more"><Menu size={20} strokeWidth={1.6} /><span>More</span></button>
       </nav>
       <main id="main-content" tabIndex={-1} className="ww-writer-main">{children}</main>
-      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header>{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: '/help' }].map(item => <a className="ww-studio-link" key={item.id} href={item.path} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setMoreOpen(false); }}><item.icon size={20} />{item.label}</a>)}</div></div>}
+      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header>{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: '/help' }].map(item => <a className={`ww-studio-link${active === item.id ? ' active' : ''}`} aria-current={active === item.id ? 'page' : undefined} key={item.id} href={item.path} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setMoreOpen(false); }}><item.icon size={20} />{item.label}</a>)}</div></div>}
     </div>
   );
 };

@@ -423,7 +423,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-studio-comment-content { font-size: 13px; }
   .ww-studio-mobile-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0 20px; border-bottom: 1px solid var(--studio-line); background: transparent; }
   .ww-studio-mobile-nav a, .ww-studio-mobile-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 60px; padding: 6px 0; border-bottom: 2px solid transparent; color: var(--studio-muted); font-size: 11px; }
-  .ww-studio-mobile-nav a.active { color: var(--studio-blue); border-bottom-color: var(--studio-blue); font-weight: 500; }
+  .ww-studio-mobile-nav :is(a, button).active { color: var(--studio-blue); border-bottom-color: var(--studio-blue); font-weight: 500; }
   .ww-studio-more-backdrop, .ww-editor-sheet-backdrop { align-items: end; padding: 0; }
   .ww-studio-more, .ww-editor-mobile-sheet, .ww-editor-publish-review { width: 100%; max-height: 90dvh; padding: 22px; border-radius: 14px 14px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
   .ww-writer-v2 .ww-create-book-heading h1 { font-size: 32px !important; }
