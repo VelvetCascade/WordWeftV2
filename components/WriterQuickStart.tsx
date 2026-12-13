@@ -156,7 +156,7 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
                 <button
                     type="button"
                     ref={visibilityButton}
-                    className="writer-qs-dismiss"
+                    className="writer-qs-dismiss !min-h-[44px] min-w-[44px]"
                     onClick={() => {
                         setVisibilityWarning(!writeOptionalValue(hiddenKey(currentUser.id), 'true'));
                         restoreVisibilityFocus.current = true;
