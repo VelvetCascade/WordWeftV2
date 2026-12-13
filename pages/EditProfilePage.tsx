@@ -470,6 +470,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   const passwordFormRef = useRef<HTMLFormElement>(null);
   const passwordSubmitRef = useRef<HTMLButtonElement>(null);
+  const passwordReceiptRef = useRef<HTMLParagraphElement>(null);
+  const revealPasswordReceipt = useRef(false);
+  useLayoutEffect(() => {
+    if (!passwordSuccess || isPasswordSaving || !revealPasswordReceipt.current) return;
+    revealPasswordReceipt.current = false;
+    const receipt = passwordReceiptRef.current;
+    if (!receipt || document.activeElement !== passwordSubmitRef.current) return;
+    receipt.focus({ preventScroll: true });
+    const box = receipt.getBoundingClientRect();
+    window.scrollBy({ top: (box.top + box.bottom - window.innerHeight) / 2, behavior: 'instant' });
+  }, [isPasswordSaving, passwordSuccess]);
   function showPasswordFieldError(field: 'currentPassword' | 'newPassword' | 'confirmPassword', message: string) {
     setPasswordFieldError({ field, message });
     passwordFormRef.current?.querySelector<HTMLInputElement>(`#${field}`)?.focus();
@@ -511,6 +522,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
     try {
       const active = document.activeElement;
+      const keyboardSubmission = active?.matches(':focus-visible') && passwordFormRef.current?.contains(active);
       if (active instanceof HTMLInputElement && passwordFormRef.current?.contains(active)) {
         passwordSubmitRef.current?.focus({ preventScroll: true });
       }
@@ -519,6 +531,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setShowConfirmPassword(false);
       setIsPasswordSaving(true);
       await onChangePassword(currentPassword, newPassword);
+      revealPasswordReceipt.current = !!keyboardSubmission && document.activeElement === passwordSubmitRef.current;
       setPasswordSuccess("Password updated successfully!");
       setCurrentPassword('');
       setNewPassword('');
@@ -1040,7 +1053,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </fieldset>
 
             {passwordError && <p id="settings-password-update-error" role="alert" className="text-sm text-danger font-sans">{passwordError}</p>}
-            {passwordSuccess && <p role="status" className="text-sm text-success font-sans">{passwordSuccess}</p>}
+            {passwordSuccess && <p ref={passwordReceiptRef} tabIndex={-1} role="status" className="text-sm text-success font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{passwordSuccess}</p>}
 
             <p className="ww-account-security-note">Your email, birthday, private library and drafts are never shown on your public profile. <a href="/privacy">Read our privacy policy</a>.</p>
             <div className="flex flex-col items-end gap-2">
