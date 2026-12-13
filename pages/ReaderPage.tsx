@@ -113,14 +113,25 @@ interface ReaderPageProps {
 
 const MAX_READER_THREAD_INDENT = 3;
 
-const readerCommentTimestamp = (value: unknown) =>
-    typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+const readerCommentTimestamp = (value: unknown) => {
+    const source = typeof value === 'string' ? value.trim() : '';
+    if (!source || /^\d+$/u.test(source)) return NaN;
+    const day = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(source)?.[0];
+    if (day) {
+        const calendar = new Date(`${day}T00:00:00Z`);
+        if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) return NaN;
+    }
+    return Date.parse(source);
+};
 
 function ReaderCommentDate({ value, className }: { value: unknown; className: string }) {
     const timestamp = readerCommentTimestamp(value);
     if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
     const date = new Date(timestamp);
-    return <time className={className} dateTime={date.toISOString()}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</time>;
+    const calendarOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value.trim());
+    return <time className={className} dateTime={calendarOnly ? date.toISOString().slice(0, 10) : date.toISOString()}>
+        {date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', ...(calendarOnly ? { timeZone: 'UTC' } : {}) })}
+    </time>;
 }
 
 
