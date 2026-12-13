@@ -6,6 +6,7 @@ export const PlanningLoadState: React.FC<{ loading: boolean; error: string; labe
     const retryButton = useRef<HTMLButtonElement>(null);
     const attempt = useRef<{ keyboard: boolean; started: boolean; previousError: string } | null>(null);
     const focusOnRecovery = useRef(false);
+    const revealRetryOnFailure = useRef(false);
     const [phase, setPhase] = useState<'idle' | 'retrying' | 'recovered'>('idle');
 
     useLayoutEffect(() => {
@@ -20,7 +21,9 @@ export const PlanningLoadState: React.FC<{ loading: boolean; error: string; labe
         }
         if (!pending.started && error === pending.previousError) return;
         attempt.current = null;
-        focusOnRecovery.current = !error && pending.keyboard && document.activeElement === retryButton.current;
+        const keyboardStillOnRetry = pending.keyboard && document.activeElement === retryButton.current;
+        focusOnRecovery.current = !error && keyboardStillOnRetry;
+        revealRetryOnFailure.current = !!error && keyboardStillOnRetry;
         setPhase(error ? 'idle' : 'recovered');
     }, [error, loading, phase]);
 
@@ -29,6 +32,17 @@ export const PlanningLoadState: React.FC<{ loading: boolean; error: string; labe
         focusOnRecovery.current = false;
         status.current?.focus({ preventScroll: true });
         status.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [phase]);
+
+    useLayoutEffect(() => {
+        if (phase !== 'idle' || !revealRetryOnFailure.current) return;
+        revealRetryOnFailure.current = false;
+        const target = retryButton.current;
+        if (!target || document.activeElement !== target) return;
+        const bounds = target.getBoundingClientRect();
+        if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
+            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
     }, [phase]);
 
     const retrying = phase === 'retrying';
