@@ -227,3 +227,16 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     max-width: 100%;
   }
 }
+
+/* At high zoom a tall sort section must not squeeze the genres off screen. */
+@media (max-width:185px) and (max-height:720px) {
+  #browse-mobile-filters {
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+  }
+
+  #browse-mobile-filters > div:nth-child(2) {
+    flex-shrink: 0;
+    overflow: visible;
+  }
+}
