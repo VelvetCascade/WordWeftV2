@@ -411,6 +411,23 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         if (field.value.length - ((field.selectionEnd ?? 0) - (field.selectionStart ?? 0)) + pasted.length <= STORY_TITLE_LIMIT) return;
                         event.preventDefault();
                         setStoryTitlePasteBlocked(true);
+                        requestAnimationFrame(() => {
+                          if (!field.isConnected || document.activeElement !== field) return;
+                          const feedback = document.getElementById('fw-story-title-paste');
+                          if (!feedback) return;
+                          const top = Math.max(0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
+                          const height = window.visualViewport?.height ?? window.innerHeight;
+                          const dock = document.querySelector('.v2-bottom-nav');
+                          const bottom = (dock?.getClientRects().length ? Math.min(height, dock.getBoundingClientRect().top) : height) - 8;
+                          const input = field.getBoundingClientRect();
+                          const notice = feedback.getBoundingClientRect();
+                          if (notice.bottom - input.top <= bottom - top) {
+                            const shift = input.top < top ? input.top - top : notice.bottom > bottom ? notice.bottom - bottom : 0;
+                            if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                          } else if (notice.top < top || notice.bottom > bottom) {
+                            feedback.scrollIntoView({ block: 'center', behavior: 'instant' });
+                          }
+                        });
                       }} />
                       <em id="fw-story-title-length">{form.storyTitle.length.toLocaleString()} / {STORY_TITLE_LIMIT.toLocaleString()} characters</em>
                       {storyTitlePasteBlocked && <span id="fw-story-title-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Story titles can be up to 200 characters.</span>}
