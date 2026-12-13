@@ -21,3 +21,21 @@
 html.dark .ww-app .wv-reading-growth .wv-event-loading {
     color: var(--support-copy);
 }
+
+@media (max-width: 280px) {
+    .ww-app .wv-reading-growth .wv-growth-signin {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .ww-app .wv-reading-growth .wv-growth-signin > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .ww-app .wv-reading-growth .wv-growth-signin .wv-button {
+        max-width: 100%;
+        padding-inline: 10px;
+        overflow-wrap: anywhere;
+    }
+}
