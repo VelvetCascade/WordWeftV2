@@ -20,6 +20,10 @@ function characterRevealChapterLabel(chapter: Chapter, index: number) {
     const title = typeof chapter.title === 'string' ? manuscriptPlainText(chapter.title.replaceAll('<', '&lt;')) : '';
     return `Chapter ${index + 1}${title ? `: ${title}` : ''}`;
 }
+const characterRevealOptionLabel = (chapter: Chapter, index: number) =>
+    `From ${characterRevealChapterLabel(chapter,index)}${chapter.status==='scheduled'?' · scheduled, not yet released':chapter.status==='draft'?' · draft':''}`;
+const revealFromStartLabel = 'Reader can choose to reveal from the start';
+const unavailableRevealLabel = 'Previously selected chapter · currently unavailable';
 const readableCharacter = (character: PlanningCharacter | null | undefined): character is PlanningCharacter =>
     !!character && typeof character.id === 'string' && Boolean(character.id.trim()) &&
     typeof character.name === 'string' && Boolean(character.name.trim()) &&
@@ -156,6 +160,9 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
             const revealIndex=chapters.findIndex(ch=>ch.id===draft.spoilerChapterId&&ch.status==='published');
             const previewIndex=chapters.findIndex(ch=>ch.id===previewChapterId&&ch.status==='published');
             const spoilerAvailable=!draft.spoilerChapterId||(revealIndex>=0&&previewIndex>=revealIndex);
+            const selectedRevealIndex=chapters.findIndex(chapter=>chapter.id===draft.spoilerChapterId);
+            const selectedRevealLabel=!draft.spoilerChapterId?revealFromStartLabel
+                :selectedRevealIndex>=0?characterRevealOptionLabel(chapters[selectedRevealIndex],selectedRevealIndex):unavailableRevealLabel;
             return <><h4 className="text-xl font-serif font-bold mb-5">{editing==='new'?'New character':'Edit character'}</h4><div className="ww-planning-fields">
                 <div className="ww-planning-pair">{(['name','role'] as const).map(field=>{
                     const inputId=`${prefix}-${field}`;
@@ -186,7 +193,10 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-spoilers`}>Spoiler details <small>(optional · {draft.spoilerDetails.length}/2000)</small></label><textarea id={`${prefix}-spoilers`} dir="auto" maxLength={2000} value={draft.spoilerDetails}
                     aria-describedby={prosePasteWarning==='spoilerDetails'?proseWarningId('spoilerDetails'):undefined}
                     onPaste={event=>checkProsePaste(event,'spoilerDetails')}
-                    onChange={event=>{setProsePasteWarning(null);update({...draft,spoilerDetails:event.target.value});}}/>{proseWarning('spoilerDetails',2000)}<label htmlFor={`${prefix}-reveal`}>Reveal spoiler details</label><select id={`${prefix}-reveal`} value={draft.spoilerChapterId} onChange={event=>update({...draft,spoilerChapterId:event.target.value})}><option value="">Reader can choose to reveal from the start</option>{chapters.map((ch,index)=><option value={ch.id} key={ch.id}>From {characterRevealChapterLabel(ch,index)}{ch.status === 'scheduled' ? ' · scheduled, not yet released' : ch.status === 'draft' ? ' · draft' : ''}</option>)}{draft.spoilerChapterId&&!chapters.some(ch=>ch.id===draft.spoilerChapterId)&&<option value={draft.spoilerChapterId}>Previously selected chapter · currently unavailable</option>}</select><small>Spoilers tied to an unreleased chapter stay hidden until it’s published. Private fields stay hidden; spoiler details require the reader to choose Reveal.</small></div>
+                    onChange={event=>{setProsePasteWarning(null);update({...draft,spoilerDetails:event.target.value});}}/>{proseWarning('spoilerDetails',2000)}<label htmlFor={`${prefix}-reveal`}>Reveal spoiler details</label><select id={`${prefix}-reveal`} aria-describedby={`${prefix}-reveal-selected`} value={draft.spoilerChapterId} onChange={event=>update({...draft,spoilerChapterId:event.target.value})}>
+                    <option value="">{revealFromStartLabel}</option>{chapters.map((ch,index)=><option value={ch.id} key={ch.id}>{characterRevealOptionLabel(ch,index)}</option>)}
+                    {draft.spoilerChapterId&&selectedRevealIndex<0&&<option value={draft.spoilerChapterId}>{unavailableRevealLabel}</option>}
+                </select><small id={`${prefix}-reveal-selected`} className="[overflow-wrap:anywhere]">Selected: <bdi dir="auto">{selectedRevealLabel}</bdi></small><small>Spoilers tied to an unreleased chapter stay hidden until it’s published. Private fields stay hidden; spoiler details require the reader to choose Reveal.</small></div>
                 {chapterError&&<div className="ww-studio-alert" role="alert">{chapterError}<button onClick={()=>setChapterAttempt(value=>value+1)}>Retry chapter choices</button></div>}
                 <ImageUpload value={draft.imageUrl} onChange={(url,fileId)=>update({...draft,imageUrl:url,imageFileId:fileId||''})} label="Portrait (optional)" aspectRatio={1} cropShape="circle" disabled={!!busyAction} onBusyChange={setIsImageUploading}/>
                 <details className="ww-planning-preview"><summary>Public reader preview</summary><div className="ww-planning-field mt-3"><label htmlFor={`${prefix}-preview-chapter`}>Preview reading context</label><select id={`${prefix}-preview-chapter`} value={previewChapterId} onChange={event=>setPreviewChapterId(event.target.value)}><option value="">Before a chapter reveal</option>{chapters.map((ch,index)=>ch.status==='published'?<option key={ch.id} value={ch.id}>{characterRevealChapterLabel(ch,index)}</option>:null)}</select></div><h5 dir="auto">{draft.name||'Character name'}</h5><p dir="auto">{draft.role}</p>{draft.descriptionVisibility==='PUBLIC'&&draft.description&&<><h5>Background</h5><p dir="auto">{draft.description}</p></>}{draft.goalVisibility==='PUBLIC'&&draft.goal&&<><h5>Current goal</h5><p dir="auto">{draft.goal}</p></>}{draft.spoilerDetails&&(spoilerAvailable?<details><summary>Reveal spoiler details</summary><p dir="auto">{draft.spoilerDetails}</p></details>:<p>Spoiler details are hidden in this chapter context.</p>)}{draft.descriptionVisibility==='PRIVATE'&&draft.goalVisibility==='PRIVATE'&&<p>Background and goal are private.</p>}</details>
