@@ -246,6 +246,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, [resetCooldown]);
     const [isLoading, setIsLoading] = useState(false);
     const [loadingMessage, setLoadingMessage] = useState('');
+    const authLoadingNotice = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!isLoading) return;
+        const notice = authLoadingNotice.current;
+        if (!notice) return;
+        const frame = requestAnimationFrame(() => {
+            const bounds = notice.getBoundingClientRect();
+            const viewport = window.visualViewport;
+            const top = (viewport?.offsetTop ?? 0) + 8;
+            const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 8;
+            if (bounds.top < top || bounds.bottom > bottom) notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [isLoading]);
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     const keyboardSubmit = useRef(false);
     const resetFocusTrigger = useRef<Element | null>(null);
@@ -765,7 +779,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 </a>
                 <div className="ww-auth-card relative bg-surface dark:bg-dark-surface rounded-3xl shadow-lifted p-8 max-h-[90vh] overflow-y-auto custom-scrollbar">
                     {isLoading && (
-                        <div className="sticky -top-8 -mx-8 -mt-8 mb-5 z-50 min-h-[92px] px-6 py-4 flex items-center justify-center gap-3 bg-surface/95 dark:bg-dark-surface/95 border-b border-gray-200 dark:border-dark-border backdrop-blur-md" role="status" aria-live="assertive">
+                        <div ref={authLoadingNotice} className="sticky -top-8 -mx-8 -mt-8 mb-5 z-50 min-h-[92px] px-6 py-4 flex items-center justify-center gap-3 bg-surface/95 dark:bg-dark-surface/95 border-b border-gray-200 dark:border-dark-border backdrop-blur-md" role="status" aria-live="assertive">
                             <span className="w-5 h-5 rounded-full border-2 border-accent/25 border-t-accent animate-spin" aria-hidden="true" />
                             <span className="font-sans text-sm font-semibold text-text-rich dark:text-dark-text-rich">{loadingMessage || 'Please wait…'}</span>
                         </div>
