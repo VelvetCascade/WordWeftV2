@@ -715,6 +715,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const missingChapterHeading = useRef<HTMLHeadingElement>(null);
     const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const chapterRetryButton = useRef<HTMLButtonElement>(null);
+    const chapterRetryHeading = useRef<HTMLHeadingElement>(null);
     const [unavailableChapter, setUnavailableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const restrictedChapterHeading = useRef<HTMLHeadingElement>(null);
     const unavailableChapterHeading = useRef<HTMLHeadingElement>(null);
@@ -2314,7 +2315,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const showChapterRetry = !chapterContent && !!book && !!chapter && retryableChapter?.bookId === book.id && retryableChapter?.chapterId === chapter.id;
     const showBookRetry = !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
     useLayoutEffect(() => {
-        if (document.activeElement === document.body) (missingChapterHeading.current ?? unclassifiedChapterHeading.current)?.focus();
+        if (document.activeElement === document.body) (missingChapterHeading.current ?? unclassifiedChapterHeading.current ?? chapterRetryHeading.current)?.focus();
     }, [book?.id, chapter?.id, isLoading, isChapterLoading, chapterContent, showChapterRetry, restrictedChapterId, unavailableChapter]);
     if ((isLoading && !showBookRetry) || (isChapterLoading && !showChapterRetry)) return <ReaderPlaceholder theme={contentTheme} width={readerWidth} fontSize={fontSize} lineHeight={lineHeight} focusMode={isFocusMode} title={chapterDisplayTitle || undefined} loadingStory={!book} />;
     if (book && !chapter && chapterId) return (
@@ -2379,7 +2380,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="retry-chapter-title">
                 <p id="reader-retry-chapter-context" className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi> · <bdi dir="auto">{chapterDisplayTitle}</bdi></p>
-                <h1 id="retry-chapter-title">This chapter couldn’t load</h1>
+                <h1 id="retry-chapter-title" ref={chapterRetryHeading} tabIndex={-1}>This chapter couldn’t load</h1>
                 <p id="reader-retry-state" role="status">{isChapterLoading ? 'Loading this chapter again. You can still go back to the story.' : 'Try loading this chapter again, or go back to the story.'}</p>
                 <div className="reader-sign-in-gate-actions">
                     <button type="button" ref={chapterRetryButton} aria-describedby="reader-retry-chapter-context reader-retry-state" aria-busy={isChapterLoading || undefined} aria-disabled={isChapterLoading || undefined} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
