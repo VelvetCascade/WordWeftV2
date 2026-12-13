@@ -32,3 +32,8 @@
     .ww-notification-toast { top:auto; bottom:max(8px,env(safe-area-inset-bottom)); }
     .ww-notification-toast-open { max-height:min(230px,calc(100dvh - 24px)); }
 }
+
+@media (max-height: 420px) and (max-width: 900px) {
+    .ww-notification-toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+    .ww-notification-toast-open { max-height: min(230px, calc(100dvh - 160px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px))); }
+}
