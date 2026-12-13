@@ -53,3 +53,10 @@
         border-bottom-color: Highlight;
     }
 }
+
+@media (forced-colors: active) {
+  .ww-app .search-overlay-item-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
