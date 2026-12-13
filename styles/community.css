@@ -144,6 +144,9 @@
 .community-comment .community-post-body { font-size: 14px; margin-top: 13px; }
 .community-comment-actions { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0; }
 .community-comment-actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; font-size: 12px; }
+@media (pointer: coarse), (max-width: 600px) {
+  .community-comment-actions button { justify-content:center; min-width:44px; min-height:44px; padding-inline:8px; }
+}
 .community-comment-actions [aria-pressed="true"] { color: var(--ww-brand); }
 .community-replies { margin: 10px 0 0 18px; padding-left: 20px; border-left: 2px solid var(--ww-brand-soft); display: grid; gap: 18px; }
 .community-locked-note { background: var(--ww-canvas); border-radius: 9px; padding: 13px; font-size: 14px; margin-bottom: 20px; }
