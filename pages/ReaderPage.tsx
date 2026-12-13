@@ -1741,6 +1741,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         returnToStory(book.id);
     };
 
+    const followStoryReturn = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (!book || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        returnToStory(book.id);
+    };
+
     const openChapterShare = () => {
         quoteCardReturnRef.current = null;
         setSelectedQuote('');
@@ -2336,7 +2342,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <h1 id="missing-chapter-heading" ref={missingChapterHeading} tabIndex={-1} className="focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-[var(--reader-accent)]">This chapter isn’t available</h1>
                 <p id="missing-chapter-explanation">This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
                 <div className="reader-sign-in-gate-actions">
-                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold">Back to story</a>
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold" onClick={followStoryReturn}>Back to story</a>
                 </div>
             </section>
         </div>
@@ -2416,7 +2422,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <h1 id="unavailable-chapter-title" ref={unavailableChapterHeading} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This chapter is no longer available</h1>
                 <p>It may have moved or been unpublished. You can still open the story and check its released chapters.</p>
                 <div className="reader-sign-in-gate-actions">
-                    <a className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}`}>Back to story</a>
+                    <a className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}`} onClick={followStoryReturn}>Back to story</a>
                 </div>
             </section>
         </div>
