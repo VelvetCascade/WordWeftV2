@@ -7,3 +7,10 @@
         font-weight: 600;
     }
 }
+
+@media (max-width: 185px) {
+    /* At high zoom, give Browse stories a full row instead of a sliver of a card. */
+    html .ww-app .v2-browse-results .ww-catalog-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
