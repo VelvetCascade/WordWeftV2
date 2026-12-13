@@ -571,3 +571,30 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     scroll-margin-block-start: 72px;
   }
 }
+
+/* Fit the opening Features actions, including the longer link without JavaScript. */
+@media (max-width: 205px) {
+  .wv-features .wv-feature-hero .wv-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wv-features .wv-feature-hero .wv-actions .wv-button {
+    min-inline-size: 0;
+    justify-content: center;
+    padding-inline: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-features .wv-feature-hero .wv-actions .wv-button > svg {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 175px) {
+  .wv-features .wv-feature-hero .wv-actions .wv-button {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
