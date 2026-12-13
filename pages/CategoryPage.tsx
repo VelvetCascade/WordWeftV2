@@ -169,6 +169,19 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const sidebarGenreSearchRef = useRef<HTMLInputElement>(null);
   const draftGenreSearchRef = useRef<HTMLInputElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const failedLoadMoreTrigger = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (isLoadingMore || !loadMoreFailed) return;
+    const trigger = failedLoadMoreTrigger.current;
+    failedLoadMoreTrigger.current = null;
+    if (!trigger || document.activeElement !== trigger || !trigger.isConnected) return;
+    const button = trigger.getBoundingClientRect();
+    const warning = loadMoreRef.current?.querySelector('#browse-load-more-error')?.getBoundingClientRect();
+    const { top, bottom } = sortViewport();
+    const targetTop = warning && button.bottom - warning.top <= bottom - top ? warning.top : button.top;
+    const shift = targetTop < top ? targetTop - top : button.bottom > bottom ? button.bottom - bottom : 0;
+    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+  }, [isLoadingMore, loadMoreFailed]);
   const catalogResults = useRef<HTMLDivElement>(null);
   const retryCatalogButton = useRef<HTMLButtonElement>(null);
   const emptyCatalogHeading = useRef<HTMLHeadingElement>(null);
@@ -408,7 +421,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       setPagingUnconfirmed(typeof browseMore(response.hasMore) !== "boolean");
       setTotalBooks(browseCount(response.totalElements));
     } catch {
-      if (requestSequence === requestSequenceRef.current) setLoadMoreFailed(true);
+      if (requestSequence === requestSequenceRef.current) {
+        failedLoadMoreTrigger.current = keyboardTrigger ?? null;
+        setLoadMoreFailed(true);
+      }
     } finally {
       if (requestSequence === requestSequenceRef.current) setIsLoadingMore(false);
     }
