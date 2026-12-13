@@ -105,3 +105,27 @@
 .ww-app > main[data-server-rendered] {
   scroll-margin-block-start: 5.75rem;
 }
+
+.ww-app .seo-static-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: .35rem;
+  text-align: center;
+}
+
+.ww-app .seo-static-start {
+  margin-inline-start: 6px;
+}
+
+@media (max-width: 360px) {
+  .ww-app .v2-nav-actions > .seo-static-start {
+    padding-inline: 14px;
+  }
+}
+
+.ww-app > .seo-static-nav {
+  column-gap: 6px;
+}
