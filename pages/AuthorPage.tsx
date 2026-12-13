@@ -536,12 +536,15 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return (
             <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
                 <ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" />
-                <h2 className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich">This profile couldn’t be loaded.</h2>
+                <h1 ref={authorResultHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">This profile couldn’t be loaded.</h1>
                 <p id="author-profile-load-error" className="max-w-md [overflow-wrap:anywhere] text-text-body dark:text-dark-text-body" role="alert">{loadError}</p>
-                <button type="button" aria-describedby="author-profile-load-error" ref={retryProfileButton} onClick={event => {
-                    retryProfileFocus.current = event.detail === 0 ? { authorId, trigger: event.currentTarget } : null;
-                    setLoadAttempt(value => value + 1);
-                }} className="bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">Try again</button>
+                <div className="flex flex-wrap justify-center gap-3">
+                    <button type="button" aria-describedby="author-profile-load-error" ref={retryProfileButton} onClick={event => {
+                        retryProfileFocus.current = event.detail === 0 ? { authorId, trigger: event.currentTarget } : null;
+                        setLoadAttempt(value => value + 1);
+                    }} className="min-h-11 bg-accent text-white px-6 py-2.5 rounded-xl font-sans font-bold hover:bg-primary transition-colors">Try again</button>
+                    <a href="/search" className="inline-flex min-h-11 items-center font-semibold text-text-rich dark:text-dark-text-rich underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Find another author</a>
+                </div>
             </div>
         );
     }
