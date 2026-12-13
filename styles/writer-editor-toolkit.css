@@ -87,6 +87,12 @@
 .rte-content .pull-quote-cite:has(> br.ProseMirror-trailingBreak:only-child)::before { content:'Attribution (optional)'; }
 
 @media (pointer: coarse), (max-width: 760px) {
+    .rte-tool-panel .rte-find-options label {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+        cursor: pointer;
+    }
+
     .rte-tool-panel .rte-find-row:has(> input[id$="-query"]) > button {
         min-width: 44px;
         min-height: 44px;
