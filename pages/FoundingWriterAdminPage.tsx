@@ -262,7 +262,14 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   }, [filter, isAdmin, reload]);
 
   if (!isAdmin) {
-    return <section className="fw-admin-page wv-support"><div className="fw-shell fw-admin-message"><ShieldAlert size={34} /><h2>Administrator access required</h2><p>This review desk is only available to WordWeft administrators.</p></div></section>;
+    return <section className="fw-admin-page wv-support" aria-labelledby="founding-review-access-title">
+      <div className="fw-shell fw-admin-message">
+        <ShieldAlert size={34} aria-hidden="true" />
+        <h1 id="founding-review-access-title" className="mb-3 text-2xl font-semibold">Administrator access required</h1>
+        <p>This review desk is only available to WordWeft administrators.</p>
+        <a href="/category" className="fw-secondary-button focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Browse stories</a>
+      </div>
+    </section>;
   }
 
   return (
