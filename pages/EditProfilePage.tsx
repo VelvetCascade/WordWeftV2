@@ -158,18 +158,25 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [confirmPassword, setConfirmPassword] = useState('');
   const [confirmPasswordChecked, setConfirmPasswordChecked] = useState(false);
   const [capsLockPasswordField, setCapsLockPasswordField] = useState<'currentPassword' | 'newPassword' | 'confirmPassword' | null>(null);
-  const [copiedEmailStatus, setCopiedEmailStatus] = useState<{ owner: string; outcome: "copied" | "manual" } | null>(null);
+  const [copiedEmailStatus, setCopiedEmailStatus] = useState<{ owner: string; outcome: "copied" | "selected" | "manual" } | null>(null);
   const accountEmailInput = useRef<HTMLInputElement>(null);
-  const copyAccountEmail = async () => {
+  const copyAccountEmail = async (event: React.MouseEvent<HTMLButtonElement>) => {
     const email = typeof user.email === 'string' ? user.email.trim() : '';
     if (!email) return;
+    const trigger = event.currentTarget;
+    const origin = document.activeElement;
     try {
       await navigator.clipboard.writeText(email);
       setCopiedEmailStatus({ owner: user.id, outcome: "copied" });
     } catch {
-      accountEmailInput.current?.focus();
-      accountEmailInput.current?.select();
-      setCopiedEmailStatus({ owner: user.id, outcome: "manual" });
+      const field = accountEmailInput.current;
+      const canSelect = field && field.value.trim() === email && trigger.isConnected
+        && document.activeElement === origin && (origin === trigger || origin === document.body);
+      if (canSelect) {
+        field.focus();
+        field.select();
+      }
+      setCopiedEmailStatus({ owner: user.id, outcome: canSelect ? "selected" : "manual" });
     }
   };
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
@@ -951,8 +958,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <label htmlFor="email" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Email</label>
               <input type="email" id="email" ref={accountEmailInput} value={typeof user.email === "string" ? user.email : ""} placeholder={user.email ? undefined : "Account email unavailable"} readOnly aria-describedby="settings-email-note" className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
               <p id="settings-email-note" className="mt-1.5 text-xs text-gray-500">{typeof user.email === "string" && user.email.trim() ? "You can copy this email, but you can’t change it here." : "Your sign-in email isn’t available here right now."}</p>
-              {typeof user.email === "string" && user.email.trim() && <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => void copyAccountEmail()}>Copy email</button>}
-              {copiedEmailStatus?.owner === user.id && <p role="status" className="text-sm">{copiedEmailStatus.outcome === "copied" ? "Account email copied." : "Copy isn’t available here. The email is selected so you can copy it manually."}</p>}
+              {typeof user.email === "string" && user.email.trim() && <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => void copyAccountEmail(event)}>Copy email</button>}
+              {copiedEmailStatus?.owner === user.id && <p role="status" className="text-sm">{copiedEmailStatus.outcome === "copied" ? "Account email copied." : copiedEmailStatus.outcome === "selected" ? "Copy isn’t available here. The email is selected so you can copy it manually." : "Copy isn’t available here. You can copy the email from the field above."}</p>}
             </div>
             <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
             <fieldset aria-label="Password fields" onKeyUp={event => {
