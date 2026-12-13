@@ -163,3 +163,16 @@
     grid-area: 1 / 2;
   }
 }
+
+/* Keep the Back and Next words intact when the two columns become narrow. */
+@media (max-width: 205px) {
+  .ww-writing-tour .ww-writing-tour-footer button {
+    flex-direction: column;
+    padding-block: 5px;
+    text-align: center;
+  }
+
+  .ww-writing-tour .ww-writing-tour-footer .ww-writing-tour-back {
+    flex-direction: column-reverse;
+  }
+}
