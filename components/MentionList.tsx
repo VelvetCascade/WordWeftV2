@@ -68,7 +68,7 @@ export const MentionList = forwardRef((props: MentionListProps, ref) => {
 
     return (
         <div className="bg-white dark:bg-dark-surface shadow-xl rounded-lg border border-gray-200 dark:border-dark-border overflow-hidden z-50 min-w-[200px]">
-            <div className="p-2 bg-gray-50 dark:bg-dark-surface-alt text-xs font-bold text-gray-500 uppercase tracking-wider border-b dark:border-dark-border">
+            <div className="p-2 bg-gray-50 dark:bg-dark-surface-alt text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider border-b dark:border-dark-border">
                 Mention Character
             </div>
             {props.items.length ? (
@@ -83,13 +83,13 @@ export const MentionList = forwardRef((props: MentionListProps, ref) => {
                             <CharacterAvatar name={item.name} imageUrl={item.imageUrl} size="xs" className="shrink-0" />
                             <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                 <div dir="auto" className="font-bold text-sm text-start dark:text-dark-text-rich">{item.name}</div>
-                                <div dir="auto" className="text-[10px] text-gray-500 text-start">{item.role}</div>
+                                <div dir="auto" className="text-[10px] text-gray-600 dark:text-gray-300 text-start">{item.role}</div>
                             </div>
                         </button>
                     ))}
                 </div>
             ) : (
-                <div className="p-4 text-center text-sm text-gray-400 italic">No result</div>
+                <div className="p-4 text-center text-sm text-gray-600 dark:text-gray-300 italic">No result</div>
             )}
         </div>
     )
