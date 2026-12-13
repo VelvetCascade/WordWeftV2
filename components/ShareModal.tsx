@@ -724,6 +724,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const shareLinkId = React.useId();
     const shareTabsId = React.useId();
     const shareTabListRef = useRef<HTMLDivElement>(null);
+    const sharePanelRef = useRef<HTMLDivElement>(null);
+    React.useLayoutEffect(() => {
+        // The formats share a scroll container, not a reading position.
+        if (isOpen && sharePanelRef.current) sharePanelRef.current.scrollTop = 0;
+    }, [activeTab, isOpen]);
     const chapterId = chapter?.status === 'published' ? chapter.id : '';
     const storyLink = storyShareUrl(book.id);
     const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
@@ -984,7 +989,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 )}
 
                 {/* Content */}
-                <div className="ww-share-content p-6 overflow-y-auto max-h-[78vh] custom-scrollbar" role={tabConfig.length > 1 ? "tabpanel" : undefined}
+                <div ref={sharePanelRef} className="ww-share-content p-6 overflow-y-auto max-h-[78vh] custom-scrollbar" role={tabConfig.length > 1 ? "tabpanel" : undefined}
                     id={tabConfig.length > 1 ? `${shareTabsId}-panel` : undefined} aria-labelledby={tabConfig.length > 1 ? `${shareTabsId}-${activeTab}` : undefined}>
 
                     {/* ========== QUICK SHARE TAB ========== */}
