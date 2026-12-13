@@ -1766,6 +1766,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         // this trip and also works when the browser blocks session storage.
         const auth = new URLSearchParams({ returnChapter: intent.returnPath });
         if (authView === 'signup') auth.set('view', 'signup');
+        // An existing public passage number can be restored without storage.
+        // Discussion references and private reading state still stay out of URLs.
+        if (intent.passageIndex !== undefined && !intent.discussionCommentId) auth.set('returnParagraph', String(intent.passageIndex));
         navigatePath(`/auth?${auth.toString()}`);
     };
 

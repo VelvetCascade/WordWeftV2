@@ -291,7 +291,10 @@ const App: React.FC = () => {
         writeOptionalValue('ww_welcomeJourneyPending', 'true');
       }
       setIntendedPage(null);
-      navigatePath(authChapterPath, true);
+      const passage = new URLSearchParams(window.location.search).get('returnParagraph');
+      const passageQuery = !readerIntent && passage && /^\d+$/.test(passage) && Number.isSafeInteger(Number(passage))
+        ? `?paragraph=${Number(passage)}` : '';
+      navigatePath(authChapterPath + passageQuery, true);
       return;
     }
     // A sign-in elsewhere must not resume a chapter from an abandoned gate.
