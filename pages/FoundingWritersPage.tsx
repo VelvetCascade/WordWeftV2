@@ -81,7 +81,7 @@ const chapterFileSizeLabel = (bytes: number) => {
   return `${(bytes / units.size).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units.name}`;
 };
 
-export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ currentUser }) => {
+export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOnly?: boolean }> = ({ currentUser, staticOnly = false }) => {
   const formSection = useRef<HTMLElement>(null);
   const defaults = { ...initialForm, fullName: currentUser?.name || '', email: currentUser?.email || '' };
   const recovery = useRecoverableForm(currentUser?.id || 'guest', 'founding-writer-application', defaults,
@@ -283,7 +283,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             <div className="fw-intro-point"><h2>Your story stays yours.</h2><p>Publishing is non-exclusive. You keep ownership of your work and can publish elsewhere.</p></div>
             <div className="fw-intro-point"><h2>Start with three chapters.</h2><p>Send us a sample, tell us what you are writing, and share honest feedback as the platform grows.</p></div>
             <p className="fw-intro-note">Stories are free to read at this stage. Paid publishing has not launched and readers or earnings are not guaranteed.</p>
-            <button className="fw-secondary-button fw-mobile-apply" type="button" onClick={jumpToApplication}>Go to application <ArrowRight size={17} /></button>
+            {staticOnly ? <a className="fw-secondary-button fw-mobile-apply" href="#founding-application-heading">How to apply <ArrowRight size={17} aria-hidden="true" /></a>
+              : <button className="fw-secondary-button fw-mobile-apply" type="button" onClick={jumpToApplication}>Go to application <ArrowRight size={17} /></button>}
             <img className="fw-founder-art" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
           </div>
         </header>
@@ -348,9 +349,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
               <h3>Promotion of accepted stories</h3>
               <p>WordWeft may feature selected books, excerpts, story descriptions or covers on the platform and WordWeft social channels to introduce writers and stories to readers. The writer keeps ownership. If you have a concern about a particular promotional use, contact us so we can discuss it.</p>
             </section>
-            <div className="fw-program-block">
+            {!staticOnly && <div className="fw-program-block">
               <button type="button" className="fw-secondary-button min-h-11" onClick={event => closeProgramDetails(event.currentTarget.closest('details'))}>Close program details</button>
-            </div>
+            </div>}
             </details>
           </div>
         </section>
@@ -358,11 +359,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
         <section className="fw-application-section" ref={formSection} aria-labelledby="founding-application-heading">
           <div className="fw-content-shell">
             <div className="fw-section-heading fw-form-heading">
-              <h2 id="founding-application-heading" ref={formHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Share your story with us.</h2>
-              <p>Complete the form below. Fields marked <span aria-hidden="true">*</span><span className="sr-only">with an asterisk</span> are required.</p>
+              <h2 id="founding-application-heading" ref={formHeading} tabIndex={-1} className="scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Share your story with us.</h2>
+              {!staticOnly && <p>Complete the form below. Fields marked <span aria-hidden="true">*</span><span className="sr-only">with an asterisk</span> are required.</p>}
             </div>
 
-            {submitted ? (
+            {staticOnly ? <p>Enable JavaScript to fill in, review and send your application.</p> : submitted ? (
               <div className="fw-success" role="status" aria-live="polite">
                 <span className="fw-success-icon"><Check size={26} /></span>
                 <h3 ref={receiptHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Application received</h3>
