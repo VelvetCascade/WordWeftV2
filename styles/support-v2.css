@@ -621,3 +621,27 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep Genre Event story titles readable when the cover and text cannot sit side by side. */
+@media (max-width: 205px) {
+  .wv-event-stories {
+    padding-inline: 7px;
+  }
+
+  .wv-event-stories > div > a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 7px;
+    min-block-size: 44px;
+    padding: 7px;
+  }
+
+  .wv-event-stories > div > a > div {
+    min-inline-size: 0;
+  }
+
+  .wv-event-stories a :is(h5, p) {
+    overflow-wrap: anywhere;
+  }
+}
