@@ -361,7 +361,11 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     void request.then(result => {
       if (!active) return;
       if (section !== 'overview') {
-        const pageValue = (result as { page?: unknown } | null)?.page;
+        const directory = result as { items?: unknown; page?: unknown } | null;
+        if (!Array.isArray(directory?.items) || directory.items.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
+          throw new Error('WordWeft returned an unreadable list. Try again to load this section.');
+        }
+        const pageValue = directory?.page;
         const confirmedPage = typeof pageValue === 'string' && /^\d+$/.test(pageValue.trim()) ? Number(pageValue) : pageValue;
         if (pageValue !== undefined && confirmedPage !== page) {
           throw new Error(`WordWeft returned a different page. Try again to load page ${(page + 1).toLocaleString()}.`);
