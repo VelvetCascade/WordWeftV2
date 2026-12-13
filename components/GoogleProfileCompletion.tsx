@@ -16,7 +16,10 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
     const [username, setUsername] = useState('');
     const [usernameCleaned, setUsernameCleaned] = useState(false);
     const [bio, setBio] = useState('');
-    const [bioPasteTooLong, setBioPasteTooLong] = useState(false);
+    const [bioPasteWarning, setBioPasteWarning] = useState(0);
+    const bioPasteTooLong = bioPasteWarning > 0;
+    const bioField = React.useRef<HTMLTextAreaElement>(null);
+    const bioPasteNotice = React.useRef<HTMLParagraphElement>(null);
     const [birthday, setBirthday] = useState('');
     const [birthdayError, setBirthdayError] = useState('');
     const birthdayGroup = React.useRef<HTMLDivElement>(null);
@@ -24,6 +27,20 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const dialogRef = useDialog(true, onCancel, !isLoading);
+    React.useLayoutEffect(() => {
+        const field = bioField.current;
+        const notice = bioPasteNotice.current;
+        const panel = dialogRef.current;
+        if (!bioPasteWarning || !field || !notice || !panel || document.activeElement !== field) return;
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const bottom = top + panel.clientHeight;
+        const input = field.getBoundingClientRect();
+        const message = notice.getBoundingClientRect();
+        if (input.top >= top && message.bottom <= bottom) return;
+        const bounds = message.bottom - input.top <= panel.clientHeight
+            ? { top: input.top, bottom: message.bottom } : message;
+        panel.scrollBy({ top: (bounds.top + bounds.bottom - top - bottom) / 2, behavior: 'instant' });
+    }, [bioPasteWarning, dialogRef]);
     const cancelHint = "Cancel leaves sign-in without saving this profile.";
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -108,22 +125,23 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                             Short Bio (Optional)
                         </label>
                         <textarea
-                            id="google-profile-bio"
+                            id="google-profile-bio" ref={bioField}
                             dir="auto" aria-describedby={bioPasteTooLong ? "google-profile-bio-limit google-profile-bio-paste" : "google-profile-bio-limit"}
                             maxLength={1000}
                             value={bio}
-                            onChange={event => { setBioPasteTooLong(false); setBio(event.target.value); }}
+                            onChange={event => { setBioPasteWarning(0); setBio(event.target.value); }}
                             onPaste={event => {
                                 const field = event.currentTarget;
                                 const keptLength = field.value.length - (field.selectionEnd - field.selectionStart);
                                 if (keptLength + event.clipboardData.getData('text/plain').length <= field.maxLength) return;
                                 event.preventDefault();
-                                setBioPasteTooLong(true);
+                                setBioPasteWarning(attempt => attempt + 1);
                             }}
                             className="w-full px-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50 min-h-24 resize-y"
                             placeholder="Tell others a bit about your writing..."
-                        /><p id="google-profile-bio-limit" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{bio.length.toLocaleString()} / {(1000).toLocaleString()} characters</p>
-                        {bioPasteTooLong && <p id="google-profile-bio-paste" role="status" className="mt-2 text-sm">This paste would exceed the bio limit. Your existing bio was kept.</p>}
+                        />
+                        {bioPasteTooLong && <p ref={bioPasteNotice} id="google-profile-bio-paste" role="status" className="mt-1 text-sm">Paste too long. Your bio is unchanged.</p>}
+                        <p id="google-profile-bio-limit" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{bio.length.toLocaleString()} / {(1000).toLocaleString()} characters</p>
                     </div>
 
                     <div ref={birthdayGroup}>
