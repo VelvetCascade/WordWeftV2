@@ -29,10 +29,13 @@ const storyCount = (value: unknown) => isKnownCount(value) ? number(value) : 'Un
 const calendarOnlyDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 const recordedDate = (value: unknown) => {
   const text = typeof value === 'string' ? value.trim() : '';
+  const day = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u.exec(text)?.[0];
+  if (day) {
+    const calendar = new Date(`${day}T00:00:00Z`);
+    if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) return null;
+  }
   const timestamp = text ? Date.parse(text) : NaN;
-  if (!Number.isFinite(timestamp)) return null;
-  const parsed = new Date(timestamp);
-  return calendarOnlyDate(text) && parsed.toISOString().slice(0, 10) !== text ? null : parsed;
+  return Number.isFinite(timestamp) ? new Date(timestamp) : null;
 };
 const date = (value?: string | null) =>
   recordedDate(value)?.toLocaleDateString(undefined, {
