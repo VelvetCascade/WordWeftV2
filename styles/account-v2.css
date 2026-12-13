@@ -404,3 +404,19 @@
     margin-block-start: 4px;
   }
 }
+
+/* Give each profile tab a full label and target when a row no longer fits. */
+@media (max-width: 210px) {
+  .account-v2-author .ww-author-tabs [role="tablist"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .account-v2-author .ww-author-tabs [role="tablist"] > button {
+    min-inline-size: 0;
+    padding-inline: 8px !important;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+}

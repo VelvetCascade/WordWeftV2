@@ -178,6 +178,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return saved?.authorId === authorId && ['published', 'about', 'posts'].includes(saved.tab) ? saved.tab : 'published';
     });
     const [focusedTab, setFocusedTab] = useState<typeof activeTab | null>(null);
+    const [stackAuthorTabs, setStackAuthorTabs] = useState(false);
+    useEffect(() => {
+        const layout = window.matchMedia('(max-width: 210px)');
+        const syncLayout = () => setStackAuthorTabs(layout.matches);
+        syncLayout();
+        layout.addEventListener('change', syncLayout);
+        return () => layout.removeEventListener('change', syncLayout);
+    }, []);
     const retryStoriesFocus = useRef<{ authorId: string; trigger: HTMLButtonElement } | null>(null);
     const retryStoriesButton = useRef<HTMLButtonElement>(null);
     const publishedPanel = useRef<HTMLDivElement>(null);
@@ -648,15 +656,20 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const navigateAuthorTabs = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
             event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        const verticalArrow = stackAuthorTabs && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+        if (!verticalArrow && !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
         const focused = tabs.findIndex(tab => tab === document.activeElement);
         if (focused < 0) return;
         event.preventDefault();
         const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+        const direction = verticalArrow
+            ? (event.key === 'ArrowDown' ? 1 : -1)
+            : (event.key === 'ArrowRight' ? 1 : -1) * (rtl ? -1 : 1);
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-            : (focused + (event.key === 'ArrowRight' ? 1 : -1) * (rtl ? -1 : 1) + tabs.length) % tabs.length;
+            : (focused + direction + tabs.length) % tabs.length;
         tabs[next].focus({ preventScroll: true });
+        if (stackAuthorTabs) tabs[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
     const isOwnProfile = currentUser?.id === author.id;
 
@@ -836,7 +849,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             {/* Author portfolio tabs */}
             <div className="ww-author-tabs sticky top-[72px] z-30 bg-white/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-gray-100 dark:border-dark-border">
                 <div className="container mx-auto px-6">
-                    <div className="flex items-center gap-1" role="tablist" aria-label="Author profile" onKeyDown={navigateAuthorTabs}
+                    <div className="flex items-center gap-1" role="tablist" aria-label="Author profile" aria-orientation={stackAuthorTabs ? "vertical" : undefined} onKeyDown={navigateAuthorTabs}
                         onBlur={event => {
                             if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
                         }}>
