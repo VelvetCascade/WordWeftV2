@@ -74,6 +74,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const catalog = useRef<HTMLDivElement>(null);
     const catalogHeading = useRef<HTMLHeadingElement>(null);
     const retryPathFromKeyboard = useRef<string | null>(null);
+    const catalogueLoadingMessage = useRef<HTMLParagraphElement>(null);
+    const focusedRetryMessage = useRef<HTMLParagraphElement | null>(null);
     const partialRetryReturn = useRef<string | null>(null);
     useEffect(() => {
         if (partialRetryReturn.current === null || !data) return;
@@ -88,10 +90,23 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             target.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
     }, [path, data]);
-    useEffect(() => {
-        if (retryPathFromKeyboard.current !== path || (!data && !error)) return;
+    useLayoutEffect(() => {
+        if (retryPathFromKeyboard.current !== path) return;
+        if (!data && !error) {
+            const loading = catalogueLoadingMessage.current;
+            if (!loading || document.activeElement !== catalogHeading.current) return;
+            focusedRetryMessage.current = loading;
+            loading.focus({ preventScroll: true });
+            const bounds = loading.getBoundingClientRect();
+            const height = window.visualViewport?.height ?? window.innerHeight;
+            if (bounds.top < 96 || bounds.bottom > height - 68) loading.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         retryPathFromKeyboard.current = null;
-        if (document.activeElement !== catalogHeading.current) return;
+        const formerNotice = focusedRetryMessage.current;
+        focusedRetryMessage.current = null;
+        if (document.activeElement !== catalogHeading.current &&
+            !(document.activeElement === document.body && formerNotice && !formerNotice.isConnected)) return;
         const destination = catalog.current?.querySelector<HTMLElement>(error ? '[data-catalog-retry]' : '.wv-catalog-story-link, [data-catalog-empty]');
         destination?.focus();
     }, [path, data, error]);
@@ -201,9 +216,10 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
                 <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
-            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>{wrongPage ? 'WordWeft returned the wrong page. Try again to load the requested results.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error" data-catalog-retry onClick={event => { retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
+            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>{wrongPage ? 'WordWeft returned the wrong page. Try again to load the requested results.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error" data-catalog-retry onClick={event => { focusedRetryMessage.current = null;
+                    retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
-                    setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p className="wv-hint [overflow-wrap:anywhere]">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
+                    setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p ref={catalogueLoadingMessage} tabIndex={-1} className="wv-hint [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{partialOutcome === 'failed' ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : partialOutcome === 'still-incomplete' ? 'Some stories are still unavailable after retrying. The stories already loaded are below.' : 'Some stories on this page could not be shown.'}</p><button type="button" data-catalog-retry-partial className="wv-button" aria-disabled={refreshingPartial} aria-describedby="catalog-partial-notice" onClick={() => {
                     if (refreshingPartial) return;
                     refreshPath.current = path;
