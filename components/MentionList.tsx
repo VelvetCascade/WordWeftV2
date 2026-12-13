@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
+import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { Character } from '../types'
 import { CharacterAvatar } from './CharacterAvatar'
 
@@ -9,6 +9,17 @@ interface MentionListProps {
 
 export const MentionList = forwardRef((props: MentionListProps, ref) => {
     const [selectedIndex, setSelectedIndex] = useState(0)
+    const listRef = useRef<HTMLDivElement>(null)
+
+    useLayoutEffect(() => {
+        const list = listRef.current
+        const selected = list?.children.item(selectedIndex)
+        if (!list || !selected) return
+        const view = list.getBoundingClientRect()
+        const row = selected.getBoundingClientRect()
+        if (row.top < view.top) list.scrollTop += row.top - view.top
+        else if (row.bottom > view.bottom) list.scrollTop += row.bottom - view.bottom
+    }, [selectedIndex, props.items])
 
     const selectItem = (index: number) => {
         const item = props.items[index]
@@ -60,7 +71,7 @@ export const MentionList = forwardRef((props: MentionListProps, ref) => {
                 Mention Character
             </div>
             {props.items.length ? (
-                <div className="max-h-64 overflow-y-auto">
+                <div ref={listRef} className="max-h-64 overflow-y-auto">
                     {props.items.map((item, index) => (
                         <button
                             className={`w-full text-left p-3 flex items-center gap-3 border-b border-gray-100 dark:border-dark-border/50 last:border-0 transition-colors ${index === selectedIndex ? 'bg-accent/10 text-accent' : 'hover:bg-gray-50 dark:hover:bg-dark-surface-alt'
