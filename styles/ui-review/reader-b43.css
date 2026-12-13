@@ -29,3 +29,16 @@
     display: none;
   }
 }
+
+/* A full-width Back to story row keeps the link separate from four 44px buttons. */
+@media (max-width: 259px) {
+  html .reader-experience.reader-v2 .reader-header-inner {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto !important;
+    row-gap: 0;
+  }
+
+  html .reader-experience.reader-v2 .reader-header-actions {
+    justify-content: center;
+  }
+}
