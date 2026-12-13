@@ -21,3 +21,8 @@
     text-transform: none;
   }
 }
+
+/* Reveal the destination cue for readers navigating without a pointer. */
+html .reader-experience.reader-v2 .reader-discussion .reader-passage-context:focus-visible .reader-passage-context-label > span {
+  opacity: 1;
+}
