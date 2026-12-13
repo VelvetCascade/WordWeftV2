@@ -401,3 +401,17 @@
     justify-content: center;
   }
 }
+
+/* Give the option and its tally separate lines when a poll is very narrow. */
+@media (max-width: 300px) {
+  .community-poll-result {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .community-poll-result > :is(span:not(.community-poll-bar), strong) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
