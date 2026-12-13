@@ -613,9 +613,9 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-editor-character-review-backdrop { z-index: 95; }
 .ww-editor-character-review { max-height: calc(100dvh - 32px); border: 1px solid var(--studio-line); border-radius: 13px; background: var(--studio-paper); }
 .ww-editor-character-review > div { min-height: 0; }
-.ww-editor-character-review > div:first-child, .ww-editor-character-review > div:last-child { flex-shrink: 0; }
+.ww-editor-character-review > .ww-editor-character-review-header { flex-shrink: 0; }
 .ww-editor-character-review > div:first-child h2 { padding-right: 35px; font: 600 25px/1.3 Rubik,sans-serif; letter-spacing: -.025em; }
-.ww-editor-character-review > div:last-child { flex-wrap: wrap; gap: 12px; }
+.ww-editor-character-review .ww-editor-character-review-footer { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; gap: 12px; }
 .ww-editor-character-review button { min-height: 44px; }
 .ww-editor-character-review button[aria-label='Cancel publishing and close character review'] { width: 44px; }
 .ww-editor-character-review .bg-accent { background: #344e83; }
@@ -718,4 +718,17 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     text-align: start;
     overflow-wrap: anywhere;
   }
+}
+
+@media (max-height: 520px) {
+  .ww-editor-character-review-backdrop { padding: 8px; }
+  .ww-editor-character-review { max-height: calc(100dvh - 16px); }
+  .ww-editor-character-review > .ww-editor-character-review-header { padding: 12px 60px 12px 12px; }
+  .ww-editor-character-review > .ww-editor-character-review-header h2 { padding-right: 0; }
+  .ww-editor-character-review-header button[aria-label='Cancel publishing and close character review'] {
+    top: 8px; right: 8px; display: grid; place-items: center; padding: 0;
+  }
+  .ww-editor-character-review-context { padding: 12px; }
+  .ww-editor-character-review .ww-editor-character-review-footer { position: static; gap: 8px; padding: 8px 12px; }
+  .ww-editor-character-review-footer > div { flex-wrap: wrap; gap: 8px; }
 }

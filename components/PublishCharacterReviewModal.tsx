@@ -113,7 +113,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="publish-character-review-title" tabIndex={-1} className="ww-editor-character-review bg-white dark:bg-dark-surface w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden flex flex-col scale-100 animate-in zoom-in-95 duration-200">
                 
                 {/* Header */}
-                <div className="bg-gray-50 dark:bg-dark-surface-alt p-6 border-b border-gray-100 dark:border-dark-border relative">
+                <div className="ww-editor-character-review-header bg-gray-50 dark:bg-dark-surface-alt p-6 border-b border-gray-100 dark:border-dark-border relative">
                     <button 
                         onClick={onClose} 
                         disabled={busy} aria-label="Cancel publishing and close character review"
@@ -122,7 +122,11 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                     >
                         <XMarkIcon className="w-5 h-5" />
                     </button>
-                    <h2 id="publish-character-review-title" className="text-2xl font-serif font-bold text-gray-800 dark:text-gray-100">Review your new characters</h2>
+                    <h2 id="publish-character-review-title" tabIndex={-1} data-dialog-focus className="text-2xl font-serif font-bold text-gray-800 dark:text-gray-100 focus-visible:outline focus-visible:outline-2">Review your new characters</h2>
+                </div>
+
+                <div role="region" aria-label="Character review details" tabIndex={0} className="ww-editor-character-review-body flex-1 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
+                    <div className="ww-editor-character-review-context bg-gray-50 dark:bg-dark-surface-alt px-6 py-4">
                     <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Before publishing, add a few quick details for the characters you just introduced.</p>
                     
                     {/* Progress Bar */}
@@ -130,10 +134,8 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                         <div className="bg-accent h-full transition-all duration-300" style={{ width: `${progressPercentage}%` }}></div>
                     </div>
                     <div className="text-xs text-right mt-1 text-gray-500 font-medium">Character {currentIndex + 1} of {characters.length}</div>
-                </div>
-
-                {/* Body - Carousel Item */}
-                <div className="p-6 md:p-8 flex-1 overflow-y-auto max-h-[60vh]">
+                    </div>
+                    <div className="p-6 md:p-8">
                     {error && <p className="ww-editor-review-error" role="alert">{error} The chapter hasn’t been published. Retry when you’re ready.</p>}
                     <div className="flex flex-col md:flex-row gap-8">
                         {/* Avatar Column */}
@@ -210,11 +212,11 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                             </div>
                         </div>
                     </div>
-                </div>
+                    </div>
 
                 {/* Footer Controls */}
                 {portraitUploading && <p role="status" className="px-6 pb-2 text-sm font-semibold">Wait for the portrait upload before continuing.</p>}
-                <div className="p-4 md:p-6 border-t border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface flex items-center justify-between">
+                <div className="ww-editor-character-review-footer p-4 md:p-6 border-t border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface flex items-center justify-between">
                     <button 
                         onClick={handleSkip} 
                         disabled={busy}
@@ -257,6 +259,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                             </button>
                         )}
                     </div>
+                </div>
                 </div>
 
             </div>
