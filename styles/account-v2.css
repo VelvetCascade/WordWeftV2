@@ -280,3 +280,9 @@
 .dark .account-v2-notifications #notification-older-load-error {
     color: #fca5a5;
 }
+
+@media (pointer: coarse), (max-width: 760px) {
+    .account-v2-auth a.ww-account-brand {
+        min-height: 44px;
+    }
+}
