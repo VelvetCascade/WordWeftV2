@@ -437,6 +437,18 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         reply?.focus({ preventScroll: true });
     }, [view, commentsLoading, linkedThread, inboxThreadKey, inboxBookId, inboxComments]);
     const inboxHeading = useRef<HTMLHeadingElement>(null);
+    const missingInboxThreadNotice = useRef<HTMLParagraphElement>(null);
+    const handledMissingThread = useRef('');
+    useLayoutEffect(() => {
+        if (view !== 'comments' || !inboxThreadKey || commentsLoading || commentsError ||
+            resolvedConversationSource !== commentsSourceKey || linkedThread || handledMissingThread.current === inboxThreadKey) return;
+        const notice = missingInboxThreadNotice.current;
+        if (!notice) return;
+        handledMissingThread.current = inboxThreadKey;
+        if (document.activeElement !== document.body && document.activeElement !== inboxHeading.current) return;
+        notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+        notice.focus({ preventScroll: true });
+    }, [view, inboxThreadKey, commentsLoading, commentsError, resolvedConversationSource, commentsSourceKey, linkedThread]);
     const inboxRetryButton = useRef<HTMLButtonElement>(null);
     const inboxRetryFocus = useRef<string | null>(null);
     useLayoutEffect(() => {
@@ -615,7 +627,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     setCommentsRefresh(value => value + 1);
                 }}>Try again</button></div>}
                 {commentsLoading&&<p role="status">Loading reader conversations…</p>}
-                {inboxThread && !commentsLoading && resolvedConversationSource === commentsSourceKey && !linkedThread && <p role="status">{commentsError ? 'This conversation isn’t in the results loaded so far.' : 'This conversation is no longer available in your inbox. You can still browse your other conversations.'}</p>}
+                {inboxThread && !commentsLoading && resolvedConversationSource === commentsSourceKey && !linkedThread && <p ref={missingInboxThreadNotice} tabIndex={-1} className="mb-3 rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{commentsError ? 'This conversation isn’t in the results loaded so far.' : 'This conversation is no longer available in your inbox. You can still browse your other conversations.'}</p>}
                 {movedReply?.scope === replyScope && inboxFilter === 'unanswered' && <div className="mb-4 rounded-lg border p-4">
                     <p role="status">Reply posted. This conversation moved to Replied.</p>
                     <button type="button" className="ww-studio-text-link" onClick={event => {
