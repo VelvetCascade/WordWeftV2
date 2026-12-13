@@ -53,12 +53,15 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   useLayoutEffect(() => {
     if (!menuOpen) return;
     const applyPosition = (next: React.CSSProperties) => setMenuPosition(previous =>
-      previous?.top === next.top && previous?.bottom === next.bottom && previous?.maxHeight === next.maxHeight ? previous : next);
+      previous?.top === next.top && previous?.bottom === next.bottom && previous?.maxHeight === next.maxHeight && previous?.right === next.right ? previous : next);
     const position = () => {
       const panel = menuPanel.current;
       const anchor = menuTrigger.current?.getBoundingClientRect();
       const parent = menuContainer.current?.getBoundingClientRect();
       if (!panel || !anchor || !parent) return;
+      const panelWidth = panel.getBoundingClientRect().width;
+      const rightEdge = Math.min(innerWidth - 8, Math.max(parent.right, panelWidth + 8));
+      const right = parent.right - rightEdge;
       const viewportBottom = (window.visualViewport?.offsetTop ?? 0) + (window.visualViewport?.height ?? innerHeight);
       const topBar = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
       const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
@@ -67,11 +70,11 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       const below = safeBottom - anchor.bottom - 4;
       const above = anchor.top - safeTop - 4;
       if (Math.max(below, above) < 52) {
-        applyPosition({ top: safeTop - parent.top, bottom: 'auto', maxHeight: Math.max(44, safeBottom - safeTop) });
+        applyPosition({ right, top: safeTop - parent.top, bottom: 'auto', maxHeight: Math.max(44, safeBottom - safeTop) });
       } else if (panel.scrollHeight > below && above > below) {
-        applyPosition({ top: 'auto', bottom: parent.bottom - anchor.top + 4, maxHeight: above });
+        applyPosition({ right, top: 'auto', bottom: parent.bottom - anchor.top + 4, maxHeight: above });
       } else {
-        applyPosition({ top: anchor.bottom - parent.top + 4, bottom: 'auto', maxHeight: below });
+        applyPosition({ right, top: anchor.bottom - parent.top + 4, bottom: 'auto', maxHeight: below });
       }
     };
     position();
