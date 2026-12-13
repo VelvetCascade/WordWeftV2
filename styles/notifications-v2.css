@@ -37,3 +37,11 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
   .v2-notifications-panel { top: 12px; max-height: calc(100dvh - 24px); }
   .v2-notifications-heading { padding-block: 10px 8px; }
 }
+
+@media (forced-colors: active) {
+  .account-v2-notifications .ww-notification-tabs > button[aria-selected="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
