@@ -9,9 +9,6 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/support-v2.css';
 
-const isDirectoryResponse = (value: unknown) =>
-    Array.isArray(value) && value.every(row => row && typeof row.id === 'string' && row.id.trim());
-
 const estimatedMinutesGuidance = 'Finish chapters to earn estimated reading minutes. WordWeft estimates from words in finished chapters, not time on the page.';
 
 const isChallengeCount = (value: unknown): value is number =>
@@ -301,13 +298,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         try {
             const latest = await api.getGenreEvents();
             if (openingRequest.current !== request) return;
-            if (!isDirectoryResponse(latest)) throw new Error('Invalid event list');
+            if (!Array.isArray(latest)) throw new Error('Invalid event list');
+            const available = latest.filter(item => item && typeof item.id === 'string' && item.id.trim());
             const keyboardEventId = keyboardTrigger && targets[0]?.id;
             if (keyboardTrigger && keyboardEventId && document.activeElement === keyboardTrigger
-                && latest.some(item => item.id === keyboardEventId && (item.timing === 'active' || item.timing === 'ended'))) {
+                && available.some(item => item.id === keyboardEventId && (item.timing === 'active' || item.timing === 'ended'))) {
                 openingFocus.current = { eventId: keyboardEventId, trigger: keyboardTrigger };
             }
-            const confirmedEvents = new Map(latest.filter(candidate =>
+            const confirmedEvents = new Map(available.filter(candidate =>
                 ['upcoming', 'active', 'ended'].includes(candidate.timing)).map(candidate => [candidate.id, candidate]));
             setEvents(previous => previous.map(event => event.timing === 'upcoming' && targetKeys.has(openingKey(event))
                 ? confirmedEvents.get(event.id) ?? event : event));
