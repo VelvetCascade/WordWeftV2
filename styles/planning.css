@@ -56,3 +56,11 @@
 @media(prefers-reduced-motion:reduce) { .ww-story-tool *, .ww-note-editor-expanded * { scroll-behavior:auto; transition:none!important; animation:none!important; } }
 
 .ww-writer-v2 .ww-editor-world-guide.ww-guide-manage { width:min(720px,100vw); }
+
+@media (forced-colors: active) {
+  .ww-inbox-controls button[data-writer-inbox-filter][aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
