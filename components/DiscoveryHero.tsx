@@ -5,6 +5,7 @@ import { ResilientImage } from './ResilientImage';
 import { DISCOVERY_HERO_GROUPS, groupDiscoveryBooks, nextDiscoveryGroup, normalizeDiscoveryGroups } from '../utils/discoveryHero';
 import type { DiscoveryHeroGroup, DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 
 interface DiscoveryHeroProps {
   groups?: Partial<DiscoveryHeroGroups>;
@@ -73,11 +74,14 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
     }
   }, [isLoading, loadError, retryRequested]);
   const section = useRef<HTMLElement>(null);
-  const currentBooks = catalog[activeGroup];
-  const coverLabels = currentBooks.map(book => {
-    const author = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
-    return `Read ${book.title}${currentBooks.some(other => other.id !== book.id && other.title === book.title) && author ? ` by ${author}` : ''}`;
-  });
+  const currentBooks = catalog[activeGroup].map(book => ({
+    ...book,
+    displayTitle: getStoryDisplayTitle(book),
+    displayAuthor: typeof book.author?.name === 'string' ? decodeDisplayEntities(book.author.name).trim() : '',
+  }));
+  const coverLabels = currentBooks.map(book =>
+    `Read ${book.displayTitle}${currentBooks.some(other => other.id !== book.id && other.displayTitle === book.displayTitle) && book.displayAuthor ? ` by ${book.displayAuthor}` : ''}`,
+  );
   const canRotate = !staticOnly && available.length > 1 && !isLoading && !reducedMotion;
   const autoRotate = canRotate && !rotationPaused && !hovered && !focused && !pressed && inView && visible;
   const phase = pendingGroup ? 'exit' : entering ? 'enter' : 'idle';
@@ -154,7 +158,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
         onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }} onPointerLeave={() => setHovered(false)}>
         {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={coverLabels.filter(label => label === coverLabels[index]).length > 1
           ? `${coverLabels[index]} (featured book ${new Intl.NumberFormat().format(index + 1)})` : coverLabels[index]}>
-          <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.title}`} fallbackLabel={book.title} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong dir="auto">{book.title}</strong><span dir="auto">{typeof book.author?.name === 'string' && book.author.name.trim() ? book.author.name : 'Author unavailable'}</span></span></div>
+          <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.displayTitle}`} fallbackLabel={book.displayTitle} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong dir="auto">{book.displayTitle}</strong><span dir="auto">{book.displayAuthor || 'Author unavailable'}</span></span></div>
         </a>) : isLoading && !retryRequested ? <div className="v2-hero-cover-skeletons" aria-hidden="true">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p tabIndex={-1} data-hero-empty-focus>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{(loadError || retryRequested) && onRetry && <button type="button" aria-disabled={retryRequested || undefined} aria-busy={retryRequested || undefined} onClick={event => {
             if (retryRequested) return;
             keyboardRetryTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
@@ -170,7 +174,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
           </summary>
           <ul className="mb-2 ps-5">
             {catalog[group].map(book => <li key={book.id}>
-              <a className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={`/book/${encodeURIComponent(book.id)}`}><bdi dir="auto">{book.title}</bdi></a>
+              <a className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={`/book/${encodeURIComponent(book.id)}`}><bdi dir="auto">{getStoryDisplayTitle(book)}</bdi></a>
             </li>)}
           </ul>
         </details>)}
