@@ -43,6 +43,7 @@ interface SettingsHistory {
   genreSearch: string;
   draft: ProfileDraft;
   lastSavedState: string;
+  checkedVisibility?: boolean;
 }
 
 // A profile birthday is a calendar date, not a UTC instant to convert to local time.
@@ -111,7 +112,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [allowMatureContent, setAllowMatureContent] = useState(draft?.allowMatureContent ?? user.allowMatureContent ?? false);
   const [maturePreferenceReset, setMaturePreferenceReset] = useState(false);
 
-  const [publicReadingStats, setPublicReadingStats] = useState(draft?.publicReadingStats ?? user.publicReadingStats ?? false);
+  const [checkedVisibility, setCheckedVisibility] = useState(typeof savedSettings?.checkedVisibility === 'boolean' ? savedSettings.checkedVisibility : undefined);
+  const [publicReadingStats, setPublicReadingStats] = useState(draft?.publicReadingStats ?? checkedVisibility ?? user.publicReadingStats ?? false);
+  const visibilityEdited = useRef(draft?.publicReadingStats !== undefined &&
+    draft.publicReadingStats !== (checkedVisibility ?? user.publicReadingStats ?? false));
 
   // Socials
   const [twitter, setTwitter] = useState(draft?.twitter ?? user.socials?.twitter ?? '');
@@ -244,9 +248,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const profileFields = { name, avatarUrl, avatarFileId, bio, location, website, twitter, instagram, threads };
   const preferenceFields = { dateOfBirth, allowMatureContent, selectedGenres };
   const currentProfileState = JSON.stringify({ ...profileFields, ...preferenceFields, publicReadingStats });
-  const savedVisibility = user.publicReadingStats ?? false;
+  const verifiedVisibility = checkedVisibility ?? user.publicReadingStats;
+  const savedVisibility = verifiedVisibility ?? false;
   const visibilityDirty = publicReadingStats !== savedVisibility;
-  const visibilityKnown = typeof user.publicReadingStats === 'boolean';
+  const visibilityKnown = typeof verifiedVisibility === 'boolean';
   const canSaveVisibility = visibilityDirty || !visibilityKnown;
   const savedDraft = useMemo(() => {
     try { return JSON.parse(lastSavedState) as ProfileDraft; }
@@ -275,11 +280,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (window.location.pathname !== '/edit-profile') return;
     updateHistoryState({
       wordWeftSettings: {
-        userId: user.id, activeSection, genreSearch, lastSavedState,
+        userId: user.id, activeSection, genreSearch, lastSavedState, checkedVisibility,
         draft: JSON.parse(currentProfileState) as ProfileDraft,
       } satisfies SettingsHistory,
     });
-  }, [user.id, activeSection, genreSearch, lastSavedState, currentProfileState]);
+  }, [user.id, activeSection, genreSearch, lastSavedState, currentProfileState, checkedVisibility]);
 
   useEffect(() => {
     let active = true;
@@ -408,7 +413,6 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
 
   const [visibilityCheckMessage, setVisibilityCheckMessage] = useState('');
-  const [visibilityCheckKnown, setVisibilityCheckKnown] = useState(false);
   const [checkingVisibility, setCheckingVisibility] = useState(false);
   const visibilityCheckInFlight = useRef(false);
   const currentVisibilityViewer = useRef(user.id);
@@ -418,14 +422,19 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const viewerId = user.id;
     visibilityCheckInFlight.current = true;
     setCheckingVisibility(true);
-    setVisibilityCheckKnown(false);
     setVisibilityCheckMessage('');
     try {
       const refreshed = await api.getMe();
       if (currentVisibilityViewer.current !== viewerId) return;
       if (refreshed?.id !== viewerId || typeof refreshed.publicReadingStats !== 'boolean') throw new Error('Visibility unavailable.');
-      setVisibilityCheckKnown(true);
-      setVisibilityCheckMessage(refreshed.publicReadingStats
+      const saved = refreshed.publicReadingStats;
+      setCheckedVisibility(saved);
+      if (!visibilityEdited.current) setPublicReadingStats(saved);
+      setLastSavedState(previous => {
+        try { return JSON.stringify({ ...JSON.parse(previous), publicReadingStats: saved }); }
+        catch { return JSON.stringify({ ...savedDraft, publicReadingStats: saved }); }
+      });
+      setVisibilityCheckMessage(saved
         ? 'Checked: reading statistics are visible on your public profile.'
         : 'Checked: reading statistics are not visible on your public profile.');
     } catch {
@@ -441,12 +450,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (!canSaveVisibility || isSaving || visibilityCheckInFlight.current) return;
     const visibility = publicReadingStats;
     setVisibilityCheckMessage('');
-    setVisibilityCheckKnown(false);
     setVisibilityError('');
     setVisibilitySaved(false);
     setIsSaving(true);
     try {
       await onUpdateProfile({ publicReadingStats: visibility });
+      setCheckedVisibility(visibility);
+      visibilityEdited.current = false;
       setLastSavedState(previous => {
         try { return JSON.stringify({ ...JSON.parse(previous), publicReadingStats: visibility }); }
         catch { return JSON.stringify({ ...JSON.parse(initialProfileState), publicReadingStats: visibility }); }
@@ -934,7 +944,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </div>
           </form>}
 
-          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header>{!visibilityKnown && !visibilityCheckKnown && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Your saved reading visibility is unavailable. Choose a setting below and save it to confirm.</p>}{(!visibilityKnown || visibilityError) && <div><button type="button" aria-disabled={checkingVisibility || isSaving || undefined} aria-busy={checkingVisibility || undefined} className="min-h-11 rounded px-2 font-semibold text-accent dark:text-dark-text-rich underline focus-visible:outline focus-visible:outline-2" onClick={() => void checkSavedVisibility()}>{checkingVisibility ? 'Checking saved visibility…' : 'Check saved visibility'}</button>{visibilityCheckMessage && <p role="status" className="mt-1 text-sm">{visibilityCheckMessage}</p>}</div>}<label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} aria-labelledby="settings-public-stats-label" aria-describedby="settings-public-stats-privacy" disabled={isSaving} onChange={event => { setPublicReadingStats(event.target.checked); setVisibilityError(''); setVisibilitySaved(false); }} className="mt-1" /><span><strong id="settings-public-stats-label">Show reading statistics on my public profile</strong><span id="settings-public-stats-privacy" className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="inline-flex min-h-11 items-center text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby={visibilityDirty ? "settings-public-preview-not-saved" : undefined} className="block text-accent underline">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a>{visibilityDirty && <p id="settings-public-preview-not-saved" className="text-sm text-text-body dark:text-dark-text-body">The preview uses your saved visibility. Save visibility to see this change there.</p>}<p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityKnown && !visibilityDirty && !visibilitySaved && !isSaving && <p id="settings-visibility-no-edits" role="status" className="text-sm text-text-body dark:text-dark-text-body">No visibility changes to save.</p>}{visibilityError && <p id="settings-visibility-error" dir="auto" role="alert" className="text-danger [overflow-wrap:anywhere]">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p role="status">{publicReadingStats ? "Reading statistics are now visible on your public profile." : "Reading statistics are now hidden on your public profile."}</p>}<button type="submit" aria-disabled={!canSaveVisibility || isSaving || checkingVisibility || undefined} aria-describedby={visibilityError ? "settings-visibility-error" : undefined} aria-busy={isSaving || checkingVisibility || undefined} tabIndex={canSaveVisibility || isSaving || checkingVisibility ? 0 : -1} className="bg-accent text-white px-5 py-3 rounded-xl aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isSaving ? 'Saving…' : checkingVisibility ? 'Checking saved visibility before saving…' : 'Save visibility'}</button></form>}
+          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header>{!visibilityKnown && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Your saved reading visibility is unavailable. Choose a setting below and save it to confirm.</p>}{(!visibilityKnown || visibilityError || checkingVisibility || visibilityCheckMessage) && <div><button type="button" aria-disabled={checkingVisibility || isSaving || undefined} aria-busy={checkingVisibility || undefined} className="min-h-11 rounded px-2 font-semibold text-accent dark:text-dark-text-rich underline focus-visible:outline focus-visible:outline-2" onClick={() => void checkSavedVisibility()}>{checkingVisibility ? 'Checking saved visibility…' : 'Check saved visibility'}</button>{visibilityCheckMessage && <p role="status" className="mt-1 text-sm">{visibilityCheckMessage}</p>}</div>}<label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} aria-labelledby="settings-public-stats-label" aria-describedby="settings-public-stats-privacy" disabled={isSaving} onChange={event => { visibilityEdited.current = true; setPublicReadingStats(event.target.checked); setVisibilityError(''); setVisibilitySaved(false); }} className="mt-1" /><span><strong id="settings-public-stats-label">Show reading statistics on my public profile</strong><span id="settings-public-stats-privacy" className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label><p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a href="/library" className="inline-flex min-h-11 items-center text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby={visibilityDirty ? "settings-public-preview-not-saved" : undefined} className="block text-accent underline">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a>{visibilityDirty && <p id="settings-public-preview-not-saved" className="text-sm text-text-body dark:text-dark-text-body">The preview uses your saved visibility. Save visibility to see this change there.</p>}<p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityKnown && !visibilityDirty && !visibilitySaved && !isSaving && <p id="settings-visibility-no-edits" role="status" className="text-sm text-text-body dark:text-dark-text-body">No visibility changes to save.</p>}{visibilityError && <p id="settings-visibility-error" dir="auto" role="alert" className="text-danger [overflow-wrap:anywhere]">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p role="status">{publicReadingStats ? "Reading statistics are now visible on your public profile." : "Reading statistics are now hidden on your public profile."}</p>}<button type="submit" aria-disabled={!canSaveVisibility || isSaving || checkingVisibility || undefined} aria-describedby={visibilityError ? "settings-visibility-error" : undefined} aria-busy={isSaving || checkingVisibility || undefined} tabIndex={canSaveVisibility || isSaving || checkingVisibility ? 0 : -1} className="bg-accent text-white px-5 py-3 rounded-xl aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isSaving ? 'Saving…' : checkingVisibility ? 'Checking saved visibility before saving…' : 'Save visibility'}</button></form>}
           {activeSection === 'security' && <form ref={passwordFormRef} onSubmit={handlePasswordChange} className="space-y-6">
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
