@@ -8,3 +8,13 @@
     object-position: center top;
   }
 }
+
+@media (max-width: 200px) {
+  .ww-app .ww-story-page.ww-story-v2 .ww-story-art-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-app .ww-story-page.ww-story-v2 .ww-story-genre-tags {
+    grid-area: 2 / 1;
+  }
+}
