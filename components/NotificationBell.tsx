@@ -216,10 +216,12 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         if (event.detail === 0 && document.activeElement === event.currentTarget) setKeepMarkAllResult(true);
                         onMarkAllRead();
                     }}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : hasKnownUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : 'Read status unavailable'}</button>}</div>}
-                    {retryingFailedList && isLoading && <p className="v2-notifications-error" role="status">{retryingFailedList === 'older' ? 'Loading earlier notifications…' : 'Reloading notification preview…'}</p>}
+                    {retryingFailedList === 'older' && isLoading && <p className="v2-notifications-error" role="status">Loading earlier notifications…</p>}
                     {blockedLink && <p className="v2-notifications-error" role="status">{blockedLink}</p>}
-                    {!olderLoadError && retryAlert}
+                    {retryingFailedList === 'all' && isLoading && <span className="sr-only" role="status">Reloading notification preview…</span>}
                     <div className="v2-notifications-list" aria-busy={isLoading}>
+                        {!olderLoadError && retryAlert}
+                        {retryingFailedList === 'all' && isLoading && <p className="v2-notifications-error" aria-hidden="true">Reloading notification preview…</p>}
                         {listIncomplete && notifications.length > 0 && !error && <div className="v2-notifications-error v2-notifications-partial"><p id="notification-preview-partial" role="status">{isLoading ? 'Retrying missing notifications…' : 'Some notifications couldn’t be shown. The available notices are below.'}</p>{onRetry && <button type="button" data-notice-retry-partial aria-describedby="notification-preview-partial" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
                             if (isLoading) return;
                             keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;

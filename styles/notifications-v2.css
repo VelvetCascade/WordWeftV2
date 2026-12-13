@@ -32,6 +32,12 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
   .v2-notifications-panel { top: auto; bottom: 0; right: 0; width: 100%; max-height: 85dvh; border-radius: 16px 16px 0 0; animation: v2-notification-fade .15s ease-out; }
   .v2-notifications-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
+@media (max-width: 760px) and (max-height: 320px) {
+  .v2-notifications-heading { padding-block: 6px 2px; }
+  .v2-notifications-heading small { display: none; }
+  .v2-notifications-heading h2 { margin-block-start: 0; }
+  .v2-notifications-tools { padding-block-end: 0; }
+}
 @media (max-width: 420px) {
   .v2-notifications-partial { display: grid; justify-content: stretch; justify-items: start; gap: 2px; }
   .v2-notifications-partial button { max-width: 100%; text-align: start; overflow-wrap: anywhere; }
