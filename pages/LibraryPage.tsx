@@ -1112,9 +1112,19 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         <label className="ww-library-shelf-search min-w-0 max-[420px]:flex-1">Find a shelf<input ref={shelfSearchRef} type="search" dir="auto" value={shelfQueryDraft ?? shelfQuery}
                             maxLength={shelfSearchLimit} aria-describedby={[shelfPasteTooLong && "library-shelf-search-limit", shelfMatchCount > 0 && "library-shelf-search-shortcut"].filter(Boolean).join(" ") || undefined}
                             onKeyDown={event => {
-                                if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !shelfMatchCount || shelfQueryComposing.current
-                                    || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.defaultPrevented
-                                    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                if (shelfQueryComposing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                                    || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                if (event.key === 'Escape' && shelfPasteTooLong) {
+                                    event.preventDefault();
+                                    setShelfPasteTooLong(false);
+                                    return;
+                                }
+                                if (event.key === 'Escape' && shelfQuery) {
+                                    event.preventDefault();
+                                    resetShelfSearch();
+                                    return;
+                                }
+                                if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !shelfMatchCount) return;
                                 event.preventDefault();
                                 shelfSelectorRef.current?.focus({ preventScroll: true });
                                 shelfSelectorRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
