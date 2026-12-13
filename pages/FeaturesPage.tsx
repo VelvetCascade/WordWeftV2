@@ -104,8 +104,23 @@ const CharacterDemo = () => {
     const [open, setOpen] = useState(() => readHistoryState().wordWeftFeatureCharacterOpen === true);
     const mentionButton = useRef<HTMLButtonElement>(null);
     const restoreMention = useRef(false);
+    const revealFromKeyboard = useRef(false);
+    const noteHeading = useRef<HTMLHeadingElement>(null);
     useLayoutEffect(() => {
-        if (open || !restoreMention.current) return;
+        if (open) {
+            const shouldReveal = revealFromKeyboard.current;
+            revealFromKeyboard.current = false;
+            const heading = noteHeading.current;
+            if (!shouldReveal || !heading || document.activeElement !== mentionButton.current) return;
+            const bounds = heading.getBoundingClientRect();
+            const height = window.visualViewport?.height ?? window.innerHeight;
+            const safeBottom = height - (window.matchMedia('(max-width: 767px)').matches ? 68 : 12);
+            if (bounds.top >= 96 && bounds.bottom <= safeBottom) return;
+            heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+            heading.focus({ preventScroll: true });
+            return;
+        }
+        if (!restoreMention.current) return;
         restoreMention.current = false;
         const button = mentionButton.current;
         if (!button) return;
@@ -121,7 +136,17 @@ const CharacterDemo = () => {
         setOpen(next);
         if (window.location.pathname === '/features') updateHistoryState({ wordWeftFeatureCharacterOpen: next });
     };
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Character demonstration</div><article className="wv-demo-prose"><p>“You can’t be serious,” said <button type="button" className="wv-character-mention inline-flex items-center [@media(pointer:coarse)]:min-h-11" aria-expanded={open} aria-controls="feature-character-card" ref={mentionButton} onClick={toggleCharacter}>Elara Nightshade</button>. The map trembled in her hands.</p></article><div id="feature-character-card" hidden={!open}><div className="wv-character-card"><UserRound size={27} aria-hidden="true" /><div><h4>Elara Nightshade</h4><span>Protagonist</span><p>A scholar turned warrior, searching for the truth behind her family’s history.</p><button type="button" className="wv-demo-control min-h-11" onClick={() => { restoreMention.current = true; toggleCharacter(); }}>Close character note</button></div></div></div><p className="wv-demo-hint" role="status">{open ? 'Character note open. Select her name again to close it.' : 'Select the character’s name to open the writer’s character note.'}</p></div>;
+    return <div className="wv-feature-demo" onKeyDown={event => {
+        if (!open || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        restoreMention.current = true;
+        toggleCharacter();
+    }}><div className="wv-demo-topline">Character demonstration</div><article className="wv-demo-prose"><p>“You can’t be serious,” said <button type="button" className="wv-character-mention inline-flex items-center [@media(pointer:coarse)]:min-h-11" aria-expanded={open} aria-controls="feature-character-card" ref={mentionButton} onClick={event => {
+        revealFromKeyboard.current = !open && event.detail === 0 && document.activeElement === event.currentTarget;
+        toggleCharacter();
+    }}>Elara Nightshade</button>. The map trembled in her hands.</p></article><div id="feature-character-card" hidden={!open}><div className="wv-character-card"><UserRound size={27} aria-hidden="true" /><div><h4 tabIndex={-1} ref={noteHeading} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Elara Nightshade</h4><span>Protagonist</span><p>A scholar turned warrior, searching for the truth behind her family’s history.</p><button type="button" className="wv-demo-control min-h-11" onClick={() => { restoreMention.current = true; toggleCharacter(); }}>Close character note</button></div></div></div><p className="wv-demo-hint" role="status">{open ? 'Character note open. Select her name again to close it.' : 'Select the character’s name to open the writer’s character note.'}</p></div>;
 };
 
 const WorldBuildingDemo = () => {
