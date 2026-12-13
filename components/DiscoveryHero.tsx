@@ -14,6 +14,7 @@ interface DiscoveryHeroProps {
   onRetry?: () => void;
   onRead?: () => void;
   onWrite?: () => void;
+  staticOnly?: boolean;
 }
 const emptyBooks: Book[] = [];
 const rotationPreferenceKey = 'ww_featured_books_rotation';
@@ -21,7 +22,7 @@ const pausedFormatKey = 'ww_featured_books_paused_format';
 const hasInteractiveFocus = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('a,button,input,select,textarea,[role="button"]');
 
 /** Shared by the live discovery screen and its public, crawlable entry. */
-export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, loadError = '', onRetry, onRead, onWrite }: DiscoveryHeroProps) {
+export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, loadError = '', onRetry, onRead, onWrite, staticOnly = false }: DiscoveryHeroProps) {
   const catalog = useMemo(() => groups ? normalizeDiscoveryGroups(groups) : groupDiscoveryBooks(books), [groups, books]);
   const available = DISCOVERY_HERO_GROUPS.filter(group => catalog[group].length > 0);
   const availableKey = available.join(',');
@@ -77,7 +78,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
     const author = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
     return `Read ${book.title}${currentBooks.some(other => other.id !== book.id && other.title === book.title) && author ? ` by ${author}` : ''}`;
   });
-  const canRotate = available.length > 1 && !isLoading && !reducedMotion;
+  const canRotate = !staticOnly && available.length > 1 && !isLoading && !reducedMotion;
   const autoRotate = canRotate && !rotationPaused && !hovered && !focused && !pressed && inView && visible;
   const phase = pendingGroup ? 'exit' : entering ? 'enter' : 'idle';
 
@@ -162,7 +163,19 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
           }} aria-label="Reload featured books"><RefreshCw size={14} aria-hidden="true" />{retryRequested ? 'Retrying featured books…' : 'Try again'}</button>}</div>}
       </div>
       {isLoading && !currentBooks.length && !retryRequested && <p role="status" className="mt-2 text-center text-xs text-[var(--ww-muted)]">Loading featured books…</p>}
-      {!isLoading && available.length > 1 && (
+      {staticOnly && available.length > 1 && <div className="mt-2 text-start">
+        {available.filter(group => group !== activeGroup).map(group => <details key={group}>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+            Featured {group}
+          </summary>
+          <ul className="mb-2 ps-5">
+            {catalog[group].map(book => <li key={book.id}>
+              <a className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={`/book/${encodeURIComponent(book.id)}`}><bdi dir="auto">{book.title}</bdi></a>
+            </li>)}
+          </ul>
+        </details>)}
+      </div>}
+      {!staticOnly && !isLoading && available.length > 1 && (
         <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1" onKeyDown={event => {
           if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
             !(event.target instanceof HTMLButtonElement)) return;

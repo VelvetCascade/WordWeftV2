@@ -19,7 +19,7 @@ export function renderHome(groups: DiscoveryHeroGroups) {
 }
 
 export function renderStatic(path: string, heroGroups?: DiscoveryHeroGroups) {
-    const home = <div className="v2-discovery"><DiscoveryHero groups={heroGroups} /><section className="v2-discovery-section"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2>Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories →</a></div><p>Explore original fiction, poetry, and essays from independent writers. Save your favourites and continue wherever you left off.</p></section><Footer /></div>;
+    const home = <div className="v2-discovery"><DiscoveryHero groups={heroGroups} staticOnly /><section className="v2-discovery-section"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2>Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories →</a></div><p>Explore original fiction, poetry, and essays from independent writers. Save your favourites and continue wherever you left off.</p></section><Footer /></div>;
     const pages = { '/': home, '/features': <FeaturesPage />, '/about': <AboutPage />, '/terms': <TermsPage />, '/privacy': <PrivacyPage />, '/safety': <SafetyRulesPage />, '/contact': <ContactPage currentUser={null} />, '/founding-writers': <FoundingWritersPage /> };
     const page = landingPages[path] ? <DiscoveryLandingPage path={path} /> : pages[path];
     if (!page) throw new Error(`No static page for ${path}`);
