@@ -271,7 +271,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     {!showLoading && !error && (users.length > 8 || keepNameSearch) && <div className="p-3">
                         <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
                         <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} onFocus={() => setKeepNameSearch(true)} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
-                            maxLength={nameSearchLimit} aria-describedby={[normalizedQuery && visibleUsers.length && !composingConnectionQuery.current && 'connection-name-search-help',
+                            maxLength={nameSearchLimit} aria-describedby={[normalizedQuery && !composingConnectionQuery.current && 'connection-name-search-help',
                                 namePasteWarning && 'connections-name-paste-limit'].filter(Boolean).join(' ') || undefined}
                             onPaste={event => {
                                 const field = event.currentTarget;
@@ -283,10 +283,15 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                 }
                             }}
                             onKeyDown={event => {
-                                if ((event.key === 'ArrowDown' || event.key === 'Enter') && normalizedQuery && visibleUsers.length
-                                    && !event.nativeEvent.isComposing && !composingConnectionQuery.current && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-                                    const first = dialogRef.current?.querySelector<HTMLAnchorElement>('a[data-connection-retry-result]');
-                                    if (first) { event.preventDefault(); first.focus(); }
+                                if ((event.key === 'Enter' || (event.key === 'ArrowDown' && visibleUsers.length > 0)) && normalizedQuery
+                                    && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !composingConnectionQuery.current
+                                    && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+                                    const result = dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]');
+                                    if (result) {
+                                        event.preventDefault();
+                                        result.focus({ preventScroll: true });
+                                        result.scrollIntoView({ block: visibleUsers.length ? 'nearest' : 'start' });
+                                    }
                                     return;
                                 }
                                 if (event.key !== 'Escape' || event.nativeEvent.isComposing || composingConnectionQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(connectionComposition ?? connectionQuery)) return;
@@ -311,7 +316,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                             {(connectionComposition ?? connectionQuery) && <button type="button" className="min-h-11 shrink-0 px-2 text-sm underline" onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setNamePasteWarning(false); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear name search</button>}
                         </div>
                         {namePasteWarning && <p role="status" id="connections-name-paste-limit" className="mt-2 text-xs">Nothing was pasted. Name search supports up to {nameSearchLimit.toLocaleString()} characters.</p>}
-                        {normalizedQuery && visibleUsers.length > 0 && !composingConnectionQuery.current && <p id="connection-name-search-help" className="mt-2 text-xs text-text-body dark:text-dark-text-body">Press Enter or Down Arrow to focus the first match.</p>}
+                        {normalizedQuery && !composingConnectionQuery.current && <p id="connection-name-search-help" className="mt-2 text-xs text-text-body dark:text-dark-text-body">{visibleUsers.length ? 'Press Enter or Down Arrow to focus the first match.' : 'Press Enter to see the search result.'}</p>}
                     </div>}
                     {!showLoading && !error && users.length > 0 && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{visibleUsers.length.toLocaleString()} {visibleUsers.length === 1 ? "profile" : "profiles"} shown</p>}
                     {!showLoading && !error && partialConnections && <div className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">
@@ -331,7 +336,16 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                             setRetry(value => value + 1);
                         }}>Try again</button></div>
                     ) : visibleUsers.length === 0 ? (
-                        <div data-connection-retry-result tabIndex={-1} className="p-8 text-center text-gray-500 [overflow-wrap:anywhere] focus:outline focus:outline-2 focus:outline-inset">{normalizedQuery ? <>{partialConnections ? 'No loaded connections match' : 'No connections match'} <bdi dir="auto">“{connectionQuery.trim()}”</bdi>.</> : emptyMessage}</div>
+                        <div data-connection-retry-result tabIndex={-1} role={normalizedQuery ? 'group' : undefined}
+                            aria-labelledby={normalizedQuery ? `${connectionNamePrefix}-no-match` : undefined}
+                            className="p-4 text-center text-text-body dark:text-dark-text-body [overflow-wrap:anywhere] focus:outline focus:outline-2 focus:outline-inset">
+                            <p id={`${connectionNamePrefix}-no-match`}>{normalizedQuery ? <>{partialConnections ? 'No loaded connections match' : 'No connections match'} <bdi dir="auto">“{connectionQuery.trim()}”</bdi>.</> : emptyMessage}</p>
+                            {normalizedQuery && <button type="button" className="mt-2 min-h-11 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                                const field = connectionInput.current;
+                                field?.focus();
+                                field?.select();
+                            }}>Edit name search</button>}
+                        </div>
                     ) : (
                         <div className="space-y-1" role="list" aria-label="Profiles shown" onKeyDown={event => {
                             if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || event.nativeEvent.isComposing
