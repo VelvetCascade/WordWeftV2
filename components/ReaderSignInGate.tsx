@@ -7,6 +7,7 @@ import type { ReaderAuthView } from '../utils/readerAuthIntent';
 interface ReaderSignInGateProps {
     locked: boolean;
     onRetryAccess?: (keyboard: boolean) => void;
+    retryButtonRef?: React.Ref<HTMLButtonElement>;
     bookTitle: string;
     chapterTitle: string;
     onAuthenticate: (view: ReaderAuthView) => void;
@@ -18,6 +19,7 @@ interface ReaderSignInGateProps {
 export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     locked,
     onRetryAccess,
+    retryButtonRef,
     bookTitle,
     chapterTitle,
     onAuthenticate,
@@ -80,7 +82,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             </p>
             {!onRetryAccess && <p id={`${headingId}-return`}>A free account lets you finish the chapter, save your place and follow the writer. We’ll return you to this story after sign-in.</p>}
             <div className="reader-sign-in-gate-actions">
-                {onRetryAccess ? <button type="button" className="reader-sign-in-primary" aria-describedby={`${headingId}-chapter`} onClick={event => onRetryAccess(event.detail === 0)}>Check chapter access again</button> : <>
+                {onRetryAccess ? <button type="button" ref={retryButtonRef} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter`} onClick={event => onRetryAccess(event.detail === 0)}>Check chapter access again</button> : <>
                 <button type="button" ref={loginButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'login')}>Sign in</button>
                 <button type="button" ref={signupButton} className="reader-sign-in-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'signup')}>Create account</button></>}
             </div>

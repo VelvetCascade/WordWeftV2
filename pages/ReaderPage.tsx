@@ -1718,6 +1718,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
 
     const keyboardChapterTarget = useRef<string | null>(null);
+    const keyboardAccessCheckChapter = useRef<string | null>(null);
+    const accessCheckButton = useRef<HTMLButtonElement>(null);
     const chapterHeadingRef = useRef<HTMLHeadingElement>(null);
     const focusChapterHeading = useCallback(() => {
         const heading = chapterHeadingRef.current;
@@ -2354,10 +2356,25 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         if (!keyboardChapterTarget.current || isChapterLoading || isLoading || keyboardChapterTarget.current !== chapterContent?.chapterId) return;
         keyboardChapterTarget.current = null;
+        if (keyboardAccessCheckChapter.current === chapterContent?.chapterId) {
+            keyboardAccessCheckChapter.current = null;
+            const target = accessCheckButton.current;
+            if (chapterContent?.access !== 'FULL' && target) {
+                const active = document.activeElement;
+                if (active === document.body || active?.id === 'main-content' || active === target) {
+                    target.focus({ preventScroll: true });
+                    const bounds = target.getBoundingClientRect();
+                    if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
+                        target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    }
+                }
+                return;
+            }
+        }
         if (!disclaimerRequired || readOptionalSessionValue(disclaimerKey) === 'accepted') {
             focusChapterHeading();
         }
-    }, [chapterContent?.chapterId, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
+    }, [chapterContent?.chapterId, chapterContent?.access, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
 
     useLayoutEffect(() => {
         if (!isLoading && !isChapterLoading && retryableChapter?.bookId === book?.id && retryableChapter?.chapterId === keyboardChapterTarget.current
@@ -2520,6 +2537,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const writerName = typeof book.author?.name === "string" ? book.author.name.trim() : "";
     const followStatusAvailable = !currentUser || Array.isArray(currentUser.following);
     const retrySignedInChapterAccess = currentUser ? (keyboard: boolean) => {
+        keyboardAccessCheckChapter.current = keyboard ? chapter.id : null;
         if (keyboard) keyboardChapterTarget.current = chapter.id;
         setChapterContentAttempt(attempt => attempt + 1);
     } : undefined;
@@ -2866,14 +2884,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} onRetryAccess={retrySignedInChapterAccess}
+                    <ReaderSignInGate locked={false} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
                         storyHref={currentUser ? `/book/${encodeURIComponent(book.id)}` : undefined}
                         onReturnToStory={() => returnToStory(book.id)}
                         bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
                         locked
-                        onRetryAccess={retrySignedInChapterAccess}
+                        onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
                         onReturnToStory={() => returnToStory(book.id)}
                         bookTitle={storyDisplayTitle}
