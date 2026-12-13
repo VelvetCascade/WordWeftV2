@@ -47,7 +47,7 @@ export const AdminDecisionModal: React.FC<{
           target.action === 'REINSTATE' ? 'Reinstate member' :
           target.action === 'REMOVE' ? 'Remove story from public view' : 'Restore story visibility'}</h2>
       </div><button type="button" className="ac-dialog-close" aria-label="Close dialog" onClick={onClose} disabled={saving}><X size={19} /></button></header>
-      <p className="ac-dialog-target">{target.kind === 'BOOK' ? 'Story' : 'Account'}: <strong>{target.label}</strong></p>
+      <p className="ac-dialog-target">{target.kind === 'BOOK' ? 'Story' : 'Account'}: <strong><bdi dir="auto">{target.label}</bdi></strong></p>
       <div className="ac-dialog-explainer">
         {isRemoval ? <AlertTriangle size={21} /> : <CheckCircle2 size={21} />}
         <p>{target.action === 'SUSPEND' ? 'This person will be signed out and unable to log in. Their books and content are not deleted.'

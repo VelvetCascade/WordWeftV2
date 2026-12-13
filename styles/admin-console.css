@@ -163,7 +163,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-dialog-header { display:flex; align-items:flex-start; gap:15px; justify-content:space-between; }
 .ac-dialog-header h2 { margin:8px 0 0; font:550 28px/1.2 'WordWeft Serif',Georgia,serif; letter-spacing:-.03em; }
 .ac-dialog-close { padding:8px; background:none; cursor:pointer; color:#6e5d52; border:1px solid #e0d5cb; border-radius:8px; }
-.ac-dialog-target { border-bottom:1px solid #e7dfd7; padding-bottom:17px; margin:18px 0; font-size:12px; line-height:1.6; }
+.ac-dialog-target { border-bottom:1px solid #e7dfd7; padding-bottom:17px; margin:18px 0; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
 .ac-dialog-explainer { display:flex; align-items:flex-start; gap:12px; padding:14px; border:1px solid #eadbc8; border-radius:9px; background:#fbf4eb; color:#765642; }
 .ac-dialog-explainer svg { flex-shrink:0; }
 .ac-dialog-explainer p { font-size:12px; line-height:1.6; margin:0; }
