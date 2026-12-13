@@ -24,11 +24,17 @@ const displayRevisionLabel = (revision: { label?: unknown; reason: ChapterRevisi
 
 const revisionDate = (value: string) => {
     const raw = typeof value === 'string' ? value.trim() : '';
+    const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u.exec(raw)?.[0];
+    if (calendarDay) {
+        const calendarDate = new Date(`${calendarDay}T00:00:00Z`);
+        if (!Number.isFinite(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== calendarDay) {
+            return { label: 'Date unavailable', iso: undefined };
+        }
+    }
     const time = raw ? Date.parse(raw) : NaN;
     if (!Number.isFinite(time)) return { label: 'Date unavailable', iso: undefined };
     const date = new Date(time);
     if (/^\d{4}-\d{2}-\d{2}$/u.test(raw)) {
-        if (date.toISOString().slice(0, 10) !== raw) return { label: 'Date unavailable', iso: undefined };
         return { label: date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }), iso: raw };
     }
     return { label: date.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset" }), iso: date.toISOString() };
