@@ -256,7 +256,8 @@
 .community-sidebar-footer>a{font-size:11px}
 .community-feed-tabs{display:flex;gap:28px;overflow-x:auto;border-bottom:1px solid var(--ww-line);margin:0 0 24px;scrollbar-width:none}
 .community-feed-tabs :is(button,a){white-space:nowrap;min-height:48px;padding:0 0 13px;flex:0 0 auto;border-bottom:2px solid transparent;font-size:14px;color:var(--ww-muted)}
-.community-feed-tabs :is(button,a)[aria-pressed='true']{color:var(--ww-ink);border-bottom-color:var(--ww-ink);font-weight:650}
+.community-feed-tabs :is(button,a):is([aria-pressed='true'],[aria-current='page']){color:var(--ww-ink);border-bottom-color:var(--ww-ink);font-weight:650}
+@media(forced-colors:active){.community-feed-tabs a[aria-current='page']{border-bottom-color:Highlight}}
 .community-compose-invitation{padding:16px 18px;background:#faf7fb;border-radius:8px;border-color:#e7deea;box-shadow:none;min-height:78px}
 .community-compose-invitation strong{color:var(--ww-brand);font-size:13px;font-weight:400}
 .community-compose-invitation small{font-size:11px;margin-top:4px}
