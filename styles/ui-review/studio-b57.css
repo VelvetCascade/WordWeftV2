@@ -53,3 +53,15 @@
 @media (max-height: 420px) and (max-width: 500px) {
   .crop-modal-body > .crop-preview-panel { display: none; }
 }
+
+@media (forced-colors: active) {
+  .crop-modal-container .crop-toolbar-btn[aria-pressed="true"] { position: relative; }
+  .crop-modal-container .crop-toolbar-btn[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border: 2px solid Highlight;
+    border-radius: 7px;
+    pointer-events: none;
+  }
+}
