@@ -210,3 +210,19 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* Keep the mobile navigation easy to tap at very narrow zoom widths. */
+@media (max-width: 219px) {
+  html .v2-bottom-nav {
+    --nav-min-cell: min(44px, calc((100vw - 4px) / 4));
+    grid-template-columns: repeat(2, minmax(var(--nav-min-cell), 1fr)) minmax(var(--nav-min-cell), 1.5fr) minmax(var(--nav-min-cell), 1fr);
+    padding-inline: 2px;
+  }
+
+  html .v2-bottom-nav a { min-inline-size: 0; text-align: center; }
+  html .v2-bottom-nav a > span {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1;
+  }
+}
