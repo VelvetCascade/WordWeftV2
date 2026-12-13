@@ -41,3 +41,10 @@
         right: 8px;
     }
 }
+
+@media (forced-colors: active) {
+    .ww-app .search-results-page .search-results-tab-active::after {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+}
