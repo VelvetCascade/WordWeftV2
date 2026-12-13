@@ -130,3 +130,36 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Give the title a full row when putting it beside Close would split words. */
+@media (max-width: 205px) {
+  .ww-writing-tour .ww-writing-tour-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .ww-writing-tour .ww-writing-tour-header > div {
+    display: contents;
+  }
+
+  .ww-writing-tour .ww-writing-tour-header > div > span {
+    grid-area: 1 / 1;
+    align-self: center;
+    line-height: 1.3;
+    letter-spacing: .06em;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writing-tour .ww-writing-tour-header h2 {
+    grid-area: 2 / 1 / 2 / -1;
+    margin: 0;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writing-tour .ww-writing-tour-header > button {
+    grid-area: 1 / 2;
+  }
+}
