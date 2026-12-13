@@ -23,7 +23,11 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     const [chapterRoster,setChapterRoster]=useState<{bookId:string;chapters:Chapter[]}|null>(null);
     const chapters=chapterRoster?.bookId===bookId?chapterRoster.chapters:[];
     const knownChapters=knownChapterRoster?.bookId===bookId?knownChapterRoster.chapters:undefined;
-    const sceneChapters=chapterRoster?.bookId===bookId?chapterRoster.chapters:(knownChapters ?? []);
+    const originalSceneChapters = chapterRoster?.bookId === bookId ? chapterRoster.chapters : knownChapters;
+    const sceneChapters = React.useMemo(() => (originalSceneChapters ?? []).map(chapter => ({
+        ...chapter,
+        title: typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '',
+    })), [originalSceneChapters]);
     const [bibleRoster,setBibleRoster]=useState<{bookId:string;chapters:Chapter[];attempt:number}|null>(null);
     const freshBibleChapters=bibleRoster?.bookId===bookId&&bibleRoster.attempt===refreshBibleAttempt.current?bibleRoster.chapters:undefined;
     const bibleChapters=freshBibleChapters ?? knownChapters;
@@ -97,7 +101,7 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
             {activeTab==='notes'&&<p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private notes · only visible to you</p>}
             {activeTab==='bible'&&ownerId?<><p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private entries and reader reveals · you control visibility</p>{loading&&<p role="status">{bibleChapters?'Checking for chapter updates…':'Loading chapter choices…'}</p>}{error&&<div role="alert" className="ww-studio-alert"><p>{error}</p>{bibleChapters&&<p>Using the chapter choices already loaded in this editor. Retry to enable saving or deleting entries.</p>}<button type="button" onClick={()=>{refreshBibleAttempt.current++;setRefresh(value=>value+1);}}>{bibleChapters?'Retry chapter choices':'Try again'}</button></div>}{bibleChapters&&<StoryBible key={bookId} bookId={bookId} ownerId={ownerId} chapters={bibleChapters} canPersist={!!freshBibleChapters&&!loading&&!error}/>}</>:managing&&ownerId?<>
                 {activeTab==='characters'&&<CharacterList key={`characters:${bookId}`} bookId={bookId} ownerId={ownerId} compact/>}
-                {activeTab==='scenes'&&<SceneList key={`scenes:${bookId}`} bookId={bookId} ownerId={ownerId} chapters={sceneChapters} compact/>}
+                {activeTab==='scenes'&&<SceneList key={`scenes:${bookId}`} bookId={bookId} ownerId={ownerId} chapters={originalSceneChapters} compact/>}
                 {activeTab==='notes'&&<NoteList key={`notes:${bookId}`} bookId={bookId} ownerId={ownerId} chapterId={chapterId} chapterTitle={chapterTitle} initialScope={chapterNotes?'chapter':'story'} onScopeChange={scope=>setChapterNotes(scope==='chapter')} compact/>}
 
             </>:<>
