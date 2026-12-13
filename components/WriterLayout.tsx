@@ -4,6 +4,8 @@ import type { User } from '../types';
 import '../styles/writer-v2.css';
 import { useDialog } from '../hooks/useDialog';
 import { ResilientImage } from './ResilientImage';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../utils/navigation';
 
 interface WriterLayoutProps {
   children: React.ReactNode;
@@ -83,6 +85,26 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
     };
   }, []);
 
+  useEffect(() => {
+    if (!isCurrentHistoryTraversal() || !window.matchMedia(mobileStudioViewport).matches) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftStudioMoreReturn;
+    if (!saved || saved.entryId !== state.wordWeftEntryId || saved.path !== route) return;
+    const frame = requestAnimationFrame(() => {
+      const button = mobileNav.current?.querySelector<HTMLButtonElement>('button');
+      if (!button?.getClientRects().length || route !== currentRoute()) return;
+      updateHistoryState({ wordWeftStudioMoreReturn: null });
+      const activeElement = document.activeElement;
+      if (activeElement !== document.body && !activeElement?.matches('.ww-writer-main h1[tabindex="-1"]')) return;
+      button.focus({ preventScroll: true });
+      const bounds = button.getBoundingClientRect();
+      if (bounds.top < 76 || bounds.bottom > window.innerHeight - 12) {
+        button.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [route]);
+
   const isEditor = /\/write\/book\/[^/]+\/chapter\/[^/]+\/edit/.test(route);
   if (isEditor) return <main id="main-content" tabIndex={-1} className="ww-writer-v2 ww-writer-editor-layout">{children}</main>;
 
@@ -128,7 +150,14 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
         <button type="button" className={activeOverflow ? "active" : undefined} aria-description={activeOverflow ? `Current section: ${activeOverflow.label}` : undefined} onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="ww-studio-more"><Menu size={20} strokeWidth={1.6} /><span>More</span></button>
       </nav>
       <main id="main-content" tabIndex={-1} className="ww-writer-main">{children}</main>
-      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header>{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: '/help' }, { id: 'reading', label: 'Back to reading', icon: ArrowLeft, path: '/' }].map(item => <a className={`ww-studio-link${active === item.id ? ' active' : ''}`} aria-current={active === item.id ? 'page' : undefined} key={item.id} href={item.path} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setMoreOpen(false); }}><item.icon size={20} />{item.label}</a>)}</div></div>}
+      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header>{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: '/help' }, { id: 'reading', label: 'Back to reading', icon: ArrowLeft, path: '/' }].map(item => <a className={`ww-studio-link${active === item.id ? ' active' : ''}`} aria-current={active === item.id ? 'page' : undefined} key={item.id} href={item.path} onClick={event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftStudioMoreReturn: entryId && event.detail === 0 && document.activeElement === event.currentTarget
+          ? { entryId, path: currentRoute() } : null });
+        flushHistoryState();
+        setMoreOpen(false);
+      }}><item.icon size={20} />{item.label}</a>)}</div></div>}
     </div>
   );
 };
