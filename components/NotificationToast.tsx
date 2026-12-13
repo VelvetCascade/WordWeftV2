@@ -1,5 +1,5 @@
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostTarget } from '../utils/community';
@@ -74,6 +74,12 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         return () => observer.disconnect();
     }, [notification]);
     const previousFocus = useRef<HTMLElement | null>(null);
+    const dismissButton = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        if (notification && hasFocus && document.activeElement === document.body) {
+            dismissButton.current?.focus({ preventScroll: true });
+        }
+    }, [notification, hasFocus]);
     const dismissFromKeyboard = () => {
         const previous = previousFocus.current;
         onDismiss();
@@ -194,7 +200,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
 
                 {/* Close button */}
                 <button
-                    type="button" className="ww-notification-toast-dismiss" aria-label="Dismiss notification"
+                    ref={dismissButton} type="button" className="ww-notification-toast-dismiss" aria-label="Dismiss notification"
                     onClick={(e) => { e.stopPropagation(); if (e.detail === 0) dismissFromKeyboard(); else onDismiss(); }}
                 >
                     ×
