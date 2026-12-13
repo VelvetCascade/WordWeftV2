@@ -19,7 +19,7 @@ import { DisclosureMenu } from '../components/DisclosureMenu';
 import { useDialog } from '../hooks/useDialog';
 import { validateManuscriptFile } from '../utils/manuscriptImport';
 import { importProgressCopy, type ImportProgressPhase } from '../utils/importProgress';
-import { isCurrentHistoryTraversal, lockNavigation, navigatePath } from '../utils/navigation';
+import { lockNavigation, navigatePath } from '../utils/navigation';
 import { ArrowRight, ExternalLink, Plus, Search, Upload } from 'lucide-react';
 import '../styles/writer-experience.css';
 import { movePrivateChapter, parseImportUndo } from '../utils/writerExperience';
@@ -1017,7 +1017,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
     useEffect(() => {
-        if (!book || activeTab !== 'chapters' || !isManageChapterRoute(bookId) || !isCurrentHistoryTraversal()) return;
+        if (!book || activeTab !== 'chapters' || !isManageChapterRoute(bookId)) return;
         const state = readHistoryState();
         const saved = state.wordWeftStudioChapterReturn;
         if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.bookId !== bookId
@@ -1025,13 +1025,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             || saved.search !== chapterSearch || saved.filter !== chapterFilter) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftStudioChapterReturn: null });
-            if (document.activeElement !== document.body) return;
+            const active = document.activeElement;
+            if (active !== document.body && active?.id !== 'main-content' && !active?.matches('main h1')) return;
             const matching = managedChapterListRef.current?.querySelector<HTMLAnchorElement>(
                 `a[data-studio-chapter-link][href="${CSS.escape(saved.href)}"]`,
             );
-            const target = matching ?? chapterSearchInput.current;
+            const keyboard = saved.keyboard !== false;
+            const target = matching ?? (keyboard ? chapterSearchInput.current : null);
             if (!target) return;
-            target.focus({ preventScroll: true });
+            if (keyboard) target.focus({ preventScroll: true });
             const bounds = target.getBoundingClientRect();
             if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
                 target.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -1591,8 +1593,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             if (!link) return;
                             const entryId = readHistoryState().wordWeftEntryId;
                             updateHistoryState({ wordWeftStudioChapterReturn:
-                                entryId && event.detail === 0 && document.activeElement === link
-                                    ? { entryId, bookId, ownerId: currentUser.id, href: link.getAttribute('href'), search: chapterSearch, filter: chapterFilter }
+                                entryId
+                                    ? { entryId, bookId, ownerId: currentUser.id, href: link.getAttribute('href'), search: chapterSearch, filter: chapterFilter, keyboard: event.detail === 0 && document.activeElement === link }
                                     : null });
                         }}>
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => {
