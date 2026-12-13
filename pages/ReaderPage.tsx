@@ -219,6 +219,17 @@ const CommentItem: React.FC<{
     useEffect(() => { if (confirmDiscardReply) keepReply.current?.focus({ preventScroll: true }); }, [confirmDiscardReply]);
     const [replyPosted, setReplyPosted] = useState(false);
     const replyTriggerRef = useRef<HTMLButtonElement>(null);
+    const returnToReplyButton = () => {
+        const button = replyTriggerRef.current;
+        if (!button) return;
+        button.focus({ preventScroll: true });
+        requestAnimationFrame(() => {
+            if (document.activeElement !== button) return;
+            const bounds = button.getBoundingClientRect();
+            const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+            if (!button.contains(hit)) button.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        });
+    };
     const submitReplyRef = useRef<HTMLButtonElement>(null);
     const keyboardReplySubmit = useRef(false);
     const restoreReplyFocus = useRef(false);
@@ -318,8 +329,8 @@ const CommentItem: React.FC<{
                 {!isReplying && !onSignInToReply && !replyCheck && replyContent.trim() && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Unsent reply draft kept.</p>}
                 {!isReplying && !onSignInToReply && !replyCheck && replyContent.trim() && (!confirmDiscardReply ? <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => setConfirmDiscardReply(true)}>Discard reply draft</button>
                     : <div className="mt-2"><p className="text-xs" role="status">Discard this unsent reply?</p><div className="flex flex-wrap gap-2">
-                        <button type="button" ref={keepReply} className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); replyTriggerRef.current?.focus({ preventScroll: true }); }}>Keep reply draft</button>
-                        <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); setDiscardedReply(true); setReplyError(""); onReplyDraftChange(comment.id, ''); replyTriggerRef.current?.focus({ preventScroll: true }); }}>Discard unsent reply</button>
+                        <button type="button" ref={keepReply} className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); returnToReplyButton(); }}>Keep reply draft</button>
+                        <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); setDiscardedReply(true); setReplyError(""); onReplyDraftChange(comment.id, ''); returnToReplyButton(); }}>Discard unsent reply</button>
                     </div></div>)}
                 {discardedReply && <p className="mt-2 text-xs font-semibold" role="status">Reply draft discarded.</p>}
                 {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">{isReplying && replyContent ? 'An earlier reply was posted. Your new draft is still here.' : 'Reply posted.'}</p>}
