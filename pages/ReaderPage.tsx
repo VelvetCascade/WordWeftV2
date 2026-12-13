@@ -2106,7 +2106,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const top = list.scrollTop + current.getBoundingClientRect().top - list.getBoundingClientRect().top
                     - Math.max(0, (list.clientHeight - current.offsetHeight) / 2);
                 list.scrollTo({ top, behavior: 'instant' });
-                if (keyboard && !current.disabled) current.focus({ preventScroll: true });
+                if (keyboard) {
+                    const target = current.disabled ? current.closest<HTMLElement>('li[data-reader-current-row]') : current;
+                    target?.focus({ preventScroll: true });
+                }
             };
             const revealCurrent = onlyReleased && chapter.status !== 'published' && !showCurrentException;
             const pauseQuery = Boolean(contentsQuery && !matches.some(({ index }) => index === currentChapterIndex));
@@ -2271,7 +2274,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {chapterOrdinal.format(index + 1)}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollPercent} read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : chapterProgress >= 89.5 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressUnavailable || invalidProgress ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
-                            return <li key={chap.id}>{released ? (
+                            const isCurrentUnreleased = !released && index === currentChapterIndex;
+                            const unavailableStatus = releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released';
+                            return <li key={chap.id} data-reader-current-row={isCurrentUnreleased || undefined}
+                                tabIndex={isCurrentUnreleased ? -1 : undefined}
+                                aria-label={isCurrentUnreleased ? `Current chapter ${chapterOrdinal.format(index + 1)}: ${contentsChapterTitle(chap.title)}. ${unavailableStatus}.` : undefined}
+                                className={isCurrentUnreleased ? 'rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]' : undefined}>{released ? (
                                 <a {...item} href={readerChapterPath(book.id, chap.id)} onClick={event => {
                                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                                     event.preventDefault();
@@ -3012,7 +3020,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         const target = current.getBoundingClientRect();
                         const bounds = list.getBoundingClientRect();
                         list.scrollTo({ top: list.scrollTop + target.top - bounds.top - (list.clientHeight - target.height) / 2, behavior: 'instant' });
-                        if (event.detail === 0 && current instanceof HTMLAnchorElement) current.focus({ preventScroll: true });
+                        if (event.detail === 0) {
+                            const target = current instanceof HTMLAnchorElement ? current : current.closest<HTMLElement>('[data-reader-current-row]');
+                            target?.focus({ preventScroll: true });
+                        }
                     }}>Jump to current chapter</button>}
                 </div>
                 <nav ref={outlineChapterList} aria-label="Chapter outline" onKeyDown={handleChapterListKeys}>{book.chapters.map((item, index) => {
@@ -3021,11 +3032,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     const needsSignIn = index === currentChapterIndex ? chapterContent.access === 'AUTH_REQUIRED' : !currentUser && item.accessLabel === 'SIGN_IN';
                     const previewOnly = index === currentChapterIndex ? chapterContent.access === 'PREVIEW' : !currentUser && item.accessLabel === 'PREVIEW';
                     const row = <><span>CHAPTER {(index + 1).toLocaleString()}{!released ? (item.status === 'draft' || item.status === 'scheduled' ? ' · NOT RELEASED' : ' · RELEASE STATUS UNAVAILABLE') : needsSignIn ? ' · SIGN IN TO READ' : previewOnly ? ' · PREVIEW' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
+                    const unavailable = <button key={item.id} type="button" disabled aria-current={current}>{row}</button>;
+                    if (!released && current) {
+                        const status = item.status === 'draft' || item.status === 'scheduled' ? 'Not released' : 'Release status unavailable';
+                        return <div key={item.id} role="group" data-reader-current-row tabIndex={-1}
+                            aria-label={`Current chapter ${(index + 1).toLocaleString()}: ${contentsChapterTitle(item.title)}. ${status}.`}
+                            className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--reader-accent)]">{unavailable}</div>;
+                    }
                     return released ? <a key={item.id} data-contents-chapter-id={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {
                         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                         event.preventDefault();
                         goToChapter(index, event.detail === 0);
-                    }}>{row}</a> : <button key={item.id} type="button" disabled aria-current={current}>{row}</button>;
+                    }}>{row}</a> : unavailable;
                 })}</nav>
                 <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollPercent} of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" aria-valuetext={`${displayScrollPercent} of this chapter`} /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
             </aside>
