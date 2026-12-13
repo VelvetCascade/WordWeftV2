@@ -25,6 +25,7 @@ const helpTopics = [
 ] as const;
 const MESSAGE_LIMIT = 5000;
 const SUBJECT_LIMIT = 200;
+const HELP_SEARCH_LIMIT = 300;
 const shortenSupportField = (excess: number, field: 'subject' | 'message') =>
     `Remove ${excess.toLocaleString()} ${excess === 1 ? 'character' : 'characters'} from your ${field} before sending.`;
 
@@ -111,6 +112,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     });
     const [query, setQuery] = useState(initialDraft?.query || '');
     const [queryComposition, setQueryComposition] = useState<string | null>(null);
+    const [helpPasteBlocked, setHelpPasteBlocked] = useState(false);
     const composingHelp = useRef(false);
     const helpViewer = currentUser?.id ?? null;
     const helpPath = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '';
@@ -328,14 +330,21 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
                 <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
-                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" aria-describedby={keywords.length ? topics.length ? 'help-search-keyboard-hint' : 'help-search-no-results-keys' : undefined} value={queryComposition ?? query}
+                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" maxLength={HELP_SEARCH_LIMIT} aria-describedby={[
+                    helpPasteBlocked ? 'help-search-paste-warning' : null,
+                    keywords.length ? topics.length ? 'help-search-keyboard-hint' : 'help-search-no-results-keys' : null,
+                ].filter(Boolean).join(' ') || undefined} value={queryComposition ?? query}
                     onPaste={event => {
                         const raw = event.clipboardData.getData('text/plain');
                         const text = raw.replace(/[\r\n]+/g, ' ');
-                        if (raw === text) return;
-                        event.preventDefault();
                         const input = event.currentTarget;
-                        input.setRangeText(text, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length, 'end');
+                        const start = input.selectionStart ?? input.value.length;
+                        const end = input.selectionEnd ?? input.value.length;
+                        const tooLong = input.value.length - (end - start) + text.length > HELP_SEARCH_LIMIT;
+                        setHelpPasteBlocked(tooLong);
+                        if (tooLong || text !== raw) event.preventDefault();
+                        if (tooLong || text === raw) return;
+                        input.setRangeText(text, start, end, 'end');
                         if (composingHelp.current) setQueryComposition(input.value);
                         else setQuery(input.value);
                     }}
@@ -349,21 +358,29 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     onKeyDown={event => {
                         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                             || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingHelp.current) return;
+                        if (event.key === 'Escape' && helpPasteBlocked) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setHelpPasteBlocked(false);
+                            return;
+                        }
                         if (event.key !== 'Enter' || !keywords.length) return;
                         const first = firstHelpQuestion.current ?? noHelpResults.current;
                         if (!first) return;
                         event.preventDefault();
                         first.focus();
                     }}
-                    onChange={event => { if (composingHelp.current) setQueryComposition(event.currentTarget.value); else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query; else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" onKeyDown={event => {
+                    onChange={event => { setHelpPasteBlocked(false); if (composingHelp.current) setQueryComposition(event.currentTarget.value); else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query; else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" onKeyDown={event => {
                     if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                         || event.nativeEvent.isComposing || composingHelp.current) return;
                     event.preventDefault();
                     composingHelp.current = false;
                     setQueryComposition(null);
                     setQuery('');
+                    setHelpPasteBlocked(false);
                     helpSearch.current?.focus();
-                }} className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { composingHelp.current = false; setQueryComposition(null); setQuery(''); helpSearch.current?.focus(); }}>Clear</button>}</div>
+                }} className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { composingHelp.current = false; setQueryComposition(null); setQuery(''); setHelpPasteBlocked(false); helpSearch.current?.focus(); }}>Clear</button>}</div>
+                {helpPasteBlocked && <p id="help-search-paste-warning" role="status" className="wv-hint mt-2">Nothing was pasted. Help search supports up to {HELP_SEARCH_LIMIT.toLocaleString()} characters.</p>}
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
