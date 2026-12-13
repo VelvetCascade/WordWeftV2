@@ -65,7 +65,7 @@ const categories = [
 
 const SUPPORT_EMAIL = 'wordweftstudio@gmail.com';
 
-export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void }> = ({ currentUser, onSignIn }) => {
+export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void; staticOnly?: boolean }> = ({ currentUser, onSignIn, staticOnly = false }) => {
     const { trackEvent } = useAnalytics();
     const [emailCopyStatus, setEmailCopyStatus] = useState<'idle' | 'copying' | 'copied' | 'unavailable'>('idle');
     const copyTrigger = useRef<HTMLButtonElement>(null);
@@ -329,8 +329,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             <div className="wv-support-shell">
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
-                <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
-                <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" maxLength={HELP_SEARCH_LIMIT} aria-describedby={[
+                {staticOnly
+                    ? <a href="#help-note" className="wv-button wv-help-form-jump">Send us a note <ArrowRight size={16} aria-hidden="true" /></a>
+                    : <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>}
+                {staticOnly
+                    ? <p className="wv-hint">Open a question below, or use your browser’s Find in page.</p>
+                    : <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" maxLength={HELP_SEARCH_LIMIT} aria-describedby={[
                     helpPasteBlocked ? 'help-search-paste-warning' : null,
                     keywords.length ? topics.length ? 'help-search-keyboard-hint' : 'help-search-no-results-keys' : null,
                 ].filter(Boolean).join(' ') || undefined} value={queryComposition ?? query}
@@ -379,7 +383,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     setQuery('');
                     setHelpPasteBlocked(false);
                     helpSearch.current?.focus();
-                }} className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { composingHelp.current = false; setQueryComposition(null); setQuery(''); setHelpPasteBlocked(false); helpSearch.current?.focus(); }}>Clear</button>}</div>
+                }} className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { composingHelp.current = false; setQueryComposition(null); setQuery(''); setHelpPasteBlocked(false); helpSearch.current?.focus(); }}>Clear</button>}</div>}
                 {helpPasteBlocked && <p id="help-search-paste-warning" role="status" className="wv-hint mt-2">Nothing was pasted. Help search supports up to {HELP_SEARCH_LIMIT.toLocaleString()} characters.</p>}
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
@@ -400,17 +404,17 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
                         </div>}</div>
-                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p><button ref={copyTrigger} type="button" className="wv-button mt-3" aria-disabled={emailCopyStatus === 'copying' || undefined} onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copying' ? <p>Copying email address…</p> : emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <><textarea ref={manualCopyInput} readOnly rows={2} wrap="soft" dir="ltr" aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 block min-h-11 w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm leading-snug [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} onKeyDown={event => {
+                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p>{!staticOnly && <><button ref={copyTrigger} type="button" className="wv-button mt-3" aria-disabled={emailCopyStatus === 'copying' || undefined} onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copying' ? <p>Copying email address…</p> : emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <><textarea ref={manualCopyInput} readOnly rows={2} wrap="soft" dir="ltr" aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 block min-h-11 w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm leading-snug [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} onKeyDown={event => {
                             if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
                                 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                             event.preventDefault();
                             event.stopPropagation();
                             dismissManualEmail();
-                        }} /><button type="button" className="wv-button mt-2 min-h-11" onClick={dismissManualEmail}>Hide manual email field</button></>}</div></aside>
+                        }} /><button type="button" className="wv-button mt-2 min-h-11" onClick={dismissManualEmail}>Hide manual email field</button></>}</>}</div></aside>
                         <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
                     </section>
                     <section ref={contactSection} className="wv-contact-form" aria-labelledby="help-note">
-                        <h2 id="help-note" ref={noteHeading} tabIndex={-1}>Send us a note</h2>
+                        <h2 id="help-note" ref={noteHeading} tabIndex={-1} className={staticOnly ? "scroll-mt-24" : undefined}>Send us a note</h2>
                         {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>Sign in to use this form, or send your message by email.</p><div className="flex flex-wrap gap-2"><a href="/auth" onClick={event => {
                         if (!onSignIn || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
