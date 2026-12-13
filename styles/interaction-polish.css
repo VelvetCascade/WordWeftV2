@@ -132,3 +132,20 @@ html { scroll-behavior: auto; }
     animation: none !important;
   }
 }
+
+/* Give confirmation copy and the two choices usable space at high zoom. */
+@media (max-width: 220px) {
+  html .ww-confirm-dialog {
+    padding-inline: 10px;
+  }
+
+  html .ww-confirm-dialog > h2 {
+    overflow-wrap: anywhere;
+  }
+
+  html .ww-confirm-dialog > div:last-child > button {
+    min-block-size: 44px;
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
+  }
+}

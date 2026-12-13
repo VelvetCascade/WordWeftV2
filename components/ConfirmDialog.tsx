@@ -63,7 +63,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 aria-describedby={messageId}
-                className="w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-dark-border dark:bg-dark-surface [@media(max-height:360px)]:p-4"
+                className="ww-confirm-dialog w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-dark-border dark:bg-dark-surface [@media(max-height:360px)]:p-4"
             >
                 <h2 id={titleId} tabIndex={-1} data-dialog-focus-if-clipped className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{title}</h2>
                 <p id={messageId} className="confirm-dialog-message mt-3 [overflow-wrap:anywhere] leading-relaxed text-text-body dark:text-dark-text-body">{message}</p>
