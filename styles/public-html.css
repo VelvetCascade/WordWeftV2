@@ -95,3 +95,13 @@
     max-inline-size: 100%;
   }
 }
+
+/* These pages have a sticky app header even before scripts run. */
+.ww-app > .seo-static-skip-link {
+  position: fixed;
+  z-index: 110;
+}
+
+.ww-app > main[data-server-rendered] {
+  scroll-margin-block-start: 5.75rem;
+}
