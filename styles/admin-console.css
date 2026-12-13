@@ -247,3 +247,29 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     max-width: 100%;
   }
 }
+
+@media (max-width: 330px) {
+  .ac-chart-legend {
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    margin-bottom: 12px;
+  }
+
+  .ac-chart {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+    gap: 12px 8px;
+  }
+
+  .ac-chart-day {
+    min-width: 0;
+    height: 72px;
+    gap: 5px;
+  }
+
+  .ac-chart-day > span {
+    max-width: 100%;
+    padding-bottom: 3px;
+    overflow-wrap: anywhere;
+  }
+}
