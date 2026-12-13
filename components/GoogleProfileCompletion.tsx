@@ -4,7 +4,7 @@ import { ModernBirthdaySelector } from './ModernBirthdaySelector';
 import React, { useState } from 'react';
 import * as api from '../api/client';
 import type { User } from '../types';
-import { Book, User as UserIcon } from 'lucide-react';
+import { Book, ExternalLink, User as UserIcon } from 'lucide-react';
 
 interface GoogleProfileCompletionProps {
     user: User;
@@ -169,8 +169,8 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                     <div ref={birthdayGroup}>
                         <ModernBirthdaySelector value={birthday} onChange={date => { setBirthday(date); setBirthdayError(''); }} yearError={birthdayError || undefined} />
                     </div>
-                    <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1" /><span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms</a> and <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</span></label>
-                    <p className="text-sm text-text-body dark:text-dark-text-body">The Terms and Privacy Policy open in a new tab.</p>
+                    <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1" /><span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" aria-describedby="google-profile-policy-new-tab" className="rounded-sm underline focus-visible:outline focus-visible:outline-2">Terms <ExternalLink size={12} aria-hidden="true" data-policy-new-tab className="inline-block align-middle" /></a> and <a href="/privacy" target="_blank" rel="noreferrer" aria-describedby="google-profile-policy-new-tab" className="rounded-sm underline focus-visible:outline focus-visible:outline-2">Privacy Policy <ExternalLink size={12} aria-hidden="true" data-policy-new-tab className="inline-block align-middle" /></a>.</span></label>
+                    <p id="google-profile-policy-new-tab" className="text-sm text-text-body dark:text-dark-text-body">The Terms and Privacy Policy open in a new tab.</p>
                     </fieldset>
                     {isLoading && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving your profile. You can edit it again if saving fails.</p>}
                     {error && <p id="google-profile-save-error" role="alert" className="break-words rounded-xl border border-danger/20 bg-danger/10 p-4 text-sm text-danger">{error}</p>}
