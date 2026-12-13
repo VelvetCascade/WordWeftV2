@@ -307,3 +307,35 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     width: 16px;
   }
 }
+
+/* Put directory filters on their own row when their label and select cannot share one. */
+@media (max-width: 220px) {
+  .ac-shell .ac-directory {
+    padding-inline: 8px;
+  }
+
+  .ac-shell .ac-directory .ac-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .ac-shell .ac-directory :is(.ac-search, .ac-select) {
+    min-inline-size: 0;
+  }
+
+  .ac-shell .ac-directory .ac-select {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .ac-shell .ac-directory .ac-select select {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding-inline: 4px 5px;
+    font-size: 11px;
+  }
+}
