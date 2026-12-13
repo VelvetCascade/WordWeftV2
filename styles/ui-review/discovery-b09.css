@@ -11,3 +11,36 @@
 .ww-app .ww-author-share-dialog > div:nth-child(2) > button:not(.border-accent) {
     color: var(--ww-copy);
 }
+
+/* The portal is mounted directly on the page, including on short landscape screens. */
+@media (max-height: 520px) {
+    .ww-author-share-dialog > .ww-author-share-heading {
+        flex: none;
+        padding: 8px 12px;
+    }
+    .ww-author-share-heading > button {
+        width: 44px;
+        height: 44px;
+    }
+    .ww-author-share-heading svg {
+        width: 24px;
+        height: 24px;
+    }
+    .ww-author-share-dialog > .ww-author-share-tabs {
+        flex: none;
+        padding: 0 12px;
+    }
+    .ww-author-share-tabs > button {
+        min-width: 0;
+        min-height: 44px;
+        padding: 4px 6px;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+    .ww-author-share-dialog > [role="tabpanel"] {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        padding: 12px;
+    }
+}

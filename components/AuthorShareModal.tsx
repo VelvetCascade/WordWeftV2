@@ -551,7 +551,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300" onClick={onClose}>
             <div className="ww-author-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all" ref={dialogRef} id={dialogId} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${author.name}'s portfolio`} onClick={(e) => e.stopPropagation()}>
                 {/* Header */}
-                <div className="flex items-center justify-between gap-2 border-b border-gray-200/50 p-6 pb-4 dark:border-dark-border/50 max-[480px]:px-[12px] max-[480px]:py-[12px]">
+                <div className="ww-author-share-heading flex items-center justify-between gap-2 border-b border-gray-200/50 p-6 pb-4 dark:border-dark-border/50 max-[480px]:px-[12px] max-[480px]:py-[12px]">
                     <h3 className="flex min-w-0 items-center gap-2 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich max-[480px]:gap-[8px]">
                         <ShareIcon className="w-5 h-5 shrink-0 text-accent max-[480px]:size-[20px]" />
                         Share Profile
@@ -562,7 +562,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                 </div>
 
                 {/* Tabs */}
-                <div className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50 max-[480px]:gap-[8px] max-[480px]:px-[12px]" role="tablist" aria-label="Profile sharing" onKeyDown={handleShareTabKey}>
+                <div className="ww-author-share-tabs flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50 max-[480px]:gap-[8px] max-[480px]:px-[12px]" role="tablist" aria-label="Profile sharing" onKeyDown={handleShareTabKey}>
                     <button ref={element => { shareTabButtons.current.quick = element; }} id={`${tabId}-quick`} type="button" role="tab" aria-selected={activeTab === 'quick'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'quick' ? 0 : -1} onClick={() => setActiveTab('quick')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'quick' ? 'border-accent text-accent dark:border-[var(--ww-brand)] dark:text-[var(--ww-brand)]' : 'border-transparent text-[var(--ww-copy)] hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                         Quick Share
                     </button>
