@@ -43,7 +43,22 @@ const footerGroups = [
 export const Footer: React.FC = () => {
   const pathname = typeof window === "undefined" ? "" : window.location.pathname.replace(/\/$/, "") || "/";
   return (
-    <footer className="ww-footer">
+    <footer className="ww-footer" onFocusCapture={event => {
+      const link = event.target;
+      if (!(link instanceof HTMLAnchorElement) || !link.matches(':focus-visible')) return;
+      requestAnimationFrame(() => {
+        if (document.activeElement !== link || !link.isConnected) return;
+        const box = link.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) return;
+        const x = box.left + box.width / 2;
+        const inset = Math.min(4, box.height / 3);
+        const obstructed = [box.top + inset, box.bottom - inset].some(y =>
+          y < 0 || y >= window.innerHeight ||
+          !!document.elementFromPoint(x, y)?.closest('.v2-nav-wrap,.v2-bottom-nav')
+        );
+        if (obstructed) link.scrollIntoView({ block: 'center', behavior: 'instant' });
+      });
+    }}>
       <div className="ww-footer-inner container mx-auto px-6">
         <div className="ww-footer-intro">
           <a href="/" className="ww-footer-brand" aria-label="WordWeft home">
