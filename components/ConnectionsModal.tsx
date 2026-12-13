@@ -294,11 +294,16 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                     }
                                     return;
                                 }
-                                if (event.key !== 'Escape' || event.nativeEvent.isComposing || composingConnectionQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(connectionComposition ?? connectionQuery)) return;
+                                if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                                    || composingConnectionQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                                    || (!namePasteWarning && !(connectionComposition ?? connectionQuery))) return;
                                 event.preventDefault();
                                 event.stopPropagation();
+                                if (namePasteWarning) {
+                                    setNamePasteWarning(false);
+                                    return;
+                                }
                                 setConnectionComposition(null);
-                                setNamePasteWarning(false);
                                 setConnectionQuery('');
                             }}
                             onCompositionStart={event => { composingConnectionQuery.current = true; setConnectionComposition(event.currentTarget.value); }}
