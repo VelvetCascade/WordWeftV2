@@ -98,13 +98,13 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       ? JSON.stringify([entryPath, viewerId, mode, circle ?? null, type ?? null])
       : null;
   const rememberPostReturn = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!journeyKey || event.defaultPrevented || event.button !== 0 || event.detail !== 0
+    if (!journeyKey || event.defaultPrevented || event.button !== 0
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
     const link = event.target.closest<HTMLAnchorElement>('.community-post-title a, .community-post-actions a');
     const href = link?.getAttribute('href');
     const entryId = readHistoryState().wordWeftEntryId;
-    if (!link || document.activeElement !== link || !href?.startsWith('/community/post/') || !entryId) return;
-    updateHistoryState({ wordWeftCommunityPostReturn: { journeyKey, entryId, href, title: !!link.closest('.community-post-title') } });
+    if (!link || !href?.startsWith('/community/post/') || !entryId) return;
+    updateHistoryState({ wordWeftCommunityPostReturn: { journeyKey, entryId, href, title: !!link.closest('.community-post-title'), keyboard: event.detail === 0 && document.activeElement === link } });
     flushHistoryState();
   };
   useLayoutEffect(() => {
@@ -113,18 +113,23 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     const opened = state.wordWeftCommunityPostReturn;
     if (!opened?.entryId || opened.entryId !== state.wordWeftEntryId || opened.journeyKey !== journeyKey
       || typeof opened.href !== 'string' || typeof opened.title !== 'boolean') return;
-    updateHistoryState({ wordWeftCommunityPostReturn: undefined });
-    const active = document.activeElement;
-    if (active !== document.body && active?.id !== 'main-content') return;
-    const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
-    const link = Array.from(feed.current?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
-      .find(candidate => candidate.getAttribute('href') === opened.href);
-    if (!link) return;
-    link.focus({ preventScroll: true });
-    const box = link.getBoundingClientRect();
-    if (box.top < 72 || box.bottom > window.innerHeight - 64) {
-      link.scrollIntoView({ block: 'center', behavior: 'instant' });
-    }
+    // Run after the shared route scroll restoration, so a non-focused
+    // pointer destination does not get pushed offscreen by the old offset.
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftCommunityPostReturn: undefined });
+      const active = document.activeElement;
+      if (active !== document.body && active?.id !== 'main-content') return;
+      const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
+      const link = Array.from(feed.current?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
+        .find(candidate => candidate.getAttribute('href') === opened.href);
+      if (!link) return;
+      if (opened.keyboard !== false) link.focus({ preventScroll: true });
+      const box = link.getBoundingClientRect();
+      if (box.top < 72 || box.bottom > window.innerHeight - 64) {
+        link.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [error, journeyKey, loading, posts]);
   useEffect(() => {
     const controller = new AbortController();
