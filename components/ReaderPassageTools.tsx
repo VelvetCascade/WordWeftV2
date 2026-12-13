@@ -381,9 +381,12 @@ export const ReaderPassageTools: React.FC<{
                             && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                             event.preventDefault();
                             event.stopPropagation();
+                            if (queryPasteWarning) {
+                                setQueryPasteWarning(false);
+                                return;
+                            }
                             resetQueryComposition();
                             updateQuery('');
-                            setQueryPasteWarning(false);
                             return;
                         }
                         if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

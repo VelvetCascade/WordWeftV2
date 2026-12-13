@@ -603,7 +603,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         }}
                         onKeyDown={event => {
                             if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-                            if (event.key === 'Escape' && !searchQuery && pasteWarning) {
+                            if (event.key === 'Escape' && pasteWarning) {
                                 event.preventDefault();
                                 event.stopPropagation();
                                 setPasteWarningViewer(null);
