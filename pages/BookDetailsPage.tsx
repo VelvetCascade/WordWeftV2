@@ -653,13 +653,23 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const entryId = readHistoryState().wordWeftEntryId;
         if (entryId) updateHistoryState({ wordWeftAuthorStoryReturn: { entryId, bookId, viewerId: currentUser?.id ?? null, href: link.getAttribute('href') } });
     };
-    const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'partial' | 'error'>('idle');
+    const [authorBooksStatus, setAuthorBooksStatus] = useState<'idle' | 'loading' | 'ready' | 'partial' | 'error'>('idle');
     const [authorBooksAttempt, setAuthorBooksAttempt] = useState(0);
     const [retriedAuthorBooksScope, setRetriedAuthorBooksScope] = useState<string | null>(null);
     const otherStoriesShelf = useRef<HTMLElement>(null);
     const otherStoriesHeading = useRef<HTMLHeadingElement>(null);
     const otherStoriesRetry = useRef<HTMLButtonElement>(null);
     const otherStoriesLoading = useRef<HTMLParagraphElement>(null);
+    const [missingRecommendedStoryFor, setMissingRecommendedStoryFor] = useState<string | null>(null);
+    const focusMissingRecommendation = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (focusMissingRecommendation.current !== bookAccessKey || missingRecommendedStoryFor !== bookAccessKey) return;
+        focusMissingRecommendation.current = null;
+        if (document.activeElement !== document.body) return;
+        const heading = otherStoriesHeading.current;
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [bookAccessKey, missingRecommendedStoryFor]);
     const authorRetryDestination = useRef<{ key: string; trigger: HTMLButtonElement } | null>(null);
     useEffect(() => {
         const retry = authorRetryDestination.current;
@@ -683,7 +693,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }, [authorBooksStatus, authorBooks, bookAccessKey]);
 
     useEffect(() => {
-        if (!isCurrentHistoryTraversal() || isLoading || (authorBooksStatus !== 'idle' && authorBooksStatus !== 'partial') || !authorBooks.length || loadedBookAccessKey !== bookAccessKey) return;
+        if (!isCurrentHistoryTraversal() || isLoading || (authorBooksStatus !== 'ready' && authorBooksStatus !== 'partial') || loadedBookAccessKey !== bookAccessKey) return;
         const entry = readHistoryState();
         const destination = entry.wordWeftAuthorStoryReturn;
         if (!destination || destination.entryId !== entry.wordWeftEntryId || destination.bookId !== bookId || destination.viewerId !== (currentUser?.id ?? null)) return;
@@ -691,6 +701,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             .find(candidate => candidate.getAttribute('href') === destination.href);
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftAuthorStoryReturn: null });
+            if (!link?.isConnected && authorBooksStatus === 'ready') {
+                focusMissingRecommendation.current = bookAccessKey;
+                setMissingRecommendedStoryFor(bookAccessKey);
+                return;
+            }
             if (document.activeElement !== document.body) return;
             const target = link?.isConnected ? link : otherStoriesHeading.current;
             target?.focus({ preventScroll: true });
@@ -1081,6 +1096,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setBook(null);
         setAuthorBooks([]);
         setAuthorBooksStatus('idle');
+        setMissingRecommendedStoryFor(null);
+        focusMissingRecommendation.current = null;
         setIsLoading(true);
         setLoadError(null);
         api.getBookById(bookId).then(fetchedBook => {
@@ -1113,7 +1130,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         seenRecommendations.add(candidate.id);
                         return true;
                     }));
-                    setAuthorBooksStatus(incomplete ? 'partial' : 'idle');
+                    setAuthorBooksStatus(incomplete ? 'partial' : 'ready');
                 }
             })
             .catch(() => { if (active) setAuthorBooksStatus('error'); });
@@ -2005,7 +2022,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 <AdUnit format="article" />
 
                 {/* More from author */}
-                {recommendationAuthorId && (authorBooks.length > 0 || authorBooksStatus !== 'idle' || retriedAuthorBooksScope === bookAccessKey) && (
+                {recommendationAuthorId && (authorBooks.length > 0 || !['idle', 'ready'].includes(authorBooksStatus) || retriedAuthorBooksScope === bookAccessKey || missingRecommendedStoryFor === bookAccessKey) && (
                     <section ref={otherStoriesShelf} onClickCapture={markAuthorStoryForReturn} className="ww-more-from-author max-w-6xl mx-auto">
                         <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {storyAuthorName ? <bdi dir="auto">{storyAuthorName}</bdi> : 'this writer'}</h3>
                         {authorBooksStatus === 'loading' && <p ref={otherStoriesLoading} tabIndex={-1} role="status">Loading more stories…</p>}
@@ -2015,7 +2032,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             setRetriedAuthorBooksScope(bookAccessKey);
                             setAuthorBooksAttempt(value => value + 1);
                         }}>Retry more stories</button></div>}
-                        {authorBooksStatus === 'idle' && retriedAuthorBooksScope === bookAccessKey && <p role="status">{authorBooks.length
+                        {missingRecommendedStoryFor === bookAccessKey && <p role="status">That story is no longer listed here.</p>}
+                        {authorBooksStatus === 'ready' && retriedAuthorBooksScope === bookAccessKey && <p role="status">{authorBooks.length
                             ? `Recommendations updated. ${authorBooks.length.toLocaleString()} ${authorBooks.length === 1 ? 'story is' : 'stories are'} available.`
                             : 'No other stories from this author are available yet.'}</p>}
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
