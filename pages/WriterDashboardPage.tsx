@@ -11,7 +11,7 @@ import { ShareModal } from '../components/ShareModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
 import { DisclosureMenu } from '../components/DisclosureMenu';
-import { navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { loadWriterComments, writerCommentTimestamp, writerCommentTargets, filterWriterComments, writerThreadReplies, writerCommentPath, isWriterCommentPassage, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
 
 import { WriterReplyForm } from '../components/WriterReplyForm';
@@ -309,6 +309,37 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         });
     };
     const emptyStatusFilter = !storySearchQuery && filter !== 'all' && allBooks.length > 0;
+    const rememberStoryReturn = (event: React.MouseEvent<HTMLElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-studio-story-link]') : null;
+        const storyId = link?.dataset.studioStoryLink;
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (!link || !storyId || !entryId) return;
+        updateHistoryState({ wordWeftStudioStoryReturn: { ownerId: currentUser.id, entryId, storyId,
+            keyboard: event.detail === 0 && document.activeElement === link } });
+        flushHistoryState();
+    };
+    useEffect(() => {
+        if (view !== 'stories' || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const returned = state.wordWeftStudioStoryReturn;
+        if (returned?.ownerId !== currentUser.id || !returned.entryId || returned.entryId !== state.wordWeftEntryId ||
+            typeof returned.storyId !== 'string') return;
+        const target = storiesSection.current?.querySelector<HTMLAnchorElement>(
+            `a[data-studio-story-title][data-studio-story-link="${CSS.escape(returned.storyId)}"]`,
+        );
+        if (!target) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftStudioStoryReturn: undefined });
+            const active = document.activeElement;
+            if (!target.isConnected || (active !== document.body && active?.id !== 'main-content')) return;
+            if (returned.keyboard) target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [view, currentUser.id, visibleBooks]);
+
 
     const handleStoryStatusKey = (event: React.KeyboardEvent<HTMLButtonElement>, current: StoryStatusFilter) => {
         if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -516,8 +547,8 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             : undefined;
         const unpublishedEdits = lastEditedPublishedUpdate || latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges === true);
         return <article key={book.id} className="ww-studio-story-row ww-arrive">
-        <a className="ww-studio-story-cover" href={studioPath(book)} tabIndex={-1} aria-hidden="true"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={storyTitle} variant="cover" className="ww-studio-row-cover" /></a>
-        <div className="ww-studio-story-copy"><a href={studioPath(book)} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><h3 dir="auto">{storyTitle}</h3></a><p><bdi dir="auto">{book.genres[0] || book.category || 'Story'}</bdi> · {book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
+        <a className="ww-studio-story-cover" data-studio-story-link={book.id} href={studioPath(book)} tabIndex={-1} aria-hidden="true"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={storyTitle} variant="cover" className="ww-studio-row-cover" /></a>
+        <div className="ww-studio-story-copy"><a data-studio-story-title data-studio-story-link={book.id} href={studioPath(book)} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><h3 dir="auto">{storyTitle}</h3></a><p><bdi dir="auto">{book.genres[0] || book.category || 'Story'}</bdi> · {book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
         <span className={`ww-studio-status ${book.publicationStatus === 'published' || book.publicationStatus === 'draft' ? book.publicationStatus : 'unknown'}`}>{book.publicationStatus === 'published' ? 'Published' : book.publicationStatus === 'draft' ? 'Private draft' : 'Publication status unavailable'}</span>
         <DisclosureMenu label={`Actions for ${storyTitle}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a>{unpublishedEdits && <a href={editPath(book, unpublishedEdits)}><NotebookPen size={16} />Continue unpublished edits</a>}<a href={editPath(book, draft)}><Plus size={16} />{draft ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => { setUnpublishError(''); setUnpublishTarget(book); }} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
         </article>;
@@ -548,7 +579,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 <div className="ww-studio-quickstart"><WriterQuickStart currentUser={currentUser} /></div>
             </>}
 
-            {view === 'stories' && <section ref={storiesSection}>{storyRecordsIncomplete && <p role="status" className="mb-3 text-sm text-[var(--studio-muted)]">Some story records couldn’t be shown. Your available stories are still here.</p>}<div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status" className="flex-wrap">{visibleStatusFilters.map(value => {
+            {view === 'stories' && <section ref={storiesSection} onClickCapture={rememberStoryReturn}>{storyRecordsIncomplete && <p role="status" className="mb-3 text-sm text-[var(--studio-muted)]">Some story records couldn’t be shown. Your available stories are still here.</p>}<div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status" className="flex-wrap">{visibleStatusFilters.map(value => {
                     const label = value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : value === 'unknown' ? 'Status unavailable' : 'Published';
                     const count = value === 'all' ? matchingStoryTitles.length : matchingStoryTitles.filter(book => hasStoryStatus(book, value)).length;
                     const descriptionId = `studio-story-status-count-${value}`;
