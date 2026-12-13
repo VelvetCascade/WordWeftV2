@@ -372,6 +372,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       if (!res.content.length && (browseMore(res.hasMore) === true || browseCount(res.totalElements) > 0)) {
         throw new Error('The catalogue reports stories, but none were returned for this page. Try again.');
       }
+      if (!res.content.length && browseMore(res.hasMore) !== false && browseCount(res.totalElements) !== 0) {
+        throw new Error('WordWeft couldn’t confirm whether there are any stories here. Try loading this page again.');
+      }
       const firstPage = readableBrowseBooks(res.content);
       if (res.content.length && !firstPage.length) throw new Error('Stories could not be loaded. Please try again.');
       let partial = firstPage.length < res.content.length;
