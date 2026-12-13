@@ -845,7 +845,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry sort</button></div>
         : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”.{books.length > 0 && <> Still showing “{loadedOrder}”.</>}</p>
         : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `${loadedSortComplete ? 'All ' : ''}${books.length === 1 ? `${books.length.toLocaleString()} story` : `${books.length.toLocaleString()} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.${loadedSortComplete ? '' : ' The full total isn’t confirmed.'}` : loadedSortComplete ? `No stories are available for “${loadedOrder}”.` : `No stories were returned for “${loadedOrder}”.`} Try another sort to see more.</p>}
-      <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+      <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} mobileGenreBelowCover onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
     {!availableShelves.length && (genreShelvesLoading || genreShelvesError || genreShelvesAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
       <div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" id="home-genre-shelves-heading">Choose a shelf.</h2></div>
@@ -889,7 +889,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         const shelf = event.currentTarget;
         const direction = getComputedStyle(shelf).direction === 'rtl' ? -1 : 1;
         shelf.scrollTo({ left: event.key === 'Home' ? 0 : shelf.scrollWidth * direction, behavior: 'instant' });
-      }}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} coverTabStop={false} onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
+      }}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} coverTabStop={false} mobileGenreBelowCover onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     {spotlightName && <section className="v2-author-spotlight"><ResilientImage src={spotlight?.avatarUrl} alt="" aria-hidden="true" fallbackLabel={spotlightName} /><div className="min-w-0 [overflow-wrap:anywhere]"><p className="ww-page-eyebrow">Meet a storyteller</p><h2 dir="auto" className="text-start">{spotlightName}</h2>{spotlightBio && <p dir="auto" className="text-start whitespace-pre-line">{spotlightBio}</p>}{spotlightId && <a href={`/author/${encodeURIComponent(spotlightId)}`} aria-label={`View writer profile: ${spotlightName}`}>View writer profile <ArrowRight size={16} aria-hidden="true" /></a>}</div></section>}
     <Footer />
   </div>;
