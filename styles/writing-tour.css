@@ -206,3 +206,22 @@
     flex-shrink: 0;
   }
 }
+
+/* On a very short, narrow viewport, scroll the whole tour instead of
+   letting the header, topics and footer push the guidance off screen. */
+@media (max-width: 205px) and (max-height: 420px) {
+  .ww-writing-tour {
+    display: block;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ww-writing-tour .ww-writing-tour-body {
+    display: block;
+  }
+
+  .ww-writing-tour .ww-writing-tour-content {
+    overflow: visible;
+  }
+}
