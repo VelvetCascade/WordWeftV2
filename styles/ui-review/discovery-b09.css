@@ -44,3 +44,12 @@
         padding: 12px;
     }
 }
+
+@media (forced-colors: active) {
+    :is(.ww-author-share-dialog, .ww-share-dialog) [role="tablist"] > [role="tab"][aria-selected="false"] {
+        border-bottom-style: hidden;
+    }
+    :is(.ww-author-share-dialog, .ww-share-dialog) [role="tablist"] > [role="tab"][aria-selected="true"] {
+        border-bottom-color: Highlight;
+    }
+}
