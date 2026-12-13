@@ -49,7 +49,9 @@ const openingGenres = (value: unknown): string[] =>
 const displayOpeningGenres = (value: unknown): string[] => {
     const seen = new Set<string>();
     return openingGenres(value).map(genre => genre.trim()).filter(genre => {
-        const key = genre.normalize('NFC').toLocaleLowerCase();
+        // Catalogue labels can be in a different language from the browser.
+        // For example, Turkish casing should not split English fiction labels.
+        const key = genre.normalize('NFC').toLowerCase();
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
