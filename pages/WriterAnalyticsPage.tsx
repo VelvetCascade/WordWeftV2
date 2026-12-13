@@ -378,12 +378,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 : '';
             if (!stamp) { incomplete = true; return; }
             const calendarDate = /^\d{4}-\d{2}-\d{2}(?=T|$)/.exec(stamp)?.[0];
-            if (calendarDate) {
-                const dateAtMidnight = new Date(`${calendarDate}T00:00:00Z`);
-                if (!Number.isFinite(dateAtMidnight.getTime()) || dateAtMidnight.toISOString().slice(0, 10) !== calendarDate) {
-                    incomplete = true;
-                    return;
-                }
+            // Parsing a bare month fabricates a release on the first day.
+            if (!calendarDate) { incomplete = true; return; }
+            const dateAtMidnight = new Date(`${calendarDate}T00:00:00Z`);
+            if (!Number.isFinite(dateAtMidnight.getTime()) || dateAtMidnight.toISOString().slice(0, 10) !== calendarDate) {
+                incomplete = true;
+                return;
             }
             // Unqualified analytics timestamps already represent UTC.
             const instant = new Date(/^\d{4}-\d{2}-\d{2}T/.test(stamp) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? `${stamp}Z` : stamp);
