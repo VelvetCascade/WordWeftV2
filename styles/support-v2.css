@@ -563,3 +563,11 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     scroll-margin-block-start: 74px;
   }
 }
+
+/* Leave the first question above the bottom navigation after an FAQ jump. */
+@media (min-width: 260px) and (max-width: 760px) and (max-height: 320px) {
+  .wv-discovery #ww-discovery-faq-title {
+    margin-block-end: 6px;
+    scroll-margin-block-start: 72px;
+  }
+}
