@@ -103,6 +103,17 @@ export type Page =
   | { name: 'genre-page'; genre: string }
   | { name: 'reset-password'; token: string };
 
+// Only the auth page launched for a canonical Reader chapter may use
+// that chapter's in-session return information.
+function readerChapterForAuth() {
+  if (window.location.pathname !== '/auth' || window.location.hash) return null;
+  const chapterPath = new URLSearchParams(window.location.search).get('returnChapter');
+  if (!chapterPath?.startsWith('/book/')) return null;
+  const route = parseRoute(chapterPath);
+  return route.kind === 'chapter' && route.id && route.chapterId &&
+    chapterPath === readerChapterPath(route.id, route.chapterId) ? chapterPath : null;
+}
+
 const PageLoadingFallback: React.FC = () => (
   <div className="min-h-[50vh] flex items-center justify-center" role="status" aria-label="Loading page" data-route-loading="true">
     <div className="ww-page-loading-dots flex gap-1.5" aria-hidden="true">
@@ -261,45 +272,30 @@ const App: React.FC = () => {
     const destination = guarded && guarded.entryId === window.history.state?.wordWeftEntryId
       ? guarded.destination : intendedPage;
 
-    // The lightweight HTML chapter gate has no script available to save a
-    // reader intent. Only accept an exact, canonical chapter on this site.
-    const authChapterPath = page.name === 'auth' && window.location.pathname === '/auth' && !window.location.hash
-      ? new URLSearchParams(window.location.search).get('returnChapter') : null;
-    if (authChapterPath?.startsWith('/book/')) {
-      const route = parseRoute(authChapterPath);
-      if (route.kind === 'chapter' && route.id && route.chapterId
-        && authChapterPath === readerChapterPath(route.id, route.chapterId)) {
+    const authChapterPath = page.name === 'auth' ? readerChapterForAuth() : null;
+    if (authChapterPath) {
+      const saved = readReaderAuthIntent();
+      const readerIntent = saved?.returnPath === authChapterPath ? markReaderAuthComplete() : null;
+      if (readerIntent) {
+        analytics.trackEvent('reader_gate', 'reader_gate_auth_completed', undefined, undefined, {
+          bookId: readerIntent.bookId,
+          chapterId: readerIntent.chapterId,
+          chapterIndex: readerIntent.chapterIndex,
+          accessState: 'FULL',
+          authChoice: readerIntent.authView,
+        });
+      } else {
         clearReaderAuthIntent();
-        if (!readOptionalValue('ww_welcomeJourneyCompleted')) {
-          writeOptionalValue('ww_welcomeJourneyPending', 'true');
-        }
-        setIntendedPage(null);
-        navigatePath(authChapterPath, true);
-        return;
       }
-    }
-
-    const readerIntent = markReaderAuthComplete();
-    if (readerIntent) {
-      analytics.trackEvent('reader_gate', 'reader_gate_auth_completed', undefined, undefined, {
-        bookId: readerIntent.bookId,
-        chapterId: readerIntent.chapterId,
-        chapterIndex: readerIntent.chapterIndex,
-        accessState: 'FULL',
-        authChoice: readerIntent.authView,
-      });
       if (!readOptionalValue('ww_welcomeJourneyCompleted')) {
         writeOptionalValue('ww_welcomeJourneyPending', 'true');
       }
-      navigateTo({
-        name: 'reader',
-        bookId: readerIntent.bookId,
-        chapterId: readerIntent.chapterId,
-        chapterIndex: readerIntent.chapterIndex,
-      });
       setIntendedPage(null);
+      navigatePath(authChapterPath, true);
       return;
     }
+    // A sign-in elsewhere must not resume a chapter from an abandoned gate.
+    clearReaderAuthIntent();
 
     // Check if user should see the Welcome Journey
     const hasCompletedJourney = readOptionalValue('ww_welcomeJourneyCompleted');
@@ -490,7 +486,9 @@ const App: React.FC = () => {
       }
 
       if (targetPage.name === 'auth') {
-        setAuthInitialView(readReaderAuthIntent()?.authView ?? 'login');
+        const chapterPath = readerChapterForAuth();
+        const saved = chapterPath ? readReaderAuthIntent() : null;
+        setAuthInitialView(saved && saved.returnPath === chapterPath ? saved.authView : 'login');
       }
 
       if (

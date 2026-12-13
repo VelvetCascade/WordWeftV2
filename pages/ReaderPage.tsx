@@ -34,7 +34,7 @@ import { manuscriptProgress } from '../utils/readerProgress';
 import { isReadingFinished, mergeReadingSnapshots } from '../utils/readingJourney';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 import { ReaderSignInGate } from '../components/ReaderSignInGate';
-import { consumeReaderResumeIntent, readReaderAuthIntent, readerChapterPath, saveReaderAuthIntent, type ReaderAuthView } from '../utils/readerAuthIntent';
+import { consumeReaderResumeIntent, readerChapterPath, saveReaderAuthIntent, type ReaderAuthView } from '../utils/readerAuthIntent';
 import { ensureCipherFontLoaded, preloadCipherFonts } from '../utils/cipherFont';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
@@ -1761,16 +1761,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             discussionCommentId,
             scrollY: window.scrollY,
         });
-        const saved = readReaderAuthIntent();
-        if (intent && (saved?.createdAt !== intent.createdAt || saved.returnPath !== intent.returnPath || saved.authView !== authView)) {
-            // Match the HTML gate when private browsing or storage restrictions
-            // keep the richer in-session handoff from being saved.
-            const auth = new URLSearchParams({ returnChapter: intent.returnPath });
-            if (authView === 'signup') auth.set('view', 'signup');
-            navigatePath(`/auth?${auth.toString()}`);
-            return;
-        }
-        window.location.hash = '/auth';
+        if (!intent) return;
+        // The chapter in this auth URL scopes the in-session resume data to
+        // this trip and also works when the browser blocks session storage.
+        const auth = new URLSearchParams({ returnChapter: intent.returnPath });
+        if (authView === 'signup') auth.set('view', 'signup');
+        navigatePath(`/auth?${auth.toString()}`);
     };
 
     const handleReportChapter = () => {
