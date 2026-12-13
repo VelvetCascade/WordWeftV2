@@ -293,3 +293,11 @@
     background-color: Highlight;
   }
 }
+
+/* Keep the single-word page title inside the header at high zoom. */
+@media (max-width: 280px) {
+  .account-v2-notifications .ww-notifications-header h1 {
+    font-size: clamp(24px, 12vw, 33px) !important;
+    overflow-wrap: anywhere;
+  }
+}
