@@ -1181,3 +1181,15 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     gap: 4px;
   }
 }
+
+/* Give the scanner step heading room without making the surrounding pane wider. */
+@media (max-width: 175px) {
+  .ww-editor-scanner .ww-editor-scanner-content {
+    padding-inline: 7px;
+  }
+
+  .ww-editor-scanner .ww-editor-scanner-content h3 {
+    font-size: clamp(.9375rem, 12.5vw, 1.125rem);
+    overflow-wrap: anywhere;
+  }
+}
