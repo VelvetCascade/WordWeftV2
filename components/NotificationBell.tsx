@@ -103,15 +103,16 @@ interface NotificationBellProps {
     onLoadMore: () => void;
     isLoading: boolean;
     error?: string;
+    olderLoadError?: boolean;
     onRetry?: () => void;
 }
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({
     unreadCount, unreadCountStatus, notifications, listIncomplete, olderNotice, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
-    hasMore, onLoadMore, isLoading, error, onRetry,
+    hasMore, onLoadMore, isLoading, error, olderLoadError, onRetry,
 }) => {
-    const [retryingFailedList, setRetryingFailedList] = useState(false);
-    useEffect(() => { if (!isLoading) setRetryingFailedList(false); }, [isLoading]);
+    const [retryingFailedList, setRetryingFailedList] = useState<'all' | 'older' | null>(null);
+    useEffect(() => { if (!isLoading) setRetryingFailedList(null); }, [isLoading]);
     const [blockedLink, setBlockedLink] = useState('');
     const [isOpen, setIsOpen] = useState(false);
     const [keepMarkAllResult, setKeepMarkAllResult] = useState(false);
@@ -194,14 +195,24 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         if (event.detail === 0 && document.activeElement === event.currentTarget) setKeepMarkAllResult(true);
                         onMarkAllRead();
                     }}><CheckCheck size={17} aria-hidden="true" />{isMarkingAllRead ? 'Marking as read…' : hasKnownUnread ? 'Mark all read' : unreadCountStatus === 'known' ? 'All read' : 'Read status unavailable'}</button>}</div>}
-                    {retryingFailedList && isLoading && <p className="v2-notifications-error" role="status">Reloading notification preview…</p>}
+                    {retryingFailedList && isLoading && <p className="v2-notifications-error" role="status">{retryingFailedList === 'older' ? 'Loading earlier notifications…' : 'Reloading notification preview…'}</p>}
                     {blockedLink && <p className="v2-notifications-error" role="status">{blockedLink}</p>}
                     {error && <div className="v2-notifications-error" role="alert"><p id="notification-preview-retry-error">{error}</p>{onRetry && <button type="button" aria-describedby="notification-preview-retry-error" data-notice-retry onClick={event => {
-                        keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
-                        if (keyboardRetry.current) previewHeading.current?.focus({ preventScroll: true });
-                        setRetryingFailedList(true);
+                        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                            if (olderLoadError) {
+                                keyboardLoad.current = {
+                                    trigger: event.currentTarget,
+                                    lastId: notifications.at(-1)?.id ?? null,
+                                    previousIds: new Set(notifications.map(item => item.id)),
+                                };
+                            } else {
+                                keyboardRetry.current = event.currentTarget;
+                                previewHeading.current?.focus({ preventScroll: true });
+                            }
+                        }
+                        setRetryingFailedList(olderLoadError ? 'older' : 'all');
                         onRetry();
-                    }} disabled={isLoading}>Reload notifications</button>}</div>}
+                    }} disabled={isLoading}>{olderLoadError ? 'Retry loading earlier notifications' : 'Reload notifications'}</button>}</div>}
                     {listIncomplete && notifications.length > 0 && !error && <div className="v2-notifications-error"><p id="notification-preview-partial" role="status">{isLoading ? 'Retrying missing notifications…' : 'Some notifications couldn’t be shown. The available notices are below.'}</p>{onRetry && <button type="button" aria-describedby="notification-preview-partial" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
                         if (isLoading) return;
                         keyboardRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
