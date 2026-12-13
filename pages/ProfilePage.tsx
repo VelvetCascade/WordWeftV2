@@ -201,13 +201,15 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const twitterLink = profileSocialLink('twitter', user.socials?.twitter);
     const instagramLink = profileSocialLink('instagram', user.socials?.instagram);
     const threadsLink = profileSocialLink('threads', user.socials?.threads);
-    const joinedAt = new Date(user.joinDate);
+    const profileJoinDate = typeof user.joinDate === 'string' ? user.joinDate.trim() : '';
+    // A bare number is not a date; browsers may otherwise invent a month and year.
+    const joinedAt = new Date(/^\d+$/.test(profileJoinDate) ? '' : profileJoinDate);
     // A date-only value is a calendar day, not midnight in the viewer's time zone.
-    const joinedDateIsCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(user.joinDate);
-    const joinedDateLabel = user.joinDate && Number.isFinite(joinedAt.getTime())
+    const joinedDateIsCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(profileJoinDate);
+    const joinedDateLabel = profileJoinDate && Number.isFinite(joinedAt.getTime())
         ? joinedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
         : null;
-    const joinedMonth = !joinedDateLabel ? null : joinedDateIsCalendarDate ? user.joinDate.slice(0, 7)
+    const joinedMonth = !joinedDateLabel ? null : joinedDateIsCalendarDate ? profileJoinDate.slice(0, 7)
         : `${String(joinedAt.getFullYear()).padStart(4, '0')}-${String(joinedAt.getMonth() + 1).padStart(2, '0')}`;
 
     useEffect(() => {
