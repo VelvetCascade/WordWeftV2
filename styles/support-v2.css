@@ -598,3 +598,11 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     gap: 4px;
   }
 }
+
+/* Keep the Help heading's whole words visible at high magnification. */
+@media (max-width: 175px) {
+  .wv-support .wv-help-grid #help-questions {
+    font-size: clamp(1rem, 14vw, 1.5rem);
+    overflow-wrap: anywhere;
+  }
+}
