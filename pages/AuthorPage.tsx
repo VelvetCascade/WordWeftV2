@@ -354,7 +354,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             if (items.length && !readable.length) throw new Error('No published story records could be read.');
             setBookListIncomplete(readable.length < items.length);
             setAuthorBooks(readable);
-            if (preserveStories && readable.length === items.length && document.activeElement === retry?.trigger) publishedPageHeading.current?.focus({ preventScroll: true });
+            if (preserveStories && readable.length === items.length && document.activeElement === retry?.trigger) {
+                const heading = publishedPageHeading.current;
+                heading?.focus({ preventScroll: true });
+                requestAnimationFrame(() => {
+                    if (!heading?.isConnected || document.activeElement !== heading) return;
+                    const bounds = heading.getBoundingClientRect();
+                    const height = window.visualViewport?.height ?? window.innerHeight;
+                    if (bounds.top < 96 || bounds.bottom > height - 68) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+                });
+            }
         }).catch(() => {
             if (!active) return;
             if (preserveStories) setPartialBooksFailed(true);
