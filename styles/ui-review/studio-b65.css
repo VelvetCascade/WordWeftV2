@@ -90,3 +90,21 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 280px) {
+  .ww-writer-v2 .writer-qs-header {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 12px;
+  }
+
+  .ww-writer-v2 .writer-qs-header-left {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .writer-qs-dismiss {
+    max-width: 100%;
+  }
+}
