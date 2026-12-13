@@ -7,6 +7,11 @@
     flex-wrap: wrap;
   }
 
+  /* Match the avatar's 3rem width and 1rem gap even when text is enlarged. */
+  html .ww-story-page.ww-story-v2 .ww-story-review-item > .flex > .flex-1 > .ww-story-review-actions {
+    margin-inline-start: -4rem;
+  }
+
   html .ww-story-page.ww-story-v2 .ww-story-review-item > .flex > .flex-1 > div > button {
     display: inline-flex;
     align-items: center;

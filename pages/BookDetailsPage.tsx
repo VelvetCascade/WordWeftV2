@@ -377,7 +377,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                     <div className="mb-2"><ReviewRating rating={review.rating} /></div>
                     <p dir="auto" className="text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{review.comment.trim() ? review.comment : 'No written review.'}</p>
 
-                    <div className="flex items-center gap-4 mt-4">
+                    <div className="ww-story-review-actions flex items-center gap-4 mt-4">
                         {currentUser && (
                             <button
                                 ref={replyTrigger}
