@@ -82,13 +82,13 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
         <div className="ww-book-cover-shade pointer-events-none" />
         {primaryGenre && <a dir="auto" title={primaryGenre} className={`ww-book-genre !max-w-[calc(100%_-_3.5rem)] !whitespace-normal text-start [overflow-wrap:anywhere] [-webkit-line-clamp:3] [-webkit-box-orient:vertical] [display:-webkit-box] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${mobileGenreBelowCover ? "max-[600px]:!hidden" : ""}`} href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenre} stories`}>{primaryGenre}</a>}
         <div className="ww-book-age"><AgeRatingBadge rating={book.ageRating} compact /></div>
-        {book.isAIGenerated === true && <div className="ww-book-ai"><AIBadge /></div>}
         <span className="ww-book-open pointer-events-none">View story <span aria-hidden="true">→</span></span>
       </div>
 
       <div className="ww-book-info">
         {mobileGenreBelowCover && primaryGenre && <a dir="auto" href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenre} stories`} className="hidden min-h-[44px] min-w-[44px] max-w-full items-center text-xs font-semibold text-[var(--ww-brand-strong)] underline underline-offset-2 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex"><bdi dir="auto" className="min-w-0">{primaryGenre}</bdi></a>}
         <h3 id={titleId}><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{title}</bdi></a></h3>
+        {book.isAIGenerated === true && <div className="mt-1"><AIBadge className="max-w-full" /></div>}
         <p><StoryCardAuthor author={book.author} /></p>
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
