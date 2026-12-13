@@ -22,6 +22,8 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     storyHref,
 }) => {
     const headingId = useId();
+    const shownPreview = locked ? preview : undefined;
+    const canReturnToStory = Boolean((locked || onRetryAccess) && storyHref);
 
     return (
         <section className="reader-sign-in-gate" aria-labelledby={headingId}>
@@ -46,16 +48,15 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                 <button type="button" className="reader-sign-in-primary" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={() => onAuthenticate('login')}>Sign in</button>
                 <button type="button" className="reader-sign-in-secondary" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={() => onAuthenticate('signup')}>Create account</button></>}
             </div>
-            {locked && preview ? (
-                <>
-                <p id={`${headingId}-preview`} className="[overflow-wrap:anywhere]">Preview chapter: <bdi dir="auto">{preview.title}</bdi>{preview.verified && <span className="mt-1 block">This preview is available without signing in.</span>}</p>
-                <a href={preview.href} aria-describedby={`${headingId}-preview`} className="reader-sign-in-preview-link inline-flex items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
+            {shownPreview && <p id={`${headingId}-preview`} className="[overflow-wrap:anywhere]">Preview chapter: <bdi dir="auto">{shownPreview.title}</bdi>{shownPreview.verified && <span className="mt-1 block">This preview is available without signing in.</span>}</p>}
+            {(shownPreview || canReturnToStory) && <div className="flex flex-wrap justify-center gap-x-3">
+                {shownPreview && <a href={shownPreview.href} aria-describedby={`${headingId}-preview`} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
                     if (event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                     event.preventDefault();
-                    preview.onOpen(event.detail === 0);
-                }}>Read the preview</a>
-                </>
-            ) : (locked || onRetryAccess) && storyHref ? <a href={storyHref} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Back to story</a> : null}
+                    shownPreview.onOpen(event.detail === 0);
+                }}>Read the preview</a>}
+                {canReturnToStory && <a href={storyHref} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Back to story</a>}
+            </div>}
         </section>
     );
 };
