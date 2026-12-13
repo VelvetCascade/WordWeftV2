@@ -94,7 +94,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                                 placeholder="creative_writer42"
                             />
                         </div>
-                        <p id="google-username-rules" className="text-xs text-text-body mt-2">3–20 letters, numbers, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}
+                        <p id="google-username-rules" className="text-xs text-text-body dark:text-dark-text-body mt-2">3–20 letters, numbers, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}
                     </div>
 
                     <div>
@@ -132,7 +132,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                             onClick={onCancel}
                             aria-describedby="google-profile-cancel-hint"
                             disabled={isLoading}
-                            className="px-6 py-3 rounded-xl font-medium text-text-body hover:bg-primary/5 transition-colors disabled:opacity-50"
+                            className="px-6 py-3 rounded-xl font-medium text-text-body dark:text-dark-text-body hover:bg-primary/5 transition-colors disabled:opacity-50"
                         >
                             Cancel
                         </button>
