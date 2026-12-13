@@ -432,7 +432,8 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         if (document.activeElement !== document.body && document.activeElement !== routeHeading) return;
         const links = inboxSection.current?.querySelectorAll<HTMLButtonElement>('button[data-writer-reply-thread]') || [];
         const reply = Array.from(links).find(button => button.closest('article')?.id === `inbox-thread-${inboxCommentContextId(linkedThread)}`);
-        reply?.closest('article')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        // A long conversation may be taller than the screen. Reveal the control receiving focus.
+        reply?.scrollIntoView({ block: 'center', behavior: 'instant' });
         reply?.focus({ preventScroll: true });
     }, [view, commentsLoading, linkedThread, inboxThreadKey, inboxBookId, inboxComments]);
     const inboxHeading = useRef<HTMLHeadingElement>(null);
