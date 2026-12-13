@@ -60,3 +60,20 @@
     outline-offset: -2px;
   }
 }
+
+@media (max-width: 245px) {
+    .ww-author-share-dialog .ww-share-channels {
+        grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)) !important;
+    }
+
+    .ww-author-share-dialog .ww-share-channels > :is(a, button) {
+        min-width: 0;
+        min-height: 44px;
+        text-align: center;
+    }
+
+    .ww-author-share-dialog .ww-share-channels > :is(a, button) > span {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+}
