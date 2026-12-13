@@ -8,7 +8,7 @@ import { PlanningDraftForm } from './PlanningDraftForm';
 import { notifyPlanningUpdated } from '../utils/planningTools';
 import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { PlanningLoadState } from './PlanningLoadState';
-import { filterPlanningScenes, planningSceneChapterLabel } from '../utils/planningSearch';
+import { filterPlanningScenes, normalizePlanningSearchText, planningSceneChapterLabel } from '../utils/planningSearch';
 import { StoryTimeline } from './StoryTimeline';
 import { navigatePath } from '../utils/navigation';
 
@@ -142,9 +142,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
             ...(bible.loadError ? [] : bible.data.flatMap(entry => entry.revealChapterId ? [entry.revealChapterId] : [])),
         ])
         : undefined;
-    const normalizeRevealSearch = (text: string) => text.normalize('NFC').toLocaleLowerCase();
-    const revealQuery = normalizeRevealSearch(query.trim());
-    const visibleReveals = bible.loadError?[]:bible.data.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&normalizeRevealSearch(`${entry.title} ${entry.detail}`).includes(revealQuery));
+    const revealQuery = normalizePlanningSearchText(query.trim());
+    const visibleReveals = bible.loadError?[]:bible.data.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&normalizePlanningSearchText(`${entry.title} ${entry.detail}`).includes(revealQuery));
     const revealOnlyFilters = view === 'timeline' && !scenes.length && !bible.loadError && bible.data.length > 0;
     const chapterChoices = chapters.map((chapter, index) => ({ id: chapter.id, label: planningSceneChapterLabel(chapter, index) }));
     const chapterLabels = new Map(chapterChoices.map(({ id, label }) => [id, label]));
