@@ -187,4 +187,17 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
     text-decoration-thickness: 2px;
     text-underline-offset: 3px;
   }
+
+  .v2-library-link[aria-current="page"] { position: relative; }
+  .v2-nav-primary a:is([aria-current="page"], [aria-current="location"])::after,
+  .v2-library-link[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    height: 0;
+    background: transparent;
+    border-block-end: 2px solid Highlight;
+    pointer-events: none;
+  }
 }
