@@ -46,6 +46,6 @@ export const ModernBirthdaySelector: React.FC<{ value: string; onChange: (value:
             <div><label htmlFor={`${id}-year`} className="sr-only">Birth year</label><select id={`${id}-year`} value={year} required onChange={event => update('year', event.target.value)} className="w-full px-3 h-12"><option value="" disabled>Year</option>{Array.from({ length: 110 }, (_, index) => <option key={index} value={currentYear - index}>{birthdayDigits.format(currentYear - index)}</option>)}</select></div>
         </div>
         {dayNeedsChoice && <p id={`${id}-choose-day`} role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Choose a day that exists in the selected month and year.</p>}
-        <p className="text-xs mt-2 text-gray-500">Your birthday stays private. WordWeft is for ages 13 and up.</p>
+        <p className="text-xs mt-2 text-gray-500 dark:text-dark-text-body">Your birthday stays private. WordWeft is for ages 13 and up.</p>
     </fieldset>;
 };
