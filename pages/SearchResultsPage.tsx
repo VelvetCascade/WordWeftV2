@@ -342,9 +342,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         searchRetryFocus.current = null;
         if (!mayMove) return;
         const target = (inlineRetry ? inlineRetryButton.current ?? inlineRetryReceipt.current : null) ?? (searchError && loadingPage === 0 ? searchRetryButton.current
-            : resultsContainerRef.current?.querySelector<HTMLElement>('a[data-search-book-result], a.search-author-card, .search-results-empty h3'));
-        if (target?.tagName === 'H3') target.tabIndex = -1;
-        target?.focus();
+            : resultsContainerRef.current?.querySelector<HTMLElement>('a[data-search-book-result], a.search-author-card, [data-search-empty-heading]'));
+        if (target?.hasAttribute('data-search-empty-heading')) {
+            target.focus({ preventScroll: true });
+            const { top, bottom } = target.getBoundingClientRect();
+            const height = window.visualViewport?.height ?? window.innerHeight;
+            if (top < 96 || bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        } else target?.focus();
     }, [isLoading, searchError, loadingPage, query, activeTab, viewerId, inlineRetry]);
 
     const submittedQueryTooLong = query.trim().length > SEARCH_QUERY_LIMIT;
@@ -645,7 +649,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     <path d="m21 21-4.35-4.35" />
                                     <path d="M8 11h6" />
                                 </svg>
-                                <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">{unconfirmedEmpty ? 'Search matches couldn’t be loaded' : `No ${emptyLabel} found`}</h2>
+                                <h2 tabIndex={-1} data-search-empty-heading className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{unconfirmedEmpty ? 'Search matches couldn’t be loaded' : `No ${emptyLabel} found`}</h2>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
                                     {unconfirmedEmpty ? <>WordWeft reported matches for <strong><bdi dir="auto">“{query}”</bdi></strong> but didn’t receive the results. Try loading them again.</>
                                         : <>{emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.</>}
