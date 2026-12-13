@@ -300,3 +300,19 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Keep Saved cover cards readable when the two-column layout becomes too narrow. */
+@media (max-width: 220px) {
+  html .ww-app .ww-library-v2 .ww-library-books-v2.is-cover-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html .ww-app .ww-library-v2 .is-cover-grid .ww-library-book-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  html .ww-app .ww-library-v2 .is-cover-grid .ww-library-book-chapters {
+    overflow-wrap: anywhere;
+  }
+}
