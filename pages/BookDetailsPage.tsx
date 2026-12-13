@@ -97,7 +97,7 @@ function storyChapterDisplayProgress(chapter: Book['chapters'][number], progress
     return knownChapterProgress(chapters[chapter.id]?.progress);
 }
 
-const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number | null; current?: boolean; signedIn: boolean; readingPlaceStatus?: 'checking' | 'ready' | 'unavailable'; likeError?: string; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, signedIn, readingPlaceStatus = 'ready', likeError, onToggleLike, isLikePending, currentChapterLinkRef }) => {
+const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number | null; current?: boolean; signedIn: boolean; readingPlaceStatus?: 'checking' | 'ready' | 'unavailable'; likeError?: string; reactionNeedsCheck?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement> }> = ({ bookId, chapter, index, onRead, progress, current = false, signedIn, readingPlaceStatus = 'ready', likeError, reactionNeedsCheck = false, onToggleLike, isLikePending, currentChapterLinkRef }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
     const invalidProgress = progress === null;
     const progressValue = progress ?? 0;
@@ -120,7 +120,7 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
                 <div className="ww-chapter-timeline-meta"><span>Chapter {(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><span>{actionLabel}</span></div>
                 <h4 className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-chapter-read={chapter.id} aria-current={current ? "location" : undefined} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0 && document.activeElement === event.currentTarget); } }}><bdi>{chapterName}</bdi></a> : <bdi>{chapterName}</bdi>}</h4>
                 {chapter.status === 'published' && <div className="ww-chapter-timeline-stats">
-                    {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={isLikePending ? `Updating like for ${chapterName}` : `${!signedIn ? 'Sign in to like' : chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-describedby={[likeCount === null ? undefined : likeCountDescription, likeError ? likeErrorDescription : undefined].filter(Boolean).join(' ') || undefined} aria-pressed={signedIn ? !!chapter.isLiked : undefined} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 max-[640px]:!min-h-11 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{isLikePending && <span aria-hidden="true">Updating…</span>}{!signedIn && <span aria-hidden="true">Sign in to like</span>}{likeCount === null ? (signedIn ? (chapter.isLiked ? 'Liked' : 'Like') : null) : <><span aria-hidden="true">{likeCount}</span><span id={likeCountDescription} className="sr-only">{likeCount} {chapter.likesCount === 1 ? 'like' : 'likes'}</span></>}</button>
+                    {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={isLikePending ? `${reactionNeedsCheck ? 'Checking' : 'Updating'} like for ${chapterName}` : reactionNeedsCheck ? `Check like for ${chapterName}` : `${!signedIn ? 'Sign in to like' : chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-describedby={[reactionNeedsCheck || likeCount === null ? undefined : likeCountDescription, likeError ? likeErrorDescription : undefined].filter(Boolean).join(' ') || undefined} aria-pressed={signedIn && !reactionNeedsCheck ? !!chapter.isLiked : undefined} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 max-[640px]:!min-h-11 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{isLikePending && <span aria-hidden="true">{reactionNeedsCheck ? 'Checking…' : 'Updating…'}</span>}{!isLikePending && reactionNeedsCheck && <span>Check like</span>}{!signedIn && <span aria-hidden="true">Sign in to like</span>}{reactionNeedsCheck ? null : likeCount === null ? (signedIn ? (chapter.isLiked ? 'Liked' : 'Like') : null) : <><span aria-hidden="true">{likeCount}</span><span id={likeCountDescription} className="sr-only">{likeCount} {chapter.likesCount === 1 ? 'like' : 'likes'}</span></>}</button>
                         : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" />{likeCount === null ? 'Likes unavailable' : <><span className="sr-only">Likes: </span>{likeCount}</>}</span>}
                     <span><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" />{viewCount === null ? 'Views unavailable' : `${viewCount.toLocaleString()} ${viewCount === 1 ? 'view' : 'views'}`}</span>
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" aria-hidden="true" />{commentCount === null ? 'Comments unavailable' : `${commentCount.toLocaleString()} ${commentCount === 1 ? 'comment' : 'comments'}`}</span>
@@ -1348,6 +1348,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
 
     const chapterLikeRequests = useRef(new Set<string>());
+    const chapterLikeChecks = useRef(new Set<string>());
+    const chapterLikeScope = useRef(bookAccessKey);
+    chapterLikeScope.current = bookAccessKey;
+    const [needsChapterLikeCheck, setNeedsChapterLikeCheck] = useState<Set<string>>(() => new Set());
+    const chapterLikeRequestKey = (id: string) => JSON.stringify([bookAccessKey, id]);
     const [chapterLikeErrors, setChapterLikeErrors] = useState<Record<string, string>>({});
     const chapterLikeKey = (id: string, surface: 'rail' | 'chapters') => JSON.stringify([bookId, currentUser?.id, id, surface]);
     const handleToggleChapterLike = async (chapterId: string, surface: 'rail' | 'chapters') => {
@@ -1358,8 +1363,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             return;
         }
 
-        const requestKey = JSON.stringify([book.id, currentUser.id, chapterId]);
-        if (pendingChapterLikes.has(chapterId) || chapterLikeRequests.current.has(requestKey)) return;
+        const requestKey = chapterLikeRequestKey(chapterId);
+        const checking = chapterLikeChecks.current.has(requestKey);
+        if (pendingChapterLikes.has(requestKey) || chapterLikeRequests.current.has(requestKey)) return;
         chapterLikeRequests.current.add(requestKey);
         const errorKey = chapterLikeKey(chapterId, surface);
         setChapterLikeErrors(previous => { const next = { ...previous }; delete next[errorKey]; return next; });
@@ -1368,7 +1374,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
         const updateChapterLike = (isLiked: boolean, likesCount: number) => {
             setBook(current => {
-                if (!current || current.id !== book.id) return current;
+                if (!current || current.id !== book.id || chapterLikeScope.current !== bookAccessKey) return current;
                 const currentChapter = current.chapters.find(item => item.id === chapterId);
                 if (!currentChapter) return current;
                 return {
@@ -1379,27 +1385,44 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 };
             });
         };
-        setPendingChapterLikes(previous => new Set(previous).add(chapterId));
+        setPendingChapterLikes(previous => new Set(previous).add(requestKey));
         setLibraryAddError(null);
-        updateChapterLike(!prevIsLiked, isStoryCounter(prevCount) ? Math.max(0, prevCount + (prevIsLiked ? -1 : 1)) : prevCount);
+        if (!checking) updateChapterLike(!prevIsLiked, isStoryCounter(prevCount) ? Math.max(0, prevCount + (prevIsLiked ? -1 : 1)) : prevCount);
 
         try {
-            const updatedBook = await api.toggleChapterLike(book.id, chapterId);
-            const updatedChapter = updatedBook?.id === book.id && updatedBook.chapters.find(item => item.id === chapterId);
-            if (!updatedChapter || typeof updatedChapter.isLiked !== 'boolean' || updatedChapter.isLiked === !!prevIsLiked) {
-                throw new Error('WordWeft didn’t confirm this chapter reaction. Try again.');
+            const updatedBook = checking ? await api.getBookById(book.id) : await api.toggleChapterLike(book.id, chapterId);
+            const updatedChapter = updatedBook?.id === book.id && Array.isArray(updatedBook.chapters) && updatedBook.chapters.find(item => item.id === chapterId);
+            if (!updatedChapter || updatedChapter.status !== 'published' || typeof updatedChapter.isLiked !== 'boolean' || (!checking && updatedChapter.isLiked === !!prevIsLiked)) {
+                throw new Error('Unknown chapter reaction');
             }
             updateChapterLike(updatedChapter.isLiked, readStoryCounter(updatedChapter.likesCount) ?? updatedChapter.likesCount);
+            if (checking) {
+                chapterLikeChecks.current.delete(requestKey);
+                setNeedsChapterLikeCheck(new Set(chapterLikeChecks.current));
+                setChapterLikeErrors(previous => {
+                    const next = { ...previous };
+                    delete next[chapterLikeKey(chapterId, 'rail')];
+                    delete next[chapterLikeKey(chapterId, 'chapters')];
+                    return next;
+                });
+            }
         } catch (e) {
-            // A failed reaction must not undo other chapters’ completed reactions.
-            console.error("Failed to like chapter", e);
-            updateChapterLike(prevIsLiked, prevCount);
-            setChapterLikeErrors(previous => ({ ...previous, [errorKey]: e instanceof Error ? e.message : 'The chapter like could not be updated.' }));
+            if (!checking) updateChapterLike(prevIsLiked, prevCount);
+            const rejected = !checking && e instanceof api.ApiError && e.status >= 400 && e.status < 500 && e.status !== 408;
+            if (!rejected) {
+                chapterLikeChecks.current.add(requestKey);
+                setNeedsChapterLikeCheck(new Set(chapterLikeChecks.current));
+            }
+            if (chapterLikeScope.current === bookAccessKey) {
+                const message = checking ? 'WordWeft still couldn’t confirm this chapter like. You can check again.'
+                    : rejected ? e.message : 'WordWeft couldn’t confirm the update. Check the chapter like before trying again.';
+                setChapterLikeErrors(previous => ({ ...previous, [errorKey]: message }));
+            }
         } finally {
             chapterLikeRequests.current.delete(requestKey);
             setPendingChapterLikes(previous => {
                 const next = new Set(previous);
-                next.delete(chapterId);
+                next.delete(requestKey);
                 return next;
             });
         }
@@ -1641,7 +1664,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
                         {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span role="status">{canShareStory ? "Saved to your library. Share this story?" : "Saved to your library."}</span>{canShareStory && <button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button>}</div>}
                     </div>
-                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}{chapterRosterIncomplete && book.chapters.length > 0 ? ' shown' : ''}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={storyChapterDisplayProgress(chapter, readingProgress)} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapter.id)} />)}</div><button className="ww-story-view-contents" onClick={() => {
+                    <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}{chapterRosterIncomplete && book.chapters.length > 0 ? ' shown' : ''}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} chapters.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? releasedChapterLabel : 'Read in chapter order'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={storyChapterDisplayProgress(chapter, readingProgress)} current={hasStartedReading && !isFinished && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapterLikeRequestKey(chapter.id))} reactionNeedsCheck={needsChapterLikeCheck.has(chapterLikeRequestKey(chapter.id))} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
                         requestAnimationFrame(() => {
                             const heading = chapterListHeadingRef.current;
@@ -1800,7 +1823,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             currentChapterLinkRef={showContinueChapter && resumeIndex === i ? currentChapterLinkRef : undefined}
                                             onRead={keyboard => handleReadChapterClick(i, keyboard)}
                                             onToggleLike={id => handleToggleChapterLike(id, 'chapters')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'chapters')]}
-                                            isLikePending={pendingChapterLikes.has(chapter.id)}
+                                            isLikePending={pendingChapterLikes.has(chapterLikeRequestKey(chapter.id))} reactionNeedsCheck={needsChapterLikeCheck.has(chapterLikeRequestKey(chapter.id))}
                                         />
                                     )
                                 })}
