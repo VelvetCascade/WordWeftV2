@@ -48,6 +48,43 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainer = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
+  const [menuPosition, setMenuPosition] = useState<React.CSSProperties>();
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const applyPosition = (next: React.CSSProperties) => setMenuPosition(previous =>
+      previous?.top === next.top && previous?.bottom === next.bottom && previous?.maxHeight === next.maxHeight ? previous : next);
+    const position = () => {
+      const panel = menuPanel.current;
+      const anchor = menuTrigger.current?.getBoundingClientRect();
+      const parent = menuContainer.current?.getBoundingClientRect();
+      if (!panel || !anchor || !parent) return;
+      const viewportBottom = (window.visualViewport?.offsetTop ?? 0) + (window.visualViewport?.height ?? innerHeight);
+      const topBar = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+      const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+      const safeTop = Math.max(8, (topBar?.bottom ?? 0) + 6);
+      const safeBottom = Math.min(viewportBottom - 8, dock?.height ? dock.top - 6 : viewportBottom - 8);
+      const below = safeBottom - anchor.bottom - 4;
+      const above = anchor.top - safeTop - 4;
+      if (Math.max(below, above) < 52) {
+        applyPosition({ top: safeTop - parent.top, bottom: 'auto', maxHeight: Math.max(44, safeBottom - safeTop) });
+      } else if (panel.scrollHeight > below && above > below) {
+        applyPosition({ top: 'auto', bottom: parent.bottom - anchor.top + 4, maxHeight: above });
+      } else {
+        applyPosition({ top: anchor.bottom - parent.top + 4, bottom: 'auto', maxHeight: below });
+      }
+    };
+    position();
+    const events = window.visualViewport;
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, { capture: true, passive: true });
+    events?.addEventListener('resize', position);
+    return () => {
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+      events?.removeEventListener('resize', position);
+    };
+  }, [menuOpen, post.canEdit, post.canModerate, post.status]);
   const prepareAction = (next: 'DELETE' | PostModerationAction, event: React.MouseEvent<HTMLButtonElement>) => {
     if (event.detail === 0 && document.activeElement === event.currentTarget) {
       menuTrigger.current?.focus({ preventScroll: true });
@@ -307,7 +344,13 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       event.stopPropagation();
       setMenuOpen(false);
       menuTrigger.current?.focus({ preventScroll: true });
-    }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div className="community-menu"><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for {postTitle ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{postTitle}</bdi> : recommendationHeading}</> : "Post actions"}</p>
+    }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div ref={menuPanel} className="community-menu max-w-[calc(100vw-32px)] overscroll-contain overflow-y-auto" style={menuPosition} onFocus={event => {
+      if (!(event.target instanceof HTMLElement) || event.target === event.currentTarget) return;
+      const item = event.target.getBoundingClientRect();
+      const frame = event.currentTarget.getBoundingClientRect();
+      if (item.top < frame.top) event.currentTarget.scrollTop += item.top - frame.top;
+      else if (item.bottom > frame.bottom) event.currentTarget.scrollTop += item.bottom - frame.bottom;
+    }}><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for {postTitle ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{postTitle}</bdi> : recommendationHeading}</> : "Post actions"}</p>
       {post.canEdit && post.status === 'ACTIVE' && <>{circle && Array.isArray(post.contentWarnings) && <button onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           menuTrigger.current?.focus({ preventScroll: true });
