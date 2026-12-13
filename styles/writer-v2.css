@@ -875,3 +875,65 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
   }
   .ww-editor-mobile-tools button > svg { flex-shrink: 0; }
 }
+
+/* Only the form body should shrink when the edit dialog runs out of height. */
+.ww-story-details-dialog > :is(.ww-story-details-header, .ww-story-details-footer) {
+  flex: none;
+}
+
+.ww-story-details-dialog > .ww-story-details-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+@media (max-width: 480px) {
+  .ww-story-details-dialog > .ww-story-details-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 6px;
+  }
+
+  .ww-story-details-dialog > .ww-story-details-footer > p {
+    grid-column: 1 / -1;
+  }
+
+  .ww-story-details-dialog > .ww-story-details-footer > button {
+    min-width: 0;
+    padding-inline: 4px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 245px) and (max-height: 520px) {
+  .ww-story-details-dialog {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .ww-story-details-dialog > .ww-story-details-header {
+    padding: 4px 8px;
+  }
+
+  .ww-story-details-dialog > .ww-story-details-header > h3 {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .ww-story-details-dialog > .ww-story-details-header > button {
+    flex: 0 0 44px;
+  }
+
+  .ww-story-details-dialog > .ww-story-details-scroll {
+    padding: 3px 10px;
+  }
+
+  .ww-story-details-dialog > .ww-story-details-footer {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+
+  .ww-story-details-dialog > .ww-story-details-footer > p {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+}
