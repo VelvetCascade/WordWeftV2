@@ -348,3 +348,23 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Make room for the full header action names at very narrow zoom widths. */
+@media (max-width: 200px) {
+  .account-v2-notifications .ww-notifications-header > div:last-child {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .account-v2-notifications .ww-notifications-header > div:last-child > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding-inline: 6px;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
