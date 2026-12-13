@@ -21,10 +21,21 @@ const aliases: Record<string, string> = { b: 'strong', i: 'em', strike: 's' };
 const attributes = new Set(['href', 'src', 'alt', 'width', 'height', 'style', 'colspan', 'rowspan', 'start',
     'data-mood', 'data-footnote', 'data-spoiler', 'data-type', 'data-id', 'data-label', 'data-pullquote']);
 
+const directionLabel = (value: string | undefined): string | undefined => {
+    switch (value?.toLowerCase()) {
+        case 'ltr': return 'Left-to-right text';
+        case 'rtl': return 'Right-to-left text';
+        case 'auto': return 'Automatic text direction';
+    }
+};
+
 function signature(node: DOMNode): string {
     if (node.type === 'text') return node.data.replace(/\u00a0/g, ' ');
     if (!('name' in node) || !('children' in node) || ignored.has(node.name)) return '';
-    const attrs = Object.entries(node.attribs).filter(([key]) => attributes.has(key)).sort(([a], [b]) => a.localeCompare(b));
+    const attrs = Object.entries(node.attribs).filter(([key]) => attributes.has(key));
+    const direction = directionLabel(node.attribs.dir);
+    if (direction) attrs.push(['dir', direction]);
+    attrs.sort(([a], [b]) => a.localeCompare(b));
     if ('data-footnote' in node.attribs) return JSON.stringify(['footnote', node.attribs['data-footnote']]);
     if ((node.attribs.class || '').split(/\s+/).includes('spoiler-text') && !('data-spoiler' in node.attribs)) attrs.push(['data-spoiler', 'true']);
     // Editor-generated classes and paragraph IDs are not manuscript changes.
@@ -46,6 +57,8 @@ function graphemes(value: string): string[] {
 function descriptions(node: DOMNode, labels = new Set<string>()): string[] {
     if (!('name' in node) || !('children' in node)) return [...labels];
     const name = aliases[node.name] || node.name;
+    const direction = directionLabel(node.attribs.dir);
+    if (direction) labels.add(direction);
     const emphasis = ({ strong: 'Bold', em: 'Italic', u: 'Underline', s: 'Strikethrough' } as Record<string, string>)[name];
     if (emphasis) {
         const words = graphemes(textOf(node).replace(/\s+/gu, ' ').trim());
@@ -76,6 +89,8 @@ export function manuscriptLines(html: string): ManuscriptLine[] {
             }
             if (!('name' in node) || !('children' in node) || ignored.has(node.name)) continue;
             const next = [...context];
+            const direction = directionLabel(node.attribs.dir);
+            if (direction) next.push(direction);
             if (node.attribs['data-mood']) next.push(`Atmosphere: ${node.attribs['data-mood']}`);
             if (node.name === 'blockquote') next.push('data-pullquote' in node.attribs ? 'Pull quote' : 'Quotation');
             if (node.name === 'details') next.push('Expandable section');
