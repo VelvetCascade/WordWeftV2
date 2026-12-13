@@ -819,7 +819,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             </div>
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
-            <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0}>
+            <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0} onFocus={event => {
+                if (selectedTab !== 'published' || event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
+                const heading = event.currentTarget.querySelector<HTMLElement>('#author-public-shelves, #author-published-stories');
+                if (!heading) return;
+                heading.focus({ preventScroll: true });
+                const box = heading.getBoundingClientRect();
+                if (box.top < 75 || box.bottom > window.innerHeight - 66) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }}>
             {selectedTab === 'published' && removedShelfNotice?.authorId === authorId && <p ref={removedShelfReceipt} tabIndex={-1} role="status" className="container mx-auto rounded-sm px-6 text-sm text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">The shelf <bdi dir="auto">{removedShelfNotice.name}</bdi> is no longer listed on this public profile.</p>}
             {selectedTab === 'published' && publicShelves.length > 0 && <section className="container mx-auto px-6 py-8 max-[480px]:px-[16px]" aria-label="Public shelves"><h2 id="author-public-shelves" tabIndex={-1} className="font-sans text-2xl mb-4 scroll-mt-[136px] max-[480px]:text-[1.125rem] max-[480px]:leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Chosen public shelves</h2>{listedBooks.length > 0 && <a href="#author-published-stories" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => publishedPageHeading.current?.focus({ preventScroll: true }));
