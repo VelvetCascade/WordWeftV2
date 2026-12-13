@@ -293,3 +293,10 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
     white-space: normal;
   }
 }
+
+/* Keep search cards readable when two result columns are too narrow. */
+@media (max-width: 240px) {
+  html .ww-app .search-results-book-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
