@@ -143,6 +143,14 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     api.getCircles(controller.signal).then(result => {
       if (controller.signal.aborted) return;
       setCircles(result.map(item => normalizeCircleCount({ ...item, joined: circleMembershipValue(item.joined) === true })));
+      if (viewerId) {
+        const unchecked = result.filter(item => circleMembershipValue(item.joined) === null);
+        if (unchecked.length) setMembershipChecks(previous => {
+          const next = { ...previous };
+          for (const item of unchecked) next[JSON.stringify([viewerId, item.id])] = true;
+          return next;
+        });
+      }
       setDirectoryViewer(viewerId ?? null);
     }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoadingCircles(false); });
     return () => controller.abort();
