@@ -30,7 +30,7 @@ const bookDisplayTitle = book => plainText(publicBookTitle(book).replaceAll('<',
 const publicCover = (book, { decorative = false } = {}) => {
   const source = safeImage(book.coverUrl);
   if (source === DEFAULT_IMAGE) return `<span class="seo-missing-cover"${decorative ? ' aria-hidden="true"' : ''}>No cover available</span>`;
-  return `<img src="${h(source)}" alt="${h(`Cover of ${bookDisplayTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
+  return `<img src="${h(source)}" alt="${decorative ? '' : h(`Cover of ${bookDisplayTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
 };
 const cardSynopsis = book => {
   const summary = typeof book.summary === 'string' ? excerpt(book.summary) : '';

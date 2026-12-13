@@ -108,17 +108,19 @@ test('HTML-first catalogue and author pages show the current page', async () => 
     assert.match(result.body, /rel="next"[^>]+page=3/);
   }
 });
-test('HTML-first story cards label missing bylines and covers without inventing them', async () => {
+test('HTML-first cards label missing information and avoid duplicate cover announcements', async () => {
   const missing = { ...book, author: undefined, coverUrl: undefined };
   const known = { ...book, id: 'known', coverUrl: '/design-v2/assets/met-45294.jpg' };
   const getCatalog = async () => ({ books: [missing, known], hasMore: false });
   const catalog = await response('/genre/Fantasy', { fetchJson: getCatalog });
   const detail = await response('/book/story', { fetchJson: async () => missing });
+  const knownDetail = await response('/book/known', { fetchJson: async () => known });
   assert.equal(catalog.status, 200);
   assert.match(catalog.body, />Author unavailable<\//);
   assert.doesNotMatch(catalog.body, />WordWeft writer<\//);
   assert.match(catalog.body, /class="seo-missing-cover" aria-hidden="true">No cover available/);
-  assert.match(catalog.body, /met-45294\.jpg" alt="Cover of A &amp; B" width="200"/);
+  assert.match(catalog.body, /met-45294\.jpg" alt="" width="200"/);
+  assert.match(knownDetail.body, /met-45294\.jpg" alt="Cover of A &amp; B" width="240"/);
   assert.match(detail.body, /class="seo-missing-cover">No cover available/);
   assert.doesNotMatch(detail.body, /alt="Cover of A &amp; B"/);
 });
