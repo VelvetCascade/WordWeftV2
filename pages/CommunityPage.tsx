@@ -103,7 +103,17 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [refreshKey, setRefreshKey] = useState(0);
   const [joining, setJoining] = useState<string[]>([]);
   const [membershipErrors, setMembershipErrors] = useState<Record<string, string>>({});
-  useEffect(() => { setMembershipErrors({}); }, [user?.id]);
+  const [membershipChecks, setMembershipChecks] = useState<Record<string, true>>({});
+  const [membershipNotices, setMembershipNotices] = useState<Record<string, string>>({});
+  const membershipRequests = useRef(new Set<string>());
+  const membershipViewer = useRef(viewerId);
+  const membershipKey = (circleId: string) => JSON.stringify([viewerId ?? null, circleId]);
+  const needsMembershipCheck = (circleId: string) => !!membershipChecks[membershipKey(circleId)];
+  useLayoutEffect(() => {
+    membershipViewer.current = viewerId;
+    return () => { membershipViewer.current = undefined; };
+  }, [viewerId]);
+  useEffect(() => { setMembershipErrors({}); setJoining([]); }, [viewerId]);
   const circle = circles.find(item => item.slug === circleSlug);
   const canComposeInContext = !circleSlug || !!circle;
   const circleHeader = circle?.name || (circleSlug
@@ -178,19 +188,51 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     setComposer(false);
   };
   const join = async (target: Circle) => {
-    if (!requireAuth() || joining.includes(target.id)) return;
-    const joined = !target.joined;
+    if (!requireAuth() || !viewerId) return;
+    const key = membershipKey(target.id);
+    if (membershipRequests.current.has(key)) return;
+    const checking = needsMembershipCheck(target.id);
+    const requested = !target.joined;
+    membershipRequests.current.add(key);
     setJoining(previous => [...previous, target.id]);
     setMembershipErrors(previous => ({ ...previous, [target.id]: '' }));
-    setCircles(previous => previous.map(item => item.id === target.id ? { ...item, joined, memberCount: hasCircleMemberCount(item.memberCount) ? Math.max(0, item.memberCount + (joined ? 1 : -1)) : item.memberCount } : item));
+    setMembershipNotices(previous => ({ ...previous, [key]: '' }));
+    if (!checking) setCircles(previous => previous.map(item => item.id === target.id ? {
+      ...item, joined: requested,
+      memberCount: hasCircleMemberCount(item.memberCount) ? Math.max(0, item.memberCount + (requested ? 1 : -1)) : item.memberCount,
+    } : item));
     try {
-      const updated = await api.setMembership(target.id, joined);
-      if (!updated || updated.id !== target.id || updated.joined !== joined) {
-        throw new Error('WordWeft didn’t confirm this membership change. Refresh the circle to check before trying again.');
+      if (checking) {
+        const list = await api.getCircles();
+        const candidates = Array.isArray(list) ? list.filter(item => item?.id === target.id) : [];
+        if (candidates.length !== 1 || typeof candidates[0].joined !== 'boolean') throw new Error('Could not verify circle membership.');
+        if (membershipViewer.current !== viewerId) return;
+        const current = normalizeCircleCount(candidates[0]);
+        setCircles(previous => previous.map(item => item.id === target.id
+          ? { ...item, joined: current.joined, memberCount: current.memberCount } : item));
+        setMembershipChecks(previous => { const next = { ...previous }; delete next[key]; return next; });
+        setMembershipNotices(previous => ({ ...previous, [key]: current.joined ? 'Membership checked. You’re in this circle.' : 'Membership checked. You’re not in this circle.' }));
+      } else {
+        const updated = await api.setMembership(target.id, requested);
+        if (membershipViewer.current !== viewerId) return;
+        if (!updated || updated.id !== target.id || updated.joined !== requested) throw new Error('Circle membership was not confirmed.');
+        setCircles(previous => previous.map(item => item.id === target.id ? normalizeCircleCount({ ...item, ...updated }) : item));
       }
-      setCircles(previous => previous.map(item => item.id === target.id ? normalizeCircleCount({ ...item, ...updated }) : item));
       setRefreshKey(value => value + 1);
-    } catch (err) { setCircles(previous => previous.map(item => item.id === target.id ? target : item)); setMembershipErrors(previous => ({ ...previous, [target.id]: communityError(err) })); } finally { setJoining(previous => previous.filter(id => id !== target.id)); }
+    } catch {
+      if (membershipViewer.current !== viewerId) return;
+      if (!checking) {
+        setCircles(previous => previous.map(item => item.id === target.id
+          ? { ...item, joined: target.joined, memberCount: target.memberCount } : item));
+        setMembershipChecks(previous => ({ ...previous, [key]: true }));
+      }
+      setMembershipErrors(previous => ({ ...previous, [target.id]: checking
+        ? 'WordWeft still couldn’t check circle membership. No new membership request was sent.'
+        : 'WordWeft couldn’t confirm the change. Check circle membership before trying again.' }));
+    } finally {
+      membershipRequests.current.delete(key);
+      if (membershipViewer.current === viewerId) setJoining(previous => previous.filter(id => id !== target.id));
+    }
   };
   const compose = () => {
     if (!canComposeInContext) return;
@@ -204,8 +246,8 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   return <div className="community-page">
     <header className={`community-hero ${circle ? 'community-circle-hero' : ''}`}>
       <div><p className="community-eyebrow">{circle ? (circle.official ? 'OFFICIAL WORDWEFT CIRCLE' : 'WORDWEFT CIRCLE') : circleSlug ? 'WORDWEFT CIRCLE' : 'WORDWEFT COMMUNITY'}</p><h1 dir="auto">{circleHeader}</h1><p dir="auto" className="[unicode-bidi:plaintext]">{circleDescription}</p>
-        {circle && <div className="community-circle-hero-actions"><span><Users size={16} /> {circleMemberLabel(circle.memberCount)}</span><button className={`community-button focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-70 ${circle.joined ? '' : 'primary'}`} aria-disabled={joining.includes(circle.id) || undefined} aria-busy={joining.includes(circle.id)} aria-pressed={circle.joined} aria-describedby={membershipErrors[circle.id] ? 'circle-membership-error' : undefined} onClick={() => join(circle)}>{joining.includes(circle.id) ? 'Updating…' : circle.joined ? 'Joined · Leave circle' : user ? 'Join circle' : 'Sign in to join circle'}</button></div>}
-        {circle && membershipErrors[circle.id] && <p id="circle-membership-error" dir="auto" className="community-error mt-2 [overflow-wrap:anywhere]" role="alert">{membershipErrors[circle.id]}</p>}
+        {circle && <div className="community-circle-hero-actions"><span><Users size={16} /> {circleMemberLabel(circle.memberCount)}</span><button className={`community-button focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-70 ${circle.joined ? '' : 'primary'}`} aria-disabled={joining.includes(circle.id) || undefined} aria-busy={joining.includes(circle.id)} aria-pressed={needsMembershipCheck(circle.id) ? undefined : circle.joined} aria-describedby={membershipErrors[circle.id] ? 'circle-membership-error' : undefined} onClick={() => join(circle)}>{joining.includes(circle.id) ? needsMembershipCheck(circle.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(circle.id) ? 'Check circle membership' : circle.joined ? 'Joined · Leave circle' : user ? 'Join circle' : 'Sign in to join circle'}</button></div>}
+        {circle && membershipErrors[circle.id] && <p id="circle-membership-error" dir="auto" className="community-error mt-2 [overflow-wrap:anywhere]" role="alert">{membershipErrors[circle.id]}</p>}{circle && membershipNotices[membershipKey(circle.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(circle.id)]}</p>}
       </div>
       {circle && <img src="/design-v2/assets/met-45294.jpg" alt="" className="community-circle-art" />}
     </header>
@@ -267,7 +309,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       </div>
       <aside className="community-right"><div className="community-right-heading"><h2>Around the stories</h2><p>Find company for the writing life.</p></div><section className="community-welcome-note"><p className="community-eyebrow">{circle ? 'IN THIS CIRCLE' : 'CIRCLES TO EXPLORE'}</p><h2 dir="auto" className="text-start [overflow-wrap:anywhere]">{circle ? circle.name : 'Your kind of company.'}</h2><p>{circle ? (hasCircleMemberCount(circle.memberCount) ? `${circleMemberLabel(circle.memberCount)} in this circle.` : 'Member count unavailable.') : 'From new releases to the craft of writing. Find a conversation that feels like home.'}</p>{canComposeInContext ? <button className="community-button" onClick={compose}><Plus size={16} /> Start a conversation</button> : <a href="/community" className="community-button">Browse all conversations</a>}</section>
         <section className="community-rules"><h2>{circle ? 'Circle notes' : 'Good conversations start here'}</h2>{localRules}</section>
-        {!circle && suggestedCircles.map(item => <div key={item.id} className="community-suggested-circle"><div><a id={`suggested-circle-name-${encodeURIComponent(item.id)}`} href={`/community/circle/${encodeURIComponent(item.slug)}`} dir="auto">{item.name}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{membershipErrors[item.id]}</p>}</div><button className="community-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-busy={joining.includes(item.id) || undefined} aria-disabled={joining.includes(item.id) || undefined} aria-describedby={`suggested-circle-name-${encodeURIComponent(item.id)}${membershipErrors[item.id] ? ` suggested-circle-error-${item.id}` : ""}`} aria-pressed={item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? 'Updating…' : item.joined ? 'Leave circle' : user ? 'Join' : 'Sign in to join'}</button></div>)}
+        {!circle && suggestedCircles.map(item => <div key={item.id} className="community-suggested-circle"><div><a id={`suggested-circle-name-${encodeURIComponent(item.id)}`} href={`/community/circle/${encodeURIComponent(item.slug)}`} dir="auto">{item.name}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{membershipErrors[item.id]}</p>}{membershipNotices[membershipKey(item.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(item.id)]}</p>}</div><button className="community-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-busy={joining.includes(item.id) || undefined} aria-disabled={joining.includes(item.id) || undefined} aria-describedby={`suggested-circle-name-${encodeURIComponent(item.id)}${membershipErrors[item.id] ? ` suggested-circle-error-${item.id}` : ""}`} aria-pressed={needsMembershipCheck(item.id) ? undefined : item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? needsMembershipCheck(item.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(item.id) ? 'Check circle membership' : item.joined ? 'Leave circle' : user ? 'Join' : 'Sign in to join'}</button></div>)}
       </aside>
     </div>
     {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => { focusPublishedReceipt.current = keyboard; setPublishedPostId(post.id); setRefreshKey(value => value + 1); changeDesk(false); }} />}
