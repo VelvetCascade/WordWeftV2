@@ -2,7 +2,7 @@ import { closeDisclosureAndRevealSummary } from "../utils/disclosureFocus";
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
-import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, LockKeyhole, Mail, Plus, Search } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
@@ -165,6 +165,23 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [copyingReference, setCopyingReference] = useState<string | null>(null);
     const referenceCopyButton = useRef<HTMLButtonElement>(null);
     const manualReferenceField = useRef<HTMLInputElement>(null);
+    const restoreReferenceButton = useRef<string | null>(null);
+    const dismissManualReference = () => {
+        restoreReferenceButton.current = contactReference ?? null;
+        setReferenceCopy(null);
+    };
+    useLayoutEffect(() => {
+        if (referenceCopy || !restoreReferenceButton.current) return;
+        const reference = restoreReferenceButton.current;
+        restoreReferenceButton.current = null;
+        const button = referenceCopyButton.current;
+        if (reference !== contactReference || !button ||
+            (document.activeElement !== document.body && document.activeElement !== button)) return;
+        button.focus({ preventScroll: true });
+        const bounds = button.getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (bounds.top < 96 || bounds.bottom > height - 68) button.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [contactReference, referenceCopy]);
     useEffect(() => {
         if (!referenceCopy || referenceCopy.success || referenceCopy.reference !== contactReference) return;
         if (document.activeElement !== referenceCopyButton.current && document.activeElement !== manualReferenceField.current) return;
@@ -388,11 +405,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             {referenceCopy?.reference === contactReference && (referenceCopy.success
                                 ? <p role="status">Reference copied.</p>
                                 : <div onKeyDown={event => {
-                                    if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
-                                    event.preventDefault(); setReferenceCopy(null); referenceCopyButton.current?.focus();
+                                    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                                        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    dismissManualReference();
                                   }}><label className="wv-field mt-2">Copy the reference from this field
                                     <input ref={manualReferenceField} readOnly dir="auto" value={contactReference} onFocus={event => event.currentTarget.select()} />
-                                  </label><button type="button" className="wv-button mt-2 min-h-11" onClick={() => { setReferenceCopy(null); referenceCopyButton.current?.focus(); }}>Hide manual reference</button></div>)}
+                                  </label><button type="button" className="wv-button mt-2 min-h-11" onClick={dismissManualReference}>Hide manual reference</button></div>)}
                         </div>}{!contactReference && <p id="contact-sent-reference">No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
