@@ -413,14 +413,24 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             target?.focus({ preventScroll: true });
         }
     }, [ownerId, loadingEvents, eventError, events, loadedOpeningScope, openingDirectoryScope]);
-    const keyboardEventRetry = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
+    const eventRetry = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement; keyboard: boolean; fragment: string } | null>(null);
     useEffect(() => {
-        const requested = keyboardEventRetry.current;
+        const requested = eventRetry.current;
         if (!requested || loadingEvents) return;
-        keyboardEventRetry.current = null;
+        eventRetry.current = null;
         if (requested.ownerId !== ownerId ||
             (document.activeElement !== requested.trigger && document.activeElement !== eventHeading.current && document.activeElement !== document.body)) return;
-        eventSection.current?.querySelector<HTMLElement>('[data-event-recovery-target]')?.focus();
+        let requestedId = '';
+        if (!eventError && requested.fragment === window.location.hash) {
+            try { requestedId = decodeURIComponent(requested.fragment.slice(1)); } catch { /* Ignore a malformed link. */ }
+        }
+        const requestedHeading = requestedId.startsWith('event-title-') ? document.getElementById(requestedId) : null;
+        if (requestedHeading && eventSection.current?.contains(requestedHeading)) {
+            requestedHeading.scrollIntoView({ block: 'start', behavior: 'instant' });
+            requestedHeading.focus({ preventScroll: true });
+        } else if (requested.keyboard) {
+            eventSection.current?.querySelector<HTMLElement>('[data-event-recovery-target]')?.focus();
+        }
     }, [loadingEvents, eventError, events, ownerId]);
     useEffect(() => {
         let active = true;
@@ -722,8 +732,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             setPartialEventsReload(value => value + 1);
                         }}>{partialEventsStatus === 'pending' ? 'Retrying missing events…' : 'Retry missing events'}</button>
                     </div>}
-                    {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p id="event-directory-error">Genre events could not be loaded.</p><button type="button" className="wv-button" aria-describedby="event-directory-error" data-event-recovery-target onClick={click => { keyboardEventRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
-                        if (keyboardEventRetry.current) eventHeading.current?.focus({ preventScroll: true });
+                    {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p id="event-directory-error">Genre events could not be loaded.</p><button type="button" className="wv-button" aria-describedby="event-directory-error" data-event-recovery-target onClick={click => {
+                        const keyboard = click.detail === 0;
+                        eventRetry.current = { ownerId, trigger: click.currentTarget, keyboard, fragment: window.location.hash };
+                        if (keyboard) eventHeading.current?.focus({ preventScroll: true });
                         setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map((event, eventIndex) => {
                         const nextEvent = events[eventIndex + 1];
                         const displayTitle = decodeGrowthLabel(event.title) || "Unnamed genre event";
