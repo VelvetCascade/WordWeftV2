@@ -550,15 +550,15 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                     <div className="fw-upload-progress-footer"><span className="fw-upload-filename"><bdi dir="auto">{chapterFile?.name}</bdi> {chapterFile?.size ? `(${chapterFileSizeLabel(chapterFile.size)})` : ''}</span><span>Please keep this page open until complete.</span></div>
                   </div>
                 ) : (
-                  <div className="fw-submit-row">
+                  <div className="fw-submit-row max-[260px]:grid-cols-[minmax(0,1fr)]">
                     <p>We use this information only to review and respond to your application.</p>
-                    <button className="fw-primary-button" type={reviewing ? 'button' : 'submit'} onClick={event => {
+                    <button className="fw-primary-button max-[260px]:!gap-1 max-[260px]:!px-2" type={reviewing ? 'button' : 'submit'} onClick={event => {
                       if (!reviewing || !event.currentTarget.form) return;
                       keyboardConfirmation.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
                       explicitConfirmation.current = true;
                       try { event.currentTarget.form.requestSubmit(); }
                       finally { explicitConfirmation.current = false; keyboardConfirmation.current = null; }
-                    }}>{reviewing ? 'Confirm and send application' : 'Review application'} <ArrowRight size={17} /></button>
+                    }}><span className="min-w-0 [overflow-wrap:anywhere]">{reviewing ? 'Confirm and send application' : 'Review application'}</span> <ArrowRight size={17} className="shrink-0 max-[260px]:hidden" aria-hidden="true" /></button>
                   </div>
                 )}
                 </fieldset>
