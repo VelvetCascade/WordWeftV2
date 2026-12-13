@@ -732,7 +732,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     </div>}
                     {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track finished chapters, finished stories, and estimated reading time.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p id="reading-challenge-load-error">Reading challenges could not be loaded.</p><button type="button" className="wv-button" aria-describedby="reading-challenge-load-error" data-challenge-recovery-target onClick={click => {
                         keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
-                        if (keyboardChallengeRetry.current) challengeHeading.current?.focus({ preventScroll: true });
+                        if (keyboardChallengeRetry.current) revealRefreshedHeading(challengeHeading.current, click.currentTarget);
                         setChallengeReload(value => value + 1);
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
@@ -786,7 +786,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p id="event-directory-error">Genre events could not be loaded.</p><button type="button" className="wv-button" aria-describedby="event-directory-error" data-event-recovery-target onClick={click => {
                         const keyboard = click.detail === 0;
                         eventRetry.current = { ownerId, trigger: click.currentTarget, keyboard, fragment: window.location.hash };
-                        if (keyboard) eventHeading.current?.focus({ preventScroll: true });
+                        if (keyboard) revealRefreshedHeading(eventHeading.current, click.currentTarget);
                         setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map((event, eventIndex) => {
                         const nextEvent = events[eventIndex + 1];
                         const displayTitle = decodeGrowthLabel(event.title) || "Unnamed genre event";
