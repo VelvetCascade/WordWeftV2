@@ -589,3 +589,42 @@
     font-size: clamp(19px, 15vw, 27px);
   }
 }
+
+@media (max-width:190px) {
+  .community-compose-invitation {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-inline: 8px;
+  }
+
+  .community-compose-invitation strong {
+    overflow-wrap: anywhere;
+  }
+
+  .community-compose-invitation .community-compose-post {
+    justify-content: center;
+    padding-inline: 4px;
+  }
+
+  .community-page .community-feed-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .community-page .community-feed-heading > div {
+    min-inline-size: 0;
+    flex-wrap: wrap;
+  }
+
+  .community-page .community-feed-heading label,
+  .community-page .community-feed-heading select {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .community-page .community-feed-heading select {
+    padding-inline: 4px;
+  }
+}
