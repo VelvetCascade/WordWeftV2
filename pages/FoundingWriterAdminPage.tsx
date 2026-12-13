@@ -242,7 +242,8 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         if (!active) return;
         if (!Array.isArray(result)) throw new Error('The application list was incomplete.');
         const usable = result.filter(entry => entry && typeof entry.id === 'string' && entry.id.trim() &&
-          typeof entry.status === 'string' && Object.prototype.hasOwnProperty.call(statusLabels, entry.status));
+          typeof entry.status === 'string' && Object.prototype.hasOwnProperty.call(statusLabels, entry.status) &&
+          (filter === 'ALL' || entry.status === filter));
         if (result.length && !usable.length) throw new Error('The application list was incomplete.');
         setPartialApplications(usable.length < result.length);
         setApplications(usable);
@@ -285,7 +286,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
           focusAfterRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
           setReload(value => value + 1);
         }}>Try again</button></div>}
-        {!loading && !error && partialApplications && <p role="status">Some incomplete applications couldn’t be shown. You can refresh to try again.</p>}
+        {!loading && !error && partialApplications && <p role="status">Some applications couldn’t be shown for this filter. You can refresh to try again.</p>}
         {!loading && !error && loadedFilter === filter && applications.length > 0 && <p ref={applicationCount} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2" role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
         {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2 ref={emptyHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2">No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
         {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
