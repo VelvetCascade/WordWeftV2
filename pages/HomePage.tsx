@@ -760,6 +760,46 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     if (!selectedShelf) return;
     shelfScroller.current?.scrollTo({ left: shelfPositions.current.get(selectedShelf) ?? 0, behavior: 'instant' });
   }, [selectedShelf, viewerId]);
+  const rememberShelfStory = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const control = target?.closest('a,button');
+    const link = control instanceof HTMLAnchorElement ? control
+      : !control ? target?.closest('article.ww-book-card')?.querySelector<HTMLAnchorElement>('h3 a[href^="/book/"]') : null;
+    const href = link?.getAttribute('href');
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!href?.startsWith('/book/') || !entryId || !selectedShelf) return;
+    updateHistoryState({ wordWeftHomeShelfStoryReturn: {
+      entryId, viewerId, path: window.location.pathname + window.location.search,
+      genre: selectedShelf, href, left: event.currentTarget.scrollLeft,
+      keyboard: event.detail === 0 && document.activeElement === link,
+    } });
+    flushHistoryState();
+  };
+  useLayoutEffect(() => {
+    const shelf = shelfScroller.current;
+    if (!shelf || genreShelvesLoading || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftHomeShelfStoryReturn;
+    if (!saved || saved.entryId !== state.wordWeftEntryId || saved.viewerId !== viewerId ||
+        saved.path !== window.location.pathname + window.location.search || saved.genre !== selectedShelf ||
+        typeof saved.href !== 'string' || !Number.isFinite(saved.left)) return;
+    const links = Array.from(shelf.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]'));
+    const link = links.find(item => item.getAttribute('href') === saved.href);
+    if (!link) return;
+    updateHistoryState({ wordWeftHomeShelfStoryReturn: undefined });
+    shelf.scrollTo({ left: saved.left, behavior: 'instant' });
+    shelfPositions.current.set(selectedShelf, shelf.scrollLeft);
+    const active = document.activeElement;
+    if (!saved.keyboard || active !== document.body && active?.id !== 'main-content' && active !== link) return;
+    link.focus({ preventScroll: true });
+    const bounds = link.getBoundingClientRect();
+    const rail = shelf.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    if (bounds.left < rail.left || bounds.right > rail.right || bounds.top < 96 || bounds.bottom > height - 68) {
+      link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    }
+  }, [genreBooks, genreShelvesLoading, selectedShelf, viewerId]);
   const [shelfClips, setShelfClips] = useState(false);
   useEffect(() => {
     const rail = shelfScroller.current;
@@ -884,7 +924,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         if (genreRetryFocus.current) genreShelfHeading.current?.focus({ preventScroll: true });
         setGenreShelvesAttempt(value => value + 1);
       }}>Retry missing shelves</button></div>}<p id="home-shelf-contents-status" className="wv-hint [overflow-wrap:anywhere]" role="status">{countLabel(genreBooks[selectedShelf]?.length ?? 0, "story", "stories")} shown on the <bdi dir="auto">{selectedShelf}</bdi> shelf.</p>{shelfClips && <p id="home-shelf-scroll-hint" className="wv-hint mb-2">Swipe or scroll for more stories. With the shelf focused, Home and End jump to either end.</p>}<div id="home-genre-shelf-stories" ref={shelfScroller} className="v2-scroll-shelf focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" key={selectedShelf}
-      tabIndex={shelfClips ? 0 : undefined} role="region" aria-label={`Stories on the ${selectedShelf} shelf`} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined} aria-keyshortcuts={shelfClips ? "Home End" : undefined} onKeyDown={event => {
+      tabIndex={shelfClips ? 0 : undefined} role="region" aria-label={`Stories on the ${selectedShelf} shelf`} onClickCapture={rememberShelfStory} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined} aria-keyshortcuts={shelfClips ? "Home End" : undefined} onKeyDown={event => {
         if (!shelfClips || event.target !== event.currentTarget || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
           event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || (event.key !== 'Home' && event.key !== 'End')) return;
         event.preventDefault();
