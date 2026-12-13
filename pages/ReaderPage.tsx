@@ -1243,6 +1243,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (readerEntryQueryRef.current.has('paragraph')) setResumedChapterId(chapterId ?? null);
         const bookRequest = api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
+            if (fetchedBook === null) {
+                setBook(null);
+                setBookEntryFailure({ bookId, retryable: false });
+                bookRetryFocus.current = null;
+                setIsLoading(false);
+                return;
+            }
             if (!fetchedBook || fetchedBook.id !== bookId) throw new Error('WordWeft could not confirm the requested story.');
             const seenChapterIds = new Set<string>();
             const chapters = fetchedBook.chapters.filter(ch => {
