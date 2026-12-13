@@ -707,6 +707,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const pageLinkInput = useRef<HTMLInputElement>(null);
     const pageLinkWarning = useRef<HTMLParagraphElement>(null);
     const [nativeShareError, setNativeShareError] = useState('');
+    const nativeShareFeedback = useRef<HTMLParagraphElement>(null);
+    const nativeShareOrigin = useRef<{ trigger: HTMLButtonElement; focused: Element | null; keyboard: boolean } | null>(null);
     const [nativeSharePending, setNativeSharePending] = useState(false);
     const nativeShareActive = useRef(false);
     const nativeShareAttempt = useRef(0);
@@ -759,6 +761,29 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             : inputBox.bottom - clipBottom + 2;
         panel.scrollBy({ top: delta, behavior: 'instant' });
     }, [copyError]);
+    const revealInSharePanel = useCallback((target: HTMLElement, group?: HTMLElement | null) => {
+        const panel = sharePanelRef.current;
+        if (!panel) return;
+        const clipTop = panel.getBoundingClientRect().top + panel.clientTop;
+        const box = target.getBoundingClientRect();
+        const content = group?.getBoundingClientRect();
+        const bounds = content && content.height + 8 <= panel.clientHeight ? content : box;
+        if (bounds.top < clipTop || bounds.bottom > clipTop + panel.clientHeight) {
+            panel.scrollBy({
+                top: (bounds.top + bounds.bottom) / 2 - (clipTop + panel.clientHeight / 2),
+                behavior: 'instant',
+            });
+        }
+    }, []);
+    React.useLayoutEffect(() => {
+        const warning = nativeShareFeedback.current;
+        const origin = nativeShareOrigin.current;
+        if (!nativeShareError || !warning || !origin) return;
+        nativeShareOrigin.current = null;
+        if (document.activeElement !== origin.trigger && document.activeElement !== origin.focused) return;
+        if (origin.keyboard) warning.focus({ preventScroll: true });
+        revealInSharePanel(warning, warning.parentElement);
+    }, [nativeShareError, revealInSharePanel]);
     const chapterId = chapter?.status === 'published' ? chapter.id : '';
     const storyLink = storyShareUrl(book.id);
     const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
@@ -879,17 +904,18 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         telegram: `https://t.me/share/url?url=${encodeURIComponent(publicUrl)}&text=${encodeURIComponent(shareText)}`
     };
 
-    const handleNativeShare = async () => {
+    const handleNativeShare = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!navigator.share || nativeShareActive.current) return;
         const attempt = ++nativeShareAttempt.current;
         nativeShareActive.current = true;
+        nativeShareOrigin.current = { trigger: event.currentTarget, focused: document.activeElement, keyboard: event.detail === 0 };
         setNativeSharePending(true);
         setNativeShareError('');
         try {
             await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
         } catch (error) {
             if (attempt === nativeShareAttempt.current && (error as { name?: string } | null)?.name !== 'AbortError') {
-                setNativeShareError('Couldn’t open your device’s share menu. You can still copy the page link below.');
+                setNativeShareError('Couldn’t share.');
             }
         } finally {
             if (attempt === nativeShareAttempt.current) {
@@ -1044,7 +1070,15 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                     {nativeSharePending ? 'Opening share options…' : 'Share via…'}
                                 </button>
                             )}
-                            {nativeShareError && <p id={`${shareLinkId}-device-error`} role="alert" className="-mt-3 text-sm text-text-body dark:text-dark-text-body">{nativeShareError}</p>}
+                            {nativeShareError && <div className="-mt-3 text-sm text-text-body dark:text-dark-text-body">
+                                <p ref={nativeShareFeedback} id={`${shareLinkId}-device-error`} role="alert" tabIndex={-1} className="rounded-sm leading-tight focus-visible:outline focus-visible:outline-2">{nativeShareError}</p>
+                                <button type="button" className="mt-1 min-h-11 text-xs leading-tight underline underline-offset-4" onClick={() => {
+                                    const field = pageLinkInput.current;
+                                    if (!field) return;
+                                    field.focus({ preventScroll: true });
+                                    revealInSharePanel(field);
+                                }}>Use {linkLabel.toLowerCase()}</button>
+                            </div>}
 
                             <div className="ww-share-channels grid grid-cols-4 gap-3 [&>a]:min-h-[44px] [&>a>div]:size-12 [&>a>div]:max-w-full max-[600px]:[&>a>div]:size-[44px]">
                                 <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]">
