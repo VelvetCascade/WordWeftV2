@@ -775,6 +775,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const eventStoryPreviewSize = 6;
                         const hasMoreEventStories = shownStories.length > eventStoryPreviewSize;
                         const eventStoryListExpanded = expandedEventStoryLists.has(event.id);
+                        const setEventStoryListExpanded = (expanded: boolean) => {
+                            const next = new Set(expandedEventStoryLists);
+                            if (expanded) next.add(event.id);
+                            else next.delete(event.id);
+                            setExpandedEventStoryLists(next);
+                            updateHistoryState({ wordWeftExpandedEventStoryLists: Array.from(next) });
+                        };
                         const visibleEventStories = eventStoryListExpanded ? shownStories : shownStories.slice(0, eventStoryPreviewSize);
                         const submittedIds = new Set(stories?.map(story => story.bookId));
                         const eligible = eligibleBooks(event);
@@ -812,19 +819,23 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             </div>}{stories?.length === 0 && <p className="wv-hint">{submissionNeedsCheck[event.id] ? "No stories were listed at the last check." : "No stories have been added to this event yet."}</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{hasMoreEventStories && !eventStoryListExpanded
                                 ? `Showing ${visibleEventStories.length.toLocaleString()} of ${shownStories.length.toLocaleString()} stories`
                                 : `${shownStories.length.toLocaleString()} ${shownStories.length === 1 ? 'story' : 'stories'} shown`}</p>
-                                {hasMoreEventStories && <button type="button" aria-expanded={eventStoryListExpanded} aria-controls={`event-story-grid-${eventControlId}`} className="wv-button wv-button-plain my-2" onClick={() => {
-                                    const next = new Set(expandedEventStoryLists);
-                                    if (next.has(event.id)) next.delete(event.id);
-                                    else next.add(event.id);
-                                    setExpandedEventStoryLists(next);
-                                    updateHistoryState({ wordWeftExpandedEventStoryLists: Array.from(next) });
-                                }}>{eventStoryListExpanded ? 'Show fewer stories' : `Show all ${shownStories.length.toLocaleString()} stories`}</button>}
+                                {hasMoreEventStories && <button type="button" aria-expanded={eventStoryListExpanded} aria-controls={`event-story-grid-${eventControlId}`} data-event-story-list-toggle className="wv-button wv-button-plain my-2" onClick={() => setEventStoryListExpanded(!eventStoryListExpanded)}>{eventStoryListExpanded ? 'Show fewer stories' : `Show all ${shownStories.length.toLocaleString()} stories`}</button>}
                                 <div id={`event-story-grid-${eventControlId}`}>{visibleEventStories.map(story => <a key={story.bookId} data-event-story={story.bookId} href={`/book/${encodeURIComponent(story.bookId)}`} onClick={click => {
                                     if (click.defaultPrevented || click.button !== 0 || click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
                                     const entryId = readHistoryState().wordWeftEntryId;
                                     updateHistoryState({ wordWeftEventStoryReturn: entryId && click.detail === 0 && document.activeElement === click.currentTarget
                                         ? { entryId, eventId: event.id, bookId: story.bookId } : null });
-                                }}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div></section>}
+                                }}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div>
+                                {hasMoreEventStories && eventStoryListExpanded && <button type="button" aria-controls={`event-story-grid-${eventControlId}`} aria-expanded="true" className="wv-button wv-button-plain mt-3" onClick={click => {
+                                    const toggle = click.currentTarget.closest('section')?.querySelector<HTMLButtonElement>('[data-event-story-list-toggle]');
+                                    setEventStoryListExpanded(false);
+                                    requestAnimationFrame(() => {
+                                        if (!toggle?.isConnected) return;
+                                        toggle.focus({ preventScroll: true });
+                                        toggle.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                    });
+                                }}>Collapse story list</button>}
+                            </section>}
                             <footer className="wv-event-submit">{receipt && <p role="status" tabIndex={-1} ref={node => {
                                 if (node) receiptTargets.current.set(event.id, node);
                                 else receiptTargets.current.delete(event.id);

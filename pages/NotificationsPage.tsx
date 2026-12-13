@@ -195,6 +195,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const { trackEvent } = useAnalytics();
     const notificationSearch = useRef<HTMLInputElement>(null);
     const notificationsMain = useRef<HTMLDivElement>(null);
+    const olderRecovery = useRef<HTMLDivElement>(null);
     const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string; refresh?: boolean } | null>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
     const revealAllActivity = () => {
@@ -332,12 +333,20 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         }
         if (hasMore && previous.trigger.isConnected) {
             previous.trigger.focus({ preventScroll: true });
+            const recovery = loadMoreError && !previous.refresh ? olderRecovery.current : null;
+            if (recovery) {
+                requestAnimationFrame(() => {
+                    if (!recovery.isConnected || document.activeElement !== previous.trigger) return;
+                    const box = recovery.getBoundingClientRect();
+                    window.scrollBy({ top: (box.top + box.bottom - window.innerHeight) / 2, behavior: 'instant' });
+                });
+            }
             return;
         }
         const empty = previous.refresh && !filtered.length ? notificationsMain.current?.querySelector<HTMLElement>('#notification-empty-result') : null;
         const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
         (empty || selectedFilter)?.focus();
-    }, [activeFilter, filtered, hasMore, isLoading, searchQuery]);
+    }, [activeFilter, filtered, hasMore, isLoading, loadMoreError, searchQuery]);
 
     const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
@@ -758,7 +767,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     }}>Back to notification search</button>}
                     {/* Load More */}
                     {olderNotice && <p role="status" className="border-t px-4 py-3 text-center text-sm text-text-body dark:text-dark-text-body">{olderNotice}</p>}
-                    {loadMoreError && !noUnreadToFind && <p id="notification-older-load-error" role="alert" className="border-t border-danger/30 bg-danger/5 px-4 py-3 text-center text-sm text-danger">Older notifications could not be loaded. Your search and filters are unchanged.</p>}
+                    {((loadMoreError && !noUnreadToFind) || canLoadMoreInView) && <div ref={olderRecovery} className={loadMoreError ? "flex flex-col items-stretch rounded-lg border border-danger/30 bg-danger/5 p-2" : undefined}>
+                    {loadMoreError && !noUnreadToFind && <p id="notification-older-load-error" role="alert" className="m-0 px-2 py-1 text-center text-sm leading-tight text-danger">Couldn’t load older activity.</p>}
                     {canLoadMoreInView && (
                         <button
                             onClick={event => {
@@ -774,11 +784,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             aria-disabled={isLoading || undefined}
                             aria-busy={isLoading}
                             aria-describedby={loadMoreError ? "notification-older-load-error" : undefined}
-                            className="ww-notification-load-more w-full p-3.5 font-sans text-sm font-semibold text-accent aria-disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors"
+                            aria-label={!isLoading && loadMoreError ? "Retry loading older notifications" : undefined}
+                            className={`ww-notification-load-more w-full font-sans text-sm font-semibold text-accent aria-disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors ${loadMoreError ? 'min-h-11 rounded-md px-2 py-1 leading-tight' : 'p-3.5'}`}
                         >
-                            {isLoading ? 'Loading...' : loadMoreError ? 'Retry loading older notifications' : 'Load older notifications'}
+                            {isLoading ? 'Loading...' : loadMoreError ? 'Retry' : 'Load older notifications'}
                         </button>
                     )}
+                    </div>}
                 </div>}
                 </div>
                 </div>
