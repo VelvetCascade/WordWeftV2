@@ -16,3 +16,35 @@
 .reader-experience.reader-v2 .reader-toc-list .reader-toc-item:disabled > svg {
   visibility: hidden;
 }
+
+/* On short screens, show share choices before the preview fills the panel. */
+@media (max-height: 360px) {
+  html .ww-share-dialog {
+    max-height: calc(100dvh - 20px);
+  }
+
+  html .ww-share-dialog > .ww-share-heading {
+    padding-block: 4px !important;
+  }
+
+  html .ww-share-dialog .ww-share-content {
+    max-height: none !important;
+    padding-block: 8px !important;
+  }
+
+  html .ww-share-dialog .ww-share-quick {
+    gap: 8px;
+  }
+
+  html .ww-share-dialog .ww-share-summary {
+    padding-block: 6px;
+  }
+
+  html .ww-share-dialog .ww-share-summary-cover {
+    display: none;
+  }
+
+  html .ww-share-dialog .ww-share-channels {
+    row-gap: 8px !important;
+  }
+}

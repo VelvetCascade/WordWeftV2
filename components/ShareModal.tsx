@@ -1005,7 +1005,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             >
                 {chapter && <p id={`${shareLinkId}-chapter`} className="sr-only">Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>}
                 {/* Header */}
-                <div className="flex justify-between items-center p-6 pb-4 border-b border-gray-200/50 dark:border-dark-border/50">
+                <div className="ww-share-heading flex justify-between items-center p-6 pb-4 border-b border-gray-200/50 dark:border-dark-border/50">
                     <h3 className="font-sans font-bold text-xl flex items-center gap-2 text-text-rich dark:text-dark-text-rich">
                         <ShareIcon className="w-5 h-5 text-accent" />
                         {chapter ? 'Share Chapter' : 'Share Book'}
@@ -1051,10 +1051,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
                     {/* ========== QUICK SHARE TAB ========== */}
                     {activeTab === 'quick' && (
-                        <div className="animate-fade-in flex flex-col gap-6">
+                        <div className="ww-share-quick animate-fade-in flex flex-col gap-6">
 
-                            <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl max-[480px]:gap-[12px] max-[480px]:p-[12px]">
-                                <ResilientImage src={book.coverUrl} className="w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm max-[480px]:w-[56px] max-[480px]:h-[84px]" alt="" variant="cover" fallbackLabel={book.title} />
+                            <div className="ww-share-summary flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl max-[480px]:gap-[12px] max-[480px]:p-[12px]">
+                                <ResilientImage src={book.coverUrl} className="ww-share-summary-cover w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm max-[480px]:w-[56px] max-[480px]:h-[84px]" alt="" variant="cover" fallbackLabel={book.title} />
                                 <div className="flex-1 min-w-0">
                                     <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{storyTitle}</bdi>{chapter ? <> · <bdi dir="auto">{chapterTitle}</bdi></> : null}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">{realAuthorName ? <>By <bdi dir="auto">{realAuthorName}</bdi></> : 'Author unavailable'}</p>
