@@ -16,6 +16,16 @@ const estimatedMinutesGuidance = 'Finish chapters to earn estimated reading minu
 
 const isChallengeCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const revealRefreshedHeading = (heading: HTMLHeadingElement | null, trigger: HTMLButtonElement | null) => {
+    if (!heading || !trigger || document.activeElement !== trigger) return;
+    heading.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+        if (document.activeElement !== heading || !heading.isConnected) return;
+        const bounds = heading.getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (bounds.top < 96 || bounds.bottom > height - 68) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+};
 const normalizeChallengeCount = (value: unknown): number | null => {
     const parsed = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
     return isChallengeCount(parsed) ? parsed : null;
@@ -500,7 +510,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             setLoadedOpeningScope(openingDirectoryScope);
             if (preserve) {
                 setPartialEventsStatus(available.length < items.length ? 'still-incomplete' : 'idle');
-                if (available.length === items.length && document.activeElement === partialRequest.trigger) eventHeading.current?.focus({ preventScroll: true });
+                if (available.length === items.length) revealRefreshedHeading(eventHeading.current, partialRequest.trigger);
             }
         })
             .catch(() => { if (active) markError(); })
@@ -554,7 +564,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             ]);
             if (preserve) {
                 setPartialChallengesStatus(available.length < items.length ? 'still-incomplete' : 'idle');
-                if (available.length === items.length && document.activeElement === partialRequest.trigger) challengeHeading.current?.focus({ preventScroll: true });
+                if (available.length === items.length) revealRefreshedHeading(challengeHeading.current, partialRequest.trigger);
             }
         })
             .catch(() => { if (active) markError(); })
