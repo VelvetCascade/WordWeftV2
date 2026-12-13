@@ -172,3 +172,12 @@ html .reader-experience.reader-v2 .reader-conversation-rail { right: 24px; width
   html .ww-app .community-circle-hero-actions { max-width: calc(100% - 88px); }
   html .ww-app .community-circle-art { position: absolute; right: 18px; bottom: 24px; }
 }
+
+@media (forced-colors: active) {
+  /* The active destination must be distinguishable when the soft fill is suppressed. */
+  .v2-bottom-nav a:is([aria-current="page"], [aria-current="location"]) > span {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+}
