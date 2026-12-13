@@ -552,6 +552,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     };
     const renderStory = (book: Book) => {
         const storyTitle = studioStoryTitle(book.title);
+        const StoryTitleHeading = view === 'stories' ? 'h2' : 'h3';
         const latestFirst = [...book.chapters].reverse();
         const lastEditedDraft = recentWriting?.bookId === book.id
             ? book.chapters.find(chapter => chapter.id === recentWriting.chapterId && chapter.status === 'draft')
@@ -563,7 +564,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         const unpublishedEdits = lastEditedPublishedUpdate || latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges === true);
         return <article key={book.id} className="ww-studio-story-row ww-arrive">
         <a className="ww-studio-story-cover" data-studio-story-link={book.id} href={studioPath(book)} tabIndex={-1} aria-hidden="true"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={storyTitle} variant="cover" className="ww-studio-row-cover" /></a>
-        <div className="ww-studio-story-copy"><a data-studio-story-title data-studio-story-link={book.id} href={studioPath(book)} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><h3 dir="auto">{storyTitle}</h3></a><p><bdi dir="auto">{book.genres[0] || book.category || 'Story'}</bdi> · {book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
+        <div className="ww-studio-story-copy"><a data-studio-story-title data-studio-story-link={book.id} href={studioPath(book)} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><StoryTitleHeading dir="auto" className="font-sans tracking-[-0.015em]">{storyTitle}</StoryTitleHeading></a><p><bdi dir="auto">{book.genres[0] || book.category || 'Story'}</bdi> · {book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}</p></div>
         <span className={`ww-studio-status ${book.publicationStatus === 'published' || book.publicationStatus === 'draft' ? book.publicationStatus : 'unknown'}`}>{book.publicationStatus === 'published' ? 'Published' : book.publicationStatus === 'draft' ? 'Private draft' : 'Publication status unavailable'}</span>
         <DisclosureMenu label={`Actions for ${storyTitle}`}><a href={studioPath(book)}><NotebookPen size={16} />Manage chapters</a>{unpublishedEdits && <a href={editPath(book, unpublishedEdits)}><NotebookPen size={16} />Continue unpublished edits</a>}<a href={editPath(book, draft)}><Plus size={16} />{draft ? 'Continue draft' : 'New chapter'}</a>{book.publicationStatus === 'published' && <><button onClick={() => setShareBook(book)}><Share2 size={16} />Share story</button><a href={`/write/analytics?book=${encodeURIComponent(book.id)}`}><BookOpen size={16} />Statistics</a><button onClick={() => { setUnpublishError(''); setUnpublishTarget(book); }} disabled={pendingBookId === book.id}>Return to draft</button></>}</DisclosureMenu>
         </article>;
