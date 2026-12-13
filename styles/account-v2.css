@@ -436,3 +436,15 @@
     flex: none;
   }
 }
+
+/* Keep both words of the Preferences heading legible in the narrow panel. */
+@media (max-width: 165px) {
+  .account-v2-notifications .ww-notification-preferences {
+    padding-inline: 3px;
+  }
+
+  .account-v2-notifications #notification-preferences-heading {
+    font-size: 11.75px;
+    overflow-wrap: anywhere;
+  }
+}
