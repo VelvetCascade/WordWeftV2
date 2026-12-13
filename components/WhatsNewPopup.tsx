@@ -46,7 +46,7 @@ export const WhatsNewPopup: React.FC = () => {
     if (hasDismissed || !isVisible) return null;
 
     return (
-        <div className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-[60] animate-fade-in">
+        <div className="fixed bottom-4 right-4 min-[901px]:bottom-6 md:right-6 max-[900px]:bottom-[calc(76px_+_env(safe-area-inset-bottom,0px))] z-[60] animate-fade-in">
             <div role="region" aria-labelledby="whats-new-title" onFocusCapture={event => {
                 if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) priorNoticeFocus.current = event.relatedTarget;
             }} onKeyDown={event => {
@@ -54,7 +54,7 @@ export const WhatsNewPopup: React.FC = () => {
                 event.preventDefault();
                 event.stopPropagation();
                 handleDismiss(true);
-            }} className="bg-surface dark:bg-dark-surface border border-gray-200/80 dark:border-dark-border shadow-xl rounded-2xl p-5 w-[calc(100vw-2rem)] sm:w-88 md:w-96 relative max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain group">
+            }} className="bg-surface dark:bg-dark-surface border border-gray-200/80 dark:border-dark-border shadow-xl rounded-2xl p-5 w-[calc(100vw-2rem)] sm:w-88 md:w-96 relative max-h-[calc(100dvh-2rem)] max-[900px]:max-h-[calc(100dvh_-_160px_-_env(safe-area-inset-bottom,0px)_-_env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain group">
                 {/* Decorative corner element */}
                 <div className="absolute top-0 right-0 -mt-10 -mr-10 w-32 h-32 bg-accent/15 rounded-full blur-2xl"></div>
 
