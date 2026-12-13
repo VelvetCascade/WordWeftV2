@@ -821,3 +821,35 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
   .ww-manage-workspace-toolbar > .ww-studio-text-link > svg { flex-shrink: 0; }
   .ww-manage-workspace-toolbar .ww-studio-story-menu > summary { min-inline-size: 44px; }
 }
+
+/* Give chapter titles their own line instead of squeezing them beside the menu. */
+@media (max-width: 240px) {
+  .ww-writer-v2 .ww-manage-chapter-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .ww-writer-v2 .ww-manage-chapter-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 4px !important;
+  }
+
+  .ww-writer-v2 .ww-manage-chapter-main > span { width: auto; text-align: start; }
+  .ww-writer-v2 .ww-manage-chapter-copy > [data-studio-chapter-link] {
+    display: block;
+    min-block-size: 44px;
+    align-content: center;
+  }
+
+  .ww-writer-v2 .ww-manage-chapter-meta > span {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-manage-chapter-menu { align-self: flex-end; }
+  .ww-writer-v2 .ww-manage-chapter-menu > summary { min-inline-size: 44px; }
+}
