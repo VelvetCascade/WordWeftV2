@@ -451,7 +451,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-writer-v2 .ww-editor-topbar { min-height: 66px !important; height: 66px; padding: 10px 15px !important; gap: 10px; }
   .ww-writer-v2 .ww-editor-context { gap: 9px; }
   .ww-writer-v2 .ww-editor-context strong { display: none; }
-  .ww-writer-v2 .ww-editor-context > div > span { margin: 0; font-size: 12px; max-width: 130px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ww-writer-v2 .ww-editor-context > div > span { margin: 0; font-size: 12px; line-height: 1.18; max-width: 130px; white-space: normal; overflow-wrap: anywhere; }
   .ww-writer-v2 .ww-editor-context > :is(button, a) { width: 44px; min-height: 44px; }
   .ww-writer-v2 .ww-editor-mobile-save { display: block; margin-top: 5px; color: var(--studio-teal); font-size: 10px; line-height: 1.5; max-width: 115px; }
   .ww-writer-v2 .ww-editor-mobile-save.unsaved { color: #997244; }
