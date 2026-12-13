@@ -920,6 +920,17 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     }, [copiedChapter, currentUser.id]);
     const [{ search: chapterSearch, filter: chapterFilter }, setChapterControls] = useState(() => readChapterControls(bookId, currentUser.id));
     const chapterSearchInput = useRef<HTMLInputElement>(null);
+    const revealChapterSearch = (selectQuery = false) => {
+        const field = chapterSearchInput.current;
+        if (!field) return;
+        field.focus({ preventScroll: true });
+        if (selectQuery) field.select();
+        const bounds = field.getBoundingClientRect();
+        const mobile = window.matchMedia('(max-width: 767px)').matches;
+        if (bounds.top < 96 || bounds.bottom > window.innerHeight - (mobile ? 68 : 12)) {
+            field.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+    };
     const managedChapterListRef = useRef<HTMLDivElement>(null);
     const pendingMoveFocus = useRef<{ ownerId: string; bookId: string; chapterId: string; origin: HTMLElement } | null>(null);
     React.useLayoutEffect(() => {
@@ -1631,11 +1642,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             ? 'Search all statuses keeps the same chapter query and removes the status filter.'
                             : 'Show all chapters clears the chapter search and removes the status filter.'}</p>}<button type="button" aria-describedby={chapterSearch.trim() ? "studio-chapter-filter-recovery" : undefined} onClick={event => {
                             changeChapterControls(canExpandChapterSearch ? chapterSearch : '', 'all');
-                            if (event.detail === 0 && document.activeElement === event.currentTarget) chapterSearchInput.current?.focus();
-                        }}>{canExpandChapterSearch ? 'Search all statuses' : 'Show all chapters'}</button>{chapterSearch.trim() && <button type="button" className="ml-2 min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
-                            chapterSearchInput.current?.focus();
-                            chapterSearchInput.current?.select();
-                        }}>Edit chapter search</button>}</div>}
+                            if (event.detail === 0 && document.activeElement === event.currentTarget) revealChapterSearch();
+                        }}>{canExpandChapterSearch ? 'Search all statuses' : 'Show all chapters'}</button>{chapterSearch.trim() && <button type="button" className="ml-2 min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => revealChapterSearch(true)}>Edit chapter search</button>}</div>}
                     </section>
                 )}
 
