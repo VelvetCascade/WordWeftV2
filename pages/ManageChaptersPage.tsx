@@ -776,7 +776,7 @@ const chapterReads = (count: unknown) => {
     return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
 };
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, duplicating = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
     typeof chapter.id !== 'string' || !chapter.id.trim() ? <div className="ww-manage-chapter-card rounded-lg border p-4">
         <p className="text-xs text-text-body dark:text-dark-text-body">Chapter {(index + 1).toLocaleString()}</p>
         <h4 dir="auto" className="font-semibold [overflow-wrap:anywhere]">{chapterRowTitle(chapter, index)}</h4>
@@ -798,6 +798,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 </div>
                 {movedPosition && <p id={`studio-chapter-moved-${encodeURIComponent(chapter.id)}`} role="status" className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">“<bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>” moved to chapter {movedPosition.toLocaleString()}.</p>}
                 {duplicating && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Creating a private copy of <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
+                {checkingCopy && <p role="status" className="mt-2 text-sm">Checking the saved chapter list…</p>}
                 {moving && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Moving <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
                 {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionErrorTitle && <>Could not move <bdi dir="auto">{rowActionErrorTitle}</bdi>. </>}<bdi dir="auto" className="[overflow-wrap:anywhere]">{rowActionError}</bdi></p>}
             </div>
@@ -826,7 +827,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                     <ShareIcon className="w-4 h-4" /> Share
                 </button>
             )}
-            <button onClick={onDuplicate} disabled={isBusy}>Duplicate as private draft</button>
+            <button onClick={onDuplicate} disabled={isBusy}>{copyNeedsCheck ? 'Check for private copy' : 'Duplicate as private draft'}</button>
             {chapter.status === 'draft' && !chapter.publishedAt && <>{(index === 0 || index + 1 === chapterCount) && <p className="px-3 py-2 text-xs text-text-muted dark:text-dark-text-muted whitespace-normal">{chapterCount === 1 ? 'This is the only chapter. Add another draft to change the order.' : index === 0 ? 'This chapter is already first.' : 'This chapter is already last.'}</p>}{((index > 0 && !canMoveUp) || (index + 1 < chapterCount && !canMoveDown)) && <p className="px-3 py-2 text-xs text-text-muted dark:text-dark-text-muted whitespace-normal">Only neighboring drafts that have never been published can trade places.</p>}<button onClick={event => onMove(-1, event.detail === 0 ? event.currentTarget.closest('details')?.querySelector('summary') : undefined)} disabled={isBusy || !canMoveUp}>{canMoveUp && previousChapterTitle ? <>Move above <bdi dir="auto">{previousChapterTitle}</bdi></> : 'Move up'}</button><button onClick={event => onMove(1, event.detail === 0 ? event.currentTarget.closest('details')?.querySelector('summary') : undefined)} disabled={isBusy || !canMoveDown}>{canMoveDown && nextChapterTitle ? <>Move below <bdi dir="auto">{nextChapterTitle}</bdi></> : 'Move down'}</button></>}
             <button
                 onClick={onDelete}
@@ -896,7 +897,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [chapterActionError, setChapterActionError] = useState<{ bookId: string; ownerId: string; chapterId: string; text: string; failedMoveTitle?: string } | null>(null);
     useEffect(() => { setChapterActionError(null); }, [bookId, currentUser.id, activeTab]);
     const [chapterOrderNotice, setChapterOrderNotice] = useState<{ bookId: string; title: string; chapterId: string; position: number } | null>(null);
-    const [copiedChapter, setCopiedChapter] = useState<{ bookId: string; chapterId: string | null; title?: string } | null>(null);
+    const copyRequestInFlight = useRef(false);
+    const copyScope = JSON.stringify([currentUser.id, bookId]);
+    const activeCopyScope = useRef(copyScope);
+    activeCopyScope.current = copyScope;
+    const copyKey = (chapterId: string) => JSON.stringify([copyScope, chapterId]);
+    const [uncertainCopies, setUncertainCopies] = useState<Record<string, { priorIds: Set<string>; expectedTitle: string }>>({});
+    const [copyCheckNotice, setCopyCheckNotice] = useState<{ scope: string; text: string } | null>(null);
+    const [copiedChapter, setCopiedChapter] = useState<{ bookId: string; chapterId: string | null; title?: string; matchedAfterCheck?: boolean } | null>(null);
     const copiedChapterLink = useRef<HTMLAnchorElement>(null);
     const pendingCopyFocus = useRef<{ ownerId: string; bookId: string; chapterId: string; origin: HTMLElement } | null>(null);
     React.useLayoutEffect(() => {
@@ -1225,16 +1233,48 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const cancelPreflight = () => { preflightSequence.current++; setStagedImport(null); };
     useEffect(() => () => { preflightSequence.current++; }, [bookId]);
     const performChapterAction = async (chapterId: string, direction?: -1 | 1, keyboardOrigin?: HTMLElement | null) => {
-        if (!book || pendingAction || (direction && !canVerifyChapterOrder)) return;
+        if (!book || pendingAction || copyRequestInFlight.current || (direction && !canVerifyChapterOrder)) return;
+        const key = copyKey(chapterId);
+        const previous = direction ? null : uncertainCopies[key];
+        const original = book.chapters.find(chapter => chapter.id === chapterId);
+        if (!direction && !original) return;
+        const history = previous ?? { priorIds: new Set(book.chapters.map(chapter => chapter.id)), expectedTitle: `${original?.title ?? 'Untitled chapter'} (copy)` };
+        const forgetCheck = () => setUncertainCopies(checks => { const next = { ...checks }; delete next[key]; return next; });
         const chapterIds = direction ? movePrivateChapter(book.chapters, chapterId, direction) : null;
         if (direction && !chapterIds) return;
-        setPendingAction(direction ? `reorder-chapter:${chapterId}` : `duplicate-chapter:${chapterId}`);
+        copyRequestInFlight.current = true;
+        setPendingAction(direction ? `reorder-chapter:${chapterId}` : previous ? `check-copy:${chapterId}` : `duplicate-chapter:${chapterId}`);
+        if (!direction) { setCopyCheckNotice(null); setCopiedChapter(null); }
         setErrorMsg(null);
         setChapterOrderNotice(null);
         setChapterActionError(null);
         try {
+            if (previous) {
+                const snapshot = await api.getMe();
+                if (activeCopyScope.current !== copyScope) return;
+                const currentChapters = snapshot?.writtenBooks?.find(story => story.id === bookId)?.chapters;
+                if (!snapshot || snapshot.id !== currentUser.id || !Array.isArray(currentChapters)
+                    || currentChapters.some(chapter => typeof chapter?.id !== 'string' || !chapter.id)
+                    || new Set(currentChapters.map(chapter => chapter.id)).size !== currentChapters.length
+                    || ![...previous.priorIds].every(id => currentChapters.some(chapter => chapter.id === id))) {
+                    throw new Error('Unconfirmed draft copy');
+                }
+                const added = currentChapters.filter(chapter => !previous.priorIds.has(chapter.id));
+                const matches = added.filter(chapter => chapter.status === 'draft' && !chapter.publishedAt && chapter.title === previous.expectedTitle);
+                if (matches.length === 1) {
+                    const copy = matches[0];
+                    pendingCopyFocus.current = keyboardOrigin ? { ownerId: currentUser.id, bookId, chapterId: copy.id, origin: keyboardOrigin } : null;
+                    setCopiedChapter({ bookId, chapterId: copy.id, title: copy.title, matchedAfterCheck: true });
+                } else if (added.length === 0) {
+                    setCopyCheckNotice({ scope: copyScope, text: 'No new private draft was found. You can make a copy now.' });
+                } else throw new Error('Unconfirmed draft copy');
+                forgetCheck();
+                onUserUpdate(snapshot);
+                return;
+            }
             const duplicate = direction ? null : await api.duplicateChapter(bookId, chapterId);
             const updatedUser = duplicate ? duplicate.user : await api.reorderChapters(bookId, chapterIds!);
+            if (activeCopyScope.current !== copyScope) return;
             if (direction) {
                 const ordered = updatedUser.writtenBooks?.find(story => story.id === bookId)?.chapters;
                 if (updatedUser.id !== currentUser.id || !chapterIds || !ordered
@@ -1260,14 +1300,18 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             onUserUpdate(updatedUser);
         }
         catch (failure) {
+            if (activeCopyScope.current !== copyScope) return;
             const detail = failure instanceof Error ? failure.message : '';
             if (direction) {
                 setChapterActionError({ bookId, ownerId: currentUser.id, chapterId, text: detail || 'The chapter order was not confirmed. Check the list before trying again.', failedMoveTitle: chapterRowTitle(book.chapters[book.chapters.findIndex(chapter => chapter.id === chapterId)], book.chapters.findIndex(chapter => chapter.id === chapterId)) });
             } else {
-                setChapterActionError({ bookId, ownerId: currentUser.id, chapterId, text: `Could not duplicate this chapter.${detail ? ` ${detail}` : ''}` });
+                const refused = !previous && failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
+                if (!refused) setUncertainCopies(checks => ({ ...checks, [key]: history }));
+                setChapterActionError({ bookId, ownerId: currentUser.id, chapterId, text: previous ? 'WordWeft still couldn’t confirm the private copy. You can check again.'
+                    : refused ? `Could not duplicate this chapter.${detail ? ` ${detail}` : ''}` : 'WordWeft couldn’t confirm the private copy. Check before making another.' });
             }
         }
-        finally { setPendingAction(null); }
+        finally { copyRequestInFlight.current = false; setPendingAction(null); }
     };
     const undoManuscript = async () => {
         if (!undoImport || pendingAction) return;
@@ -1471,7 +1515,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 destination?.focus({ preventScroll: true });
                             }}>Show moved chapter</button> : <p className="font-semibold" role="status">“<bdi dir="auto">{chapterOrderNotice.title}</bdi>” moved to chapter {chapterOrderNotice.position.toLocaleString()}.</p>}
                         </div>}
-                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>Private draft created: “<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
+                        {copyCheckNotice?.scope === copyScope && <p className="ww-planning-help mb-3" role="status">{copyCheckNotice.text}</p>}
+                        {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>{copiedChapter.matchedAfterCheck ? 'Found a matching private draft: ' : 'Private draft created: '}“<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
                         {!canVerifyChapterOrder && <p className="ww-planning-help mb-3" role="status">Reordering is unavailable because WordWeft couldn’t verify every chapter address. Your manuscript stays where it is.</p>}
                         <div ref={managedChapterListRef} className="ww-manage-chapter-list" onClickCapture={event => {
                             if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -1496,6 +1541,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     nextChapterTitle={index + 1 < book.chapters.length ? chapterRowTitle(book.chapters[index + 1], index + 1) : undefined}
                                     isBusy={pendingAction !== null}
                                     duplicating={pendingAction === `duplicate-chapter:${chapter.id}`}
+                                    checkingCopy={pendingAction === `check-copy:${chapter.id}`}
+                                    copyNeedsCheck={!!uncertainCopies[copyKey(chapter.id)]}
                                     moving={pendingAction === `reorder-chapter:${chapter.id}`}
                                     rowActionError={chapterActionError?.bookId === book.id && chapterActionError.ownerId === currentUser.id && chapterActionError.chapterId === chapter.id ? chapterActionError.text : undefined}
                                     movedPosition={chapterOrderNotice?.bookId === book.id && chapterOrderNotice.chapterId === chapter.id ? chapterOrderNotice.position : undefined}
