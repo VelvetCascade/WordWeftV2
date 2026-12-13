@@ -147,6 +147,11 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     const saved = restoration.current;
     const target = journeyKey && saved?.key === journeyKey && Number.isSafeInteger(saved.pages)
       ? Math.max(1, Math.min(saved.pages, MAX_RESTORED_COMMUNITY_PAGES)) : 1;
+    const entry = readHistoryState();
+    const opened = entry.wordWeftCommunityPostReturn;
+    const postHref = isCurrentHistoryTraversal() && journeyKey && opened?.journeyKey === journeyKey &&
+      opened.entryId === entry.wordWeftEntryId && typeof opened.href === 'string'
+      ? /^\/community\/post\/([^/?#]+)(?:[?#]|$)/.exec(opened.href)?.[1] : undefined;
     const recover = async () => {
       let items: CommunityPost[] = [], next: string | null = null, count = 0;
       const seenCursors = new Set<string>();
@@ -161,6 +166,25 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
           next = readableFeedCursor(result.nextCursor);
           count++;
         } while (next && !seenCursors.has(next) && count < target);
+        // Fresh conversations can move a visited discussion past the pages
+        // restored by Back. Check one extra page only for that destination.
+        if (postHref && count < MAX_RESTORED_COMMUNITY_PAGES && next && !seenCursors.has(next) &&
+            !items.some(post => encodeURIComponent(post.id) === postHref)) {
+          const nextPage = next;
+          try {
+            const result = await api.getFeed({ mode, circle, authorId, type, cursor: nextPage }, controller.signal);
+            if (controller.signal.aborted) return;
+            const { readable, incomplete } = readableFeedItems(result.items);
+            const nextAfter = readableFeedCursor(result.nextCursor);
+            if (readable.some(post => encodeURIComponent(post.id) === postHref) && nextAfter !== nextPage && (nextAfter === null || !seenCursors.has(nextAfter))) {
+              if (incomplete) setIncompleteFeed(true);
+              items = mergeById(items, readable);
+              seenCursors.add(nextPage);
+              next = nextAfter;
+              count++;
+            }
+          } catch { /* An optional lookup must not hide the restored feed or its More button. */ }
+        }
       } catch (failure) {
         if (!controller.signal.aborted) setError(communityError(failure));
       } finally {
