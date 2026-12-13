@@ -137,7 +137,15 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
         if (readerRetryOwner.current !== user.id) { readerRetryOwner.current = null; return; }
         if (portfolioLoading) return;
         readerRetryOwner.current = null;
-        if (profileLoadError && document.activeElement === readingHeading.current) readerRetryButton.current?.focus();
+        if (document.activeElement !== readingHeading.current) return;
+        const target = profileLoadError ? readerRetryButton.current : portfolioHeading.current;
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        const bounds = target.getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (bounds.top < 96 || bounds.bottom > height - 68) {
+            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
     }, [portfolioLoading, profileLoadError, user.id]);
     useLayoutEffect(() => {
         if (retryOwner.current === null) return;
