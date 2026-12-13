@@ -1095,3 +1095,21 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* At high magnification and short viewport heights, scroll the guide as one
+   surface so the section choices do not push its content beyond reach. */
+@media (max-width: 235px) and (max-height: 360px) {
+  .ww-writer-v2 .ww-editor-world-guide {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ww-writer-v2 .ww-editor-world-guide > nav[aria-label="Story guide sections"] {
+    flex: none;
+  }
+
+  .ww-writer-v2 .ww-editor-world-guide > .overflow-y-auto {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
