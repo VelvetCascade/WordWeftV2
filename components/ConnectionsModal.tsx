@@ -270,7 +270,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     {subjectName && !isOwnList && <p id="connections-modal-owner" className="px-3 pt-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{type === "followers" ? "People following " : "People followed by "}<bdi dir="auto">{subjectName}</bdi></p>}
                     {!showLoading && !error && (users.length > 8 || keepNameSearch) && <div className="p-3">
                         <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
-                        <div className="mt-1 flex items-center gap-2"><input id="connections-name-search" ref={connectionInput} onFocus={() => setKeepNameSearch(true)} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
+                        <div className="mt-1 flex flex-wrap items-center gap-2"><input id="connections-name-search" ref={connectionInput} onFocus={() => setKeepNameSearch(true)} type="search" dir="auto" value={connectionComposition ?? connectionQuery}
                             maxLength={nameSearchLimit} aria-describedby={[normalizedQuery && !composingConnectionQuery.current && 'connection-name-search-help',
                                 namePasteWarning && 'connections-name-paste-limit'].filter(Boolean).join(' ') || undefined}
                             onPaste={event => {
@@ -312,8 +312,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                 setNamePasteWarning(false);
                                 setConnectionQuery(event.currentTarget.value);
                             }}
-                            onChange={event => { setNamePasteWarning(false); if (composingConnectionQuery.current) setConnectionComposition(event.currentTarget.value); else setConnectionQuery(event.currentTarget.value); }} className="min-h-11 min-w-0 flex-1 rounded-md border border-current bg-transparent px-2 text-sm"/>
-                            {(connectionComposition ?? connectionQuery) && <button type="button" className="min-h-11 shrink-0 px-2 text-sm underline" onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setNamePasteWarning(false); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear name search</button>}
+                            onChange={event => { setNamePasteWarning(false); if (composingConnectionQuery.current) setConnectionComposition(event.currentTarget.value); else setConnectionQuery(event.currentTarget.value); }} className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-md border border-current bg-transparent px-2 text-sm [&::-webkit-search-cancel-button]:appearance-none"/>
+                            {(connectionComposition ?? connectionQuery) && <button type="button" aria-label="Clear name search" className="min-h-11 min-w-[44px] shrink-0 px-2 text-sm underline focus-visible:outline focus-visible:outline-2" onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setNamePasteWarning(false); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear</button>}
                         </div>
                         {namePasteWarning && <p role="status" id="connections-name-paste-limit" className="mt-2 text-xs">Nothing was pasted. Name search supports up to {nameSearchLimit.toLocaleString()} characters.</p>}
                         {normalizedQuery && !composingConnectionQuery.current && <p id="connection-name-search-help" className="mt-2 text-xs text-text-body dark:text-dark-text-body">{visibleUsers.length ? 'Press Enter or Down Arrow to focus the first match.' : 'Press Enter to see the search result.'}</p>}
