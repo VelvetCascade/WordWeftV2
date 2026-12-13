@@ -2880,12 +2880,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>
                     {book.chapters.length > 12 && <button type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         const list = outlineChapterList.current;
-                        const current = list?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+                        const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
                         if (!list || !current) return;
                         const target = current.getBoundingClientRect();
                         const bounds = list.getBoundingClientRect();
                         list.scrollTo({ top: list.scrollTop + target.top - bounds.top - (list.clientHeight - target.height) / 2, behavior: 'instant' });
-                        if (event.detail === 0) current.focus({ preventScroll: true });
+                        if (event.detail === 0 && current instanceof HTMLAnchorElement) current.focus({ preventScroll: true });
                     }}>Jump to current chapter</button>}
                 </div>
                 <nav ref={outlineChapterList} aria-label="Chapter outline" onKeyDown={handleChapterListKeys}>{book.chapters.map((item, index) => {
