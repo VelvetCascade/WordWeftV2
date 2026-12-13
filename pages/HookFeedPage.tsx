@@ -225,9 +225,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const openingLikeCount = numericOpeningLikeCount?.toLocaleString() ?? null;
     const rawMinutes: unknown = current?.readingMinutes;
     const minutes = typeof rawMinutes === 'string' && /^\d+(?:\.\d+)?$/.test(rawMinutes.trim()) ? Number(rawMinutes) : rawMinutes;
+    const chapterWords = current?.wordCount;
+    const knownShortChapter = typeof chapterWords === 'number' && Number.isSafeInteger(chapterWords) && chapterWords > 0 && chapterWords < 230;
     const openingReadingTime = typeof minutes === 'number' && Number.isFinite(minutes) && minutes >= 0
         ? minutes >= 1 ? `${Math.round(minutes).toLocaleString()} min chapter`
-            : minutes > 0 || openingExcerpt || (current?.wordCount ?? 0) > 0 ? 'Chapter takes under 1 min' : 'Reading time unavailable'
+            : minutes > 0 || knownShortChapter ? 'Chapter takes under 1 min' : 'Reading time unavailable'
         : 'Reading time unavailable';
     const currentLikePending = !!current && (likingOpeningKey === currentOpeningKey || pendingOpeningLikes.has(currentOpeningKey));
     const restoreExpanded = !!current && !!entryExpansion.current
