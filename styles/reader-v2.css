@@ -1015,3 +1015,28 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 200px) {
+  .ww-story-page.ww-story-v2 .ww-story-header-inner {
+    display: flex;
+    height: auto !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding-inline: 8px !important;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-header-inner > button {
+    align-self: flex-start;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-header-inner > div:has(> .ww-story-header-title) {
+    display: none;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
