@@ -174,7 +174,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const cardRef = useRef<HTMLElement>(null);
     const openStoryLink = useRef<HTMLAnchorElement>(null);
     const openAuthorLink = useRef<HTMLAnchorElement>(null);
-    const restoreOpeningFocus = useRef<boolean | HTMLButtonElement>(false);
+    const restoreOpeningFocus = useRef<HTMLElement | null>(null);
+    const openingHeading = useRef<HTMLHeadingElement>(null);
     const feedRecoveryTrigger = useRef<HTMLButtonElement | null>(null);
     const retryOpeningButton = useRef<HTMLButtonElement>(null);
     const emptyOpeningsHeading = useRef<HTMLHeadingElement>(null);
@@ -249,7 +250,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteChanged = !sameTaste(taste, appliedTaste);
     useEffect(() => {
         if (!currentOpeningKey) return;
-        if (previousOpening.current && previousOpening.current !== currentOpeningKey) {
+        if (previousOpening.current && previousOpening.current !== currentOpeningKey && !restoreOpeningFocus.current) {
             cardRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
         }
         previousOpening.current = currentOpeningKey;
@@ -258,10 +259,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     useEffect(() => {
         const origin = restoreOpeningFocus.current;
         if (loading || !origin) return;
-        restoreOpeningFocus.current = false;
+        restoreOpeningFocus.current = null;
         if (document.activeElement !== document.body && document.activeElement !== origin) return;
         if (error) retryOpeningButton.current?.focus();
-        else if (current) cardRef.current?.focus({ preventScroll: true });
+        else if (current) {
+            cardRef.current?.focus({ preventScroll: true });
+            openingHeading.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
         else emptyOpeningsHeading.current?.focus();
     }, [loading, current, error]);
 
@@ -476,7 +480,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         }
         if (event.key === 'ArrowLeft') {
             event.preventDefault();
-            if (remaining === 1) restoreOpeningFocus.current = true;
+            restoreOpeningFocus.current = event.currentTarget;
             advance();
         }
         if (event.key === 'ArrowRight' || event.key === 'Enter') { event.preventDefault(); openStory(); }
@@ -754,7 +758,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <div className="wv-hook-art">{current.coverUrl ? <ResilientImage src={current.coverUrl} alt={`Cover of ${openingTitle}`} fallbackLabel={openingTitle} fallbackMessage="Cover unavailable" variant="cover" className="wv-hook-cover" loading="eager" /> : <div className="wv-hook-art-empty"><BookOpen size={44} aria-hidden="true" /><span>Cover unavailable</span></div>}</div>
                     <div className="wv-hook-reading">
                         <div className="wv-hook-identity"><div className="wv-hook-meta"><span dir="auto">{openingChapterTitle}</span><span>{openingReadingTime}</span></div>
-                        <h2 dir="auto">{openingTitle}</h2>{openingAuthor && openingAuthorId
+                        <h2 ref={openingHeading} dir="auto">{openingTitle}</h2>{openingAuthor && openingAuthorId
                             ? <a className="wv-hook-author" ref={openAuthorLink} href={`/author/${encodeURIComponent(openingAuthorId)}`} onClick={event => {
                                 if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 saveOpeningReturn(event.detail === 0 && document.activeElement === event.currentTarget ? 'author' : undefined);
