@@ -15,3 +15,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Do not force the draft title beside its cover on very narrow screens. */
+@media (max-width: 280px) {
+  .ww-writer-v2 .ww-studio-resume:not(.ww-studio-resume-empty) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ww-writer-v2 .ww-studio-resume > .ww-studio-resume-cover {
+    align-self: flex-start;
+  }
+}
