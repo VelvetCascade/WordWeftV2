@@ -954,3 +954,10 @@
     justify-self: start;
   }
 }
+
+@media (forced-colors: active) {
+  .reader-experience.reader-v2 .reader-settings-panel .reader-segmented button[aria-pressed="true"] {
+    border: 2px solid ButtonText;
+    font-weight: 600;
+  }
+}
