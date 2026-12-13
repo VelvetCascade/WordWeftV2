@@ -61,6 +61,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [alreadyThere, setAlreadyThere] = useState(false);
     const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null } | null>(null);
     const returnedStoryNotice = useRef<HTMLParagraphElement>(null);
+    const keyboardPageJumpButton = useRef<HTMLButtonElement | null>(null);
     const unavailableHere = returnedStoryUnavailable?.path === path ? returnedStoryUnavailable : null;
     useEffect(() => { setReturnedStoryUnavailable(null); setJumpError(false); setAlreadyThere(false); }, [path]);
     useLayoutEffect(() => {
@@ -121,14 +122,16 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         if (data?.loadedCatalogPath !== path || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftCatalogPaginationReturn;
-        if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || (saved.control !== 'page-number' && typeof saved.href !== 'string')) return;
+        if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || (saved.control !== 'page-number' && saved.control !== 'page-submit' && typeof saved.href !== 'string')) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftCatalogPaginationReturn: null });
             if (document.activeElement !== document.body && document.activeElement !== catalogHeading.current) return;
             const links = catalog.current?.querySelectorAll<HTMLAnchorElement>('[data-catalog-pagination] a[href]');
             const destination = (saved.control === 'page-number'
                 ? catalog.current?.querySelector<HTMLInputElement>('[data-catalog-pagination] input[name="page"]')
-                : Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href))
+                : saved.control === 'page-submit'
+                    ? catalog.current?.querySelector<HTMLButtonElement>('[data-catalog-jump-submit]')
+                    : Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href))
                 ?? catalogHeading.current;
             if (!destination) return;
             destination.focus({ preventScroll: true });
@@ -238,6 +241,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
                     <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2 max-[480px]:col-span-2 max-[480px]:grid max-[480px]:grid-cols-[minmax(0,1fr)_auto]" onSubmit={event => {
                         event.preventDefault();
+                        const keyboardButton = keyboardPageJumpButton.current;
+                        keyboardPageJumpButton.current = null;
                         const value = new FormData(event.currentTarget).get('page');
                         const separator = new Intl.NumberFormat().formatToParts(1000).find(part => part.type === 'group')?.value;
                         const pageText = typeof value === 'string' ? value.trim() : '';
@@ -256,14 +261,18 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         setAlreadyThere(false);
                         const entryId = readHistoryState().wordWeftEntryId;
                         const field = event.currentTarget.elements.namedItem('page');
-                        updateHistoryState({ wordWeftCatalogPaginationReturn: entryId && document.activeElement === field
-                            ? { entryId, path, control: 'page-number' } : null });
+                        const active = document.activeElement;
+                        const control = active === field ? 'page-number' : keyboardButton && active === keyboardButton ? 'page-submit' : null;
+                        updateHistoryState({ wordWeftCatalogPaginationReturn: entryId && control
+                            ? { entryId, path, control } : null });
                         navigatePath(wantedPage === 1 ? route.path : `${route.path}?page=${wantedPage}`);
                     }}>
                         <label className="grid min-w-0 gap-1 text-xs font-semibold">Page number
                             <input defaultValue={route.page.toLocaleString(undefined, { useGrouping: false })} key={path} name="page" type="text" inputMode="numeric" onChange={() => { setJumpError(false); setAlreadyThere(false); }} aria-invalid={jumpError || undefined} aria-describedby={jumpError ? "catalog-page-jump-error" : undefined} title={`Enter a page number from ${(1).toLocaleString()} to ${jumpPageLimit.toLocaleString()}`} className="h-11 w-24 max-w-full rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2 max-[480px]:!w-full max-[480px]:!min-w-0" />
                         </label>
-                        <button className="wv-button" type="submit">Go to page</button>{jumpError && <p id="catalog-page-jump-error" data-catalog-jump-feedback role="alert" className="w-full text-center text-sm max-[480px]:col-span-2">Enter a whole page number from {(1).toLocaleString()} to {jumpPageLimit.toLocaleString()}.</p>}{alreadyThere && !jumpError && <p data-catalog-jump-feedback role="status" className="w-full text-center text-sm max-[480px]:col-span-2">You’re already on page {route.page.toLocaleString()}.</p>}
+                        <button className="wv-button focus-visible:outline focus-visible:outline-2" data-catalog-jump-submit type="submit" onClick={event => {
+                            keyboardPageJumpButton.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+                        }}>Go to page</button>{jumpError && <p id="catalog-page-jump-error" data-catalog-jump-feedback role="alert" className="w-full text-center text-sm max-[480px]:col-span-2">Enter a whole page number from {(1).toLocaleString()} to {jumpPageLimit.toLocaleString()}.</p>}{alreadyThere && !jumpError && <p data-catalog-jump-feedback role="status" className="w-full text-center text-sm max-[480px]:col-span-2">You’re already on page {route.page.toLocaleString()}.</p>}
                     </form>
                 </nav>
             )}
