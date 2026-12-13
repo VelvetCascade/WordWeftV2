@@ -79,6 +79,7 @@ const ReviewCard: React.FC<{
   const [saving, setSaving] = useState(false);
   const savingReview = useRef(false);
   const [message, setMessage] = useState('');
+  const clearSaveReceipt = () => setMessage(previous => previous === 'Review saved.' ? '' : previous);
   const [downloading, setDownloading] = useState(false);
   const downloadingFile = useRef(false);
   const [downloadError, setDownloadError] = useState('');
@@ -156,10 +157,10 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Pasted writing sample</dt><dd dir="auto" className="[unicode-bidi:plaintext]">{application.pastedWritingSample || 'Not provided'}</dd></div>
         </dl>
         <div className="fw-admin-review">
-          <label className="fw-field">Application status<select aria-describedby={`${reviewNotesId}-story`} disabled={saving} value={status} onChange={event => setStatus(event.target.value as FoundingWriterApplicationStatus)}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label className="fw-field">Application status<select aria-describedby={`${reviewNotesId}-story`} disabled={saving} value={status} onChange={event => { setStatus(event.target.value as FoundingWriterApplicationStatus); clearSaveReceipt(); }}>{Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
           <label className="fw-field">Admin notes <small>Private</small><textarea dir="auto" className="[unicode-bidi:plaintext]" readOnly={saving} maxLength={reviewNotesLimit} value={notes}
               aria-describedby={notesPasteWarning ? `${reviewNotesId}-count ${reviewNotesId}-paste` : `${reviewNotesId}-count`}
-              onChange={event => { setNotes(event.target.value); setNotesPasteWarning(false); }}
+              onChange={event => { setNotes(event.target.value); setNotesPasteWarning(false); clearSaveReceipt(); }}
               onPaste={event => {
                 if (saving) return;
                 const field = event.currentTarget;
