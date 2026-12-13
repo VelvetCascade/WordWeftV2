@@ -23,6 +23,12 @@ const normalizeCircleCount = (circle: Circle): Circle => {
 };
 const circleMemberLabel = (value: unknown) =>
   hasCircleMemberCount(value) ? `${value.toLocaleString()} ${value === 1 ? 'member' : 'members'}` : 'Member count unavailable';
+const hideMobileCircleRules = (details: HTMLDetailsElement) => {
+  const summary = details.querySelector('summary');
+  details.open = false;
+  summary?.focus({ preventScroll: true });
+  summary?.scrollIntoView({ block: 'center', behavior: 'instant' });
+};
 const MODES: { mode: FeedMode; label: string; icon: typeof Compass }[] = [{ mode: 'discover', label: 'Discover', icon: Compass }, { mode: 'following', label: 'Following', icon: Users }, { mode: 'circles', label: 'Circles', icon: MessageCircle }, { mode: 'saved', label: 'Saved', icon: Bookmark }];
 const communityJourneyPath = () => window.location.pathname + window.location.search;
 type CommunityDeskEntry = { viewerId: string; path: string };
@@ -215,9 +221,20 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           if (event.detail === 0) event.currentTarget.closest('.community-mobile-circles')?.querySelector('select')?.focus({ preventScroll: true });
           setRetry(value => value + 1);
         }}>Retry circle list</button></div>}</div>
-        {circle && <details key={circle.id} className="community-compact-rules">
+        {circle && <details key={circle.id} className="community-compact-rules" onKeyDown={event => {
+          if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+              event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+          event.preventDefault();
+          event.stopPropagation();
+          hideMobileCircleRules(event.currentTarget);
+        }}>
           <summary>Circle rules</summary>
-          <div className="community-rules">{localRules}</div>
+          <div className="community-rules">{localRules}
+            <button type="button" className="community-button mt-3 min-h-11" onClick={event => {
+              const details = event.currentTarget.closest('details');
+              if (details) hideMobileCircleRules(details);
+            }}>Hide circle rules</button>
+          </div>
         </details>}
         {circleSlug && !circle && !loadingCircles && !error ? <CommunityEmpty title="This circle isn’t available.">Choose another circle to find a conversation.<a href="/community" className="community-button">Explore conversations</a></CommunityEmpty> : <>
           <nav className="community-feed-tabs" aria-label="Community feeds">{MODES.map(item => <a key={item.mode} href={communityFeedLink(item.mode).slice(1)} aria-current={mode === item.mode && !moderating && !circleSlug ? 'page' : undefined} onClick={event => {
