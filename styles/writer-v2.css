@@ -1113,3 +1113,42 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     overflow: visible;
   }
 }
+
+/* Let the character scan title use a full row without pushing Close off screen. */
+@media (max-width: 205px) {
+  .ww-editor-scanner > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .ww-editor-scanner > header > div {
+    display: contents;
+  }
+
+  .ww-editor-scanner > header .ww-studio-eyebrow {
+    grid-area: 1 / 1;
+    align-self: center;
+    font-size: 9px;
+    letter-spacing: .02em;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-scanner > header h2 {
+    grid-area: 2 / 1 / 2 / -1;
+    display: block;
+    margin: 0;
+    font-size: clamp(.9375rem, 12vw, 1.0625rem);
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-scanner > header h2 > svg {
+    display: none;
+  }
+
+  .ww-editor-scanner > header > button {
+    grid-area: 1 / 2;
+  }
+}
