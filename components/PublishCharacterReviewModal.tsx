@@ -175,7 +175,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                             <div className="flex flex-col gap-2">
                                 <div className="flex justify-between items-end">
                                     <label htmlFor="publish-character-role" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Role</label>
-                                    <span className="text-xs text-gray-400">{(currentDraft.role || '').length}/50</span>
+                                    <span className="text-xs text-text-body dark:text-gray-400">{(currentDraft.role || '').length}/50</span>
                                 </div>
                                 <input
                                     id="publish-character-role" disabled={isSaving}
@@ -192,7 +192,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                             <div className="flex flex-col gap-2">
                                 <div className="flex justify-between items-end">
                                     <label htmlFor="publish-character-bio" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Short Bio</label>
-                                    <span className="text-xs text-gray-400">{(currentDraft.description || '').length}/500</span>
+                                    <span className="text-xs text-text-body dark:text-gray-400">{(currentDraft.description || '').length}/500</span>
                                 </div>
                                 <textarea
                                     id="publish-character-bio" disabled={isSaving}
@@ -208,7 +208,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                             <div className="flex flex-col gap-2">
                                 <div className="flex justify-between items-end">
                                     <label htmlFor="publish-character-goal" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Goal / Motivation</label>
-                                    <span className="text-xs text-gray-400">{(currentDraft.goal || '').length}/200</span>
+                                    <span className="text-xs text-text-body dark:text-gray-400">{(currentDraft.goal || '').length}/200</span>
                                 </div>
                                 <input
                                     id="publish-character-goal" disabled={isSaving}
