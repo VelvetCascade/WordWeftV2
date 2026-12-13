@@ -25,7 +25,7 @@ import { ShareModal } from '../components/ShareModal';
 import { ChapterDisclaimerModal } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
 import parse, { attributesToProps, domToReact } from 'html-react-parser';
-import { replaceReaderChapter, returnToStory } from '../utils/navigation';
+import { navigatePath, replaceReaderChapter, returnToStory } from '../utils/navigation';
 import { readReaderPreferences } from '../utils/runtimeLifecycle';
 import { LAMP_FINE_POINTER_QUERY, LAMP_REDUCED_MOTION_QUERY, readLampMode, type LampReadingMode } from '../utils/lampReading';
 import { ReaderLamp } from '../components/ReaderLamp';
@@ -34,7 +34,7 @@ import { manuscriptProgress } from '../utils/readerProgress';
 import { isReadingFinished, mergeReadingSnapshots } from '../utils/readingJourney';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 import { ReaderSignInGate } from '../components/ReaderSignInGate';
-import { consumeReaderResumeIntent, readerChapterPath, saveReaderAuthIntent, type ReaderAuthView } from '../utils/readerAuthIntent';
+import { consumeReaderResumeIntent, readReaderAuthIntent, readerChapterPath, saveReaderAuthIntent, type ReaderAuthView } from '../utils/readerAuthIntent';
 import { ensureCipherFontLoaded, preloadCipherFonts } from '../utils/cipherFont';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
@@ -1750,7 +1750,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             authChoice: authView,
         });
         const linkedPassage = readerEntryQueryRef.current?.get('paragraph');
-        saveReaderAuthIntent({
+        const intent = saveReaderAuthIntent({
             returnPath: readerChapterPath(book.id, chapter.id),
             passageIndex: linkedPassage && /^\d+$/.test(linkedPassage) ? Number(linkedPassage) : undefined,
             bookId: book.id,
@@ -1761,6 +1761,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             discussionCommentId,
             scrollY: window.scrollY,
         });
+        const saved = readReaderAuthIntent();
+        if (intent && (saved?.createdAt !== intent.createdAt || saved.returnPath !== intent.returnPath || saved.authView !== authView)) {
+            // Match the HTML gate when private browsing or storage restrictions
+            // keep the richer in-session handoff from being saved.
+            const auth = new URLSearchParams({ returnChapter: intent.returnPath });
+            if (authView === 'signup') auth.set('view', 'signup');
+            navigatePath(`/auth?${auth.toString()}`);
+            return;
+        }
         window.location.hash = '/auth';
     };
 
