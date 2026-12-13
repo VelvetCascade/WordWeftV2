@@ -42,7 +42,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     const [partialConnections, setPartialConnections] = useState(false);
     const [partialLoading, setPartialLoading] = useState(false);
     const [partialFailed, setPartialFailed] = useState(false);
-    const partialRetry = useRef<{ scope: string; trigger: HTMLButtonElement } | null>(null);
+    const partialRetry = useRef<{ scope: string; trigger: HTMLButtonElement; keyboard: boolean } | null>(null);
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
     const [followChecks, setFollowChecks] = useState<Record<string, { wasFollowing: boolean }>>({});
     const followCheckKey = (targetId: string) => JSON.stringify([viewerId, targetId]);
@@ -117,7 +117,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                 }));
                 setLoadedScope(listScope);
                 if (preserveUsers && readable.length === data.length && document.activeElement === retryingPartial?.trigger) {
-                    (connectionInput.current ?? dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]'))?.focus({ preventScroll: true });
+                    const target = connectionInput.current ?? dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]');
+                    target?.focus({ preventScroll: true });
+                    if (retryingPartial.keyboard) requestAnimationFrame(() => {
+                        if (target && document.activeElement === target) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    });
                 }
             }).catch(failure => {
                 if (!active) return;
@@ -332,7 +336,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                         <p id="partial-connection-list" role="status">{partialFailed ? 'Couldn’t load the missing connections. The available profiles are still below.' : 'Some connections couldn’t be shown.'}</p>
                         <button type="button" className="min-h-11 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby="partial-connection-list" aria-disabled={partialLoading || undefined} aria-busy={partialLoading || undefined} onClick={event => {
                             if (partialLoading || partialRetry.current) return;
-                            partialRetry.current = { scope: listScope, trigger: event.currentTarget };
+                            partialRetry.current = { scope: listScope, trigger: event.currentTarget, keyboard: event.detail === 0 };
                             setRetry(value => value + 1);
                         }}>{partialLoading ? 'Retrying missing connections…' : 'Retry missing connections'}</button>
                     </div>}
