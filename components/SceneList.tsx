@@ -30,7 +30,16 @@ const restoreSceneFilters = (bookId: string, ownerId: string): SceneFilters => {
     };
 };
 export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters = [], compact = false }) => {
-    const {data:scenes,setData:setScenes,loading,loadError,retry}=usePlanningCollection<Scene>(bookId,useCallback(()=>api.getScenesByBookId(bookId),[bookId,ownerId]));
+    const {data:loadedScenes,setData:setScenes,loading,loadError,retry}=usePlanningCollection<Scene>(bookId,useCallback(()=>api.getScenesByBookId(bookId),[bookId,ownerId]));
+    const scenes = React.useMemo(() => {
+        const seen = new Set<string>();
+        return loadedScenes.filter(scene => {
+            if (!scene.id) return true;
+            if (seen.has(scene.id)) return false;
+            seen.add(scene.id);
+            return true;
+        });
+    }, [loadedScenes]);
     const characterData=usePlanningCollection<Character>(bookId,useCallback(()=>api.getCharactersByBookId(bookId),[bookId,ownerId]));
     const characters=characterData.data;
     const [view,setView]=useState<'list'|'timeline'>(()=>new URLSearchParams(location.search).get('view')==='timeline'?'timeline':'list');
