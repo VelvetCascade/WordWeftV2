@@ -1654,7 +1654,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const readingStatusKey = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
     const readingStatusLabel = readingStatusKey === 'ongoing' ? 'Ongoing' : readingStatusKey === 'hiatus' ? 'Hiatus' : readingStatusKey === 'completed' ? 'Completed' : 'Status unavailable';
     const storyAuthor = book.author;
-    const storyAuthorName = typeof storyAuthor?.name === "string" ? storyAuthor.name.trim() : "";
+    const storyAuthorName = typeof storyAuthor?.name === "string" ? decodeLegacyStoryText(storyAuthor.name).trim() : "";
     const isStoryAuthor = Boolean(storyAuthor?.id && currentUser?.id === storyAuthor.id);
     const storySummary = [book.description, book.summary].map(value => {
         if (typeof value !== 'string') return '';

@@ -22,8 +22,9 @@ const cardByline = book => {
 };
 const storyByline = (book, prefix = 'By ') => {
   const author = publicBookAuthor(book);
-  if (!author) return 'Author unavailable';
-  return prefix + (author.id ? `<a href="${authorPath(author.id)}">${h(author.name)}</a>` : h(author.name));
+  const name = author && plainText(author.name.replaceAll('<', '&lt;'));
+  if (!name) return 'Author unavailable';
+  return prefix + (author.id ? `<a dir="auto" href="${authorPath(author.id)}">${h(name)}</a>` : `<bdi dir="auto">${h(name)}</bdi>`);
 };
 const publicCover = (book, { decorative = false } = {}) => {
   const source = safeImage(book.coverUrl);
