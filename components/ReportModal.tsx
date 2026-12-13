@@ -23,6 +23,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const [description, setDescription] = useState('');
     const [pasteWarning, setPasteWarning] = useState('');
     const pasteWarningId = React.useId();
+    const pasteWarningRef = useRef<HTMLElement>(null);
     const noteLimitId = React.useId();
     const reportErrorId = React.useId();
     const contextLabelId = React.useId();
@@ -184,8 +185,13 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                         if (incoming && excess > 0) {
                             event.preventDefault();
                             setPasteWarning(`Nothing was pasted. Shorten the note by ${excess.toLocaleString()} ${excess === 1 ? 'character' : 'characters'} to stay within ${REPORT_NOTE_LIMIT.toLocaleString()} characters.`);
+                            requestAnimationFrame(() => {
+                                if (field.isConnected && document.activeElement === field) {
+                                    pasteWarningRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                                }
+                            });
                         }
-                    }} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small id={noteLimitId}>{description.length.toLocaleString()} of {REPORT_NOTE_LIMIT.toLocaleString()} characters</small>{noteAtLimit && <small role="status" className="block font-semibold">Note limit reached. Remove text to add more.</small>}{pasteWarning && <small id={pasteWarningId} role="status" className="report-error">{pasteWarning}</small>}</label>
+                    }} placeholder="Share links, chapter details, or context that will help a moderator review this." /><small id={noteLimitId}>{description.length.toLocaleString()} of {REPORT_NOTE_LIMIT.toLocaleString()} characters</small>{noteAtLimit && <small role="status" className="block font-semibold">Note limit reached. Remove text to add more.</small>}{pasteWarning && <small ref={pasteWarningRef} id={pasteWarningId} role="status" className="report-error">{pasteWarning}</small>}</label>
                     <p className="report-privacy">Your identity is not shared with the reported user. Deliberately false or abusive reports may lead to account action.</p>
                     {error && <p ref={errorRef} dir="auto" className="report-error [overflow-wrap:anywhere]" role="alert" id={reportErrorId} tabIndex={-1}>{error}</p>}
                     {receiptUnconfirmed && <a href="/contact" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Ask support to check the report (opens in a new tab)</a>}
