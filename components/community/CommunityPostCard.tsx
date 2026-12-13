@@ -128,7 +128,13 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   useLayoutEffect(() => {
     if (!restoreWarningToggle.current) return;
     restoreWarningToggle.current = false;
-    warningToggle.current?.focus({ preventScroll: true });
+    const control = warningToggle.current;
+    if (!control) return;
+    control.focus({ preventScroll: true });
+    const bounds = control.getBoundingClientRect();
+    const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    // Opening or closing a long warning can move the replacement button out of view.
+    if (!control.contains(hit)) control.scrollIntoView({ block: 'center', behavior: 'instant' });
   }, [revealed]);
   const setWarningRevealed = (next: boolean, event: React.MouseEvent<HTMLButtonElement>) => {
     restoreWarningToggle.current = event.detail === 0 && document.activeElement === event.currentTarget;
