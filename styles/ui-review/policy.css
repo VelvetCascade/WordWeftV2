@@ -64,3 +64,21 @@
     width: 32%;
   }
 }
+
+@media (max-width: 280px) {
+  .ww-app .wv-legal .wv-policy-mobile > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-app .wv-legal .wv-policy-mobile > summary > span {
+    grid-area: 2 / 1;
+  }
+
+  .ww-app .wv-legal .wv-policy-mobile > summary::after {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+  }
+}
