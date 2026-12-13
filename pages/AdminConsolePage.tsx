@@ -98,6 +98,12 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
     && Number.isSafeInteger(item.signups) && item.signups >= 0
     && Number.isSafeInteger(item.stories) && item.stories >= 0) ?? [];
   const maximum = activity.reduce((max, item) => Math.max(max, item.signups, item.stories), 1);
+  const countPhrase = (count: number, singular: string, plural: string) => `${number(count)} ${count === 1 ? singular : plural}`;
+  const signupLabel = (count: number) => countPhrase(count, 'signup', 'signups');
+  const storyLabel = (count: number) => countPhrase(count, 'story', 'stories');
+  const dayLabel = (day: string) => recordedDate(day + 'T12:00:00')?.toLocaleDateString(undefined, {
+    month: 'short', day: 'numeric', year: 'numeric',
+  }) ?? day;
   return <>
     <div className="ac-metrics">
       <Metric label="Total members" value={data.users} detail={overviewCount(data.newUsers7d) === null ? 'New member count unavailable.' : `+${overviewCountText(data.newUsers7d)} in the last 7 days`} />
@@ -113,15 +119,22 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
         {activity.length === 0 ? <p className="ac-muted" role="status">{rawActivity?.length === 0 ? 'No daily activity has been recorded.' : 'Activity chart unavailable.'}</p> : <>
           <div className="ac-chart-legend"><span><i className="ac-dot signups" /> Signups</span><span><i className="ac-dot stories" /> New stories</span></div>
           {rawActivity && activity.length < rawActivity.length && <p className="ac-muted">Some days could not be shown.</p>}
-          <div className="ac-chart" role="img" aria-label={activity.map(item => `${item.day}: ${item.signups} signups, ${item.stories} stories`).join('; ')}>
+          <div className="ac-chart" role="img" aria-label={activity.map(item => `${dayLabel(item.day)}: ${signupLabel(item.signups)}, ${storyLabel(item.stories)}`).join('; ')}>
             {activity.map(item => <div className="ac-chart-day" key={item.day}>
               <div className="ac-chart-bars">
-                <div className="ac-bar signups" style={{ height: `${item.signups === 0 ? 0 : Math.max(3, item.signups / maximum * 100)}%`, minHeight: item.signups === 0 ? 0 : undefined }} title={`${item.signups} signups`} />
-                <div className="ac-bar stories" style={{ height: `${item.stories === 0 ? 0 : Math.max(3, item.stories / maximum * 100)}%`, minHeight: item.stories === 0 ? 0 : undefined }} title={`${item.stories} stories`} />
+                <div className="ac-bar signups" style={{ height: `${item.signups === 0 ? 0 : Math.max(3, item.signups / maximum * 100)}%`, minHeight: item.signups === 0 ? 0 : undefined }} title={signupLabel(item.signups)} />
+                <div className="ac-bar stories" style={{ height: `${item.stories === 0 ? 0 : Math.max(3, item.stories / maximum * 100)}%`, minHeight: item.stories === 0 ? 0 : undefined }} title={storyLabel(item.stories)} />
               </div>
               <span>{recordedDate(item.day + 'T12:00:00')?.toLocaleDateString(undefined, { weekday: 'short' })}</span>
             </div>)}
           </div>
+          <details className="ac-activity-counts">
+            <summary className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">View daily counts</summary>
+            <ul>{activity.map(item => <li key={item.day}>
+              <time dateTime={item.day}>{dayLabel(item.day)}</time>
+              <span>{signupLabel(item.signups)} · {storyLabel(item.stories)}</span>
+            </li>)}</ul>
+          </details>
         </>}
       </section>
       <section className="ac-panel">

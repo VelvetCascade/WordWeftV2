@@ -200,3 +200,9 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     text-underline-offset: 4px;
   }
 }
+
+.ac-activity-counts { margin-block-start: 12px; border-block-start: 1px solid var(--ac-line); }
+.ac-activity-counts summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--ac-ink); font-weight: 650; }
+.ac-activity-counts ul { display: grid; gap: 8px; margin-block-end: 8px; }
+.ac-activity-counts li { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; padding-block: 6px; border-block-end: 1px solid var(--ac-line); color: var(--ac-copy); }
+.ac-activity-counts time { font-weight: 650; color: var(--ac-ink); }
