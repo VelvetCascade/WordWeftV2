@@ -4,7 +4,7 @@ import type { CommunityPost, FeedQuery } from '../../types/community';
 import { communityError, mergeById, POST_LABELS } from '../../utils/community';
 import { CommunityEmpty, CommunityError, CommunityLoading, useCommunitySession } from './CommunityShared';
 import { CommunityPostCard } from './CommunityPostCard';
-import { readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../../utils/navigation';
 
 const MAX_RESTORED_COMMUNITY_PAGES = 12;
@@ -97,6 +97,35 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     : !authorId && /^\/community(?:\/circle\/[^/]+)?$/.test(window.location.pathname)
       ? JSON.stringify([entryPath, viewerId, mode, circle ?? null, type ?? null])
       : null;
+  const rememberPostReturn = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!journeyKey || event.defaultPrevented || event.button !== 0 || event.detail !== 0
+      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('.community-post-title a, .community-post-actions a');
+    const href = link?.getAttribute('href');
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!link || document.activeElement !== link || !href?.startsWith('/community/post/') || !entryId) return;
+    updateHistoryState({ wordWeftCommunityPostReturn: { journeyKey, entryId, href, title: !!link.closest('.community-post-title') } });
+    flushHistoryState();
+  };
+  useLayoutEffect(() => {
+    if (!journeyKey || loading || error || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const opened = state.wordWeftCommunityPostReturn;
+    if (!opened?.entryId || opened.entryId !== state.wordWeftEntryId || opened.journeyKey !== journeyKey
+      || typeof opened.href !== 'string' || typeof opened.title !== 'boolean') return;
+    updateHistoryState({ wordWeftCommunityPostReturn: undefined });
+    const active = document.activeElement;
+    if (active !== document.body && active?.id !== 'main-content') return;
+    const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
+    const link = Array.from(feed.current?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
+      .find(candidate => candidate.getAttribute('href') === opened.href);
+    if (!link) return;
+    link.focus({ preventScroll: true });
+    const box = link.getBoundingClientRect();
+    if (box.top < 72 || box.bottom > window.innerHeight - 64) {
+      link.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }, [error, journeyKey, loading, posts]);
   useEffect(() => {
     const controller = new AbortController();
     generation.current += 1;
@@ -198,7 +227,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     setPosts(previous => previous.filter(post => post.id !== id));
   };
   if (restricted) return <CommunityEmpty title="Make this space your own">Sign in to see {mode === 'following' ? 'the writers you follow' : mode === 'saved' ? 'your saved conversations' : 'your joined circles'}.<button className="community-button primary" onClick={requireAuth}>Sign in to continue</button></CommunityEmpty>;
-  return <div ref={feed} role="region" aria-label="Community conversations" tabIndex={-1} className="community-feed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-busy={loading || loadingMore}>
+  return <div ref={feed} onClickCapture={rememberPostReturn} role="region" aria-label="Community conversations" tabIndex={-1} className="community-feed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-busy={loading || loadingMore}>
     {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
         ? previous.map(item => item.id === updated.id ? updated : item)
         : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}

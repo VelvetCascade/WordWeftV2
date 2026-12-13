@@ -214,6 +214,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const hasNextPage = listedBooks.length > page * pageSize;
 
     const publishedPageHeading = useRef<HTMLHeadingElement>(null);
+    const communityPostsHeading = useRef<HTMLHeadingElement>(null);
+    const communityJump = useRef<{ keyboard: boolean } | null>(null);
+    useLayoutEffect(() => {
+        const jump = communityJump.current;
+        const heading = communityPostsHeading.current;
+        if (!jump || activeTab !== 'posts' || !heading) return;
+        communityJump.current = null;
+        if (jump.keyboard) heading.focus({ preventScroll: true });
+        const rect = heading.getBoundingClientRect();
+        window.scrollBy({ top: (rect.top + rect.bottom - window.innerHeight) / 2, behavior: 'instant' });
+    }, [activeTab]);
     const paginationTrigger = useRef<HTMLAnchorElement | null>(null);
     const publishedStoryGrid = useRef<HTMLDivElement>(null);
     const [missingReturnedStory, setMissingReturnedStory] = useState<{ authorId: string; page: number; href: string } | null>(null);
@@ -848,7 +859,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             })}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
-                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{authorName}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
+                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2 ref={communityPostsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{authorName}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
                 {selectedTab === 'published' && (
                     <>
                         <h2 id="author-published-stories" aria-describedby={showMissingPublishedStory ? "author-returned-story-status" : undefined} ref={publishedPageHeading} tabIndex={-1} className="mb-4 scroll-mt-[136px] text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories{(page > 1 || hasNextPage) && <> · Page {page.toLocaleString()}</>}</h2>
@@ -910,8 +921,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => document.getElementById("author-public-shelves")?.focus({ preventScroll: true }));
                                     }}>Browse this member’s public shelves</a>}
                                     <button type="button" className="mt-2 min-h-11 rounded-sm px-3 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                                        communityJump.current = { keyboard: event.detail === 0 && document.activeElement === event.currentTarget };
+                                        setFocusedTab('posts');
                                         setActiveTab('posts');
-                                        if (event.detail === 0 && document.activeElement === event.currentTarget) document.getElementById('author-tab-posts')?.focus();
                                     }}>View community activity</button>
                                 </>}
                             </div>
