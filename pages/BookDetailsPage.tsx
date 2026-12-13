@@ -802,6 +802,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const keepReadableReviewsOnReload = useRef(false);
     const [reviewsAttempt, setReviewsAttempt] = useState(0);
     const reviewRecoveryHeading = useRef<HTMLHeadingElement>(null);
+    const reviewRetryProgress = useRef<HTMLParagraphElement>(null);
     const reviewRetryButton = useRef<HTMLButtonElement>(null);
     const keyboardReviewRetry = useRef<{ bookId: string; viewerId: string | null; trigger: HTMLButtonElement } | null>(null);
     const guideQuery = new URLSearchParams(window.location.search).get('tab');
@@ -847,11 +848,20 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             keyboardReviewRetry.current = null;
             return;
         }
-        if (reviewsLoading) return;
-        keyboardReviewRetry.current = null;
-        if (document.activeElement === document.body || document.activeElement === pending.trigger) {
-            (reviewsError || partialReviews ? reviewRetryButton : reviewRecoveryHeading).current?.focus();
+        const focusIfStillRetrying = (target: HTMLElement | null) => {
+            const active = document.activeElement;
+            if (!target || (active !== document.body && active !== pending.trigger && active !== reviewRetryProgress.current)) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            const height = window.visualViewport?.height ?? window.innerHeight;
+            if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        };
+        if (reviewsLoading) {
+            focusIfStillRetrying(reviewRetryProgress.current);
+            return;
         }
+        keyboardReviewRetry.current = null;
+        focusIfStillRetrying((reviewsError || partialReviews ? reviewRetryButton : reviewRecoveryHeading).current);
     }, [activeTab, bookId, partialReviews, reviewsError, reviewsLoading, storyViewerId]);
     const [returnedChapterUnavailable, setReturnedChapterUnavailable] = useState(false);
     useEffect(() => { setReturnedChapterUnavailable(false); }, [bookId, chapterSearch, storyViewerId]);
@@ -2007,7 +2017,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             <h3 ref={reviewRecoveryHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Community Reviews</h3>
                             {storyIsPrivateDraft ? <p>Public reviews aren’t available while this story is a private draft.</p> : <>
                             {deletedReviewReceipt?.bookId === bookId && deletedReviewReceipt.reviewerId === currentUser?.id && !currentUserReview && <p role="status" className="mb-4 font-medium">Your review was deleted.</p>}
-                            {reviewsLoading && <p role="status">Loading reviews…</p>}
+                            {reviewsLoading && <p ref={reviewRetryProgress} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p id="story-reviews-load-error" dir="auto" className="[overflow-wrap:anywhere]">{reviewsError}</p><button type="button" ref={reviewRetryButton} className="v2-button secondary" aria-describedby="story-reviews-load-error" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                     keyboardReviewRetry.current = { bookId, viewerId: storyViewerId, trigger: event.currentTarget };
