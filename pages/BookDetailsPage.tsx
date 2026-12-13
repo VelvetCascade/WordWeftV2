@@ -1707,9 +1707,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const bounds = link.getBoundingClientRect();
         const x = bounds.left + bounds.width / 2;
         const y = bounds.top + Math.min(20, bounds.height / 2);
-        if (y < 0 || y >= window.innerHeight || document.elementFromPoint(x, y)?.closest('.v2-nav-wrap,.v2-bottom-nav')) {
-            // The chapter can be inside the viewport but still hidden by fixed navigation.
-            link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        if (y < 0 || y >= window.innerHeight || !link.contains(document.elementFromPoint(x, y))) {
+            // Fixed navigation can obscure the title. Don't center an oversized title and hide its start.
+            revealChapterTitle(link);
         }
     };
     const revealChapterTitle = (link: HTMLElement, behavior: ScrollBehavior = 'instant') => {
