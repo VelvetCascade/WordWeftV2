@@ -66,10 +66,12 @@ export const AdminDecisionModal: React.FC<{
           onChange={event => setNote(event.target.value)}
           placeholder="Additional context for other administrators reviewing this action…" />
         <small id="ac-decision-note-help">This note goes in the admin moderation log. No email is sent.</small>
-        {error && <p className="ac-decision-error" role="alert">{error}</p>}
+        {error && <p id="ac-decision-save-error" className="ac-decision-error" role="alert">{error}</p>}
         <div className="ac-dialog-actions">
           <button type="button" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="submit" className={isRemoval ? 'ac-danger' : 'ac-primary'} disabled={saving || reason.trim().length < 10}>
+          <button type="submit" className={`${isRemoval ? 'ac-danger' : 'ac-primary'} aria-busy:cursor-wait aria-busy:opacity-50`}
+            disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-busy={saving || undefined}
+            aria-describedby={error ? 'ac-decision-save-error' : undefined}>
             {saving ? 'Applying action…' : target.action === 'SUSPEND' ? 'Suspend member'
               : target.action === 'REINSTATE' ? 'Reinstate member'
               : target.action === 'REMOVE' ? 'Remove from public view' : 'Restore story'}
