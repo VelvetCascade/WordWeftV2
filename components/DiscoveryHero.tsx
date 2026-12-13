@@ -55,7 +55,19 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
       const trigger = keyboardRetryTrigger.current;
       keyboardRetryTrigger.current = null;
       if (!loadError && trigger && (document.activeElement === trigger || document.activeElement === document.body)) {
-        section.current?.querySelector<HTMLElement>(".v2-hero-book[href], [data-hero-empty-focus]")?.focus({ preventScroll: true });
+        const target = section.current?.querySelector<HTMLElement>(".v2-hero-book[href], [data-hero-empty-focus]");
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        const bounds = target.getBoundingClientRect();
+        const safeTop = document.querySelector('.v2-nav')?.getBoundingClientRect().bottom ?? 0;
+        const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+        const safeBottom = dock && dock.height > 0 ? dock.top : window.innerHeight;
+        if (bounds.top < safeTop || bounds.bottom > safeBottom) {
+          const offset = bounds.height > safeBottom - safeTop
+            ? bounds.top - safeTop - 4
+            : (bounds.top + bounds.bottom - safeTop - safeBottom) / 2;
+          window.scrollBy({ top: offset, behavior: 'instant' });
+        }
       }
     }
   }, [isLoading, loadError, retryRequested]);
