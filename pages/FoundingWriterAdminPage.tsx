@@ -17,9 +17,16 @@ const completionLabels: Record<FoundingWriterApplication['expectedCompletionPeri
   MORE_THAN_6_MONTHS: 'More than 6 months',
 };
 
-const safeDate = (value: string) => {
-  const date = typeof value === "string" && value.trim() ? new Date(value) : null;
-  return date && Number.isFinite(date.getTime()) ? date : null;
+const submissionDate = (value: unknown) => {
+  const text = typeof value === "string" ? value.trim() : "";
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(text)?.[0];
+  if (!day) return null;
+  const calendar = new Date(day);
+  if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) return null;
+  if (day === text) return { date: calendar, dateTime: day, dayOnly: true };
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(text)) return null;
+  const date = new Date(text);
+  return Number.isFinite(date.getTime()) ? { date, dateTime: date.toISOString(), dayOnly: false } : null;
 };
 
 const chapterTotalLabel = (total: unknown) => typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total.toLocaleString() : "Not available";
@@ -104,12 +111,14 @@ const ReviewCard: React.FC<{
     }
   };
 
-  const submittedAt = safeDate(application.createdAt);
+  const submittedAt = submissionDate(application.createdAt);
   return (
     <details className="fw-admin-card">
       <summary>
         <div>
-          <span className="fw-eyebrow">{application.genre} · {submittedAt ? <>Submitted <time dateTime={submittedAt.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(submittedAt)}</time></> : "Submission date unavailable"}</span>
+          <span className="fw-eyebrow">{application.genre} · {submittedAt ? <>Submitted <time dateTime={submittedAt.dateTime}>{new Intl.DateTimeFormat(undefined, submittedAt.dayOnly
+            ? { dateStyle: "medium", timeZone: "UTC" }
+            : { dateStyle: "medium", timeStyle: "short" }).format(submittedAt.date)}</time>{submittedAt.dayOnly && <> · Time not recorded</>}</> : "Submission date unavailable"}</span>
           <h2 id={`${reviewNotesId}-story`} dir="auto" className="[overflow-wrap:anywhere]">{application.storyTitle}</h2>
           <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null} · <bdi dir="ltr">{application.email}</bdi></p>
         </div>
