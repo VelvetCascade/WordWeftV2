@@ -244,7 +244,7 @@ const CommentItem: React.FC<{
                 </div>
 
                 <div className="flex justify-end gap-3 mt-2">
-                    {(!viewerId || (comment.userId !== viewerId && comment.user?.id !== viewerId)) && <button onClick={() => onReport(comment)} className="text-xs font-semibold text-gray-400 hover:text-danger">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>}
+                    {(!viewerId || (comment.userId !== viewerId && comment.user?.id !== viewerId)) && <button onClick={() => onReport(comment)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded text-xs font-semibold text-gray-400 hover:text-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{onSignInToReply ? 'Sign in to report' : 'Report'}</button>}
                     <button
                         ref={replyTriggerRef}
                         aria-describedby={`reader-reply-context-${encodeURIComponent(comment.id)}`}
