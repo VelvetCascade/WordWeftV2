@@ -7,6 +7,16 @@ import { canShowCommunityContent, commentVisibilityDelta, communityError, commun
 import { ReportModal } from '../ReportModal';
 import { CommunityAuthor, CommunityEmpty, CommunityError, CommunityLoading, CommunityModal, useCommunitySession } from './CommunityShared';
 
+const revealCommunityComment = (comment: HTMLElement) => {
+  const viewport = window.visualViewport?.height ?? window.innerHeight;
+  const available = viewport - 96 - 68; // leave room for the top and bottom navigation
+  comment.focus({ preventScroll: true });
+  comment.scrollIntoView({
+    block: comment.getBoundingClientRect().height > available ? 'start' : 'center',
+    behavior: 'instant',
+  });
+};
+
 const COMMUNITY_COMMENT_LENGTH = 2000;
 const readableComment = (comment: CommunityComment, postId: string) => !!comment && typeof comment.id === 'string' && !!comment.id.trim()
   && comment.postId === postId && typeof comment.body === 'string';
@@ -206,11 +216,10 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
       dismissAction();
     } catch (err) { setActionError(communityError(err)); } finally { pendingReview.current = false; setPending(false); }
   };
-  return <article className={`community-comment focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2${linked ? " outline outline-2 outline-offset-2 outline-accent" : ""}`} id={`comment-${comment.id}`} tabIndex={-1} aria-label={linked ? 'Linked comment' : undefined}>
+  return <article className={`community-comment scroll-mt-[96px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2${linked ? " outline outline-2 outline-offset-2 outline-accent" : ""}`} id={`comment-${comment.id}`} tabIndex={-1} aria-label={linked ? 'Linked comment' : undefined}>
     {orphan && <p className="community-muted">Reply to an earlier comment{parentLoaded ? <> · <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
       const parent = document.getElementById(`comment-${comment.parentCommentId}`);
-      parent?.focus({ preventScroll: true });
-      parent?.scrollIntoView({ block: 'center' });
+      if (parent) revealCommunityComment(parent);
     }}>Go to parent comment</button></> : onLookForParent ? <> · <button type="button" className="min-h-11 font-semibold underline aria-disabled:opacity-60" aria-disabled={loadingEarlier || undefined} aria-busy={loadingEarlier || undefined} onClick={event => {
       if (!loadingEarlier) onLookForParent(event.detail === 0 ? event.currentTarget : undefined);
     }}>{loadingEarlier ? 'Looking for the parent comment…' : 'Look for the parent comment'}</button></> : hasMore ? ' · Load more to find the full thread.' : ' · The parent comment is not available.'}</p>}
@@ -396,8 +405,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       setDeferredLinkedComment(linkedId);
       return;
     }
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'center' });
+    revealCommunityComment(target);
   }, [linkedId, linkedComment, loading, more]);
   useEffect(() => {
     if (!linkedId || linkedComment || loading || more || error || announcedMissingLink.current === linkedId) return;
@@ -438,8 +446,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
         const target = document.getElementById(`comment-${linkedComment.id}`);
         if (!target || !commentSection.current?.contains(target)) return;
         setDeferredLinkedComment(null);
-        target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: 'center' });
+        revealCommunityComment(target);
       }}>Go to linked comment</button>
     </div>}
     {commentLinkInvalid && !loading && <p role="status" className="community-muted">This comment link couldn’t be read. You can still browse the conversation below.</p>}
