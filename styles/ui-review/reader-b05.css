@@ -14,7 +14,10 @@
 }
 
 /* Keep the short action sheet's title and Close visible while it scrolls. */
-@media (max-height: 420px) and (orientation: landscape) {
+@media (max-height: 420px) {
+  html .reader-experience.reader-v2 .reader-more-panel {
+    scroll-padding-block-start: 64px;
+  }
   html .reader-experience.reader-v2 .reader-more-panel > div:first-child {
     position: sticky;
     z-index: 1;
@@ -23,6 +26,22 @@
     padding: 8px 24px;
     background: var(--reader-panel-solid);
   }
+
+  html .reader-experience.reader-v2 .reader-more-panel > div:first-child::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 24px;
+    background: inherit;
+    pointer-events: none;
+  }
+}
+
+html .reader-experience.reader-v2 .reader-more-panel > div:first-child > button {
+  justify-content: center;
+  flex: 0 0 44px;
+  min-inline-size: 44px;
 }
 
 /* The close icon is 24px wide; give it the same target width as the other controls. */
