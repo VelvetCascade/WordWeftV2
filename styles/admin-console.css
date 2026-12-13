@@ -373,3 +373,16 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 
   .ac-shell .ac-sidebar-links > a > svg:last-child { display: none; }
 }
+
+/* Do not force the overview's catalog text wider than its card. */
+@media (max-width: 260px) {
+  .ac-shell .ac-summary { padding-inline: 8px; }
+
+  .ac-shell .ac-summary h2 { font-size: 21px; }
+
+  .ac-shell .ac-summary > div:first-child {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+}
