@@ -40,7 +40,7 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
     const idPrefix = React.useId();
     const linkedCharacterName = (id: string) => {
         const name = Array.isArray(characters) ? characters.find(character => character?.id === id)?.name : undefined;
-        return typeof name === 'string' && name.trim() ? name : 'Character unavailable';
+        return (typeof name === 'string' && decodeStoryBibleText(name).trim()) || 'Character unavailable';
     };
     const readableDetail = (detail: unknown) => typeof detail === "string" && detail.trim() ? decodeStoryBibleText(detail) || "Detail text unavailable." : "Detail text unavailable.";
     return <div className="ww-bible-entries">{entries.map(entry => {
