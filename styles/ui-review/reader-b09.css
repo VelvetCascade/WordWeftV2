@@ -21,3 +21,29 @@
 .ww-story-page.ww-story-v2 .ww-story-shelves-panel label:has(> input[type="checkbox"]) > span:last-child {
   white-space: nowrap;
 }
+
+@media (max-width: 480px) and (max-height: 440px) {
+  .ww-story-page.ww-story-v2 .ww-story-shelves-panel {
+    padding-block-start: 0;
+    padding-inline: 12px;
+    scroll-padding-block-start: 64px;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-shelves-panel > div:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    gap: 6px;
+    margin: 0 -12px 12px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--reading-line);
+    background: var(--reading-panel);
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-shelves-panel > div:first-child > h3 {
+    min-width: 0;
+    font-size: 17px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+}
