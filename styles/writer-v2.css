@@ -759,3 +759,10 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     line-height: 1.2;
   }
 }
+
+@media (forced-colors: active) {
+    .ww-studio-story-filters [role="tab"][aria-selected="false"] {
+        border-bottom-width: 0;
+        padding-bottom: 2px;
+    }
+}
