@@ -1214,8 +1214,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         if (resume.discussionCommentId) {
                             pendingDiscussionResume.current = { chapterId: selectedChapterId, commentId: resume.discussionCommentId };
                         }
+                        const linkedPassage = resume.discussionCommentId ? undefined : resume.passageIndex;
+                        if (linkedPassage !== undefined) {
+                            const query = readerEntryQueryRef.current ?? new URLSearchParams();
+                            if (!query.has('paragraph')) query.set('paragraph', String(linkedPassage));
+                            readerEntryQueryRef.current = query;
+                        } else {
+                            window.setTimeout(() => window.scrollTo({ top: resume.scrollY, behavior: 'instant' }), 100);
+                        }
                         setResumeAnnouncement("You're signed in — keep reading");
-                        window.setTimeout(() => window.scrollTo({ top: resume.scrollY, behavior: 'instant' }), 100);
                     }
                 }
             })
@@ -1553,8 +1560,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             accessState: chapterContent?.access || 'AUTH_REQUIRED',
             authChoice: authView,
         });
+        const linkedPassage = readerEntryQueryRef.current?.get('paragraph');
         saveReaderAuthIntent({
             returnPath: readerChapterPath(book.id, chapter.id),
+            passageIndex: linkedPassage && /^\d+$/.test(linkedPassage) ? Number(linkedPassage) : undefined,
             bookId: book.id,
             chapterId: chapter.id,
             chapterIndex: currentChapterIndex,

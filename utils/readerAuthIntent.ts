@@ -9,6 +9,7 @@ export interface ReaderAuthIntent {
     source: ReaderGateSource;
     authView: ReaderAuthView;
     discussionCommentId?: string;
+    passageIndex?: number;
     scrollY: number;
     createdAt: number;
     completed: boolean;
@@ -22,6 +23,7 @@ export interface ReaderAuthIntentInput {
     source?: ReaderGateSource;
     authView?: ReaderAuthView;
     discussionCommentId?: string;
+    passageIndex?: number;
     scrollY?: number;
     now?: number;
 }
@@ -52,6 +54,8 @@ export function createReaderAuthIntent(input: ReaderAuthIntentInput): ReaderAuth
         authView: input.authView === 'signup' ? 'signup' : 'login',
         ...(typeof input.discussionCommentId === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(input.discussionCommentId)
             ? { discussionCommentId: input.discussionCommentId } : {}),
+        ...(typeof input.passageIndex === 'number' && Number.isSafeInteger(input.passageIndex) && input.passageIndex >= 0
+            ? { passageIndex: input.passageIndex } : {}),
         scrollY: finiteNonNegativeInteger(input.scrollY),
         createdAt: Number.isFinite(input.now) ? Number(input.now) : Date.now(),
         completed: false,
@@ -96,6 +100,7 @@ export function readReaderAuthIntent(
             source: value.source,
             authView: value.authView,
             discussionCommentId: value.discussionCommentId,
+            passageIndex: value.passageIndex,
             scrollY: value.scrollY,
             now: value.createdAt,
         });

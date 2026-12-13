@@ -41,10 +41,12 @@ test('reader auth intent normalizes unsafe scroll and index values', () => {
         bookId: 'b',
         chapterId: 'c',
         chapterIndex: -5,
+        passageIndex: -1,
         scrollY: Number.POSITIVE_INFINITY,
     });
 
     assert.equal(intent?.chapterIndex, 0);
+    assert.equal(intent?.passageIndex, undefined);
     assert.equal(intent?.scrollY, 0);
 });
 
@@ -56,14 +58,16 @@ test('only a completed matching reader intent can be consumed', () => {
         removeItem: (key: string) => { values.delete(key); },
     };
     saveReaderAuthIntent({
-        returnPath: '/book/b/chapter/c', bookId: 'b', chapterId: 'c', now: Date.now(),
+        returnPath: '/book/b/chapter/c', bookId: 'b', chapterId: 'c', now: Date.now(), passageIndex: 0,
     }, storage);
     assert.equal(consumeReaderResumeIntent('b', 'c', storage), null);
 
     saveReaderAuthIntent({
-        returnPath: '/book/b/chapter/c', bookId: 'b', chapterId: 'c', now: Date.now(),
+        returnPath: '/book/b/chapter/c', bookId: 'b', chapterId: 'c', now: Date.now(), passageIndex: 0,
     }, storage);
     markReaderAuthComplete(storage);
-    assert.equal(consumeReaderResumeIntent('b', 'c', storage)?.completed, true);
+    const resumed = consumeReaderResumeIntent('b', 'c', storage);
+    assert.equal(resumed?.completed, true);
+    assert.equal(resumed?.passageIndex, 0);
     assert.equal(values.size, 0);
 });
