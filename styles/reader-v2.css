@@ -145,6 +145,7 @@
 .ww-library-v2 .ww-library-heading-v2 > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--reading-umber); font-size: 12px; font-weight: 500; }
 .ww-library-v2 .ww-library-status-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--reading-line); margin-bottom: 22px; overflow-x: auto; }
 .ww-library-v2 .ww-library-status-tabs button { display: flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 48px; font: 400 12px Rubik, sans-serif; color: var(--reading-muted); border-bottom: 2px solid transparent; }
+.ww-library-v2 .ww-library-status-tabs button:focus-visible { outline-offset: -3px; }
 .ww-library-v2 .ww-library-status-tabs button.is-active { color: var(--reading-ink); font-weight: 600; border-color: var(--reading-ink); }
 .ww-library-v2 .ww-library-tools-v2 { display: grid; grid-template-columns: minmax(200px, 1fr) auto auto auto; gap: 12px; margin-bottom: 28px; }
 .ww-library-v2 .ww-library-filter-input,
