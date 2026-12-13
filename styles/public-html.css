@@ -1,4 +1,21 @@
 /* Public HTML must also work before JavaScript starts. */
+/* Keep chapter links comfortable to tap above the phone breakpoint too. */
+@media (width > 700px) and (pointer: coarse) {
+  .seo-landing .seo-pagination[aria-label="Chapters"] {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+
+  .seo-landing .seo-pagination[aria-label="Chapters"] > a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    padding: 0.625rem 0.25rem;
+  }
+}
+
 .seo-landing {
   overflow-wrap: anywhere;
 }
