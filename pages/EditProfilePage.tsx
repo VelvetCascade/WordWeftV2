@@ -517,6 +517,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     passwordFormRef.current?.querySelector<HTMLInputElement>(`#${field}`)?.focus();
   }
   function clearPasswordFieldError(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
+    setPasswordSuccess(null);
     setPasswordFieldError(error => error && (error.field === field || (field === 'newPassword' && error.field === 'confirmPassword')) ? null : error);
   }
   function passwordFieldMessage(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
@@ -567,7 +568,6 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setTimeout(() => setPasswordSuccess(null), 3000);
     } catch (err: any) {
       setPasswordError(err.message || "Failed to update password.");
     } finally {
@@ -625,6 +625,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             ] as const).map(([id, label, description]) => (
               <button type="button" key={id} aria-label={label} aria-current={activeSection === id ? 'true' : undefined} onClick={event => {
                 if (activeSection === id) return;
+                if (activeSection === 'security') setPasswordSuccess(null);
                 focusNewSection.current = event.detail === 0;
                 setActiveSection(id);
               }} className={activeSection === id ? 'active' : ''}>
