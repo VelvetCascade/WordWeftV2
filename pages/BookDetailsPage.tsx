@@ -1657,8 +1657,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi>{storyDisplayTitle}</bdi></h1>
-                        {storyAuthor?.id && storyAuthorName ? <a className="ww-story-author-v2" href={`/author/${encodeURIComponent(storyAuthor.id)}`}><ResilientImage src={storyAuthor.avatarUrl} alt="" aria-hidden="true" fallbackLabel={storyAuthorName} className="w-11 h-11 rounded-full" /><span><strong><bdi>{storyAuthorName}</bdi></strong><small>Writer</small></span></a>
-                            : <div className="ww-story-author-v2"><span><strong>{storyAuthorName || 'Author unavailable'}</strong></span></div>}
+                        {storyAuthor?.id && storyAuthorName ? <a className="ww-story-author-v2 max-w-full" href={`/author/${encodeURIComponent(storyAuthor.id)}`}><ResilientImage src={storyAuthor.avatarUrl} alt="" aria-hidden="true" fallbackLabel={storyAuthorName} className="w-11 h-11 shrink-0 rounded-full" /><span className="min-w-0 [overflow-wrap:anywhere]"><strong><bdi>{storyAuthorName}</bdi></strong><small>Writer</small></span></a>
+                            : <div className="ww-story-author-v2 max-w-full"><span className="min-w-0 [overflow-wrap:anywhere]"><strong><bdi>{storyAuthorName || 'Author unavailable'}</bdi></strong></span></div>}
                         <div className="ww-story-actions-v2">{readActionHref ? <a ref={node => { readingPlaceAction.current = node; }} className={`ww-story-read-action ${hasStartedReading ? 'is-resume' : ''}`} aria-describedby={resumeChapterName ? "story-resume-chapter" : undefined} href={readActionHref} onClick={event => {
                             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                             event.preventDefault();

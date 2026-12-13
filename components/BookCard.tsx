@@ -43,8 +43,8 @@ export function StoryCardAuthor({ author, prefix = false, linkClassName }: { aut
   const id = typeof author?.id === "string" ? author.id.trim() : "";
   if (!name) return <>Author unavailable</>;
   return <>{prefix && 'by '}{id
-    ? <a href={`/author/${encodeURIComponent(id)}`} className={linkClassName}><bdi>{name}</bdi></a>
-    : <bdi>{name}</bdi>}</>;
+    ? <a href={`/author/${encodeURIComponent(id)}`} className={`whitespace-normal [overflow-wrap:anywhere] ${linkClassName ?? ''}`}><bdi>{name}</bdi></a>
+    : <bdi className="whitespace-normal [overflow-wrap:anywhere]">{name}</bdi>}</>;
 }
 
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true, mobileGenreBelowCover = false }) => {
