@@ -1590,8 +1590,17 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? chapters.length - 1
             : Math.min(chapters.length - 1, Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)));
         event.preventDefault();
-        chapters[next]?.focus({ preventScroll: true });
-        chapters[next]?.scrollIntoView({ block: 'nearest' });
+        const link = chapters[next];
+        if (!link) return;
+        link.focus({ preventScroll: true });
+        link.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        const bounds = link.getBoundingClientRect();
+        const x = bounds.left + bounds.width / 2;
+        const y = bounds.top + Math.min(20, bounds.height / 2);
+        if (y < 0 || y >= window.innerHeight || document.elementFromPoint(x, y)?.closest('.v2-nav-wrap,.v2-bottom-nav')) {
+            // The chapter can be inside the viewport but still hidden by fixed navigation.
+            link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        }
     };
     const showSavedChapterInContents = () => {
         if (savedChapterHiddenBySearch) {
