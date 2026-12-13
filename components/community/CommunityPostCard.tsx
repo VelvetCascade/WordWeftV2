@@ -222,15 +222,33 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const manualShareLink = useRef<HTMLInputElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
   const manualShareTrigger = useRef<HTMLButtonElement | null>(null);
+  const returnFromManualShare = useRef<'keyboard' | 'pointer' | null>(null);
   const shareAttempt = useRef(0);
   const shareInFlight = useRef(false);
   const [sharing, setSharing] = useState(false);
   useLayoutEffect(() => {
-    if (!manualShareUrl) return;
+    if (!manualShareUrl) {
+      const returnMethod = returnFromManualShare.current;
+      returnFromManualShare.current = null;
+      const target = shareButton.current;
+      if (!returnMethod || !target || (document.activeElement !== document.body && document.activeElement !== target)) return;
+      target.focus({ preventScroll: returnMethod === 'keyboard' });
+      if (returnMethod === 'keyboard') {
+        const bounds = target.getBoundingClientRect();
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+      return;
+    }
     const trigger = manualShareTrigger.current;
     manualShareTrigger.current = null;
     if (trigger && document.activeElement === trigger) manualShareLink.current?.focus();
   }, [manualShareUrl]);
+  const hideManualShare = (method: 'keyboard' | 'pointer') => {
+    shareAttempt.current++;
+    returnFromManualShare.current = method;
+    setManualShareUrl('');
+  };
   const share = async (event: React.MouseEvent<HTMLButtonElement>) => {
     if (shareInFlight.current) return;
     shareInFlight.current = true;
@@ -410,22 +428,17 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       {active && <p role="status" aria-atomic="true" className={shared ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{shared ? 'Discussion link copied.' : ''}</p>}
     </>}
     {manualShareUrl && <div className="px-4 pb-4" onKeyDown={event => {
-      if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
       event.stopPropagation();
-      shareAttempt.current++;
-      setManualShareUrl('');
-      shareButton.current?.focus();
+      hideManualShare('keyboard');
     }}>
       <label className="community-field">
         <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
         <input ref={manualShareLink} aria-label="Discussion link" readOnly value={manualShareUrl} onFocus={event => event.currentTarget.select()} />
       </label>
-      <button type="button" className="community-button min-h-11" onClick={() => {
-        shareAttempt.current++;
-        setManualShareUrl('');
-        shareButton.current?.focus();
-      }}>Hide link</button>
+      <button type="button" className="community-button min-h-11" onClick={event => hideManualShare(event.detail === 0 ? 'keyboard' : 'pointer')}>Hide link</button>
     </div>}
     {error && !action && <p className="community-error" role="alert">{error}</p>}
     {editing && circle && <CommunityComposer circles={[circle]} editing={post} onClose={() => setEditing(false)} onSaved={updated => onUpdate(updated)} />}
