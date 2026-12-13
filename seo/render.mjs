@@ -26,16 +26,17 @@ const storyByline = (book, prefix = 'By ') => {
   if (!name) return 'Author unavailable';
   return prefix + (author.id ? `<a dir="auto" href="${authorPath(author.id)}">${h(name)}</a>` : `<bdi dir="auto">${h(name)}</bdi>`);
 };
+const bookDisplayTitle = book => plainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story';
 const publicCover = (book, { decorative = false } = {}) => {
   const source = safeImage(book.coverUrl);
   if (source === DEFAULT_IMAGE) return `<span class="seo-missing-cover"${decorative ? ' aria-hidden="true"' : ''}>No cover available</span>`;
-  return `<img src="${h(source)}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
+  return `<img src="${h(source)}" alt="${h(`Cover of ${bookDisplayTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
 };
 const cardSynopsis = book => {
   const summary = typeof book.summary === 'string' ? excerpt(book.summary) : '';
   return summary || (typeof book.description === 'string' ? excerpt(book.description) : '') || 'No synopsis available.';
 };
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(plainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story')}</h2></a>${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
   const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;
@@ -57,7 +58,7 @@ const readerGate = (book, chapters, chapter, locked) => {
   returnQuery.set('view', 'signup');
   const signUp = '/auth?' + returnQuery;
   const availablePreview = locked ? chapters.find(item => item.access === 'PREVIEW') : undefined;
-  return `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading">${locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue ${h(publicBookTitle(book))} by signing in. You’ll return to this chapter after signing in.` : 'Sign in to finish this chapter and continue through the story. You’ll return to this chapter after signing in.'}</p><p><a href="${h(signIn)}">Sign in</a> <a href="${h(signUp)}">Create account</a></p>${availablePreview ? `<a href="${chapterPath(book.id, availablePreview.id)}">Read the preview</a>` : ''}</section>`;
+  return `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading">${locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue ${h(bookDisplayTitle(book))} by signing in. You’ll return to this chapter after signing in.` : 'Sign in to finish this chapter and continue through the story. You’ll return to this chapter after signing in.'}</p><p><a href="${h(signIn)}">Sign in</a> <a href="${h(signUp)}">Create account</a></p>${availablePreview ? `<a href="${chapterPath(book.id, availablePreview.id)}">Read the preview</a>` : ''}</section>`;
 };
 
 const warningRow = (label, values) => {
@@ -87,7 +88,7 @@ export function renderPublicBody(route, data) {
       const target = chapters[position];
       return target ? `<a href="${chapterPath(book.id, target.id)}">${label}: <bdi dir="auto">${h(chapterDisplayTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</a>` : '';
     };
-    return wrapPublic(`<a href="${bookPath(book.id)}"><bdi dir="auto">${h(publicBookTitle(book))}</bdi></a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1 dir="auto">${h(chapterDisplayTitle(chapter, index))}</h1></header>${preview && chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warningRows ? `<aside class="seo-content-notes" aria-label="Content notes">${warningRows}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${previewText || '<p>No preview text is available for this chapter.</p>'}</article>` : ''}${readerGate(book, chapters, chapter, !preview)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
+    return wrapPublic(`<a href="${bookPath(book.id)}"><bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1 dir="auto">${h(chapterDisplayTitle(chapter, index))}</h1></header>${preview && chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warningRows ? `<aside class="seo-content-notes" aria-label="Content notes">${warningRows}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${previewText || '<p>No preview text is available for this chapter.</p>'}</article>` : ''}${readerGate(book, chapters, chapter, !preview)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
   }
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
   const storyDisclaimer = paragraphs(book.customDisclaimer);
@@ -107,7 +108,7 @@ export function renderPublicBody(route, data) {
     : startReading;
   const description = plainText(book.description) !== String(book.summary ?? '').trim() ? paragraphs(book.description) : '';
   const about = description ? `<section><h2>About this story</h2>${description}</section>` : '';
-  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow">${h(book.category || 'Original fiction')}</p><h1 dir="auto">${h(publicBookTitle(book))}</h1><p>${storyByline(book)}</p><p>${h(typeof book.readingStatus === 'string' && book.readingStatus.trim() || 'Status unavailable')} · ${chapters.length} published ${chapters.length === 1 ? 'chapter' : 'chapters'}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div><p>${h(book.summary)}</p>${storyGuidance}${readingActions}</div></header>${about}${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2><ol class="seo-chapters">${chapters.map((ch, index) => `<li><a href="${chapterPath(book.id, ch.id)}"><bdi dir="auto">${h(chapterDisplayTitle(ch, index))}</bdi></a> <span>${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</ol></section>`);
+  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow">${h(book.category || 'Original fiction')}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p><p>${h(typeof book.readingStatus === 'string' && book.readingStatus.trim() || 'Status unavailable')} · ${chapters.length} published ${chapters.length === 1 ? 'chapter' : 'chapters'}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div><p>${h(book.summary)}</p>${storyGuidance}${readingActions}</div></header>${about}${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2><ol class="seo-chapters">${chapters.map((ch, index) => `<li><a href="${chapterPath(book.id, ch.id)}"><bdi dir="auto">${h(chapterDisplayTitle(ch, index))}</bdi></a> <span>${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</ol></section>`);
 }
 
 export function documentHtml(template, meta, body, { noindex = false, persistNoindex = false } = {}) {
