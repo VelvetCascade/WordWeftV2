@@ -294,7 +294,7 @@ export const PrivacyPage: React.FC = () => {
 
                 <Section number="7" title="Data Retention">
                     <div className="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-border mt-2">
-                        <table className="w-full text-sm">
+                        <table className="w-full text-sm max-[300px]:table-fixed max-[300px]:[overflow-wrap:anywhere] max-[300px]:[&_th]:px-2 max-[300px]:[&_td]:px-2">
                             <thead>
                                 <tr className="bg-gray-50 dark:bg-dark-surface-alt">
                                     <th className="text-left px-4 py-3 font-semibold text-text-rich dark:text-dark-text-rich">Data Type</th>
