@@ -31,3 +31,24 @@
   letter-spacing: .1em;
   text-transform: uppercase;
 }
+
+/* Keep the full footer reachable when two side-by-side groups no longer fit. */
+@media (max-width: 260px) {
+  html .ww-app .ww-footer :is(.ww-footer-inner, .ww-footer-bottom) {
+    min-inline-size: 0;
+    padding-inline: 8px !important;
+    overflow-wrap: anywhere;
+  }
+
+  html .ww-app .ww-footer :is(.ww-footer-inner, .ww-footer-links) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html .ww-app .ww-footer-brand {
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  html .ww-app .ww-footer-cta { max-inline-size: 100%; }
+}
