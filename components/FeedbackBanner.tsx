@@ -8,12 +8,16 @@ interface Props {
 
 export const FeedbackBanner: React.FC<Props> = ({ visible, onDismiss }) => {
     const [exiting, setExiting] = useState(false);
+    const previousFocus = React.useRef<HTMLElement | null>(null);
 
     if (!visible && !exiting) return null;
 
-    const handleDismiss = () => {
+    const handleDismiss = (keyboardTrigger?: HTMLElement) => {
+        if (exiting) return;
+        const target = keyboardTrigger ? previousFocus.current : null;
         setExiting(true);
         setTimeout(() => {
+            if (target?.isConnected && document.activeElement === keyboardTrigger) target.focus({ preventScroll: true });
             setExiting(false);
             onDismiss();
         }, 300);
@@ -21,6 +25,17 @@ export const FeedbackBanner: React.FC<Props> = ({ visible, onDismiss }) => {
 
     return (
         <div
+            onFocusCapture={event => {
+                if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) {
+                    previousFocus.current = event.relatedTarget;
+                }
+            }}
+            onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                handleDismiss(event.target instanceof HTMLElement ? event.target : undefined);
+            }}
             className={`ww-feedback-banner fixed bottom-0 left-0 right-0 z-40 transition-all duration-300 ease-out
                 ${visible && !exiting ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full'}`}
         >
@@ -33,13 +48,13 @@ export const FeedbackBanner: React.FC<Props> = ({ visible, onDismiss }) => {
                     <div className="flex items-center gap-3 flex-shrink-0">
                         <a
                             href="/feedback"
-                            onClick={handleDismiss}
+                            onClick={() => handleDismiss()}
                             className="text-accent font-semibold text-sm hover:underline"
                         >
                             Share feedback
                         </a>
                         <button
-                            onClick={handleDismiss}
+                            onClick={event => handleDismiss(event.detail === 0 ? event.currentTarget : undefined)}
                             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
                             aria-label="Dismiss"
                         >
