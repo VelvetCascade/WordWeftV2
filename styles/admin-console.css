@@ -386,3 +386,27 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     overflow-wrap: anywhere;
   }
 }
+
+/* Let directory titles and counts share the card vertically at very high zoom. */
+@media (max-width: 220px) {
+  .ac-shell .ac-directory .ac-panel-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .ac-shell .ac-directory .ac-panel-heading > div {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-shell .ac-directory .ac-panel-heading h2 {
+    font-size: clamp(17px, 12.5vw, 24px);
+  }
+
+  .ac-shell .ac-directory .ac-panel-heading .ac-kicker {
+    font-size: 9px;
+    letter-spacing: .06em;
+  }
+}
