@@ -890,7 +890,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     const entryId = readHistoryState().wordWeftEntryId;
                                     updateHistoryState({ wordWeftEventStoryReturn: entryId
                                         ? { entryId, eventId: event.id, bookId: story.bookId, keyboard: click.detail === 0 && document.activeElement === click.currentTarget } : null });
-                                }}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{typeof story.authorName === 'string' && story.authorName.trim() ? story.authorName : 'Author unavailable'}</p></div></a>)}</div>
+                                }}><EventStoryCover key={story.coverUrl ?? ''} coverUrl={story.coverUrl} /><div><h5 dir="auto">{displayEventStoryTitle(story.title)}</h5><p dir="auto">{decodeGrowthLabel(story.authorName) || 'Author unavailable'}</p></div></a>)}</div>
                                 {hasMoreEventStories && eventStoryListExpanded && <button type="button" aria-controls={`event-story-grid-${eventControlId}`} aria-expanded="true" className="wv-button wv-button-plain mt-3" onClick={click => {
                                     const toggle = click.currentTarget.closest('section')?.querySelector<HTMLButtonElement>('[data-event-story-list-toggle]');
                                     setEventStoryListExpanded(event.id, false);
