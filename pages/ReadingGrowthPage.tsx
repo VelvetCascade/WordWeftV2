@@ -34,6 +34,7 @@ const challengePercentFormat = new Intl.NumberFormat(undefined, { style: 'percen
 const challengePercentLabel = (percent: number) => percent > 0 && percent < 0.01 ? `Less than ${challengePercentFormat.format(0.0001)}`
     : percent > 99 && percent < 100 ? `More than ${challengePercentFormat.format(0.99)}` : challengePercentFormat.format(percent / 100);
 const confirmedChallengeMembership = (value: unknown) => value === true || value === 'true';
+const confirmedChallengeNonMembership = (value: unknown) => value === false || value === 'false';
 const hasCompletedChallenge = (challenge: ReadingChallenge) => confirmedChallengeMembership(challenge.completed);
 const hasJoinedChallenge = (challenge: ReadingChallenge) => confirmedChallengeMembership(challenge.joined) || hasCompletedChallenge(challenge);
 const challengeProgressLabel = (challenge: ReadingChallenge, showsPercentage: boolean) => {
@@ -592,16 +593,18 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
 
     const join = async (challengeId: string, keyboardTrigger: HTMLButtonElement | null) => {
         if (!currentUser) { onSignIn(); return; }
-        if (pendingJoins.current.has(challengeId)) return;
+        const currentChallenge = challenges.find(item => item.id === challengeId);
+        if (!currentChallenge || hasJoinedChallenge(currentChallenge) || pendingJoins.current.has(challengeId)) return;
         if (keyboardTrigger) keyboardJoin.current = { id: challengeId, trigger: keyboardTrigger };
         pendingJoins.current.add(challengeId);
         setJoining(new Set(pendingJoins.current));
         setJoinErrors(previous => ({ ...previous, [challengeId]: '' }));
-        const checking = joinNeedsCheck[challengeId] === true;
+        const recoveringJoin = joinNeedsCheck[challengeId] === true;
+        const checking = recoveringJoin || !confirmedChallengeNonMembership(currentChallenge.joined);
         const requestOwner = currentUser.id;
         const markUnconfirmed = (message: string) => {
             if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
-            setJoinNeedsCheck(previous => ({ ...previous, [challengeId]: true }));
+            if (!checking || recoveringJoin) setJoinNeedsCheck(previous => ({ ...previous, [challengeId]: true }));
             setJoinErrors(previous => ({ ...previous, [challengeId]: message }));
         };
         try {
@@ -611,13 +614,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 if (actionOwner.current !== requestOwner) return;
                 const matches = Array.isArray(challenges) ? challenges.filter(item => item?.id === challengeId) : [];
                 updated = matches.find(hasJoinedChallenge);
-                if (!updated && matches.length && matches.every(item => {
-                    const joined: unknown = item.joined;
-                    return joined === false || joined === 'false';
-                })) {
+                if (!updated && matches.length && matches.every(item => confirmedChallengeNonMembership(item.joined))) {
                     if (keyboardJoin.current?.id === challengeId) keyboardJoin.current = null;
                     setJoinNeedsCheck(previous => ({ ...previous, [challengeId]: false }));
-                    setJoinErrors(previous => ({ ...previous, [challengeId]: 'You haven’t joined this challenge yet. You can try joining again.' }));
+                    setChallenges(previous => previous.map(item => item.id === challengeId ? { ...item, joined: false } : item));
+                    setJoinErrors(previous => ({ ...previous, [challengeId]: recoveringJoin ? 'You haven’t joined this challenge yet. You can try joining again.' : '' }));
                     return;
                 }
             } else {
@@ -735,6 +736,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         setChallengeReload(value => value + 1);
                     }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
+                        const checkingMembership = joinNeedsCheck[challenge.id] === true || (!tracked && !confirmedChallengeNonMembership(challenge.joined));
+                        const membershipHintId = `challenge-membership-hint-${encodeURIComponent(challenge.id)}`;
                         const isCompleted = hasCompletedChallenge(challenge);
                         const rawPercent: unknown = challenge.progressPercent;
                         const reportedPercent = typeof rawPercent === 'string' && /^\d+(?:\.\d+)?$/.test(rawPercent.trim()) ? Number(rawPercent) : rawPercent;
@@ -760,12 +763,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 ? hasPercent
                                     ? <progress max={100} value={percent} aria-valuetext={challengePercentLabel(percent)} aria-label={`${challenge.title}: ${progressLabel}`} />
                                     : <p className="wv-hint mt-2">{completionDisagrees ? 'The saved progress is below the goal. Completion couldn’t be confirmed.' : 'Progress percentage unavailable'}</p>
-                                : <p className="wv-hint mt-2">Tracking starts when you join.</p>}
+                                : <p id={membershipHintId} className="wv-hint mt-2">{checkingMembership ? 'Membership couldn’t be confirmed. Check before joining.' : 'Tracking starts when you join.'}</p>}
                         </div>
                         {joinErrors[challenge.id] && <p id={joinErrorId} dir="auto" className="wv-error mt-3 text-start [overflow-wrap:anywhere]" role="alert">{joinErrors[challenge.id]}</p>}
-                        {!tracked && <button type="button" aria-disabled={joining.has(challenge.id) || undefined} aria-busy={joining.has(challenge.id) || undefined} aria-describedby={joinErrors[challenge.id] ? `${goalLabelId} ${joinErrorId}` : goalLabelId} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary max-w-full aria-disabled:cursor-wait aria-disabled:opacity-70"><span className="min-w-0 [overflow-wrap:anywhere]">{joining.has(challenge.id)
-                            ? <>{joinNeedsCheck[challenge.id] ? 'Checking membership for ' : 'Joining '}<bdi dir="auto">{challenge.title}</bdi>…</>
-                            : <>{joinNeedsCheck[challenge.id] ? 'Check membership for ' : joinErrors[challenge.id] ? 'Retry joining ' : 'Join '}<bdi>{challenge.title}</bdi></>}</span></button>}
+                        {!tracked && <button type="button" aria-disabled={joining.has(challenge.id) || undefined} aria-busy={joining.has(challenge.id) || undefined} aria-describedby={[goalLabelId, checkingMembership ? membershipHintId : '', joinErrors[challenge.id] ? joinErrorId : ''].filter(Boolean).join(' ')} onClick={event => void join(challenge.id, event.detail === 0 ? event.currentTarget : null)} className="wv-button wv-button-primary max-w-full aria-disabled:cursor-wait aria-disabled:opacity-70"><span className="min-w-0 [overflow-wrap:anywhere]">{joining.has(challenge.id)
+                            ? <>{checkingMembership ? 'Checking membership for ' : 'Joining '}<bdi dir="auto">{challenge.title}</bdi>…</>
+                            : <>{checkingMembership ? 'Check membership for ' : joinErrors[challenge.id] ? 'Retry joining ' : 'Join '}<bdi>{challenge.title}</bdi></>}</span></button>}
                     </article>; })}</div> : <div className="wv-empty"><h3 tabIndex={-1} data-challenge-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No reading challenges available yet.</h3><p>You can explore stories and return when a new goal is available.</p><a href="/category" className="wv-button">Browse stories <ArrowRight size={17} /></a></div>}
                 </section>
                 <section ref={eventSection} className="wv-growth-section" aria-labelledby="events-title">
