@@ -394,6 +394,14 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const nativeShareInFlight = useRef(false);
     const [nativeSharePending, setNativeSharePending] = useState(false);
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
+    const [stackShareTabs, setStackShareTabs] = useState(false);
+    useEffect(() => {
+        const layout = window.matchMedia('(max-width: 200px)');
+        const syncLayout = () => setStackShareTabs(layout.matches);
+        syncLayout();
+        layout.addEventListener('change', syncLayout);
+        return () => layout.removeEventListener('change', syncLayout);
+    }, []);
     const sharePanelRef = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         if (isOpen && sharePanelRef.current) sharePanelRef.current.scrollTop = 0;
@@ -473,7 +481,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const shareTabButtons = useRef<Record<'quick' | 'card', HTMLButtonElement | null>>({ quick: null, card: null });
     const handleShareTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        const verticalArrow = stackShareTabs && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+        if (!verticalArrow && !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
         const next = event.key === 'Home' ? 'quick' : event.key === 'End' ? 'card' : activeTab === 'card' ? 'quick' : 'card';
         setActiveTab(next);
@@ -573,7 +582,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                 </div>
 
                 {/* Tabs */}
-                <div className="ww-author-share-tabs flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50 max-[480px]:gap-[8px] max-[480px]:px-[12px]" role="tablist" aria-label="Profile sharing" onKeyDown={handleShareTabKey}>
+                <div className="ww-author-share-tabs flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50 max-[480px]:gap-[8px] max-[480px]:px-[12px]" role="tablist" aria-label="Profile sharing" aria-orientation={stackShareTabs ? "vertical" : undefined} onKeyDown={handleShareTabKey}>
                     <button ref={element => { shareTabButtons.current.quick = element; }} id={`${tabId}-quick`} type="button" role="tab" aria-selected={activeTab === 'quick'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'quick' ? 0 : -1} onClick={() => setActiveTab('quick')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'quick' ? 'border-accent text-accent dark:border-[var(--ww-brand)] dark:text-[var(--ww-brand)]' : 'border-transparent text-[var(--ww-copy)] hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                         Quick Share
                     </button>

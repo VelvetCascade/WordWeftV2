@@ -77,3 +77,37 @@
         overflow-wrap: anywhere;
     }
 }
+
+/* Keep the profile share title, close button and both share modes intact at high zoom. */
+@media (max-width: 200px) {
+  .ww-author-share-dialog > .ww-author-share-heading,
+  .ww-author-share-dialog > .ww-author-share-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+    justify-items: start;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+
+  .ww-author-share-dialog > .ww-author-share-heading h3 {
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-author-share-dialog > .ww-author-share-tabs > button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    inline-size: 100%;
+    padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-author-share-dialog > [role="tabpanel"] {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+}
