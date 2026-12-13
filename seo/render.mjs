@@ -58,7 +58,7 @@ const readerGate = (book, chapters, chapter, locked) => {
   returnQuery.set('view', 'signup');
   const signUp = '/auth?' + returnQuery;
   const availablePreview = locked ? chapters.find(item => item.access === 'PREVIEW') : undefined;
-  return `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading">${locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue ${h(bookDisplayTitle(book))} by signing in. You’ll return to this chapter after signing in.` : 'Sign in to finish this chapter and continue through the story. You’ll return to this chapter after signing in.'}</p><p><a href="${h(signIn)}">Sign in</a> <a href="${h(signUp)}">Create account</a></p>${availablePreview ? `<a href="${chapterPath(book.id, availablePreview.id)}">Read the preview</a>` : ''}</section>`;
+  return `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading">${locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue ${h(bookDisplayTitle(book))} by signing in. You’ll return to this chapter after signing in.` : 'Sign in to finish this chapter and continue through the story. You’ll return to this chapter after signing in.'}</p><p><a href="${h(signIn)}">Sign in</a> <a href="${h(signUp)}">Create account</a></p>${availablePreview ? `<a class="seo-chapter-jump" href="${chapterPath(book.id, availablePreview.id)}">Read the preview</a>` : ''}</section>`;
 };
 
 const warningRow = (label, values) => {
