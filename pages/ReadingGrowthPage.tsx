@@ -406,6 +406,19 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     }, [loadingChallenges, loadingEvents]);
     const eventHeading = useRef<HTMLHeadingElement>(null);
     const returnedEventHeading = useRef(new Map<string, HTMLHeadingElement>());
+    const [missingReturnedStory, setMissingReturnedStory] = useState<{ eventId: string; bookId: string; keyboard: boolean } | null>(null);
+    const returnedStoryNotice = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        if (!missingReturnedStory) return;
+        const notice = returnedStoryNotice.current;
+        const active = document.activeElement;
+        if (!notice || (active !== document.body && !active?.matches('.wv-reading-growth h1'))) return;
+        if (missingReturnedStory.keyboard) notice.focus({ preventScroll: true });
+        const bounds = notice.getBoundingClientRect();
+        if (bounds.top < 72 || bounds.bottom > window.innerHeight - 64) {
+            notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+    }, [missingReturnedStory]);
     useLayoutEffect(() => {
         const closed = closingEventFocus.current;
         if (!closed) return;
@@ -443,8 +456,12 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             }
             updateHistoryState({ wordWeftEventStoryReturn: null });
             const keyboard = saved.keyboard !== false;
+            if (!story && heading) {
+                setMissingReturnedStory({ eventId: saved.eventId, bookId: saved.bookId, keyboard });
+                return;
+            }
             if (!keyboard && !story) return;
-            const target = story ?? heading ?? eventHeading.current;
+            const target = story ?? eventHeading.current;
             if (!target) return;
             if (keyboard) target.focus({ preventScroll: true });
             const bounds = target.getBoundingClientRect();
@@ -848,6 +865,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
                         }} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayTitle}</h3>{nextEvent && <a href={`#${encodeURIComponent(`event-title-${encodeURIComponent(nextEvent.id)}`)}`} aria-label={`Next event: ${decodeGrowthLabel(nextEvent.title) || 'Unnamed genre event'}`} className="wv-button wv-button-plain my-1">Next event <ArrowRight size={16} aria-hidden="true" /></a>}{prompt && <blockquote dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">“{prompt}”</blockquote>}{description && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{description}</p>}</header>
+                            {missingReturnedStory?.eventId === event.id && !shownStories.some(story => story.bookId === missingReturnedStory.bookId) && <p ref={returnedStoryNotice} role="status" tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2">
+                                {stories
+                                    ? 'The story you opened is no longer listed in this event.'
+                                    : 'The story you opened isn’t in the event stories loaded so far.'}
+                            </p>}
                             {!stories && <div className="wv-hint">
                                 <p role="status" id={`event-story-list-status-${eventControlId}`}>{storyRefreshStatus[event.id] === 'checking' ? 'Loading this event’s stories…' 
                                     : storyRefreshStatus[event.id] === 'failed' ? 'WordWeft still couldn’t load the stories for this event. Try again.'
