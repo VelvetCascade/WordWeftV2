@@ -108,3 +108,24 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
     gap: 3px;
   }
 }
+
+/* At high zoom the avatar and unread dot can sit above the message, rather
+   than leaving the message only a few pixels of width. */
+@media (max-width: 195px) {
+  .v2-notification-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .v2-notification-item > .v2-notification-copy {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .v2-notification-item > .v2-notification-unread {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
