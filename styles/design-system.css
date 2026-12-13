@@ -87,3 +87,19 @@ html body .ww-page-eyebrow{font:500 11px/1.5 Rubik,sans-serif;letter-spacing:.15
     grid-area: 1 / 2;
   }
 }
+
+/* Below the usual phone width, give menu labels the full button width. */
+@media (max-width: 175px) {
+  .v2-account-menu .v2-menu-group :is(a, button) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-inline: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-account-menu .v2-menu-group :is(a, button) > svg {
+    flex-shrink: 0;
+  }
+}
