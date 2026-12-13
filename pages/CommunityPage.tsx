@@ -48,6 +48,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [circles, setCircles] = useState<Circle[]>([]);
   const [directoryViewer, setDirectoryViewer] = useState<string | null | undefined>(undefined);
   const [loadingCircles, setLoadingCircles] = useState(true);
+  const [partialDirectoryStatus, setPartialDirectoryStatus] = useState<'none' | 'partial' | 'checking' | 'failed'>('none');
   const [me, setMe] = useState<CommunityMe | null>(null);
   const [permissionViewerId, setPermissionViewerId] = useState<string | null>(null);
   const [meLoading, setMeLoading] = useState(!!user);
@@ -66,7 +67,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const communityTitle = useRef<HTMLHeadingElement>(null);
   const mobileCirclePicker = useRef<HTMLSelectElement>(null);
   const [feedDirectoryRetry, setFeedDirectoryRetry] = useState<{
-    path: string; viewerId?: string; trigger: HTMLButtonElement | null;
+    path: string; viewerId?: string; trigger: HTMLButtonElement | null; partial?: boolean;
   } | null>(null);
 
   const publishedReceipt = useRef<HTMLParagraphElement>(null);
@@ -127,18 +128,19 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   }, [viewerId]);
   useEffect(() => { setMembershipErrors({}); setJoining([]); }, [viewerId]);
   const circle = circles.find(item => item.slug === circleSlug);
-  const retryDirectoryFromFeed = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (loadingCircles) return;
+  const retryDirectoryFromFeed = (event: React.MouseEvent<HTMLButtonElement>, partial = false) => {
+    if (loadingCircles || partialDirectoryStatus === 'checking') return;
     const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
-    setFeedDirectoryRetry({ path: communityJourneyPath(), viewerId, trigger });
-    setLoadingCircles(true);
+    setFeedDirectoryRetry({ path: communityJourneyPath(), viewerId, trigger, partial });
+    if (partial) setPartialDirectoryStatus('checking');
+    else setLoadingCircles(true);
     setRetry(value => value + 1);
   };
   useLayoutEffect(() => {
-    if (!feedDirectoryRetry || loadingCircles) return;
+    if (!feedDirectoryRetry || loadingCircles || partialDirectoryStatus === 'checking') return;
     setFeedDirectoryRetry(null);
     const { path, viewerId: requestViewer, trigger } = feedDirectoryRetry;
-    if (error || !trigger || requestViewer !== viewerId || path !== communityJourneyPath() ||
+    if (error || (feedDirectoryRetry.partial && partialDirectoryStatus !== 'none') || !trigger || requestViewer !== viewerId || path !== communityJourneyPath() ||
       (document.activeElement !== trigger && (trigger.isConnected || document.activeElement !== document.body))) return;
     const list = exploreCircles.current;
     const picker = mobileCirclePicker.current;
@@ -149,7 +151,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     if (bounds && (bounds.top < 96 || bounds.bottom > (window.visualViewport?.height ?? window.innerHeight) - 68)) {
       target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
-  }, [circleSlug, error, feedDirectoryRetry, loadingCircles, viewerId]);
+  }, [circleSlug, error, feedDirectoryRetry, loadingCircles, partialDirectoryStatus, viewerId]);
   const circleNameFirstLetter = (typeof circle?.name === 'string' ? circle.name.match(/\p{L}/u)?.[0] : '') ?? '';
   const circlePickerDirection = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u.test(circleNameFirstLetter) ? 'rtl' : 'ltr';
   const canComposeInContext = !circleSlug || !!circle;
@@ -174,12 +176,26 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const desiredType = params.get('type') as PostType;
   const initialType = Object.prototype.hasOwnProperty.call(POST_LABELS, desiredType) ? desiredType : 'UPDATE';
   useEffect(() => {
-    const controller = new AbortController(); setLoadingCircles(true); setError('');
+    const controller = new AbortController();
+    const keepVisible = feedDirectoryRetry?.partial && feedDirectoryRetry.viewerId === viewerId;
+    if (!keepVisible) { setLoadingCircles(true); setPartialDirectoryStatus('none'); }
+    setError('');
     api.getCircles(controller.signal).then(result => {
       if (controller.signal.aborted) return;
-      setCircles(result.map(item => normalizeCircleCount({ ...item, joined: circleMembershipValue(item.joined) === true })));
+      if (!Array.isArray(result)) throw new Error('The circle list couldn’t be read.');
+      const seen = new Set<string>();
+      const readable = result.filter(circle => {
+        if (!circle || typeof circle.id !== 'string' || !circle.id.trim() ||
+          typeof circle.slug !== 'string' || !circle.slug.trim() || typeof circle.name !== 'string' || !circle.name.trim() ||
+          seen.has(circle.id)) return false;
+        seen.add(circle.id);
+        return true;
+      });
+      if (result.length && !readable.length) throw new Error('The circle list couldn’t be read.');
+      setPartialDirectoryStatus(readable.length < result.length ? 'partial' : 'none');
+      setCircles(readable.map(item => normalizeCircleCount({ ...item, joined: circleMembershipValue(item.joined) === true })));
       if (viewerId) {
-        const unchecked = result.filter(item => circleMembershipValue(item.joined) === null);
+        const unchecked = readable.filter(item => circleMembershipValue(item.joined) === null);
         if (unchecked.length) setMembershipChecks(previous => {
           const next = { ...previous };
           for (const item of unchecked) next[JSON.stringify([viewerId, item.id])] = true;
@@ -187,7 +203,11 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         });
       }
       setDirectoryViewer(viewerId ?? null);
-    }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoadingCircles(false); });
+    }).catch(err => {
+      if (controller.signal.aborted) return;
+      if (keepVisible) setPartialDirectoryStatus('failed');
+      else setError(communityError(err));
+    }).finally(() => { if (!controller.signal.aborted) setLoadingCircles(false); });
     return () => controller.abort();
   }, [user?.id, retry]);
   useEffect(() => {
@@ -297,11 +317,11 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     </header>
     <div className="community-layout">
       <aside className="community-left">
-        {user && <><div className="community-side-heading"><h2>Your circles</h2>{directoryConfirmed && !directoryMembershipIncomplete && <span>{memberCircles.length.toLocaleString()}</span>}</div>
+        {user && <><div className="community-side-heading"><h2>Your circles</h2>{directoryConfirmed && !directoryMembershipIncomplete && partialDirectoryStatus === 'none' && <span>{memberCircles.length.toLocaleString()}</span>}</div>
         <nav className="community-circle-nav" aria-label="Your circles">{directoryConfirmed && memberCircles.map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{item.name}</bdi><small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}{directoryConfirmed && (directoryMembershipIncomplete
           ? <p className="community-muted">Some memberships haven’t been confirmed yet.</p>
           : !memberCircles.length && <p className="community-muted">Join a circle to make its conversations part of your feed.</p>)}</nav></>}
-        <div className="community-side-heading"><h2>Explore circles</h2>{directoryConfirmed && <span>{explorableCircles.length.toLocaleString()}</span>}</div>
+        <div className="community-side-heading"><h2>Explore circles</h2>{directoryConfirmed && partialDirectoryStatus === 'none' && <span>{explorableCircles.length.toLocaleString()}</span>}</div>
         <nav ref={exploreCircles} tabIndex={-1} className="community-circle-nav scroll-mt-[128px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore circles">{!directoryConfirmed ? <p className="community-muted">{error ? 'Circle list unavailable. Use Try again beside the feed.' : 'Loading circles…'}</p>
           : circles.length === 0 ? <p className="community-muted">No circles are listed yet.</p>
           : explorableCircles.length === 0 ? <p className="community-muted">{directoryMembershipIncomplete ? "No circles are confirmed as available to join." : "You’ve joined every circle listed here."}</p>
@@ -325,6 +345,16 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           }
           setRetry(value => value + 1);
         }}>Retry circle list</button></div>}</div>
+        {directoryConfirmed && partialDirectoryStatus !== 'none' && <div className="community-muted mb-3">
+          <p id="community-circles-partial" role="status">{partialDirectoryStatus === 'checking'
+            ? 'Retrying missing circles. The available circles are still listed.'
+            : partialDirectoryStatus === 'failed'
+              ? 'Couldn’t load the missing circles. The available circles are still listed.'
+              : 'Some circles couldn’t be shown. The available circles are still listed.'}</p>
+          <button type="button" className="community-button mt-2 min-h-11" aria-describedby="community-circles-partial"
+            aria-disabled={partialDirectoryStatus === 'checking' || undefined} aria-busy={partialDirectoryStatus === 'checking' || undefined}
+            onClick={event => retryDirectoryFromFeed(event, true)}>Retry missing circles</button>
+        </div>}
         {circle && <details key={circle.id} className="community-compact-rules" onKeyDown={event => {
           if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
               event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
