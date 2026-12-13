@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { XMarkIcon, SparklesIcon, PlusIcon, BookOpenIcon, CheckIcon } from './icons/Icons';
 import { Character } from '../types';
 import { CharacterSuggestionList } from './CharacterSuggestionList';
@@ -24,6 +24,18 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
     const [isProcessing, setIsProcessing] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [error, setError] = useState('');
+    const errorId = React.useId();
+    const addButton = useRef<HTMLButtonElement>(null);
+    const saveError = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const button = addButton.current;
+        if (!error || !button) return;
+        const bounds = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        if (document.activeElement === button || button.contains(hit)) {
+            saveError.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        }
+    }, [error]);
     const done = useRef<HTMLButtonElement>(null);
     const dialogRef = useDialog(isOpen && !suspended, onClose, !isProcessing);
     useEffect(() => {
@@ -77,7 +89,7 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                 <div className="p-6 overflow-y-auto max-h-[50vh] flex flex-col gap-6">
                     <p className="text-sm text-gray-600 dark:text-gray-400">Your pasted text is already in the editor. Reviewing names is optional.</p>
                     {isProcessing && <p role="status">Waiting for WordWeft to confirm the selected characters.</p>}
-                    {error && <p className="ww-editor-scanner-error" role="alert">{error}</p>}
+                    {error && <p id={errorId} ref={saveError} className="ww-editor-scanner-error [overflow-wrap:anywhere]" role="alert">{error}</p>}
                     
                     {successMessage ? (
                          <div className="flex flex-col items-center justify-center py-8 text-accent text-center gap-3">
@@ -142,7 +154,9 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                             Skip
                         </button>
                         <button 
+                            ref={addButton}
                             onClick={handleApplyAll}
+                            aria-describedby={error ? errorId : undefined}
                             disabled={status !== 'ready' || selected.length === 0}
                             aria-disabled={isProcessing || undefined}
                             aria-busy={isProcessing || undefined}
