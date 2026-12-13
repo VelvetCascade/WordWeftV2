@@ -27,3 +27,26 @@
     align-self: flex-start;
   }
 }
+
+/* Give story titles a full row before the status and action trigger. */
+@media (max-width: 280px) {
+  .ww-writer-v2 .ww-studio-story-row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .ww-writer-v2 .ww-studio-story-row > .ww-studio-story-cover {
+    grid-area: 1 / 1;
+  }
+
+  .ww-writer-v2 .ww-studio-story-row > .ww-studio-story-copy {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .ww-writer-v2 .ww-studio-story-row > .ww-studio-status {
+    grid-area: 3 / 1;
+  }
+
+  .ww-writer-v2 .ww-studio-story-row > .ww-studio-story-menu {
+    grid-area: 3 / 2;
+  }
+}
