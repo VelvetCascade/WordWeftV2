@@ -211,3 +211,18 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     max-inline-size: 100%;
   }
 }
+
+/* Let narrow Browse sort labels wrap between words, not down the middle. */
+@media (max-width:185px) {
+  #browse-mobile-filters [data-browse-sort-option] {
+    inline-size: 100%;
+    flex-direction: column;
+    gap: 2px;
+    padding-inline: 4px;
+    border-radius: 12px;
+  }
+
+  #browse-mobile-filters [data-browse-sort-option][aria-pressed="false"] > [aria-hidden="true"] {
+    display: none;
+  }
+}
