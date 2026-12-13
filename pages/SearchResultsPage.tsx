@@ -522,8 +522,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 </p>}
                 {!submittedQueryTooLong && !canRunSearch(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
                 {returnedResultUnavailable && <p ref={missingSearchResultNotice} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable.kind} is no longer in these results. Your search is still here.</p>}
-                {/* Tabs */}
-                <div className="search-results-tabs" role="group" aria-label="Search result types" onKeyDown={event => {
+                {/* Result types apply only to a valid submitted search. */}
+                {canRunSearch(query) && <div className="search-results-tabs" role="group" aria-label="Search result types" onKeyDown={event => {
                     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
                         event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !(event.target instanceof HTMLButtonElement)) return;
                     const controls = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-search-tab]')];
@@ -551,7 +551,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             {tab.count !== undefined && <span id={`search-scope-count-${tab.key}`} className="search-results-tab-count"><span aria-hidden="true">{tab.count.toLocaleString()}</span><span className="sr-only">{tab.count.toLocaleString()} {tab.count === 1 ? "result" : "results"}</span></span>}
                         </button>
                     ))}
-                </div>
+                </div>}
 
                 <p className="sr-only" role="status" aria-atomic="true">
                     {!isLoading && !searchError && emptyResults && canRunSearch(query)
