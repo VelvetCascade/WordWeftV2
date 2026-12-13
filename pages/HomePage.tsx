@@ -806,10 +806,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         const featuredGenre = Array.isArray(book.genres) ? book.genres.find(genre => typeof genre === 'string' && genre.trim())?.trim() : undefined;
         const featuredAuthorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
         const featuredAuthorId = typeof book.author?.id === 'string' ? book.author.id.trim() : '';
-        const releasedCount = publicChapters(book).length;
+        const releasedChapters: Book['chapters'] = publicChapters(book);
+        const releasedChapterIds = releasedChapters.map(chapter => typeof chapter.id === 'string' ? chapter.id.trim() : '');
+        const releasedCount = new Set(releasedChapterIds).size;
         const status = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
         const statusLabel = status === 'completed' ? 'Completed' : status === 'hiatus' ? 'Hiatus' : status === 'ongoing' ? 'Ongoing' : 'Story status unavailable';
-        const chapterLabel = !book.chapterListAvailable ? 'Released chapter count unavailable' : releasedCount === 0 ? 'No chapters released' : `${releasedCount.toLocaleString()} released ${releasedCount === 1 ? 'chapter' : 'chapters'}`;
+        const chapterLabel = !book.chapterListAvailable || releasedChapterIds.includes('') ? 'Released chapter count unavailable' : releasedCount === 0 ? 'No chapters released' : `${releasedCount.toLocaleString()} released ${releasedCount === 1 ? 'chapter' : 'chapters'}`;
         return <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
         <a className="v2-feature-cover" tabIndex={-1} aria-hidden="true" href={`/book/${encodeURIComponent(book.id)}`}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={storyTitle} variant="cover" /></a>
         <div className="v2-feature-info"><p className="ww-page-eyebrow"><bdi dir="auto">{featuredGenre || 'Genre unavailable'}</bdi> · <bdi dir="auto">{statusLabel}</bdi></p><h3 dir="auto"><a ref={index === 0 ? firstRecoveredStory : undefined} href={`/book/${encodeURIComponent(book.id)}`}>{storyTitle}</a></h3>{featuredAuthorName && featuredAuthorId ? <a className="v2-feature-author" dir="auto" href={`/author/${encodeURIComponent(featuredAuthorId)}`}>{featuredAuthorName}</a> : <p className="v2-feature-author" dir="auto">{featuredAuthorName || 'Author unavailable'}</p>}<p dir="auto" className="v2-feature-summary [unicode-bidi:plaintext]">{[book.summary, book.description].map(value => typeof value === 'string' ? plainText(value) : '').find(Boolean) || 'No synopsis available.'}</p><div className="v2-feature-meta"><span><BookOpen size={15} />{chapterLabel}</span><StoryCardRating book={book} /><a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">Read <ArrowRight size={16} /></a></div></div>
