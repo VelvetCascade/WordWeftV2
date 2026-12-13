@@ -1152,3 +1152,32 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     grid-area: 1 / 2;
   }
 }
+
+/* Keep the scan's footer buttons inside the dialog at high magnification. */
+@media (max-width: 205px) {
+  .ww-editor-scanner > footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 8px;
+  }
+
+  .ww-editor-scanner > footer > button {
+    min-inline-size: 0;
+    justify-content: center;
+    padding-inline: 6px;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-scanner > footer > button > svg {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 155px) {
+  .ww-editor-scanner > footer > button {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
