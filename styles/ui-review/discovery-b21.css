@@ -13,3 +13,18 @@
         flex: none;
     }
 }
+
+@media (max-width: 300px) {
+    /* Long unavailable-count text needs its own row, not an unbreakable chip. */
+    .ww-app .community-post-page .community-post-actions > a:not(:has(.community-action-word)) {
+        flex: 1 0 100%;
+        min-width: 0;
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .ww-app .community-post-page .community-post-actions > a:not(:has(.community-action-word)) > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}
