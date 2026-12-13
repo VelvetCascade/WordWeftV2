@@ -113,6 +113,23 @@ interface ReaderPageProps {
 
 const MAX_READER_THREAD_INDENT = 3;
 
+function revealFocusedReaderAction(event: React.FocusEvent<HTMLElement>) {
+    const action = event.target;
+    if (!(action instanceof HTMLElement) || !action.matches('button:focus-visible, a[href]:focus-visible')) return;
+    requestAnimationFrame(() => {
+        if (document.activeElement !== action) return;
+        const reader = action.closest('.reader-experience');
+        const dock = reader?.querySelector('.reader-dock-visible')?.getBoundingClientRect();
+        if (!dock?.height) return;
+        const box = action.getBoundingClientRect();
+        const safeBottom = dock.top - 8;
+        if (box.bottom <= safeBottom) return;
+        const safeTop = (reader?.querySelector('.reader-header-visible')?.getBoundingClientRect().bottom ?? 0) + 8;
+        const delta = box.height < safeBottom - safeTop ? box.bottom - safeBottom : box.top - safeTop;
+        window.scrollBy({ top: delta, behavior: 'instant' });
+    });
+}
+
 const readerCommentTimestamp = (value: unknown) => {
     const source = typeof value === 'string' ? value.trim() : '';
     if (!source || /^\d+$/u.test(source)) return NaN;
@@ -2950,7 +2967,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : laterReleaseUnknown ? null : endingStatus === 'hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.'}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id ? "reader-ending-follow-error" : undefined} onClick={async event => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } endingFollowOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null; setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } endingFollowOrigin.current = null; onFollowingChange(writerId, true); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
                     {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p id="reader-ending-follow-error" ref={endingFollowFeedback} tabIndex={-1} role="alert" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`}>Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}
                     </>}</div>}
-                    <div className="reader-end-secondary-actions">
+                    <div className="reader-end-secondary-actions" onFocusCapture={revealFocusedReaderAction}>
                         <button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-label={currentUser ? checkingChapterLike ? "Check chapter like" : "Like chapter" : undefined} aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${chapterIsLiked ? 'active' : ''}`}>
                             {chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}
                             <span>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}</span>{!checkingChapterLike && typeof chapter.likesCount === "number" && Number.isSafeInteger(chapter.likesCount) && chapter.likesCount >= 0 && <small>{chapter.likesCount.toLocaleString()}</small>}
@@ -3004,7 +3021,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {/* Discussion Section (Bottom) */}
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
-                <div className="reader-discussion-head flex items-center justify-between mb-8">
+                <div className="reader-discussion-head flex items-center justify-between mb-8" onFocusCapture={revealFocusedReaderAction}>
                     <h2 ref={inlineDiscussionHeading} tabIndex={-1} className="font-sans text-2xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                         Chapter Discussion {discussionCount !== null && <span className="text-base font-normal text-gray-500">({formattedDiscussionCount})</span>}
                     </h2>
