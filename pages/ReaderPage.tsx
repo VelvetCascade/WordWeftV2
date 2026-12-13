@@ -2519,6 +2519,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         node.type === 'tag' && node.name !== 'table'
             && (!!node.name && passageBlockTags.includes(node.name) || !!node.children?.some(hasTablePassage));
 
+    const characterGuideName = (character?: Character) =>
+        (typeof character?.name === 'string' && decodeDisplayEntities(character.name).trim()) || 'Unknown character';
     const parseOptions = {
         replace: (domNode: any) => {
             // Handle Mentions
@@ -2526,7 +2528,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const id = domNode.attribs['data-id'];
                 const label = domNode.attribs['data-label'];
                 const character = characters.find(c => c.id === id);
-                const mentionLabel = typeof label === 'string' && label.trim() ? label : character?.name || 'Unknown character';
+                const mentionLabel = typeof label === 'string' && label.trim() ? label : characterGuideName(character);
                 if (!character && characterSnapshot?.context === characterContext) return <span dir="auto"><bdi>{mentionLabel}</bdi> <small className="opacity-80">(guide entry unavailable)</small></span>;
                 return (
                     <button type="button"
@@ -2550,7 +2552,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         onClick={() => character && setViewingCharacter(character)}
                         disabled={!character}
                         className="reader-character-mention focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                        aria-label={character ? `View ${character.name}` : undefined}
+                        aria-label={character ? `View ${characterGuideName(character)}` : undefined}
                     >
                         {domToReact(domNode.children, parseOptions)}
                     </button>
