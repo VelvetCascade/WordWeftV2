@@ -272,3 +272,7 @@
     text-underline-offset: 4px;
   }
 }
+
+.dark .account-v2-settings form p.text-danger {
+    color: #fca5a5;
+}
