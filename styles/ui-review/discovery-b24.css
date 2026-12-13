@@ -14,3 +14,29 @@
         border: 0;
     }
 }
+
+/* Put the portrait above profile details when a side-by-side card would crush the text. */
+@media (max-width: 240px) {
+  html .ww-app .search-results-page .search-author-card {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 8px;
+    padding-inline: 9px;
+  }
+
+  html .ww-app .search-results-page .search-author-card-info {
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+
+  html .ww-app .search-results-page .search-author-card-btn {
+    grid-column: 1;
+    white-space: normal;
+  }
+
+  html .ww-app .search-results-page .search-author-card-stats > .search-author-card-followers {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
