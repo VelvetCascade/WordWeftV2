@@ -24,7 +24,9 @@ const dismissDetailOnEscape = (event: React.KeyboardEvent<HTMLDetailsElement>) =
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.open = false;
-    event.currentTarget.querySelector('summary')?.focus({ preventScroll: true });
+    const summary = event.currentTarget.querySelector('summary');
+    summary?.focus({ preventScroll: true });
+    summary?.scrollIntoView({ block: 'center' });
 };
 
 const decodeStoryBibleText = (text: string) => /&(?:amp|quot|apos|lt|gt|nbsp|#(?:x[a-f0-9]+|[0-9]+));/i.test(text)
