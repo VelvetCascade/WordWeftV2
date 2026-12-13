@@ -87,6 +87,11 @@
 .rte-content .pull-quote-cite:has(> br.ProseMirror-trailingBreak:only-child)::before { content:'Attribution (optional)'; }
 
 @media (pointer: coarse), (max-width: 760px) {
+    .rte-tool-panel .rte-find-row:has(> input[id$="-query"]) > button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
     .rte-toolkit .rte-toolbar-scroll-wrap:has(.rte-scroll-cue) .rte-toolbar-scroll {
         padding-right: 45px !important;
     }
