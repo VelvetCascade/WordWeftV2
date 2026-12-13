@@ -128,8 +128,10 @@ function ReaderCommentDate({ value, className }: { value: unknown; className: st
 const normalizeReaderComment = (comment: Comment): Comment =>
     comment.paragraphIndex == null ? { ...comment, paragraphIndex: null } : comment;
 
-type ReaderCommentCheck = { body: string; knownIds: Set<string>; completeBefore: boolean; paragraphIndex: number | null };
+type ReaderCommentCheck = { body: string; knownIds: Set<string>; completeBefore: boolean; paragraphIndex: number | null; parentId: string | null };
 class ReaderCommentNotConfirmed extends Error {}
+const readerCommentRefused = (error: unknown) => error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+type ReaderReplyResult = 'posted' | 'absent';
 const readableReaderComment = (comment: Comment, bookId: string, chapterId: string) =>
     !!comment && typeof comment.id === 'string' && !!comment.id.trim() && comment.bookId === bookId && comment.chapterId === chapterId && typeof comment.content === 'string';
 
@@ -142,7 +144,9 @@ const readerCommentIdentity = (comment: Comment) => {
 const CommentItem: React.FC<{
     comment: Comment;
     allComments: Comment[];
-    onReply: (parentId: string, content: string) => Promise<void>;
+    onReply: (parentId: string, content: string, checking?: ReaderCommentCheck) => Promise<ReaderReplyResult>;
+    getReplyCheck: (parentId: string) => ReaderCommentCheck | undefined;
+    isReplyBusy: (parentId: string) => boolean;
     getReplyDraft: (parentId: string) => string;
     onReplyDraftChange: (parentId: string, content: string, submittedContent?: string) => void;
     onReport: (comment: Comment) => void;
@@ -150,12 +154,14 @@ const CommentItem: React.FC<{
     onSignInToReply?: (commentId: string) => void;
     depth: number;
     parentName?: string;
-}> = ({ comment, allComments, onReply, getReplyDraft, onReplyDraftChange, onReport, viewerId, onSignInToReply, depth, parentName }) => {
+}> = ({ comment, allComments, onReply, getReplyCheck, isReplyBusy, getReplyDraft, onReplyDraftChange, onReport, viewerId, onSignInToReply, depth, parentName }) => {
     const [isReplying, setIsReplying] = useState(false);
     const replyContent = getReplyDraft(comment.id);
     const currentReply = useRef({ open: isReplying, text: replyContent });
     currentReply.current = { open: isReplying, text: replyContent };
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const replyCheck = getReplyCheck(comment.id);
+    const isSubmitting = isReplyBusy(comment.id);
+    const [replyStatus, setReplyStatus] = useState('');
     const [replyError, setReplyError] = useState('');
     const [confirmDiscardReply, setConfirmDiscardReply] = useState(false);
     const [discardedReply, setDiscardedReply] = useState(false);
@@ -183,22 +189,29 @@ const CommentItem: React.FC<{
 
     const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH || isSubmitting) return;
-        setIsSubmitting(true);
+        if (isSubmitting || (!replyCheck && (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH))) return;
         setReplyError('');
+        setReplyStatus('');
         setReplyPosted(false);
+        const attemptedBody = replyCheck?.body ?? replyContent;
         try {
-            await onReply(comment.id, replyContent);
-            onReplyDraftChange(comment.id, '', replyContent);
+            const result = await onReply(comment.id, replyContent, replyCheck);
+            if (result === 'absent') {
+                setReplyStatus('No matching reply was found. Your draft is still here to post.');
+                return;
+            }
+            onReplyDraftChange(comment.id, '', attemptedBody);
             const { open, text } = currentReply.current;
             setReplyPosted(true);
-            if (open && (!text || text === replyContent)) {
+            if (open && (!text || text === attemptedBody)) {
                 restoreReplyFocus.current = keyboardReplySubmit.current && (document.activeElement === document.body || document.activeElement === submitReplyRef.current);
                 setIsReplying(false);
             }
         } catch (error) {
-            setReplyError(error instanceof Error ? error.message : 'Your reply could not be posted. Please try again.');
-        } finally { setIsSubmitting(false); }
+            setReplyError(replyCheck ? 'WordWeft still couldn’t confirm this reply. You can check again.'
+                : readerCommentRefused(error) && error instanceof Error ? error.message || 'Your reply could not be posted. Please try again.'
+                  : 'WordWeft couldn’t confirm this reply. Your draft is still here. Check before posting again.');
+        }
     };
 
     return (
@@ -251,8 +264,9 @@ const CommentItem: React.FC<{
                 </div>
 
                 <span id={`reader-reply-context-${encodeURIComponent(comment.id)}`} className="sr-only">Reply to <bdi dir="auto">{identity.name}</bdi></span>
-                {!isReplying && !onSignInToReply && replyContent.trim() && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Unsent reply draft kept.</p>}
-                {!isReplying && !onSignInToReply && replyContent.trim() && (!confirmDiscardReply ? <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => setConfirmDiscardReply(true)}>Discard reply draft</button>
+                {!isReplying && !onSignInToReply && replyCheck && <p className="mt-2 text-xs font-semibold">Earlier reply not confirmed. Open Reply to check.</p>}
+                {!isReplying && !onSignInToReply && !replyCheck && replyContent.trim() && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Unsent reply draft kept.</p>}
+                {!isReplying && !onSignInToReply && !replyCheck && replyContent.trim() && (!confirmDiscardReply ? <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => setConfirmDiscardReply(true)}>Discard reply draft</button>
                     : <div className="mt-2"><p className="text-xs" role="status">Discard this unsent reply?</p><div className="flex flex-wrap gap-2">
                         <button type="button" ref={keepReply} className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); replyTriggerRef.current?.focus({ preventScroll: true }); }}>Keep reply draft</button>
                         <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); setDiscardedReply(true); setReplyError(""); onReplyDraftChange(comment.id, ''); replyTriggerRef.current?.focus({ preventScroll: true }); }}>Discard unsent reply</button>
@@ -261,14 +275,15 @@ const CommentItem: React.FC<{
                 {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">{isReplying && replyContent ? 'An earlier reply was posted. Your new draft is still here.' : 'Reply posted.'}</p>}
                 {isReplying && !onSignInToReply && (
                     <form id={`reader-reply-form-${encodeURIComponent(comment.id)}`} onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
-                        {replyError && <p id={`reader-reply-error-${encodeURIComponent(comment.id)}`} role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{replyError}</p>}
+                        {(replyError || replyCheck) && <p id={`reader-reply-error-${encodeURIComponent(comment.id)}`} role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{replyError || 'An earlier reply wasn’t confirmed. Check before posting again.'}</p>}
+                        {replyStatus && <p className="mb-2 text-xs text-text-body dark:text-dark-text-body" role="status">{replyStatus}</p>}
                         <label className="mb-1 block text-xs font-semibold [overflow-wrap:anywhere]" htmlFor={`reply-${comment.id}`}>Replying to <bdi dir="auto">{identity.name}</bdi></label>
                         <textarea
                             id={`reply-${comment.id}`}
                             dir="auto"
                             aria-describedby={`reply-length-${comment.id}`}
                             value={replyContent}
-                            onChange={e => { setReplyError(""); onReplyDraftChange(comment.id, e.target.value); }}
+                            onChange={e => { setReplyError(""); setReplyStatus(""); onReplyDraftChange(comment.id, e.target.value); }}
                             placeholder={`Replying to ${identity.name}...`}
                             className="w-full p-2 text-xs rounded-lg border-gray-300 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-body focus:ring-accent focus:border-accent resize-none mb-2"
                             rows={2}
@@ -283,14 +298,14 @@ const CommentItem: React.FC<{
                             <button
                                 type="submit"
                                 ref={submitReplyRef}
-                                aria-describedby={replyError ? `reader-reply-error-${encodeURIComponent(comment.id)}` : undefined}
+                                aria-describedby={replyError || replyCheck ? `reader-reply-error-${encodeURIComponent(comment.id)}` : undefined}
                                 onClick={event => { keyboardReplySubmit.current = event.detail === 0; }}
-                                disabled={!isSubmitting && (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH)}
+                                disabled={!isSubmitting && !replyCheck && (!replyContent.trim() || replyContent.length > MAX_READER_COMMENT_LENGTH)}
                                 aria-disabled={isSubmitting || undefined}
                                 aria-busy={isSubmitting || undefined}
                                 className="text-xs bg-accent text-white px-3 py-1 rounded font-semibold hover:bg-primary transition-colors disabled:opacity-50 aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                {isSubmitting ? 'Posting reply…' : 'Reply'}
+                                {isSubmitting ? replyCheck ? 'Checking reply…' : 'Posting reply…' : replyCheck ? 'Check reply' : 'Reply'}
                             </button>
                         </div>
                     </form>
@@ -304,6 +319,8 @@ const CommentItem: React.FC<{
                         comment={reply}
                         allComments={allComments}
                         onReply={onReply}
+                        getReplyCheck={getReplyCheck}
+                        isReplyBusy={isReplyBusy}
                         getReplyDraft={getReplyDraft}
                         onReplyDraftChange={onReplyDraftChange}
                         onReport={onReport}
@@ -359,6 +376,28 @@ const CommentDrawer: React.FC<{
             delete next[key];
             return next;
         });
+    };
+    const [unconfirmedReplies, setUnconfirmedReplies] = useState<Record<string, ReaderCommentCheck>>({});
+    const [busyReplies, setBusyReplies] = useState<Set<string>>(() => new Set());
+    const busyReplyKeys = useRef(new Set<string>());
+    const sendOrCheckReply = async (parentId: string, content: string, checking?: ReaderCommentCheck): Promise<ReaderReplyResult> => {
+        const key = replyDraftKey(parentId);
+        if (busyReplyKeys.current.has(key)) throw new ReaderCommentNotConfirmed();
+        const attempt = checking ?? { body: content, knownIds: new Set(comments.map(comment => comment.id)), completeBefore: commentsConfirmed, paragraphIndex, parentId };
+        busyReplyKeys.current.add(key);
+        setBusyReplies(new Set(busyReplyKeys.current));
+        try {
+            if (!checking) { await onAddComment(content, parentId); return 'posted'; }
+            const result = await onCheckComment(attempt);
+            setUnconfirmedReplies(previous => { const next = { ...previous }; delete next[key]; return next; });
+            return result;
+        } catch (error) {
+            if (checking || !readerCommentRefused(error)) setUnconfirmedReplies(previous => ({ ...previous, [key]: attempt }));
+            throw error;
+        } finally {
+            busyReplyKeys.current.delete(key);
+            setBusyReplies(new Set(busyReplyKeys.current));
+        }
     };
     const newComment = drafts[draftKey] || '';
     const setNewComment = (text: string, submittedText?: string) => {
@@ -454,7 +493,7 @@ const CommentDrawer: React.FC<{
         e.preventDefault();
         if (submittingRef.current || (!commentCheck && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH))) return;
         const checking = commentCheck;
-        const attempt = checking ?? { body: newComment, knownIds: new Set(comments.map(comment => comment.id)), completeBefore: commentsConfirmed, paragraphIndex };
+        const attempt = checking ?? { body: newComment, knownIds: new Set(comments.map(comment => comment.id)), completeBefore: commentsConfirmed, paragraphIndex, parentId: null };
         const form = e.currentTarget;
         const submit = (e.nativeEvent as SubmitEvent).submitter;
         const keyboardSubmit = submit?.matches(':focus-visible');
@@ -478,7 +517,7 @@ const CommentDrawer: React.FC<{
                 form.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
             }
         } catch (error) {
-            const refused = !checking && error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+            const refused = !checking && readerCommentRefused(error) && error instanceof Error;
             if (!refused) setUnconfirmedComments(previous => ({ ...previous, [draftKey]: attempt }));
             setFailedSubmit({ draftKey, message: checking ? 'WordWeft still couldn’t confirm this comment. You can check again.'
                 : refused ? error.message || 'Your comment could not be posted. Please try again.'
@@ -546,7 +585,9 @@ const CommentDrawer: React.FC<{
                             <CommentItem
                                 comment={c}
                                 allComments={scopedComments}
-                                onReply={async (parentId, content) => await onAddComment(content, parentId)}
+                                onReply={sendOrCheckReply}
+                                getReplyCheck={parentId => unconfirmedReplies[replyDraftKey(parentId)]}
+                                isReplyBusy={parentId => busyReplies.has(replyDraftKey(parentId))}
                                 getReplyDraft={getReplyDraft}
                                 onReplyDraftChange={updateReplyDraft}
                                 onReport={onReportComment}
@@ -1686,7 +1727,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const ids = new Set(raw.map(comment => comment.id));
         if (ids.size !== raw.length || [...attempt.knownIds].some(id => !ids.has(id))) throw new ReaderCommentNotConfirmed();
         const matches = raw.filter(comment => !attempt.knownIds.has(comment.id) && comment.userId === viewerId
-            && (comment.parentId ?? null) === null && (comment.paragraphIndex ?? null) === attempt.paragraphIndex && comment.content.trim() === attempt.body.trim());
+            && (comment.parentId ?? null) === attempt.parentId && (comment.paragraphIndex ?? null) === attempt.paragraphIndex && comment.content.trim() === attempt.body.trim());
         if (matches.length > 1) throw new ReaderCommentNotConfirmed();
         if (matches.length) {
             const confirmed = normalizeReaderComment(matches[0]);
