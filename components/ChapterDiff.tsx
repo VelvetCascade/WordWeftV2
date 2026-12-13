@@ -2,13 +2,25 @@ import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { chapterDiff, chapterMetadataChanges, changedWords, diffGroups, manuscriptLines, type ChapterSnapshot, type DiffRow } from '../utils/chapterComparison';
 import '../styles/chapter-comparison.css';
 
+function revealManuscriptFocus(target: HTMLElement, block: ScrollLogicalPosition = 'nearest') {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block, behavior: 'instant' });
+    const manuscript = target.closest<HTMLElement>('.ww-diff-manuscript');
+    const labels = manuscript?.querySelector('.ww-diff-column-labels');
+    if (manuscript && labels) {
+        const covered = labels.getBoundingClientRect().bottom - target.getBoundingClientRect().top;
+        if (covered > 0) manuscript.scrollTop -= covered + 2;
+    }
+}
+
 function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: DiffRow[], focusRow?: number) => React.ReactNode }) {
     const [open, setOpen] = useState(false), [limit, setLimit] = useState(100);
     const [focusRow, setFocusRow] = useState<number>();
     const details = useRef<HTMLDetailsElement>(null);
     useLayoutEffect(() => {
         if (focusRow === undefined || !open) return;
-        details.current?.querySelector<HTMLElement>('.ww-diff-row[tabindex="-1"]')?.focus();
+        const row = details.current?.querySelector<HTMLElement>('.ww-diff-row[tabindex="-1"]');
+        if (row) revealManuscriptFocus(row);
     }, [focusRow]);
     const nextCount = Math.min(100, rows.length - limit);
     return <details ref={details} className="ww-diff-context" onToggle={event => setOpen(event.currentTarget.open)} onKeyDown={event => {
@@ -18,14 +30,7 @@ function UnchangedLines({ rows, render }: { rows: DiffRow[]; render: (rows: Diff
         event.currentTarget.open = false;
         const summary = event.currentTarget.querySelector('summary');
         if (!summary) return;
-        summary.focus({ preventScroll: true });
-        summary.scrollIntoView({ block: 'center', behavior: 'instant' });
-        const manuscript = summary.closest<HTMLElement>('.ww-diff-manuscript');
-        const labels = manuscript?.querySelector('.ww-diff-column-labels');
-        if (manuscript && labels) {
-            const covered = labels.getBoundingClientRect().bottom - summary.getBoundingClientRect().top;
-            if (covered > 0) manuscript.scrollTop -= covered + 2;
-        }
+        revealManuscriptFocus(summary, 'center');
     }}><summary>{open ? "Hide" : "Show"} {rows.length.toLocaleString()} unchanged {rows.length === 1 ? 'line' : 'lines'}</summary>
         {open && <>{render(rows.slice(0, limit), focusRow)}{limit < rows.length && <button type="button" className="ww-release-comparison-button" onClick={event => { if (event.detail === 0) setFocusRow(limit); setLimit(value => value + 100); }}>Show next {nextCount.toLocaleString()} unchanged {nextCount === 1 ? 'line' : 'lines'}</button>}</>}
     </details>;
@@ -105,13 +110,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
             const manuscript = manuscriptRef.current;
             const first = manuscript?.querySelector<HTMLElement>('.ww-diff-row:not(.ww-diff-equal)');
             if (!manuscript || !first) return;
-            first.focus({ preventScroll: true });
-            first.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-            const labels = manuscript.querySelector('.ww-diff-column-labels');
-            if (labels) {
-                const covered = labels.getBoundingClientRect().bottom - first.getBoundingClientRect().top;
-                if (covered > 0) manuscript.scrollTop -= covered + 2;
-            }
+            revealManuscriptFocus(first);
         }}>Go to first change</button>}
         {diff.rows.length > 0 && <div ref={manuscriptRef} className="ww-diff-manuscript" role="region" aria-label="Manuscript changes" tabIndex={0}>
             <div className="ww-diff-column-labels" aria-hidden="true"><span>Old</span><span>New</span><span /><span>Manuscript</span></div>
