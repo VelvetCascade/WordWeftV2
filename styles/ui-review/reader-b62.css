@@ -33,3 +33,18 @@
     --review-sheet-gutter: 24px;
   }
 }
+
+@media (max-height: 340px) {
+  html .ww-story-page.ww-story-v2 .ww-review-compose-panel {
+    scroll-padding-block-end: 12px;
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-review-compose-panel textarea {
+    block-size: clamp(72px, calc(100dvh - 180px), 146px);
+    max-block-size: clamp(72px, calc(100dvh - 180px), 146px);
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-review-compose-actions {
+    position: static;
+  }
+}
