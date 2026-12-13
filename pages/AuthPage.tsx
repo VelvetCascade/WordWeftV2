@@ -99,7 +99,9 @@ const InputField: React.FC<{
         onToggleVisibility?.();
     };
     return (
-    <div className="ww-account-field relative">
+    <div className="ww-account-field relative" onFocus={onFocus} onBlur={event => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) onBlur?.();
+    }}>
         <label htmlFor={id} className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
             {label}
         </label>
@@ -138,8 +140,7 @@ const InputField: React.FC<{
                 } : undefined}
                 min={min}
                 max={max}
-                onFocus={onFocus}
-                onBlur={() => { setCapsLock(false); onBlur?.(); }}
+                onBlur={() => setCapsLock(false)}
                 onKeyDown={showToggle ? checkCapsLock : undefined}
                 onKeyUp={showToggle ? checkCapsLock : undefined}
             />
