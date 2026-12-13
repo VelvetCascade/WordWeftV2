@@ -1,6 +1,7 @@
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { ReaderTable } from '../components/ReaderTable';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { ResilientImage } from '../components/ResilientImage';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import type { User, Character, ContentWarning, Chapter } from '../types';
@@ -64,7 +65,8 @@ const warningLabels: Record<ContentWarning, string> = {
 };
 const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'];
 
-const editorChapterName = (value: unknown, index: number) => typeof value === 'string' && value.trim() ? value : `Chapter ${(index + 1).toLocaleString()}`;
+const editorChapterName = (value: unknown, index: number) =>
+    (typeof value === 'string' ? decodeDisplayEntities(value).trim() : '') || `Chapter ${(index + 1).toLocaleString()}`;
 
 const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`;
 
@@ -1175,16 +1177,18 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
     const chapterQuery = normalizeManuscriptChapterSearch(chapterSearch);
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
-    const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
+    const matchesChapterLabel = (label: string, index: number) =>
         !chapterQuery || searchedChapterNumber === index + 1 ||
-        normalizeManuscriptChapterSearch(editorChapterName(item.title, index)).includes(chapterQuery);
+        normalizeManuscriptChapterSearch(label).includes(chapterQuery);
+    const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
+        matchesChapterLabel(editorChapterName(item.title, index), index);
     const manuscriptChapters = book.chapters.map(item =>
         item.id === chapterId && !isNewChapter && !isLoadingContent && !contentLoadError
             ? { ...item, title: title.trim() }
             : item
     );
     const newChapterTitle = title || 'Untitled chapter';
-    const newChapterMatches = isNewChapter && matchesChapterSearch({ title: newChapterTitle }, chapterNumber - 1);
+    const newChapterMatches = isNewChapter && matchesChapterLabel(newChapterTitle, chapterNumber - 1);
     const chapterMatchCount = manuscriptChapters.filter(matchesChapterSearch).length + Number(newChapterMatches);
     const canFocusManuscriptMatch = !!chapterQuery && composingChapterQuery === null && !isLoadingContent && saveState !== 'saving' &&
         manuscriptChapters.some((item, index) => typeof item.id === 'string' && !!item.id.trim() && matchesChapterSearch(item, index));
