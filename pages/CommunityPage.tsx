@@ -13,6 +13,8 @@ import { CommunityModeration } from '../components/community/CommunityModeration
 import { ResilientImage } from '../components/ResilientImage';
 
 interface Props { currentUser: User | null; onSignIn: () => void; circleSlug?: string; query?: string }
+const circleMembershipValue = (value: unknown): boolean | null =>
+  value === true || value === 'true' ? true : value === false || value === 'false' ? false : null;
 const hasCircleMemberCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const normalizeCircleCount = (circle: Circle): Circle => {
@@ -140,10 +142,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     const controller = new AbortController(); setLoadingCircles(true); setError('');
     api.getCircles(controller.signal).then(result => {
       if (controller.signal.aborted) return;
-      setCircles(result.map(item => {
-        const joined: unknown = item.joined;
-        return normalizeCircleCount({ ...item, joined: joined === true || joined === 'true' });
-      }));
+      setCircles(result.map(item => normalizeCircleCount({ ...item, joined: circleMembershipValue(item.joined) === true })));
       setDirectoryViewer(viewerId ?? null);
     }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoadingCircles(false); });
     return () => controller.abort();
@@ -205,9 +204,10 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       if (checking) {
         const list = await api.getCircles();
         const candidates = Array.isArray(list) ? list.filter(item => item?.id === target.id) : [];
-        if (candidates.length !== 1 || typeof candidates[0].joined !== 'boolean') throw new Error('Could not verify circle membership.');
+        const checked = candidates.length === 1 ? circleMembershipValue(candidates[0].joined) : null;
+        if (checked === null) throw new Error('Could not verify circle membership.');
         if (membershipViewer.current !== viewerId) return;
-        const current = normalizeCircleCount(candidates[0]);
+        const current = normalizeCircleCount({ ...candidates[0], joined: checked });
         setCircles(previous => previous.map(item => item.id === target.id
           ? { ...item, joined: current.joined, memberCount: current.memberCount } : item));
         setMembershipChecks(previous => { const next = { ...previous }; delete next[key]; return next; });
@@ -215,8 +215,9 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       } else {
         const updated = await api.setMembership(target.id, requested);
         if (membershipViewer.current !== viewerId) return;
-        if (!updated || updated.id !== target.id || updated.joined !== requested) throw new Error('Circle membership was not confirmed.');
-        setCircles(previous => previous.map(item => item.id === target.id ? normalizeCircleCount({ ...item, ...updated }) : item));
+        const confirmed = circleMembershipValue(updated?.joined);
+        if (!updated || updated.id !== target.id || confirmed !== requested) throw new Error('Circle membership was not confirmed.');
+        setCircles(previous => previous.map(item => item.id === target.id ? normalizeCircleCount({ ...item, ...updated, joined: confirmed }) : item));
       }
       setRefreshKey(value => value + 1);
     } catch {
