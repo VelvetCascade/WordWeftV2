@@ -404,3 +404,11 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 .ww-support-incident{padding:16px;border:1px solid var(--wv-line,#dedbd2);border-radius:12px;margin:16px 0;line-height:1.6}.ww-support-incident input{width:18px;height:18px;min-height:18px;accent-color:#28675e;flex-shrink:0}.ww-support-incident small{font-size:12px}
 
 .wv-legal .wv-policy-prose h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--ww-brand); outline-offset: 5px; }
+
+@media (forced-colors: active) {
+  .wv-feature-demo:not(.wv-reader-demo) .wv-demo-choices button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
