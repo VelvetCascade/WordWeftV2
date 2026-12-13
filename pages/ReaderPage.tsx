@@ -128,6 +128,28 @@ function ReaderCommentDate({ value, className }: { value: unknown; className: st
 const normalizeReaderComment = (comment: Comment): Comment =>
     comment.paragraphIndex == null ? { ...comment, paragraphIndex: null } : comment;
 
+// A reply can only be displayed when its chain reaches a visible root.
+function structurallyVisibleReaderComments(comments: Comment[]): Comment[] {
+    const children = new Map<string, Comment[]>();
+    const pending: Comment[] = [];
+    for (const comment of comments) {
+        if (!comment.parentId) pending.push(comment);
+        else {
+            const siblings = children.get(comment.parentId);
+            if (siblings) siblings.push(comment);
+            else children.set(comment.parentId, [comment]);
+        }
+    }
+    const visible = new Set<string>();
+    while (pending.length) {
+        const comment = pending.pop()!;
+        if (visible.has(comment.id)) continue;
+        visible.add(comment.id);
+        for (const child of children.get(comment.id) ?? []) pending.push(child);
+    }
+    return comments.every(comment => visible.has(comment.id)) ? comments : comments.filter(comment => visible.has(comment.id));
+}
+
 type ReaderCommentCheck = { body: string; knownIds: Set<string>; completeBefore: boolean; paragraphIndex: number | null; parentId: string | null };
 class ReaderCommentNotConfirmed extends Error {}
 const readerCommentRefused = (error: unknown) => error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
@@ -339,6 +361,7 @@ const CommentDrawer: React.FC<{
     isOpen: boolean;
     onClose: () => void;
     comments: Comment[];
+    visibleComments: Comment[];
     commentsLoading: boolean;
     commentsConfirmed: boolean;
     commentsSettled: number;
@@ -358,7 +381,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, commentsLoading, commentsConfirmed, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [missingPassageCommentId, setMissingPassageCommentId] = useState<string | null>(null);
     useEffect(() => { setMissingPassageCommentId(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -456,7 +479,7 @@ const CommentDrawer: React.FC<{
     const submittingRef = useRef(false);
     const openedCommentFocus = useRef<string | null>(null);
     const missingLinkedComment = !!initialCommentId && commentsConfirmed && !commentsLoading && !commentsError
-        && !comments.some(comment => comment.id === initialCommentId);
+        && !visibleComments.some(comment => comment.id === initialCommentId);
     const missingLinkedCommentRef = useRef<HTMLParagraphElement>(null);
     const discussionCloseButton = useRef<HTMLButtonElement>(null);
     useEffect(() => {
@@ -486,7 +509,9 @@ const CommentDrawer: React.FC<{
     }, [isOpen, chapterKey, initialCommentId, commentsLoading, missingLinkedComment, comments]);
     if (!present) return null;
 
-    const scopedComments = discussionComments(comments, scope, paragraphIndex);
+    const scopedComments = discussionComments(visibleComments, scope, paragraphIndex);
+    const hasUnavailableComments = visibleComments !== comments
+        && discussionComments(comments, scope, paragraphIndex).length > scopedComments.length;
     const topLevelComments = scopedComments.filter(c => !c.parentId);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -543,7 +568,7 @@ const CommentDrawer: React.FC<{
                     <button ref={discussionCloseButton} className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
-                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : item === 'all' ? allScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{commentsConfirmed ? ` (${discussionComments(comments, item, item === 'passage' ? originParagraphIndex : null).length.toLocaleString()})` : ''}</button>)}</nav>
+                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : item === 'all' ? allScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{commentsConfirmed ? ` (${discussionComments(visibleComments, item, item === 'passage' ? originParagraphIndex : null).length.toLocaleString()})` : ''}</button>)}</nav>
                 <div ref={discussionResultsRef} tabIndex={topLevelComments.length ? 0 : -1} role="region" aria-label="Discussion comments" className="flex-1 overflow-y-auto p-4 custom-scrollbar focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent">
                     {paragraphText && (
                         <div dir="auto" className="reader-passage-context mb-6 rounded-lg border-s-4 p-3 text-start text-sm italic [overflow-wrap:anywhere]">
@@ -554,11 +579,13 @@ const CommentDrawer: React.FC<{
                     {commentsError && <div role="alert" className="reader-thread-error"><span id="reader-drawer-comment-error">{commentsError}</span><button type="button" data-discussion-retry aria-describedby="reader-drawer-comment-error" onClick={retryComments}>Retry comments</button></div>}
                     {missingLinkedComment && <p ref={missingLinkedCommentRef} tabIndex={-1} role="status" className="reader-thread-error">This linked comment isn’t available. You can still read the chapter discussion.</p>}
                     {commentsLoading && <p role="status">Loading comments…</p>}
-                    {topLevelComments.length === 0 && !commentsError && !commentsLoading ? (
+                    {hasUnavailableComments && !commentsError && !commentsLoading &&
+                        <p role="status" data-discussion-empty={topLevelComments.length === 0 || undefined} className="my-3 text-sm focus-visible:outline focus-visible:outline-2">Some replies can’t be shown because their earlier comments are unavailable.</p>}
+                    {topLevelComments.length === 0 && !commentsError && !commentsLoading && !hasUnavailableComments ? (
                         <div data-discussion-empty className="text-center py-8 text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             {scope === 'passage' && paragraphIndex === null ? <>
                                 <p>No passage comments yet.</p>
-                                {comments.some(comment => !comment.parentId && comment.paragraphIndex === null) && (
+                                {visibleComments.some(comment => !comment.parentId && comment.paragraphIndex === null) && (
                                     <button type="button" className="reader-return-passage mt-3" onClick={() => {
                                         onScopeChange('chapter');
                                         chapterScopeButtonRef.current?.focus({ preventScroll: true });
@@ -566,7 +593,7 @@ const CommentDrawer: React.FC<{
                                 )}
                             </> : scope === 'passage' ? (viewerId ? 'No comments on this passage yet. Be the first!' : 'No comments on this passage yet. Sign in to start the discussion.') : scope === 'chapter' ? <>
                                 <p>No comments on the whole chapter yet.</p>
-                                {comments.some(comment => !comment.parentId && comment.paragraphIndex !== null) && <button type="button" className="reader-return-passage mt-3" onClick={() => {
+                                {visibleComments.some(comment => !comment.parentId && comment.paragraphIndex !== null) && <button type="button" className="reader-return-passage mt-3" onClick={() => {
                                     onScopeChange('all');
                                     allScopeButtonRef.current?.focus({ preventScroll: true });
                                 }}>See all comments, including passages</button>}
@@ -1113,7 +1140,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => observer.disconnect();
     }, [chapter?.id, chapterContent?.chapterId, isLoading, isChapterLoading]);
     const commentsScope = JSON.stringify([bookId, chapter?.id]);
-    const discussionCount = comments.length > 0 || confirmedCommentsScope === commentsScope ? comments.length : null;
+    const visibleComments = useMemo(() => structurallyVisibleReaderComments(comments), [comments]);
+    const previewDiscussionRoots = useMemo(() => visibleComments.filter(comment => !comment.parentId), [visibleComments]);
+    const discussionCount = visibleComments.length > 0 || confirmedCommentsScope === commentsScope ? visibleComments.length : null;
     const formattedDiscussionCount = discussionCount?.toLocaleString();
     const discussionLoading = commentsLoading || (!commentsError && confirmedCommentsScope !== commentsScope);
     const retryInlineDiscussion = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -2406,7 +2435,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }, -1) : -1;
     const earlierUnfinished = book.chapters[earlierUnfinishedIndex];
 
-    const paragraphCommentCount = (index: number) => discussionComments(comments, 'passage', index).length;
+    const paragraphCommentCount = (index: number) => discussionComments(visibleComments, 'passage', index).length;
 
     let blockIndex = 0;
     let footnoteOrdinal = 0;
@@ -2843,10 +2872,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 <div ref={inlineDiscussionResults} tabIndex={-1} className="space-y-6">
                     {commentsError && <div role="alert" className="reader-thread-error"><span id="reader-inline-comment-error">{commentsError}</span><button ref={inlineDiscussionRetry} type="button" aria-describedby="reader-inline-comment-error" onClick={retryInlineDiscussion}>Retry comments</button></div>}
                     {discussionLoading && <p role="status">Loading comments…</p>}
-                    {comments.filter(c => !c.parentId).length === 0 && !commentsError && !discussionLoading ? (
+                    {visibleComments !== comments && !commentsError && !discussionLoading &&
+                        <p role="status" className="text-sm">Some replies can’t be shown because their earlier comments are unavailable.</p>}
+                    {previewDiscussionRoots.length === 0 && visibleComments === comments && !commentsError && !discussionLoading ? (
                         <p className="text-center text-gray-500 py-8">No discussions yet.</p>
                     ) : (
-                        comments.filter(c => !c.parentId).slice(0, 3).map(comment => {
+                        previewDiscussionRoots.slice(0, 3).map(comment => {
                             const identity = readerCommentIdentity(comment);
                             const portrait = <ResilientImage src={comment.user?.avatarUrl} alt="" fallbackLabel={identity.name} className="w-10 h-10 rounded-full flex-shrink-0" />;
                             return (
@@ -2915,7 +2946,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             );
                         })
                     )}
-                    {comments.filter(c => !c.parentId).length > 3 && (
+                    {previewDiscussionRoots.length > 3 && (
                         <button onClick={() => openCommentDrawer(null)} className="w-full py-3 text-center text-accent font-sans font-semibold hover:underline">View All Discussions</button>
                     )}
                 </div>
@@ -3026,6 +3057,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 isOpen={isCommentDrawerOpen}
                 onClose={() => { setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null); }}
                 comments={comments}
+                visibleComments={visibleComments}
                 viewerId={currentUser?.id}
                 scope={discussionScope}
                 initialCommentId={discussionCommentId}
