@@ -13,7 +13,7 @@ interface ReaderSignInGateProps {
     onAuthenticate: (view: ReaderAuthView) => void;
     storyHref?: string;
     onReturnToStory?: () => void;
-    preview?: { verified?: boolean; href: string; title: string; onOpen: (keyboard: boolean) => void };
+    alternative?: { access: 'FULL' | 'PREVIEW' | 'UNKNOWN'; href: string; title: string; onOpen: (keyboard: boolean) => void };
 }
 
 export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
@@ -23,12 +23,13 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     bookTitle,
     chapterTitle,
     onAuthenticate,
-    preview,
+    alternative,
     storyHref,
     onReturnToStory,
 }) => {
     const headingId = useId();
-    const shownPreview = locked ? preview : undefined;
+    const availableChapter = locked ? alternative : undefined;
+    const fullChapter = availableChapter?.access === 'FULL';
     const canReturnToStory = Boolean((locked || onRetryAccess) && storyHref);
     const loginButton = useRef<HTMLButtonElement>(null);
     const signupButton = useRef<HTMLButtonElement>(null);
@@ -86,13 +87,13 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                 <button type="button" ref={loginButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'login')}>Sign in</button>
                 <button type="button" ref={signupButton} className="reader-sign-in-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'signup')}>Create account</button></>}
             </div>
-            {shownPreview && <p id={`${headingId}-preview`} className="[overflow-wrap:anywhere]">Preview chapter: <bdi dir="auto">{shownPreview.title}</bdi>{shownPreview.verified && <span className="mt-1 block">This preview is available without signing in.</span>}</p>}
-            {(shownPreview || canReturnToStory) && <div className="flex flex-wrap justify-center gap-x-3">
-                {shownPreview && <a href={shownPreview.href} aria-describedby={`${headingId}-preview`} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
+            {availableChapter && <p id={`${headingId}-alternative`} className="[overflow-wrap:anywhere]">{fullChapter ? "Open chapter:" : "Preview chapter:"} <bdi dir="auto">{availableChapter.title}</bdi>{availableChapter.access !== "UNKNOWN" && <span className="mt-1 block">{fullChapter ? "This chapter is available without signing in." : "This preview is available without signing in."}</span>}</p>}
+            {(availableChapter || canReturnToStory) && <div className="flex flex-wrap justify-center gap-x-3">
+                {availableChapter && <a href={availableChapter.href} aria-describedby={`${headingId}-alternative`} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
                     if (event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                     event.preventDefault();
-                    shownPreview.onOpen(event.detail === 0);
-                }}>Read the preview</a>}
+                    availableChapter.onOpen(event.detail === 0);
+                }}>{fullChapter ? "Read an open chapter" : "Read the preview"}</a>}
                 {canReturnToStory && <a href={storyHref} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
                     if (!onReturnToStory || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                     event.preventDefault();

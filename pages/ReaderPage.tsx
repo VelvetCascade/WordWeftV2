@@ -2562,9 +2562,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const labeledPreview = releasedChapters.find(item => item.id !== chapter.id && item.accessLabel === 'PREVIEW');
     // Older story responses may omit access labels. In that case the first
     // released chapter remains the legacy preview, not the first draft row.
-    const availablePreview = labeledPreview ?? (releasedChapters[0]?.accessLabel == null ? releasedChapters[0] : undefined);
-    const previewChapterIndex = availablePreview && availablePreview.id !== chapter.id
-        ? book.chapters.findIndex(item => item.id === availablePreview.id) : -1;
+    const openChapter = releasedChapters.find(item => item.id !== chapter.id && item.accessLabel === 'FULL');
+    const alternateChapter = labeledPreview ?? openChapter ?? (releasedChapters[0]?.accessLabel == null ? releasedChapters[0] : undefined);
+    const alternateChapterIndex = alternateChapter && alternateChapter.id !== chapter.id
+        ? book.chapters.findIndex(item => item.id === alternateChapter.id) : -1;
     const dockChapterPosition = releasedPosition < 0 ? currentChapterIndex + 1 : releasedPosition + 1;
     const dockChapterTotal = releasedPosition < 0 ? book.chapters.length : releasedChapters.length;
     const dockChapterPositionLabel = dockChapterPosition.toLocaleString(undefined, { useGrouping: false });
@@ -2939,11 +2940,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         bookTitle={storyDisplayTitle}
                         chapterTitle={chapterDisplayTitle}
                         onAuthenticate={handleAuthenticate}
-                        preview={availablePreview && previewChapterIndex >= 0 ? {
-                            href: readerChapterPath(book.id, availablePreview.id),
-                            verified: availablePreview.accessLabel === 'PREVIEW',
-                            title: knownChapterTitle(availablePreview.title) || `Chapter ${(previewChapterIndex + 1).toLocaleString()}`,
-                            onOpen: keyboard => goToChapter(previewChapterIndex, keyboard),
+                        alternative={alternateChapter && alternateChapterIndex >= 0 ? {
+                            href: readerChapterPath(book.id, alternateChapter.id),
+                            access: alternateChapter.accessLabel === 'FULL' ? 'FULL' : alternateChapter.accessLabel === 'PREVIEW' ? 'PREVIEW' : 'UNKNOWN',
+                            title: knownChapterTitle(alternateChapter.title) || `Chapter ${(alternateChapterIndex + 1).toLocaleString()}`,
+                            onOpen: keyboard => goToChapter(alternateChapterIndex, keyboard),
                         } : undefined}
                     />
                 ) : null}
