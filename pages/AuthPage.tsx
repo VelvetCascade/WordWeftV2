@@ -171,7 +171,7 @@ const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="account-legal-title" className="bg-surface dark:bg-dark-surface w-full max-w-2xl max-h-[80vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-300">
                 <div className="shrink-0 p-6 [@media(max-height:420px)]:p-[12px] border-b border-gray-100 dark:border-dark-border flex justify-between gap-2 items-center">
                     <h3 id="account-legal-title" tabIndex={-1} data-dialog-focus className="min-w-0 rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-xl [@media(max-height:420px)]:text-lg [@media(max-height:420px)]:leading-tight font-sans font-bold text-text-rich dark:text-dark-text-rich">{title}</h3>
-                    <button type="button" onClick={onClose} aria-label="Close legal terms" className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-2 [@media(max-height:420px)]:p-[8px] focus-visible:outline focus-visible:outline-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+                    <button type="button" onClick={onClose} aria-label={`Close ${title}`} className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-2 [@media(max-height:420px)]:p-[8px] focus-visible:outline focus-visible:outline-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                         <XMarkIcon className="w-6 h-6 [@media(max-height:420px)]:size-[20px]" />
                     </button>
                 </div>
