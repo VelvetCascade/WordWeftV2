@@ -43,6 +43,7 @@ import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
+import { captureReaderTextAnchor, currentReaderTextTop, type ReaderTextAnchor } from '../utils/readerTextAnchor';
 import { ReaderTable, ReaderTablePassageActions } from '../components/ReaderTable';
 import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
@@ -833,18 +834,30 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readingProfileScopeRef = useRef(readingProfileScope);
     readingProfileScopeRef.current = readingProfileScope;
     const trackedAccessEventsRef = useRef(new Set<string>());
-    const appearanceAnchorRef = useRef<{ element: HTMLElement; top: number } | null>(null);
+    const appearanceAnchorRef = useRef<{ element: HTMLElement; top: number; text: ReaderTextAnchor | null } | null>(null);
     const changeAppearance = useCallback((update: () => void) => {
+        const readingLine = 100;
         const blocks = Array.from(moodContentRef.current?.querySelectorAll<HTMLElement>('.reader-comment-block') ?? []);
-        const element = blocks.find(block => block.getBoundingClientRect().bottom > 100);
-        appearanceAnchorRef.current = element ? { element, top: element.getBoundingClientRect().top } : null;
+        const element = blocks.find(block => block.getBoundingClientRect().bottom > readingLine);
+        if (element) {
+            const top = element.getBoundingClientRect().top;
+            const paragraph = element.firstElementChild;
+            const text = top < readingLine && paragraph instanceof HTMLParagraphElement
+                ? captureReaderTextAnchor(paragraph, readingLine)
+                : null;
+            appearanceAnchorRef.current = { element, top, text };
+        } else appearanceAnchorRef.current = null;
         update();
     }, []);
     useLayoutEffect(() => {
         const anchor = appearanceAnchorRef.current;
-        if (!anchor?.element.isConnected) return;
-        window.scrollBy({ top: anchor.element.getBoundingClientRect().top - anchor.top, behavior: 'instant' });
         appearanceAnchorRef.current = null;
+        if (!anchor?.element.isConnected) return;
+        const currentTextTop = anchor.text ? currentReaderTextTop(anchor.text) : null;
+        const offset = currentTextTop !== null && anchor.text
+            ? currentTextTop - anchor.text.top
+            : anchor.element.getBoundingClientRect().top - anchor.top;
+        window.scrollBy({ top: offset, behavior: 'instant' });
     }, [fontSize, readerFont, readerWidth, lineHeight, contentTheme]);
     const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
     const contentsTriggerRef = useRef<HTMLElement | null>(null);
