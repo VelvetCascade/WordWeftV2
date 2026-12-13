@@ -2015,7 +2015,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => { active = false; };
     }, [book?.id, selectedChapterId, characterContext, characterLoadAttempt]);
     useEffect(() => {
-        if (chapterContent?.access !== 'FULL') return;
+        if (chapterContent?.access !== 'FULL' || isDisclaimerOpen
+            || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
         const query = readerEntryQueryRef.current;
         if (!query) return;
         if (query.get('discussion') === 'all') {
@@ -2051,7 +2052,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             return () => window.clearTimeout(timer);
         }
         readerEntryQueryRef.current = null;
-    }, [chapterContent?.chapterId, chapterContent?.access]);
+    }, [chapterContent?.chapterId, chapterContent?.access, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
     useEffect(() => {
         const jump = pendingPassageRef.current;
         const pending = jump?.bookmark;
