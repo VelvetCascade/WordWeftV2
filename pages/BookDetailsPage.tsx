@@ -884,7 +884,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         if (!target && (destination.origin === 'rail' || !book)) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftChapterReturn: null });
+            const keyboard = destination.keyboard !== false;
             if (!target) {
+                if (!keyboard) return;
                 setReturnedChapterUnavailable(true);
                 if (document.activeElement === document.body) {
                     const fallback = chapterSearchRef.current ?? chapterListHeadingRef.current;
@@ -894,9 +896,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 return;
             }
             if (!target.isConnected || document.activeElement !== document.body) return;
-            target.focus({ preventScroll: true });
+            if (keyboard) target.focus({ preventScroll: true });
             const bounds = target.getBoundingClientRect();
-            if (bounds.top < 96 || bounds.bottom > window.innerHeight) {
+            const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            if (!target.contains(hit) || bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
                 target.scrollIntoView({ block: 'center', behavior: 'instant' });
             }
         });
@@ -1326,12 +1329,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         openReaderFromStory(book.id, startChapter, book.chapters[startChapter]?.id);
     };
 
-    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false, origin: 'full' | 'rail' = 'full') => {
+    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false, origin?: 'full' | 'rail') => {
         if (!book) return;
         const chapterId = book.chapters[chapterIndex]?.id;
         const entryId = readHistoryState().wordWeftEntryId;
-        updateHistoryState({ wordWeftChapterReturn: retainKeyboardFocus && chapterId && entryId
-            ? { entryId, bookId: book.id, viewerId: storyViewerId, chapterId, origin } : null });
+        updateHistoryState({ wordWeftChapterReturn: (origin || retainKeyboardFocus) && chapterId && entryId
+            ? { entryId, bookId: book.id, viewerId: storyViewerId, chapterId, origin: origin ?? 'full', keyboard: retainKeyboardFocus } : null });
         openReaderFromStory(book.id, chapterIndex, chapterId);
     }
 
@@ -1969,7 +1972,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus}
                                             current={hasStartedReading && !isFinished && resumeIndex === i}
                                             currentChapterLinkRef={showContinueChapter && resumeIndex === i ? currentChapterLinkRef : undefined}
-                                            onRead={keyboard => handleReadChapterClick(i, keyboard)}
+                                            onRead={keyboard => handleReadChapterClick(i, keyboard, 'full')}
                                             onToggleLike={id => handleToggleChapterLike(id, 'chapters')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'chapters')]}
                                             isLikePending={pendingChapterLikes.has(chapterLikeRequestKey(chapter.id))} reactionNeedsCheck={needsChapterLikeCheck.has(chapterLikeRequestKey(chapter.id))}
                                         />
