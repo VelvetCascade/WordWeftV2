@@ -80,10 +80,10 @@ export const MentionList = forwardRef((props: MentionListProps, ref) => {
                             key={index}
                             onClick={() => selectItem(index)}
                         >
-                            <CharacterAvatar name={item.name} imageUrl={item.imageUrl} size="xs" />
-                            <div>
-                                <div className="font-bold text-sm dark:text-dark-text-rich">{item.name}</div>
-                                <div className="text-[10px] text-gray-500">{item.role}</div>
+                            <CharacterAvatar name={item.name} imageUrl={item.imageUrl} size="xs" className="shrink-0" />
+                            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                                <div dir="auto" className="font-bold text-sm text-start dark:text-dark-text-rich">{item.name}</div>
+                                <div dir="auto" className="text-[10px] text-gray-500 text-start">{item.role}</div>
                             </div>
                         </button>
                     ))}
