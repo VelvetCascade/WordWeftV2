@@ -88,7 +88,6 @@
 .ww-story-page.ww-story-v2 .ww-story-stats-v2 dt { order: 1; color: var(--reading-muted); font-size: 10px; }
 .ww-story-page.ww-story-v2 .ww-story-stats-v2 dd { display: flex; align-items: center; gap: 4px; color: var(--reading-ink); font-size: 16px; font-weight: 600; }
 .ww-story-page.ww-story-v2 .ww-story-stats-v2 small { color: var(--reading-muted); font-size: 10px; }
-.ww-story-page.ww-story-v2 .ww-story-stats-v2 > div:first-child dt { display: none; }
 .ww-story-page.ww-story-v2 .ww-story-publication-meta { font-size: 10px; color: var(--reading-muted); margin: 22px 0; }
 .ww-story-page.ww-story-v2 .ww-story-community-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 11px; font-weight: 500; color: var(--reading-umber); }
 .ww-story-page.ww-story-v2 .book-content-guidance,
