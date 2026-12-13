@@ -498,6 +498,8 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
 
 function StorySynopsis({ summary }: { summary: string }) {
     const paragraph = useRef<HTMLParagraphElement>(null);
+    const synopsisToggle = useRef<HTMLButtonElement>(null);
+    const returnFromSynopsis = useRef(false);
     const synopsisId = React.useId();
     const collapseTrigger = useRef<HTMLButtonElement | null>(null);
     const moveToExpandedSynopsis = useRef(false);
@@ -534,7 +536,14 @@ function StorySynopsis({ summary }: { summary: string }) {
             paragraph.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
             return;
         }
-        if (expanded || !collapseTrigger.current) return;
+        if (expanded) return;
+        if (returnFromSynopsis.current) {
+            returnFromSynopsis.current = false;
+            synopsisToggle.current?.focus({ preventScroll: true });
+            synopsisToggle.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
+        if (!collapseTrigger.current) return;
         const trigger = collapseTrigger.current;
         collapseTrigger.current = null;
         if (!trigger.isConnected) return;
@@ -543,10 +552,18 @@ function StorySynopsis({ summary }: { summary: string }) {
             trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
     }, [expanded]);
-    return <section aria-labelledby="story-synopsis-heading" className={`ww-story-summary ${expanded ? 'is-expanded' : ''}`} data-synopsis-clamp={canClamp || undefined}>
+    return <section aria-labelledby="story-synopsis-heading" className={`ww-story-summary ${expanded ? 'is-expanded' : ''}`} data-synopsis-clamp={canClamp || undefined} onKeyDown={event => {
+        if (!expanded || !synopsisToggle.current || event.key !== 'Escape' || event.defaultPrevented
+            || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        returnFromSynopsis.current = true;
+        setExpanded(false);
+    }}>
         <h2 id="story-synopsis-heading" className="mb-2 text-sm font-semibold text-text-rich dark:text-dark-text-rich">Synopsis</h2>
         <p id={synopsisId} dir="auto" ref={paragraph} tabIndex={-1} className="scroll-mt-24 whitespace-pre-line [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{summary}</p>
-        {hasHiddenLines && <button type="button" aria-controls={synopsisId} aria-expanded={expanded} onClick={event => {
+        {hasHiddenLines && <button ref={synopsisToggle} type="button" aria-controls={synopsisId} aria-expanded={expanded} onClick={event => {
             if (expanded) collapseTrigger.current = event.currentTarget;
             else moveToExpandedSynopsis.current = event.detail === 0 && document.activeElement === event.currentTarget;
             setExpanded(value => !value);
