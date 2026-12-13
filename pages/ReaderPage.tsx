@@ -2162,7 +2162,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             {unknownReleaseMatches > 0 && (entries.length === 1 ? ' · Release status unavailable' : ` · ${unknownReleaseMatches.toLocaleString()} with release status unavailable`)}</p>}
                         {hiddenUnreleasedMatches && <button type="button" onClick={event => {
                             setReleasedContentsBook(null);
-                            if (event.detail === 0) contentsSearchInput.current?.focus({ preventScroll: true });
+                            if (event.detail === 0) {
+                                const search = contentsSearchInput.current;
+                                search?.focus({ preventScroll: true });
+                                requestAnimationFrame(() => {
+                                    if (search && document.activeElement === search) search.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                });
+                            }
                         }}>{hiddenUnknownReleases ? 'Show all matching chapters' : 'Show unreleased matches'}</button>}
                         {query && !hasAvailableChapter && !hiddenUnreleasedMatches && <button type="button" onClick={() => {
                             contentsSearchInput.current?.focus();
