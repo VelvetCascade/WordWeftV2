@@ -588,7 +588,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       <div className="container mx-auto px-4 sm:px-6 py-8 max-w-5xl">
         <div className="flex items-center gap-4 mb-3">
           <button
-            onClick={() => goBackOrReplace('/profile')}
+            type="button"
+            onClick={handleCancel}
             aria-label="Back to your profile"
             className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-dark-surface-alt transition-colors"
           >
