@@ -168,11 +168,15 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     });
     const dailyTable = React.useRef<HTMLDivElement>(null);
     const [dailyTableClips, setDailyTableClips] = useState(false);
+    const [dailyRowsClip, setDailyRowsClip] = useState(false);
     const [dailyTableEnd, setDailyTableEnd] = useState(false);
     useEffect(() => {
         const table = dailyTable.current;
-        if (!showDailyData || !table) { setDailyTableClips(false); return; }
-        const measure = () => setDailyTableClips(table.scrollWidth > table.clientWidth + 1);
+        if (!showDailyData || !table) { setDailyTableClips(false); setDailyRowsClip(false); return; }
+        const measure = () => {
+            setDailyTableClips(table.scrollWidth > table.clientWidth + 1);
+            setDailyRowsClip(table.scrollHeight > table.clientHeight + 1);
+        };
         measure();
         const watcher = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
         watcher?.observe(table);
@@ -633,8 +637,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     revealAnalyticsTable(table, event.detail === 0 && document.activeElement === event.currentTarget);
                                 }}>{dailyTableEnd ? 'Back to dates' : 'Jump to chapter releases'}</button>
                             </div>}
+                            {dailyRowsClip && <p id="ww-daily-row-scroll-hint" className="my-2 text-sm">Scroll down within the table to see more dates.</p>}
                             {releaseDataIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter releases couldn’t be dated. Confirmed releases are still shown.</p>}
-                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; const offset = Math.abs(table.scrollLeft); setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={dailyTableClips ? "ww-daily-scroll-hint" : undefined} tabIndex={dailyTableClips ? 0 : undefined} className="ww-trend-table-scroll scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; const offset = Math.abs(table.scrollLeft); setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={[dailyTableClips && "ww-daily-scroll-hint", dailyRowsClip && "ww-daily-row-scroll-hint"].filter(Boolean).join(" ") || undefined} tabIndex={dailyTableClips || dailyRowsClip ? 0 : undefined} className="ww-trend-table-scroll scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
                                 <thead><tr><th scope="col" aria-sort={newestDailyFirst ? "descending" : "ascending"}>Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
