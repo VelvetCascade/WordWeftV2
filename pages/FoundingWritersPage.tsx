@@ -306,7 +306,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
             <section className="fw-program-block">
               <h3>Ownership, manuscript review and exclusivity</h3>
               <p>You keep ownership of your original work. Applying does not transfer ownership to WordWeft, and publishing is non-exclusive—you may publish the same story elsewhere.</p>
-              <p>The first three chapters are collected only to review your application and are available only to authorised WordWeft administrators. If the upload does not work, email the file to <a href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</a> with your name, story title and synopsis so we can match it to your application.</p>
+              <p>The first three chapters are collected only to review your application and are available only to authorised WordWeft administrators. If the upload does not work, email the file with your name, story title and synopsis so we can match it to your application.</p>
+              <a className="block w-fit max-w-full min-h-[44px] content-center [overflow-wrap:anywhere]" href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com<span className="sr-only"> (manuscript upload help)</span></a>
             </section>
 
             <section className="fw-program-block">
@@ -515,7 +516,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null }> = ({ c
         <section className="fw-contact-section">
           <div className="fw-content-shell">
             <h2>Questions or writer referrals</h2>
-            <p>Email <a href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</a> if you have a question or know another writer who may be interested. Suggestions about the platform are welcome.</p>
+            <p>Email us if you have a question or know another writer who may be interested. Suggestions about the platform are welcome.</p>
+            <a className="block w-fit max-w-full min-h-[44px] content-center [overflow-wrap:anywhere]" href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com<span className="sr-only"> (Founding Writers questions)</span></a>
           </div>
         </section>
       </div>
