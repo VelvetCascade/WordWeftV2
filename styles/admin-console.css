@@ -229,7 +229,21 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
   .ac-pager > button {
     min-width: 0;
     min-height: 44px;
-    padding-inline: 4px;
+    padding-inline: 2px;
     overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 270px) {
+  .ac-topbar {
+    height: auto;
+    padding: 6px 12px;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ac-topbar button {
+    max-width: 100%;
   }
 }
