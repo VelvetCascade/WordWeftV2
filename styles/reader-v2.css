@@ -1076,3 +1076,39 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the type-size controls and their range within the preferences panel. */
+@media (max-width: 245px) {
+  .reader-experience.reader-v2 .reader-setting-group:has(> .reader-stepper) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .reader-experience.reader-v2 .reader-stepper button {
+    min-inline-size: 44px;
+  }
+}
+
+@media (max-width: 170px) {
+  .reader-experience.reader-v2 .reader-stepper {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    padding-inline: 0;
+  }
+
+  .reader-experience.reader-v2 .reader-stepper strong {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: center;
+  }
+
+  .reader-experience.reader-v2 .reader-stepper button {
+    inline-size: 100%;
+  }
+}
+
+@media (max-width: 139px) {
+  .reader-experience.reader-v2 .reader-stepper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
