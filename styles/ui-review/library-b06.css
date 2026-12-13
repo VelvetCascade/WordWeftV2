@@ -44,3 +44,14 @@
     margin-inline: 0;
   }
 }
+
+/* Keep the story count under its label when the two controls cannot fit in one row. */
+@media (max-width: 190px) {
+  .ww-app .ww-library-v2 .ww-library-status-tabs > button {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 3px;
+    overflow-wrap: anywhere;
+  }
+}
