@@ -238,7 +238,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
         }} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
       <label className="ac-select"><span>Filter</span><select value={filter} onChange={event => onFilter(event.target.value)}>{filterOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
-    {pageData && <p ref={pageSummaryRef} tabIndex={-1} role="status" className="ac-muted my-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{pageSummary}</p>}
+    {pageData && draftQuery === null && <p ref={pageSummaryRef} tabIndex={-1} role="status" className="ac-muted my-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{pageSummary}</p>}
     {draftQuery !== null ? <div className="ac-state" role="status"><p>Finish typing to update search results.</p></div>
       : searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : pastLastPage ? (
       <div className="ac-directory-empty">
