@@ -948,3 +948,10 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 260px) {
+  .ww-writer-v2 .ww-analytics-header h1 {
+    font-size: clamp(21px, 12vw, 29px) !important;
+    overflow-wrap: anywhere;
+  }
+}
