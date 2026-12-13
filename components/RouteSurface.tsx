@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { consumeNavigationScroll, isNavigationLocked } from '../utils/navigation';
 import { isPageAssetFailure, recoverPageLoad } from '../utils/pageLoadRecovery';
 import { createPageErrorDetails, retainPageError, type PageErrorDetails } from '../utils/pageErrorDetails';
@@ -78,25 +78,31 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
   const [copying, setCopying] = useState(false);
   const copyInFlight = useRef(false);
   const copyButton = useRef<HTMLButtonElement>(null);
-  const incidentReference = useRef<HTMLSpanElement>(null);
+  const manualReference = useRef<HTMLInputElement>(null);
+  const referenceTrigger = useRef<HTMLButtonElement>(null);
   const referenceInFlight = useRef(false);
   const [referenceStatus, setReferenceStatus] = useState('');
+  const [showManualReference, setShowManualReference] = useState(false);
+  const selectManualReference = () => {
+    const field = manualReference.current;
+    if (!field || ![document.body, referenceTrigger.current].includes(document.activeElement as HTMLElement)) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    field.select();
+  };
+  useLayoutEffect(() => { if (showManualReference) selectManualReference(); }, [showManualReference]);
   const copyReference = async () => {
     if (!details || referenceInFlight.current) return;
     referenceInFlight.current = true;
     setReferenceStatus('Copying incident reference…');
     try {
       await navigator.clipboard.writeText(details.incidentId);
+      setShowManualReference(false);
       setReferenceStatus('Incident reference copied. Error details were not copied.');
     } catch {
-      const reference = incidentReference.current;
-      if (reference) {
-        const range = document.createRange();
-        range.selectNodeContents(reference);
-        window.getSelection()?.removeAllRanges();
-        window.getSelection()?.addRange(range);
-      }
-      setReferenceStatus('Copy the selected incident reference yourself.');
+      setShowManualReference(true);
+      setReferenceStatus('Couldn’t copy automatically. Copy just the incident reference from the field below.');
+      selectManualReference();
     } finally { referenceInFlight.current = false; }
   };
   const copyFallback = useRef<HTMLPreElement>(null);
@@ -150,9 +156,10 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
       summary?.focus({ preventScroll: true });
       summary?.scrollIntoView({ block: 'nearest' });
     }}><summary>Error details</summary>
-      <p>Incident <span ref={incidentReference} className="select-text">{details.incidentId}</span>. The diagnostics include the screen, app version and recent interaction timing. Nothing is sent automatically. Review the details before sharing.</p>
-      <button type="button" className="v2-button secondary" onClick={() => void copyReference()}>Copy incident reference only</button>
-      {referenceStatus && <p role="status">{referenceStatus}</p>}
+      <p>Incident <span className="select-text">{details.incidentId}</span>. The diagnostics include the screen, app version and recent interaction timing. Nothing is sent automatically. Review the details before sharing.</p>
+      <button ref={referenceTrigger} type="button" className="v2-button secondary" onClick={() => void copyReference()}>Copy incident reference only</button>
+      {referenceStatus && <p id="ww-manual-incident-reference-status" role="status">{referenceStatus}</p>}
+      {showManualReference && <input ref={manualReference} readOnly value={details.incidentId} aria-label="Incident reference" aria-describedby="ww-manual-incident-reference-status" className="w-full min-w-0 min-h-11 rounded-md border border-current bg-transparent px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />}
       <button ref={copyButton} type="button" className="v2-button secondary" onClick={() => void copyDetails()} aria-disabled={copying || undefined} aria-busy={copying || undefined}>{copying ? 'Copying error details…' : 'Copy error details'}</button>
       {copyStatus && <p role="status">{copyStatus}</p>}
       <pre ref={copyFallback} tabIndex={0} aria-label="Error details text">{JSON.stringify(details, null, 2)}</pre>
