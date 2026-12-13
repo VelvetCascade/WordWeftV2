@@ -120,7 +120,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                         <p className="hidden max-[680px]:block !text-xs !leading-relaxed">Swipe topics or use Next.</p>
                     </div>
                 </div>
-                <footer className="ww-writing-tour-footer">
+                <footer className="ww-writing-tour-footer" data-final-step={step === topics.length - 1 || undefined}>
                     <span id={stepPositionId}>Step {(step + 1).toLocaleString()} of {topics.length.toLocaleString()}</span>
                     <div><button type="button" className="ww-writing-tour-back" aria-describedby={stepPositionId} disabled={step === 0} onClick={event => {
                         firstStepKeyboardBack.current = step === 1 && event.detail === 0;
