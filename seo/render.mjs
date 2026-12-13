@@ -31,7 +31,11 @@ const publicCover = (book, { decorative = false } = {}) => {
   if (source === DEFAULT_IMAGE) return `<span class="seo-missing-cover"${decorative ? ' aria-hidden="true"' : ''}>No cover available</span>`;
   return `<img src="${h(source)}" alt="${h(`Cover of ${publicBookTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
 };
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(plainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story')}</h2></a>${cardByline(book)}<p dir="auto">${h(excerpt(book.summary || book.description))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const cardSynopsis = book => {
+  const summary = typeof book.summary === 'string' ? excerpt(book.summary) : '';
+  return summary || (typeof book.description === 'string' ? excerpt(book.description) : '') || 'No synopsis available.';
+};
+const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(plainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story')}</h2></a>${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
   const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;
