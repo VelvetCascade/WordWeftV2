@@ -117,6 +117,14 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             !(document.activeElement === document.body && formerNotice && !formerNotice.isConnected)) return;
         const destination = catalog.current?.querySelector<HTMLElement>(error ? '[data-catalog-retry]' : '.wv-catalog-story-link, [data-catalog-empty]');
         destination?.focus();
+        // The story link includes the entire cover. On short screens native
+        // focus can stop inside the cover with the actual title below the dock.
+        const title = destination?.querySelector<HTMLElement>('h2');
+        if (title) {
+            const { top, bottom } = title.getBoundingClientRect();
+            const height = window.visualViewport?.height ?? window.innerHeight;
+            if (top < 96 || bottom > height - 68) title.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
     }, [path, data, error]);
     useEffect(() => {
         if (data?.loadedCatalogPath !== path || !isCurrentHistoryTraversal()) return;
