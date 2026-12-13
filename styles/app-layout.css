@@ -1,5 +1,7 @@
 /* Shared screen geometry: the app uses the viewport; individual reading lines stay comfortable. */
 html .ww-app { --app-gutter: 32px; }
+/* Leave room for the sticky global navigation when jumping to the main landmark. */
+#main-content.ww-app-main-with-nav { scroll-margin-block-start: 96px; }
 html .v2-nav-wrap { margin: 16px 24px 0; top: 12px; }
 html .v2-nav { max-width: none; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
 html .v2-nav-actions { justify-self: end; }
