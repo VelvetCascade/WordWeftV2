@@ -7,3 +7,17 @@
 .dark .ww-app .ww-sort-menu [role="menuitemradio"][aria-checked="true"] > span:last-child {
     background-color: currentColor;
 }
+
+/* Keep the selected sort visible when the system replaces background colors. */
+@media (forced-colors: active) {
+    :is(.dark .ww-app, .ww-app) .ww-sort-menu [role="menuitemradio"][aria-checked="true"] > span:last-child {
+        width: .5rem;
+        height: .8rem;
+        margin-inline: .2rem;
+        border: solid ButtonText;
+        border-width: 0 2px 2px 0;
+        border-radius: 0;
+        background-color: transparent;
+        transform: rotate(45deg);
+    }
+}
