@@ -558,7 +558,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 {/* Results */}
                 {searchError && loadingPage === 0 && !inlineRetry ? (
                     <div className="search-results-empty" role="alert">
-                        <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h3>
+                        <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h2>
                         <p id="search-first-page-error" dir="auto" className="text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{searchError}</p>
                         <button type="button" ref={searchRetryButton} aria-describedby="search-first-page-error" className="search-results-load-more-btn mt-5" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) {
@@ -645,7 +645,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     <path d="m21 21-4.35-4.35" />
                                     <path d="M8 11h6" />
                                 </svg>
-                                <h3 className="text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">{unconfirmedEmpty ? 'Search matches couldn’t be loaded' : `No ${emptyLabel} found`}</h3>
+                                <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">{unconfirmedEmpty ? 'Search matches couldn’t be loaded' : `No ${emptyLabel} found`}</h2>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
                                     {unconfirmedEmpty ? <>WordWeft reported matches for <strong><bdi dir="auto">“{query}”</bdi></strong> but didn’t receive the results. Try loading them again.</>
                                         : <>{emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.</>}
