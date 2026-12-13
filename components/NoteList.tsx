@@ -114,6 +114,17 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const [titlePasteWarning, setTitlePasteWarning] = useState(false);
     useEffect(() => { setPasteWarning(false); setTitlePasteWarning(false); }, [editing]);
     const [success, setSuccess] = useState('');
+    const noteSaveReceipt = useRef<HTMLParagraphElement>(null);
+    const focusSaveReceipt = useRef(false);
+    useLayoutEffect(() => {
+        if (busyAction || !success || !focusSaveReceipt.current) return;
+        focusSaveReceipt.current = false;
+        if (document.activeElement !== document.body) return;
+        const receipt = noteSaveReceipt.current;
+        if (!receipt) return;
+        receipt.focus({ preventScroll: true });
+        receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [busyAction, success]);
     const [query, setQuery] = useState('');
     const [compositionDraft, setCompositionDraft] = useState<string | null>(null);
     const composingNotesSearch = useRef(false);
@@ -148,6 +159,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                 throw new Error('WordWeft couldn’t confirm this note was saved. Your draft is still here.');
             }
             setNotes(current => editing === 'new' ? [...current, saved] : current.map(note => note.id === saved.id ? saved : note));
+            focusSaveReceipt.current = keepKeyboardSaveFocus.current && document.activeElement === expandedHeading.current;
             clear(); closeEditor(); setSuccess('Private note saved online.'); notifyPlanningUpdated(bookId);
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'The note could not be saved. Your draft is kept here.'); }
         finally { setBusyAction(null); }
@@ -167,7 +179,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         <div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={scope === 'story'} disabled={!!editing} onClick={() => changeScope('story')}>Story-wide notes</button>{availableChapterId && <button aria-pressed={scope === 'chapter'} disabled={!!editing} onClick={() => changeScope('chapter')}>This chapter</button>}</div>
         <p className="ww-planning-help">{scopedChapterId ? `Notes linked to ${scopeLabel}.` : 'Notes for the whole story, without a chapter link.'}{chapterId === 'new' && ' Save this chapter first to add chapter notes.'}{editing && ' Finish or cancel this note to change scope.'}</p>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="notes" />
-        {success && <p role="status">{success}</p>}
+        {success && <p ref={noteSaveReceipt} tabIndex={-1} role="status" className="rounded-sm focus-visible:outline focus-visible:outline-2">{success}</p>}
         {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined}>
             <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => <>
                 <div className="ww-note-editor-heading"><h4 ref={expandedHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
