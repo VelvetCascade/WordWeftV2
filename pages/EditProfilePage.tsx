@@ -856,7 +856,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   }
                   setGenreLoadAttempt(attempt => attempt + 1);
                 }}>Retry genres</button></div>}
-                {genreChoicesReady && filteredGenres.length === 0 && <div><p data-profile-genre-no-match tabIndex={-1} role="status" className="text-xs text-text-body dark:text-dark-text-body py-2 focus-visible:outline focus-visible:outline-2">{genreSearch.trim() ? 'No genres match your search.' : 'No genres are available.'}</p>{genreSearch.trim() && <button type="button" className="min-h-11 font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                {genreChoicesReady && genreSearchDraft === null && filteredGenres.length === 0 && <div><p data-profile-genre-no-match tabIndex={-1} role="status" className="text-xs text-text-body dark:text-dark-text-body py-2 focus-visible:outline focus-visible:outline-2">{genreSearch.trim()
+                  ? genreLoad === 'partial' ? 'No matches in the genres loaded so far.' : 'No genres match your search.'
+                  : 'No genres are available.'}</p>{genreSearch.trim() && <button type="button" className="min-h-11 font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
                   genreSearchInput.current?.focus();
                   genreSearchInput.current?.select();
                 }}>Edit genre search</button>}</div>}
