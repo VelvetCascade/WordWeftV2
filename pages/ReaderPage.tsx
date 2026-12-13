@@ -2388,7 +2388,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         setIsChapterLoading(true);
                         setChapterContentAttempt(value => value + 1);
                     }}>{isChapterLoading ? 'Retrying chapter…' : 'Retry chapter'}</button>
-                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-preview-link inline-flex items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Back to story</a>
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-preview-link inline-flex items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                        event.preventDefault();
+                        returnToStory(book.id);
+                    }}>Back to story</a>
                 </div>
             </section>
         </div>
