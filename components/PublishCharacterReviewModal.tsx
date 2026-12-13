@@ -16,6 +16,14 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
     isOpen, characters, onClose, onPublish
 }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
+    const characterHeading = useRef<HTMLHeadingElement>(null);
+    const moveToCharacter = useRef(false);
+    React.useLayoutEffect(() => {
+        if (!moveToCharacter.current) return;
+        moveToCharacter.current = false;
+        characterHeading.current?.focus({ preventScroll: true });
+        characterHeading.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [currentIndex]);
     const [drafts, setDrafts] = useState<Record<string, Partial<Character>>>({});
     const [isSaving, setIsSaving] = useState(false);
     const [portraitUploading, setPortraitUploading] = useState(false);
@@ -59,14 +67,16 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
         }));
     };
 
-    const handleNext = () => {
+    const handleNext = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!busy && currentIndex < characters.length - 1) {
+            moveToCharacter.current = event.detail === 0;
             setCurrentIndex(currentIndex + 1);
         }
     };
 
-    const handlePrev = () => {
+    const handlePrev = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!busy && currentIndex > 0) {
+            moveToCharacter.current = event.detail === 0;
             setCurrentIndex(currentIndex - 1);
         }
     };
@@ -158,7 +168,7 @@ export const PublishCharacterReviewModal: React.FC<PublishCharacterReviewModalPr
                         {/* Details Column */}
                         <div className="flex-1 flex flex-col gap-5">
                             <div>
-                                <h3 className="text-3xl font-serif font-bold text-gray-900 dark:text-white capitalize">{currentCharacter.name}</h3>
+                                <h3 ref={characterHeading} tabIndex={-1} dir="auto" className="text-3xl font-serif font-bold text-gray-900 dark:text-white capitalize [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{currentCharacter.name}</h3>
                             </div>
 
                             {/* Role Input */}
