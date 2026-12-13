@@ -43,7 +43,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     const [partialFailed, setPartialFailed] = useState(false);
     const partialRetry = useRef<{ scope: string; trigger: HTMLButtonElement } | null>(null);
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
-    const [notice, setNotice] = useState<{ name: string; action: 'followed' | 'unfollowed' | 'removed' } | null>(null);
+    const [followChecks, setFollowChecks] = useState<Record<string, { wasFollowing: boolean }>>({});
+    const followCheckKey = (targetId: string) => JSON.stringify([viewerId, targetId]);
+    const [notice, setNotice] = useState<{ name: string; action: 'followed' | 'unfollowed' | 'removed' | 'unchanged-following' | 'unchanged-not-following' } | null>(null);
     const noticeRef = useRef<HTMLParagraphElement>(null);
     const focusNotice = useRef(false);
     useEffect(() => {
@@ -167,23 +169,37 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
         if (!viewerId) { onClose(); onSignIn(); return; }
         if (user.id === viewerId || followRequests.current.has(user.id)) return;
         followRequests.current.add(user.id);
-        const wasFollowing = user.isFollowing === true;
-        const nextFollowing = !wasFollowing;
+        const checkKey = followCheckKey(user.id);
+        const check = followChecks[checkKey];
+        const wasFollowing = check?.wasFollowing ?? user.isFollowing === true;
+        const requestedFollowing = !wasFollowing;
         setFollowErrors(previous => ({ ...previous, [user.id]: '' }));
         setNotice(null);
         setPendingUsers(previous => new Set(previous).add(user.id));
         try {
-            const confirmed = wasFollowing ? await api.unfollowUser(user.id) : await api.followUser(user.id);
-            if (confirmed?.id !== user.id || confirmed.isFollowing !== nextFollowing) {
-                throw new Error('WordWeft didn’t confirm the change. Check this person’s follow status before trying again.');
+            let nextFollowing: boolean;
+            if (check) {
+                // The owner's Following list records the relationship even if
+                // a public author response omits the viewer's follow flag.
+                const following = await api.getUserFollowing(viewerId);
+                if (!Array.isArray(following) || following.some(person => !person || typeof person.id !== 'string' || !person.id.trim())
+                    || new Set(following.map(person => person.id)).size !== following.length) throw new Error('Could not verify the following list.');
+                nextFollowing = following.some(person => person.id === user.id);
+            } else {
+                const confirmed = wasFollowing ? await api.unfollowUser(user.id) : await api.followUser(user.id);
+                const following: unknown = confirmed?.isFollowing;
+                const status = following === 'true' ? true : following === 'false' ? false : following;
+                if (confirmed?.id !== user.id || status !== requestedFollowing) throw new Error('Follow status was not confirmed.');
+                nextFollowing = requestedFollowing;
             }
             const current = activeList.current;
             if (current.viewerId !== viewerId) return;
+            if (check) setFollowChecks(previous => { const next = { ...previous }; delete next[checkKey]; return next; });
             const refresh = activeListRefresh.current;
             if (refresh?.viewerId === viewerId) refresh.changes.set(user.id, nextFollowing);
             const initiatedInOwnFollowing = type === 'following' && userId === viewerId;
             const viewingOwnFollowing = current.type === 'following' && current.userId === viewerId;
-            if (!nextFollowing && userId === viewerId) onOwnUnfollow?.(user.id);
+            if (!nextFollowing && wasFollowing && userId === viewerId) onOwnUnfollow?.(user.id);
             if (!current.isOpen) return;
             if (!nextFollowing && viewingOwnFollowing) {
                 setUsers(previous => previous.filter(item => item.id !== user.id));
@@ -194,12 +210,21 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                 }
             } else {
                 setUsers(previous => previous.map(item => item.id === user.id ? { ...item, isFollowing: nextFollowing } : item));
-                if (current.userId === userId && current.type === type) setNotice({ name: user.name, action: nextFollowing ? 'followed' : 'unfollowed' });
+                if (current.userId === userId && current.type === type) setNotice({ name: user.name, action: nextFollowing !== requestedFollowing
+                    ? (nextFollowing ? 'unchanged-following' : 'unchanged-not-following')
+                    : (nextFollowing ? 'followed' : 'unfollowed') });
             }
         } catch (failure) {
             const current = activeList.current;
-            if (current.isOpen && current.viewerId === viewerId && current.userId === userId && current.type === type) {
-                setFollowErrors(previous => ({ ...previous, [user.id]: failure instanceof Error ? failure.message : 'This follow could not be updated.' }));
+            if (current.viewerId !== viewerId) return;
+            const refused = !check && failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500
+                && failure.status !== 408 && failure.status !== 409;
+            if (!refused) setFollowChecks(previous => ({ ...previous, [checkKey]: { wasFollowing } }));
+            if (current.isOpen && current.userId === userId && current.type === type) {
+                setFollowErrors(previous => ({ ...previous, [user.id]: check
+                    ? 'WordWeft still couldn’t check this follow status. No new request was sent.'
+                    : refused ? failure.message || 'This follow could not be updated.'
+                        : 'WordWeft couldn’t confirm the change. Check follow status before trying again.' }));
             }
         } finally {
             followRequests.current.delete(user.id);
@@ -297,7 +322,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                             setRetry(value => value + 1);
                         }}>{partialLoading ? 'Retrying missing connections…' : 'Retry missing connections'}</button>
                     </div>}
-                    {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice.action === 'followed' ? 'Following' : 'Unfollowed'} <bdi dir="auto">{notice.name}</bdi>.{notice.action === 'removed' && ' They are no longer in your Following list.'}</p>}
+                    {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice.action === 'followed' ? 'Following' : notice.action === 'unchanged-following' ? 'Still following' : notice.action === 'unchanged-not-following' ? 'Not following' : 'Unfollowed'} <bdi dir="auto">{notice.name}</bdi>.{notice.action === 'removed' && ' They are no longer in your Following list.'}</p>}
                     {showLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
                     ) : error ? (
@@ -321,8 +346,10 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                             event.preventDefault();
                             options[next]?.focus();
                         }}>
-                            {visibleUsers.map((user, index) => (
-                                <div role="listitem" key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
+                            {visibleUsers.map((user, index) => {
+                                const needsCheck = !!followChecks[followCheckKey(user.id)];
+                                const rowError = followErrors[user.id] || (needsCheck ? 'An earlier change wasn’t confirmed. Check before trying again.' : '');
+                                return <div role="listitem" key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
                                     <a data-connection-retry-result={index === 0 ? true : undefined} className="ww-connection-profile focus:outline focus:outline-2 focus:outline-offset-2" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
                                         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
                                         event.preventDefault();
@@ -341,23 +368,23 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                     {user.id !== viewerId && <button
                                         type="button"
                                         onClick={event => void handleFollowToggle(user, event.currentTarget, event.detail === 0)}
-                                        aria-label={viewerId ? 'Follow profile' : undefined}
-                                        aria-pressed={viewerId ? user.isFollowing === true : undefined}
+                                        aria-label={needsCheck ? 'Check follow status' : viewerId ? 'Follow profile' : undefined}
+                                        aria-pressed={viewerId && !needsCheck ? user.isFollowing === true : undefined}
                                         aria-disabled={pendingUsers.has(user.id) || undefined}
                                         aria-busy={pendingUsers.has(user.id)}
-                                        aria-describedby={`${connectionNamePrefix}-${encodeURIComponent(user.id)}${followErrors[user.id] ? ` ${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}` : ""}`}
+                                        aria-describedby={`${connectionNamePrefix}-${encodeURIComponent(user.id)}${rowError ? ` ${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}` : ""}`}
                                         className={`min-h-11 max-w-[40%] px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait ${
                                             user.isFollowing === true
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
                                             : 'bg-accent text-white hover:bg-primary'
                                         }`}
                                     >
-                                        {pendingUsers.has(user.id) ? 'Updating…' : user.isFollowing === true ? 'Following' : viewerId ? 'Follow' : 'Sign in to follow'}
+                                        {pendingUsers.has(user.id) ? needsCheck ? 'Checking…' : 'Updating…' : needsCheck ? 'Check follow status' : user.isFollowing === true ? 'Following' : viewerId ? 'Follow' : 'Sign in to follow'}
                                     </button>}
                                 </div>
-                                {followErrors[user.id] && <p id={`${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}`} role="alert" dir="auto" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{followErrors[user.id]}</p>}
-                                </div>
-                            ))}
+                                {rowError && <p id={`${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}`} role="alert" dir="auto" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger [overflow-wrap:anywhere]">{rowError}</p>}
+                                </div>;
+                            })}
                         </div>
                     )}
                 </div>
