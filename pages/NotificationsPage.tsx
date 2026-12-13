@@ -358,7 +358,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
     const shownUnreadCount = presentedUnreadStatus === 'known' ? unreadCount : 0;
     const hasConfirmedUnread = shownUnreadCount > 0 || visibleUnreadCount > 0;
-    const [missingReturnedNoticeView, setMissingReturnedNoticeView] = useState<{ viewer: string; filter: string; query: string } | null>(null);
+    const [missingReturnedNoticeView, setMissingReturnedNoticeView] = useState<{ viewer: string; filter: string; query: string; keyboard: boolean } | null>(null);
     const missingReturnedNotice = useRef<HTMLParagraphElement>(null);
     const showMissingReturnedNotice = Boolean(viewerId && missingReturnedNoticeView?.viewer === viewerId
         && missingReturnedNoticeView.filter === activeFilter && missingReturnedNoticeView.query === searchQuery);
@@ -366,26 +366,27 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const notice = missingReturnedNotice.current;
         const active = document.activeElement;
         if (!showMissingReturnedNotice || !notice || (active !== document.body && active?.id !== 'main-content')) return;
-        notice.focus({ preventScroll: true });
+        if (missingReturnedNoticeView?.keyboard) notice.focus({ preventScroll: true });
         const bounds = notice.getBoundingClientRect();
         if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) {
             notice.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
-    }, [showMissingReturnedNotice]);
+    }, [showMissingReturnedNotice, missingReturnedNoticeView]);
     useEffect(() => {
         if (!viewerId || isLoading || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftNotificationReturn;
         if (saved?.viewerId !== viewerId || saved.entryId !== state.wordWeftEntryId || typeof saved.id !== 'string') return;
+        const keyboard = saved.keyboard !== false;
         const row = document.getElementById(`notification-${saved.id}`);
-        const readOnOpen = activeFilter === 'UNREAD' && notifications.some(notification => notification.id === saved.id && notification.read);
+        const readOnOpen = keyboard && activeFilter === 'UNREAD' && notifications.some(notification => notification.id === saved.id && notification.read);
         const focusTarget = row?.matches('.ww-notification-row:is(button,a[href])') ? row : readOnOpen
             ? notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-row:is(button,a[href])') ?? unreadFilter.current
             : null;
         if (!focusTarget) {
             if (!isLoading && !error && !hasMore && !listIncomplete && !notifications.some(notification => notification.id === saved.id)) {
                 updateHistoryState({ wordWeftNotificationReturn: undefined });
-                setMissingReturnedNoticeView({ viewer: viewerId, filter: activeFilter, query: searchQuery });
+                setMissingReturnedNoticeView({ viewer: viewerId, filter: activeFilter, query: searchQuery, keyboard });
             }
             return;
         }
@@ -394,9 +395,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             updateHistoryState({ wordWeftNotificationReturn: undefined });
             const active = document.activeElement;
             if (active !== document.body && active?.id !== 'main-content') return;
-            focusTarget.focus({ preventScroll: true });
+            if (keyboard) focusTarget.focus({ preventScroll: true });
             const bounds = focusTarget.getBoundingClientRect();
-            if (bounds.top < 70 || bounds.top > window.innerHeight - 80) focusTarget.scrollIntoView({ block: 'center', behavior: 'instant' });
+            if (bounds.top < 96 || bounds.top + Math.min(bounds.height, 44) > window.innerHeight - 68) {
+                if (bounds.height > window.innerHeight - 164) window.scrollBy({ top: bounds.top - 96, behavior: 'instant' });
+                else focusTarget.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
         });
         return () => cancelAnimationFrame(frame);
     }, [viewerId, filtered, activeFilter, searchQuery, notifications, isLoading, error, hasMore, listIncomplete]);
@@ -754,10 +758,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                             }
                                         });
                                     }
-                                    if (target && viewerId && event.detail === 0 && document.activeElement === event.currentTarget) {
+                                    if (target && viewerId && event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                                         const entryId = readHistoryState().wordWeftEntryId;
                                         if (entryId) {
-                                            updateHistoryState({ wordWeftNotificationReturn: { viewerId, id: n.id, entryId } });
+                                            updateHistoryState({ wordWeftNotificationReturn: { viewerId, id: n.id, entryId, keyboard: event.detail === 0 && document.activeElement === event.currentTarget } });
                                             flushHistoryState();
                                         }
                                     }
