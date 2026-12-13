@@ -40,10 +40,10 @@ function CompleteVersionText({ value, label }: { value: ChapterSnapshot | null; 
     const ref = useRef<HTMLDivElement>(null);
     const hint = useId();
     const [canScroll, setCanScroll] = useState(false);
-    const text = useMemo(() => {
-        if (!value) return 'Not previously published.';
-        const manuscript = manuscriptLines(value.content).map(line => line.text).join('\n\n');
-        return manuscript.trim() ? manuscript : 'No manuscript text in this version.';
+    const lines = useMemo(() => {
+        if (!value) return [{ text: 'Not previously published.', direction: 'auto' as const }];
+        const manuscript = manuscriptLines(value.content);
+        return manuscript.some(line => line.text.trim()) ? manuscript : [{ text: 'No manuscript text in this version.', direction: 'auto' as const }];
     }, [value]);
     useLayoutEffect(() => {
         const area = ref.current;
@@ -54,8 +54,8 @@ function CompleteVersionText({ value, label }: { value: ChapterSnapshot | null; 
         const observer = new ResizeObserver(measure);
         observer.observe(area);
         return () => observer.disconnect();
-    }, [text]);
-    return <>{canScroll && <p id={hint} className="mb-1 text-xs">Scroll to read the rest of this version.</p>}<div ref={ref} role="region" aria-label={`${label} manuscript`} dir="auto" className="text-start focus-visible:outline focus-visible:outline-2" tabIndex={canScroll ? 0 : undefined} aria-describedby={canScroll ? hint : undefined}>{text}</div></>;
+    }, [lines]);
+    return <>{canScroll && <p id={hint} className="mb-1 text-xs">Scroll to read the rest of this version.</p>}<div ref={ref} role="region" aria-label={`${label} manuscript`} dir="auto" className="text-start focus-visible:outline focus-visible:outline-2" tabIndex={canScroll ? 0 : undefined} aria-describedby={canScroll ? hint : undefined}>{lines.map((line, index) => <p key={index} dir={line.direction ?? "auto"} className="text-start">{line.text || "\u00a0"}</p>)}</div></>;
 }
 
 /** One readable comparison for recovery points, current edits and release review. */

@@ -19,6 +19,7 @@ test('formatting, atmospheres, annotations, images, and cast links remain visibl
     assert.deepEqual(direction.rows.map(row => row.line.annotations), [['Left-to-right text'], ['Right-to-left text']]);
     assert.equal(chapterDiff('<section dir="ltr"><p>Text</p></section>', '<section dir="rtl"><p>Text</p></section>').added, 1);
     assert.equal(chapterDiff('<p dir="RTL">Text</p>', '<p dir="rtl">Text</p>').added, 0);
+    assert.deepEqual(manuscriptLines('<section dir="rtl"><p>Ferry 12.</p><p dir="ltr">Ferry 13.</p></section><p>Ferry 14.</p>').map(line => line.direction), ['rtl', 'ltr', undefined]);
     assert.equal(chapterDiff('<p data-paragraph-id="old">Text</p>', '<p data-paragraph-id="new">Text</p>').added, 0);
     for (const changed of ['<h2>Text</h2>', '<p><strong>Text</strong></p>', '<div data-mood="tense"><p>Text</p></div>', '<p style="text-align:right">Text</p>']) {
         assert.equal(chapterDiff('<p>Text</p>', changed).added, 1);

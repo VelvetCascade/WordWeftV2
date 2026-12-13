@@ -11,7 +11,8 @@ export const isReadableChapterSnapshot = (value: unknown): value is ChapterSnaps
         && (snapshot.disclaimerNote == null || typeof snapshot.disclaimerNote === 'string');
 };
 
-export interface ManuscriptLine { text: string; signature: string; annotations: string[] }
+type ManuscriptDirection = 'ltr' | 'rtl' | 'auto';
+export interface ManuscriptLine { text: string; signature: string; annotations: string[]; direction?: ManuscriptDirection }
 export interface DiffRow { kind: 'equal' | 'delete' | 'add'; line: ManuscriptLine; before?: number; after?: number }
 export interface WordChange { text: string; changed: boolean }
 
@@ -21,8 +22,12 @@ const aliases: Record<string, string> = { b: 'strong', i: 'em', strike: 's' };
 const attributes = new Set(['href', 'src', 'alt', 'width', 'height', 'style', 'colspan', 'rowspan', 'start',
     'data-mood', 'data-footnote', 'data-spoiler', 'data-type', 'data-id', 'data-label', 'data-pullquote']);
 
+const manuscriptDirection = (value: string | undefined): ManuscriptDirection | undefined => {
+    const direction = value?.toLowerCase();
+    return direction === 'ltr' || direction === 'rtl' || direction === 'auto' ? direction : undefined;
+};
 const directionLabel = (value: string | undefined): string | undefined => {
-    switch (value?.toLowerCase()) {
+    switch (manuscriptDirection(value)) {
         case 'ltr': return 'Left-to-right text';
         case 'rtl': return 'Right-to-left text';
         case 'auto': return 'Automatic text direction';
@@ -81,16 +86,17 @@ function descriptions(node: DOMNode, labels = new Set<string>()): string[] {
 /** Paragraphs act as stable lines, independent of viewport wrapping. Never render manuscript HTML in a diff. */
 export function manuscriptLines(html: string): ManuscriptLine[] {
     const lines: ManuscriptLine[] = [];
-    const visit = (nodes: DOMNode[], context: string[] = []) => {
+    const visit = (nodes: DOMNode[], context: string[] = [], inheritedDirection?: ManuscriptDirection) => {
         for (const node of nodes) {
             if (node.type === 'text') {
-                if (node.data.trim()) lines.push({ text: node.data, signature: JSON.stringify([context, node.data]), annotations: context });
+                if (node.data.trim()) lines.push({ text: node.data, signature: JSON.stringify([context, node.data]), annotations: context, direction: inheritedDirection });
                 continue;
             }
             if (!('name' in node) || !('children' in node) || ignored.has(node.name)) continue;
             const next = [...context];
-            const direction = directionLabel(node.attribs.dir);
-            if (direction) next.push(direction);
+            const direction = manuscriptDirection(node.attribs.dir) ?? inheritedDirection;
+            const label = directionLabel(node.attribs.dir);
+            if (label) next.push(label);
             if (node.attribs['data-mood']) next.push(`Atmosphere: ${node.attribs['data-mood']}`);
             if (node.name === 'blockquote') next.push('data-pullquote' in node.attribs ? 'Pull quote' : 'Quotation');
             if (node.name === 'details') next.push('Expandable section');
@@ -103,8 +109,8 @@ export function manuscriptLines(html: string): ManuscriptLine[] {
             const nestedBlocks = node.children.some(child => 'name' in child && (textBlocks.has(child.name) || ['ul', 'ol'].includes(child.name)));
             if ((textBlocks.has(node.name) && !nestedBlocks) || node.name === 'hr' || node.name === 'img') {
                 lines.push({ text: node.name === 'hr' ? '* * *' : textOf(node),
-                    signature: JSON.stringify([next, signature(node)]), annotations: [...new Set([...next, ...descriptions(node)])] });
-            } else visit(node.children as DOMNode[], next);
+                    signature: JSON.stringify([next, signature(node)]), annotations: [...new Set([...next, ...descriptions(node)])], direction });
+            } else visit(node.children as DOMNode[], next, direction);
         }
     };
     visit(htmlToDOM(html || ''));
