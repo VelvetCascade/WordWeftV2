@@ -54,10 +54,10 @@ const ErrorState = ({ message, retry }: { message: string; retry: React.MouseEve
 const Badge = ({ text, tone }: { text: string; tone?: string }) => <span className={`ac-badge ${tone || text.toLowerCase()}`}>{text}</span>;
 const isPastLastAdminPage = (page: number, size: number, total: number) => page > 0 && page * size >= total;
 
-const Pager = ({ page, total, size, onChange }: { page: number; total: number; size: number; onChange: (value: number, event: React.MouseEvent<HTMLButtonElement>) => void }) => {
+const Pager = ({ page, total, size, onChange, countSummary }: { page: number; total: number; size: number; onChange: (value: number, event: React.MouseEvent<HTMLButtonElement>) => void; countSummary?: string }) => {
   const pastLastPage = isPastLastAdminPage(page, size, total);
   return <nav className="ac-pager" aria-label="Table pages">
-    <span>{pastLastPage ? 'No results on this page' : total === 0 ? 'No results' : `${page * size + 1}–${Math.min((page + 1) * size, total)} of ${number(total)}`}</span>
+    <span>{pastLastPage ? 'No results on this page' : total === 0 ? 'No results' : countSummary ?? `${page * size + 1}–${Math.min((page + 1) * size, total)} of ${number(total)}`}</span>
     {pastLastPage && <button type="button" onClick={event => onChange(0, event)}>First page</button>}
     <button type="button" disabled={page === 0} onClick={event => onChange(page - 1, event)}>Previous</button>
     <button type="button" disabled={(page + 1) * size >= total} onClick={event => onChange(page + 1, event)}>Next</button>
@@ -172,9 +172,13 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
   const firstRow = pageData ? page * pageData.size + 1 : 0;
   const lastRow = pageData ? Math.min((page + 1) * pageData.size, pageData.total) : 0;
   const resultRange = firstRow === lastRow ? number(firstRow) : `${number(firstRow)}–${number(lastRow)}`;
+  const recordsShown = Array.isArray(pageData?.items) ? pageData.items.length : null;
+  const countSummary = pageData?.total && recordsShown !== null && recordsShown !== Math.max(0, lastRow - firstRow + 1)
+    ? `${number(recordsShown)} ${recordsShown === 1 ? 'record' : 'records'} shown · ${number(pageData.total)} total reported` : undefined;
   const pageSummary = error ? `Page ${pageNumber} could not load.`
     : loading || searchChanging ? `Loading page ${pageNumber}…`
     : pastLastPage ? `Page ${pageNumber} is no longer available.`
+    : countSummary ? `Page ${pageNumber} · ${countSummary}`
     : pageData?.total ? `Page ${pageNumber} · Showing ${resultRange} of ${number(pageData.total)}`
     : 'No matching results.';
   const clearFilters = () => {
@@ -216,7 +220,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
       </div>
     ) : <>
       <AdminTableScroll title={heading}>{children}</AdminTableScroll>
-      {pageData && <Pager page={page} size={pageData.size} total={pageData.total} onChange={goToPage} />}
+      {pageData && <Pager page={page} size={pageData.size} total={pageData.total} countSummary={countSummary} onChange={goToPage} />}
     </>}
   </section>;
 }
