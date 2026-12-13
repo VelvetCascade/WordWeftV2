@@ -402,7 +402,20 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             composingAttachmentQuery.current = false;
             setAttachmentComposition(null);
             setQuery('');
-            attachmentSearch.current?.focus({ preventScroll: true });
+            const field = attachmentSearch.current;
+            field?.focus({ preventScroll: true });
+            requestAnimationFrame(() => {
+              if (!field?.isConnected || document.activeElement !== field) return;
+              const panel = field.closest('.community-modal');
+              const panelBounds = panel?.getBoundingClientRect();
+              const header = panel?.querySelector('.community-modal-header')?.getBoundingClientRect();
+              const bounds = field.getBoundingClientRect();
+              const top = Math.max(0, panelBounds?.top ?? 0, header?.bottom ?? 0);
+              const bottom = Math.min(window.innerHeight, panelBounds?.bottom ?? window.innerHeight);
+              if (bounds.top < top || bounds.bottom > bottom) {
+                field.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+              }
+            });
           }}>Clear search</button>}
         {lookupOverLimit > 0 && <p id={lookupLimitId} role="status" className="community-field-error">
           Search is {lookupOverLimit.toLocaleString()} {lookupOverLimit === 1 ? 'character' : 'characters'} over the {lookupLimit.toLocaleString()}-character limit.
