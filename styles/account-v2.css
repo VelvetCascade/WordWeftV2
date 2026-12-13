@@ -388,3 +388,19 @@
     gap: 4px;
   }
 }
+
+/* Keep room to read or edit password text without losing the Show/Hide control. */
+@media (max-width: 220px) {
+  .account-v2-settings :is(#currentPassword, #newPassword, #confirmPassword) {
+    padding-inline: 8px;
+  }
+
+  .account-v2-settings :is(#currentPassword, #newPassword, #confirmPassword) + button {
+    position: static;
+    transform: none;
+    translate: none;
+    display: inline-flex;
+    align-items: center;
+    margin-block-start: 4px;
+  }
+}
