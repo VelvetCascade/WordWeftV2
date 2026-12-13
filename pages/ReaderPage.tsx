@@ -1147,6 +1147,25 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         || (chapter && chapterContent?.chapterId === chapter.id ? knownChapterTitle(chapterContent.chapterTitle) : '')
         || (chapter ? `Chapter ${(currentChapterIndex + 1).toLocaleString()}` : '');
     const outlineChapterList = useRef<HTMLElement>(null);
+    const outlineJumpButton = useRef<HTMLButtonElement>(null);
+    const [outlineOverflows, setOutlineOverflows] = useState(false);
+    useLayoutEffect(() => {
+        const list = outlineChapterList.current;
+        if (!list || !book || book.chapters.length > 12 || isLoading || isChapterLoading) {
+            setOutlineOverflows(false);
+            return;
+        }
+        const measure = () => {
+            // Don't count the space the button itself takes up as overflow.
+            const extraHeight = outlineJumpButton.current?.offsetHeight ?? 0;
+            setOutlineOverflows(list.clientHeight > 0 && list.scrollHeight > list.clientHeight + extraHeight + 2);
+        };
+        measure();
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+        observer?.observe(list);
+        window.addEventListener('resize', measure);
+        return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
+    }, [book?.chapters, chapterContent?.chapterId, isFocusMode, isLoading, isChapterLoading]);
     useLayoutEffect(() => {
         const list = outlineChapterList.current;
         if (!list || !chapter || isLoading || isChapterLoading || chapterContent?.chapterId !== chapter.id) return;
@@ -2879,7 +2898,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
                 <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>
-                    {book.chapters.length > 12 && <button type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    {(book.chapters.length > 12 || outlineOverflows) && <button ref={outlineJumpButton} type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         const list = outlineChapterList.current;
                         const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
                         if (!list || !current) return;
