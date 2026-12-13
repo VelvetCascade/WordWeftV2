@@ -30,6 +30,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     const headingId = useId();
     const availableChapter = locked ? alternative : undefined;
     const fullChapter = availableChapter?.access === 'FULL';
+    const checkAlternative = availableChapter?.access === 'UNKNOWN';
     const canReturnToStory = Boolean((locked || onRetryAccess) && storyHref);
     const loginButton = useRef<HTMLButtonElement>(null);
     const signupButton = useRef<HTMLButtonElement>(null);
@@ -87,13 +88,13 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                 <button type="button" ref={loginButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'login')}>Sign in</button>
                 <button type="button" ref={signupButton} className="reader-sign-in-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'signup')}>Create account</button></>}
             </div>
-            {availableChapter && <p id={`${headingId}-alternative`} className="[overflow-wrap:anywhere]">{fullChapter ? "Open chapter:" : "Preview chapter:"} <bdi dir="auto">{availableChapter.title}</bdi>{availableChapter.access !== "UNKNOWN" && <span className="mt-1 block">{fullChapter ? "This chapter is available without signing in." : "This preview is available without signing in."}</span>}</p>}
+            {availableChapter && <p id={`${headingId}-alternative`} className="[overflow-wrap:anywhere]">{checkAlternative ? "Another chapter:" : fullChapter ? "Open chapter:" : "Preview chapter:"} <bdi dir="auto">{availableChapter.title}</bdi><span className="mt-1 block">{checkAlternative ? "Availability without signing in hasn’t been confirmed." : fullChapter ? "This chapter is available without signing in." : "This preview is available without signing in."}</span></p>}
             {(availableChapter || canReturnToStory) && <div className="flex flex-wrap justify-center gap-x-3">
                 {availableChapter && <a href={availableChapter.href} aria-describedby={`${headingId}-alternative`} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
                     if (event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                     event.preventDefault();
                     availableChapter.onOpen(event.detail === 0);
-                }}>{fullChapter ? "Read an open chapter" : "Read the preview"}</a>}
+                }}>{checkAlternative ? "Check chapter access" : fullChapter ? "Read an open chapter" : "Read the preview"}</a>}
                 {canReturnToStory && <a href={storyHref} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
                     if (!onReturnToStory || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                     event.preventDefault();
