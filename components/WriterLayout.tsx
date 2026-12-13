@@ -123,7 +123,7 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
     { id: 'stories', label: 'My stories', icon: NotebookPen, path: '/write?view=stories' },
     { id: 'comments', label: 'Reader comments', icon: MessageCircle, path: '/write?view=comments' },
     { id: 'analytics', label: 'Statistics', icon: ChartNoAxesCombined, path: '/write/analytics' },
-    { id: 'guide', label: 'Story guide', icon: Users, path: guideBookId ? `/write/book/${guideBookId}/manage?tab=characters` : '/write?view=stories' },
+    { id: 'guide', label: guideBookId ? 'Story guide' : 'Story guide examples', icon: Users, path: guideBookId ? `/write/book/${guideBookId}/manage?tab=characters` : '/world-building-tools' },
   ];
   const activeOverflow = destinations.slice(3).find(item => item.id === active);
   const currentMarker = <span className="ww-studio-current-marker" aria-hidden="true">✓</span>;
