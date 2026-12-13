@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowRight, BookOpen, CheckCircle2, ClipboardList,
+import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CheckCircle2, ClipboardList,
   FileText, History, LayoutDashboard, LockKeyhole, RefreshCw, Search, Settings2,
   ShieldAlert, ShieldCheck, Users, XCircle } from 'lucide-react';
 import {
@@ -485,7 +485,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           <section className="ac-panel"><span className="ac-kicker">Account security</span><h2>Administrator access</h2><p>Only accounts with the server-assigned <code>ROLE_ADMIN</code> role can access the console APIs. No self-service role changes are available.</p><div className="ac-settings-foot"><LockKeyhole size={18} /> Access controlled by Spring Security</div></section>
           <section className="ac-panel"><span className="ac-kicker">Editorial workflow</span><h2>Founding Writers</h2><p>Review writer applications, download submitted manuscripts and manage application decisions in the existing review desk.</p><a className="ac-text-button" href="/admin/founding-writers">Open writer applications <ArrowRight size={17} /></a></section>
           <section className="ac-panel"><span className="ac-kicker">Platform moderation</span><h2>Report handling</h2><p>Each report can be resolved or dismissed once, with a reason and an admin audit ID. Content removal is a separate editorial action.</p><button className="ac-text-button" type="button" onClick={event => navigate('reports', event.detail === 0 ? event.currentTarget : undefined)}>Review report queue <ArrowRight size={17} /></button></section>
-          <section className="ac-panel"><span className="ac-kicker">Deployment</span><h2>Operational configuration</h2><p>Infrastructure credentials, payment settings and secrets are intentionally not exposed or editable from the browser.</p><a className="ac-text-button" href="https://github.com/VelvetCascade/WordWeftV2/blob/production/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer">Deployment instructions <ArrowRight size={17} /></a></section>
+          <section className="ac-panel"><span className="ac-kicker">Deployment</span><h2>Operational configuration</h2><p>Infrastructure credentials, payment settings and secrets are intentionally not exposed or editable from the browser.</p><a className="ac-text-button flex-wrap" href="https://github.com/VelvetCascade/WordWeftV2/blob/production/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer" aria-label="Deployment instructions (opens GitHub in a new tab)">Deployment instructions <span className="inline-flex items-center gap-1 text-xs">(new tab)<ArrowUpRight size={15} aria-hidden="true" /></span></a></section>
         </div>}
 
         <footer className="ac-footer"><ShieldCheck size={15} /> Restricted administrative data · Do not share screenshots containing member emails.</footer>
