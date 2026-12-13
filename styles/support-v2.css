@@ -522,3 +522,35 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     font-size: clamp(18px, 9vw, 24px);
   }
 }
+
+/* Keep the Features page's final reading and writing links fully visible. */
+@media (max-width: 205px) {
+  .wv-support .wv-feature-end {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-support .wv-feature-end h2 {
+    font-size: clamp(20px, 13vw, 26px) !important;
+  }
+
+  .wv-feature-end .wv-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wv-feature-end .wv-actions > a {
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    padding-inline: 6px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (max-width: 175px) {
+  .wv-feature-end .wv-actions > a {
+    flex-direction: column;
+    gap: 3px;
+  }
+}
