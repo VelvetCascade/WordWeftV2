@@ -691,3 +691,25 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     text-align: center;
   }
 }
+
+/* Keep the signed-out contact options inside their card at high zoom. */
+@media (max-width:190px) {
+  .wv-contact-form .wv-signin-notice {
+    padding-inline: 10px;
+  }
+
+  .wv-contact-form .wv-signin-notice .wv-button {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    flex-direction: column;
+    justify-content: center;
+    padding-inline: 6px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-contact-form .wv-signin-notice .wv-button > svg {
+    flex: none;
+  }
+}
