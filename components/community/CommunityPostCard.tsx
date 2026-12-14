@@ -370,18 +370,19 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const ambiguousPollOptionIds = new Set<string>();
   for (const option of Array.isArray(post.pollOptions) ? post.pollOptions : []) {
     const id = typeof option?.id === 'string' ? option.id.trim() : '';
-    const label = typeof option?.text === 'string' ? option.text.trim().normalize('NFC') : '';
+    const label = communityCardLabel(option?.text).trim().normalize('NFC');
     if (!id || !label) continue;
     const previous = labelsByPollOptionId.get(id);
     if (previous !== undefined && previous !== label) ambiguousPollOptionIds.add(id);
     else labelsByPollOptionId.set(id, label);
   }
   const seenPollOptions = new Set<string>();
-  const readablePollOptions = Array.isArray(post.pollOptions) ? post.pollOptions.filter(option => {
+  const readablePollOptions = Array.isArray(post.pollOptions) ? post.pollOptions.flatMap(option => {
     const id = typeof option?.id === 'string' ? option.id.trim() : '';
-    if (!id || ambiguousPollOptionIds.has(id) || seenPollOptions.has(id) || typeof option.text !== 'string' || !option.text.trim()) return false;
+    const label = labelsByPollOptionId.get(id);
+    if (!id || ambiguousPollOptionIds.has(id) || seenPollOptions.has(id) || !communityCardLabel(option.text).trim() || !label) return [];
     seenPollOptions.add(id);
-    return true;
+    return [{ ...option, text: label }];
   }) : [];
   const optionCounts = new Map<string, number | null>();
   const conflictingOptionIds = new Set<string>();
