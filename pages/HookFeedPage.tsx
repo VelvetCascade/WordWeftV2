@@ -714,7 +714,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 }} onCancel={event => { event.preventDefault(); if (!savingTaste) setEditingTaste(false); }} onClick={event => { if (!savingTaste && event.target === event.currentTarget) setEditingTaste(false); }}>
                     <section className="wv-taste-panel">
                         <div className="wv-taste-header"><div><p className="wv-eyebrow">Your reading taste</p><h2 id="taste-heading">Choose genres</h2><p>Pick up to eight. You can change these any time.</p></div><button type="button" disabled={savingTaste} onClick={() => setEditingTaste(false)} aria-label="Close taste settings" className="wv-icon-button"><X size={21} /></button></div>
-                        <input ref={tasteSearch} type="search" dir="auto" disabled={savingTaste} className="ww-genre-search" aria-label="Search genres" placeholder="Find a genre" value={genreComposition ?? genreQuery} maxLength={HOOK_GENRE_QUERY_LIMIT}
+                        <input ref={tasteSearch} type="search" dir="auto" disabled={savingTaste} className="ww-genre-search [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search genres" placeholder="Find a genre" value={genreComposition ?? genreQuery} maxLength={HOOK_GENRE_QUERY_LIMIT}
                             aria-describedby={genrePasteTooLong ? "hook-genre-paste-limit" : undefined}
                             aria-keyshortcuts={genreQuery.trim() ? "Enter" : undefined}
                             onKeyDown={event => {
