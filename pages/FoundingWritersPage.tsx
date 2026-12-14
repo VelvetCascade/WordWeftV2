@@ -435,19 +435,20 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                     <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} dir="auto" className="text-start [unicode-bidi:plaintext]" required rows={5} aria-invalid={synopsisTooLong || blankField === 'storyDescription' || undefined} aria-describedby={['fw-synopsis-length', synopsisTooLong ? 'fw-synopsis-overflow' : '', blankField === 'storyDescription' ? 'fw-storyDescription-blank' : ''].filter(Boolean).join(' ')} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em id="fw-synopsis-length">{form.storyDescription.length.toLocaleString()} / {synopsisLimit.toLocaleString()} characters</em>{synopsisTooLong && <span id="fw-synopsis-overflow" className="fw-form-error fw-field-error" role="status">Your full synopsis is still here. Shorten it to 1,000 characters before reviewing.</span>}{blankText('storyDescription')}</label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
-                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" className="scroll-mt-[112px]" ref={chapterFileInput} required type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
+                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" className="scroll-mt-[112px]" ref={chapterFileInput} required={!chapterFile} type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError && !chapterFile || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
                         const file = event.currentTarget.files?.[0] ?? null;
                         const error = !file ? '' : file.size === 0 ? 'This chapter file is empty. Choose a file with your chapters.'
                           : file.size > 5 * 1024 * 1024 ? 'This chapter file is over 5 MB. Choose a smaller file.'
                             : !/\.(pdf|docx|txt)$/i.test(file.name) ? 'Choose a PDF, DOCX or TXT file.' : '';
-                        setChapterFileError(error);
+                        const errorMessage = error && chapterFile ? `${error} Your previous file is still selected.` : error;
+                        setChapterFileError(errorMessage);
                         if (error) {
                           const field = event.currentTarget;
                           field.value = '';
                           requestAnimationFrame(() => {
                             if (!field.isConnected || (document.activeElement !== field && document.activeElement !== document.body)) return;
                             const notice = document.getElementById('fw-upload-error');
-                            if (!notice || notice.textContent !== error) return;
+                            if (!notice || notice.textContent !== errorMessage) return;
                             const input = field.getBoundingClientRect();
                             const message = notice.getBoundingClientRect();
                             const top = (document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 12;
@@ -459,8 +460,9 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                               notice.scrollIntoView({ block: 'center', behavior: 'instant' });
                             }
                           });
+                          return;
                         }
-                        setChapterFile(error ? null : file);
+                        setChapterFile(file);
                         changeChapterConfirmation(null);
                       }} /></label>
                       {chapterFileError && <p id="fw-upload-error" className="fw-form-error fw-field-error" role="alert">{chapterFileError}</p>}
