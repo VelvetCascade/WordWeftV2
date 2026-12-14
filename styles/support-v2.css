@@ -1469,3 +1469,12 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 @media (min-width: 851px) and (max-height: 550px) {
   .wv-feedback-aside { position: static; }
 }
+
+/* Keep the feedback prompt and its dismiss control reachable above the mobile navigation. */
+@media (max-width: 760px) and (max-height: 360px) {
+  .ww-feedback-toast-card {
+    max-height: calc(100dvh - 104px - env(safe-area-inset-top, 0px));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+}
