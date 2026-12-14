@@ -48,6 +48,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     useLayoutEffect(() => {
         if (!notification) { setPausedForCurrentView(false); return; }
         let observedReader: Element | null = null;
+        let disposed = false;
         const update = () => {
             const reader = document.querySelector('.reader-experience.reader-v2');
             if (reader !== observedReader) {
@@ -55,18 +56,25 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 observedReader = reader;
                 if (reader) readerObserver.observe(reader, { attributes: true, attributeFilter: ['class'] });
             }
-            setPausedForCurrentView(hasActiveModal() || reader?.classList.contains('reader-focus-mode') === true);
+            const editingManuscript = document.activeElement?.closest('.ww-editor-paper [contenteditable="true"]') != null;
+            setPausedForCurrentView(hasActiveModal() || reader?.classList.contains('reader-focus-mode') === true || editingManuscript);
         };
+        const updateAfterFocus = () => queueMicrotask(() => { if (!disposed) update(); });
         const readerObserver = new MutationObserver(update);
         const observer = new MutationObserver(update);
         observer.observe(document.body, {
             subtree: true, childList: true, attributes: true,
             attributeFilter: ['role', 'aria-modal', 'aria-hidden', 'inert', 'hidden'],
         });
+        document.addEventListener('focusin', update);
+        document.addEventListener('focusout', updateAfterFocus);
         update();
         return () => {
+            disposed = true;
             observer.disconnect();
             readerObserver.disconnect();
+            document.removeEventListener('focusin', update);
+            document.removeEventListener('focusout', updateAfterFocus);
         };
     }, [notification]);
 
