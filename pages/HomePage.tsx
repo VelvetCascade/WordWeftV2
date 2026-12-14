@@ -796,8 +796,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     api.getGenresRanked().then(value => {
       if (!active) return;
       const ranked = new Map<string, { name: string; bookCount: number; readCount: number }>();
+      let incomplete = false;
       for (const item of value) {
-        if (typeof item?.name !== 'string' || !item.name.trim()) continue;
+        if (typeof item?.name !== 'string' || !item.name.trim()) {
+          incomplete = true;
+          continue;
+        }
         const name = item.name.trim().normalize('NFC');
         const key = name.toLowerCase();
         const prior = ranked.get(key);
@@ -811,7 +815,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
           ranked.set(key, { name: prior?.name ?? name, bookCount, readCount });
         }
       }
+      if (incomplete && !ranked.size) {
+        setRankedGenresError('Genres couldn’t be confirmed. Try loading them again.');
+        return;
+      }
       setRankedGenres([...ranked.values()]);
+      if (incomplete) setRankedGenresError('Some genres couldn’t be shown. The available genres are still here.');
     })
       .catch(error => { if (active) setRankedGenresError(error instanceof Error ? error.message : 'Genres could not be loaded.'); })
       .finally(() => { if (active) setRankedGenresLoading(false); });
