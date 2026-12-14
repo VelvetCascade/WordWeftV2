@@ -1218,9 +1218,20 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return () => cancelAnimationFrame(frame);
     }, [renderedShelfBooks, shelfBooks, visibleBookCount, reviewingSelection, activeShelf.id, activeView, query, user.id, isProgressLoading, resumeBook?.id]);
 
+    const updatesUnconfirmed = activeView === 'updates' && !filteredBooks.length && activeShelf.books.some(book => {
+        const progress = allProgress[book.id];
+        if (isUnavailableSavedDraft(book, user.id) || !progress || !hasStartedReleasedChapter(book, progress)) return false;
+        if (libraryChapterListUnconfirmed(book.chapters)) return true;
+        const unread = book.chapters.filter(chapter => chapter.status === 'published' && hasLibraryChapterId(chapter)
+            && (knownChapterProgress(progress.chapters?.[chapter.id]?.progress) ?? 0) === 0);
+        return unread.length > 0 && (!Number.isFinite(knownLibraryReadTime(progress.lastReadTimestamp))
+            || unread.some(chapter => !Number.isFinite(knownLibraryTimestamp(chapter.publishedAt))));
+    });
     const shelfStatusEmptyState = activeShelf.books.length > 0
         ? activeView === 'updates'
-            ? { title: 'No new chapters on this shelf.', detail: 'When a story here releases a new chapter after your last visit, it will show up here.' }
+            ? updatesUnconfirmed
+                ? { title: 'New chapters couldn’t be confirmed.', detail: 'Some release or reading information is missing. Open a story to check its latest chapter list.' }
+                : { title: 'No new chapters on this shelf.', detail: 'When a story here releases a new chapter after your last visit, it will show up here.' }
             : activeView === 'caughtup'
                 ? { title: 'No stories caught up on this shelf.', detail: 'Ongoing stories appear here once you’ve read every released chapter.' }
                 : activeView === 'finished'
