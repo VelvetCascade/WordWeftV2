@@ -260,6 +260,10 @@ const ReviewTimestamp = ({ value, long = false }: { value: unknown; long?: boole
 };
 
 const knownReviewerName = (name: unknown) => typeof name === 'string' ? decodeLegacyStoryText(name).trim() : '';
+const reviewBodyText = (value: string) => {
+    const text = decodeLegacyStoryText(value);
+    return text.trim() ? text : 'No written review.';
+};
 
 const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: string; className: string }> = ({ user, fallback, className }) => {
     const name = knownReviewerName(user?.name);
@@ -302,7 +306,7 @@ const ReviewReplies: React.FC<{ replies: NonNullable<Review['replies']> }> = ({ 
                     <ReviewAuthorName user={reply.user} fallback="Reply author unavailable" className="ww-review-reply-profile-link min-w-0 [overflow-wrap:anywhere] font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich focus-visible:outline-accent" />
                     <span className="text-xs text-text-body dark:text-dark-text-body"><ReviewTimestamp value={reply.timestamp} /></span>
                 </div>
-                <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{reply.content}</p>
+                <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{decodeLegacyStoryText(reply.content)}</p>
             </div>
         ))}
     </div>
@@ -440,7 +444,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         </p>
                     </div>
                     <div className="mb-2"><ReviewRating rating={review.rating} /></div>
-                    <p dir="auto" className="text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{review.comment.trim() ? review.comment : 'No written review.'}</p>
+                    <p dir="auto" className="text-text-body dark:text-dark-text-body whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{reviewBodyText(review.comment)}</p>
 
                     <div className="ww-story-review-actions flex items-center gap-4 mt-4">
                         {currentUser && (
@@ -2087,7 +2091,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     : 'No reviews yet. Be the first to share what you thought of this story.'}</p>
                             )}
                             {((!reviewsLoading && !reviewsError) || currentUserReview) && <div className="ww-story-review-entry">
-                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4>{!reviewsLoading && !reviewsError && <div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div>}</div><div><ReviewRating rating={currentUserReview.rating} /></div><p className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(currentUserReview.date, true) ? <>Posted on <ReviewTimestamp value={currentUserReview.date} long /></> : 'Date unavailable'}</p><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{currentUserReview.comment.trim() ? currentUserReview.comment : 'No written review.'}</p>
+                                {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" onClick={onSignInToReview}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4>{!reviewsLoading && !reviewsError && <div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div>}</div><div><ReviewRating rating={currentUserReview.rating} /></div><p className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(currentUserReview.date, true) ? <>Posted on <ReviewTimestamp value={currentUserReview.date} long /></> : 'Date unavailable'}</p><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{reviewBodyText(currentUserReview.comment)}</p>
                                     {updatedReviewReceipt?.bookId === bookId && updatedReviewReceipt.reviewerId === currentUser?.id && updatedReviewReceipt.reviewId === currentUserReview.id && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Your review was updated.</p>}
                                     {Array.isArray(currentUserReview.replies) && (() => {
                                         const readable = readableReviewReplies(currentUserReview.replies);
