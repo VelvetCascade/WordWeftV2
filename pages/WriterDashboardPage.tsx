@@ -598,9 +598,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const renderStory = (book: Book) => {
         const storyTitle = studioStoryTitle(book.title);
         const StoryTitleHeading = view === 'stories' ? 'h2' : 'h3';
-        const shownChapters = book.studioChapterRosterIncomplete
-            ? new Set(book.chapters.filter(hasChapterDestination).map(chapter => chapter.id.trim())).size
-            : book.chapters.length;
+        const shownChapters = new Set(book.chapters.filter(hasChapterDestination).map(chapter => chapter.id.trim())).size;
         const chapterCountLabel = book.studioChapterRosterIncomplete && shownChapters === 0
             ? 'Chapter count unavailable'
             : `${shownChapters.toLocaleString()} ${shownChapters === 1 ? 'chapter' : 'chapters'}${book.studioChapterRosterIncomplete ? ' shown' : ''}`;
