@@ -773,3 +773,13 @@
   padding-inline: 6px;
   scroll-padding-block: 8px;
 }
+
+/* A moderation desk toggle should show that the desk is open even after focus moves away. */
+.community-icon-button[aria-pressed="true"] {
+  border: 2px solid var(--ww-brand);
+  background: var(--ww-brand-soft);
+  color: var(--ww-brand-strong);
+}
+@media (forced-colors: active) {
+  .community-icon-button[aria-pressed="true"] { border-color: Highlight; }
+}
