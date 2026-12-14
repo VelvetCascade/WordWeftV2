@@ -58,13 +58,16 @@ const formatJoinDate = (dateStr?: string) => {
     if (typeof dateStr !== 'string' || !dateStr.trim()) return null;
     const normalized = dateStr.trim();
     if (/^\d+$/u.test(normalized)) return null;
-    const date = new Date(normalized);
-    if (!Number.isFinite(date.getTime())) return null;
+    let date = new Date(normalized);
     const calendarDay = normalized.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
     if (calendarDay) {
         const parsedDay = new Date(`${calendarDay}T00:00:00.000Z`);
         if (!Number.isFinite(parsedDay.getTime()) || parsedDay.toISOString().slice(0, 10) !== calendarDay) return null;
+        // Without a time zone, keep the recorded calendar day instead of converting the visitor's local midnight.
+        const isCalendarValue = /^\d{4}-\d{2}-\d{2}(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)?$/u.test(normalized);
+        if (isCalendarValue) date = parsedDay;
     }
+    if (!Number.isFinite(date.getTime())) return null;
     return { label: date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' }), month: date.toISOString().slice(0, 7) };
 };
 
