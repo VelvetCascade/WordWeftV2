@@ -2004,7 +2004,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             if (chapterSearchComposing.current) setComposingChapterSearch(event.currentTarget.value);
                                             else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = chapterSearch;
                                             else setChapterSearch(event.currentTarget.value);
-                                        }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-[80px] rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border" />
+                                        }} placeholder="Chapter number or title" className="min-w-0 flex-1 scroll-mt-[80px] rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-dark-border [&::-webkit-search-cancel-button]:appearance-none" />
                                     {(composingChapterSearch ?? chapterSearch) && <button type="button" className="min-h-11 px-2 font-semibold underline max-[420px]:self-start" onClick={() => { setChapterSearch(''); chapterSearchRef.current?.focus(); }}>Clear chapter search</button>}
                                 </div>
                                 {pausedChapterSearch && !(composingChapterSearch ?? chapterSearch) && <button type="button"
