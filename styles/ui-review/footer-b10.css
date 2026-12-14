@@ -52,3 +52,10 @@
 
   html .ww-app .ww-footer-cta { max-inline-size: 100%; }
 }
+
+/* Home already supplies a gutter around its footer. Don't add a second one. */
+@media (max-width: 260px) {
+  html .ww-app.ww-route-home .v2-discovery > .ww-footer {
+    margin-inline: 0;
+  }
+}

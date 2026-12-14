@@ -1260,3 +1260,29 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     gap: 3px;
   }
 }
+
+/* Keep the public guide introductions and section copy inside the column. */
+@media (max-width: 185px) {
+  .wv-discovery .wv-discovery-hero .wv-lead,
+  .wv-discovery .wv-discovery-sections section > p {
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep reading and writing explanations inside the About page column. */
+@media (max-width: 185px) {
+  .wv-about-copy > section > p,
+  .wv-about-beginning > .wv-lead {
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep long Help answers readable inside their expanded disclosure. */
+@media (max-width: 185px) {
+  .wv-help-grid .wv-faq > p {
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+}
