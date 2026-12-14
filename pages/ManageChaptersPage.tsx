@@ -268,6 +268,21 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     const genreQuery = foldGenreSearch(genreSearch);
     const filteredGenres = allGenres.filter(genre => foldGenreSearch(genre).includes(genreQuery));
+    const clearGenreSearch = () => {
+        setGenreSearch('');
+        genreSearchInput.current?.focus({ preventScroll: true });
+    };
+    const dismissGenreSearch = (event: React.KeyboardEvent<HTMLElement>) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        if (composingGenreSearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+            event.stopPropagation();
+            return;
+        }
+        if (!genreSearch && !event.repeat) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) clearGenreSearch();
+    };
 
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isSaving && !isCoverUploading) requestClose(); }}>
@@ -408,16 +423,15 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                     else setGenreSearch(event.currentTarget.value);
                                 }}
                                 onKeyDown={event => {
+                                    dismissGenreSearch(event);
                                     if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                                         event.preventDefault();
                                     }
                                 }}
+                                aria-keyshortcuts={genreSearchDraft === null && genreSearch ? 'Escape' : undefined}
                                 className="w-full p-2 mb-2 rounded-lg border text-sm dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich focus:ring-1 focus:ring-accent focus:border-accent"
                             />
-                            {genreSearchDraft === null && genreSearch && <button type="button" className="mb-2 min-h-11 rounded-lg border px-3 text-sm font-semibold text-text-body hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-dark-text-body dark:hover:bg-white/10" onClick={() => {
-                                setGenreSearch('');
-                                genreSearchInput.current?.focus({ preventScroll: true });
-                            }}>Clear genre search</button>}
+                            {genreSearchDraft === null && genreSearch && <button type="button" className="mb-2 min-h-11 rounded-lg border px-3 text-sm font-semibold text-text-body hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-dark-text-body dark:hover:bg-white/10" onClick={clearGenreSearch} onKeyDown={dismissGenreSearch}>Clear genre search</button>}
                             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                                 {filteredGenres.map(g => (
                                     <button key={g} type="button" aria-pressed={selectedGenreKeys.has(genreSelectionKey(g))} onClick={() => toggleGenre(g)} dir="auto" className={`inline-flex min-w-0 max-w-full items-center gap-1 px-3 py-1 rounded-full text-start text-xs font-bold transition-colors ${selectedGenreKeys.has(genreSelectionKey(g)) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>

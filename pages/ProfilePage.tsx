@@ -203,7 +203,8 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const genreLabels = new Map<string, string>();
     if (Array.isArray(user.favoriteGenres)) for (const raw of user.favoriteGenres) {
         if (typeof raw !== 'string' || !raw.trim()) continue;
-        const label = raw.trim();
+        const label = decodeDisplayEntities(raw).trim();
+        if (!label) continue;
         const key = label.normalize('NFC').toLocaleLowerCase();
         if (!genreLabels.has(key)) genreLabels.set(key, label);
     }
