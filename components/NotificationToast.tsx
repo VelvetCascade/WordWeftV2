@@ -44,24 +44,37 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         return () => document.removeEventListener('visibilitychange', update);
     }, []);
 
-    const [pausedByModal, setPausedByModal] = useState(false);
+    const [pausedForCurrentView, setPausedForCurrentView] = useState(false);
     useLayoutEffect(() => {
-        if (!notification) { setPausedByModal(false); return; }
-        const update = () => setPausedByModal(hasActiveModal());
-        update();
+        if (!notification) { setPausedForCurrentView(false); return; }
+        let observedReader: Element | null = null;
+        const update = () => {
+            const reader = document.querySelector('.reader-experience.reader-v2');
+            if (reader !== observedReader) {
+                readerObserver.disconnect();
+                observedReader = reader;
+                if (reader) readerObserver.observe(reader, { attributes: true, attributeFilter: ['class'] });
+            }
+            setPausedForCurrentView(hasActiveModal() || reader?.classList.contains('reader-focus-mode') === true);
+        };
+        const readerObserver = new MutationObserver(update);
         const observer = new MutationObserver(update);
         observer.observe(document.body, {
             subtree: true, childList: true, attributes: true,
             attributeFilter: ['role', 'aria-modal', 'aria-hidden', 'inert', 'hidden'],
         });
-        return () => observer.disconnect();
+        update();
+        return () => {
+            observer.disconnect();
+            readerObserver.disconnect();
+        };
     }, [notification]);
 
     useEffect(() => {
-        if (!notification || isHovered || hasFocus || pageHidden || pausedByModal) return;
+        if (!notification || isHovered || hasFocus || pageHidden || pausedForCurrentView) return;
         const timer = window.setTimeout(onDismiss, 5000);
         return () => window.clearTimeout(timer);
-    }, [notification, isHovered, hasFocus, pageHidden, pausedByModal, onDismiss]);
+    }, [notification, isHovered, hasFocus, pageHidden, pausedForCurrentView, onDismiss]);
 
     useEffect(() => {
         setBlockedDestination(null);
@@ -156,8 +169,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     const Body = href ? 'a' : 'div';
 
     return (
-            <div className="ww-notification-toast" data-visible={isVisible} aria-hidden={pausedByModal || undefined} inert={pausedByModal}
-                style={pausedByModal ? { visibility: 'hidden' } : undefined} onKeyDown={event => {
+            <div className="ww-notification-toast" data-visible={isVisible} aria-hidden={pausedForCurrentView || undefined} inert={pausedForCurrentView}
+                style={pausedForCurrentView ? { visibility: 'hidden' } : undefined} onKeyDown={event => {
                 if (event.key !== 'Escape' || event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
                 event.preventDefault();
                 event.stopPropagation();
