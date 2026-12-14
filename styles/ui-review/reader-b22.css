@@ -6,6 +6,12 @@
     bottom: 12px;
     gap: 8px;
     padding-block: 12px;
+    overflow-y: auto;
+    scroll-padding-block: 8px;
+  }
+
+  html .reader-experience.reader-v2 .reader-outline-rail nav {
+    flex: 1 0 86px;
   }
 
   html .reader-experience.reader-v2 .reader-outline-rail h2 {

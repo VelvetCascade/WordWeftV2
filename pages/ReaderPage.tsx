@@ -3020,6 +3020,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         const target = current.getBoundingClientRect();
                         const bounds = list.getBoundingClientRect();
                         list.scrollTo({ top: list.scrollTop + target.top - bounds.top - (list.clientHeight - target.height) / 2, behavior: 'instant' });
+                        const railBounds = list.closest('.reader-outline-rail')?.getBoundingClientRect();
+                        const currentBounds = current.getBoundingClientRect();
+                        if (railBounds && (currentBounds.top < railBounds.top || currentBounds.bottom > railBounds.bottom)) {
+                            current.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                        }
                         if (event.detail === 0) {
                             const target = current instanceof HTMLAnchorElement ? current : current.closest<HTMLElement>('[data-reader-current-row]');
                             target?.focus({ preventScroll: true });
