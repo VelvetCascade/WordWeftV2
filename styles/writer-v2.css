@@ -1784,3 +1784,10 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     padding-inline: 3px;
   }
 }
+
+/* Do not clip the dismiss control when a short mobile window compresses the update notice. */
+@media (max-width: 900px) and (max-height: 300px) {
+  .ww-app .ww-whats-new-notice {
+    max-height: calc(100dvh - 88px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px));
+  }
+}

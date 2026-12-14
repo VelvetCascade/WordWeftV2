@@ -54,7 +54,7 @@ export const WhatsNewPopup: React.FC = () => {
                 event.preventDefault();
                 event.stopPropagation();
                 handleDismiss(true);
-            }} className="bg-surface dark:bg-dark-surface border border-gray-200/80 dark:border-dark-border shadow-xl rounded-2xl p-5 w-[calc(100vw-2rem)] sm:w-88 md:w-96 relative max-h-[calc(100dvh-2rem)] max-[900px]:max-h-[calc(100dvh_-_160px_-_env(safe-area-inset-bottom,0px)_-_env(safe-area-inset-top,0px))] overflow-y-auto overflow-x-hidden overscroll-contain group max-[260px]:px-3 max-[260px]:pb-3 max-[260px]:pt-14">
+            }} className="ww-whats-new-notice bg-surface dark:bg-dark-surface border border-gray-200/80 dark:border-dark-border shadow-xl rounded-2xl p-5 w-[calc(100vw-2rem)] sm:w-88 md:w-96 relative max-h-[calc(100dvh-2rem)] max-[900px]:max-h-[calc(100dvh_-_160px_-_env(safe-area-inset-bottom,0px)_-_env(safe-area-inset-top,0px))] overflow-y-auto overflow-x-hidden overscroll-contain group max-[260px]:px-3 max-[260px]:pb-3 max-[260px]:pt-14">
                 {/* Decorative corner element */}
                 <div className="absolute top-0 right-0 -mt-10 -mr-10 w-32 h-32 bg-accent/15 rounded-full blur-2xl max-[260px]:hidden"></div>
 
