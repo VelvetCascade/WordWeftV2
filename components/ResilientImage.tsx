@@ -11,10 +11,11 @@ const initialSegments = typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
     : null;
 
-const fallbackInitial = (value: string) => {
+const fallbackInitial = (value: string, cover: boolean) => {
     // A copied name can start with an invisible direction mark. Keep the
     // original label intact and take the initial from its visible text.
-    const label = value.replace(/^[\p{Cf}\s]+/u, '');
+    // A book title wrapped in quotation marks is still represented by its first word.
+    const label = value.replace(cover ? /^[\p{Cf}\p{Pi}\p{Ps}"'\s]+/u : /^[\p{Cf}\s]+/u, '');
     const initial = initialSegments?.segment(label)[Symbol.iterator]().next().value?.segment ?? Array.from(label)[0];
     return initial?.toUpperCase() || 'W';
 };
@@ -57,7 +58,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
                 aria-label={decorative ? undefined : requestedLabel || message || (readable(alt) ? alt : label)}
                 style={props.style}
             >
-                <span aria-hidden="true" className={message ? "px-4 text-center !text-sm font-medium" : undefined}>{message || fallbackInitial(label)}</span>
+                <span aria-hidden="true" className={message ? "px-4 text-center !text-sm font-medium" : undefined}>{message || fallbackInitial(label, variant === 'cover')}</span>
             </span>
         );
     }
