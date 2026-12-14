@@ -66,8 +66,8 @@ const warningLabels: Record<ContentWarning, string> = {
 };
 const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'];
 
-const editorChapterName = (value: unknown, index: number) =>
-    (typeof value === 'string' ? decodeDisplayEntities(value).trim() : '') || `Chapter ${(index + 1).toLocaleString()}`;
+const editorChapterName = (value: unknown, index: number, unconfirmed: boolean) =>
+    (typeof value === 'string' ? decodeDisplayEntities(value).trim() : '') || (unconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
 
 const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`;
 
@@ -83,7 +83,7 @@ const isBlankPreviewNode = (node: DOMNode): boolean => {
         Object.keys(node.attribs).length === 0 && node.children.every(child => isBlankPreviewNode(child as DOMNode));
 };
 
-const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number; wordCount: number; approximateWordCount?: boolean; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, approximateWordCount, characters, passageIndex, notice, onCharacterClick }) => {
+const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number | null; wordCount: number; approximateWordCount?: boolean; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, approximateWordCount, characters, passageIndex, notice, onCharacterClick }) => {
     const previewProseRef = React.useRef<HTMLDivElement>(null);
     const previewCanvasRef = useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
@@ -278,8 +278,8 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                     <div ref={previewCanvasRef} role="region" aria-label="Chapter preview" tabIndex={0} className={`ww-reading-preview-canvas reader-experience reader-v2 reader-theme-${theme} ww-reading-preview-${viewport}`} data-preview-viewport={viewport} data-preview-theme={theme}>
                         <MoodAtmosphere contentRef={previewProseRef} active={true} />
                         <div className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
-                            <span>Chapter {chapterNumber.toLocaleString()}{chapterReadingTimeSuffix(wordCount)}</span>
-                            <h1 dir="auto">{title.trim() || `Chapter ${chapterNumber.toLocaleString()}`}</h1>
+                            <span>{chapterNumber === null ? 'Chapter number unconfirmed' : `Chapter ${chapterNumber.toLocaleString()}`}{chapterReadingTimeSuffix(wordCount)}</span>
+                            <h1 dir="auto">{title.trim() || (chapterNumber === null ? 'Untitled chapter' : `Chapter ${chapterNumber.toLocaleString()}`)}</h1>
                             <div className="reader-chapter-meta"><span>{approximateWordCount ? "About " : ""}{chapterWordCountLabel(wordCount)}</span></div>
                             </div>
                             {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
@@ -663,6 +663,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const chapterNumber = isNewChapter
         ? (book?.chapters.length || 0) + 1
         : Math.max(1, (book?.chapters.findIndex(c => c.id === chapterId) ?? 0) + 1);
+    const chapterNumberUnconfirmed = Boolean(book?.studioChapterRosterIncomplete || (!isNewChapter && book && !book.chapters.some(chapter => chapter.id === chapterId)));
+    const chapterNumberCaption = chapterNumberUnconfirmed ? 'Chapter number unconfirmed' : `Chapter ${chapterNumber.toLocaleString()}`;
+    const chapterNumberBadge = (number: number) => chapterNumberUnconfirmed
+        ? <span aria-label="Chapter number unconfirmed">?</span> : number.toLocaleString();
 
     useEffect(() => {
         let active = true;
@@ -1085,7 +1089,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         navigatePath(pendingExit.path,
             pendingExit.replaceEntryId !== undefined && pendingExit.replaceEntryId === window.history.state?.wordWeftEntryId);
     };
-    const manuscriptCopyTitle = (value: string) => value.trim() || `Chapter ${chapterNumber.toLocaleString()}`;
+    const manuscriptCopyTitle = (value: string) => value.trim() || (chapterNumberUnconfirmed ? 'Untitled chapter' : chapterNumberCaption);
     const formattedManuscript = (title: string, content: string) => {
         const escapeText = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         const header = `<!doctype html><meta charset="utf-8"><title>${escapeText(title)}</title><h1 dir="auto">${escapeText(title)}</h1>`;
@@ -1192,7 +1196,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         ['MATURE_18', 'ADULT_21'].includes(publicationImpact.resultingAgeRating) && !currentUser.dateOfBirth;
     const publishNeedsText = !isLoadingContent && !contentLoadError && wordCount === 0;
     const titleBlock = <div className="ww-editor-title-block">
-        <span>Chapter {chapterNumber.toLocaleString()} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span>
+        <span>{chapterNumberCaption} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span>
         <textarea ref={attachTitleField} dir="auto" rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             const field = manuscriptStage.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
@@ -1207,10 +1211,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const chapterQuery = normalizeManuscriptChapterSearch(chapterSearch);
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const matchesChapterLabel = (label: string, index: number) =>
-        !chapterQuery || searchedChapterNumber === index + 1 ||
+        !chapterQuery || !chapterNumberUnconfirmed && searchedChapterNumber === index + 1 ||
         normalizeManuscriptChapterSearch(label).includes(chapterQuery);
     const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
-        matchesChapterLabel(editorChapterName(item.title, index), index);
+        matchesChapterLabel(editorChapterName(item.title, index, chapterNumberUnconfirmed), index);
     const manuscriptChapters = book.chapters.map(item =>
         item.id === chapterId && !isNewChapter && !isLoadingContent && !contentLoadError
             ? { ...item, title: title.trim() }
@@ -1223,7 +1227,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         manuscriptChapters.some((item, index) => typeof item.id === 'string' && !!item.id.trim() && matchesChapterSearch(item, index));
     const chapterNavigation = (pane: "desktop" | "mobile") => <><span className="ww-studio-eyebrow"><bdi dir="auto">{storyPresentationTitle}</bdi></span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="text" role="searchbox" inputMode="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} dir="auto" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={composingChapterQuery ?? chapterSearch}
         maxLength={manuscriptQueryLimit} aria-describedby={[chapterSearchPasteWarning ? `editor-manuscript-paste-limit-${pane}` : null,
-            chapterQuery ? `editor-manuscript-search-keys-${pane}` : null].filter(Boolean).join(" ") || undefined}
+            chapterQuery ? `editor-manuscript-search-keys-${pane}` : null, chapterNumberUnconfirmed ? `editor-unconfirmed-number-${pane}` : null].filter(Boolean).join(" ") || undefined}
         onPaste={event => {
             const field = event.currentTarget;
             const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
@@ -1268,20 +1272,20 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setChapterSearchPasteWarning(false);
         setChapterSearch('');
         event.currentTarget.parentElement?.querySelector('input')?.focus({ preventScroll: true });
-    }}>Clear</button>}</div>{chapterSearchPasteWarning && <p id={`editor-manuscript-paste-limit-${pane}`} role="status" className="ww-editor-chapter-empty">Nothing was pasted. Manuscript search supports up to {manuscriptQueryLimit.toLocaleString()} characters.</p>}{chapterQuery && <p id={`editor-manuscript-search-keys-${pane}`} className="ww-editor-chapter-empty">{canFocusManuscriptMatch ? 'Press Enter or Down Arrow to focus the first matching chapter.' : 'Press Enter or Down Arrow to go to the search result message.'}</p>}<nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
+    }}>Clear</button>}</div>{chapterNumberUnconfirmed && <p id={`editor-unconfirmed-number-${pane}`} className="ww-editor-chapter-empty">Chapter numbers aren’t confirmed here. Search by title.</p>}{chapterSearchPasteWarning && <p id={`editor-manuscript-paste-limit-${pane}`} role="status" className="ww-editor-chapter-empty">Nothing was pasted. Manuscript search supports up to {manuscriptQueryLimit.toLocaleString()} characters.</p>}{chapterQuery && <p id={`editor-manuscript-search-keys-${pane}`} className="ww-editor-chapter-empty">{canFocusManuscriptMatch ? 'Press Enter or Down Arrow to focus the first matching chapter.' : 'Press Enter or Down Arrow to go to the search result message.'}</p>}<nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
         const active = item.id === chapterId;
         const busy = saveState === 'saving' || isLoadingContent;
         const hidden = !matchesChapterSearch(item, index);
         if (typeof item.id !== 'string' || !item.id.trim()) {
             return <div key={`unavailable-${index}`} className="ww-editor-current-draft" hidden={hidden}>
-                <span className="ww-editor-chapter-number">{(index + 1).toLocaleString()}</span>
-                <span><bdi dir="auto">{editorChapterName(item.title, index)}</bdi><small>Chapter address unavailable</small></span>
+                <span className="ww-editor-chapter-number">{chapterNumberBadge(index + 1)}</span>
+                <span><bdi dir="auto">{editorChapterName(item.title, index, chapterNumberUnconfirmed)}</bdi><small>Chapter address unavailable</small></span>
             </div>;
         }
         const path = `/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(item.id)}/edit`;
         const unpublishedFlag: unknown = item.hasUnpublishedChanges;
         const hasNewEdits = unpublishedFlag === true || unpublishedFlag === 'true';
-        const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : (index + 1).toLocaleString()}</span><span><bdi dir="auto">{editorChapterName(item.title, index)}</bdi><small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : item.status === 'draft' ? 'Private draft' : 'Visibility unavailable'}{hasNewEdits ? ' · New edits' : ''}</small></span></>;
+        const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : chapterNumberBadge(index + 1)}</span><span><bdi dir="auto">{editorChapterName(item.title, index, chapterNumberUnconfirmed)}</bdi><small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : item.status === 'draft' ? 'Private draft' : 'Visibility unavailable'}{hasNewEdits ? ' · New edits' : ''}</small></span></>;
         return active || busy
             ? <button type="button" key={item.id} hidden={hidden} disabled={busy} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => setMobilePanel(null)}>{label}</button>
             : <a key={item.id} href={path} hidden={hidden} onClick={event => {
@@ -1290,7 +1294,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 setMobilePanel(null);
                 void leaveEditor(path);
             }}>{label}</a>;
-    })}{newChapterMatches && <div className="ww-editor-current-draft" aria-current="location"><span className="ww-editor-chapter-number">{chapterNumber.toLocaleString()}</span><span><bdi dir="auto">{newChapterTitle}</bdi><small>Private draft</small></span></div>}</nav>{chapterQuery && <p data-manuscript-search-result tabIndex={-1} className="ww-editor-chapter-empty focus-visible:outline focus-visible:outline-2" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : <>No matching chapters for <bdi dir="auto" className="[overflow-wrap:anywhere]">“{chapterSearch.trim()}”</bdi>.</>}</p>}{chapterQuery && chapterMatchCount === 0 && <button type="button"
+    })}{newChapterMatches && <div className="ww-editor-current-draft" aria-current="location"><span className="ww-editor-chapter-number">{chapterNumberBadge(chapterNumber)}</span><span><bdi dir="auto">{newChapterTitle}</bdi><small>Private draft</small></span></div>}</nav>{chapterQuery && <p data-manuscript-search-result tabIndex={-1} className="ww-editor-chapter-empty focus-visible:outline focus-visible:outline-2" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : <>No matching chapters for <bdi dir="auto" className="[overflow-wrap:anywhere]">“{chapterSearch.trim()}”</bdi>.</>}</p>}{chapterQuery && chapterMatchCount === 0 && <button type="button"
         className="ww-editor-edit-manuscript-search min-h-11 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2"
         onClick={event => {
             const input = event.currentTarget.closest('.ww-editor-chapter-rail, .ww-editor-mobile-sheet')?.querySelector<HTMLInputElement>('.ww-editor-chapter-search input');
@@ -1383,7 +1387,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
                     void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/manage`);
-                }}><ArrowLeftIcon className="w-5 h-5" aria-hidden="true" /></a><div><strong><bdi dir="auto">{storyPresentationTitle}</bdi></strong><span>Chapter {chapterNumber.toLocaleString()} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span><small className={`ww-editor-mobile-save ${saveState}`} aria-live="polite">{getSaveText()}</small></div></div>
+                }}><ArrowLeftIcon className="w-5 h-5" aria-hidden="true" /></a><div><strong><bdi dir="auto">{storyPresentationTitle}</bdi></strong><span>{chapterNumberCaption} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span><small className={`ww-editor-mobile-save ${saveState}`} aria-live="polite">{getSaveText()}</small></div></div>
                 <div className="ww-editor-actions"><div className={`ww-editor-save-state ${saveState}`} role="status" aria-live="polite"><Cloud size={17} />{getSaveText()}</div><button className="ww-editor-focus" onClick={() => setIsFocusMode(!isFocusMode)} title={isFocusMode ? 'Exit focus mode' : 'Focus mode'} aria-label="Focus mode" aria-pressed={isFocusMode}>{isFocusMode ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button className="ww-editor-preview" onClick={openPreview} disabled={isLoadingContent || !!contentLoadError}><EyeIcon className="w-4 h-4" /><span>Preview</span></button><button className="ww-editor-publish-button" aria-describedby={!canReviewVisibility ? 'unknown-chapter-visibility-hint' : publishNeedsText ? 'empty-chapter-publish-hint' : undefined} disabled={!canReviewVisibility || publishState === 'publishing' || saveState === 'saving' || isLoadingContent || !!contentLoadError || wordCount === 0} onClick={() => void openPublicationReview()}>{publishState === 'publishing' ? 'Publishing…' : chapter?.status === 'published' ? 'Publish updates' : 'Publish'}<ArrowRight size={18} /></button></div>
             </header>
             {(saveError || retryingSaveBanner) && <div className="ww-editor-save-error" role={retryingSaveBanner ? 'status' : 'alert'}>
@@ -1462,7 +1466,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                         {publicationImpact && !publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED') && <p role="status">No new chapters or saved edits are included in this release. Change the chapter selection or save an edit first.</p>}
                         {(reviewError || saveError) && <p className="ww-studio-alert" role="alert">{reviewError || saveError}</p>}
                         <div className="ww-editor-review-actions"><button ref={reviewCharactersTrigger} className="ww-editor-publish-button" aria-describedby={releaseNeedsBirthDate ? 'chapter-release-profile-requirement' : undefined} disabled={releaseNeedsBirthDate || !artworkConfirmed || !releaseConfirmed || !publicationImpact || publicationImpact.chapters.some(item => !item.complete) || (!publicationImpact.storyBecomesPublic && publicationImpact.chapters.every(item => item.changeType === 'UNCHANGED')) || publishState === 'publishing' || reviewLoading} onClick={() => void handleSave('published', content, title)}>{publishState === 'publishing' ? 'Publishing…' : 'Publish this release'}<ArrowRight size={18} /></button>{!publicationImpact && <button ref={releaseRefreshButton} disabled={reviewLoading} onClick={() => void openPublicationReview()}>Refresh release review</button>}<button disabled={publishState === 'publishing'} onClick={closePublicationReview}>Back to draft</button></div>
-                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><ResilientImage src={book.coverUrl} alt="" variant="cover" fallbackMessage="Cover unavailable" /><h3 dir="auto" className="[overflow-wrap:anywhere]">{title.trim() || `Chapter ${chapterNumber.toLocaleString()}`}</h3><p>Chapter {chapterNumber.toLocaleString()}{chapterReadingTimeSuffix(wordCount)}</p><button ref={reviewPreviewTrigger} type="button" className="ww-studio-text-link disabled:opacity-50 disabled:cursor-not-allowed" disabled={publishState === 'publishing'} onClick={() => { if (!publicationImpact || impactVersionRef.current !== editVersionRef.current) closePublicationReview(); setArtworkConfirmed(false); setReleaseConfirmed(false); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
+                    </section><aside><span className="ww-studio-eyebrow">Reader preview</span><ResilientImage src={book.coverUrl} alt="" variant="cover" fallbackMessage="Cover unavailable" /><h3 dir="auto" className="[overflow-wrap:anywhere]">{title.trim() || (chapterNumberUnconfirmed ? 'Untitled chapter' : chapterNumberCaption)}</h3><p>Chapter {chapterNumber.toLocaleString()}{chapterReadingTimeSuffix(wordCount)}</p><button ref={reviewPreviewTrigger} type="button" className="ww-studio-text-link disabled:opacity-50 disabled:cursor-not-allowed" disabled={publishState === 'publishing'} onClick={() => { if (!publicationImpact || impactVersionRef.current !== editVersionRef.current) closePublicationReview(); setArtworkConfirmed(false); setReleaseConfirmed(false); openPreview(); }}><EyeIcon className="w-4 h-4" />Read the preview</button></aside></div>
                 </div>
             </div>}
             {pendingExit && <div className="ww-editor-sheet-backdrop"><div className="ww-session-dialog" ref={exitDialogRef} role="dialog" aria-modal="true" aria-labelledby="manuscript-exit-title" tabIndex={-1}>
@@ -1496,7 +1500,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 onClose={closePreview}
                 title={title}
                 content={content}
-                chapterNumber={chapterNumber}
+                chapterNumber={chapterNumberUnconfirmed ? null : chapterNumber}
                 wordCount={displayWordCount ?? wordCount}
                 approximateWordCount={displayWordCount !== null}
                 notice={{
