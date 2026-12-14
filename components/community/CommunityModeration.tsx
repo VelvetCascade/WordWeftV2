@@ -7,12 +7,19 @@ import { CommunityEmpty, CommunityLoading, CommunityModal } from './CommunitySha
 const reportTitle = (report: ModerationReport) => typeof report.targetTitle === 'string' && report.targetTitle.trim() ? report.targetTitle : 'Untitled reported item';
 function ReportDate({ value }: { value: unknown }) {
   const source = typeof value === 'string' ? value.trim() : '';
-  const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|[T ])/u.exec(source)?.[0];
+  if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(source)) {
+    const month = new Date(`${source}-01T00:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', timeZone: 'UTC' });
+    return <p className="community-muted">Reported <time dateTime={source}>{month}</time> · Day unavailable</p>;
+  }
+  const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u.exec(source)?.[0];
   const midnight = calendarDay ? new Date(`${calendarDay}T00:00:00Z`) : null;
   const calendarValid = !midnight || (Number.isFinite(midnight.getTime()) && midnight.toISOString().slice(0, 10) === calendarDay);
   const date = new Date(source);
   if (!calendarValid || /^\d+$/u.test(source) || !Number.isFinite(date.getTime())) {
     return <p className="community-muted">Report date unavailable</p>;
+  }
+  if (calendarDay && midnight && /^\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/iu.test(source)) {
+    return <p className="community-muted">Reported <time dateTime={calendarDay}>{midnight.toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' })}</time> · Time zone unavailable</p>;
   }
   const format: Intl.DateTimeFormatOptions = source === calendarDay
     ? { dateStyle: 'medium', timeZone: 'UTC' }
