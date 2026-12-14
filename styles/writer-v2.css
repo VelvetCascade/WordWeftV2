@@ -1544,3 +1544,36 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep both scheduling actions visible without changing release behavior. */
+@media (max-width: 180px) {
+  .ww-writer-v2 .ww-schedule-dialog {
+    padding-inline: 12px;
+  }
+
+  .ww-writer-v2 .ww-schedule-dialog .ww-schedule-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .ww-writer-v2 .ww-schedule-dialog .ww-schedule-actions > button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the scheduling explanation and confirmation language readable. */
+@media (max-width: 180px) {
+  .ww-writer-v2 .ww-schedule-dialog > :is(p, small, .ww-schedule-confirm) {
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-schedule-dialog .ww-schedule-confirm {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
