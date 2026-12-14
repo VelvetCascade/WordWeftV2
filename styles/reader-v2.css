@@ -1237,3 +1237,35 @@
     flex: none;
   }
 }
+
+/* Give the chapter's reading-place actions a readable row at high zoom. */
+@media (max-width: 175px) {
+  html .reader-experience.reader-v2 .reader-save-status:has(> button) {
+    padding-inline: 4px;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  html .reader-experience.reader-v2 .reader-save-status > button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 1px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the keyboard/hover Appearance label inside very narrow reading panes. */
+@media (max-width: 150px) {
+  .reader-experience.reader-v2 .reader-dock [data-label="Appearance"]::after {
+    left: auto;
+    right: 0;
+    max-inline-size: calc(100vw - 20px);
+    transform: translateY(4px);
+  }
+
+  .reader-experience.reader-v2 .reader-dock [data-label="Appearance"]:is(:focus-visible, :hover)::after {
+    transform: translateY(0);
+  }
+}
