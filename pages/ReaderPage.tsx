@@ -1728,13 +1728,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 setIsFocusMode(!isFocusMode);
             } else if (event.key === 'Escape') {
                 const quoteAnchor = quoteSelectionAnchorRef.current;
-                if (quoteAnchor) {
+                const quoteWarning = chapter?.id != null && (quoteLimitChapter === chapter.id || quoteSpoilerChapter === chapter.id);
+                if (quoteAnchor || quoteWarning) {
                     const focusedQuoteButton = document.activeElement?.classList.contains('ww-reader-quote-action');
                     quoteSelectionAnchorRef.current = null;
                     setQuoteTooltipPos(null);
                     setSelectedQuote('');
+                    setQuoteLimitChapter(null);
+                    setQuoteSpoilerChapter(null);
                     window.getSelection()?.removeAllRanges();
-                    if (focusedQuoteButton && quoteAnchor.isConnected) {
+                    if (focusedQuoteButton && quoteAnchor?.isConnected) {
                         quoteAnchor.tabIndex = -1;
                         quoteAnchor.focus({ preventScroll: true });
                     }
@@ -1754,7 +1757,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
         window.addEventListener('keydown', handleReaderShortcuts);
         return () => window.removeEventListener('keydown', handleReaderShortcuts);
-    }, [changeAppearance, isFocusMode, singleKeyShortcuts]);
+    }, [changeAppearance, chapter?.id, isFocusMode, quoteLimitChapter, quoteSpoilerChapter, singleKeyShortcuts]);
 
     useEffect(() => {
         if (!isTocVisible || !currentUser) return;
