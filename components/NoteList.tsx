@@ -42,7 +42,7 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
         const folded = normalizeNoteSearchText(previewSource);
         const offset = folded.indexOf(needle);
         if (offset >= 0) {
-            // Case folding can expand a character (for example dotted I).
+            // Case folding and whitespace changes can move the offset.
             // Locate the match in the original text, not the folded copy.
             const originalOffset = (foldedOffset: number) => {
                 let left = 0, right = previewSource.length;
@@ -53,7 +53,7 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
                 }
                 return left;
             };
-            const from = folded.length === previewSource.length ? offset : originalOffset(offset);
+            const from = originalOffset(offset);
             const before = noteCharacters(previewSource.slice(0, from));
             const tail = noteCharacters(previewSource.slice(from));
             const start = before.slice(-68).join('').trimStart();

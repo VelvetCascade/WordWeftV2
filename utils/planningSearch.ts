@@ -48,7 +48,8 @@ export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: 
         return Number.isFinite(ordinalOnly) ? linked.index + 1 === ordinalOnly : matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
     });
 }
-export const normalizeNoteSearchText = normalizePlanningSearchText;
+// Search the words of a note regardless of how the author laid out its lines.
+export const normalizeNoteSearchText = (value: string) => normalizePlanningSearchText(value).replace(/\s+/gu, ' ');
 
 export function filterPlanningNotes(notes: Note[], query: string, chapterId?: string) {
     const needle = normalizeNoteSearchText(query.trim());
