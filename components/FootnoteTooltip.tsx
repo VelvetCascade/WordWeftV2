@@ -9,6 +9,10 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
     const popupRef = useRef<HTMLSpanElement>(null);
     const popupId = useId();
     const bodyId = useId();
+    const scrollHintId = useId();
+    const [canScroll, setCanScroll] = useState(false);
+    const popupHeaderRef = useRef<HTMLSpanElement>(null);
+    const popupBodyRef = useRef<HTMLSpanElement>(null);
     const displayIndex = index.toLocaleString();
     const focusNoteOnOpen = useRef(false);
 
@@ -118,8 +122,26 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         }
     }, [isOpen, position]);
 
+    useEffect(() => {
+        const popup = popupRef.current;
+        const header = popupHeaderRef.current;
+        const body = popupBodyRef.current;
+        if (!isOpen || !popup || !header || !body) return;
+        const measure = () => {
+            // Exclude the hint itself so adding it cannot create a false overflow.
+            setCanScroll(popup.clientHeight > 0 && header.offsetHeight + body.offsetHeight > popup.clientHeight + 1);
+        };
+        measure();
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+        observer?.observe(popup);
+        observer?.observe(header);
+        observer?.observe(body);
+        return () => observer?.disconnect();
+    }, [isOpen]);
+
     const toggle = (fromKeyboard: boolean) => {
         focusNoteOnOpen.current = fromKeyboard && !isOpen;
+        setCanScroll(false);
         setPosition(null);
         setIsOpen(open => !open);
     };
@@ -134,14 +156,15 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                 aria-controls={isOpen ? popupId : undefined}
             >{displayIndex}</button>
             {isOpen && (
-                <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${displayIndex}`} aria-describedby={bodyId} className="footnote-popup"
+                <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${displayIndex}`} aria-describedby={canScroll ? `${scrollHintId} ${bodyId}` : bodyId} className="footnote-popup"
                     style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' }}
                     onClick={event => event.stopPropagation()}>
-                    <span className="footnote-popup-header">
+                    <span ref={popupHeaderRef} className="footnote-popup-header">
                         <span className="footnote-popup-badge">Note {displayIndex}</span>
                         <button type="button" className="footnote-popup-close" onClick={() => { setIsOpen(false); markerRef.current?.querySelector<HTMLElement>('.footnote-marker')?.focus({ preventScroll: true }); }} aria-label="Close footnote">×</button>
                     </span>
-                    <span id={bodyId} dir="auto" className="footnote-popup-body text-start [unicode-bidi:plaintext]">{typeof note === 'string' && note.trim() ? note : 'No text was provided for this footnote.'}</span>
+                    {canScroll && <span id={scrollHintId} className="block px-4 pt-2 text-xs font-semibold [overflow-wrap:anywhere] text-text-body dark:text-dark-text-body">Scroll to read the rest of this footnote.</span>}
+                    <span ref={popupBodyRef} id={bodyId} dir="auto" className="footnote-popup-body text-start [unicode-bidi:plaintext]">{typeof note === 'string' && note.trim() ? note : 'No text was provided for this footnote.'}</span>
                 </span>
             )}
         </span>
