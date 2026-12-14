@@ -1046,3 +1046,35 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     font-size: clamp(17px, 15vw, 27px);
   }
 }
+
+/* Keep Story Guide example cards inside the interactive demo at high zoom. */
+@media (max-width: 175px) {
+  #features-story-guide-results {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+
+  #features-story-guide-results > div {
+    min-inline-size: 0;
+  }
+}
+
+/* Feature descriptions should not run off the edge beside the examples. */
+@media (max-width: 175px) {
+  .wv-features .wv-feature-section > div:first-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Preserve enough inline space to read the search input and clear it. */
+@media (max-width: 175px) {
+  .wv-features .wv-demo-search {
+    padding-inline: 2px;
+  }
+
+  .wv-features .wv-demo-search > button {
+    align-self: stretch;
+    padding-inline: 2px;
+  }
+}
