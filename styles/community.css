@@ -682,3 +682,52 @@
     padding-inline: 1px;
   }
 }
+
+/* Keep the guidelines link in the expanded mobile circle rules usable. */
+@media (max-width: 185px) {
+  .community-compact-rules > .community-rules {
+    padding-inline: 4px;
+  }
+
+  .community-compact-rules .community-rules > a {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the signed-out community prompt inside a high-zoom viewport. */
+@media (max-width: 185px) {
+  .community-modal:has(> .ww-community-signin-prompt) .community-modal-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .community-modal:has(> .ww-community-signin-prompt) .community-modal-header h2 {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-community-signin-prompt {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-community-signin-prompt .community-dialog-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-community-signin-prompt .community-dialog-actions .community-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+  }
+}

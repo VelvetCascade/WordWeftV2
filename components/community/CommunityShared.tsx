@@ -25,7 +25,7 @@ export const CommunitySession: React.FC<{ user: User | null; onSignIn: () => voi
   const [signInOpen, setSignInOpen] = useState(false);
   return <SessionContext.Provider value={{ user, requireAuth: () => { if (user) return true; setSignInOpen(true); return false; } }}>
     {children}
-    {signInOpen && <CommunityModal title="A good story starts a conversation." onClose={() => setSignInOpen(false)}><div className="community-dialog-body"><p>Sign in to join circles, share your writing, and talk with the people behind your next favorite story.</p><div className="community-dialog-actions"><button className="community-button" onClick={() => setSignInOpen(false)}>Keep exploring</button><button className="community-button primary" onClick={() => { setSignInOpen(false); onSignIn(); }}>Sign in to WordWeft</button></div></div></CommunityModal>}
+    {signInOpen && <CommunityModal title="A good story starts a conversation." onClose={() => setSignInOpen(false)}><div className="community-dialog-body ww-community-signin-prompt"><p>Sign in to join circles, share your writing, and talk with the people behind your next favorite story.</p><div className="community-dialog-actions"><button className="community-button" onClick={() => setSignInOpen(false)}>Keep exploring</button><button className="community-button primary" onClick={() => { setSignInOpen(false); onSignIn(); }}>Sign in to WordWeft</button></div></div></CommunityModal>}
   </SessionContext.Provider>;
 };
 export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: string }> = ({ author, date }) => {
