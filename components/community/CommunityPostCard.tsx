@@ -235,6 +235,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const manualShareLink = useRef<HTMLTextAreaElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
   const manualShareTrigger = useRef<HTMLButtonElement | null>(null);
+  const pointerShareOrigin = useRef<{ trigger: HTMLButtonElement; scrollY: number; focused: Element | null } | null>(null);
   const returnFromManualShare = useRef<'keyboard' | 'pointer' | null>(null);
   const shareAttempt = useRef(0);
   const shareInFlight = useRef(false);
@@ -254,8 +255,30 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       return;
     }
     const trigger = manualShareTrigger.current;
+    const pointer = pointerShareOrigin.current;
     manualShareTrigger.current = null;
-    if (trigger && document.activeElement === trigger) manualShareLink.current?.focus();
+    pointerShareOrigin.current = null;
+    if (trigger && document.activeElement === trigger) {
+      manualShareLink.current?.focus();
+      return;
+    }
+    const link = manualShareLink.current;
+    const active = document.activeElement;
+    if (!pointer?.trigger.isConnected || !link || Math.abs(window.scrollY - pointer.scrollY) > 12 ||
+        (active !== pointer.trigger && active !== pointer.focused && active !== document.body)) return;
+    const viewport = window.visualViewport;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+    const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+    const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+    const top = Math.max(viewportTop, header?.height ? header.bottom : viewportTop) + 8;
+    const bottom = Math.min(viewportBottom, dock?.height ? dock.top : viewportBottom) - 8;
+    if (top >= bottom) return;
+    const field = link.getBoundingClientRect();
+    const group = link.closest('label')?.getBoundingClientRect();
+    const bounds = group && group.height <= bottom - top ? group : field;
+    const offset = bounds.top < top ? bounds.top - top : bounds.bottom > bottom ? bounds.bottom - bottom : 0;
+    if (offset) window.scrollBy({ top: offset, behavior: 'instant' });
   }, [manualShareUrl]);
   const hideManualShare = (method: 'keyboard' | 'pointer') => {
     shareAttempt.current++;
@@ -269,8 +292,11 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     window.clearTimeout(copyReceiptTimer.current);
     setShared(false);
     const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+    const pointer = event.detail !== 0
+      ? { trigger: event.currentTarget, scrollY: window.scrollY, focused: document.activeElement } : null;
     const attempt = ++shareAttempt.current;
     manualShareTrigger.current = null;
+    pointerShareOrigin.current = null;
     const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
     setManualShareUrl('');
     try {
@@ -283,6 +309,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     } catch (failure) {
       if (attempt === shareAttempt.current && !(failure instanceof DOMException && failure.name === 'AbortError')) {
         manualShareTrigger.current = trigger;
+        pointerShareOrigin.current = pointer;
         setManualShareUrl(url);
       }
     } finally {
