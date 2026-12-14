@@ -161,3 +161,23 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
     grid-area: 1 / 2;
   }
 }
+
+/* Keep retries usable when a notification error wraps at high zoom. */
+@media (max-width: 175px) {
+  .ww-notification-main [role="alert"]:has(> #notification-request-error) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 5px;
+  }
+
+  .ww-notification-main button[aria-describedby="notification-request-error"] {
+    display: flex;
+    justify-content: center;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
