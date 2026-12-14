@@ -371,3 +371,8 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
     flex-shrink: 0;
   }
 }
+
+/* Keep the entire private-draft note readable in vertically split desktop windows. */
+@media (min-width: 1500px) and (max-height: 440px) {
+  html .ww-app .ww-create-guidance { position: static; }
+}
