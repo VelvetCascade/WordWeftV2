@@ -584,7 +584,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         window.addEventListener('resize', revealChecklist);
         const viewport = window.visualViewport;
         viewport?.addEventListener('resize', revealChecklist);
+        const checklist = document.getElementById('signup-password-requirements');
+        const checklistSize = checklist && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(revealChecklist) : null;
+        if (checklist && checklistSize) checklistSize.observe(checklist);
         return () => {
+            checklistSize?.disconnect();
             if (frame !== undefined) cancelAnimationFrame(frame);
             window.removeEventListener('resize', revealChecklist);
             viewport?.removeEventListener('resize', revealChecklist);
