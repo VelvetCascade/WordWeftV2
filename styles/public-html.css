@@ -250,3 +250,15 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Let visitors tap the author byline before JavaScript loads. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing :is(.seo-book-grid article, .seo-book-header > div > p, .seo-hero > p) > a[href^="/author/"] {
+    display: inline-flex;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+}

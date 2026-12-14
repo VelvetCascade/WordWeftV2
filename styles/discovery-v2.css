@@ -312,3 +312,15 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     flex: none;
   }
 }
+
+/* Keep Home genre tiles readable when two columns no longer fit. */
+@media (max-width: 185px) {
+  .v2-discovery .v2-genre-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .v2-discovery .v2-genre-tile > span {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+}
