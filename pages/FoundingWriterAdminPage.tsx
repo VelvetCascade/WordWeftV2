@@ -38,6 +38,9 @@ const submissionDate = (value: unknown) => {
   const calendar = new Date(day);
   if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) return null;
   if (day === text) return { date: calendar, dateTime: day, precision: "day" } as const;
+  if (/^\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/u.test(text)) {
+    return { date: calendar, dateTime: day, precision: "zone-less" } as const;
+  }
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(text)) return null;
   const date = new Date(text);
   return Number.isFinite(date.getTime()) ? { date, dateTime: date.toISOString(), precision: "instant" } as const : null;
@@ -151,8 +154,8 @@ const ReviewCard: React.FC<{
         <div>
           <span className="fw-eyebrow">{application.genre} · {submittedAt ? <>Submitted <time dateTime={submittedAt.dateTime}>{new Intl.DateTimeFormat(undefined, submittedAt.precision === "month"
             ? { year: "numeric", month: "long", timeZone: "UTC" }
-            : submittedAt.precision === "day" ? { dateStyle: "medium", timeZone: "UTC" }
-            : { dateStyle: "medium", timeStyle: "short" }).format(submittedAt.date)}</time>{submittedAt.precision === "month" ? <> · Day and time not recorded</> : submittedAt.precision === "day" ? <> · Time not recorded</> : null}</> : "Submission date unavailable"}</span>
+            : submittedAt.precision !== "instant" ? { dateStyle: "medium", timeZone: "UTC" }
+            : { dateStyle: "medium", timeStyle: "short" }).format(submittedAt.date)}</time>{submittedAt.precision === "month" ? <> · Day and time not recorded</> : submittedAt.precision === "day" ? <> · Time not recorded</> : submittedAt.precision === "zone-less" ? <> · Time zone not recorded</> : null}</> : "Submission date unavailable"}</span>
           <h2 id={`${reviewNotesId}-story`} dir="auto" className="[overflow-wrap:anywhere]">{application.storyTitle}</h2>
           <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null} · <bdi dir="ltr">{application.email}</bdi></p>
         </div>
