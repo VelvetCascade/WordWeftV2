@@ -113,11 +113,14 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const rememberPostReturn = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!journeyKey || event.defaultPrevented || event.button !== 0
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
-    const link = event.target.closest<HTMLAnchorElement>('.community-post-title a, .community-post-actions a');
+    const link = event.target.closest<HTMLAnchorElement>('.community-post-title a, .community-post-actions a, .community-post-menu a');
     const href = link?.getAttribute('href');
     const entryId = readHistoryState().wordWeftEntryId;
     if (!link || !href?.startsWith('/community/post/') || !entryId) return;
-    updateHistoryState({ wordWeftCommunityPostReturn: { journeyKey, entryId, href, title: !!link.closest('.community-post-title'), keyboard: event.detail === 0 && document.activeElement === link } });
+    updateHistoryState({ wordWeftCommunityPostReturn: {
+      journeyKey, entryId, href, title: !!link.closest('.community-post-title'), menu: !!link.closest('.community-post-menu'),
+      keyboard: event.detail === 0 && document.activeElement === link,
+    } });
     flushHistoryState();
   };
   useLayoutEffect(() => {
@@ -133,19 +136,27 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       const active = document.activeElement;
       if (active !== document.body && active?.id !== 'main-content') return;
       const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
-      const link = Array.from(feed.current?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
+      const link = opened.menu === true ? undefined : Array.from(feed.current?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
         .find(candidate => candidate.getAttribute('href') === opened.href);
-      if (!link) {
-        const postKey = postKeyFromHref(opened.href);
+      const postKey = postKeyFromHref(opened.href);
+      const card = !link && postKey
+        ? Array.from(feed.current?.querySelectorAll<HTMLElement>('[data-community-post-key]') ?? [])
+          .find(candidate => candidate.dataset.communityPostKey === postKey)
+        : null;
+      const menuButton = opened.menu === true ? card?.querySelector<HTMLButtonElement>('.community-post-menu > button[aria-expanded]') : null;
+      // A warning can hide the original link after Back; return to its gate without revealing the post.
+      const warningButton = card?.querySelector<HTMLButtonElement>('.community-warning-gate button[aria-expanded="false"]');
+      const target = link ?? menuButton ?? warningButton;
+      if (!target) {
         if (postKey && !posts.some(post => encodeURIComponent(post.id) === postKey)) {
           setReturnedPostNotice({ journey: journeyKey, postKey, keyboard: opened.keyboard !== false });
         }
         return;
       }
-      if (opened.keyboard !== false) link.focus({ preventScroll: true });
-      const box = link.getBoundingClientRect();
+      if (opened.keyboard !== false) target.focus({ preventScroll: true });
+      const box = target.getBoundingClientRect();
       if (box.top < 72 || box.bottom > window.innerHeight - 64) {
-        link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        target.scrollIntoView({ block: 'center', behavior: 'instant' });
       }
     });
     return () => cancelAnimationFrame(frame);

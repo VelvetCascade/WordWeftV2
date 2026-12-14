@@ -371,7 +371,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     if (window.location.hash !== destination.hash) window.history.replaceState(window.history.state, '', destination);
   };
   const menuOpensConversationHere = detail && showContent && !hidden;
-  return <article className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>
+  return <article data-community-post-key={detail ? undefined : encodeURIComponent(post.id)} className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>
     <header className="community-post-header"><CommunityAuthor author={post.author && authorName ? { ...post.author, name: authorName } : post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
       if (event.key !== 'Escape' || !menuOpen || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
