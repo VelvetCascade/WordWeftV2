@@ -244,11 +244,17 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                 {error && <p ref={expandedSaveError} role="alert" tabIndex={-1} className="ww-studio-alert focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}
                 <div className="ww-planning-fields"><div className="ww-planning-field"><label htmlFor={`${prefix}-title`}>Private note title <small>(optional)</small></label><input id={`${prefix}-title`} dir="auto" autoFocus maxLength={NOTE_TITLE_LIMIT} value={draft.title} aria-describedby={titlePasteWarning ? `${prefix}-title-paste-warning` : undefined} onPaste={event => {
                     const field = event.currentTarget;
-                    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                    const replaced = (field.selectionEnd ?? field.value.length) - (field.selectionStart ?? field.value.length);
-                    const exceedsTitleLimit = field.value.length - replaced + pasted.length > NOTE_TITLE_LIMIT;
-                    if (exceedsTitleLimit) event.preventDefault();
+                    const raw = event.clipboardData.getData('text/plain');
+                    const pasted = raw.replace(/[\r\n]+/g, ' ');
+                    const start = field.selectionStart ?? field.value.length;
+                    const end = field.selectionEnd ?? start;
+                    const exceedsTitleLimit = field.value.length - (end - start) + pasted.length > NOTE_TITLE_LIMIT;
+                    if (exceedsTitleLimit || pasted !== raw) event.preventDefault();
                     setTitlePasteWarning(exceedsTitleLimit);
+                    if (!exceedsTitleLimit && pasted !== raw) {
+                        field.setRangeText(pasted, start, end, 'end');
+                        update({ ...draft, title: field.value });
+                    }
                 }} onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }} />{titlePasteWarning && <p role="status" id={`${prefix}-title-paste-warning`}>Nothing was pasted. A note title can be up to {NOTE_TITLE_LIMIT} characters.</p>}</div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small id={`${prefix}-note-length`}>{draft.content.length.toLocaleString()} of {NOTE_LIMIT.toLocaleString()} characters</small></label><textarea id={`${prefix}-content`} dir="auto" aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={`${prefix}-note-length${pasteWarning ? ` ${prefix}-paste-warning` : ""}`} onPaste={event => {
                     const field = event.currentTarget;
                     const inserted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
