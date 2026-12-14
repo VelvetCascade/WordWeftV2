@@ -1411,3 +1411,9 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 245px) {
+  .wv-about-origin > div > p {
+    overflow-wrap: anywhere;
+  }
+}

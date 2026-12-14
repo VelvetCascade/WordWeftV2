@@ -2113,7 +2113,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             : 'No other stories from this author are available yet.'}</p>}
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
                             {authorBooks.map(b => (
-                                <BookCard key={b.id} book={b} coverTabStop={false} onClick={() => window.location.hash = `/book/${encodeURIComponent(b.id)}`} />
+                                <BookCard key={b.id} book={b} coverTabStop={false} mobileGenreBelowCover onClick={() => window.location.hash = `/book/${encodeURIComponent(b.id)}`} />
                             ))}
                         </div>
                     </section>
