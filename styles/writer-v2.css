@@ -1482,3 +1482,65 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     padding-inline: 2px;
   }
 }
+
+/* Keep writing shortcuts inside the mobile manuscript panel. */
+@media (max-width: 180px) {
+  .ww-editor-mobile-sheet .ww-editor-rail-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-rail-tools > button {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    gap: 3px;
+    padding-inline: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-rail-tools > button > svg {
+    flex: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .ww-editor-mobile-sheet .ww-editor-rail-tools > button {
+    min-block-size: 44px;
+  }
+}
+
+/* Keep the manuscript query and Clear button usable at high zoom. */
+@media (max-width: 180px) {
+  .ww-editor-mobile-sheet .ww-editor-chapter-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding-inline: 3px;
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-chapter-search > svg {
+    display: none;
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-chapter-search > input {
+    min-block-size: 44px;
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-chapter-search > button {
+    inline-size: 100%;
+  }
+}
+
+/* Keep the empty-manuscript-search recovery action within the sheet. */
+@media (max-width: 180px) {
+  .ww-editor-mobile-sheet .ww-editor-edit-manuscript-search {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+}

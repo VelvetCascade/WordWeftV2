@@ -1276,7 +1276,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 void leaveEditor(path);
             }}>{label}</a>;
     })}{newChapterMatches && <div className="ww-editor-current-draft" aria-current="location"><span className="ww-editor-chapter-number">{chapterNumber.toLocaleString()}</span><span><bdi dir="auto">{newChapterTitle}</bdi><small>Private draft</small></span></div>}</nav>{chapterQuery && <p data-manuscript-search-result tabIndex={-1} className="ww-editor-chapter-empty focus-visible:outline focus-visible:outline-2" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : <>No matching chapters for <bdi dir="auto" className="[overflow-wrap:anywhere]">“{chapterSearch.trim()}”</bdi>.</>}</p>}{chapterQuery && chapterMatchCount === 0 && <button type="button"
-        className="min-h-11 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2"
+        className="ww-editor-edit-manuscript-search min-h-11 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2"
         onClick={event => {
             const input = event.currentTarget.closest('.ww-editor-chapter-rail, .ww-editor-mobile-sheet')?.querySelector<HTMLInputElement>('.ww-editor-chapter-search input');
             input?.focus({ preventScroll: true });
