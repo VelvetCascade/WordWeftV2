@@ -761,7 +761,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
             {/* Socials Section */}
             <div>
-              <h2 className="font-sans text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4">Social Media Links</h2><p id="profile-social-public-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Saved links appear on your public profile. Clear a field and save to remove its link.</p>
+              <h2 className="font-sans text-sm font-bold uppercase tracking-wider text-text-rich dark:text-dark-text-rich mb-3 mt-4">Social Media Links</h2><p id="profile-social-public-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Saved links appear on your public profile. Clear a field and save to remove its link.</p>
               <div className="space-y-4">
                 <div><label htmlFor="ww-settings-social-twitter" className="mb-1 block text-sm font-medium">X or Twitter</label><div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" aria-hidden="true">
