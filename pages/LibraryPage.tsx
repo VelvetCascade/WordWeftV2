@@ -746,8 +746,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (!user.dateOfBirth) return true;
         return matureStoryAgeEligibility(user.dateOfBirth) === true;
     }, [user.allowMatureContent, user.dateOfBirth]);
-    const hasHiddenMatureStories = !matureContentAllowed && user.library.some(shelf =>
-        shelf.id !== '1' && shelf.name !== 'My List' && shelf.books.some(isMatureBook));
+    const shelvesWithHiddenStories = useMemo(() => new Set(matureContentAllowed ? [] : user.library
+        .filter(shelf => shelf.id !== '1' && shelf.name !== 'My List' && shelf.books.some(isMatureBook))
+        .map(shelf => shelf.id)), [matureContentAllowed, user.library]);
+    const hasHiddenMatureStories = shelvesWithHiddenStories.size > 0;
 
     useEffect(() => {
         let active = true;
@@ -830,8 +832,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
     const selectedShelf = navigationShelves.find(shelf => shelf.id === activeShelfId);
     const activeShelf = selectedShelf ?? navigationShelves[0];
-    const selectedShelfStoriesHidden = !matureContentAllowed && activeShelf.id !== 'all' && activeShelf.books.length === 0 &&
-        user.library.some(shelf => shelf.id === activeShelf.id && shelf.books.some(isMatureBook));
+    const selectedShelfStoriesHidden = activeShelf.id !== 'all' && activeShelf.books.length === 0 && shelvesWithHiddenStories.has(activeShelf.id);
+    const shelfHasHiddenStories = (shelf: Shelf) => shelf.id === 'all' ? hasHiddenMatureStories : shelvesWithHiddenStories.has(shelf.id);
     const shelfStillAvailable = Boolean(selectedShelf);
     useEffect(() => {
         if (!shelfStillAvailable) {
@@ -1303,7 +1305,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         resetBookSearch();
                         bookSearchInputRef.current?.focus();
                     }}><XMarkIcon className="h-4 w-4" aria-hidden="true" /></button>}
-                </div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} dir={shelfSelectorDirection} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={progressSortUnavailable ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : isProgressLoading ? "Reading progress (loading…)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
+                </div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} dir={shelfSelectorDirection} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelfHasHiddenStories(shelf) ? 'visible ' : ''}{shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={progressSortUnavailable ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : isProgressLoading ? "Reading progress (loading…)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
                 {librarySearchPasteWarning && <p id="library-search-paste-warning" role="status" className="mb-3 text-sm">Nothing was pasted. Library search supports up to {librarySearchLimit.toLocaleString()} characters.</p>}
                 {showUnavailableShelf && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">
                     That shelf isn’t available here. Showing all shelves instead.
