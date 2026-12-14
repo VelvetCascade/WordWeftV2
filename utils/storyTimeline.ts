@@ -1,5 +1,7 @@
 import type { Chapter, Scene, StoryBibleEntry } from '../types';
+import { decodeDisplayEntities } from './storyDisplayTitle.ts';
 export const timelineTitle = (value: unknown): string => typeof value === 'string' ? value.trim() : '';
+export const sceneDisplayTitle = (value: unknown): string => decodeDisplayEntities(timelineTitle(value)).trim();
 
 export function chapterTimeline(scenes: Scene[], chapters: Chapter[], entries: StoryBibleEntry[] = []) {
     const ids = new Set(chapters.map(chapter => chapter.id));
@@ -22,6 +24,6 @@ export function chronologyTimeline(scenes: Scene[]) {
         if (position === null) unplaced.push(scene);
         else placed.push({ scene, position });
     }
-    placed.sort((a, b) => a.position - b.position || timelineTitle(a.scene.title).localeCompare(timelineTitle(b.scene.title)) || a.scene.id.localeCompare(b.scene.id));
+    placed.sort((a, b) => a.position - b.position || sceneDisplayTitle(a.scene.title).localeCompare(sceneDisplayTitle(b.scene.title)) || a.scene.id.localeCompare(b.scene.id));
     return { ordered: placed.map(({ scene }) => scene), unplaced };
 }

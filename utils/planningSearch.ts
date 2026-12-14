@@ -1,3 +1,4 @@
+import { sceneDisplayTitle } from './storyTimeline.ts';
 import type { Character, Chapter, Note, Scene } from '../types';
 import { chapterSearchNumber } from './chapterSearchNumber.ts';
 
@@ -40,7 +41,7 @@ export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: 
         if ((chapterId && (chapterId === 'unlinked' ? !!scene.chapterId : scene.chapterId !== chapterId))
             || (characterId && !scene.characterIds?.includes(characterId))) return false;
         const linked = scene.chapterId ? chapterIndex.get(scene.chapterId) : undefined;
-        if (matches(query, [scene.title, scene.description, scene.setting, scene.time,
+        if (matches(query, [sceneDisplayTitle(scene.title), scene.description, scene.setting, scene.time,
             linked?.chapter.title, ...(scene.characterIds || []).map(id => characters.find(character => character.id === id)?.name)])) return true;
         if (!linked) return false;
         // A bare chapter-number search should not match a longer ordinal.
