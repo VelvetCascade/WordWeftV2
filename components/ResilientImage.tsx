@@ -12,7 +12,9 @@ const initialSegments = typeof Intl.Segmenter === 'function'
     : null;
 
 const fallbackInitial = (value: string) => {
-    const label = value.trim();
+    // A copied name can start with an invisible direction mark. Keep the
+    // original label intact and take the initial from its visible text.
+    const label = value.replace(/^[\p{Cf}\s]+/u, '');
     const initial = initialSegments?.segment(label)[Symbol.iterator]().next().value?.segment ?? Array.from(label)[0];
     return initial?.toUpperCase() || 'W';
 };
