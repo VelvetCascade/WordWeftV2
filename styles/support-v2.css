@@ -162,7 +162,7 @@ html .ww-app .wv-legal .wv-support-shell { width:calc(100% - 64px); max-width:11
 .wv-demo-choices button[aria-pressed=true] { color:#28675e; border-color:#28675e; background:#edf2ec; }
 .wv-reader-demo[data-theme=sepia] { background:#f4ebda; color:#443a2c; border-color:#d8c9ad; }
 .wv-reader-demo[data-theme=night] { background:#1c2523; color:#e6e7dc; border-color:#455650; }
-.wv-reader-demo[data-theme=night] .wv-demo-topline,.wv-reader-demo[data-theme=night] .wv-demo-chapter { color:#b3bdb4; }
+.wv-reader-demo[data-theme=night] .wv-demo-topline,.wv-reader-demo[data-theme=night] .wv-demo-chapter,.wv-reader-demo[data-theme=night] .wv-demo-hint { color:#b3bdb4; }
 .wv-reader-demo[data-theme=night] .wv-demo-choices button { color:#e6e7dc; background:#293631; border-color:#455650; }
 .wv-reader-demo[data-theme=night] .wv-demo-choices button[aria-pressed=true] { border-color:#c2c6ad; background:#39483e; }
 .wv-reader-demo .wv-demo-choices button:focus-visible { outline-color:#28675e; }
