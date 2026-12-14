@@ -184,10 +184,15 @@ const App: React.FC = () => {
     setCurrentUser(current => {
       if (accountUpdateEpoch !== sessionEpoch.current || !sessionAuthenticated.current || !current
           || current.id !== currentUser?.id || !Array.isArray(current.following) || current.following.includes(targetId) === following) return current;
+      const rawCount: unknown = current.followingCount;
+      const parsedCount = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
+      const previousCount = typeof parsedCount === 'number' && Number.isSafeInteger(parsedCount) && parsedCount >= 0
+        ? parsedCount : current.following.length;
+      const nextCount = Math.max(0, previousCount + (following ? 1 : -1));
       return {
         ...current,
         following: following ? [...current.following, targetId] : current.following.filter(id => id !== targetId),
-        followingCount: Math.max(0, (current.followingCount ?? current.following.length) + (following ? 1 : -1)),
+        followingCount: Number.isSafeInteger(nextCount) ? nextCount : undefined,
       };
     });
   }, [accountUpdateEpoch, currentUser?.id]);
