@@ -1577,3 +1577,73 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     gap: 4px;
   }
 }
+
+/* Keep the release review's Close control reachable on narrow screens. */
+@media (max-width: 180px) {
+  .ww-editor-publish-review {
+    padding-inline: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-publish-review > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .ww-editor-publish-review > header > button {
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .ww-editor-publish-review > header h2 {
+    font-size: clamp(15px, 14vw, 22px);
+  }
+
+  .ww-editor-publish-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+/* Let draft recovery and review actions take full rows. */
+@media (max-width: 180px) {
+  .ww-editor-publish-review .ww-editor-review-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .ww-editor-publish-review .ww-editor-review-actions > button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-publish-review .ww-studio-alert {
+    padding-inline: 4px;
+  }
+}
+
+/* Keep the Read preview action inside the mobile review. */
+@media (max-width: 180px) {
+  .ww-writer-v2 .ww-editor-publish-review-grid > aside {
+    min-inline-size: 0;
+    padding-inline: 4px;
+  }
+
+  .ww-writer-v2 .ww-editor-publish-review-grid > aside > button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    text-align: start;
+  }
+
+  .ww-writer-v2 .ww-editor-publish-review-grid > aside > button > svg {
+    flex: none;
+  }
+}
