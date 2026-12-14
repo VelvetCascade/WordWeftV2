@@ -38,6 +38,15 @@ export const CommunityModeration = () => {
   const retryButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstReport = useRef<HTMLHeadingElement>(null);
+  const recoverPartialFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (loading || !recoverPartialFocus.current) return;
+    recoverPartialFocus.current = false;
+    if (document.activeElement !== heading.current) return;
+    const target = queueError ? retryButton.current : firstReport.current ?? heading.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [loading, queueError]);
   useLayoutEffect(() => {
     if (!retrying || loading) return;
     if (!queueError && document.activeElement === retryButton.current) (firstReport.current || heading.current)?.focus();
@@ -76,10 +85,15 @@ export const CommunityModeration = () => {
   return <section className="community-moderation"><h2 ref={heading} tabIndex={-1}>Moderation desk</h2><p className="community-muted">Pending community reports · Reporter identities stay private.</p>
     {receipt && <p ref={receiptRef} role="status" tabIndex={-1} className="community-publish-audience focus-visible:outline focus-visible:outline-2">
       {receipt.resolution === 'DISMISS' ? 'Report dismissed:' : 'Reported content removed:'} <bdi>{receipt.ticket}</bdi>
-    </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => <article className="community-report" key={report.id}><small><bdi>{report.ticketNumber}</bdi> · {typeof report.category === 'string' && report.category.trim() ? report.category.replaceAll('_', ' ') : 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : report.targetType === 'COMMUNITY_POST' ? 'Reported post' : 'Report type unavailable'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start">{reportTitle(report)}</h3><ReportDate value={report.createdAt} />
+    </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => <article className="community-report" key={report.id}><small><bdi>{report.ticketNumber}</bdi> · {typeof report.category === 'string' && report.category.trim() ? report.category.replaceAll('_', ' ') : 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : report.targetType === 'COMMUNITY_POST' ? 'Reported post' : 'Report type unavailable'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{reportTitle(report)}</h3><ReportDate value={report.createdAt} />
     <p className="community-post-body text-start [unicode-bidi:plaintext] whitespace-pre-wrap">{report.description || 'No additional context supplied.'}</p><div className="community-dialog-actions">{typeof report.postId === 'string' && report.postId.trim()
       ? <a className="community-button" href={`/community/post/${encodeURIComponent(report.postId.trim())}${report.targetType === 'COMMUNITY_COMMENT' && typeof report.targetId === 'string' && report.targetId.trim() ? `#comment-${encodeURIComponent(report.targetId.trim())}` : ''}`}>View discussion</a>
-      : <span className="community-muted">Discussion link unavailable</span>}<button className="community-button" onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'DISMISS' }); }}>Dismiss</button><button className="community-button" disabled={report.targetType !== 'COMMUNITY_POST' && report.targetType !== 'COMMUNITY_COMMENT'} onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'REMOVE' }); }}>Remove content</button></div></article>)}{partialQueue && !loading && !queueError && <div className="community-muted"><p role="status">Some reports couldn’t be shown. Refresh the queue to try again.</p><button type="button" className="community-button min-h-11" onClick={() => setRetry(value => value + 1)}>Refresh report queue</button></div>}{!loading && !partialQueue && !reports.length && !queueError && <CommunityEmpty title="The queue is clear.">There are no pending community reports.</CommunityEmpty>}{(queueError || retrying) && !selection && <div className="community-error">
+      : <span className="community-muted">Discussion link unavailable</span>}<button className="community-button" onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'DISMISS' }); }}>Dismiss</button><button className="community-button" disabled={report.targetType !== 'COMMUNITY_POST' && report.targetType !== 'COMMUNITY_COMMENT'} onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'REMOVE' }); }}>Remove content</button></div></article>)}{partialQueue && !loading && !queueError && <div className="community-muted"><p role="status">Some reports couldn’t be shown. Refresh the queue to try again.</p><button type="button" className="community-button min-h-11" onClick={event => {
+      recoverPartialFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+      if (recoverPartialFocus.current) heading.current?.focus({ preventScroll: true });
+      setLoading(true);
+      setRetry(value => value + 1);
+    }}>Refresh report queue</button></div>}{!loading && !partialQueue && !reports.length && !queueError && <CommunityEmpty title="The queue is clear.">There are no pending community reports.</CommunityEmpty>}{(queueError || retrying) && !selection && <div className="community-error">
     {queueError && <p role="alert">{queueError}</p>}
     <button ref={retryButton} type="button" className="community-button" aria-disabled={retrying || undefined} aria-busy={retrying || undefined}
       onClick={() => { if (!retrying) { setRetrying(true); setLoading(true); setRetry(value => value + 1); } }}>
