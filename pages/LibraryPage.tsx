@@ -1296,7 +1296,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {(hasAvailableSearchMatch || canJumpToEmptySearch) && <p id="library-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{hasAvailableSearchMatch ? 'Press Enter or Down Arrow to focus the first available matching story.' : 'Press Enter in search to go to the results message.'}</p>}
                 {activeShelf && customShelves.some(shelf => shelf.id === activeShelf.id) && <p role="status" className="mb-3 text-sm font-medium [overflow-wrap:anywhere]">Viewing: <bdi>{activeShelf.name}</bdi> · {hasKnownShelfVisibility(activeShelf.visibility) ? `${shelfVisibilityName(activeShelf.visibility)} shelf` : 'Visibility unavailable'}</p>}
                 {hasUnknownSortedProgress && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">Stories with unknown overall progress are listed last.</p>}
-                {progressSortUnavailable && <p id="library-progress-sort-status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
+                {progressSortUnavailable && <p id="library-progress-sort-status" className="mb-3 text-sm [overflow-wrap:anywhere] max-[185px]:text-xs text-text-body dark:text-dark-text-body">
                     {isProgressLoading
                         ? sort === 'progress' ? 'Showing Recently added while we load reading progress.' : 'Sorting by reading progress will be available when it loads.'
                         : sort === 'progress' ? 'Reading progress is unavailable. Showing Recently added until progress loads.' : 'Sorting by reading progress is currently unavailable.'}

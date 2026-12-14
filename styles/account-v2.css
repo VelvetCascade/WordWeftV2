@@ -754,3 +754,18 @@
     font-size: 0.9375rem;
   }
 }
+
+/* Keep older-notification pagination within the list at high zoom. */
+@media (max-width: 185px) {
+  .account-v2-notifications .ww-notification-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-v2-notifications .ww-notification-list .ww-notification-load-more {
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+}
