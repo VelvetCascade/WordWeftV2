@@ -513,23 +513,23 @@ const ConfirmDialog: React.FC<{
     if (!isOpen) return null;
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isProcessing) onCancel(); }}>
-            <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl shadow-2xl p-6" role="alertdialog" aria-label={title} aria-describedby={descriptionId} aria-modal="true" aria-busy={isProcessing}>
+            <div ref={dialogRef} tabIndex={-1} className="ww-studio-dialog bg-white dark:bg-dark-surface w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl shadow-2xl p-6 max-[270px]:px-3" role="alertdialog" aria-label={title} aria-describedby={descriptionId} aria-modal="true" aria-busy={isProcessing}>
                 <h3 className="text-lg font-bold text-text-rich dark:text-dark-text-rich mb-2">{title}</h3>
                 <p id={descriptionId} className="text-sm text-text-body dark:text-dark-text-body mb-6">{message}</p>
                 {error && <p id={errorId} role="alert" dir="auto" className="ww-studio-alert [overflow-wrap:anywhere]">{error}</p>}
-                <div className="sticky bottom-0 z-10 flex justify-end gap-3 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface">
-                    <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50">{cancelLabel}</button>
+                <div className="sticky bottom-0 z-10 flex justify-end gap-3 border-t border-border bg-white py-2 dark:border-dark-border dark:bg-dark-surface max-[270px]:flex-col max-[270px]:gap-1.5">
+                    <button onClick={onCancel} disabled={isProcessing} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg transition-colors disabled:opacity-50 max-[270px]:px-1 max-[270px]:[overflow-wrap:anywhere]">{cancelLabel}</button>
                     <button
                         type="button"
                         onClick={() => { if (!isProcessing) onConfirm(); }}
                         aria-disabled={isProcessing || undefined}
                         aria-busy={isProcessing || undefined}
                         aria-describedby={error ? errorId : undefined}
-                        className={`min-w-28 rounded-lg px-4 py-2 text-sm font-bold text-white transition-colors aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                        className={`min-w-28 rounded-lg px-4 py-2 text-sm font-bold text-white transition-colors aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[270px]:min-w-0 max-[270px]:px-1 max-[270px]:[overflow-wrap:anywhere] ${
                             tone === 'primary'
                                 ? 'bg-primary hover:bg-primary/90'
                                 : tone === 'warning'
-                                    ? 'bg-amber-600 hover:bg-amber-700'
+                                    ? 'bg-amber-800 hover:bg-amber-900'
                                     : 'bg-red-600 hover:bg-red-700'
                         }`}
                     >

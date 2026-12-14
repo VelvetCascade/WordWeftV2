@@ -89,7 +89,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                         }}
                         aria-disabled={isProcessing || undefined}
                         aria-busy={isProcessing}
-                        className={`rounded-xl px-5 py-2.5 font-semibold text-white transition-colors aria-disabled:cursor-wait aria-disabled:opacity-70 ${tone === 'danger' ? 'bg-danger hover:bg-danger/85' : tone === 'primary' ? 'bg-[#344e83] hover:bg-[#2a416f]' : 'bg-amber-600 hover:bg-amber-700'}`}
+                        className={`rounded-xl px-5 py-2.5 font-semibold text-white transition-colors aria-disabled:cursor-wait aria-disabled:opacity-70 ${tone === 'danger' ? 'bg-danger hover:bg-danger/85' : tone === 'primary' ? 'bg-[#344e83] hover:bg-[#2a416f]' : 'bg-amber-800 hover:bg-amber-900'}`}
                     >
                         {isProcessing ? processingLabel : confirmLabel}
                     </button>
