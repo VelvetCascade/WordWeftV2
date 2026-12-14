@@ -3173,6 +3173,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
                 <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>
+                    {book.chapterRosterIncomplete && <p id="reader-outline-incomplete" className="mt-2 text-xs [overflow-wrap:anywhere]">Some chapters couldn’t be loaded. Numbers are unconfirmed.</p>}
                     {(book.chapters.length > 12 || outlineOverflows) && <button ref={outlineJumpButton} type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         const list = outlineChapterList.current;
                         const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -3191,17 +3192,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         }
                     }}>Jump to current chapter</button>}
                 </div>
-                <nav ref={outlineChapterList} aria-label="Chapter outline" onKeyDown={handleChapterListKeys}>{book.chapters.map((item, index) => {
+                <nav ref={outlineChapterList} aria-label="Chapter outline" aria-describedby={book.chapterRosterIncomplete ? "reader-outline-incomplete" : undefined} onKeyDown={handleChapterListKeys}>{book.chapters.map((item, index) => {
                     const released = item.status === 'published';
                     const current = index === currentChapterIndex ? 'page' : undefined;
                     const needsSignIn = index === currentChapterIndex ? chapterContent.access === 'AUTH_REQUIRED' : !currentUser && item.accessLabel === 'SIGN_IN';
                     const previewOnly = index === currentChapterIndex ? chapterContent.access === 'PREVIEW' : !currentUser && item.accessLabel === 'PREVIEW';
-                    const row = <><span>CHAPTER {(index + 1).toLocaleString()}{!released ? (item.status === 'draft' || item.status === 'scheduled' ? ' · NOT RELEASED' : ' · RELEASE STATUS UNAVAILABLE') : needsSignIn ? ' · SIGN IN TO READ' : previewOnly ? ' · PREVIEW' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
+                    const row = <><span>{book.chapterRosterIncomplete ? 'LISTED CHAPTER' : `CHAPTER ${(index + 1).toLocaleString()}`}{!released ? (item.status === 'draft' || item.status === 'scheduled' ? ' · NOT RELEASED' : ' · RELEASE STATUS UNAVAILABLE') : needsSignIn ? ' · SIGN IN TO READ' : previewOnly ? ' · PREVIEW' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
                     const unavailable = <button key={item.id} type="button" disabled aria-current={current}>{row}</button>;
                     if (!released && current) {
                         const status = item.status === 'draft' || item.status === 'scheduled' ? 'Not released' : 'Release status unavailable';
                         return <div key={item.id} role="group" data-reader-current-row tabIndex={-1}
-                            aria-label={`Current chapter ${(index + 1).toLocaleString()}: ${contentsChapterTitle(item.title)}. ${status}.`}
+                            aria-label={`Current chapter${book.chapterRosterIncomplete ? '' : ' ' + (index + 1).toLocaleString()}: ${contentsChapterTitle(item.title)}. ${status}.`}
                             className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--reader-accent)]">{unavailable}</div>;
                     }
                     return released ? <a key={item.id} data-contents-chapter-id={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {
