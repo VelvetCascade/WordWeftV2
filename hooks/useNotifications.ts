@@ -182,7 +182,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                         if (oldest !== undefined) seen.delete(oldest);
                     }
                     setNotifications(prev => [notification, ...prev]);
-                    if (!notification.read) {
+                    if (notification.read === false) {
                         setUnreadCount(prev => prev + 1);
                         setToastNotification(notification);
                     }
@@ -236,7 +236,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     }, [isLoading, hasMore, page, fetchNotifications]);
 
     const markAsRead = useCallback(async (id: string) => {
-        if (pendingAllRead.current || pendingRead.current.has(id) || !notificationsRef.current.some(n => n.id === id && !n.read)) return;
+        if (pendingAllRead.current || pendingRead.current.has(id) || !notificationsRef.current.some(n => n.id === id && n.read === false)) return;
         const generation = generationRef.current;
         pendingRead.current.add(id);
         setFailedReadNoticeId(null);
@@ -261,7 +261,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         pendingAllRead.current = true;
         setIsMarkingAllRead(true);
         setError(previous => previous === 'Notifications could not be marked as read. Try again.' ? '' : previous);
-        const changed = new Set(notificationsRef.current.filter(n => !n.read).map(n => n.id));
+        const previousReadStatus = new Map(notificationsRef.current.map(n => [n.id, n.read]));
         notificationsRef.current = notificationsRef.current.map(n => ({ ...n, read: true }));
         setNotifications(notificationsRef.current);
         setUnreadCount(0);
@@ -269,7 +269,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             await api.markAllNotificationsRead();
         } catch (e) {
             if (generation !== generationRef.current) return;
-            setNotifications(prev => prev.map(n => changed.has(n.id) ? { ...n, read: false } : n));
+            setNotifications(prev => prev.map(n => previousReadStatus.has(n.id) ? { ...n, read: previousReadStatus.get(n.id)! } : n));
             await fetchUnreadCount();
             if (generation === generationRef.current) setError('Notifications could not be marked as read. Try again.');
         } finally { if (generation === generationRef.current) { pendingAllRead.current = false; setIsMarkingAllRead(false); } }

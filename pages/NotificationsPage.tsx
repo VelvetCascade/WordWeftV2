@@ -328,7 +328,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const normalizedSearch = normalizeNotificationSearch(searchQuery).trim();
     const searchTerms = normalizedSearch.split(/\s+/u).filter(Boolean);
     const filtered = notifications.filter(n => {
-        const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? !n.read : getTypeCategory(n.type) === activeFilter);
+        const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? n.read === false : getTypeCategory(n.type) === activeFilter);
         if (!matchesFilter || !searchTerms.length) return matchesFilter;
         const { actor, message, bookTitle } = notificationDisplayCopy(n);
         const fields = [actor, message, bookTitle].map(normalizeNotificationSearch);
@@ -369,7 +369,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         (empty || selectedFilter)?.focus();
     }, [activeFilter, error, filtered, hasMore, isLoading, listIncomplete, loadMoreError, olderNotice, searchQuery]);
 
-    const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
+    const visibleUnreadCount = notifications.filter(notification => notification.read === false).length;
+    const hasUnknownReadStatus = notifications.some(notification => notification.read !== true && notification.read !== false);
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
     const shownUnreadCount = presentedUnreadStatus === 'known' ? unreadCount : 0;
     const hasConfirmedUnread = shownUnreadCount > 0 || visibleUnreadCount > 0;
@@ -423,10 +424,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const unreadListIncomplete = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && (shownUnreadCount > 0 || Boolean(listIncomplete));
     const allActivityCountMismatch = activeFilter === 'ALL' && !hasMore && !normalizedSearch
         && notifications.length === 0 && shownUnreadCount > 0;
-    const needsNotificationRefresh = unreadListIncomplete || allActivityCountMismatch;
-    const noUnreadToFind = activeFilter === 'UNREAD' && unreadCountStatus === 'known' && !hasConfirmedUnread;
+    const unreadStatusUnconfirmed = activeFilter === 'UNREAD' && hasUnknownReadStatus && !normalizedSearch;
+    const needsNotificationRefresh = unreadListIncomplete || allActivityCountMismatch || unreadStatusUnconfirmed;
+    const noUnreadToFind = activeFilter === 'UNREAD' && unreadCountStatus === 'known' && !hasConfirmedUnread && !hasUnknownReadStatus;
     const canLoadMoreInView = hasMore && !noUnreadToFind;
-    const allLoadedAndRead = noUnreadToFind || (activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0);
+    const allLoadedAndRead = noUnreadToFind || (activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0 && !hasUnknownReadStatus);
     const categoryIsEmpty = !hasMore && !normalizedSearch && notifications.length > 0 && activeFilter !== 'ALL' && activeFilter !== 'UNREAD';
     const searchNavigationAvailable = !!normalizedSearch && (filtered.length > 0 ||
         (!isLoading && (!error || loadMoreError) && !(activeFilter === 'UNREAD' && isMarkingAllRead)));
@@ -460,7 +462,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 }}
                                 className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:hover:bg-accent aria-disabled:hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                <CheckCheck size={17} aria-hidden="true" /> {isMarkingAllRead ? 'Marking as read…' : hasConfirmedUnread ? 'Mark all read' : listIncomplete ? 'Unread status unconfirmed' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
+                                <CheckCheck size={17} aria-hidden="true" /> {isMarkingAllRead ? 'Marking as read…' : hasConfirmedUnread ? 'Mark all read' : listIncomplete || hasUnknownReadStatus ? 'Unread status unconfirmed' : unreadCountStatus === 'known' ? 'All read' : unreadCountStatus === 'loading' ? 'Checking unread…' : 'Unread count unavailable'}
                             </button>
                         <button
                             ref={preferencesToggle}
@@ -697,10 +699,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <div role="status"><h2 id="notification-empty-result" tabIndex={-1} className="font-sans [text-wrap:pretty] m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-                                {allActivityCountMismatch ? 'Notifications not shown' : unreadListIncomplete ? 'Unread notifications not shown' : allLoadedAndRead ? 'No unread notifications' : hasMore ? !normalizedSearch && activeFilter !== 'ALL' ? `No ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label.toLocaleLowerCase() || 'matching'} notifications in the latest activity` : 'No matches in the latest notifications' : normalizedSearch ? listIncomplete ? 'No matches in the notifications that loaded' : 'No matching notifications' : listIncomplete ? 'No results in the notifications that loaded' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
+                                {allActivityCountMismatch ? 'Notifications not shown' : unreadListIncomplete ? 'Unread notifications not shown' : unreadStatusUnconfirmed ? 'Unread status unavailable' : allLoadedAndRead ? 'No unread notifications' : hasMore ? !normalizedSearch && activeFilter !== 'ALL' ? `No ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label.toLocaleLowerCase() || 'matching'} notifications in the latest activity` : 'No matches in the latest notifications' : normalizedSearch ? listIncomplete ? 'No matches in the notifications that loaded' : 'No matching notifications' : listIncomplete ? 'No results in the notifications that loaded' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
                             </h2></div>
                             <p id={needsNotificationRefresh ? "notification-unread-refresh-context" : undefined} className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {needsNotificationRefresh ? listIncomplete ? 'Some activity couldn’t be loaded. Refresh to check for unread notifications.' : 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? listIncomplete ? 'Some notifications didn’t load. Refresh to check again, or try a different search term.' : 'Try a different search term' : listIncomplete ? 'Some activity couldn’t be loaded. Refresh notifications to check again.' : categoryIsEmpty ? 'Your other activity is still available in All.'  : presentedUnreadStatus === 'loading' ? 'The unread total is still loading.' : presentedUnreadStatus === 'unavailable' ? 'No activity is shown. The unread total couldn’t be confirmed.' : "You're all caught up!"}
+                                {needsNotificationRefresh ? unreadStatusUnconfirmed ? 'WordWeft couldn’t check whether some notifications have been read. Refresh to check again.' : listIncomplete ? 'Some activity couldn’t be loaded. Refresh to check for unread notifications.' : 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? listIncomplete ? 'Some notifications didn’t load. Refresh to check again, or try a different search term.' : 'Try a different search term' : listIncomplete ? 'Some activity couldn’t be loaded. Refresh notifications to check again.' : categoryIsEmpty ? 'Your other activity is still available in All.'  : presentedUnreadStatus === 'loading' ? 'The unread total is still loading.' : presentedUnreadStatus === 'unavailable' ? 'No activity is shown. The unread total couldn’t be confirmed.' : "You're all caught up!"}
                             </p>
                             {(needsNotificationRefresh || listIncomplete && !hasMore) && <button type="button" className="ww-notification-clear-search" aria-describedby={needsNotificationRefresh ? "notification-unread-refresh-context" : undefined} onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardLoad.current = {
@@ -732,7 +734,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     ? `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`
                                     : target?.name === 'book-details' && target.bookId
                                         ? `/book/${encodeURIComponent(target.bookId)}` : undefined;
-                            const actionable = !n.read || !!target;
+                            const isUnread = n.read === false;
+                            const readStatusUnavailable = n.read !== true && !isUnread;
+                            const actionable = isUnread || !!target;
                             const Row = notificationHref ? 'a' : actionable ? 'button' : 'div';
                             const rowId = `notification-${n.id}`;
                             return <Row
@@ -758,7 +762,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                         if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                         event.preventDefault();
                                     }
-                                    if (!n.read) {
+                                    if (isUnread) {
                                         const moveWithinUnread = !target && activeFilter === 'UNREAD' && event.detail === 0;
                                         const clickedRow = event.currentTarget;
                                         const rows = moveWithinUnread
@@ -796,7 +800,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     if (notificationHref) navigatePath(notificationHref);
                                     else if (target) navigateTo(target);
                                 } : undefined}
-                                className={`ww-notification-row ww-arrive-quiet ${actionable ? '' : 'cursor-auto'} ${!n.read ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${!n.read ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : actionable ? 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt' : 'bg-transparent'}`}
+                                className={`ww-notification-row ww-arrive-quiet ${actionable ? '' : 'cursor-auto'} ${isUnread ? 'unread' : ''} flex items-start gap-4 w-full p-4 border-b border-gray-100 dark:border-dark-border last:border-0 text-left transition-colors ${isUnread ? 'bg-accent/5 dark:bg-accent/10 hover:bg-accent/10 dark:hover:bg-accent/20' : actionable ? 'bg-transparent hover:bg-gray-50 dark:hover:bg-dark-surface-alt' : 'bg-transparent'}`}
                             >
                                 {/* Icon / Avatar */}
                                 {n.metadata?.actorAvatar ? (
@@ -809,7 +813,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
                                 {/* Content */}
                                 <div className="ww-notification-copy flex-1 min-w-0 font-sans">
-                                    <p dir={copy.actor ? undefined : "auto"} className={`m-0 text-start text-sm leading-relaxed ${!n.read ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
+                                    <p dir={copy.actor ? undefined : "auto"} className={`m-0 text-start text-sm leading-relaxed ${isUnread ? 'font-semibold text-text-rich dark:text-dark-text-rich' : 'font-medium text-text-body dark:text-dark-text-body'}`}>
                                         {copy.actor && (
                                             <><bdi dir="auto" className="font-bold text-accent dark:text-accent">{copy.actor}</bdi>{' '}</>
                                         )}
@@ -821,14 +825,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                         </p>
                                     )}
                                     <NotificationTimestamp value={n.createdAt} />
-                                    {!n.read && <span className="mb-1 inline-block w-fit rounded-full border border-current px-2 py-0.5 text-xs font-semibold text-accent">Unread</span>}
+                                    {isUnread && <span className="mb-1 inline-block w-fit rounded-full border border-current px-2 py-0.5 text-xs font-semibold text-accent">Unread</span>}
+                                    {readStatusUnavailable && <span className="ww-notification-time block">Read status unavailable</span>}
                                     {target ? <span className="ww-notification-action">{target.name === 'book-details' ? 'Open story' : notificationAction(n.type)} →</span> : <>
                                         {notificationDestinationExpected(n.type) && <span className="ww-notification-time ww-notification-destination-unavailable block">Destination unavailable</span>}
-                                        {!n.read && <span className="ww-notification-action">Mark as read</span>}
+                                        {isUnread && <span className="ww-notification-action">Mark as read</span>}
                                     </>}
                                 </div>
                                 {/* Unread dot */}
-                                {!n.read && (
+                                {isUnread && (
                                     <span aria-hidden="true" className="ww-notification-unread-dot w-2.5 h-2.5 rounded-full bg-accent flex-shrink-0 mt-3" />
                                 )}
                             </Row>;
