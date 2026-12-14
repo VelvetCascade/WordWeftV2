@@ -634,7 +634,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     </button>
                                 </div>
                                 <span className={copying ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copying ? 'Copying author link…' : copied ? 'Author link copied' : ''}</span>
-                                {copyError && <p id={`${tabId}-copy-error`} role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
+                                {copyError && <p id={`${tabId}-copy-error`} role="alert" className="text-sm max-[180px]:text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{copyError}</p>}
                             </div>
                         </div>
                     )}
@@ -685,13 +685,13 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 onClick={handleDownloadCanvas}
                                 aria-describedby={cardDownloadMessage ? `${tabId}-portfolio-download-result` : undefined}
                                 disabled={cardStatus !== 'ready'}
-                                className="mt-6 w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary disabled:opacity-50 flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                className="mt-6 w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold max-[180px]:px-0 max-[180px]:text-[10px] [overflow-wrap:anywhere] text-white transition-colors hover:bg-primary disabled:opacity-50 flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 {cardStatus === 'loading' ? 'Preparing card…' : cardDownloadMessage === 'error' ? 'Retry card download' : 'Download Card'}
                             </button>
                             {cardDownloadMessage === 'requested' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
                             {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
-                            {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
+                            {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] max-[180px]:!px-[3px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
                                 if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing
                                     || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 event.preventDefault();
@@ -706,7 +706,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     summary.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
                                 }
                             }}>
-                                <summary tabIndex={0} className="min-h-11 cursor-pointer py-3 font-semibold focus-visible:outline focus-visible:outline-2">Read card as text</summary>
+                                <summary tabIndex={0} className="min-h-11 cursor-pointer py-3 font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Read card as text</summary>
                                 <div className="space-y-2 pb-3 [overflow-wrap:anywhere]">
                                     <p className="font-semibold"><bdi>{author.name}</bdi></p>
                                     {posterText.biography && <p dir="auto" className="whitespace-pre-line">{posterText.biography}</p>}
