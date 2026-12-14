@@ -24,11 +24,19 @@ const displayRevisionLabel = (revision: { label?: unknown; reason: ChapterRevisi
 
 const revisionDate = (value: string) => {
     const raw = typeof value === 'string' ? value.trim() : '';
+    if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(raw)) {
+        const month = new Date(`${raw}-01T00:00:00Z`);
+        return { label: `${month.toLocaleDateString(undefined, { year: 'numeric', month: 'short', timeZone: 'UTC' })} · Day unavailable`, iso: raw };
+    }
+    if (/^\d+$/u.test(raw)) return { label: 'Date unavailable', iso: undefined };
     const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u.exec(raw)?.[0];
     if (calendarDay) {
         const calendarDate = new Date(`${calendarDay}T00:00:00Z`);
         if (!Number.isFinite(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== calendarDay) {
             return { label: 'Date unavailable', iso: undefined };
+        }
+        if (/^\d{4}-\d{2}-\d{2}[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/iu.test(raw)) {
+            return { label: `${calendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })} · Time zone unavailable`, iso: calendarDay };
         }
     }
     const time = raw ? Date.parse(raw) : NaN;
