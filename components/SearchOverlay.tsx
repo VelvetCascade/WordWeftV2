@@ -193,7 +193,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const handleKeyDown = (e: React.KeyboardEvent) => {
         // IME uses Enter and arrows to pick a candidate before text is committed.
         if (composingQuery.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        if (e.defaultPrevented) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
+            // Ignoring a modified Enter alone still allows implicit form submission.
+            if (e.key === 'Enter') e.preventDefault();
+            return;
+        }
         if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (suggestionsPending || totalResults === 0)) return;
         if (e.key === 'ArrowDown') {
             e.preventDefault();
