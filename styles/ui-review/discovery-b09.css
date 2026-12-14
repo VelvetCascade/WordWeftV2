@@ -111,3 +111,23 @@
     min-block-size: 0;
   }
 }
+
+/* Keep the profile URL selectable when the copy control needs its own row. */
+@media (max-width:180px) {
+  .ww-author-share-dialog div:has(> input[id$="-public-link"]) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .ww-author-share-dialog div:has(> input[id$="-public-link"]) > :is(input, button) {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 4px;
+  }
+
+  .ww-author-share-dialog input[id$="-public-link"] {
+    flex: none;
+  }
+}

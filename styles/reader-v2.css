@@ -1176,3 +1176,22 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width:190px) {
+  [data-create-shelf-actions] {
+    margin-inline: -12px;
+  }
+
+  [data-create-shelf-actions] > div {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  [data-create-shelf-actions] > div > button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}

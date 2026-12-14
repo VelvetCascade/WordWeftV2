@@ -498,3 +498,15 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width:160px) {
+  .account-v2-settings form:has(#settings-public-stats-label) button[type="submit"] {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    font-size: 13px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
