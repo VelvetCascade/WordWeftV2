@@ -24,7 +24,7 @@ import { FootnoteTooltip } from '../components/FootnoteTooltip';
 import { ShareModal } from '../components/ShareModal';
 import { ChapterDisclaimerModal } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
-import parse, { attributesToProps, domToReact } from 'html-react-parser';
+import parse, { attributesToProps, domToReact, htmlToDOM, type DOMNode } from 'html-react-parser';
 import { navigatePath, replaceReaderChapter, returnToStory } from '../utils/navigation';
 import { readReaderPreferences } from '../utils/runtimeLifecycle';
 import { LAMP_FINE_POINTER_QUERY, LAMP_REDUCED_MOTION_QUERY, readLampMode, type LampReadingMode } from '../utils/lampReading';
@@ -66,6 +66,14 @@ const handleChapterListKeys = (event: React.KeyboardEvent<HTMLElement>) => {
         };
 const knownChapterTitle = (title: unknown) => typeof title === 'string' ? decodeDisplayEntities(title).trim() : '';
 const contentsChapterTitle = (title: unknown) => knownChapterTitle(title) || 'Untitled chapter';
+const visiblePreviewNodes = (nodes: DOMNode[]): boolean => nodes.some(node => {
+    if (node.type === 'text') return Boolean(node.data.replace(/[\u200B\uFEFF]/gu, '').trim());
+    if (!('name' in node) || !('children' in node) || ['script', 'style', 'template', 'noscript'].includes(node.name)) return false;
+    // Scenes and illustrations are meaningful even when there are no words.
+    if (['hr', 'img', 'svg', 'math', 'audio', 'video'].includes(node.name)
+        || node.attribs?.['data-footnote'] || node.attribs?.['data-type'] === 'mention') return true;
+    return visiblePreviewNodes(node.children as DOMNode[]);
+});
 const knownChapterProgress = (value: unknown) => {
     const percent = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
     return typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null;
@@ -1284,8 +1292,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const checkingChapterLike = uncertainReaderLikes.has(readerChapterLikeKey);
     const isEmptyPreview = useMemo(() => {
         if (chapterContent?.access !== 'PREVIEW') return false;
-        // Discard empty paragraph markup, not readable visual content such as a scene break or image.
-        return !chapterContent.content.replace(/<\/?p\s*>|<br\s*\/?>|&nbsp;|&#0*160;|&#x0*a0;/gi, '').trim();
+        return !visiblePreviewNodes(htmlToDOM(chapterContent.content));
     }, [chapterContent]);
     const isWordCount = (value: unknown): value is number =>
         typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
