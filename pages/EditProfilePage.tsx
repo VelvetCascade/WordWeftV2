@@ -631,7 +631,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         </div>
         <p className="ml-14 mb-7 text-sm text-text-body dark:text-dark-text-body">{activeSection === 'profile' ? 'Choose how you appear to readers and writers.' : activeSection === 'preferences' ? 'Choose the stories you find and the content you see.' : 'Manage sign-in details and account access.'}</p>
 
-          {otherUnsavedSections.length > 0 && <p role="status" className="mb-5 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">
+          {otherUnsavedSections.length > 0 && <p role="status" className="ww-settings-other-unsaved mb-5 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">
             <strong>Unsaved changes in {otherUnsavedSections.join(' and ')}.</strong>{' '}Saving in this section won’t save those edits.
           </p>}
 

@@ -729,3 +729,11 @@
     padding-inline: 2px !important;
   }
 }
+
+/* Keep the warning about edits in another settings section readable. */
+@media (max-width: 185px) {
+  .account-v2-settings .ww-settings-other-unsaved {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+}
