@@ -174,6 +174,17 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 }
             }
             if (!requestGateRef.current.isLatest(requestId)) return;
+            if (page === 0 && keepReadable && loadedScopes.current.viewerId === viewerId && loadedScopes.current.query === q.trim()) {
+                // An incomplete retry cannot establish that a previously readable result is gone.
+                // Prefer fresh details for results that appear in both replies.
+                const earlier = displayedResults.current;
+                if (data.books?.incompleteItems && earlier.books) {
+                    data.books = { ...data.books, items: mergeSearchPage(data.books.items, earlier.books.items) };
+                }
+                if (data.authors?.incompleteItems && earlier.authors) {
+                    data.authors = { ...data.authors, items: mergeSearchPage(data.authors.items, earlier.authors.items) };
+                }
+            }
             const visibleBookCount = page > 0 && data.books ? mergeSearchPage(displayedResults.current.books?.items ?? [], data.books.items).length : data.books?.items.length;
             const visibleAuthorCount = page > 0 && data.authors ? mergeSearchPage(displayedResults.current.authors?.items ?? [], data.authors.items).length : data.authors?.items.length;
             const verifiedTotal = (total: number, visible: number | undefined) =>
