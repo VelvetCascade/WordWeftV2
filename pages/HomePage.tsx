@@ -630,6 +630,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const [loadedSortComplete, setLoadedSortComplete] = useState(false);
   const shelfHeading = useRef<HTMLHeadingElement>(null);
   const sortRetryButton = useRef<HTMLButtonElement>(null);
+  const openingStories = useRef<HTMLDivElement>(null);
   const sortedStories = useRef<HTMLDivElement>(null);
   const restoreSortRetryFocus = useRef(false);
   const [shelfSortAvailable, setShelfSortAvailable] = useState(false);
@@ -669,6 +670,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     const entryId = readHistoryState().wordWeftEntryId;
     if (!href?.startsWith('/book/') || !entryId) return;
     updateHistoryState({ wordWeftHomeRankedStoryReturn: { entryId, viewerId, path: window.location.pathname + window.location.search, mode: sortMode, href,
+      area: event.currentTarget === openingStories.current ? 'opening' : 'sorted',
       keyboard: event.detail === 0 && document.activeElement === link } });
     flushHistoryState();
   };
@@ -679,10 +681,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     if (!saved || saved.entryId !== state.wordWeftEntryId || saved.viewerId !== viewerId ||
         saved.path !== window.location.pathname + window.location.search || saved.mode !== sortMode ||
         typeof saved.href !== 'string') return;
-    const links = Array.from(sortedStories.current?.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]') ?? []);
-    const link = links.find(item => item.getAttribute('href') === saved.href);
+    const fromOpening = saved.area === 'opening';
+    const link = [openingStories.current, sortedStories.current].flatMap(region =>
+      Array.from(region?.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]') ?? []))
+      .find(item => item.getAttribute('href') === saved.href);
     const keyboard = saved.keyboard !== false;
-    const target = link ?? (keyboard ? (loadError ? sortRetryButton.current ?? initialRetryButton.current : shelfHeading.current) : null);
+    const target = link ?? (keyboard ? (loadError ? sortRetryButton.current ?? initialRetryButton.current : fromOpening ? storiesHeading.current : shelfHeading.current) : null);
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftHomeRankedStoryReturn: undefined });
       if (!target?.isConnected || (document.activeElement !== document.body && document.activeElement?.id !== 'main-content')) return;
@@ -724,6 +728,9 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       const rawTotal: unknown = response.totalElements;
       const total = typeof rawTotal === 'string' && /^\d+$/.test(rawTotal.trim()) ? Number(rawTotal) : rawTotal;
       const knownTotal = typeof total === 'number' && Number.isSafeInteger(total) && total >= 0 ? total : null;
+      if (!available.length && (hasMore === true || (knownTotal ?? 0) > 0 || (hasMore !== false && knownTotal !== 0))) {
+        throw new Error('WordWeft couldn’t confirm whether there are stories for this sort.');
+      }
       const incomplete = available.length !== response.content.length
         || (hasMore === false && knownTotal !== null && knownTotal > available.length);
       setBooks(previous => keepReadable && incomplete
@@ -931,7 +938,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         focusAfterInitialRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (focusAfterInitialRetry.current) storiesHeading.current?.focus({ preventScroll: true });
         setAttempt(value => value + 1);
-      }}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length && shelfSortAvailable ? null : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid">{books.slice(0,3).map((book,index) => {
+      }}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length && shelfSortAvailable ? null : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid" ref={openingStories} onClickCapture={rememberRankedStory}>{books.slice(0,3).map((book,index) => {
         const storyTitle = getStoryDisplayTitle(book);
         const featuredGenre = Array.isArray(book.genres) ? book.genres.find(genre => typeof genre === 'string' && genre.trim())?.trim() : undefined;
         const featuredAuthorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
