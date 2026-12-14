@@ -452,7 +452,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const hasReleasedChapters = storiesInScope.some(book => book.publicationStatus === 'published'
         && Array.isArray(book.chapters) && book.chapters.some(chapter => chapter.status === 'published'));
     const releaseStatusKnown = storiesInScope.length > 0 && storiesInScope.every(book => book.publicationStatus === 'draft'
-        || (book.publicationStatus === 'published' && Array.isArray(book.chapters)
+        || (book.publicationStatus === 'published' && !book.studioChapterRosterIncomplete && Array.isArray(book.chapters)
             && book.chapters.every(chapter => chapter.status === 'published' || chapter.status === 'draft' || chapter.status === 'scheduled')));
     const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
     const allStoriesParams = new URLSearchParams(window.location.search);
@@ -700,7 +700,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : nextIsScheduled ? 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (ownedStory?.studioChapterRosterIncomplete ? 'Next chapter availability unconfirmed' : hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : nextIsScheduled ? 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
