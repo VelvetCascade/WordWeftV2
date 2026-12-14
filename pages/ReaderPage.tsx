@@ -3217,7 +3217,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
                                             <button
                                                 type="button"
-                                                className="reader-discussion-open mt-3 text-xs font-semibold hover:underline"
+                                                className="reader-discussion-open mt-3 inline-flex items-center rounded-sm text-xs font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[640px]:min-h-11 [@media(pointer:coarse)]:min-h-11"
                                                 aria-label={`${openLabel} from ${identity.name}`}
                                                 onClick={(event) => { event.stopPropagation(); openCommentDrawer(comment.paragraphIndex, undefined, comment.id); }}
                                             >
