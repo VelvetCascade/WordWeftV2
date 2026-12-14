@@ -1153,10 +1153,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setNewShelfName('');
             setNewShelfVisibility('PRIVATE');
             setShelfStatus('Shelf created and selected. Save changes to organize this story.');
-        } catch {
+        } catch (failure) {
             if (stillHere()) {
-                setInlineShelfCheck(request);
-                setShelfError(unconfirmedNotice);
+                const nameRejected = !pendingInlineShelf && failure instanceof api.ApiError && [400, 409, 422].includes(failure.status);
+                if (nameRejected) {
+                    setShelfError('This shelf wasn’t created. You can edit the name and try again.');
+                } else {
+                    setInlineShelfCheck(request);
+                    setShelfError(unconfirmedNotice);
+                }
             }
         } finally {
             if (inlineShelfInFlight.current === operation) {
