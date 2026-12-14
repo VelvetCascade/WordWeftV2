@@ -61,7 +61,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   }, [loading, error, posts]);
   const renderedPosts = useRef(posts);
   const [emptyEnd, setEmptyEnd] = useState(false);
-  const [addedConversations, setAddedConversations] = useState(0);
+  const [addedConversations, setAddedConversations] = useState<number | null>(null);
   const endOfFeed = useRef<HTMLParagraphElement>(null);
   const confirmedRemovals = useRef(new Set<string>());
   const pendingMoreFocus = useRef<{ index: number | null; trigger: HTMLButtonElement; generation: number } | null>(null);
@@ -165,7 +165,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     const controller = new AbortController();
     generation.current += 1;
     confirmedRemovals.current.clear();
-    setEmptyEnd(false); setAddedConversations(0); setIncompleteFeed(false);
+    setEmptyEnd(false); setAddedConversations(null); setIncompleteFeed(false);
     pendingUnsaveFocus.current = null;
     pendingMoreFocus.current = null;
     failedPageFocus.current = null;
@@ -238,7 +238,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     if (!cursor || loadingMore) return;
     const current = generation.current;
     const requestEntryId = window.history.state?.wordWeftEntryId;
-    setLoadingMore(true); setAddedConversations(0); if (!retrying) setError('');
+    setLoadingMore(true); setAddedConversations(null); if (!retrying) setError('');
     try {
       const page = await api.getFeed({ mode, circle, authorId, type, cursor });
       if (current === generation.current) {
@@ -257,7 +257,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         const repeatedCursor = nextCursor !== null && loadedCursors.current.has(nextCursor);
         const reachedEnd = !nextCursor && !hasNewPosts && renderedPosts.current.length > 0;
         setEmptyEnd(reachedEnd);
-        setAddedConversations(newCount);
+        setAddedConversations(hasNewPosts || (canContinue && !incomplete) ? newCount : null);
         const becameEmpty = !nextCursor && !hasNewPosts && renderedPosts.current.length === 0;
         if (keyboardTrigger && (hasNewPosts || reachedEnd || becameEmpty)) {
           pendingMoreFocus.current = { index: hasNewPosts ? renderedPosts.current.length : null, trigger: keyboardTrigger, generation: current };
@@ -308,7 +308,9 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       }
       setRetry(value => value + 1);
     }} />}
-    {addedConversations > 0 && <p role="status" className="community-muted mt-4">{addedConversations.toLocaleString()} more {addedConversations === 1 ? 'conversation' : 'conversations'} loaded.</p>}
+    {addedConversations !== null && <p role="status" className="community-muted mt-4">{addedConversations === 0
+      ? 'No new conversations appeared on that page. You can load the next page.'
+      : <>{addedConversations.toLocaleString()} more {addedConversations === 1 ? 'conversation' : 'conversations'} loaded.</>}</p>}
     {emptyEnd && <p ref={endOfFeed} tabIndex={-1} role="status" className="community-muted mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these conversations.</p>}
     {cursor && !error && <button className="community-button community-load-more aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={loadingMore || undefined} aria-busy={loadingMore || undefined} onClick={event => void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}>{loadingMore ? 'Loading conversations…' : 'More conversations'}</button>}
   </div>;
