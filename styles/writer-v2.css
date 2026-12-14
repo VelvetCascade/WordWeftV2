@@ -1435,3 +1435,50 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     min-block-size: 44px;
   }
 }
+
+/* Keep the manuscript copy controls inside the narrow editor sheet. */
+@media (max-width: 180px) {
+  .ww-editor-mobile-sheet .ww-editor-export-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-export-actions > button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the mobile private-note form's bottom actions inside the sheet. */
+@media (max-width: 180px) {
+  .ww-editor-mobile-sheet .ww-editor-notes-content .ww-planning-form {
+    padding-inline: 5px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-notes-content .ww-planning-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-notes-content .ww-planning-actions > button {
+    min-inline-size: 44px;
+    padding-inline: 2px;
+  }
+}
+
+/* Give Expand note editor its own row when the heading cannot share it. */
+@media (max-width: 180px) {
+  .ww-editor-mobile-sheet .ww-editor-notes-content .ww-note-editor-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-notes-content .ww-note-editor-heading > button {
+    min-inline-size: 44px;
+    padding-inline: 2px;
+  }
+}
