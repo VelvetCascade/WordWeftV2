@@ -227,3 +227,50 @@
     font-size: 12px;
   }
 }
+
+/* Give the application review heading a bounded column at high zoom. */
+@media (max-width: 180px) {
+  html .ww-app .fw-admin-page > .fw-shell {
+    width: calc(100% - 24px);
+  }
+
+  .fw-admin-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-admin-header > div {
+    min-inline-size: 0;
+  }
+
+  html .ww-app .fw-admin-page .fw-admin-header h1 {
+    font-size: clamp(14px, 12.5vw, 22px) !important;
+  }
+
+  .fw-admin-header > .fw-secondary-button {
+    min-inline-size: 44px;
+    padding-inline: 3px;
+    gap: 4px;
+  }
+
+  .fw-admin-header > .fw-secondary-button > svg {
+    flex: none;
+  }
+}
+
+/* Keep the full application-filter labels inside their controls. */
+@media (max-width: 180px) {
+  .fw-admin-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .fw-admin-filters button {
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}

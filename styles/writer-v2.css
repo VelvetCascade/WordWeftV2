@@ -1329,3 +1329,27 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     overflow-wrap: anywhere;
   }
 }
+
+/* Make Inbox retries tappable without crowding the error message. */
+@media (max-width: 175px) {
+  .ww-writer-v2 .ww-studio-alert:has(> #writer-inbox-request-error) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 5px;
+    gap: 5px;
+  }
+
+  .ww-writer-v2 .ww-studio-alert > [aria-describedby="writer-inbox-request-error"] {
+    inline-size: 100%;
+    padding-inline: 2px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 760px) {
+  .ww-writer-v2 .ww-studio-alert > [aria-describedby="writer-inbox-request-error"] {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
