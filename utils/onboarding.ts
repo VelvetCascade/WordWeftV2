@@ -7,6 +7,8 @@ export const firstRoleStep = (role: ExperienceRole) => onboardingSteps(role)[2];
 export const isQuietJourney = (page: string) => ['reader', 'writer-edit-chapter', 'writer-create-book', 'writer-manage-book', 'edit-profile', 'writer-settings', 'founding-writers', 'auth', 'reset-password', 'hook-feed'].includes(page);
 export function canOfferOptionalPrompt() {
     const active = document.activeElement;
-    return !document.hidden && !document.querySelector('[role="dialog"][aria-modal="true"]')
+    const hasBlockingModal = Array.from(document.querySelectorAll('[aria-modal="true"]:is([role="dialog"],[role="alertdialog"])'))
+        .some(dialog => dialog.getClientRects().length > 0 && !dialog.closest('[inert],[aria-hidden="true"]'));
+    return !document.hidden && !hasBlockingModal
         && !(active instanceof HTMLElement && (active.isContentEditable || active.matches('input,textarea,select')));
 }
