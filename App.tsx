@@ -125,6 +125,36 @@ const PageLoadingFallback: React.FC = () => (
 );
 
 
+/** Keep native keyboard focus out from under the app's sticky navigation. */
+function revealFocusFromNavigation(event: React.FocusEvent<HTMLElement>) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.matches(':focus-visible') ||
+      target.closest('[role="dialog"],[role="alertdialog"],[inert]')) return;
+  requestAnimationFrame(() => {
+    if (document.activeElement !== target || !target.isConnected) return;
+    const visibleBox = (selector: string) => {
+      const node = document.querySelector<HTMLElement>(selector);
+      if (!node?.getClientRects().length || getComputedStyle(node).visibility !== 'visible') return null;
+      const box = node.getBoundingClientRect();
+      return box.bottom > 0 && box.top < innerHeight ? box : null;
+    };
+    const header = visibleBox('.v2-nav-wrap');
+    const dock = visibleBox('.v2-bottom-nav');
+    const hitTarget = target instanceof HTMLInputElement && ['checkbox', 'radio'].includes(target.type)
+      ? target.closest('label') ?? target : target;
+    const box = hitTarget.getBoundingClientRect();
+    const overlaps = (chrome: DOMRect | null) => chrome && box.left < chrome.right && box.right > chrome.left
+      && box.top < chrome.bottom && box.bottom > chrome.top;
+    if (!overlaps(header) && !overlaps(dock)) return;
+    const top = (header?.bottom ?? 0) + 8;
+    const bottom = (dock?.top ?? innerHeight) - 8;
+    if (bottom <= top) return;
+    const delta = box.height > bottom - top || box.top < top ? box.top - top
+      : box.bottom > bottom ? box.bottom - bottom : 0;
+    if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
+  });
+}
+
 const App: React.FC = () => {
   const [page, setPage] = useState<Page>({ name: 'home' });
   // Reader chapter changes replace the URL locally. Account updates must not
@@ -748,7 +778,7 @@ const App: React.FC = () => {
             <PageErrorBoundary key={`${routeSurfaceKey}:${currentUser?.id || 'guest'}`} route={routeSurfaceKey}><RouteSurface key={routeSurfaceKey}><Suspense fallback={<PageLoadingFallback />}>{renderPage()}</Suspense></RouteSurface></PageErrorBoundary>
           </WriterLayout>
         ) : (
-          <main id="main-content" aria-labelledby={page.name === 'not-found' ? 'ww-unavailable-title' : page.name === 'discovery-landing' ? 'ww-discovery-heading' : undefined} tabIndex={-1} className={`ww-app-main ww-page-${page.name} ${showNavbar ? 'ww-app-main-with-nav pb-24 xl:pb-0' : ''}`}>
+          <main id="main-content" aria-labelledby={page.name === 'not-found' ? 'ww-unavailable-title' : page.name === 'discovery-landing' ? 'ww-discovery-heading' : undefined} tabIndex={-1} onFocusCapture={showNavbar ? revealFocusFromNavigation : undefined} className={`ww-app-main ww-page-${page.name} ${showNavbar ? 'ww-app-main-with-nav pb-24 xl:pb-0' : ''}`}>
             <PageErrorBoundary key={`${routeSurfaceKey}:${currentUser?.id || 'guest'}`} route={routeSurfaceKey}><RouteSurface key={routeSurfaceKey} reader={page.name === 'reader'}><Suspense fallback={<PageLoadingFallback />}>{renderPage()}</Suspense></RouteSurface></PageErrorBoundary>
           </main>
         )}
