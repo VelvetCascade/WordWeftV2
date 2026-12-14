@@ -1,4 +1,4 @@
-import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { useReleaseClock } from '../hooks/useReleaseClock';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { plainText } from '../seo/metadata.mjs';
@@ -1551,7 +1551,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const privateChapterCount = book.chapters.filter(chapter => chapter.status === 'draft').length;
     const scheduledChapterCount = book.chapters.filter(chapter => chapter.status === 'scheduled').length;
     const unavailableChapterStatusCount = book.chapters.length - publishedChapterCount - privateChapterCount - scheduledChapterCount;
-    const workspaceStoryTitle = typeof book.title === 'string' && book.title.trim() ? book.title.trim() : 'Untitled story';
+    const workspaceStoryTitle = getStoryDisplayTitle(book);
     const workspaceTitle = { chapters: workspaceStoryTitle, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
     const workspaceDescription = {
         chapters: chapterRosterIncomplete
