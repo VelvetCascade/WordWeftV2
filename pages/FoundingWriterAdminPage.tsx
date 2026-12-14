@@ -141,6 +141,8 @@ const ReviewCard: React.FC<{
   };
 
   const submittedAt = submissionDate(application.createdAt);
+  const estimate = Object.prototype.hasOwnProperty.call(completionLabels, application.expectedCompletionPeriod)
+    ? completionLabels[application.expectedCompletionPeriod] : 'Completion estimate unavailable';
   return (
     <details className="fw-admin-card" onKeyDown={event => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
@@ -174,7 +176,7 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail"><dt>Genre</dt><dd>{application.genre}</dd></div>
           <div className="fw-admin-detail"><dt>Drafted chapters</dt><dd>{chapterTotalLabel(application.draftedChapterCount)}</dd></div>
           <div className="fw-admin-detail"><dt>Planned chapters</dt><dd>{chapterTotalLabel(application.plannedChapterCount)}</dd></div>
-          <div className="fw-admin-detail"><dt>Expected completion</dt><dd>{completionLabels[application.expectedCompletionPeriod]}</dd></div>
+          <div className="fw-admin-detail"><dt>Expected completion</dt><dd>{estimate}</dd></div>
           <div className="fw-admin-detail"><dt>Writing sample link</dt><dd><ExternalLink href={application.writingSampleUrl}>{application.writingSampleUrl || 'Not provided'}</ExternalLink></dd></div>
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Confirmations</dt><dd><ul role="list" className="m-0 grid list-none gap-x-4 gap-y-1 p-0 sm:grid-cols-2">
             {confirmationFields.map(([field, label]) => <li key={field}>{label}: <strong>{application[field] === true ? 'Confirmed' : application[field] === false ? 'Not confirmed' : 'Not recorded'}</strong></li>)}
