@@ -867,3 +867,40 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width:160px) {
+  .wv-feedback-aside > a.wv-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    flex-direction: column;
+    justify-content: center;
+    padding-inline: 2px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-feedback-aside > a.wv-button > svg {
+    flex: none;
+  }
+}
+
+@media (max-width:160px) {
+  .wv-about-beginning > .wv-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wv-about-beginning > .wv-actions > .wv-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    flex-direction: column;
+    justify-content: center;
+    padding-inline: 2px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-about-beginning > .wv-actions > .wv-button > svg {
+    flex: none;
+  }
+}
