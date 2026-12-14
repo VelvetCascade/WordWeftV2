@@ -12,12 +12,32 @@ export type AdminActionTarget = {
   action: AdminModerationDecision['action']; reportId?: string;
 };
 
+const inputLimits = { reason: 1000, note: 2000 } as const;
+type DecisionInput = keyof typeof inputLimits;
+
 export const AdminDecisionModal: React.FC<{
   target: AdminActionTarget; onClose: () => void;
   onComplete: (result: AdminModerationResult) => void;
 }> = ({ target, onClose, onComplete }) => {
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
+  const [pasteExcess, setPasteExcess] = useState<Record<DecisionInput, number>>({ reason: 0, note: 0 });
+  const updatePasteExcess = (field: DecisionInput, excess: number) =>
+    setPasteExcess(current => current[field] === excess ? current : { ...current, [field]: excess });
+  const guardPaste = (field: DecisionInput) => (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const input = event.currentTarget;
+    const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+    const selected = input.selectionEnd - input.selectionStart;
+    const excess = Math.max(0, input.value.length - selected + text.length - inputLimits[field]);
+    if (excess) event.preventDefault();
+    updatePasteExcess(field, excess);
+  };
+  const pasteWarning = (field: DecisionInput) => pasteExcess[field] > 0 && (
+    <small id={`ac-decision-${field}-paste`} role="status">
+      Nothing was pasted. The {field === 'reason' ? 'reason' : 'case note'} can be up to {inputLimits[field].toLocaleString()} characters.
+      Shorten the text by {pasteExcess[field].toLocaleString()} {pasteExcess[field] === 1 ? 'character' : 'characters'} and try again.
+    </small>
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -73,15 +93,17 @@ export const AdminDecisionModal: React.FC<{
       </div>
       <form onSubmit={event => void submit(event)} className="ac-decision-form">
         <label htmlFor="ac-decision-reason">Reason for this action <strong>Required</strong></label>
-        <textarea id="ac-decision-reason" aria-describedby="ac-decision-reason-help" data-dialog-focus minLength={10} maxLength={1000} required
-          value={reason} onChange={event => setReason(event.target.value)}
+        <textarea id="ac-decision-reason" aria-describedby={pasteExcess.reason ? 'ac-decision-reason-help ac-decision-reason-paste' : 'ac-decision-reason-help'} data-dialog-focus minLength={10} maxLength={inputLimits.reason} required
+          value={reason} onPaste={guardPaste('reason')} onChange={event => { setReason(event.target.value); updatePasteExcess('reason', 0); }}
           placeholder="Describe the policy issue, evidence, or reason for reversal." />
         <small id="ac-decision-reason-help">Enter at least 10 characters. The reason is saved in the moderation history.</small>
+        {pasteWarning('reason')}
         <label htmlFor="ac-decision-note">Internal case note <span>Optional · admin-only</span></label>
-        <textarea id="ac-decision-note" aria-describedby="ac-decision-note-help" value={note} maxLength={2000}
-          onChange={event => setNote(event.target.value)}
+        <textarea id="ac-decision-note" aria-describedby={pasteExcess.note ? 'ac-decision-note-help ac-decision-note-paste' : 'ac-decision-note-help'} value={note} maxLength={inputLimits.note}
+          onPaste={guardPaste('note')} onChange={event => { setNote(event.target.value); updatePasteExcess('note', 0); }}
           placeholder="Additional context for other administrators reviewing this action…" />
         <small id="ac-decision-note-help">This note goes in the admin moderation log. No email is sent.</small>
+        {pasteWarning('note')}
         {error && <p id="ac-decision-save-error" className="ac-decision-error" role="alert">{error}</p>}
         <div className="ac-dialog-actions">
           <button type="button" onClick={requestClose} disabled={saving}>Cancel</button>
