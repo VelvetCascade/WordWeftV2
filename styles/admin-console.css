@@ -116,7 +116,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-badge { display:inline-block; padding:5px 8px; border-radius:5px; background:#f2eee9; border:1px solid #e8dfd5; color:#65574d; font-size:10px; font-weight:650; text-transform:capitalize; white-space:nowrap; }
 .ac-badge.published,.ac-badge.verified,.ac-badge.resolved { background:#eaf2ea; border-color:#d5e7d7; color:#346548; }
 .ac-badge.pending,.ac-badge.admin { background:#f4e9dc; border-color:#e9d8c4; color:#805632; }
-.ac-badge.dismissed,.ac-badge.unverified { background:#f4e7e4; border-color:#ead7d2; color:#9b5f4f; }
+.ac-badge.dismissed,.ac-badge.unverified { background:#f4e7e4; border-color:#ead7d2; color:#804a3b; }
 .ac-table-link { display:inline-flex; align-items:center; gap:5px; font-size:10px; color:#805744; font-weight:750; }
 .ac-table-link:hover { text-decoration:underline; }
 .ac-muted { color:var(--ac-copy); font-size:10px; }
