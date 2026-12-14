@@ -369,7 +369,16 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const emptyResults = activeTab === 'books' ? bookResults.length === 0
         : activeTab === 'authors' ? authorResults.length === 0
             : bookResults.length === 0 && authorResults.length === 0;
-    const unconfirmedEmpty = emptyResults && ((activeTab !== 'authors' && totalBooks > 0) || (activeTab !== 'books' && totalAuthors > 0));
+    const reportedEmptyMatches = (activeTab !== 'authors' && totalBooks > 0) || (activeTab !== 'books' && totalAuthors > 0);
+    const emptyScopeUnconfirmed = (section: SearchPageResult['books'] | SearchPageResult['authors']) =>
+        !!section && section.items.length === 0 && ((section.total !== 0 && section.totalPages !== 0) || section.totalPages > 1);
+    // An empty payload with no confirmed total or end is not a confirmed no-match result.
+    const unconfirmedEmpty = emptyResults && (reportedEmptyMatches
+        || (activeTab !== 'authors' && emptyScopeUnconfirmed(results.books))
+        || (activeTab !== 'books' && emptyScopeUnconfirmed(results.authors)));
+    const emptySearchHeading = unconfirmedEmpty
+        ? reportedEmptyMatches ? 'Search matches couldn’t be loaded' : 'Search results couldn’t be confirmed'
+        : null;
     const submittedTerm = query.trim();
     const draftTerm = inputValue.trim();
     const draftIsTooLong = draftTerm.length > SEARCH_QUERY_LIMIT;
@@ -569,7 +578,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 <p className="sr-only" role="status" aria-atomic="true">
                     {!isLoading && !searchError && emptyResults && canRunSearch(query)
                         && (activeTab === 'books' ? results.books : activeTab === 'authors' ? results.authors : results.books || results.authors)
-                        ? unconfirmedEmpty ? <>The matches for <bdi dir="auto">{query}</bdi> couldn’t be loaded.</>
+                        ? unconfirmedEmpty ? <>{emptySearchHeading} for <bdi dir="auto">{query}</bdi>.</>
                             : <>No {emptyLabel} found for <bdi dir="auto">{query}</bdi>.</> : null}
                 </p>
                 {/* Results */}
@@ -662,9 +671,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     <path d="m21 21-4.35-4.35" />
                                     <path d="M8 11h6" />
                                 </svg>
-                                <h2 tabIndex={-1} data-search-empty-heading className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{unconfirmedEmpty ? 'Search matches couldn’t be loaded' : `No ${emptyLabel} found`}</h2>
+                                <h2 tabIndex={-1} data-search-empty-heading className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{emptySearchHeading ?? `No ${emptyLabel} found`}</h2>
                                 <p className="text-text-body dark:text-dark-text-body max-w-md mx-auto">
-                                    {unconfirmedEmpty ? <>WordWeft reported matches for <strong><bdi dir="auto">“{query}”</bdi></strong> but didn’t receive the results. Try loading them again.</>
+                                    {unconfirmedEmpty ? reportedEmptyMatches
+                                        ? <>WordWeft reported matches for <strong><bdi dir="auto">“{query}”</bdi></strong> but didn’t receive the results. Try loading them again.</>
+                                        : <>WordWeft couldn’t check whether there are matches for <strong><bdi dir="auto">“{query}”</bdi></strong>. Try loading the results again.</>
                                         : <>{emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.</>}
                                 </p>
                                 <div className="ww-search-recovery">{unconfirmedEmpty && <button type="button" className="ww-recovery-action ww-search-retry-matches" onClick={event => {
