@@ -103,6 +103,22 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     setRetryingInterestsFor(null);
   }, [retryingInterests, meLoading, me]);
   const directoryConfirmed = directoryViewer === (viewerId ?? null) && !loadingCircles && !error;
+  const requestedCircleDirectory = !circleSlug && new URLSearchParams(query).get('show') === 'circles';
+  const openedCircleDirectory = useRef(false);
+  useLayoutEffect(() => {
+    if (!requestedCircleDirectory) { openedCircleDirectory.current = false; return; }
+    if (openedCircleDirectory.current || loadingCircles || (!directoryConfirmed && !error)) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active !== document.body && active !== communityTitle.current) return;
+      const target = [mobileCirclePicker.current, exploreCircles.current].find(control => control?.getClientRects().length);
+      if (!target) return;
+      openedCircleDirectory.current = true;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [requestedCircleDirectory, loadingCircles, directoryConfirmed, error]);
   const [deskRequest, setDeskRequest] = useState(() => readCommunityDesk(viewerId));
   const canUseDesk = !!viewerId && permissionViewerId === viewerId && !!me?.canModerate;
   const moderating = canUseDesk && deskRequest?.viewerId === viewerId && deskRequest?.path === communityJourneyPath();
