@@ -753,3 +753,19 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     flex: none;
   }
 }
+
+/* Keep both opening actions large enough to use at high zoom. */
+@media (max-width:190px) {
+  .wv-hooks .wv-hook-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wv-hooks .wv-hook-actions > .wv-button {
+    min-inline-size: 44px;
+    flex-direction: column;
+    justify-content: center;
+    padding-inline: 4px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
