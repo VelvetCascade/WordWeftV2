@@ -1094,6 +1094,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const inlineShelfScope = useRef(bookAccessKey);
     inlineShelfScope.current = bookAccessKey;
     const inlineShelfInFlight = useRef<symbol | null>(null);
+    const confirmedInlineShelfFocus = useRef<{ scope: string; id: string; trigger: HTMLButtonElement } | null>(null);
     const pendingInlineShelf = inlineShelfCheck?.scope === bookAccessKey ? inlineShelfCheck : null;
     const [shelfError, setShelfError] = useState('');
     const [shelfStatus, setShelfStatus] = useState('');
@@ -1115,7 +1116,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const isShelfInSearch = (shelf: Shelf) => matchesShelfQuery(shelf.name) || shelf.id === revealedCreatedShelfId;
     const pickerShelves = customShelves.filter(shelf => isShelfInSearch(shelf) || (showSelectedShelves && selectedShelfIds.has(shelf.id))).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
     const selectedOutsideSearch = shelfSearchTerm ? customShelves.filter(shelf => selectedShelfIds.has(shelf.id) && !isShelfInSearch(shelf)).length : 0;
-    const createShelfInline = async () => {
+    const createShelfInline = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        const trigger = event.currentTarget;
+        const keyboard = event.detail === 0 && document.activeElement === trigger;
         if (!currentUser || inlineShelfInFlight.current || isSavingShelves || (!pendingInlineShelf && (!shelfNameLength || shelfNameTooLong))) return;
         const request = pendingInlineShelf ?? {
             scope: bookAccessKey,
@@ -1142,6 +1145,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 return;
             }
             const [created] = matches;
+            if (keyboard) confirmedInlineShelfFocus.current = { scope: request.scope, id: created.id, trigger };
             onUserUpdate(updated);
             setSelectedShelfIds(ids => new Set(ids).add(created.id));
             setRevealedCreatedShelfId(matchesShelfQuery(created.name) ? null : created.id);
@@ -1211,6 +1215,18 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     }, [bookId, currentUser?.id, currentUserReview?.id, isReviewComposeOpen]);
     const shelvesDialogRef = useDialog(isManageShelvesModalOpen, () => setIsManageShelvesModalOpen(false), !isSavingShelves);
+    useLayoutEffect(() => {
+        const pending = confirmedInlineShelfFocus.current;
+        if (!pending || isSavingShelves) return;
+        confirmedInlineShelfFocus.current = null;
+        if (!isManageShelvesModalOpen || pending.scope !== bookAccessKey
+            || (document.activeElement !== pending.trigger && document.activeElement !== document.body)) return;
+        const shelf = shelvesDialogRef.current?.querySelector<HTMLInputElement>(`input[data-inline-shelf-choice="${CSS.escape(pending.id)}"]`);
+        if (!shelf?.checked || shelf.disabled) return;
+        shelf.focus({ preventScroll: true });
+        shelf.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    }, [bookAccessKey, isManageShelvesModalOpen, isSavingShelves, shelvesDialogRef]);
+
 
     const openManageShelvesModal = () => {
         if (!currentUser) return;
@@ -2337,6 +2353,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 <label key={shelf.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-dark-surface-alt cursor-pointer transition-colors border border-transparent hover:border-gray-200 dark:hover:border-dark-border">
                                     <input
                                         type="checkbox"
+                                        data-inline-shelf-choice={shelf.id}
                                         disabled={isSavingShelves || !canAddStoryToShelf(shelf)}
                                         checked={selectedShelfIds.has(shelf.id)}
                                         onChange={(e) => {
