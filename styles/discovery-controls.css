@@ -226,3 +226,38 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     display: none;
   }
 }
+
+/* Keep the genre count and the action in the same visible footer. */
+@media (max-width:190px) {
+  .wv-taste-dialog .wv-taste-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-taste-dialog .wv-taste-footer > .wv-button {
+    inline-size: 100%;
+    min-inline-size: 0;
+    justify-content: center;
+    padding-inline: 6px;
+    text-align: center;
+  }
+}
+
+@media (max-width:190px) {
+  html .ww-app .wv-hooks .wv-hook-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wv-hooks .wv-hook-identity {
+    grid-column: 1;
+    grid-row: 2;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-hooks .wv-hook-identity h2 {
+    font-size: clamp(15px, 12.5vw, 23px);
+  }
+}
