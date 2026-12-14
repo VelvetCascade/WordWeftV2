@@ -7,7 +7,7 @@ import { communityNotificationPostTarget } from '../utils/community';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ResilientImage } from '../components/ResilientImage';
-import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, readableNotificationText, groupNotificationDays, notificationAction, notificationTimestamp, notificationCalendarDay, notificationFloatingDay } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, readableNotificationText, groupNotificationDays, notificationAction, notificationTimestamp, notificationCalendarDay, notificationFloatingDay, notificationCalendarMonth, notificationMonthLabel } from '../utils/notificationPresentation';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
@@ -93,7 +93,7 @@ const getTimeAgo = (date: Date): string => {
 };
 
 const readableNotificationDay = (label: string, value: string | undefined) => {
-    if (notificationCalendarDay(value) || notificationFloatingDay(value)) return label;
+    if (notificationCalendarMonth(value) || notificationCalendarDay(value) || notificationFloatingDay(value)) return label;
     const date = new Date(notificationTimestamp(value));
     if (!Number.isFinite(date.getTime())) return label;
     const activeDay = date.toDateString();
@@ -109,6 +109,8 @@ const preciseNotificationTime = (date: Date) => date.toLocaleString(undefined, {
 
 const NotificationTimestamp = ({ value }: { value: unknown }) => {
     const className = 'ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block';
+    const month = notificationCalendarMonth(value);
+    if (month) return <time className={className} data-notification-timestamp dateTime={month}>{notificationMonthLabel(month)}</time>;
     const timestamp = notificationTimestamp(value);
     if (!Number.isFinite(timestamp)) return <span className={className} data-notification-timestamp>Date unavailable</span>;
     const date = new Date(timestamp);

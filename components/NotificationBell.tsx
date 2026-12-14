@@ -8,7 +8,7 @@ import { navigatePath, isNavigationLocked, restoreLockedNavigation } from '../ut
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
-import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, notificationTimestamp, notificationCalendarDay, notificationFloatingDay } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, notificationTimestamp, notificationCalendarDay, notificationFloatingDay, notificationCalendarMonth, notificationMonthLabel } from '../utils/notificationPresentation';
 import '../styles/notifications-v2.css';
 
 const getNotificationIcon = (rawType: unknown) => {
@@ -34,6 +34,8 @@ const getTimeAgo = (date: Date): string => {
 };
 
 const NoticeTime = ({ value }: { value: string }) => {
+    const month = notificationCalendarMonth(value);
+    if (month) return <time dateTime={month}>{notificationMonthLabel(month)}</time>;
     const timestamp = notificationTimestamp(value);
     if (!Number.isFinite(timestamp)) return <small className="v2-notification-date-unavailable">Date unavailable</small>;
     const date = new Date(timestamp);
