@@ -908,7 +908,8 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
     const genres = new Map<string, string>();
     if (Array.isArray(author.favoriteGenres)) for (const value of author.favoriteGenres) {
         if (typeof value !== 'string' || !value.trim()) continue;
-        const genre = value.trim().normalize('NFC');
+        const genre = (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? decodeSearchText(value) : value).trim().normalize('NFC');
+        if (!genre) continue;
         const key = genre.toLocaleLowerCase();
         if (!genres.has(key)) genres.set(key, genre);
     }
