@@ -968,6 +968,20 @@
     background-color: Highlight;
   }
 
+  .reader-experience.reader-v2 :is(.reader-progress-track, .reader-margin-progress > i) {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  .reader-experience.reader-v2 .reader-progress-track { height: 4px; }
+  .reader-experience.reader-v2 .reader-margin-progress > i { width: 4px; }
+
+  .reader-experience.reader-v2 :is(.reader-progress-track, .reader-margin-progress > i) > span,
+  .reader-experience.reader-v2.reader-theme-sepia .reader-progress-track > span {
+    background: Highlight;
+  }
+
   .reader-experience.reader-v2 .reader-settings-panel .reader-segmented button[aria-pressed="true"] {
     border: 2px solid ButtonText;
     font-weight: 600;
