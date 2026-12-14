@@ -32,10 +32,33 @@
 
   .ac-shell .ac-story > div { min-width: 0; }
   .ac-shell .ac-story .ac-story-cover { width: 28px; height: 36px; }
+
+  .ac-shell .ac-table:has(.ac-person) :is(th, td):first-child {
+    width: 1%;
+    padding-inline: 8px;
+  }
+
+  .ac-shell .ac-person {
+    min-width: 0;
+    max-width: clamp(74px, calc(100vw - 170px), 154px);
+    gap: 8px;
+  }
+
+  .ac-shell .ac-person > div { min-width: 0; }
+
+  .ac-shell .ac-table:has(.ac-person) :is(th, td):last-child {
+    position: relative;
+    z-index: 2;
+    width: 1%;
+    padding-inline: 6px;
+  }
+
+  .ac-shell .ac-table:has(.ac-person) td:last-child { background: var(--ac-paper); }
 }
 
 @media (max-width: 360px) {
   .ac-shell .ac-story .ac-story-cover { display: none; }
+  .ac-shell .ac-person .ac-initial { display: none; }
 }
 
 /* The guide's section labels and active marker should be readable in dark mode. */
