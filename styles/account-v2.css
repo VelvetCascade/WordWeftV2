@@ -769,3 +769,44 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the link back to the reader easy to tap from Story preferences. */
+@media (max-width: 700px) {
+  .account-v2-settings .ww-settings-reading-note > a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+@media (max-width: 185px) {
+  .account-v2-settings .ww-settings-reading-note {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings .ww-settings-reading-note > a {
+    inline-size: 100%;
+  }
+}
+
+/* Keep the portrait removal control on the profile preview at high zoom. */
+@media (max-width: 185px) {
+  .account-v2-settings .ww-settings-upload .relative.group {
+    max-inline-size: 100%;
+  }
+
+  .account-v2-settings .ww-settings-upload .relative.group > :is(img, [role="img"]) {
+    max-inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
+  }
+
+  .account-v2-settings .ww-settings-upload .relative.group > button {
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
