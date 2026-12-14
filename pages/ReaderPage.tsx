@@ -1170,6 +1170,38 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const storyDisplayTitle = getStoryDisplayTitle(book);
     const chapter = book?.chapters[currentChapterIndex];
+    const quoteChapterId = chapter?.id;
+    const updateQuoteSelection = useCallback(() => {
+        if (!quoteChapterId || !contentRef.current) return;
+        const selection = window.getSelection();
+        const text = readerQuoteText(selection, contentRef.current);
+        const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+        const hiddenSpoiler = rangeIncludesHiddenSpoiler(range, contentRef.current);
+        setQuoteSpoilerChapter(hiddenSpoiler ? quoteChapterId : null);
+        setQuoteLimitChapter(!hiddenSpoiler && text.length > MAX_READER_QUOTE_LENGTH ? quoteChapterId : null);
+        if (hiddenSpoiler) setSelectedQuote('');
+        if (!hiddenSpoiler && range && text.length >= 10 && text.length <= MAX_READER_QUOTE_LENGTH) {
+            const start = range.startContainer;
+            const element = start instanceof Element ? start : start.parentElement;
+            quoteSelectionAnchorRef.current = element?.closest<HTMLElement>('.reader-comment-block') ?? contentRef.current;
+            const rect = range.getBoundingClientRect();
+            setSelectedQuote(text);
+            setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 50 });
+        } else {
+            quoteSelectionAnchorRef.current = null;
+            setQuoteTooltipPos(null);
+        }
+    }, [quoteChapterId]);
+    useEffect(() => {
+        const onSelectionKeyUp = (event: KeyboardEvent) => {
+            if (!event.shiftKey || event.altKey || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+                !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) return;
+            if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"],[role="alertdialog"]')) return;
+            updateQuoteSelection();
+        };
+        document.addEventListener('keyup', onSelectionKeyUp);
+        return () => document.removeEventListener('keyup', onSelectionKeyUp);
+    }, [updateQuoteSelection]);
     const readerChapterLikeKey = JSON.stringify([currentUser?.id, book?.id, chapter?.id]);
     const checkingChapterLike = uncertainReaderLikes.has(readerChapterLikeKey);
     const isEmptyPreview = useMemo(() => {
@@ -2893,26 +2925,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onCopy={(e) => e.preventDefault()}
                 onCut={(e) => e.preventDefault()}
                 onContextMenu={(e) => e.preventDefault()}
-                onMouseUp={() => {
-                    const selection = window.getSelection();
-                    const text = readerQuoteText(selection, contentRef.current);
-                    const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
-                    const hiddenSpoiler = rangeIncludesHiddenSpoiler(range, contentRef.current);
-                    setQuoteSpoilerChapter(hiddenSpoiler ? chapter.id : null);
-                    setQuoteLimitChapter(!hiddenSpoiler && text.length > MAX_READER_QUOTE_LENGTH ? chapter.id : null);
-                    if (hiddenSpoiler) setSelectedQuote('');
-                    if (!hiddenSpoiler && range && text.length >= 10 && text.length <= MAX_READER_QUOTE_LENGTH) {
-                        const start = range.startContainer;
-                        const element = start instanceof Element ? start : start.parentElement;
-                        quoteSelectionAnchorRef.current = element?.closest<HTMLElement>('.reader-comment-block') ?? contentRef.current;
-                        const rect = range.getBoundingClientRect();
-                        setSelectedQuote(text);
-                        setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 50 });
-                    } else {
-                        quoteSelectionAnchorRef.current = null;
-                        setQuoteTooltipPos(null);
-                    }
-                }}
+                onMouseUp={updateQuoteSelection}
             >
                 <div className="reader-chapter-intro">
                     <span>{book.genres[0] && <><bdi dir="auto">{book.genres[0]}</bdi> · </>}Chapter {(currentChapterIndex + 1).toLocaleString()}</span>
