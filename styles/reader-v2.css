@@ -1379,3 +1379,33 @@
     max-inline-size: 100%;
   }
 }
+
+/* Keep the story detail's discussion link within its column at high zoom. */
+@media (max-width: 185px) {
+  .ww-story-page.ww-story-v2 .ww-story-community-link {
+    display: flex;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-community-link > svg {
+    flex: none;
+  }
+}
+
+/* Keep a story's scheduled date, time zone, and byline readable at high zoom. */
+@media (max-width: 185px) {
+  .ww-story-page.ww-story-v2 .ww-next-release {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-next-release strong {
+    font-size: 0.875rem;
+  }
+}
