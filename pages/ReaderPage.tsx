@@ -335,7 +335,14 @@ const CommentItem: React.FC<{
                 {discardedReply && <p className="mt-2 text-xs font-semibold" role="status">Reply draft discarded.</p>}
                 {replyPosted && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body" role="status">{isReplying && replyContent ? 'An earlier reply was posted. Your new draft is still here.' : 'Reply posted.'}</p>}
                 {isReplying && !onSignInToReply && (
-                    <form id={`reader-reply-form-${encodeURIComponent(comment.id)}`} onSubmit={handleSubmitReply} className="mt-3 animate-slide-in-bottom">
+                    <form id={`reader-reply-form-${encodeURIComponent(comment.id)}`} onSubmit={handleSubmitReply} onKeyDown={event => {
+                        if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isSubmitting) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        restoreReplyFocus.current = true;
+                        setIsReplying(false);
+                    }} className="mt-3 animate-slide-in-bottom">
                         {(replyError || replyCheck) && <p id={`reader-reply-error-${encodeURIComponent(comment.id)}`} role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{replyError || 'An earlier reply wasn’t confirmed. Check before posting again.'}</p>}
                         {replyStatus && <p className="mb-2 text-xs text-text-body dark:text-dark-text-body" role="status">{replyStatus}</p>}
                         <label className="mb-1 block text-xs font-semibold [overflow-wrap:anywhere]" htmlFor={`reply-${comment.id}`}>Replying to <bdi dir="auto">{identity.name}</bdi></label>
