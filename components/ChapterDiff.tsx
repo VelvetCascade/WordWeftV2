@@ -89,7 +89,7 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
         <span className="ww-diff-number">{row.after ? <><span className="sr-only">{afterLabel} line {lineNumber.format(row.after)}</span><span aria-hidden="true">{lineNumber.format(row.after)}</span></> : null}</span>
         <span className="ww-diff-sign"><span className="sr-only">{row.kind === 'add' ? 'Added: ' : row.kind === 'delete' ? 'Deleted: ' : 'Unchanged: '}</span><span aria-hidden="true">{row.kind === 'add' ? '+' : row.kind === 'delete' ? '−' : ' '}</span></span>
         <div className="ww-diff-prose">{row.line.annotations.length > 0 && <small>{row.line.annotations.join(' · ')}</small>}
-            <span dir="auto" className="[unicode-bidi:plaintext]">{highlights.has(row) ? highlights.get(row)!.map((part, i) => part.changed ? <mark key={i}>{part.text}</mark> : part.text) : row.line.text.trim() ? row.line.text : <em>Empty paragraph</em>}</span>
+            <span dir={row.line.direction ?? 'auto'} className={`block text-start${!row.line.direction || row.line.direction === 'auto' ? ' [unicode-bidi:plaintext]' : ''}`}>{highlights.has(row) ? highlights.get(row)!.map((part, i) => part.changed ? <mark key={i}>{part.text}</mark> : part.text) : row.line.text.trim() ? row.line.text : <em>Empty paragraph</em>}</span>
         </div>
     </div>);
     return <section className="ww-chapter-diff" aria-label="Chapter differences">

@@ -70,15 +70,27 @@ const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
 
 const openingKey = (event: GenreEvent) => JSON.stringify([event.id, event.startAt]);
 
+const eventMonthKey = (value: unknown) =>
+    typeof value === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(value.trim()) ? value.trim() : null;
+const eventMonthEnd = (month: string | null) => {
+    if (!month) return NaN;
+    const nextMonth = new Date(`${month}-01T00:00:00Z`);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    // Wait for the planned month to finish even in UTC−12.
+    return nextMonth.getTime() + 12 * 3_600_000;
+};
+
 const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: number) => {
     if (timing === 'unknown') return 'Schedule unavailable';
     const ended = timing === 'ended';
     const starting = timing === 'upcoming';
     const recorded = starting ? event.startAt : event.endAt;
-    const calendarMonth = typeof recorded === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(recorded.trim()) ? recorded.trim() : null;
-    if (!ended && calendarMonth) {
+    const calendarMonth = eventMonthKey(recorded);
+    if (calendarMonth) {
         const month = new Date(`${calendarMonth}-01T00:00:00Z`);
-        return <>{starting ? 'Scheduled start month:' : 'Scheduled closing month:'} <time dateTime={calendarMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}</time> · Day unavailable</>;
+        // Avoid presenting a future planned cutoff as the date an early close occurred.
+        if (ended && now < eventMonthEnd(calendarMonth)) return 'Ended';
+        return <>{ended ? 'Ended · Scheduled closing month:' : starting ? 'Scheduled start month:' : 'Scheduled closing month:'} <time dateTime={calendarMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}</time> · Day unavailable</>;
     }
     const dateOnly = typeof recorded === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(recorded.trim());
     const floatingDate = typeof recorded === 'string' ? eventFloatingDate(recorded.trim()) : null;
@@ -169,7 +181,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [eventClock, setEventClock] = useState(Date.now);
     const closingEventFocus = useRef<{ id: string; ownerId?: string; origin: Element } | null>(null);
     useEffect(() => {
-        const boundaries = events.flatMap(event => [parseEventTime(event.startAt), parseEventTime(event.endAt) + 1]);
+        const boundaries = events.flatMap(event => [
+            parseEventTime(event.startAt),
+            parseEventTime(event.endAt) + 1,
+            event.timing === 'ended' ? eventMonthEnd(eventMonthKey(event.endAt)) : NaN,
+        ]);
         const next = Math.min(...boundaries.filter(value => Number.isFinite(value) && value > eventClock));
         const updateClock = () => {
             const now = Date.now();
