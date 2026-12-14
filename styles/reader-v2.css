@@ -1472,3 +1472,14 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep quote-selection guidance above the dock without losing the start of the message at high zoom. */
+@media (max-width: 210px) {
+  .reader-experience.reader-v2 .reader-quote-limit-notice {
+    inset-inline: 6px;
+    max-width: calc(100% - 12px);
+    padding: 6px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}
