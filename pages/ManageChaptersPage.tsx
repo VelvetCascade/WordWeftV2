@@ -465,14 +465,14 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             {notePasteWarning > 0 && <p id="story-details-note-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the content note by {notePasteWarning.toLocaleString()} {notePasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
-                            <label htmlFor="editIsAIGenerated" className="flex items-center cursor-pointer py-2">
-                                <div className="relative">
+                            <label htmlFor="editIsAIGenerated" className="flex items-center gap-3 cursor-pointer py-2 max-[240px]:flex-col max-[240px]:items-start">
+                                <div className="relative shrink-0">
                                     <input type="checkbox" id="editIsAIGenerated" className="sr-only" aria-labelledby="story-details-disclosure-label" aria-describedby="story-details-disclosure-help" checked={isAIGenerated} onChange={e => setIsAIGenerated(e.target.checked)} />
                                     <div className={`block w-10 h-6 rounded-full transition-colors ${isAIGenerated ? 'bg-accent' : 'bg-gray-200 dark:bg-dark-surface-alt'}`}></div>
                                     <div className={`dot absolute left-1 top-1 w-4 h-4 rounded-full transition-transform ${isAIGenerated ? 'translate-x-4' : ''}`}></div>
                                 </div>
-                                <div className="ml-3 text-text-body dark:text-dark-text-body">
-                                    <p id="story-details-disclosure-label" className="font-sans font-bold text-sm flex items-center gap-1.5"><span aria-hidden="true">✨</span> AI Generated Content</p>
+                                <div className="min-w-0 text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                                    <p id="story-details-disclosure-label" className="font-sans font-bold text-sm flex items-center gap-1.5"><span aria-hidden="true" className="shrink-0">✨</span><span className="min-w-0">AI Generated Content</span></p>
                                     <p id="story-details-disclosure-help" className="text-xs text-text-body dark:text-dark-text-body">Flag this book as containing AI-generated text or structure. This only labels the story; it does not change your writing.</p>
                                 </div>
                             </label>
