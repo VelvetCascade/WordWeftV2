@@ -823,13 +823,16 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         </div>
                     </div>
                 </article> : !error ? <section className="wv-empty wv-hook-empty">
-                    {seen.length > 0 ? <RotateCcw size={30} aria-hidden="true" /> : <BookOpen size={30} aria-hidden="true" />}
-                    <h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{seen.length > 0 ? 'No more openings for now.' : selectedTaste.length > 0 ? 'No openings match your genres right now.' : 'No openings are available right now.'}</h2>
-                    <p>{seen.length > 0 ? 'Reset your recent history to reshuffle the feed, or choose different genres.' : selectedTaste.length > 0 ? 'Choose different genres, or browse the full catalogue.' : 'You can still explore the story catalogue.'}</p>
+                    {seen.length > 0 && !feedIncomplete ? <RotateCcw size={30} aria-hidden="true" /> : <BookOpen size={30} aria-hidden="true" />}
+                    <h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{feedIncomplete ? 'New openings couldn’t be loaded.' : seen.length > 0 ? 'No more openings for now.' : selectedTaste.length > 0 ? 'No openings match your genres right now.' : 'No openings are available right now.'}</h2>
+                    <p id={feedIncomplete ? 'hook-empty-incomplete-notice' : undefined}>{feedIncomplete ? 'Some openings couldn’t be shown. Try again without clearing your recent history.' : seen.length > 0 ? 'Reset your recent history to reshuffle the feed, or choose different genres.' : selectedTaste.length > 0 ? 'Choose different genres, or browse the full catalogue.' : 'You can still explore the story catalogue.'}</p>
                     <div className="wv-actions">
-                        {seen.length > 0 ? <button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button>
+                        {feedIncomplete ? <button type="button" className="wv-button wv-button-primary" aria-describedby="hook-empty-incomplete-notice" onClick={event => {
+                            feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
+                            void loadFeed();
+                        }}>Retry missing openings</button> : seen.length > 0 ? <button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button>
                             : selectedTaste.length > 0 && <button type="button" onClick={openTasteSettings} className="wv-button wv-button-primary">Change genres <SlidersHorizontal size={16} /></button>}
-                        {seen.length > 0 && <button type="button" onClick={openTasteSettings} className="wv-button">Change genres <SlidersHorizontal size={16} aria-hidden="true" /></button>}
+                        {((!feedIncomplete && seen.length > 0) || (feedIncomplete && selectedTaste.length > 0)) && <button type="button" onClick={openTasteSettings} className="wv-button">Change genres <SlidersHorizontal size={16} aria-hidden="true" /></button>}
                         <a href="/category" className="wv-button">Browse stories</a>
                     </div>
                 </section> : null}
