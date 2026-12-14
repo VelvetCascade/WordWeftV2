@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Search, PenLine, MessageCircle, Library, Menu, X, Sun, Moon, LogOut, UserRound, Settings, Sparkles, Compass, Trophy, Feather, Info, ShieldCheck, Heart, ExternalLink } from 'lucide-react';
 import { SearchOverlay } from './SearchOverlay';
 import { ResilientImage } from './ResilientImage';
@@ -20,6 +20,32 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
   const menuPresent = usePresence(menuOpen);
   const { theme, toggleTheme, themeSaveIssue } = useTheme();
   const menuRef = useDialog(menuOpen, () => setMenuOpen(false));
+  const appearanceButton = useRef<HTMLButtonElement>(null);
+  const appearanceWarning = useRef<HTMLParagraphElement>(null);
+  const appearanceChangePending = useRef(false);
+  useLayoutEffect(() => {
+    if (!menuOpen) { appearanceChangePending.current = false; return; }
+    if (!themeSaveIssue || !appearanceChangePending.current) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = menuRef.current;
+      const warning = appearanceWarning.current;
+      const button = appearanceButton.current;
+      if (!panel || !warning || !button) return;
+      appearanceChangePending.current = false;
+      const pane = panel.getBoundingClientRect();
+      const heading = panel.querySelector('.v2-menu-heading');
+      const top = heading && getComputedStyle(heading).position === 'sticky'
+        ? Math.max(pane.top, heading.getBoundingClientRect().bottom) + 4 : pane.top + 4;
+      const bottom = pane.bottom - 4;
+      const message = warning.getBoundingClientRect();
+      const control = button.getBoundingClientRect();
+      if (top >= bottom) return;
+      const first = message.bottom - control.top <= bottom - top ? control.top : message.top;
+      const shift = first < top ? first - top : message.bottom > bottom ? message.bottom - bottom : 0;
+      if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [menuOpen, menuRef, theme, themeSaveIssue]);
   useEffect(() => {
     const update = () => { setPath(route()); setMenuOpen(false); setSearchOpen(false); };
     const shortcut = (event: KeyboardEvent) => {
@@ -109,7 +135,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
           { href: '/admin/founding-writers', label: 'Writer applications', Icon: Feather },
         ].map(({ href, label, Icon }) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined}
           className={path === href ? 'font-semibold underline underline-offset-4' : undefined}><Icon size={18} aria-hidden="true" />{label}</a>)}{onForYouClick && <button onClick={() => { setMenuOpen(false); onForYouClick(); }}><Compass size={18} />Personalized discovery</button>}</div>
-        <div className="v2-menu-group"><button onClick={toggleTheme}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}{theme === 'light' ? 'Use dark appearance' : 'Use light appearance'}</button>{themeSaveIssue && <p role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.</p>}{isAuthenticated ? <button disabled={isLoggingOut} onClick={() => void onLogout()}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
+        <div className="v2-menu-group"><button ref={appearanceButton} aria-describedby={themeSaveIssue ? "ww-appearance-save-warning" : undefined} onClick={() => { appearanceChangePending.current = true; toggleTheme(); }}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}{theme === 'light' ? 'Use dark appearance' : 'Use light appearance'}</button>{themeSaveIssue && <p ref={appearanceWarning} id="ww-appearance-save-warning" role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.</p>}{isAuthenticated ? <button disabled={isLoggingOut} onClick={() => void onLogout()}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
       </div>
     </div>}
     <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
