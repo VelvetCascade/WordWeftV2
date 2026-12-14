@@ -400,3 +400,30 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     flex: none;
   }
 }
+
+/* Don't layer tiny featured-story targets when the showcase has one narrow column. */
+@media (max-width: 185px) {
+  .v2-hero-books:has(> a.v2-hero-book) {
+    display: grid;
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .v2-hero-books > a.v2-hero-book {
+    position: relative;
+    inset: auto;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    transform: none !important;
+    outline-offset: 2px;
+  }
+
+  .v2-hero-books > a.v2-hero-book .v2-hero-book-caption {
+    opacity: 1;
+    transform: none;
+    padding: 4px;
+    overflow-wrap: anywhere;
+  }
+}
