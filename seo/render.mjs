@@ -89,16 +89,22 @@ export function renderPublicBody(route, data) {
   }
   const book = data, chapters = publicChapters(book);
   if (route.kind === 'chapter') {
-    const chapter = chapters.find(ch => ch.id === route.chapterId), index = chapters.indexOf(chapter);
+    const listedChapters = chapters.filter(item => typeof item.id === 'string' && item.id.trim());
+    const chapter = listedChapters.find(ch => ch.id === route.chapterId), index = listedChapters.indexOf(chapter);
+    const incompleteChapterList = book.chapters.some(row => !row
+      || typeof row.id !== 'string' || !row.id.trim()
+      || !['published', 'draft', 'scheduled'].includes(row.status));
+    const listedTitle = (item, position) => incompleteChapterList &&
+      (typeof item.title !== 'string' || !item.title.trim()) ? 'Untitled chapter' : chapterDisplayTitle(item, position);
     const warningRows = warningRow('Story content notes:', book.contentWarnings) + warningRow('Chapter content notes:', chapter.contentWarnings);
     const preview = chapter.access === 'PREVIEW';
     const previewText = preview ? paragraphs(chapter.content, { preserveLines: true }) : '';
     const previewUnavailable = preview && !previewText;
     const jump = (position, label) => {
-      const target = chapters[position];
-      return target ? `<a href="${chapterPath(book.id, target.id)}">${label}: <bdi dir="auto">${h(chapterDisplayTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</a>` : '';
+      const target = listedChapters[position];
+      return target ? `<a href="${chapterPath(book.id, target.id)}">${label}: <bdi dir="auto">${h(listedTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</a>` : '';
     };
-    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></a><header class="seo-hero"><p>Chapter ${index + 1} · ${storyByline(book, 'by ')}</p><h1 dir="auto">${h(chapterDisplayTitle(chapter, index))}</h1></header>${previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120 ? '<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">Jump to sign in for this chapter</a></p></noscript>' : ''}${chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warningRows ? `<aside class="seo-content-notes" aria-label="Content notes">${warningRows}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${previewText || `<p>No preview text is available for this chapter.</p><p><a class="seo-chapter-jump" href="${chapterPath(book.id, chapter.id)}">Retry preview</a></p>`}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${jump(index - 1, 'Previous chapter')}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${jump(index + 1, 'Next chapter')}</nav>`);
+    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120 ? '<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">Jump to sign in for this chapter</a></p></noscript>' : ''}${listedChapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warningRows ? `<aside class="seo-content-notes" aria-label="Content notes">${warningRows}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${previewText || `<p>No preview text is available for this chapter.</p><p><a class="seo-chapter-jump" href="${chapterPath(book.id, chapter.id)}">Retry preview</a></p>`}</article>` : ''}${readerGate(book, listedChapters, chapter, !preview, previewUnavailable)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`);
   }
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
   const storyDisclaimer = paragraphs(book.customDisclaimer);
@@ -203,7 +209,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         const chapter = publicChapters(data)[route.index];
         return chapter ? redirect(chapterPath(data.id, chapter.id)) : unavailableChapter();
       }
-      if (route.kind === 'chapter' && !publicChapters(data).some(ch => ch.id === route.chapterId)) return unavailableChapter();
+      if (route.kind === 'chapter' && !publicChapters(data).some(ch => ch.id === route.chapterId && ch.id.trim())) return unavailableChapter();
     } else if (route.kind === 'author') {
       data = await fetchJson(`/author/${segment(route.id)}?page=${route.page}`);
       if (!data) return error(404, 'Author page unavailable', 'This author page is unavailable.');
