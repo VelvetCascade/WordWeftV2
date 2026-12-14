@@ -944,7 +944,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
                         {view === 'login' && (
                             <div className="flex justify-end">
-                                <button type="button" onClick={event => { focusAuthEntry.current = event.detail === 0 ? 'forgot' : null; resetForm('forgot'); }} className="text-xs font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center">
+                                <button type="button" onClick={event => { focusAuthEntry.current = event.detail === 0 ? 'forgot' : null; resetForm('forgot'); }} className="ww-auth-forgot-trigger text-xs font-semibold text-accent hover:underline focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex max-[600px]:!min-h-11 max-[600px]:items-center">
                                     Forgot password?
                                 </button>
                             </div>

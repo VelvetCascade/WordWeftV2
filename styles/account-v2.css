@@ -523,3 +523,22 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the sign-in recovery control inside the card at high zoom. */
+@media (max-width: 175px) {
+  .account-v2-auth .ww-auth-card form > fieldset:has(.ww-auth-forgot-trigger) {
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-v2-auth .ww-auth-forgot-trigger {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: center;
+    padding-inline: 0;
+    font-size: 10.5px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
