@@ -1226,3 +1226,37 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     font-size: 12px;
   }
 }
+
+/* Keep the atmosphere demo's mood names inside their buttons. */
+@media (max-width: 185px) {
+  .wv-atmosphere-demo .wv-demo-choices {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wv-atmosphere-demo .wv-demo-choices button {
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep Play/Pause under the demo heading when the row no longer fits. */
+.wv-atmosphere-demo .wv-demo-topline > .wv-demo-control {
+  min-inline-size: 44px;
+}
+
+@media (max-width: 260px) {
+  .wv-atmosphere-demo .wv-demo-topline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-atmosphere-demo .wv-demo-topline > .wv-demo-control {
+    inline-size: 100%;
+    justify-content: center;
+    gap: 3px;
+  }
+}
