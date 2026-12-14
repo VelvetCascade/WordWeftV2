@@ -256,6 +256,13 @@ const ReviewTimestamp = ({ value, long = false, posted = false }: { value: unkno
         });
         return <>{posted && 'Posted in '}<time dateTime={raw}>{label} · Day unavailable</time></>;
     }
+    const { floatingRelease, releaseCalendarDate, releaseDayKey } = storyReleasePresentation(raw);
+    if (floatingRelease && releaseCalendarDate) {
+        const label = releaseCalendarDate.toLocaleDateString(undefined, {
+            year: 'numeric', month: long ? 'long' : 'short', day: 'numeric', timeZone: 'UTC',
+        });
+        return <>{posted && 'Posted on '}<time dateTime={releaseDayKey}>{label} · Time zone unavailable</time></>;
+    }
     const parsed = parseReviewDate(value);
     if (!parsed) return <>Date unavailable</>;
     const label = parsed.date.toLocaleDateString(undefined, {
