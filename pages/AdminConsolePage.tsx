@@ -47,6 +47,13 @@ const date = (value?: string | null) =>
   }) ?? 'Not recorded';
 
 const AuditTime = ({ value }: { value: string }) => {
+  const text = typeof value === 'string' ? value.trim() : '';
+  const unzoned = /^(\d{4}-\d{2}-\d{2})[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/iu.exec(text);
+  if (unzoned) {
+    const day = unzoned[1];
+    if (!recordedDate(day)) return <>Not recorded</>;
+    return <><time dateTime={day}>{date(day)}</time> · Time zone not recorded</>;
+  }
   const timestamp = recordedDate(value);
   if (!timestamp) return <>Not recorded</>;
   if (calendarOnlyDate(value)) return <><time dateTime={value.trim()}>{date(value)}</time> · Time not recorded</>;
