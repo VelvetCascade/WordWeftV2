@@ -17,6 +17,20 @@ const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorEl
     requestAnimationFrame(() => document.getElementById(`privacy-${number}-heading`)?.focus({ preventScroll: true }));
 };
 
+const revealFocusedAdChoice = (event: React.FocusEvent<HTMLAnchorElement>) => {
+    const link = event.currentTarget;
+    requestAnimationFrame(() => {
+        if (!link.isConnected || document.activeElement !== link || !link.matches(':focus-visible')) return;
+        const box = link.getBoundingClientRect();
+        const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+        const nav = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+        const top = header?.height ? Math.max(0, header.bottom) : 0;
+        const bottom = nav?.height ? Math.min(window.innerHeight, nav.top) : window.innerHeight;
+        if (bottom <= top || (box.top >= top + 4 && box.bottom <= bottom - 4)) return;
+        window.scrollBy({ top: (box.top + box.bottom - top - bottom) / 2, behavior: 'instant' });
+    });
+};
+
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
     <section id={`privacy-${number}`} className="wv-policy-section">
         <h2 id={`privacy-${number}-heading`} tabIndex={-1} className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
@@ -237,7 +251,7 @@ export const PrivacyPage: React.FC = () => {
                         <BulletList items={[
                             "Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to WordWeft or other websites on the Internet.",
                             "Google's use of advertising cookies enables it and its partners to serve ads to users based on their visit to WordWeft and/or other sites across the Web.",
-                            <>To opt out of personalized advertising, visit <a href="https://adssettings.google.com/partnerads" target="_blank" rel="noopener noreferrer" aria-describedby="privacy-ad-choice-link-help" className="font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)]">Google’s partner ad settings</a> or use <a href="https://optout.aboutads.info/" target="_blank" rel="noopener noreferrer" aria-describedby="privacy-ad-choice-link-help" className="font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)]">WebChoices</a> for participating companies. <span id="privacy-ad-choice-link-help">Both links open in a new tab.</span></>
+                            <>To opt out of personalized advertising, visit <a href="https://adssettings.google.com/partnerads" target="_blank" rel="noopener noreferrer" aria-describedby="privacy-ad-choice-link-help" onFocus={revealFocusedAdChoice} className="font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)]">Google’s partner ad settings</a> or use <a href="https://optout.aboutads.info/" target="_blank" rel="noopener noreferrer" aria-describedby="privacy-ad-choice-link-help" onFocus={revealFocusedAdChoice} className="font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)]">WebChoices</a> for participating companies. <span id="privacy-ad-choice-link-help">Both links open in a new tab.</span></>
                         ]} />
                     </SubSection>
 
