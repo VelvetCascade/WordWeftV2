@@ -298,7 +298,13 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
       .then(result => {
         if (!active) return;
         if (!Array.isArray(result)) throw new Error('The application list was incomplete.');
-        const usable = result.filter(entry => entry && typeof entry.id === 'string' && entry.id.trim() &&
+        const idCounts = new Map<string, number>();
+        for (const entry of result) {
+          const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
+          if (id) idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
+        }
+        // A review must not target an ID associated with two visible records.
+        const usable = result.filter(entry => entry && typeof entry.id === 'string' && idCounts.get(entry.id.trim()) === 1 &&
           typeof entry.status === 'string' && Object.prototype.hasOwnProperty.call(statusLabels, entry.status) &&
           (filter === 'ALL' || entry.status === filter));
         if (result.length && !usable.length) throw new Error('The application list was incomplete.');
