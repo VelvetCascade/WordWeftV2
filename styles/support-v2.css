@@ -1078,3 +1078,36 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     padding-inline: 2px;
   }
 }
+
+/* Keep policy links inside an open Contact answer at high zoom. */
+@media (max-width: 180px) {
+  .wv-help-grid details.wv-faq > a {
+    display: flex;
+    min-inline-size: 44px;
+    margin-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Give each no-result recovery action a full row in the Help card. */
+@media (max-width: 180px) {
+  .wv-help-grid .wv-faq-list > .wv-empty {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-help-grid .wv-faq-list > .wv-empty > .wv-button {
+    display: flex;
+    flex-direction: column;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    gap: 4px;
+    margin-inline: 0;
+    padding-inline: 2px;
+    text-align: center;
+  }
+
+  .wv-help-grid .wv-faq-list > .wv-empty > .wv-button > svg {
+    flex: none;
+  }
+}

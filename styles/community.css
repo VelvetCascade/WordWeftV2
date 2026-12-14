@@ -628,3 +628,19 @@
     padding-inline: 4px;
   }
 }
+
+/* Keep the recovery link in unavailable community cards at high zoom. */
+@media (max-width: 185px) {
+  .community-empty {
+    min-inline-size: 0;
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .community-empty .community-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+  }
+}
