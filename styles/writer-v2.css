@@ -1647,3 +1647,74 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     flex: none;
   }
 }
+
+/* Keep recovery actions in the Studio story list reachable at high zoom. */
+@media (max-width: 185px) {
+  .ww-writer-v2 #studio-stories-panel > .ww-studio-empty {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 #studio-stories-panel > .ww-studio-empty > h2 {
+    font-size: 14px;
+  }
+
+  .ww-writer-v2 #studio-stories-panel > .ww-studio-empty > .ww-studio-primary {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding-inline: 2px;
+  }
+
+  .ww-writer-v2 #studio-stories-panel > .ww-studio-empty > .ww-studio-primary svg {
+    flex: none;
+    inline-size: 14px;
+  }
+}
+
+/* Keep the New Story cover control large enough to tap. */
+.ww-writer-v2 .ww-create-cover input[type="file"] + button {
+  min-block-size: 44px;
+}
+
+/* Keep the optional cover picker inside the New Story form at high zoom. */
+@media (max-width: 185px) {
+  .ww-writer-v2 .ww-create-cover {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-create-cover .relative.group {
+    max-inline-size: 100%;
+  }
+
+  .ww-writer-v2 .ww-create-cover .relative.group > :is(img, [role="img"]) {
+    max-inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
+  }
+
+  .ww-writer-v2 .ww-create-cover input[type="file"] + button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    flex-direction: column;
+    gap: 3px;
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+}
+
+/* Keep the save action and its arrow together in the New Story footer. */
+@media (max-width: 185px) {
+  .ww-writer-v2 .ww-create-actions > .ww-create-submit {
+    inline-size: 100%;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 2px;
+    overflow-wrap: anywhere;
+  }
+}
