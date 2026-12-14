@@ -87,6 +87,21 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         if (error && !success && !expiredLink && document.activeElement === document.body) retryButton.current?.focus();
     }, [isLoading, error, success, expiredLink]);
     const requirementsError = error === PASSWORD_REQUIREMENTS;
+    const passwordRequirementsNotice = useRef<HTMLParagraphElement>(null);
+    const [requirementsAttempt, setRequirementsAttempt] = useState(0);
+    useLayoutEffect(() => {
+        const field = newPasswordInput.current;
+        const notice = passwordRequirementsNotice.current;
+        if (!requirementsError || !field || !notice || document.activeElement !== field) return;
+        const viewport = window.visualViewport;
+        const top = (viewport?.offsetTop ?? 0) + 12;
+        const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
+        const labelTop = (field.labels?.[0] ?? field).getBoundingClientRect().top;
+        const noticeBottom = notice.getBoundingClientRect().bottom;
+        const shift = labelTop < top || noticeBottom - labelTop > bottom - top
+            ? labelTop - top : Math.max(0, noticeBottom - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    }, [requirementsError, requirementsAttempt]);
     const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
     const [mismatchAttempt, setMismatchAttempt] = useState(0);
     const resetError = useRef<HTMLParagraphElement>(null);
@@ -133,6 +148,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
         if (!validatePassword(newPassword)) {
             setError(PASSWORD_REQUIREMENTS);
+            setRequirementsAttempt(attempt => attempt + 1);
             newPasswordInput.current?.focus();
             return;
         }
@@ -274,7 +290,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                     </div>
                                     {renderPasteWarning('new')}
                                     {capsLockField === 'new' && <p id="ww-new-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
-                                    {requirementsError && <p id="ww-reset-requirements-error" role="alert" className="mt-2 text-xs font-semibold text-danger dark:text-red-300">{PASSWORD_REQUIREMENTS}</p>}
+                                    {requirementsError && <p id="ww-reset-requirements-error" ref={passwordRequirementsNotice} role="alert" className="mt-2 text-xs font-semibold text-danger dark:text-red-300">{PASSWORD_REQUIREMENTS}</p>}
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
                                         <h2 className="mb-2 text-sm font-semibold">Password requirements</h2>
                                         <p role="status" className={newPassword ? "mb-2 text-xs font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{newPassword
