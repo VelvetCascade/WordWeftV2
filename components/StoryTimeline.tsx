@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Flag, Layers, BookOpen } from 'lucide-react';
 import type { Chapter, Character, Scene, StoryBibleEntry } from '../types';
-import { chapterTimeline, chronologyTimeline, timelineTitle } from '../utils/storyTimeline';
+import { chapterTimeline, chronologyTimeline, storyChronologyPosition, timelineTitle } from '../utils/storyTimeline';
 import { bibleKinds } from '../utils/storyBible';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
@@ -80,8 +80,9 @@ export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, o
     const card = (scene: Scene) => {
         const kind = scene.kind === 'EVENT' ? 'event' : 'scene';
         const title = timelineTitle(scene.title) || (kind === 'event' ? 'Untitled event' : 'Untitled scene');
+        const position = storyChronologyPosition(scene.chronologyOrder);
         return <article className="ww-timeline-card ww-arrive-quiet" key={scene.id}>
-            <div className="ww-timeline-card-kicker">{scene.kind === 'EVENT' ? <Flag size={15} /> : <Layers size={15} />}<span>{scene.kind === 'EVENT' ? 'Important event' : 'Scene'}{order === 'chronology' && scene.chronologyOrder != null ? ` · ${scene.chronologyOrder.toLocaleString()}` : ''}</span></div>
+            <div className="ww-timeline-card-kicker">{scene.kind === 'EVENT' ? <Flag size={15} /> : <Layers size={15} />}<span>{scene.kind === 'EVENT' ? 'Important event' : 'Scene'}{order === 'chronology' && scene.chronologyOrder != null ? ` · ${position === null ? 'Position unavailable' : position.toLocaleString()}` : ''}</span></div>
             <h4 dir="auto" className="text-start">{title}</h4><p className="ww-timeline-context">{scene.time || scene.setting
                 ? [scene.time, scene.setting].filter(Boolean).map((label, index) => <React.Fragment key={index}>{index > 0 && ' · '}<bdi dir="auto">{label}</bdi></React.Fragment>)
                 : 'Time and setting not set'}</p>
