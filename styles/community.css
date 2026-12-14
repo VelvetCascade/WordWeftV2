@@ -755,3 +755,13 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (forced-colors: active) {
+  /* Show vote proportions below the labels without lowering text contrast. */
+  .community-poll-result > .community-poll-bar {
+    forced-color-adjust: none;
+    inset-block-start: auto;
+    block-size: 3px;
+    background-color: CanvasText;
+  }
+}
