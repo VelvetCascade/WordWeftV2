@@ -1130,3 +1130,25 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep chapter recovery actions inside their card at high zoom. */
+@media (max-width:190px) {
+  .reader-experience.reader-v2 .reader-sign-in-gate[aria-labelledby="retry-chapter-title"] {
+    padding-inline: 6px;
+  }
+
+  .reader-experience.reader-v2 .reader-sign-in-gate[aria-labelledby="retry-chapter-title"] .reader-sign-in-gate-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reader-experience.reader-v2 .reader-sign-in-gate[aria-labelledby="retry-chapter-title"] .reader-sign-in-gate-actions > :is(button, a) {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

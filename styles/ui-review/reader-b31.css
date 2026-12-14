@@ -6,3 +6,28 @@
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
+
+/* Give the quick-share destinations full-width touch targets at high zoom. */
+@media (max-width:175px) {
+  html .ww-share-dialog:has(.ww-share-channels) .ww-share-content {
+    padding-inline: 6px !important;
+  }
+
+  html .ww-share-dialog .ww-share-channels {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  html .ww-share-dialog .ww-share-channels > a {
+    min-inline-size: 44px;
+  }
+}
+
+@media (max-width:175px) {
+  html .ww-share-dialog .ww-share-quick > details {
+    padding-inline: 4px;
+  }
+
+  html .ww-share-dialog .ww-share-quick > details > summary {
+    overflow-wrap: anywhere;
+  }
+}
