@@ -224,3 +224,29 @@
     text-align: center;
   }
 }
+
+/* Give lightweight book cards room when two columns no longer fit. */
+@media (max-width: 185px) {
+  .seo-landing .seo-book-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .seo-landing .seo-book-grid .seo-missing-cover {
+    padding-inline: 2px;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Give lightweight catalogue genre links full touch targets. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing .seo-book-grid .seo-tags a {
+    display: inline-flex;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+}
