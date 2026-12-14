@@ -1021,9 +1021,68 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
     const book = currentUser.writtenBooks?.find(b => b.id === bookId);
 
+    const chapterRosterIncomplete = book?.studioChapterRosterIncomplete === true;
+    const latestChapterRosterContext = useRef({ currentUser, bookId });
+    latestChapterRosterContext.current = { currentUser, bookId };
+    const chapterRosterRequest = useRef<object | null>(null);
+    const chapterRosterRecoveryFocus = useRef<HTMLButtonElement | null>(null);
+    const [checkingChapterRoster, setCheckingChapterRoster] = useState(false);
+    const [chapterRosterError, setChapterRosterError] = useState('');
+    useEffect(() => {
+        setCheckingChapterRoster(false);
+        setChapterRosterError('');
+        return () => {
+            chapterRosterRequest.current = null;
+            chapterRosterRecoveryFocus.current = null;
+        };
+    }, [currentUser.id, bookId, activeTab]);
+    useEffect(() => {
+        const trigger = chapterRosterRecoveryFocus.current;
+        if (chapterRosterIncomplete || !trigger) return;
+        chapterRosterRecoveryFocus.current = null;
+        if (document.activeElement === document.body || document.activeElement === trigger) importReturnHeading.current?.focus();
+    }, [chapterRosterIncomplete]);
+
+    const retryChapterRoster = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (!chapterRosterIncomplete || chapterRosterRequest.current || pendingAction || isImporting) return;
+        const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+        const request = {};
+        chapterRosterRequest.current = request;
+        setCheckingChapterRoster(true);
+        setChapterRosterError('');
+        try {
+            const snapshot = await api.getMe();
+            if (chapterRosterRequest.current !== request) return;
+            const latest = latestChapterRosterContext.current;
+            if (latest.currentUser !== currentUser || latest.bookId !== bookId) {
+                setChapterRosterError('The story changed while checking. Try again to get its latest chapter list.');
+                return;
+            }
+            const recovered = snapshot?.writtenBooks?.find(story => story.id === bookId);
+            if (snapshot?.id !== currentUser.id || !recovered || recovered.studioChapterRosterIncomplete) {
+                setChapterRosterError('The full chapter list is still unavailable. Try again in a moment.');
+                return;
+            }
+            chapterRosterRecoveryFocus.current = trigger && document.activeElement === trigger ? trigger : null;
+            onUserUpdate({
+                ...currentUser,
+                writtenBooks: currentUser.writtenBooks?.map(story => story.id === bookId
+                    ? { ...story, chapters: recovered.chapters, studioChapterRosterIncomplete: false }
+                    : story),
+            });
+        } catch {
+            if (chapterRosterRequest.current === request) setChapterRosterError('Couldn’t check the chapter list. Try again.');
+        } finally {
+            if (chapterRosterRequest.current === request) {
+                chapterRosterRequest.current = null;
+                setCheckingChapterRoster(false);
+            }
+        }
+    };
+
     // Derived state
     const listedChapterAddresses = book?.chapters.map(chapter => typeof chapter.id === 'string' ? chapter.id.trim() : '') ?? [];
-    const canVerifyChapterOrder = listedChapterAddresses.every(Boolean) && new Set(listedChapterAddresses).size === listedChapterAddresses.length;
+    const canVerifyChapterOrder = !chapterRosterIncomplete && listedChapterAddresses.every(Boolean) && new Set(listedChapterAddresses).size === listedChapterAddresses.length;
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const hasConfirmedStoryStatus = isBookPublished || book?.publicationStatus === 'draft';
@@ -1495,7 +1554,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const workspaceStoryTitle = typeof book.title === 'string' && book.title.trim() ? book.title.trim() : 'Untitled story';
     const workspaceTitle = { chapters: workspaceStoryTitle, characters: 'Characters', scenes: 'Scenes & timeline', notes: 'Private notes', bible: 'Story Bible' }[activeTab];
     const workspaceDescription = {
-        chapters: `${publishedChapterCount.toLocaleString()} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount.toLocaleString()} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount.toLocaleString()} scheduled` : ''}${unavailableChapterStatusCount ? ` · Status unavailable for ${unavailableChapterStatusCount.toLocaleString()} ${unavailableChapterStatusCount === 1 ? 'chapter' : 'chapters'}` : ''} · ${wordTotalLabel}`,
+        chapters: chapterRosterIncomplete
+            ? book.chapters.length > 0 ? 'Some chapters are unavailable' : 'Chapter list unavailable'
+            : `${publishedChapterCount.toLocaleString()} published ${publishedChapterCount === 1 ? 'chapter' : 'chapters'} · ${privateChapterCount.toLocaleString()} private ${privateChapterCount === 1 ? 'draft' : 'drafts'}${scheduledChapterCount ? ` · ${scheduledChapterCount.toLocaleString()} scheduled` : ''}${unavailableChapterStatusCount ? ` · Status unavailable for ${unavailableChapterStatusCount.toLocaleString()} ${unavailableChapterStatusCount === 1 ? 'chapter' : 'chapters'}` : ''} · ${wordTotalLabel}`,
         characters: 'Build your cast and link character details to your manuscript.',
         scenes: 'Connect your chapters, scenes, and story chronology.',
         bible: 'Build a living world, with chapter-aware reveals for your readers.',
@@ -1525,7 +1586,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     {(['chapters', 'characters', 'bible', 'scenes', 'notes'] as Tab[]).map((tab) => (
                         <a key={tab} aria-current={activeTab === tab ? 'page' : undefined} href={`/write/book/${encodeURIComponent(bookId)}/manage${tab === 'chapters' ? '' : `?tab=${tab}`}`} className={activeTab === tab ? 'active' : ''}>
                             <span>{tab === 'notes' ? 'Private notes' : tab === 'bible' ? 'Story Bible' : tab === 'scenes' ? 'Scenes & timeline' : tab.charAt(0).toUpperCase() + tab.slice(1)}</span>
-                            {tab === 'chapters' && <small>{book.chapters.length.toLocaleString()}</small>}
+                            {tab === 'chapters' && !chapterRosterIncomplete && <small>{book.chapters.length.toLocaleString()}</small>}
                         </a>
                     ))}
                     <button onClick={() => setIsEditModalOpen(true)}>Story details</button>
@@ -1537,8 +1598,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     <section className="ww-manage-chapters">
                         <div className="ww-manage-section-head">
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
-                            <p>{publishedChapterCount.toLocaleString()} of {book.chapters.length.toLocaleString()} published</p>
+                            <p>{chapterRosterIncomplete ? 'Full chapter count unavailable' : `${publishedChapterCount.toLocaleString()} of ${book.chapters.length.toLocaleString()} published`}</p>
                         </div>
+                        {chapterRosterIncomplete && <div className="ww-manage-empty ww-manage-empty-search">
+                            <h3>{book.chapters.length > 0 ? 'Showing the chapters WordWeft could load.' : 'WordWeft couldn’t load your chapter list.'}</h3>
+                            <p>This doesn’t mean any chapters were deleted. Check again for the saved list.</p>
+                            {chapterRosterError && <p role="status">{chapterRosterError}</p>}
+                            <button type="button" aria-disabled={checkingChapterRoster || !!pendingAction || isImporting || undefined} aria-busy={checkingChapterRoster || undefined}
+                                onClick={event => void retryChapterRoster(event)}>{checkingChapterRoster ? 'Checking chapter list…' : 'Retry chapter list'}</button>
+                        </div>}
                         {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" maxLength={chapterSearchLimit} aria-describedby={[chapterSearch.trim() && visibleChapters.length && "studio-chapter-search-keys",
                             chapterSearchPasteWarning && "studio-chapter-paste-limit"].filter(Boolean).join(" ") || undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
                             onPaste={event => {
@@ -1599,7 +1667,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 chapterSearchInput.current?.focus();
                             }}>Clear</button>}</div><label>Status<select aria-label="Chapter status"  value={chapterFilter} onChange={event => changeChapterControls(chapterSearch, event.target.value as ChapterFilter)}><option value="all">All chapters</option><option value="draft">Private drafts</option><option value="published">Published</option><option value="scheduled">Scheduled</option>{(unavailableChapterStatusCount > 0 || chapterFilter === "unknown") && <option value="unknown">Status unavailable</option>}</select></label><span role="status">{visibleChapters.length === book.chapters.length
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
-                                : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}</span></div>}
+                                : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}{chapterRosterIncomplete ? ' shown' : ''}</span></div>}
                         {chapterSearchPasteWarning && <p id="studio-chapter-paste-limit" role="status" className="ww-planning-help">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
                         {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">{visibleChapters.some(chapter => typeof chapter.id === 'string' && chapter.id.trim())
                             ? 'Press Enter or Down Arrow to focus the first matching chapter.'
@@ -1613,7 +1681,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         </div>}
                         {copyCheckNotice?.scope === copyScope && <p className="ww-planning-help mb-3" role="status">{copyCheckNotice.text}</p>}
                         {copiedChapter?.bookId === bookId && <div className="ww-planning-help mb-3"><p role="status">{copiedChapter.title ? <>{copiedChapter.matchedAfterCheck ? 'Found a matching private draft: ' : 'Private draft created: '}“<bdi dir="auto">{copiedChapter.title}</bdi>”.</> : 'Private draft created.'}</p>{copiedChapter.chapterId && <a ref={copiedChapterLink} className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(copiedChapter.chapterId)}/edit`}>Open copied draft</a>}</div>}
-                        {!canVerifyChapterOrder && <p className="ww-planning-help mb-3" role="status">Reordering is unavailable because WordWeft couldn’t verify every chapter address. Your manuscript stays where it is.</p>}
+                        {!canVerifyChapterOrder && !chapterRosterIncomplete && <p className="ww-planning-help mb-3" role="status">Reordering is unavailable because WordWeft couldn’t verify every chapter address. Your manuscript stays where it is.</p>}
                         <div ref={managedChapterListRef} className="ww-manage-chapter-list" onClickCapture={event => {
                             if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                             const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href$="/edit"]') : null;
@@ -1657,7 +1725,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     canMoveDown={canVerifyChapterOrder && !!movePrivateChapter(book.chapters, chapter.id, 1)}
                                 />
                                 );
-                            }) : (
+                            }) : !chapterRosterIncomplete && (
                                 <div className="ww-manage-empty">
                                     <span>01</span>
                                     <h3>Every story starts with a blank page.</h3>
