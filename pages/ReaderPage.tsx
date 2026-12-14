@@ -2230,7 +2230,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             event.preventDefault();
                             target.focus({ preventScroll: true });
                             target.scrollIntoView({ block: "nearest" });
-                        }} ref={contentsSearchInput} type="search" value={contentsQueryDraft ?? contentsQuery} maxLength={contentsQueryLimit}
+                        }} ref={contentsSearchInput} type="search" className="[&::-webkit-search-cancel-button]:appearance-none" value={contentsQueryDraft ?? contentsQuery} maxLength={contentsQueryLimit}
                             onPaste={event => {
                                 const field = event.currentTarget;
                                 const raw = event.clipboardData.getData('text/plain');
