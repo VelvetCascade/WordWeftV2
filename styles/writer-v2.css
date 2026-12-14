@@ -1211,3 +1211,51 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     flex: none;
   }
 }
+
+/* Let the resume action fill the draft card instead of shrinking with its padding. */
+@media (max-width:190px) {
+  .ww-writer-v2 .ww-studio-resume {
+    padding-inline: 6px;
+  }
+
+  .ww-writer-v2 .ww-studio-resume > .ww-studio-resume-cover {
+    max-inline-size: 100%;
+  }
+
+  .ww-writer-v2 .ww-studio-resume > .ww-studio-primary {
+    flex-direction: column;
+    gap: 4px;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    font-size: 12px;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Let every workspace destination fit when one tab is wider than the strip. */
+@media (max-width:190px) {
+  .ww-writer-v2 .ww-manage-tabs {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    inline-size: calc(100% + 12px);
+    margin-inline: -6px;
+    gap: 2px;
+    overflow: visible !important;
+  }
+
+  .ww-writer-v2 .ww-manage-tabs > :is(a, button) {
+    min-inline-size: 44px !important;
+    justify-content: flex-start;
+    padding-inline: 2px !important;
+    font-size: 12px;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-manage-tabs > a > span {
+    min-inline-size: 0;
+  }
+}
