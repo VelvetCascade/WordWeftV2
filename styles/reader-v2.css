@@ -1331,3 +1331,37 @@
     text-align: start;
   }
 }
+
+/* Keep the Write a review label and pencil together at high zoom. */
+@media (max-width: 180px) {
+  .ww-story-page.ww-story-v2 .ww-story-review-entry > div > button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-inline: 4px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-review-entry > div > button > svg {
+    flex: none;
+  }
+}
+
+/* Stack review-form actions so Cancel cannot slip off the left edge. */
+@media (max-width: 180px) {
+  html .ww-story-page.ww-story-v2 .ww-review-compose-panel .ww-review-compose-actions {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-review-compose-actions > button {
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
