@@ -30,9 +30,13 @@ export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rati
   const isUnrated = readCardNumber(book.reviewsCount) === 0;
   const hasScore = score !== null && score >= 1 && score <= 5 && !isUnrated;
   if (!isUnrated && !hasScore) return null;
+  const maximumLabel = (5).toLocaleString();
+  const formattedScore = hasScore ? score.toLocaleString() : '';
+  const scoreLabel = hasScore && score < 5 && formattedScore === maximumLabel
+    ? `Almost ${maximumLabel}` : formattedScore;
   return <>
     <span className={grid ? 'ww-book-rating' : undefined} title={hasScore ? 'Rating' : undefined}>
-      {hasScore ? <><StarIcon className={grid ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" /><span className="sr-only">Rated </span>{score.toLocaleString()}<span className="sr-only"> out of {(5).toLocaleString()}</span></> : hasConflictingStoryRating(book) ? 'Rating unavailable' : 'No ratings yet'}
+      {hasScore ? <><StarIcon className={grid ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" /><span className="sr-only">Rated </span>{scoreLabel}<span className="sr-only"> out of {maximumLabel}</span></> : hasConflictingStoryRating(book) ? 'Rating unavailable' : 'No ratings yet'}
     </span>
     {grid && <span className="ww-book-meta-dot" aria-hidden="true" />}
   </>;
