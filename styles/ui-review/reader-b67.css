@@ -19,6 +19,10 @@
 }
 
 @media (max-width: 180px) {
+  .reader-experience.reader-v2 .reader-ending-context {
+    margin-inline: -5px;
+  }
+
   .reader-experience.reader-v2 .reader-ending-context > :is(p, a, button) {
     min-inline-size: 0;
     max-inline-size: 100%;
