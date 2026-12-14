@@ -235,6 +235,7 @@ const ReviewRating: React.FC<{ rating: number }> = ({ rating: savedRating }) => 
 const parseReviewDate = (value: unknown) => {
     if (typeof value !== 'string' || !value.trim()) return null;
     const raw = value.trim();
+    if (/^\d+(?:[-/]\d{1,2})?$/u.test(raw)) return null;
     const date = new Date(raw);
     if (!Number.isFinite(date.getTime())) return null;
     const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
