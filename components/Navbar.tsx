@@ -9,17 +9,27 @@ import { usePresence } from '../hooks/usePresence';
 import type { User } from '../types';
 
 interface NavbarProps {
-  isAuthenticated: boolean; onLogout: () => Promise<void> | void; isLoggingOut?: boolean;
+  isAuthenticated: boolean; onLogout: () => Promise<void> | void; isLoggingOut?: boolean; logoutError?: string;
   notificationBell?: React.ReactNode; onForYouClick?: () => void; unreadCount?: number; currentUser?: User | null;
 }
 const route = () => window.location.pathname;
-export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLoggingOut, notificationBell, onForYouClick, currentUser }) => {
+export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLoggingOut, logoutError, notificationBell, onForYouClick, currentUser }) => {
   const [path, setPath] = useState(route);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuPresent = usePresence(menuOpen);
   const { theme, toggleTheme, themeSaveIssue } = useTheme();
   const menuRef = useDialog(menuOpen, () => setMenuOpen(false));
+  const signOutButton = useRef<HTMLButtonElement>(null);
+  const signOutWarning = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const panel = menuRef.current;
+    const warning = signOutWarning.current;
+    const button = signOutButton.current;
+    if (!menuOpen || !logoutError || !panel || !warning || !button || document.activeElement !== button) return;
+    const offset = warning.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom + 4;
+    if (offset > 0) panel.scrollBy({ top: offset, behavior: 'instant' });
+  }, [logoutError, menuOpen, menuRef]);
   const appearanceButton = useRef<HTMLButtonElement>(null);
   const appearanceWarning = useRef<HTMLParagraphElement>(null);
   const appearanceChangePending = useRef(false);
@@ -135,7 +145,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
           { href: '/admin/founding-writers', label: 'Writer applications', Icon: Feather },
         ].map(({ href, label, Icon }) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined}
           className={path === href ? 'font-semibold underline underline-offset-4' : undefined}><Icon size={18} aria-hidden="true" />{label}</a>)}{onForYouClick && <button onClick={() => { setMenuOpen(false); onForYouClick(); }}><Compass size={18} />Personalized discovery</button>}</div>
-        <div className="v2-menu-group"><button ref={appearanceButton} aria-describedby={themeSaveIssue ? "ww-appearance-save-warning" : undefined} onClick={() => { appearanceChangePending.current = true; toggleTheme(); }}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}{theme === 'light' ? 'Use dark appearance' : 'Use light appearance'}</button>{themeSaveIssue && <p ref={appearanceWarning} id="ww-appearance-save-warning" role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.</p>}{isAuthenticated ? <button disabled={isLoggingOut} onClick={() => void onLogout()}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
+        <div className="v2-menu-group"><button ref={appearanceButton} aria-describedby={themeSaveIssue ? "ww-appearance-save-warning" : undefined} onClick={() => { appearanceChangePending.current = true; toggleTheme(); }}>{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}{theme === 'light' ? 'Use dark appearance' : 'Use light appearance'}</button>{themeSaveIssue && <p ref={appearanceWarning} id="ww-appearance-save-warning" role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.</p>}{isAuthenticated ? <><button ref={signOutButton} aria-disabled={isLoggingOut || undefined} aria-busy={isLoggingOut || undefined} aria-describedby={logoutError ? "ww-sign-out-error" : undefined} onClick={() => { if (!isLoggingOut) void onLogout(); }}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button>{logoutError && <p ref={signOutWarning} id="ww-sign-out-error" role="alert" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{logoutError}</p>}</> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
       </div>
     </div>}
     <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} />

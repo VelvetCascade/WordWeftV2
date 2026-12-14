@@ -172,6 +172,7 @@ const App: React.FC = () => {
   const notif = useNotifications(isAuthenticated, currentUser?.id || 'guest');
   const [isInitialAuthCheckDone, setIsInitialAuthCheckDone] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   const accountUpdateEpoch = sessionEpoch.current;
   const handleAccountUpdate = useCallback((updatedUser: User) => {
@@ -349,22 +350,29 @@ const App: React.FC = () => {
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
+    setLogoutError('');
     setIsLoggingOut(true);
     try {
-      // Analytics must never hold the account open if its endpoint is slow.
+      // Analytics must never hold the account open if it is slow or unavailable.
       analytics.trackEvent('auth', 'logout');
       await Promise.race([
         analytics.flush(),
         new Promise<void>(resolve => window.setTimeout(resolve, 1_200)),
       ]);
-    } finally {
+    } catch {
+      // Sign out without waiting for analytics.
+    }
+    try {
       await api.logout();
       sessionEpoch.current++;
       sessionAuthenticated.current = false;
       setIsAuthenticated(false);
       setCurrentUser(null);
-      setIsLoggingOut(false);
       window.location.hash = '/';
+    } catch {
+      setLogoutError('Sign-out didn’t finish. Try again.');
+    } finally {
+      setIsLoggingOut(false);
     }
   };
 
@@ -746,7 +754,7 @@ const App: React.FC = () => {
         heading.focus({ preventScroll: true });
       }}>Skip to content</a>
       <div className={`ww-app ww-route-${page.name} min-h-screen bg-background dark:bg-dark-background text-text-body dark:text-dark-text-body selection:bg-accent/20`}>
-        {showNavbar && <Navbar isAuthenticated={isAuthenticated} onLogout={handleLogout} isLoggingOut={isLoggingOut}
+        {showNavbar && <Navbar isAuthenticated={isAuthenticated} onLogout={handleLogout} isLoggingOut={isLoggingOut} logoutError={logoutError}
           notificationBell={
             isAuthenticated ? (
               <NotificationBell
