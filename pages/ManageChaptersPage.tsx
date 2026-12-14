@@ -1526,11 +1526,19 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             chapterSearchPasteWarning && "studio-chapter-paste-limit"].filter(Boolean).join(" ") || undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
                             onPaste={event => {
                                 const field = event.currentTarget;
-                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                                if (field.value.length - selected + text.length > chapterSearchLimit) {
+                                const raw = event.clipboardData.getData('text/plain');
+                                const text = raw.replace(/[\r\n]+/g, ' ');
+                                const start = field.selectionStart ?? 0;
+                                const end = field.selectionEnd ?? start;
+                                if (field.value.length - (end - start) + text.length > chapterSearchLimit) {
                                     event.preventDefault();
                                     setChapterSearchPasteWarning(true);
+                                } else if (text !== raw) {
+                                    event.preventDefault();
+                                    field.setRangeText(text, start, end, 'end');
+                                    setChapterSearchPasteWarning(false);
+                                    if (composingChapterSearch.current) setChapterSearchDraft(field.value);
+                                    else changeChapterControls(field.value, chapterFilter);
                                 }
                             }}
                             onKeyDown={event => {

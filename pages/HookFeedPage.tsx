@@ -730,11 +730,19 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             }}
                             onPaste={event => {
                                 const input = event.currentTarget;
-                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                                const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
-                                if (input.value.length - selected + text.length > HOOK_GENRE_QUERY_LIMIT) {
+                                const raw = event.clipboardData.getData('text/plain');
+                                const text = raw.replace(/[\r\n]+/g, ' ');
+                                const start = input.selectionStart ?? 0;
+                                const end = input.selectionEnd ?? start;
+                                if (input.value.length - (end - start) + text.length > HOOK_GENRE_QUERY_LIMIT) {
                                     event.preventDefault();
                                     setGenrePasteTooLong(true);
+                                } else if (text !== raw) {
+                                    event.preventDefault();
+                                    input.setRangeText(text, start, end, 'end');
+                                    setGenrePasteTooLong(false);
+                                    if (composingGenre.current) setGenreComposition(input.value);
+                                    else setGenreQuery(input.value);
                                 }
                             }}
                             onCompositionStart={event => { composingGenre.current = true; setGenreComposition(event.currentTarget.value); }}
