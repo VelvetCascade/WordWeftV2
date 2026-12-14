@@ -41,14 +41,14 @@ const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<art
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
   const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;
-  const canCheckNextPage = route.kind === 'catalog' && route.page < 100000 && data.books.length > 0
+  const canCheckNextPage = (route.kind === 'catalog' || route.kind === 'author') && route.page < 100000 && data.books.length > 0
     && ![true, false, 'true', 'false'].includes(data.hasMore);
   if (!hasPrevious && !hasNext && !canCheckNextPage) return '';
   const previous = hasPrevious ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}">Previous page</a>` : '';
   const nextPath = `${h(route.path)}?page=${route.page + 1}`;
   const next = hasNext ? `<a rel="next" href="${nextPath}">Next page</a>` : canCheckNextPage
     ? `<a href="${nextPath}" aria-describedby="catalogue-end-unconfirmed">Check page ${(route.page + 1).toLocaleString('en')}</a>` : '';
-  const unknownEnd = canCheckNextPage ? '<p id="catalogue-end-unconfirmed">The end of this collection hasn’t been confirmed.</p>' : '';
+  const unknownEnd = canCheckNextPage ? `<p id="catalogue-end-unconfirmed">${route.kind === 'author' ? 'The end of this author’s story list hasn’t been confirmed.' : 'The end of this collection hasn’t been confirmed.'}</p>` : '';
   return `${unknownEnd}<nav class="seo-pagination" aria-label="Pagination">${previous}<strong aria-current="page">Page ${route.page.toLocaleString('en')}</strong>${next}</nav>`;
 };
 const chapterDisplayTitle = (chapter, index) =>
