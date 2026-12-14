@@ -356,6 +356,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     ? recommendedStory ? <>Recommendation: <bdi dir="auto" className="[overflow-wrap:anywhere]">{recommendedStory}</bdi></> : 'Reading recommendation'
     : null;
   const visiblePostTitleId = showContent && !hidden && (postTitle || recommendationHeading) ? postActionTitleId : undefined;
+  const postActionAuthorId = !visiblePostTitleId && authorName ? `${postActionTitleId}-author` : undefined;
+  const postActionAuthorLabel = postActionAuthorId ? <>Post by <bdi dir="auto" className="[overflow-wrap:anywhere]">{authorName}</bdi></> : null;
   const circle = post.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
   const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
@@ -378,13 +380,13 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       event.stopPropagation();
       setMenuOpen(false);
       menuTrigger.current?.focus({ preventScroll: true });
-    }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{menuOpen && <div ref={menuPanel} className="community-menu max-w-[calc(100vw-32px)] overscroll-contain overflow-y-auto" style={menuPosition} onFocus={event => {
+    }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId ?? postActionAuthorId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{postActionAuthorId && <span id={postActionAuthorId} className="sr-only">{postActionAuthorLabel}</span>}{menuOpen && <div ref={menuPanel} className="community-menu max-w-[calc(100vw-32px)] overscroll-contain overflow-y-auto" style={menuPosition} onFocus={event => {
       if (!(event.target instanceof HTMLElement) || event.target === event.currentTarget) return;
       const item = event.target.getBoundingClientRect();
       const frame = event.currentTarget.getBoundingClientRect();
       if (item.top < frame.top) event.currentTarget.scrollTop += item.top - frame.top;
       else if (item.bottom > frame.bottom) event.currentTarget.scrollTop += item.bottom - frame.bottom;
-    }}><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for {postTitle ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{postTitle}</bdi> : recommendationHeading}</> : "Post actions"}</p>
+    }}><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for {postTitle ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{postTitle}</bdi> : recommendationHeading}</> : postActionAuthorLabel ?? "Post actions"}</p>
       {post.canEdit && post.status === 'ACTIVE' && <>{circle && Array.isArray(post.contentWarnings) && <button onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           menuTrigger.current?.focus({ preventScroll: true });
