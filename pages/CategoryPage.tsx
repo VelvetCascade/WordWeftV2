@@ -939,20 +939,20 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         {isLoading ? (
           <CatalogPlaceholder view={viewMode} />
         ) : loadError ? (
-          <div className="mx-auto max-w-xl rounded-2xl border border-danger/20 bg-white p-8 text-center shadow-soft dark:bg-dark-surface" role="alert">
+          <div className="mx-auto max-w-xl rounded-2xl border border-danger/20 bg-white p-8 text-center shadow-soft dark:bg-dark-surface max-[250px]:px-3 max-[250px]:py-6" role="alert">
             <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{selectedGenres[0] ? <>Couldn’t load <bdi dir="auto">{selectedGenres[0]}</bdi> stories.</> : "The library couldn’t be loaded."}</h2>
             <p id="browse-catalog-error" className="mt-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{loadError}</p>
             <button type="button" aria-describedby="browse-catalog-error" ref={retryCatalogButton} onClick={event => {
               keyboardCatalogRetry.current = event.detail === 0 ? { filter: selectedGenres[0], sort: sortOption, trigger: event.currentTarget } : null;
               if (keyboardCatalogRetry.current && document.activeElement === event.currentTarget) catalogSummary.current?.focus();
               setLoadAttempt(value => value + 1);
-            }} className="mt-5 rounded-xl bg-accent px-6 py-2.5 font-semibold text-white">Try again</button>
+            }} className="mt-5 min-h-11 max-w-full rounded-xl bg-accent px-6 py-2.5 font-semibold text-white [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 max-[250px]:px-2">Try again</button>
           </div>
         ) : books.length === 0 ? (
-          <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft dark:border-dark-border dark:bg-dark-surface">
+          <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft [overflow-wrap:anywhere] dark:border-dark-border dark:bg-dark-surface max-[250px]:px-3 max-[250px]:py-6">
             <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres[0] ? <>No stories match <bdi dir="auto" className="[overflow-wrap:anywhere]">“{selectedGenres[0]}”</bdi> yet.</> : 'No stories are available to browse yet.'}</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{selectedGenres.length > 0 ? 'Try another genre or clear the current filter.' : 'Check back for new stories.'}</p>
-            {!selectedGenres.length && <a href="/hooks" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-accent px-6 py-2.5 font-semibold text-white focus-visible:outline focus-visible:outline-2">Explore story openings</a>}
+            {!selectedGenres.length && <a href="/hooks" className="mt-5 inline-flex min-h-11 max-w-full items-center justify-center rounded-xl bg-accent px-6 py-2.5 font-semibold text-white focus-visible:outline focus-visible:outline-2 max-[250px]:px-1.5 max-[250px]:text-sm">Explore story openings</a>}
             {selectedGenres.length > 0 && <button onClick={event => {
               if (event.detail === 0 && document.activeElement === event.currentTarget && catalogSummary.current) {
                 focusAfterEmptyGenreReset.current = { sawLoading: false };
