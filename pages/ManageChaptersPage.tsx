@@ -794,10 +794,10 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status === 'draft' ? 'Private draft' : chapter.status === 'published' ? 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Status unavailable'}
                     </span>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{chapterWords(chapter.wordCount)}</p>
+                    <p className="min-w-0 text-xs text-gray-500 dark:text-gray-400 truncate max-[240px]:whitespace-normal max-[240px]:[overflow-wrap:anywhere] max-[240px]:text-clip">{chapterWords(chapter.wordCount)}</p>
                     {chapter.status === 'published' && <p className="ww-manage-chapter-mobile-reads">{chapterReads(chapter.viewCount)}</p>}
                     {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
-                    {chapter.hasUnpublishedChanges === true && <p className="text-xs font-semibold text-amber-700">Unpublished changes</p>}
+                    {chapter.hasUnpublishedChanges === true && <p className="min-w-0 text-xs font-semibold text-amber-700 max-[240px]:[overflow-wrap:anywhere]">Unpublished changes</p>}
                 </div>
                 {movedPosition && <p id={`studio-chapter-moved-${encodeURIComponent(chapter.id)}`} role="status" className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">“<bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>” moved to chapter {movedPosition.toLocaleString()}.</p>}
                 {duplicating && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Creating a private copy of <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
