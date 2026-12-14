@@ -774,7 +774,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         href={website.href}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex min-w-0 max-w-full items-start gap-1.5 text-accent hover:text-primary hover:underline transition-colors"
+                                        className="flex min-w-0 max-w-full items-start gap-1.5 rounded-md text-accent hover:text-primary hover:underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[640px]:min-h-11 max-[640px]:min-w-11 max-[640px]:items-center"
                                     >
                                         <LinkIcon className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="ltr" title={website.href}>{websiteLabel}</bdi> <small className="whitespace-nowrap">(new tab)</small></span>
                                     </a>
@@ -788,7 +788,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
                             {/* Social links */}
                             {hasSocials && (
-                                <div role="group" aria-label="Author social profiles" className="flex items-center justify-center md:justify-start gap-3 mt-4">
+                                <div role="group" aria-label="Author social profiles" className="flex flex-wrap items-center justify-center md:justify-start gap-3 mt-4 max-[240px]:gap-2">
                                     {twitterLink && (
                                         <a href={twitterLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center p-2.5 bg-white/80 dark:bg-dark-surface-alt rounded-xl hover:bg-[#1DA1F2] hover:text-white transition-all shadow-sm hover:shadow-md group" title="Twitter / X" aria-label="X profile (opens in a new tab)">
                                             <TwitterIcon className="w-5 h-5" />
@@ -837,7 +837,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             <StatPill icon={<DocumentPlusIcon className="w-5 h-5" />} value={bookStats.totalChapters} label={bookListIncomplete || bookStats.chapterCountIncomplete ? (bookStats.totalChapters === 1 ? 'Known chapter' : 'Known chapters') : bookStats.totalChapters === 1 ? 'Chapter' : 'Chapters'} />
                             <StatPill icon={<EyeIcon className="w-5 h-5" />} value={bookStats.totalViews.value} label={bookListIncomplete || bookStats.totalViews.partial ? 'Known views' : 'Total Views'} />
                             <StatPill icon={<HeartIcon className="w-5 h-5" />} value={bookStats.totalLikes.value} label={bookListIncomplete || bookStats.totalLikes.partial ? 'Known likes' : 'Total Likes'} />
-                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? `${bookStats.avgRating < 5 && bookStats.avgRating >= 4.995 ? `Almost ${(5).toLocaleString()}` : bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })} / ${(5).toLocaleString()}` : bookStats.totalReviews > 0 || bookStats.reviewCountIncomplete ? 'Rating unavailable' : 'No reviews'} label={(bookListIncomplete || bookStats.partialRating) && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
+                            <StatPill icon={<StarIcon className="w-5 h-5 fill-amber-400 text-amber-400" />} value={bookStats.avgRating !== null ? `${bookStats.avgRating < 5 && bookStats.avgRating >= 4.995 ? `Almost ${(5).toLocaleString()}` : bookStats.avgRating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })} / ${(5).toLocaleString()}` : bookListIncomplete || bookStats.totalReviews > 0 || bookStats.reviewCountIncomplete ? 'Rating unavailable' : 'No reviews'} label={(bookListIncomplete || bookStats.partialRating) && bookStats.avgRating !== null ? 'Rating from available scores' : 'Review-weighted rating'} />
                             <StatPill icon={<ChatBubbleLeftIcon className="w-5 h-5" />} value={bookStats.reviewCountIncomplete && bookStats.totalReviews === 0 ? 'Unavailable' : bookStats.totalReviews} label={bookListIncomplete || bookStats.reviewCountIncomplete ? (bookStats.totalReviews === 1 ? 'Known review' : 'Known reviews') : bookStats.totalReviews === 1 ? 'Review' : 'Reviews'} />
                         </div>
                     )}
@@ -1082,7 +1082,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                                 href={website.href}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="min-w-0 [overflow-wrap:anywhere] text-accent hover:underline hover:text-primary transition-colors"
+                                                className="min-w-0 [overflow-wrap:anywhere] rounded-md text-accent hover:underline hover:text-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[640px]:block max-[640px]:min-h-11 max-[640px]:min-w-11 max-[640px]:content-center"
                                             >
                                                 <bdi dir="ltr" title={website.href}>{websiteLabel}</bdi> <small className="whitespace-nowrap">(new tab)</small>
                                             </a>
