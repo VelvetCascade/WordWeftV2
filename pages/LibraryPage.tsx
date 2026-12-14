@@ -53,6 +53,7 @@ const normalizedReadingStatus = (status: unknown) => typeof status === 'string' 
 const normalizeLibrarySearch = (value: string) => value
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
     .replace(/[\u2010-\u2013\u2212]/gu, '-')
+    .replace(/[\u2018\u2019]/gu, "'")
     .toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
