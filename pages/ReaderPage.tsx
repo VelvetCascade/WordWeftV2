@@ -842,13 +842,28 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [readerWidthFitsViewport, setReaderWidthFitsViewport] = useState(
         () => typeof window !== 'undefined' && window.matchMedia(READER_WIDTH_FITS_VIEWPORT_QUERY).matches,
     );
+    const readerWidthOptions = useRef<HTMLDivElement>(null);
+    const restoreWidthFocus = useRef(false);
     useEffect(() => {
         const viewport = window.matchMedia(READER_WIDTH_FITS_VIEWPORT_QUERY);
-        const update = () => setReaderWidthFitsViewport(viewport.matches);
-        update();
+        const update = () => {
+            restoreWidthFocus.current = Boolean(readerWidthOptions.current?.contains(document.activeElement));
+            setReaderWidthFitsViewport(viewport.matches);
+        };
+        setReaderWidthFitsViewport(viewport.matches);
         viewport.addEventListener('change', update);
         return () => viewport.removeEventListener('change', update);
     }, []);
+    useLayoutEffect(() => {
+        if (!restoreWidthFocus.current) return;
+        restoreWidthFocus.current = false;
+        const group = readerWidthOptions.current;
+        const active = document.activeElement;
+        if (!group || (active !== document.body && !group.contains(active))) return;
+        const target = readerWidthFitsViewport ? group
+            : group.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+        target?.focus();
+    }, [readerWidthFitsViewport]);
     const [lineHeight, setLineHeight] = useState(initialReaderPreferences.lineHeight);
     const [scrollProgress, setScrollProgress] = useState(0);
     const displayScrollProgress = Math.min(scrollProgress < 100 ? 99 : 100, Math.round(scrollProgress));
@@ -3309,7 +3324,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group">
                         <label>Page width</label>
-                        <div className="reader-segmented reader-width-options focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="group" aria-label="Page width" tabIndex={readerWidthFitsViewport ? 0 : undefined}
+                        <div ref={readerWidthOptions} className="reader-segmented reader-width-options focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="group" aria-label="Page width" tabIndex={readerWidthFitsViewport ? 0 : undefined}
                             aria-describedby={readerWidthFitsViewport ? 'reader-width-fitted' : undefined}>
                             {(['narrow', 'standard', 'wide'] as const).map(width => <button key={width} type="button"
                                 onClick={() => changeAppearance(() => setReaderWidth(width))} disabled={readerWidthFitsViewport}
