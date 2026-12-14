@@ -1768,12 +1768,13 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
 /* Keep the no-results message and its recovery actions inside the panel at high zoom. */
 @media (max-width: 220px) {
   .ww-writer-v2 .ww-manage-empty-search {
-    padding-inline: 6px;
+    padding-inline: 4px;
     overflow-wrap: anywhere;
   }
 
   .ww-writer-v2 .ww-manage-empty-search h3 {
-    font-size: clamp(14px, 10vw, 22px);
+    font-size: clamp(13px, 10vw, 22px) !important;
+    line-height: 1.2 !important;
   }
 
   .ww-writer-v2 .ww-manage-empty-search > button {
