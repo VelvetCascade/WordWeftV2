@@ -30,6 +30,13 @@ export const CommunitySession: React.FC<{ user: User | null; onSignIn: () => voi
 };
 export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: string }> = ({ author, date }) => {
   const dateSource = typeof date === 'string' ? date.trim() : '';
+  const yearOnly = /^\d{4}$/u.test(dateSource) && dateSource !== '0000';
+  const monthOnly = /^\d{4}-(?:0[1-9]|1[0-2])$/u.test(dateSource) && !dateSource.startsWith('0000-');
+  const partialCalendar = yearOnly || monthOnly
+    ? new Date(`${dateSource}${yearOnly ? '-01-01' : '-01'}T00:00:00Z`) : null;
+  const partialCalendarLabel = partialCalendar?.toLocaleDateString(undefined, {
+    year: 'numeric', ...(monthOnly ? { month: 'short' } : {}), timeZone: 'UTC',
+  });
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateSource);
   const datePrefix = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/.exec(dateSource)?.[0];
   // An old timestamp without an offset is not an exact instant. An assumed
@@ -49,7 +56,10 @@ export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: s
   const authorId = typeof author?.id === 'string' && author.id.trim() ? author.id.trim() : null;
   const identity = <><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author?.avatarUrl} alt="" fallbackLabel={authorName} className="community-avatar-image" /></span><bdi dir="auto">{authorName}</bdi></>;
   return <div className="community-author relative !block min-h-[38px] ps-12">
-  {authorId ? <a href={`/author/${encodeURIComponent(authorId)}`} className="community-author-name">{identity}</a> : <span className="community-author-name">{identity}</span>}<span className="community-badges">{knownCommunityBadges(author?.badges).map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date != null && (calendarValid && formattedDate && Number.isFinite(formattedDate.getTime())
+  {authorId ? <a href={`/author/${encodeURIComponent(authorId)}`} className="community-author-name">{identity}</a> : <span className="community-author-name">{identity}</span>}<span className="community-badges">{knownCommunityBadges(author?.badges).map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date != null && (partialCalendarLabel
+    ? (monthOnly ? <time dateTime={dateSource}>{partialCalendarLabel} · Day unavailable</time>
+      : <span className="community-muted text-xs">{partialCalendarLabel} · Month and day unavailable</span>)
+    : calendarValid && formattedDate && Number.isFinite(formattedDate.getTime())
     ? <time dateTime={dayOnly ?? dateSource}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', year: dateYear === currentYear ? undefined : 'numeric', ...(dayOnly ? { timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit' }) })}{floatingDay && ' · Time zone unavailable'}</time>
     : <span className="community-muted text-xs">Date unavailable</span>)}
 </div>;
