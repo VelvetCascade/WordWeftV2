@@ -992,8 +992,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             setQuoteTooltipPos(null);
             setSelectedQuote('');
         };
+        const repositionQuoteAction = () => {
+            const selection = window.getSelection();
+            if (!selection?.rangeCount || selection.isCollapsed || readerQuoteText(selection, contentRef.current) !== selectedQuote) return;
+            const rect = selection.getRangeAt(0).getBoundingClientRect();
+            setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 50 });
+        };
         document.addEventListener('selectionchange', dismissStaleQuote);
-        return () => document.removeEventListener('selectionchange', dismissStaleQuote);
+        window.addEventListener('resize', repositionQuoteAction);
+        return () => {
+            document.removeEventListener('selectionchange', dismissStaleQuote);
+            window.removeEventListener('resize', repositionQuoteAction);
+        };
     }, [quoteTooltipPos, selectedQuote]);
     const [shareInitialTab, setShareInitialTab] = useState<'quick' | 'story' | 'quote'>('quick');
 
@@ -2894,7 +2904,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         quoteSelectionAnchorRef.current = element?.closest<HTMLElement>('.reader-comment-block') ?? contentRef.current;
                         const rect = range.getBoundingClientRect();
                         setSelectedQuote(text);
-                        setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 44 });
+                        setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 50 });
                     } else {
                         quoteSelectionAnchorRef.current = null;
                         setQuoteTooltipPos(null);
@@ -3384,8 +3394,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             )}
             {quoteTooltipPos && selectedQuote && (
                 <button
-                    style={{ position: 'absolute', left: quoteTooltipPos.x, top: quoteTooltipPos.y, transform: 'translateX(-50%)' }}
-                    className="ww-reader-quote-action z-50 bg-accent text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg hover:bg-primary transition-colors whitespace-nowrap"
+                    style={{ position: 'absolute', left: `clamp(64px, ${quoteTooltipPos.x}px, calc(100vw - 64px))`, top: quoteTooltipPos.y, transform: 'translateX(-50%)' }}
+                    className="ww-reader-quote-action min-h-11 z-50 bg-accent text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg hover:bg-primary transition-colors whitespace-nowrap"
                     onMouseDown={e => e.preventDefault()}
                     onClick={event => {
                         quoteCardReturnRef.current = event.detail === 0 ? quoteSelectionAnchorRef.current : null;
