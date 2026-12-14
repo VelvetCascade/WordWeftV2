@@ -6,6 +6,7 @@ import { communityNotificationPostTarget } from '../utils/community';
 import { isNavigationLocked, navigatePath, restoreLockedNavigation } from '../utils/navigation';
 import { notificationCopy, notificationDestinationExpected, notificationEntityId } from '../utils/notificationPresentation';
 import { ResilientImage } from './ResilientImage';
+import { hasActiveModal } from '../utils/onboarding';
 import '../styles/notification-toast.css';
 
 interface NotificationToastProps {
@@ -43,11 +44,24 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         return () => document.removeEventListener('visibilitychange', update);
     }, []);
 
+    const [pausedByModal, setPausedByModal] = useState(false);
+    useLayoutEffect(() => {
+        if (!notification) { setPausedByModal(false); return; }
+        const update = () => setPausedByModal(hasActiveModal());
+        update();
+        const observer = new MutationObserver(update);
+        observer.observe(document.body, {
+            subtree: true, childList: true, attributes: true,
+            attributeFilter: ['role', 'aria-modal', 'aria-hidden', 'inert', 'hidden'],
+        });
+        return () => observer.disconnect();
+    }, [notification]);
+
     useEffect(() => {
-        if (!notification || isHovered || hasFocus || pageHidden) return;
+        if (!notification || isHovered || hasFocus || pageHidden || pausedByModal) return;
         const timer = window.setTimeout(onDismiss, 5000);
         return () => window.clearTimeout(timer);
-    }, [notification, isHovered, hasFocus, pageHidden, onDismiss]);
+    }, [notification, isHovered, hasFocus, pageHidden, pausedByModal, onDismiss]);
 
     useEffect(() => {
         setBlockedDestination(null);
@@ -142,7 +156,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     const Body = href ? 'a' : 'div';
 
     return (
-            <div className="ww-notification-toast" data-visible={isVisible} onKeyDown={event => {
+            <div className="ww-notification-toast" data-visible={isVisible} aria-hidden={pausedByModal || undefined} inert={pausedByModal}
+                style={pausedByModal ? { visibility: 'hidden' } : undefined} onKeyDown={event => {
                 if (event.key !== 'Escape' || event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
                 event.preventDefault();
                 event.stopPropagation();
