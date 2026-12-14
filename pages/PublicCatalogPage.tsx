@@ -264,7 +264,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     <h2 tabIndex={-1} data-catalog-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
                     <a href={route.page > 1 ? route.path : '/category'} className="wv-button wv-button-primary">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
-                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button mt-2">Search for <bdi dir="auto">{route.value}</bdi> <ArrowRight size={16} aria-hidden="true" /></a>}
+                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button wv-catalog-genre-search mt-2"><span>Search for <bdi dir="auto">{route.value}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a>}
                 </section>}
             </>}
             {(route.page > 1 || canOpenNextPage || canCheckNextPage) && (

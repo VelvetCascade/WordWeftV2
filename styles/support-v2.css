@@ -1439,3 +1439,28 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep search by genre reachable when a catalogue collection has no stories. */
+.wv-public-catalog .wv-empty .wv-catalog-genre-search {
+  max-inline-size: 100%;
+  min-inline-size: 44px;
+  overflow-wrap: anywhere;
+}
+
+.wv-public-catalog .wv-catalog-genre-search > span {
+  min-inline-size: 0;
+}
+
+@media (max-width: 220px) {
+  .wv-public-catalog .wv-empty:has(.wv-catalog-genre-search) {
+    padding-inline: 5px;
+  }
+
+  .wv-public-catalog .wv-empty .wv-catalog-genre-search {
+    padding-inline: 3px;
+  }
+
+  .wv-public-catalog .wv-catalog-genre-search > svg {
+    display: none;
+  }
+}

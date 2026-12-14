@@ -654,7 +654,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     {unconfirmedEmpty ? <>WordWeft reported matches for <strong><bdi dir="auto">“{query}”</bdi></strong> but didn’t receive the results. Try loading them again.</>
                                         : <>{emptyLabel === 'results' ? "We couldn't find anything matching" : `We couldn't find any ${emptyLabel} matching`} <strong><bdi dir="auto">“{query}”</bdi></strong>. Try different keywords, check your spelling, or broaden your search.</>}
                                 </p>
-                                <div className="ww-search-recovery">{unconfirmedEmpty && <button type="button" className="ww-recovery-action" onClick={event => {
+                                <div className="ww-search-recovery">{unconfirmedEmpty && <button type="button" className="ww-recovery-action ww-search-retry-matches" onClick={event => {
                                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                         searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
                                     }
@@ -662,7 +662,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 }}>Retry search results</button>}<button type="button" className="ww-recovery-action" onClick={() => {
                                     resultsSearchInput.current?.focus();
                                     resultsSearchInput.current?.select();
-                                }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action" href={`/search?q=${encodeURIComponent(word)}`}>Search <bdi dir="auto">“{word}”</bdi></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}><span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="auto">{genre.name}</bdi> · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</span></a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action ww-search-recovery-query" href={`/search?q=${encodeURIComponent(word)}`}><span>Search <bdi dir="auto">“{word}”</bdi></span></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}><span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="auto">{genre.name}</bdi> · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</span></a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 

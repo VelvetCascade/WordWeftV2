@@ -323,3 +323,36 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     text-underline-offset: 3px;
   }
 }
+
+/* Keep the retry for not-yet-loaded search matches inside its empty-state card. */
+@media (max-width: 220px) {
+  .ww-app .search-results-page .search-results-empty:has(.ww-search-retry-matches) {
+    padding-inline: 4px;
+  }
+
+  .ww-app .search-results-page .ww-search-recovery:has(.ww-search-retry-matches) {
+    inline-size: 100%;
+  }
+
+  .ww-app .search-results-page .ww-search-retry-matches {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Long suggested search terms should wrap instead of widening the results page. */
+.ww-app .search-results-page .ww-search-recovery {
+  max-inline-size: 100%;
+}
+
+.ww-app .search-results-page .ww-search-recovery-query {
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ww-app .search-results-page .ww-search-recovery-query > span {
+  min-inline-size: 0;
+}
