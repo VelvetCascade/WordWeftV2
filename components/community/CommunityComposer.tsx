@@ -10,6 +10,21 @@ import { CommunityModal } from './CommunityShared';
 import { ResilientImage } from '../ResilientImage';
 
 const POST_TITLE_LIMIT = 140;
+
+function pasteSingleLineWithinLimit(event: React.ClipboardEvent<HTMLInputElement>, limit: number, update: (value: string) => void) {
+  const field = event.currentTarget;
+  const raw = event.clipboardData.getData('text/plain');
+  const pasted = raw.replace(/[\r\n]+/g, ' ');
+  const start = field.selectionStart ?? 0;
+  const end = field.selectionEnd ?? start;
+  const excess = Math.max(0, field.value.length - (end - start) + pasted.length - limit);
+  if (excess || raw !== pasted) event.preventDefault();
+  if (!excess && raw !== pasted) {
+    field.setRangeText(pasted, start, end, 'end');
+    update(field.value);
+  }
+  return excess;
+}
 const readAttachmentChapterLabel = (chapter: AttachmentChoice['chapters'][number]) => {
   const title = typeof chapter.title === 'string' ? chapter.title.trim() : '';
   const ordinal = Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : '';
@@ -349,12 +364,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'}
           onChange={event => { setTitlePasteWarning(0); patch({ title: event.target.value }); }}
           onPaste={event => {
-            const field = event.currentTarget;
-            const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-            const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-            const excess = Math.max(0, field.value.length - selected + pasted.length - POST_TITLE_LIMIT);
-            setTitlePasteWarning(excess);
-            if (excess) event.preventDefault();
+            setTitlePasteWarning(pasteSingleLineWithinLimit(event, POST_TITLE_LIMIT, title => patch({ title })));
           }} />
         <small id={titleLengthId}>{draft.title.length.toLocaleString()}/{POST_TITLE_LIMIT.toLocaleString()} characters</small>
         {titlePasteWarning > 0 && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten the title by {titlePasteWarning.toLocaleString()} {titlePasteWarning === 1 ? 'character' : 'characters'} to fit.</small>}
@@ -364,13 +374,11 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {(index + 1).toLocaleString()}</span><input dir="auto" data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={[index === invalidPollOption ? pollOptionsErrorId : '', index === pollPasteWarningIndex ? `${pollOptionsErrorId}-paste-${index}` : ''].filter(Boolean).join(' ') || undefined} placeholder={`Option ${(index + 1).toLocaleString()}`}
         onChange={event => { setPollPasteWarningIndex(null); patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) }); }}
         onPaste={event => {
-          const field = event.currentTarget;
-          const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-          const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-          const excess = field.value.length - selected + pasted.length - 100;
-          setPollPasteExcess(Math.max(0, excess));
+          const excess = pasteSingleLineWithinLimit(event, 100, value => {
+            patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? value : text) });
+          });
+          setPollPasteExcess(excess);
           setPollPasteWarningIndex(excess > 0 ? index : null);
-          if (excess > 0) event.preventDefault();
         }} />{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. Shorten this option by {pollPasteExcess.toLocaleString()} {pollPasteExcess === 1 ? 'character' : 'characters'} to fit.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${(index + 1).toLocaleString()}`} onClick={event => {
         const options = draft.pollOptions!;
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
