@@ -11,7 +11,7 @@ import { ChevronLeftIcon, ChevronRightIcon, Bars3Icon, BookmarkIcon, BookmarkIco
 import { useTheme } from '../contexts/ThemeContext';
 import * as api from '../api/client';
 import { discussLink } from '../utils/community';
-import { ResilientImage } from '../components/ResilientImage';
+import { ChapterIllustration, ResilientImage } from '../components/ResilientImage';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useFeedback } from '../contexts/FeedbackContext';
 import { CharacterPreview } from '../components/CharacterPreview';
@@ -2789,6 +2789,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         (typeof character?.name === 'string' && decodeDisplayEntities(character.name).trim()) || 'Unknown character';
     const parseOptions = {
         replace: (domNode: any) => {
+            if (domNode.type === 'tag' && domNode.name === 'img' && domNode.attribs) {
+                return <ChapterIllustration {...attributesToProps(domNode.attribs)} />;
+            }
             // Handle Mentions
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-type'] === 'mention') {
                 const id = domNode.attribs['data-id'];

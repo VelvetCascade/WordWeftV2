@@ -3,7 +3,7 @@ import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { ReaderTable } from '../components/ReaderTable';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
-import { ResilientImage } from '../components/ResilientImage';
+import { ChapterIllustration, ResilientImage } from '../components/ResilientImage';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import type { User, Character, ContentWarning, Chapter } from '../types';
 import { ArrowLeftIcon, EyeIcon, XMarkIcon, ShareIcon, CheckCircleIcon } from '../components/icons/Icons';
@@ -141,6 +141,9 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const unavailableMention = (label: React.ReactNode) => <span><bdi dir="auto">{label}</bdi>{' '}<small className="font-normal">(character entry unavailable)</small></span>;
     const options = {
         replace: (domNode: any) => {
+            if (domNode.type === 'tag' && domNode.name === 'img' && domNode.attribs) {
+                return <ChapterIllustration {...attributesToProps(domNode.attribs)} />;
+            }
             if (domNode.type === 'tag' && domNode.name === 'pre') {
                 return <ReaderCodeBlock {...attributesToProps(domNode.attribs)}>{domToReact(domNode.children, options)}</ReaderCodeBlock>;
             }

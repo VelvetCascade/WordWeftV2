@@ -77,3 +77,11 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
         />
     );
 };
+
+/** A failed manuscript illustration should not hide its text description. */
+export const ChapterIllustration = (image: React.ImgHTMLAttributes<HTMLImageElement>) => {
+    const alt = typeof image.alt === 'string' ? image.alt.trim() : '';
+    return <ResilientImage {...image} variant="cover" alt={alt} loading={image.loading ?? 'eager'}
+        className={`${image.className ?? ''} reader-content-illustration`}
+        fallbackMessage={alt ? `Illustration unavailable: ${alt}` : 'Illustration unavailable'} />;
+};
