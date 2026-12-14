@@ -1355,3 +1355,59 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the Hook Feed's empty-state actions inside the card. */
+@media (max-width: 185px) {
+  .wv-hooks .wv-hook-empty {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-hooks .wv-hook-empty > .wv-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wv-hooks .wv-hook-empty > .wv-actions > .wv-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    justify-content: center;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the full-genre-list recovery action inside the taste dialog. */
+@media (max-width: 185px) {
+  html .ww-app .wv-hooks .wv-taste-panel {
+    min-inline-size: 0;
+    padding-inline: 4px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-app .wv-hooks .wv-taste-header {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ww-app .wv-hooks .wv-taste-header > div {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .wv-hooks .wv-taste-panel > .wv-error {
+    min-inline-size: 0;
+    padding-inline: 4px;
+  }
+
+  .wv-hooks .wv-taste-panel > .wv-error > .wv-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    justify-content: center;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
