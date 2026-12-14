@@ -2990,7 +2990,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <span><small>Back to story</small><strong dir="auto" title={storyDisplayTitle}>{storyDisplayTitle}</strong></span>
                     </a></div>
                     <div className="reader-header-chapter">
-                        <span>Chapter {(currentChapterIndex + 1).toLocaleString()}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length.toLocaleString()}` : ` · ${releasedChapters.length.toLocaleString()} released`}</span>
+                        <span>{book.chapterRosterIncomplete ? 'Chapter list incomplete' : <>Chapter {(currentChapterIndex + 1).toLocaleString()}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length.toLocaleString()}` : ` · ${releasedChapters.length.toLocaleString()} released`}</>}</span>
                         <strong dir="auto" title={chapterDisplayTitle}>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
