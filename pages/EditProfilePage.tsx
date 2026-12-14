@@ -125,6 +125,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   // Genres
   const [selectedGenres, setSelectedGenres] = useState<string[]>(draft?.selectedGenres ?? user.favoriteGenres ?? []);
+  const genresToRemoveBeforeAdding = selectedGenres.length - MAX_FAVORITE_GENRES + 1;
+  const genreLimitRecovery = genresToRemoveBeforeAdding > 1
+    ? `Remove ${genresToRemoveBeforeAdding.toLocaleString()} genres to add a new one.`
+    : 'Remove one to add another.';
   const [allGenres, setAllGenres] = useState<string[]>([]);
   const [genreLoad, setGenreLoad] = useState<'loading' | 'ready' | 'partial' | 'error'>('loading');
   const genreChoicesReady = genreLoad === 'ready' || genreLoad === 'partial';
@@ -366,7 +370,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setGenreError(null);
     } else {
       if (selectedGenres.length >= MAX_FAVORITE_GENRES) {
-        setGenreError(`Choose up to ${MAX_FAVORITE_GENRES} favorite genres. Remove one before adding another.`);
+        setGenreError(`Choose up to ${MAX_FAVORITE_GENRES.toLocaleString()} favorite genres. ${genreLimitRecovery}`);
         return;
       }
       setSelectedGenres(prev => [...prev, genre]);
@@ -888,7 +892,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 }}>Clear</button>}
               </div>
               {genreChoicesReady && genreSearch.trim() && !genreSearchComposing.current && filteredGenres.length > 0 && <p role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{filteredGenres.length.toLocaleString()} {filteredGenres.length === 1 ? 'match' : 'matches'} in the genres shown.</p>}
-              <p id={favoritesFull ? "favorite-genre-limit" : undefined} tabIndex={favoritesFull ? -1 : undefined} role="status" className="mb-2 text-xs font-medium text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">{selectedGenres.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} favorites selected.{favoritesFull && " Remove one to add another."}</p>
+              <p id={favoritesFull ? "favorite-genre-limit" : undefined} tabIndex={favoritesFull ? -1 : undefined} role="status" className="mb-2 text-xs font-medium text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">{selectedGenres.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} favorites selected.{favoritesFull && ` ${genreLimitRecovery}`}</p>
               <div id="profile-favorite-genre-options" className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
                 {filteredGenres.map(genre => (
                   <button
