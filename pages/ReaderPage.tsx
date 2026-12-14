@@ -2825,9 +2825,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const count = paragraphCommentCount(index);
                 const discussionLabel = count > 0 ? `Open ${count.toLocaleString()} paragraph ${count === 1 ? 'comment' : 'comments'}` : 'Comment on this paragraph';
                 const blockProps = attributesToProps(domNode.attribs);
-                // Set direction on prose itself, not on the surrounding controls.
-                // Existing explicit direction on a paragraph or its authored parent still wins.
-                if (domNode.name === 'p' && !blockProps.dir && !blockProps.style?.direction) {
+                // Set direction on prose and headings, not on the surrounding controls.
+                // The author's explicit direction on the block or one of its parents wins.
+                if (/^(p|h[1-6])$/.test(domNode.name) && !blockProps.dir && !blockProps.style?.direction) {
                     let ancestor = domNode.parent;
                     while (ancestor && !ancestor.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(ancestor.attribs?.style ?? '')) {
                         ancestor = ancestor.parent;
