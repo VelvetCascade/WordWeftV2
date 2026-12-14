@@ -904,3 +904,16 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     flex: none;
   }
 }
+
+@media (max-width:160px) {
+  .wv-about-origin > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-about-origin > summary > svg {
+    justify-self: end;
+  }
+}
