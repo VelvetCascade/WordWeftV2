@@ -778,7 +778,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             return { ...readReaderPreferences(null, globalTheme), lampMode: 'off' as const };
         }
     });
-    const [book, setBook] = useState<Book | null>(null);
+    const [book, setBook] = useState<(Book & { chapterRosterIncomplete?: boolean }) | null>(null);
     const { hasReleaseAnnouncement, floatingRelease, releaseDayKey, releaseCalendarDate, nextReleaseTime } = storyReleasePresentation(book?.nextScheduledReleaseAt);
     const releaseClock = useReleaseClock(nextReleaseTime);
     const [isLoading, setIsLoading] = useState(true);
@@ -2742,8 +2742,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         ? { iso: new Date(nextReleaseTime).toISOString(), display: new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' }) }
         : null;
     const allReleasedRead = isReadingFinished(book.chapters, mergeReadingSnapshots(readingProgress, [{ chapterId: chapter.id, chapterIndex: currentChapterIndex, progress: Math.max(scrollProgress, observedProgressRef.current.get(chapter.id)?.progress ?? 0), scrollPosition: window.scrollY, timestamp: Date.now() }], book.chapters));
-    const laterReleaseUnknown = nextReleasedIndex < 0 && book.chapters.some((item, index) =>
-        index > currentChapterIndex && item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published');
+    const laterReleaseUnknown = nextReleasedIndex < 0 && (book.chapterRosterIncomplete || book.chapters.some((item, index) =>
+        index > currentChapterIndex && item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published'));
     const endingStatus = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
     const storyComplete = allReleasedRead && endingStatus === 'completed' && !laterReleaseUnknown;
     const earlierUnfinishedIndex = currentUser && nextReleasedIndex < 0 && !allReleasedRead

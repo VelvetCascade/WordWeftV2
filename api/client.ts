@@ -528,13 +528,21 @@ export async function getBooksByGenre(genre: string, filters: {
     return data;
 }
 
-export async function getBookById(id: string): Promise<Book | null> {
+export async function getBookById(id: string): Promise<(Book & { chapterRosterIncomplete: boolean }) | null> {
     const response = await fetchWithTimeout(`${API_BASE_URL}/books/${encodeURIComponent(id)}`, {
         headers: getHeaders(),
         cache: 'no-store',
     });
     if (response.status === 404) return null;
-    return mapBackendBookToFrontend(await handleResponse(response));
+    const payload = await handleResponse(response);
+    if (payload == null) return null;
+    const roster = Array.isArray(payload.chapters) ? payload.chapters : null;
+    const chapterRosterIncomplete = !roster || roster.some((row: unknown) => !row || typeof row !== 'object'
+        || !('id' in row) || typeof row.id !== 'string' || !row.id.trim());
+    return {
+        ...mapBackendBookToFrontend(payload),
+        chapterRosterIncomplete,
+    };
 }
 
 export async function getAuthorById(id: string): Promise<Author | null> {
