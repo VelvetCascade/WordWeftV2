@@ -324,3 +324,79 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the featured genres heading and its All genres link together. */
+@media (max-width: 185px) {
+  .v2-discovery .v2-section-heading:has(#genres-heading) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-discovery .v2-section-heading:has(#genres-heading) > div {
+    min-inline-size: 0;
+  }
+
+  .v2-discovery .v2-section-heading:has(#genres-heading) > a {
+    flex-wrap: wrap;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    gap: 3px;
+  }
+
+  .v2-discovery .v2-section-heading:has(#genres-heading) > a > svg {
+    flex: none;
+  }
+}
+
+/* Keep the featured-book retry button tappable at high zoom. */
+@media (max-width: 185px) {
+  .v2-hero-books:has(> .v2-hero-catalog-state) {
+    height: auto;
+  }
+
+  .v2-hero-catalog-state {
+    height: auto;
+    padding: 8px 4px;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .v2-hero-catalog-state > button {
+    inline-size: 100%;
+    block-size: auto;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-hero-catalog-state > button > svg {
+    flex: none;
+  }
+}
+
+/* Keep Home's story-shelf retry and its label inside the alert. */
+@media (max-width: 185px) {
+  .v2-discovery .v2-discovery-section > .v2-load-state {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-discovery .v2-discovery-section > .v2-load-state > button {
+    inline-size: 100%;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    flex-direction: column;
+    padding-inline: 2px;
+    gap: 3px;
+  }
+
+  .v2-discovery .v2-discovery-section > .v2-load-state > button > svg {
+    flex: none;
+  }
+}
