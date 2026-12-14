@@ -236,6 +236,19 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [loading, error]);
+  const keyboardReviewResults = useRef<FoundingWriterApplicationStatus | null>(null);
+  useEffect(() => {
+    if (loading || keyboardReviewResults.current !== filter || (!error && loadedFilter !== filter)) return;
+    keyboardReviewResults.current = null;
+    if (document.activeElement !== document.body) return;
+    const target = error ? retryButton.current : applicationCount.current ?? emptyHeading.current;
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    const bounds = target.getBoundingClientRect();
+    if (bounds.top < 90 || bounds.bottom > window.innerHeight - 68) {
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }, [filter, loadedFilter, loading, error]);
   const [movedReview, setMovedReview] = useState<Pick<FoundingWriterApplication, 'storyTitle' | 'status'> | null>(null);
   const applyFilter = (value: typeof filter) => {
     setFilter(value);
@@ -321,7 +334,12 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         </nav>
         {movedReview && <div ref={movedReviewRef} tabIndex={-1} className="fw-admin-message mb-4 rounded-lg">
           <p role="status" className="[overflow-wrap:anywhere]">Review saved. “<bdi dir="auto">{movedReview.storyTitle}</bdi>” is now {statusLabels[movedReview.status].toLowerCase()}.</p>
-          <button type="button" className="fw-secondary-button" onClick={() => chooseFilter(movedReview.status)}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
+          <button type="button" className="fw-secondary-button" onClick={event => {
+            if (event.detail === 0 && document.activeElement === event.currentTarget && dirtyReviews.current.size === 0) {
+              keyboardReviewResults.current = movedReview.status;
+            }
+            chooseFilter(movedReview.status);
+          }}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
         </div>}
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
         {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button ref={retryButton} className="fw-secondary-button scroll-mt-[112px]" type="button" onClick={event => {
