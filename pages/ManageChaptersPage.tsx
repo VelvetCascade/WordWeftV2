@@ -305,11 +305,17 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 setSummaryPasteWarning(0);
                             }} onPaste={event => {
                                 const field = event.currentTarget;
-                                const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                                const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                                const excess = Math.max(0, field.value.length - selected + pasted.length - summaryLimit);
+                                const raw = event.clipboardData.getData('text/plain');
+                                const pasted = raw.replace(/[\r\n]+/g, ' ');
+                                const start = field.selectionStart ?? field.value.length;
+                                const end = field.selectionEnd ?? start;
+                                const excess = Math.max(0, field.value.length - (end - start) + pasted.length - summaryLimit);
                                 setSummaryPasteWarning(excess);
-                                if (excess > 0) event.preventDefault();
+                                if (excess > 0 || pasted !== raw) event.preventDefault();
+                                if (excess === 0 && pasted !== raw) {
+                                    field.setRangeText(pasted, start, end, 'end');
+                                    setSummary(field.value);
+                                }
                             }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
                             <p id="story-details-summary-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{summary.length.toLocaleString()}/{summaryLimit.toLocaleString()} characters</p>
                             {summaryPasteWarning > 0 && <p id="story-details-summary-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the introduction by {summaryPasteWarning.toLocaleString()} {summaryPasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
