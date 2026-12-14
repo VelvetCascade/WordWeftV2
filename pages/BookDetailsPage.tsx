@@ -653,8 +653,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         month: 'long', year: 'numeric', timeZone: 'UTC',
     }) : '';
     const { floatingRelease, releaseDayKey, releaseCalendarDate, nextReleaseTime, releaseDateUnavailable } = storyReleasePresentation(book?.nextScheduledReleaseAt);
-    const releaseClock = useReleaseClock(nextReleaseTime);
+    // A date or month without a zone is not an instant. Wait until the
+    // whole recorded period has ended even in UTC−12 before calling it past.
+    const releaseMonthEnd = releaseMonth ? new Date(`${releaseMonth}-01T00:00:00Z`) : null;
+    if (releaseMonthEnd) releaseMonthEnd.setUTCMonth(releaseMonthEnd.getUTCMonth() + 1);
+    const calendarPeriodEnd = releaseCalendarDate ? releaseCalendarDate.getTime() + 36 * 3_600_000
+        : releaseMonthEnd ? releaseMonthEnd.getTime() + 12 * 3_600_000 : NaN;
+    const releaseClock = useReleaseClock(Number.isFinite(nextReleaseTime) ? nextReleaseTime : calendarPeriodEnd);
     const releaseUpcoming = nextReleaseTime > releaseClock;
+    const calendarAnnouncementPassed = Number.isFinite(calendarPeriodEnd) && releaseClock >= calendarPeriodEnd;
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -2017,8 +2024,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         </dl>
                         <p className="ww-story-publication-meta">{releasedChapterLabel} · {readingStatusLabel}{hasUnknownReleaseStatus && ' · Some chapter release statuses are unavailable'}</p>
                         {Number.isFinite(nextReleaseTime) && <div className="ww-next-release" role="status"><span>{releaseUpcoming ? 'Next chapter' : 'Scheduled release'}</span><strong>{!releaseUpcoming && 'Scheduled for '}<time dateTime={new Date(nextReleaseTime).toISOString()}>{new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' })}</time>{!releaseUpcoming && ' · This time has passed.'}</strong><small>{releaseUpcoming ? (storyAuthorName ? <>Scheduled by <bdi dir="auto">{storyAuthorName}</bdi></> : 'Scheduled chapter release') : 'You can check whether a new chapter has been released.'}</small></div>}
-                        {releaseCalendarDate && <div className="ww-next-release" role="status"><span>Next chapter announced</span><strong><time dateTime={releaseDayKey}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time></strong><small>{floatingRelease ? 'Release time zone unavailable.' : 'No release time was provided.'}</small></div>}
-                        {releaseMonth && <div className="ww-next-release" role="status"><span>Next chapter announced</span><strong><time dateTime={releaseMonth}>{releaseMonthLabel}</time></strong><small>Release day and time unavailable.</small></div>}
+                        {releaseCalendarDate && <div className="ww-next-release" role="status"><span>{calendarAnnouncementPassed ? 'Past release announcement' : 'Next chapter announced'}</span><strong><time dateTime={releaseDayKey}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time></strong><small>{floatingRelease ? 'Release time zone unavailable.' : 'No release time was provided.'}{calendarAnnouncementPassed && ' Check the chapter list to see whether it was released.'}</small></div>}
+                        {releaseMonth && <div className="ww-next-release" role="status"><span>{calendarAnnouncementPassed ? 'Past release announcement' : 'Next chapter announced'}</span><strong><time dateTime={releaseMonth}>{releaseMonthLabel}</time></strong><small>Release day and time unavailable.{calendarAnnouncementPassed && ' Check the chapter list to see whether it was released.'}</small></div>}
                         {releaseDateUnavailable && !releaseMonth && <div className="ww-next-release" role="status"><span>Scheduled release</span><strong>Release date unavailable.</strong><small>You can still check for a new chapter.</small></div>}
                         {((Number.isFinite(nextReleaseTime) && !releaseUpcoming) || releaseCalendarDate || releaseDateUnavailable || (currentReleaseCheck && !chapterListRefresh)) && <div className="mb-4">
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} aria-busy={currentReleaseCheck === 'pending' || undefined} aria-describedby="story-release-check-status" onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>

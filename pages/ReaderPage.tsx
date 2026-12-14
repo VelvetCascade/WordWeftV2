@@ -788,7 +788,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     });
     const [book, setBook] = useState<(Book & { chapterRosterIncomplete?: boolean }) | null>(null);
     const { hasReleaseAnnouncement, floatingRelease, releaseDayKey, releaseCalendarDate, nextReleaseTime } = storyReleasePresentation(book?.nextScheduledReleaseAt);
-    const releaseClock = useReleaseClock(nextReleaseTime);
+    const releaseValue = typeof book?.nextScheduledReleaseAt === 'string' ? book.nextScheduledReleaseAt.trim() : '';
+    const releaseMonth = /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(releaseValue) ? releaseValue : '';
+    const releaseMonthDate = releaseMonth ? new Date(`${releaseMonth}-01T00:00:00Z`) : null;
+    const releaseMonthEnd = releaseMonthDate ? new Date(releaseMonthDate) : null;
+    if (releaseMonthEnd) releaseMonthEnd.setUTCMonth(releaseMonthEnd.getUTCMonth() + 1);
+    // Wait until the recorded month has ended even in UTC−12.
+    const releaseMonthPassedAt = releaseMonthEnd ? releaseMonthEnd.getTime() + 12 * 3_600_000 : NaN;
+    const releaseClock = useReleaseClock(Number.isFinite(nextReleaseTime) ? nextReleaseTime : releaseMonthPassedAt);
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
     const [chapterContentAttempt, setChapterContentAttempt] = useState(0);
@@ -2773,7 +2780,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const laterReleaseUnknown = nextReleasedIndex < 0 && (book.chapterRosterIncomplete || book.chapters.some((item, index) =>
         index > currentChapterIndex && item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published'));
     const endingStatus = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
-    const calendarReleaseAnnouncement = releaseCalendarDate ? <>Next chapter announced for <time dateTime={releaseDayKey}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>. {floatingRelease ? 'Release time zone unavailable.' : 'No release time was provided.'}</> : null;
+    const calendarReleaseAnnouncement = releaseCalendarDate
+        ? <>Next chapter announced for <time dateTime={releaseDayKey}>{releaseCalendarDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time>. {floatingRelease ? 'Release time zone unavailable.' : 'No release time was provided.'}</>
+        : releaseMonthDate ? <>{releaseClock >= releaseMonthPassedAt ? 'Past release announcement: ' : 'Next chapter announced for '}<time dateTime={releaseMonth}>{releaseMonthDate.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' })}</time>. Release day and time unavailable.{releaseClock >= releaseMonthPassedAt && ' Check the story for the latest release.'}</>
+        : null;
     const releaseTimePassed = Number.isFinite(nextReleaseTime) && nextReleaseTime <= releaseClock;
     const storyComplete = allReleasedRead && endingStatus === 'completed' && !laterReleaseUnknown && !releaseTimePassed && !upcomingReleaseLabel && !calendarReleaseAnnouncement;
     const earlierUnfinishedIndex = currentUser && nextReleasedIndex < 0 && !allReleasedRead
