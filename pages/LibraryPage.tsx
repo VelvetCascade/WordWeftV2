@@ -1210,6 +1210,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         : null;
     const visibleBookIds = new Set(renderedShelfBooks.map(book => book.id));
     const searchUnavailableForHiddenStories = allSavedStoriesHidden || selectedShelfStoriesHidden;
+    const hiddenStoryRecoveryVisible = searchUnavailableForHiddenStories && shelfBooks.length === 0 && !resumeBook && !reviewingSelection
+        && (activeView === 'all' || (!isProgressLoading && !loadError))
+        && (!hasSearchQuery || (!searchMatchesOtherStatuses && !searchMatchesAllShelves));
+    const readingPreferencesRecovery = <a href="/edit-profile?section=preferences"
+        className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review reading preferences</a>;
     const hiddenSearchTitle = 'Search can’t include hidden stories.';
     const hiddenSearchDetail = allSavedStoriesHidden
         ? 'Your reading preferences hide your saved stories. Search only checks visible stories.'
@@ -1452,7 +1457,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         }}>Edit search</button><button type="button" onClick={event => {
                             resetBookSearch();
                             bookSearchInputRef.current?.focus({ preventScroll: event.detail !== 0 });
-                        }}>Clear search</button></div> : shelfStatusEmptyState ? <button type="button" onClick={event => {
+                        }}>Clear search</button>{hiddenStoryRecoveryVisible && readingPreferencesRecovery}</div> : hiddenStoryRecoveryVisible
+                            ? <div className={`flex flex-wrap gap-2 ${allSavedStoriesHidden ? 'justify-center' : ''}`}>{readingPreferencesRecovery}<a href="/category">Find your next story</a></div> : shelfStatusEmptyState ? <button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingShelfRecoveryFocus.current = { shelfId: activeShelf.id, query };
                             chooseView('all');
                         }}>Show all stories</button> : activeView === 'reading' && hasSavedStories ? <button type="button" onClick={event => {
