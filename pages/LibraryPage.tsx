@@ -1,3 +1,4 @@
+import { matureStoryAgeEligibility } from '../utils/profilePresentation';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { Book, BookProgress, LibraryBook, Shelf, User } from '../types';
@@ -742,11 +743,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const matureContentAllowed = useMemo(() => {
         if (user.allowMatureContent !== true) return false;
         if (!user.dateOfBirth) return true;
-        const birthday = new Date(user.dateOfBirth);
-        const now = new Date();
-        let age = now.getFullYear() - birthday.getFullYear();
-        if (now < new Date(now.getFullYear(), birthday.getMonth(), birthday.getDate())) age--;
-        return age >= 18;
+        return matureStoryAgeEligibility(user.dateOfBirth) === true;
     }, [user.allowMatureContent, user.dateOfBirth]);
     const hasHiddenMatureStories = !matureContentAllowed && user.library.some(shelf =>
         shelf.id !== '1' && shelf.name !== 'My List' && shelf.books.some(isMatureBook));

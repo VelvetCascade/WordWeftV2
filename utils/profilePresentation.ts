@@ -52,3 +52,13 @@ export const summarizeStoryCount = (books: ReadonlyArray<{ viewCount?: unknown; 
     };
 };
 
+
+// A profile birthday is a calendar date, not a UTC instant to convert to local time.
+export const matureStoryAgeEligibility = (value: string, today = new Date()) => {
+  const birthday = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + 'T00:00:00Z') : null;
+  if (!birthday || !Number.isFinite(birthday.getTime()) || birthday.toISOString().slice(0, 10) !== value) return null;
+  const years = today.getFullYear() - birthday.getUTCFullYear();
+  const birthdayNotReached = today.getMonth() < birthday.getUTCMonth() ||
+    (today.getMonth() === birthday.getUTCMonth() && today.getDate() < birthday.getUTCDate());
+  return years - Number(birthdayNotReached) >= 18;
+};
