@@ -72,3 +72,47 @@
     text-underline-offset: 4px;
   }
 }
+
+@media (max-width:190px) {
+  .ww-inbox-controls > nav {
+    inline-size: 100%;
+    min-inline-size: 0;
+    flex-direction: column;
+  }
+
+  .ww-inbox-controls > nav > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    font-size: clamp(11px, 10vw, 13px);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Fit the inbox empty message and its next action at high zoom. */
+@media (max-width:190px) {
+  .ww-studio-comments > .ww-studio-empty {
+    grid-template-columns: minmax(0, 1fr);
+    max-inline-size: 100%;
+    padding-inline: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-studio-comments > .ww-studio-empty > h2 {
+    font-size: 13px;
+  }
+
+  .ww-studio-comments > .ww-studio-empty > .ww-studio-text-link {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+  }
+}

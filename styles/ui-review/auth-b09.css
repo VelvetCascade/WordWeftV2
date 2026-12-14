@@ -17,3 +17,18 @@
   flex-shrink: 0;
   margin-top: 0;
 }
+
+@media (max-width:160px) {
+  .account-v2-auth .ww-auth-card > .ww-auth-switch {
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-auth .ww-auth-card > .ww-auth-switch > button {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    margin-inline: 0;
+    padding-inline: 1px;
+    font-size: 12px;
+  }
+}
