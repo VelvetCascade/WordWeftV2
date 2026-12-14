@@ -257,8 +257,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         }
     }, [currentUser]);
 
-    const checkPreferences = async () => {
+    const checkPreferences = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (checkingPreferences || !viewerId) return;
+        const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+        const checkedKey = preferenceError?.settingsUncertain ? preferenceError.key : null;
         setCheckingPreferences(true);
         setPreferenceCheckFailed(false);
         try {
@@ -273,7 +275,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             setPreferenceError(null);
             onPreferencesChange?.(refreshed.notificationPreferences);
             requestAnimationFrame(() => {
-                if (prefViewer.current === viewerId && document.activeElement === document.body) preferencesHeading.current?.focus();
+                if (prefViewer.current !== viewerId || document.activeElement !== document.body) return;
+                const heading = preferencesHeading.current;
+                const receipt = keyboard && checkedKey
+                    ? heading?.closest('.ww-notification-preferences')?.querySelector<HTMLElement>(`[data-checked-notification-preference="${checkedKey}"]`)
+                    : null;
+                const target = receipt ?? heading;
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: 'center', behavior: 'instant' });
             });
         } catch {
             if (prefViewer.current === viewerId) setPreferenceCheckFailed(true);
@@ -489,7 +498,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 : preferenceCheckFailed ? 'Your notification preferences still couldn’t be confirmed. No changes were submitted.'
                                 : 'Some saved notification preferences couldn’t be confirmed. Check them again before making changes.'}</p>
                             <button type="button" className="ww-notification-clear-search mt-2 min-h-11" aria-describedby="notification-pref-check"
-                                aria-disabled={checkingPreferences || undefined} onClick={() => void checkPreferences()}>Check saved preferences</button>
+                                aria-disabled={checkingPreferences || undefined} onClick={event => void checkPreferences(event)}>Check saved preferences</button>
                         </div> : [
                             { key: 'follows' as const, label: 'Follows', desc: 'When someone follows you' },
                             { key: 'comments' as const, label: 'Comments', desc: 'Comments on your chapters and replies' },
@@ -506,14 +515,14 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     </p>
                                     {preferenceError?.key === key && <p id={`notification-pref-error-${key}`} role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{preferenceError.message} {preferenceError.settingsUncertain ? <>Previously shown: {label} notifications {preferences[key] ? "on" : "off"}.</> : <>{label} notifications are still {preferences[key] ? "on" : "off"}.</>}{preferenceError.detail && <span dir="auto" className="mt-1 block text-start">{preferenceError.detail}</span>}</p>}
                                     {preferenceError?.key === key && preferenceError.settingsUncertain && <div className="mt-2">
-                                        <button type="button" className="ww-notification-clear-search min-h-11" aria-disabled={checkingPreferences || undefined} aria-describedby={`notification-pref-error-${key}`} onClick={() => void checkPreferences()}>{checkingPreferences ? 'Checking saved preference…' : 'Check saved preference'}</button>
+                                        <button type="button" className="ww-notification-clear-search min-h-11" aria-disabled={checkingPreferences || undefined} aria-describedby={`notification-pref-error-${key}`} onClick={event => void checkPreferences(event)}>{checkingPreferences ? 'Checking saved preference…' : 'Check saved preference'}</button>
                                         <p className="text-xs">Check the saved setting before changing notification preferences again.</p>
                                         {preferenceCheckFailed && <p role="status" className="text-xs">The saved preference still couldn’t be confirmed.</p>}
                                     </div>}
                                     <div role="status">
                                         {pendingPreference === key && <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">Saving this notification preference…</p>}
                                         {checkedPreference?.viewerId === viewerId && checkedPreference?.key === key &&
-                                            <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">Checked saved setting: {label} notifications are {preferences[key] ? 'on' : 'off'}.</p>}
+                                            <p data-checked-notification-preference={key} tabIndex={-1} className="mt-1 text-xs text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">Checked saved setting: {label} notifications are {preferences[key] ? 'on' : 'off'}.</p>}
                                         {preferenceReceipt?.viewerId === viewerId && preferenceReceipt?.key === key
                                             && <p className="mt-1 text-xs text-text-body dark:text-dark-text-body">{label} notifications are now {preferences[key] ? "on" : "off"}.</p>}
                                     </div>
