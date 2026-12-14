@@ -1269,3 +1269,65 @@
     transform: translateY(0);
   }
 }
+
+/* Keep the chapter overview and its full-list link inside a zoomed pane. */
+@media (max-width: 180px) {
+  .ww-story-page.ww-story-v2 .ww-story-contents-rail {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-view-contents {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    min-inline-size: 44px;
+    padding-block: 4px;
+    text-align: start;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-view-contents > svg {
+    flex: none;
+  }
+}
+
+/* Chapter markers must leave room for the Like action at high zoom. */
+@media (max-width: 180px) {
+  .ww-story-page.ww-story-v2 .ww-story-full-contents {
+    padding-inline: 5px;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-chapter-timeline-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-inline: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-chapter-timeline-row::before {
+    display: none;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-chapter-timeline-row > .ww-chapter-timeline-marker {
+    position: static;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-chapter-timeline-stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-chapter-timeline-stats > :is(span, button) {
+    flex-direction: column;
+    align-items: flex-start;
+    white-space: normal;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-chapter-timeline-stats > button {
+    min-block-size: 44px;
+    text-align: start;
+  }
+}
