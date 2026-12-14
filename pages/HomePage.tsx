@@ -600,6 +600,8 @@ function readHomeSortMode(viewerId: string | null): HomeSortMode {
     && isHomeSortMode(saved.mode) ? saved.mode : 'most_read';
 }
 
+const emptyGenreShelves: Record<string, Book[]> = {};
+
 export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = null }) => {
   const [books, setBooks] = useState<api.ListedBook[]>([]);
   const [rankedGenres, setRankedGenres] = useState<{ name: string; bookCount: number; readCount: number }[]>([]);
@@ -647,7 +649,8 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       (rankedGenresError ? rankedGenreRetryButton.current : firstRecoveredGenre.current)?.focus();
     }
   }, [rankedGenresLoading, rankedGenresError, rankedGenres]);
-  const [genreBooks, setGenreBooks] = useState<Record<string, Book[]>>({});
+  const [genreShelfData, setGenreShelfData] = useState<{ viewer: string | null; books: Record<string, Book[]> }>({ viewer: null, books: emptyGenreShelves });
+  const genreBooks = genreShelfData.viewer === viewerId ? genreShelfData.books : emptyGenreShelves;
   const [loadGenreShelves, setLoadGenreShelves] = useState(false);
   const [genreShelvesLoading, setGenreShelvesLoading] = useState(false);
   const [genreShelvesError, setGenreShelvesError] = useState('');
@@ -852,13 +855,28 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         for (const story of stories) if (!shelf.stories.has(story.id)) shelf.stories.set(story.id, story);
         if (shelf.stories.size) shelves.set(key, shelf);
       }
-      setGenreBooks(Object.fromEntries([...shelves.values()].map(shelf => [shelf.name, [...shelf.stories.values()]])));
+      const refreshed: Array<[string, Book[]]> = [...shelves.values()].map(shelf => [shelf.name, [...shelf.stories.values()]]);
+      setGenreShelfData(previous => {
+        if (!result.incomplete || previous.viewer !== viewerId) return { viewer: viewerId, books: Object.fromEntries(refreshed) };
+        // A partial reply can't prove a shelf vanished. Retain only previously
+        // visible all-ages stories, not titles that need fresh access checks.
+        const retained = new Map<string, readonly [string, Book[]]>();
+        for (const [name, books] of Object.entries(previous.books)) {
+          const publicBooks = books.filter(book => book.ageRating === 'ALL_AGES' && !book.isMature);
+          if (publicBooks.length) retained.set(name.trim().normalize('NFC').toLocaleLowerCase(), [name, publicBooks]);
+        }
+        for (const [name, books] of refreshed) {
+          const key = name.toLocaleLowerCase();
+          retained.set(key, [retained.get(key)?.[0] ?? name, books]);
+        }
+        return { viewer: viewerId, books: Object.fromEntries(retained.values()) };
+      });
       setGenreShelvesIncomplete(result.incomplete);
     })
       .catch(() => { if (active) setGenreShelvesError('Genre shelves could not be loaded.'); })
       .finally(() => { if (active) setGenreShelvesLoading(false); });
     return () => { active = false; };
-  }, [loadGenreShelves, genreShelvesAttempt]);
+  }, [loadGenreShelves, genreShelvesAttempt, viewerId]);
   useEffect(() => {
     let active = true;
     setHeroLoading(true); setHeroError('');
