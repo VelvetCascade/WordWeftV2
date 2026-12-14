@@ -625,7 +625,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             className="group/back relative shrink-0 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-dark-surface-alt transition-colors"
           >
             <ArrowLeftIcon aria-hidden="true" className="w-6 h-6" />
-            <span aria-hidden="true" className="pointer-events-none invisible absolute bottom-full start-0 z-30 mb-1 w-max max-w-[calc(100vw-3rem)] rounded-md bg-text-rich px-2 py-1 text-sm font-semibold text-background group-hover/back:visible group-focus-visible/back:visible dark:bg-dark-text-rich dark:text-dark-background">{backLabel}</span>
+            <span aria-hidden="true" className="pointer-events-none invisible absolute bottom-full start-0 z-30 mb-1 w-max max-w-[calc(100vw-3rem)] rounded-md bg-text-rich px-2 py-1 text-sm font-semibold text-background group-hover/back:visible group-focus-visible/back:visible dark:bg-dark-text-rich dark:text-dark-background max-[760px]:bottom-auto max-[760px]:top-full max-[760px]:start-auto max-[760px]:end-0 max-[760px]:mb-0 max-[760px]:mt-1">{backLabel}</span>
           </button>
           <div><p className="ww-page-eyebrow">Your settings</p><h1 className="font-sans text-3xl font-bold text-text-rich dark:text-dark-text-rich">{activeSection === 'profile' ? 'Profile settings' : activeSection === 'preferences' ? 'Story preferences' : 'Privacy & security'}</h1></div>
         </div>
