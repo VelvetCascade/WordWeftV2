@@ -259,7 +259,9 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         setEmptyEnd(reachedEnd);
         setAddedConversations(hasNewPosts || (canContinue && !incomplete) ? newCount : null);
         const becameEmpty = !nextCursor && !hasNewPosts && renderedPosts.current.length === 0;
-        if (keyboardTrigger && (hasNewPosts || reachedEnd || becameEmpty)) {
+        if (keyboardTrigger && repeatedCursor && !hasNewPosts) {
+          failedPageFocus.current = { trigger: keyboardTrigger, generation: current };
+        } else if (keyboardTrigger && (hasNewPosts || reachedEnd || becameEmpty)) {
           pendingMoreFocus.current = { index: hasNewPosts ? renderedPosts.current.length : null, trigger: keyboardTrigger, generation: current };
         }
         setPosts(previous => mergeById(previous, pageItems));
