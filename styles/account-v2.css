@@ -712,3 +712,20 @@
     font-size: 12px;
   }
 }
+
+/* Keep the empty portfolio's recovery choices usable at high zoom. */
+@media (max-width: 175px) {
+  html .ww-app .account-v2-author .ww-author-content .ww-author-empty-portfolio {
+    padding: 26px 4px !important;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-author .ww-author-empty-portfolio > :is(a, button) {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    justify-content: center;
+    font-size: 12px;
+    padding-inline: 2px !important;
+  }
+}
