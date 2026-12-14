@@ -2180,7 +2180,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const savedProgressUnavailable = !!currentUser && progressLoadState === 'error' && !readingProgress;
         const savedProgressChecking = !!currentUser && (progressLoadState === 'loading' || progressLoadState === 'retrying') && !readingProgress;
         const overall = knownChapterProgress(readingProgress?.overallProgress);
-        const knownOverall = overall !== null;
+        const knownOverall = overall !== null && !book.chapterRosterIncomplete;
         const finishedReleasedChapters = book.chapters.filter(chapter =>
             chapter.status === 'published' && (knownChapterProgress(readingProgress?.chapters?.[chapter.id]?.progress) ?? 0) >= 90).length;
         const searchable = book.chapters.length > 12;
@@ -2289,7 +2289,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         </div>
                         <button onClick={closeContents} aria-label="Close contents"><XMarkIcon className="w-5 h-5" /></button>
                     </div>
-                    {(searchable || !!(currentUser && (knownOverall || readingProgress))) && <div className="reader-toc-options">
+                    {(searchable || book.chapterRosterIncomplete || !!(currentUser && (knownOverall || readingProgress))) && <div className="reader-toc-options">
+                    {book.chapterRosterIncomplete && <p className="px-6 pb-2 text-sm" role="status">Showing chapters WordWeft could load.</p>}
                     {searchable && <div className="reader-toc-finder">
                         <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
                         <div><input aria-controls="reader-contents-chapter-list" aria-describedby={[hasAvailableChapter || query ? "reader-toc-search-shortcut" : "", contentsPasteTooLong ? "reader-toc-paste-limit" : ""].filter(Boolean).join(" ") || undefined} dir="auto" id="reader-toc-chapter-search" onKeyDown={event => {
@@ -2360,7 +2361,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <span id="reader-toc-search-shortcut" className="sr-only">{!query ? 'Press Down Arrow to focus the first available chapter.'
                             : hasAvailableChapter ? 'Press Enter or Down Arrow to focus the first available chapter in these results.'
                             : 'Press Enter or Down Arrow to go to the search result message.'}</span>
-                        {query && <p id="reader-toc-search-result" tabIndex={-1} role="status" className="rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>No chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
+                        {query && <p id="reader-toc-search-result" tabIndex={-1} role="status" className="rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>{book.chapterRosterIncomplete ? 'No matches in the chapters shown for' : 'No chapters match'} <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
                             {unreleasedMatches > 0 && (entries.length === 1 ? ' · Not released yet' : ` · ${unreleasedMatches.toLocaleString()} not released yet`)}
                             {unknownReleaseMatches > 0 && (entries.length === 1 ? ' · Release status unavailable' : ` · ${unknownReleaseMatches.toLocaleString()} with release status unavailable`)}</p>}
                         {hiddenUnreleasedMatches && <button type="button" onClick={event => {
@@ -2381,7 +2382,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall reading progress: {new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(overall / 100)}</p>
                         <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>
                     </>}
-                    {currentUser && readingProgress && !knownOverall && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall progress unavailable</p>}
+                    {currentUser && (book.chapterRosterIncomplete || (readingProgress && !knownOverall)) && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">{book.chapterRosterIncomplete ? 'Overall reading progress can’t be confirmed from this chapter list.' : 'Overall progress unavailable'}</p>}
                     </div>}
                     <span id="reader-contents-keyboard-hint" className="sr-only">On a chapter link, Up and Down move between available chapters. Home and End move to the first or last.</span>
                     <ul id="reader-contents-chapter-list" aria-describedby="reader-contents-keyboard-hint" className="reader-toc-list" onKeyDown={handleChapterListKeys}>
