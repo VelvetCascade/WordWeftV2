@@ -430,3 +430,45 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     font-size: clamp(15px, 13vw, 22px);
   }
 }
+
+/* Keep the Review queue heading and icon inside the overview card. */
+@media (max-width: 180px) {
+  .ac-shell .ac-panel-heading:has(+ .ac-queue-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-shell .ac-panel-heading:has(+ .ac-queue-row) > div {
+    min-inline-size: 0;
+  }
+
+  .ac-shell .ac-panel-heading:has(+ .ac-queue-row) h2 {
+    font-size: clamp(12.5px, 11.2vw, 19px);
+  }
+}
+
+/* Protect the count label when the directory header is smaller than usual. */
+@media (max-width: 760px) {
+  .ac-shell .ac-directory .ac-panel-heading > div {
+    min-inline-size: 0;
+  }
+
+  .ac-shell .ac-directory .ac-panel-heading > .ac-count {
+    flex-shrink: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The reports count, including the unavailable state, must fit its heading. */
+@media (max-width: 175px) {
+  .ac-shell .ac-directory .ac-panel-heading > .ac-count {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding-inline: 3px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+}

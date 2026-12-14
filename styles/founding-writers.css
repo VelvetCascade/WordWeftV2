@@ -274,3 +274,17 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the application-list error and retry inside their high-zoom panel. */
+@media (max-width: 180px) {
+  .fw-admin-page .fw-admin-message[role="alert"] {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-admin-page .fw-admin-message[role="alert"] > .fw-secondary-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+  }
+}
