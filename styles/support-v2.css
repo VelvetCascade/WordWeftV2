@@ -1321,3 +1321,22 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     min-inline-size: 0;
   }
 }
+
+/* Keep the labels and explanations in comparison guides within the column. */
+@media (max-width: 185px) {
+  .wv-discovery-criteria :is(h2, dt, dd) {
+    overflow-wrap: anywhere;
+  }
+
+  .wv-discovery-criteria :is(dt, dd) {
+    font-size: 0.8125rem;
+  }
+}
+
+/* Expanded guide answers must reflow just like their questions. */
+@media (max-width: 185px) {
+  .wv-discovery-faq .wv-faq > p {
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+}
