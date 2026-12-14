@@ -145,6 +145,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     }, [isOpen, listScope, retry]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    const returnedConnectionNotice = useRef<HTMLParagraphElement>(null);
+    const returnedConnectionMissing = !!resumeVisit && !showLoading && !error && loadedScope === listScope &&
+        !users.some(user => user.id === resumeVisit.targetId);
     useEffect(() => {
         if (!isOpen || showLoading || error || !resumeVisit?.keyboard || restoredVisit.current) return;
         const frame = requestAnimationFrame(() => {
@@ -155,7 +158,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
             const path = `/author/${encodeURIComponent(resumeVisit.targetId)}`;
             const link = Array.from(dialogRef.current?.querySelectorAll<HTMLAnchorElement>('a.ww-connection-profile') ?? [])
                 .find(anchor => anchor.getAttribute('href') === path);
-            (link ?? connectionInput.current)?.focus();
+            const target = link ?? returnedConnectionNotice.current ?? connectionInput.current;
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
     }, [dialogRef, isOpen, showLoading, error, resumeVisit]);
@@ -347,6 +352,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                             setRetry(value => value + 1);
                         }}>{partialLoading ? 'Retrying missing connections…' : 'Retry missing connections'}</button>
                     </div>}
+                    {returnedConnectionMissing && <p ref={returnedConnectionNotice} tabIndex={-1} role="status" className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">
+                        {partialConnections ? 'The profile isn’t among the connections loaded so far.' : 'That profile is no longer in this connections list.'}
+                    </p>}
                     {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice.action === 'followed' ? 'Following' : notice.action === 'unchanged-following' ? 'Still following' : notice.action === 'unchanged-not-following' ? 'Not following' : 'Unfollowed'} <bdi dir="auto">{notice.name}</bdi>.{notice.action === 'removed' && ' They are no longer in your Following list.'}</p>}
                     {showLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
