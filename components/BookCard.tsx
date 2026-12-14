@@ -68,7 +68,12 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
   return (
     <article
       className="ww-book-card ww-arrive group"
-      onClick={event => { if (!(event.target instanceof Element && event.target.closest('a,button'))) onClick(); }}
+      onClick={event => {
+        if (event.target instanceof Element && event.target.closest('a,button')) return;
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed && selection.toString() && selection.containsNode(event.currentTarget, true)) return;
+        onClick();
+      }}
       aria-labelledby={titleId}
     >
       <div className="ww-book-cover-wrap">
