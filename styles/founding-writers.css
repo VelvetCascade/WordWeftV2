@@ -303,3 +303,39 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the application empty state readable inside narrow admin views. */
+@media (max-width: 180px) {
+  .fw-admin-page .fw-admin-empty {
+    padding: 22px 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-admin-page .fw-admin-empty h2 {
+    font-size: clamp(13px, 10.5vw, 18px);
+  }
+
+  .fw-admin-page .fw-admin-empty p {
+    margin-block-end: 0;
+    font-size: 13px;
+  }
+}
+
+/* Keep the access message and the public browse link usable at high zoom. */
+@media (max-width: 180px) {
+  .fw-admin-page .fw-admin-access-notice {
+    padding: 22px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  html .ww-app .fw-admin-page .fw-admin-access-notice h1 {
+    font-size: clamp(13px, 10.5vw, 19px) !important;
+    line-height: 1.2 !important;
+  }
+
+  .fw-admin-page .fw-admin-access-notice > a {
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding-inline: 4px;
+  }
+}

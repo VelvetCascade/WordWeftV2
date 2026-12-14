@@ -3,6 +3,7 @@ import { Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
 import { ApiError, downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
 import type { FoundingWriterApplication, FoundingWriterApplicationStatus } from '../types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import '../styles/founding-writers.css';
 import '../styles/support-v2.css';
 
@@ -135,7 +136,14 @@ const ReviewCard: React.FC<{
 
   const submittedAt = submissionDate(application.createdAt);
   return (
-    <details className="fw-admin-card">
+    <details className="fw-admin-card" onKeyDown={event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open
+        || (event.target instanceof HTMLElement && event.target.closest('select'))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeDisclosureAndRevealSummary(event.currentTarget);
+    }}>
       <summary>
         <div>
           <span className="fw-eyebrow">{application.genre} · {submittedAt ? <>Submitted <time dateTime={submittedAt.dateTime}>{new Intl.DateTimeFormat(undefined, submittedAt.dayOnly
@@ -288,7 +296,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
 
   if (!isAdmin) {
     return <section className="fw-admin-page wv-support" aria-labelledby="founding-review-access-title">
-      <div className="fw-shell fw-admin-message">
+      <div className="fw-shell fw-admin-message fw-admin-access-notice">
         <ShieldAlert size={34} aria-hidden="true" />
         <h1 id="founding-review-access-title" className="mb-3 text-2xl font-semibold">Administrator access required</h1>
         <p>This review desk is only available to WordWeft administrators.</p>
@@ -320,7 +328,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         }}>Try again</button></div>}
         {!loading && !error && partialApplications && <p role="status">Some applications couldn’t be shown for this filter. You can refresh to try again.</p>}
         {!loading && !error && loadedFilter === filter && applications.length > 0 && <p ref={applicationCount} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2" role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
-        {!loading && !error && applications.length === 0 && <div className="fw-admin-message"><h2 ref={emptyHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2">No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
+        {!loading && !error && applications.length === 0 && <div className="fw-admin-message fw-admin-empty"><h2 ref={emptyHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2">No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
         {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
           <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
         </div>}
