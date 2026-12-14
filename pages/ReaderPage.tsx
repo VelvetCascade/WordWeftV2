@@ -113,6 +113,26 @@ interface ReaderPageProps {
 
 const MAX_READER_THREAD_INDENT = 3;
 
+function quoteActionPosition(selection: DOMRect, reader?: Element | null) {
+    const viewportTop = window.visualViewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
+    const visibleRect = (selector: string) => {
+        const control = reader?.querySelector<HTMLElement>(selector);
+        return control?.getClientRects().length && getComputedStyle(control).visibility === 'visible'
+            ? control.getBoundingClientRect() : null;
+    };
+    const header = visibleRect('.reader-header-visible');
+    const dock = visibleRect('.reader-dock-visible');
+    const safeTop = Math.max(viewportTop, header?.bottom ?? viewportTop) + 6;
+    const safeBottom = Math.min(viewportBottom, dock?.top ?? viewportBottom) - 6;
+    const above = selection.top - 50;
+    const below = selection.bottom + 6;
+    const lastTop = Math.max(safeTop, safeBottom - 44);
+    const top = above >= safeTop ? Math.min(above, lastTop) : below <= lastTop ? Math.max(safeTop, below) : safeTop;
+    return { x: selection.left + selection.width / 2, y: top + window.scrollY };
+}
+
+
 function revealFocusedReaderAction(event: React.FocusEvent<HTMLElement>) {
     const action = event.target;
     if (!(action instanceof HTMLElement) || !action.matches('button:focus-visible, a[href]:focus-visible, #reader-saved-place-status:focus-visible')) return;
@@ -996,7 +1016,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const selection = window.getSelection();
             if (!selection?.rangeCount || selection.isCollapsed || readerQuoteText(selection, contentRef.current) !== selectedQuote) return;
             const rect = selection.getRangeAt(0).getBoundingClientRect();
-            setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 50 });
+            setQuoteTooltipPos(quoteActionPosition(rect, contentRef.current?.closest('.reader-experience')));
         };
         document.addEventListener('selectionchange', dismissStaleQuote);
         window.addEventListener('resize', repositionQuoteAction);
@@ -1186,7 +1206,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             quoteSelectionAnchorRef.current = element?.closest<HTMLElement>('.reader-comment-block') ?? contentRef.current;
             const rect = range.getBoundingClientRect();
             setSelectedQuote(text);
-            setQuoteTooltipPos({ x: rect.left + rect.width / 2, y: rect.top + window.scrollY - 50 });
+            setQuoteTooltipPos(quoteActionPosition(rect, contentRef.current?.closest('.reader-experience')));
         } else {
             quoteSelectionAnchorRef.current = null;
             setQuoteTooltipPos(null);
