@@ -500,7 +500,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
-                  <textarea id="ac-reason" ref={reviewReasonField} disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
+                  <textarea id="ac-reason" ref={reviewReasonField} dir="auto" className="text-start [unicode-bidi:plaintext]" disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
                     aria-describedby={['ac-reason-count', reasonPasteBlocked ? 'ac-reason-paste' : '', reviewError ? 'ac-review-error' : ''].filter(Boolean).join(' ')}
                     onChange={event => { setReason(event.target.value); setReviewError(''); setReasonPasteBlocked(false); }}
                     onPaste={event => {
