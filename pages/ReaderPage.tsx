@@ -2745,7 +2745,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const laterReleaseUnknown = nextReleasedIndex < 0 && (book.chapterRosterIncomplete || book.chapters.some((item, index) =>
         index > currentChapterIndex && item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published'));
     const endingStatus = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
-    const storyComplete = allReleasedRead && endingStatus === 'completed' && !laterReleaseUnknown;
+    const storyComplete = allReleasedRead && endingStatus === 'completed' && !laterReleaseUnknown && !upcomingReleaseLabel;
     const earlierUnfinishedIndex = currentUser && nextReleasedIndex < 0 && !allReleasedRead
         ? book.chapters.reduce((nearest, candidate, index) => {
             const saved = knownChapterProgress(readingProgress?.chapters?.[candidate.id]?.progress);
