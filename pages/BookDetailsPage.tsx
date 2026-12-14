@@ -972,10 +972,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             });
             return () => cancelAnimationFrame(frame);
         }
-        if (destination.origin !== 'rail' && activeTab !== 'Chapters') return;
-        const originList = destination.origin === 'rail' ? chapterRailRef.current : fullChapterListRef.current;
-        const target = originList?.querySelector<HTMLAnchorElement>(`a[data-chapter-read="${CSS.escape(destination.chapterId)}"]`);
-        if (!target && (destination.origin === 'rail' || !book)) return;
+        const isOpeningShortcut = destination.origin === 'rail-opening';
+        const isRail = destination.origin === 'rail' || isOpeningShortcut;
+        if (!isRail && activeTab !== 'Chapters') return;
+        const originList = isRail ? chapterRailRef.current : fullChapterListRef.current;
+        const targetAttribute = isOpeningShortcut ? 'data-story-opening-chapter' : 'data-chapter-read';
+        const target = originList?.querySelector<HTMLAnchorElement>(`a[${targetAttribute}="${CSS.escape(destination.chapterId)}"]`);
+        if (!target && (isRail || !book)) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftChapterReturn: null });
             const keyboard = destination.keyboard !== false;
@@ -1440,7 +1443,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         handleReadChapterClick(startChapter, byKeyboard, byKeyboard ? 'primary' : undefined);
     };
 
-    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false, origin?: 'full' | 'rail' | 'primary') => {
+    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false, origin?: 'full' | 'rail' | 'primary' | 'rail-opening') => {
         if (!book) return;
         const chapterId = book.chapters[chapterIndex]?.id;
         const entryId = readHistoryState().wordWeftEntryId;
@@ -1958,10 +1961,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             heading?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
                         });
                     }}>View all chapters<ArrowLeftIcon className="w-4 h-4 rotate-180" /></button>
-                    {!currentUser && openingChapter && resumeIndex !== null && resumeIndex >= contentsPreviewLimit && <a className="ww-story-view-contents min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(openingChapter.id)}`} onClick={event => {
+                    {!currentUser && openingChapter && resumeIndex !== null && resumeIndex >= contentsPreviewLimit && <a data-story-opening-chapter={openingChapter.id} className="ww-story-view-contents min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(openingChapter.id)}`} onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
-                        handleReadChapterClick(resumeIndex, event.detail === 0);
+                        handleReadChapterClick(resumeIndex, event.detail === 0, 'rail-opening');
                     }}>Open first released chapter ({(resumeIndex + 1).toLocaleString()})<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></a>}
                     {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" onClick={showSavedChapterInContents}>Show chapter {(resumeIndex + 1).toLocaleString()} in contents<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>{chapterRosterIncomplete ? 'The chapter list couldn’t be read.' : 'No published chapters yet.'}</p>}</aside>
                 </section>
