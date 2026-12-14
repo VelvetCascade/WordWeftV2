@@ -1353,3 +1353,85 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     min-block-size: 44px;
   }
 }
+
+/* Preserve the editor sheet's Close target when its title grows. */
+@media (max-width: 225px) {
+  .ww-editor-mobile-sheet > header > strong {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-mobile-sheet > header > button {
+    flex: 0 0 44px;
+    min-inline-size: 44px;
+  }
+}
+
+@media (max-width: 145px) {
+  .ww-editor-mobile-sheet > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .ww-editor-mobile-sheet > header > button {
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+/* Keep the mobile warning disclosure label and selected count visible. */
+@media (max-width: 180px) {
+  .ww-editor-mobile-sheet .chapter-disclosure-editor {
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-editor-mobile-sheet .chapter-disclosure-editor > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-inline: 3px;
+  }
+
+  .ww-writer-v2 .ww-editor-mobile-sheet .chapter-disclosure-editor > summary .ww-editor-warning-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-inline-size: 0;
+    font-size: 11.5px;
+  }
+
+  .ww-writer-v2 .ww-editor-mobile-sheet .chapter-disclosure-editor > summary .ww-editor-warning-count {
+    margin-inline-start: 0;
+    white-space: normal;
+  }
+
+  .ww-editor-mobile-sheet .chapter-disclosure-editor > summary svg {
+    flex: none;
+  }
+}
+
+/* Keep the cloud icon from collapsing in the mobile Save draft action. */
+@media (max-width: 180px) {
+  .ww-editor-mobile-sheet .ww-editor-detail-section > .ww-editor-save-button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 3px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-editor-mobile-sheet .ww-editor-detail-section > .ww-editor-save-button > svg {
+    flex: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .ww-editor-mobile-sheet .ww-editor-detail-section > .ww-editor-save-button {
+    min-block-size: 44px;
+  }
+}
