@@ -407,8 +407,18 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                       value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)}
                       onPaste={event => {
                         const field = event.currentTarget;
-                        const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                        if (field.value.length - ((field.selectionEnd ?? 0) - (field.selectionStart ?? 0)) + pasted.length <= STORY_TITLE_LIMIT) return;
+                        const clipboardTitle = event.clipboardData.getData('text/plain');
+                        const pasted = clipboardTitle.replace(/[\r\n]+/g, ' ');
+                        const start = field.selectionStart ?? 0;
+                        const end = field.selectionEnd ?? start;
+                        if (field.value.length - (end - start) + pasted.length <= STORY_TITLE_LIMIT) {
+                          if (pasted !== clipboardTitle) {
+                            event.preventDefault();
+                            field.setRangeText(pasted, start, end, 'end');
+                            setField('storyTitle', field.value);
+                          }
+                          return;
+                        }
                         event.preventDefault();
                         setStoryTitlePasteBlocked(true);
                         requestAnimationFrame(() => {
