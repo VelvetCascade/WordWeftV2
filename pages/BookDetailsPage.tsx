@@ -1734,7 +1734,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         : releasedChapterCount === 0 ? (hasUnknownReleaseStatus || chapterRosterIncomplete) ? 'No releases confirmed' : 'No released chapters yet'
         : `${chapterRosterIncomplete || hasUnknownReleaseStatus ? 'At least ' : ''}${releasedChapterCount.toLocaleString()} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
     const noPublishedChapters = resumeIndex === null && !chapterRosterIncomplete && !hasUnknownReleaseStatus;
-    const mainButtonText = resumeIndex === null ? chapterRosterIncomplete ? (book.chapters.length === 0 ? 'Chapters unavailable' : 'Chapter availability unconfirmed') : hasUnknownReleaseStatus ? 'Release status unavailable' : 'No chapters published' : checkingReadingPlace ? 'Checking reading place…' : isFinished ? 'Read again' : completionUnconfirmed ? 'Read available chapters' : hasStartedReading ? 'Continue reading' : openingNeedsSignIn ? 'Sign in to read from the beginning' : openingAccessUnknown ? 'Check access to the first chapter' : !currentUser && openingChapter?.accessLabel === 'PREVIEW' ? 'Read first chapter preview' : !currentUser && openingChapter?.accessLabel === 'FULL' ? 'Read first chapter' : 'Read from beginning';
+    const laterOpeningChapter = resumeIndex !== null && resumeIndex > 0 ? `chapter ${(resumeIndex + 1).toLocaleString()}` : null;
+    const mainButtonText = resumeIndex === null
+        ? chapterRosterIncomplete ? (book.chapters.length === 0 ? 'Chapters unavailable' : 'Chapter availability unconfirmed') : hasUnknownReleaseStatus ? 'Release status unavailable' : 'No chapters published'
+        : checkingReadingPlace ? 'Checking reading place…'
+        : isFinished ? 'Read again'
+        : completionUnconfirmed ? 'Read available chapters'
+        : hasStartedReading ? 'Continue reading'
+        : openingNeedsSignIn ? laterOpeningChapter ? `Sign in to read ${laterOpeningChapter}` : 'Sign in to read from the beginning'
+        : openingAccessUnknown ? `Check access to ${laterOpeningChapter ?? 'the first chapter'}`
+        : !currentUser && openingChapter?.accessLabel === 'PREVIEW' ? `Read ${laterOpeningChapter ?? 'first chapter'} preview`
+        : laterOpeningChapter ? `Read ${laterOpeningChapter}`
+        : !currentUser && openingChapter?.accessLabel === 'FULL' ? 'Read first chapter'
+        : 'Read from beginning';
     const resumeChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeChapter?.status === 'published'
         ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || `Chapter ${(resumeIndex + 1).toLocaleString()}`
