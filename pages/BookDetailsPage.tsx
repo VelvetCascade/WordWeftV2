@@ -97,6 +97,38 @@ function storyChapterDisplayProgress(chapter: Book['chapters'][number], progress
     return knownChapterProgress(chapters[chapter.id]?.progress);
 }
 
+function useSharePrompt(scope: string, delay: number) {
+    const [shownFor, setShownFor] = useState<string | null>(null);
+    const [focused, setFocused] = useState(false);
+    const [hovered, setHovered] = useState(false);
+    const visible = shownFor === scope;
+
+    useEffect(() => {
+        if (!visible || focused || hovered) return;
+        const timer = window.setTimeout(() => setShownFor(current => current === scope ? null : current), delay);
+        return () => window.clearTimeout(timer);
+    }, [visible, focused, hovered, scope, delay]);
+
+    const setVisible = (next: boolean) => {
+        if (next) {
+            setFocused(false);
+            setHovered(false);
+        }
+        setShownFor(next ? scope : null);
+    };
+    const interaction = {
+        onFocusCapture: () => setFocused(true),
+        onBlurCapture: (event: React.FocusEvent<HTMLDivElement>) => {
+            if (!event.relatedTarget || !event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+        },
+        onPointerEnter: (event: React.PointerEvent<HTMLDivElement>) => {
+            if (event.pointerType !== 'touch') setHovered(true);
+        },
+        onPointerLeave: () => setHovered(false),
+    };
+    return [visible, setVisible, interaction] as const;
+}
+
 const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; index: number; onRead: (byKeyboard: boolean) => void; progress: number | null; current?: boolean; signedIn: boolean; readingPlaceStatus?: 'checking' | 'ready' | 'unavailable'; likeError?: string; reactionNeedsCheck?: boolean; onToggleLike: (chapterId: string) => void; isLikePending: boolean; currentChapterLinkRef?: React.Ref<HTMLAnchorElement>; titleHeading?: 'h3' | 'h4' }> = ({ bookId, chapter, index, onRead, progress, current = false, signedIn, readingPlaceStatus = 'ready', likeError, reactionNeedsCheck = false, onToggleLike, isLikePending, currentChapterLinkRef, titleHeading: TitleHeading = 'h4' }) => {
     const chapterName = chapter.title?.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
     const invalidProgress = progress === null;
@@ -951,8 +983,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const reviewNeedsCheck = unconfirmedReview?.bookId === bookId && unconfirmedReview.userId === currentUser?.id
         ? unconfirmedReview : null;
     // Share nudge state
-    const [showLibraryNudge, setShowLibraryNudge] = useState(false);
-    const [showReviewShareNudge, setShowReviewShareNudge] = useState(false);
+    const [showLibraryNudge, setShowLibraryNudge, libraryNudgeInteraction] = useSharePrompt(bookAccessKey, 6000);
+    const [showReviewShareNudge, setShowReviewShareNudge, reviewNudgeInteraction] = useSharePrompt(bookAccessKey, 10000);
     const [deletedReviewReceipt, setDeletedReviewReceipt] = useState<{bookId: string; reviewerId: string} | null>(null);
     const [updatedReviewReceipt, setUpdatedReviewReceipt] = useState<{ bookId: string; reviewerId: string; reviewId: string } | null>(null);
 
@@ -1061,7 +1093,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         confirmReviewFocus.current = null;
         if (target.bookId !== bookId || target.userId !== currentUser?.id || target.reviewId !== currentUserReview?.id) return;
         const heading = ownReviewHeading.current;
-        if (heading && (document.activeElement === document.body || document.activeElement === target.trigger)) heading.focus({ preventScroll: true });
+        if (heading && (document.activeElement === document.body || document.activeElement === target.trigger)) {
+            heading.focus({ preventScroll: true });
+            if (document.activeElement === heading) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
     }, [bookId, currentUser?.id, currentUserReview?.id, isReviewComposeOpen]);
     const shelvesDialogRef = useDialog(isManageShelvesModalOpen, () => setIsManageShelvesModalOpen(false), !isSavingShelves);
 
@@ -1317,7 +1352,6 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             } else {
                 triggerFeedback('FIRST_EXPERIENCE');
                 setShowLibraryNudge(true);
-                setTimeout(() => setShowLibraryNudge(false), 6000);
             }
         } catch (failure) {
             if (libraryAddScope.current !== bookAccessKey) return;
@@ -1421,7 +1455,6 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setIsReviewComposeOpen(false);
             if (attempt.newReview) {
                 setShowReviewShareNudge(true);
-                setTimeout(() => setShowReviewShareNudge(false), 10000);
             } else {
                 setUpdatedReviewReceipt({ bookId, reviewerId: attempt.userId, reviewId: confirmed.id });
             }
@@ -1835,7 +1868,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {(storyWarningLabels.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{storyWarningLabels.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{storyWarningLabels.map(label => <li key={label} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{label}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}{storyWarningLabels.includes('Warning details unavailable') && <a className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" href="/safety#safety-12">How WordWeft labels sensitive content</a>}</section>}
                         {!storyIsPrivateDraft && <a href={discussLink(book.id, null, isStoryAuthor)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>}
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
-                        {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet"><span role="status">{canShareStory ? "Saved to your library. Share this story?" : "Saved to your library."}</span>{canShareStory && <button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button>}</div>}
+                        {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet" {...libraryNudgeInteraction}><span role="status">{canShareStory ? "Saved to your library. Share this story?" : "Saved to your library."}</span>{canShareStory && <button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button>}</div>}
                     </div>
                     <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{chapterCountUnavailable ? 'Chapter count unavailable' : <>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}{chapterRosterIncomplete ? ' shown' : ''}</>}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} {chapterRosterIncomplete ? 'loaded chapters' : 'chapters'}.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? <>{releasedChapterLabel}{(chapterRosterIncomplete || hasUnknownReleaseStatus) && '.'}</> : 'Read in chapter order.'}{chapterRosterIncomplete ? ' The full chapter list couldn’t be confirmed.' : hasUnknownReleaseStatus && ' Some chapter release statuses are unavailable.'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} titleHeading="h3" chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={storyChapterDisplayProgress(chapter, readingProgress)} current={hasStartedReading && !hasFinishedShownChapters && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapterLikeRequestKey(chapter.id))} reactionNeedsCheck={needsChapterLikeCheck.has(chapterLikeRequestKey(chapter.id))} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
@@ -2245,15 +2278,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
             {/* R2: Post-review share nudge */}
             {!storyIsPrivateDraft && showReviewShareNudge && (
-                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border shadow-lifted rounded-2xl px-5 py-4 flex items-start gap-4 animate-fade-in max-[480px]:gap-2 max-[480px]:px-3">
-                    <CheckCircleIcon className="w-6 h-6 text-success flex-shrink-0 mt-0.5" />
+                <div {...reviewNudgeInteraction} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border shadow-lifted rounded-2xl px-5 py-4 flex items-start gap-4 animate-fade-in max-[900px]:bottom-[calc(96px+env(safe-area-inset-bottom,0px))] max-[900px]:max-h-[calc(100dvh-112px-env(safe-area-inset-bottom,0px))] max-[900px]:overflow-y-auto max-[480px]:w-[calc(100%_-_24px)] max-[480px]:gap-2 max-[480px]:px-3 max-[220px]:grid max-[220px]:grid-cols-1 max-[220px]:px-2">
+                    <CheckCircleIcon className="w-6 h-6 text-success flex-shrink-0 mt-0.5 max-[220px]:hidden" aria-hidden="true" />
                     <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-sm text-text-rich dark:text-dark-text-rich">Your review is live!</p>
+                        <p className="font-semibold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">Your review is live!</p>
                         <p className="text-xs text-text-body dark:text-dark-text-body mt-0.5 [overflow-wrap:anywhere]">Help {storyDisplayTitle} reach more readers.</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 max-[220px]:grid max-[220px]:grid-cols-1 max-[220px]:items-stretch max-[220px]:[overflow-wrap:anywhere]">
                             <button
                                 onClick={() => { setShowReviewShareNudge(false); setIsShareModalOpen(true); }}
-                                className="text-sm font-bold text-accent hover:underline"
+                                className="min-h-11 text-sm font-bold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 Share this Book
                             </button>
