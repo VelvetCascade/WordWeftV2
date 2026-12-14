@@ -219,8 +219,8 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const profileJoinDate = typeof user.joinDate === 'string' ? user.joinDate.trim() : '';
     // A bare number is not a date; browsers may otherwise invent a month and year.
     const joinedAt = new Date(/^\d+$/.test(profileJoinDate) ? '' : profileJoinDate);
-    // A date-only value is a calendar day, not midnight in the viewer's time zone.
-    const joinedDateIsCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(profileJoinDate);
+    // A saved month or day is a calendar value, not midnight in the viewer's time zone.
+    const joinedDateIsCalendarDate = /^\d{4}-\d{2}(?:-\d{2})?$/.test(profileJoinDate);
     const joinedDateLabel = profileJoinDate && Number.isFinite(joinedAt.getTime())
         ? joinedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
         : null;
