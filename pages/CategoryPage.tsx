@@ -6,6 +6,7 @@ import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 're
 import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from '../utils/discoveryFilters';
 import type { Book } from '../types';
 import { BookCard, StoryCardAuthor } from '../components/BookCard';
+import { AgeRatingBadge } from '../components/AgeRatingBadge';
 import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { CatalogPlaceholder } from '../components/ContentPlaceholder';
 import { Footer } from '../components/Footer';
@@ -104,6 +105,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{getStoryDisplayTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
       <div className="mb-3 flex items-center gap-x-2 gap-y-1 text-sm text-gray-600 [flex-wrap:wrap] dark:text-gray-400">
+        <AgeRatingBadge rating={book.ageRating} compact />
         {reviewCount === 0 ? <span>{rating !== null ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
           {rating !== null ? <span className="inline-flex items-center gap-1">
             <StarIcon className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
