@@ -48,3 +48,28 @@
     row-gap: 8px !important;
   }
 }
+
+/* Keep the share title and its Close control on screen when they cannot share a row. */
+@media (max-width:175px) {
+  html .ww-share-dialog > .ww-share-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding-inline: 8px !important;
+  }
+
+  html .ww-share-dialog > .ww-share-heading > h3 {
+    display: block;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  html .ww-share-dialog > .ww-share-heading > h3 > svg {
+    display: none;
+  }
+
+  html .ww-share-dialog > .ww-share-heading > button {
+    order: -1;
+    align-self: flex-end;
+  }
+}

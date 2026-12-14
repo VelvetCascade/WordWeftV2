@@ -150,3 +150,29 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep complete chapters reachable without collapsing the contents list at high zoom. */
+@media (max-width:175px) and (orientation:portrait) {
+  html .reader-experience.reader-v2 .reader-toc-list {
+    flex: 0 0 auto;
+    min-height: 160px;
+    max-height: min(45dvh, 280px);
+    padding-inline: 8px;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-list .reader-toc-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 8px 4px;
+    overflow-wrap: anywhere;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-list .reader-toc-item::before,
+  html .reader-experience.reader-v2 .reader-toc-list .reader-toc-item > svg {
+    display: none;
+  }
+
+  html .reader-experience.reader-v2 .reader-toc-list .reader-toc-item .reader-toc-title strong {
+    font-size: 15px;
+  }
+}
