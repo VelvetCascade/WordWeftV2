@@ -14,3 +14,40 @@
 
 /* Preserve each existing form layout while freezing only its submitted fields. */
 .ww-pending-fields{display:contents}
+
+/* Keep the local draft notice and its action usable at high zoom. */
+@media (max-width: 240px) {
+  .ww-planning-form:has(.ww-draft-notice) {
+    padding-inline: 5px !important;
+  }
+
+  .ww-draft-notice {
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-draft-notice > span {
+    min-inline-size: 0;
+    gap: 4px;
+  }
+
+  .ww-draft-notice > button {
+    align-self: stretch;
+    justify-content: center;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    font-size: 11.5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-draft-notice > button > svg {
+    display: none;
+  }
+}
+
+.dark .ww-writer-v2 .ww-draft-notice button {
+  color: var(--studio-ink, var(--ww-ink));
+}
