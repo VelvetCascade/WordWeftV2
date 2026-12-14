@@ -1464,3 +1464,8 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     display: none;
   }
 }
+
+/* A short Feedback window should scroll to the links, not pin them offscreen. */
+@media (min-width: 851px) and (max-height: 550px) {
+  .wv-feedback-aside { position: static; }
+}
