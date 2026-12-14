@@ -731,3 +731,27 @@
     padding-inline: 2px;
   }
 }
+
+/* Keep the feed retry usable even when the error card is very narrow. */
+@media (max-width: 185px) {
+  .community-feed > .community-error {
+    padding-inline: 4px;
+  }
+
+  .community-feed > .community-error > .community-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+  }
+}
+
+/* Make the next conversation page reachable at high zoom. */
+@media (max-width: 185px) {
+  .community-feed > .community-load-more {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
