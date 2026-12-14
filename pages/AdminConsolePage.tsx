@@ -499,12 +499,14 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <>
             <div className="ac-reports">{reports?.items.map(report => {
               const title = typeof report.targetTitle === 'string' ? decodeDisplayEntities(report.targetTitle).trim() : '';
+              const reportedName = typeof report.reportedUsername === 'string' ? decodeDisplayEntities(report.reportedUsername).trim() : '';
+              const reporterName = typeof report.reporterUsername === 'string' ? decodeDisplayEntities(report.reporterUsername).trim() : '';
               const decisionKnown = report.status === 'RESOLVED' || report.status === 'DISMISSED';
               const statusKnown = report.status === 'PENDING' || decisionKnown;
               return <article key={report.id} className="ac-report">
               <div className="ac-report-head"><span className="ac-kicker">{report.ticketNumber} · {date(report.createdAt)}</span><Badge text={statusKnown ? report.status : 'Decision status unavailable'} tone={statusKnown ? undefined : 'neutral'} /></div>
               <h3 dir="auto" className="[overflow-wrap:anywhere]">{title || report.targetType}</h3>
-              <p>{report.category} · Reported member: {report.reportedUsername || 'Unknown'} · Submitted by {report.reporterUsername || 'Unknown'}</p>
+              <p className="[overflow-wrap:anywhere]">{report.category} · Reported member: <bdi dir="auto">{reportedName || 'Unknown'}</bdi> · Submitted by <bdi dir="auto">{reporterName || 'Unknown'}</bdi></p>
               <blockquote dir="auto">{report.description || 'No additional details provided.'}</blockquote>
               {report.status === 'PENDING' && (report.targetType === 'COMMUNITY_POST' || report.targetType === 'COMMUNITY_COMMENT') ? <div className="ac-community-handoff"><p>Community posts and comments are handled by the existing moderation workflow, which records content actions and audit history.</p><a className="ac-text-button" href="/community">Open Community, then select the Moderation desk shield icon <ArrowRight size={16} /></a></div> : report.status === 'PENDING' ? <>
                 {(report.targetType === 'BOOK' || report.targetType === 'USER') && <button className="ac-outline ac-report-action" type="button" onClick={() => setDecisionTarget({
