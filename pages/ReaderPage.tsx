@@ -172,9 +172,16 @@ function ReaderCommentDate({ value, className }: { value: unknown; className: st
 }
 
 
-// Legacy chapter-level comments may omit the passage index entirely.
-const normalizeReaderComment = (comment: Comment): Comment =>
-    comment.paragraphIndex == null ? { ...comment, paragraphIndex: null } : comment;
+// Older comment records may omit a chapter-level index or store a passage index as text.
+const normalizeReaderComment = (comment: Comment): Comment => {
+    const rawIndex: unknown = comment.paragraphIndex;
+    if (rawIndex == null) return { ...comment, paragraphIndex: null };
+    if (typeof rawIndex === 'string' && /^\d+$/u.test(rawIndex.trim())) {
+        const index = Number(rawIndex.trim());
+        if (Number.isSafeInteger(index + 1)) return { ...comment, paragraphIndex: index };
+    }
+    return comment;
+};
 
 // A reply can only be displayed when its chain reaches a visible root.
 function structurallyVisibleReaderComments(comments: Comment[]): Comment[] {
