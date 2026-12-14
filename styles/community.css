@@ -765,3 +765,11 @@
     background-color: CanvasText;
   }
 }
+
+/* Let the directory scroll when more circles are listed than the viewport can hold. */
+.community-left {
+  max-height: calc(100dvh - 130px);
+  overflow-y: auto;
+  padding-inline: 6px;
+  scroll-padding-block: 8px;
+}
