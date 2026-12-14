@@ -487,3 +487,23 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     overflow-wrap: anywhere;
   }
 }
+
+@media (max-width: 210px) {
+  .ac-intro .ac-kicker {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    letter-spacing: 0.05em;
+  }
+}
+
+@media (max-width: 175px) {
+  .ac-panel:has(> .ac-queue-row) {
+    padding-inline: 6px;
+  }
+
+  .ac-queue-row {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    grid-template-areas: "icon arrow" "label label" "count count";
+    gap: 5px;
+  }
+}

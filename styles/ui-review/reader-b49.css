@@ -64,3 +64,13 @@
     padding-inline: 2px;
   }
 }
+
+@media (max-width: 190px) {
+  .reader-experience.reader-v2 .ww-bible-panel .ww-bible-entry {
+    padding-inline: 4px;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-panel .ww-bible-entry summary > :is(.ww-bible-reveal-label, .ww-bible-hide-label) {
+    margin-inline-start: 0;
+  }
+}
