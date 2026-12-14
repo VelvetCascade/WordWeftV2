@@ -30,3 +30,43 @@
 .rte-mood-section-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .rte-mood-section-actions button { padding: 10px 12px; min-height: 44px; border: 1px solid var(--mood-line); border-radius: 7px; font-size: 12px; }
 .rte-mood-dialog .rte-mood-help { font-size: 12px; margin-bottom: 0; }
+
+@media (max-width: 235px) {
+  /* Full labels should stay inside their own touch targets at high zoom. */
+  .rte-mood-dialog .rte-mood-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rte-mood-option > :is(span, small) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-height: 520px) {
+  .rte-mood-dialog {
+    scroll-padding-block-start: 64px;
+  }
+
+  .rte-mood-dialog > header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--mood-paper);
+    padding-block-end: 4px;
+  }
+}
+
+@media (max-height: 520px) {
+  /* Cover the dialog's top padding while scrolling behind the pinned header. */
+  .rte-mood-dialog > header::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: 24px;
+    background: var(--mood-paper);
+    pointer-events: none;
+  }
+}
