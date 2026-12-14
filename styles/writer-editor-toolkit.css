@@ -150,3 +150,14 @@
         overflow-wrap: anywhere;
     }
 }
+
+/* Long shortcut instructions should be readable without sideways scrolling. */
+@media (max-width: 430px) {
+    #rte-shortcuts-panel > span {
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.5;
+    }
+}
