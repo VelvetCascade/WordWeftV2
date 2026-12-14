@@ -2203,7 +2203,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const query = searchable ? normalize(contentsQuery) : '';
         const chapterNumber = chapterSearchNumber(query);
         const explicitOrdinal = /^(?:chapter\s+|#\s*)/u.test(query);
-        const exactOrdinal = chapterNumber >= 1 && chapterNumber <= book.chapters.length;
+        const exactOrdinal = !book.chapterRosterIncomplete && chapterNumber >= 1 && chapterNumber <= book.chapters.length;
         const matches = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
             if (!query) return true;
             const title = normalize(contentsChapterTitle(chapter.title));
@@ -2287,8 +2287,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <span dir="auto" className="block text-start [overflow-wrap:anywhere]">{storyDisplayTitle}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
                             <p><span ref={contentsProgressLabel} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} finished`}</span> · {book.chapters.length > 12
-                                ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>Jump to chapter {(currentChapterIndex + 1).toLocaleString()}</button>
-                                : <>Chapter {(currentChapterIndex + 1).toLocaleString()} now</>}</p>
+                                ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>{book.chapterRosterIncomplete ? "Jump to current chapter" : `Jump to chapter ${(currentChapterIndex + 1).toLocaleString()}`}</button>
+                                : book.chapterRosterIncomplete ? <>Current chapter</> : <>Chapter {(currentChapterIndex + 1).toLocaleString()} now</>}</p>
                             {(savedProgressUnavailable || (!!currentUser && progressLoadState === 'retrying')) && <button type="button" aria-disabled={progressLoadState === 'retrying' || undefined} aria-busy={progressLoadState === 'retrying' || undefined} className="min-h-11 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" onClick={event => {
                                 if (!retryLoadProgress.current || progressLoadState === 'retrying') return;
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) contentsProgressLabel.current?.focus({ preventScroll: true });
@@ -2349,7 +2349,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 if (composingContentsQuery.current) setContentsQueryDraft(event.currentTarget.value);
                                 else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = contentsQuery;
                                 else updateContentsQuery(event.currentTarget.value);
-                            }} placeholder="Title or chapter number" />
+                            }} placeholder={book.chapterRosterIncomplete ? "Chapter title" : "Title or chapter number"} />
                             {(contentsQueryDraft ?? contentsQuery) && <button type="button" onClick={() => {
                                 composingContentsQuery.current = false;
                                 setContentsQueryDraft(null);
@@ -2417,16 +2417,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 'aria-current': index === currentChapterIndex ? 'page' as const : undefined,
                                 'data-dialog-focus': !contentsReturnedFromBible && index === currentChapterIndex && released ? true : undefined,
                             };
+                            const ordinal = book.chapterRosterIncomplete ? null : chapterOrdinal.format(index + 1);
                             const label = <>
-                                    <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : (index + 1).toLocaleString()}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">Chapter {chapterOrdinal.format(index + 1)}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollPercent} read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : chapterProgress >= 89.5 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable || invalidProgress ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
+                                    <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : ordinal === null ? '—' : (index + 1).toLocaleString()}</span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">{ordinal === null ? "Chapter number unavailable" : `Chapter ${ordinal}`}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status !== 'published' ? releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollPercent} read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? 'Less than 1% read' : chapterProgress >= 89.5 ? `More than ${(89).toLocaleString()}% read` : `${Math.round(chapterProgress).toLocaleString()}% read` : !currentUser ? 'Progress not tracked' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable || invalidProgress ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
                             const isCurrentUnreleased = !released && index === currentChapterIndex;
                             const unavailableStatus = releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released';
                             return <li key={chap.id} data-reader-current-row={isCurrentUnreleased || undefined}
                                 tabIndex={isCurrentUnreleased ? -1 : undefined}
-                                aria-label={isCurrentUnreleased ? `Current chapter ${chapterOrdinal.format(index + 1)}: ${contentsChapterTitle(chap.title)}. ${unavailableStatus}.` : undefined}
+                                aria-label={isCurrentUnreleased ? `Current chapter${ordinal === null ? '' : ` ${ordinal}`}: ${contentsChapterTitle(chap.title)}. ${unavailableStatus}.` : undefined}
                                 className={isCurrentUnreleased ? 'rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]' : undefined}>{released ? (
                                 <a {...item} href={readerChapterPath(book.id, chap.id)} onClick={event => {
                                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
