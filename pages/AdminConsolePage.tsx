@@ -308,6 +308,21 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [reviewError, setReviewError] = useState('');
   const [reason, setReason] = useState('');
   const [reasonPasteBlocked, setReasonPasteBlocked] = useState(false);
+  const [reasonPasteAttempt, setReasonPasteAttempt] = useState(0);
+  const reasonPasteNotice = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const field = reviewReasonField.current;
+    const notice = reasonPasteNotice.current;
+    if (!reasonPasteBlocked || !field || !notice || document.activeElement !== field) return;
+    const viewport = window.visualViewport;
+    const top = (viewport?.offsetTop ?? 0) + 14;
+    const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 14;
+    const fieldTop = field.getBoundingClientRect().top;
+    const noticeBottom = notice.getBoundingClientRect().bottom;
+    const shift = fieldTop < top || noticeBottom - fieldTop > bottom - top
+      ? fieldTop - top : Math.max(0, noticeBottom - bottom);
+    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+  }, [reasonPasteBlocked, reasonPasteAttempt]);
   const [saving, setSaving] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
 
@@ -524,9 +539,10 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                       if (field.value.length - (field.selectionEnd - field.selectionStart) + pasted.length <= REPORT_REASON_MAX) return;
                       event.preventDefault();
                       setReasonPasteBlocked(true);
+                      setReasonPasteAttempt(value => value + 1);
                     }} placeholder="Write a specific reason for this decision." />
                   <p id="ac-reason-count" className="ac-muted">{number(reason.length)} / {number(REPORT_REASON_MAX)} characters</p>
-                  {reasonPasteBlocked && <p id="ac-reason-paste" role="status">Nothing was pasted. Decision reasons can be up to 1,000 characters.</p>}
+                  {reasonPasteBlocked && <p id="ac-reason-paste" ref={reasonPasteNotice} role="status">Nothing was pasted. Decision reasons can be up to 1,000 characters.</p>}
                   <div><button type="button" className="ac-primary" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'RESOLVED')}><CheckCircle2 size={16} /> Resolve</button>
                   <button type="button" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'DISMISSED')}><XCircle size={16} /> Dismiss</button>
                   <button type="button" disabled={saving} onClick={event => {
