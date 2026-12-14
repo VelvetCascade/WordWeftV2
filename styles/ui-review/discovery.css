@@ -75,3 +75,48 @@
         gap: 2px 6px;
     }
 }
+
+/* Keep both collection directions usable when two pagination buttons no longer fit. */
+@media (max-width:170px) {
+  html .ww-app .wv-public-catalog .wv-catalog-pagination {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination > form {
+    grid-column: 1 / -1;
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination > a {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    min-inline-size: 44px;
+    flex-direction: column;
+    padding-inline: 4px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The page number and its submit action each need a full row at high zoom. */
+@media (max-width:170px) {
+  html .ww-app .wv-public-catalog .wv-catalog-pagination > form {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination > form > [data-catalog-jump-feedback] {
+    grid-column: 1 / -1;
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination :is(input[name="page"], [data-catalog-jump-submit]) {
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding-inline: 4px;
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination [data-catalog-jump-submit] {
+    min-inline-size: 44px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}
