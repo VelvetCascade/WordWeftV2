@@ -54,9 +54,9 @@ export const WhatsNewPopup: React.FC = () => {
                 event.preventDefault();
                 event.stopPropagation();
                 handleDismiss(true);
-            }} className="bg-surface dark:bg-dark-surface border border-gray-200/80 dark:border-dark-border shadow-xl rounded-2xl p-5 w-[calc(100vw-2rem)] sm:w-88 md:w-96 relative max-h-[calc(100dvh-2rem)] max-[900px]:max-h-[calc(100dvh_-_160px_-_env(safe-area-inset-bottom,0px)_-_env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain group">
+            }} className="bg-surface dark:bg-dark-surface border border-gray-200/80 dark:border-dark-border shadow-xl rounded-2xl p-5 w-[calc(100vw-2rem)] sm:w-88 md:w-96 relative max-h-[calc(100dvh-2rem)] max-[900px]:max-h-[calc(100dvh_-_160px_-_env(safe-area-inset-bottom,0px)_-_env(safe-area-inset-top,0px))] overflow-y-auto overflow-x-hidden overscroll-contain group max-[260px]:px-3 max-[260px]:pb-3 max-[260px]:pt-14">
                 {/* Decorative corner element */}
-                <div className="absolute top-0 right-0 -mt-10 -mr-10 w-32 h-32 bg-accent/15 rounded-full blur-2xl"></div>
+                <div className="absolute top-0 right-0 -mt-10 -mr-10 w-32 h-32 bg-accent/15 rounded-full blur-2xl max-[260px]:hidden"></div>
 
                 {/* Dismiss trigger */}
                 <button
@@ -69,14 +69,14 @@ export const WhatsNewPopup: React.FC = () => {
                     </svg>
                 </button>
 
-                <div className="flex items-start space-x-4 relative z-10">
-                    <div className="bg-gradient-to-br from-accent/20 to-accent/5 text-accent p-2.5 rounded-xl shrink-0 mt-0.5 shadow-sm border border-accent/10">
+                <div className="flex items-start space-x-4 relative z-10 max-[260px]:space-x-0">
+                    <div className="bg-gradient-to-br from-accent/20 to-accent/5 text-accent p-2.5 rounded-xl shrink-0 mt-0.5 shadow-sm border border-accent/10 max-[260px]:hidden">
                         {/* Sparkle Icon */}
                         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                         </svg>
                     </div>
-                    <div className="min-w-0 flex-1 pr-7 [overflow-wrap:anywhere]">
+                    <div className="min-w-0 flex-1 pr-7 [overflow-wrap:anywhere] max-[260px]:pr-0">
                         <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich text-lg mb-1.5 align-middle">
                             <span id="whats-new-title">New writing tools</span>
                         </h4>
@@ -86,7 +86,7 @@ export const WhatsNewPopup: React.FC = () => {
                         <div className="flex space-x-3">
                             <a href="/features"
                                 onClick={handleDiscover}
-                                className="flex-1 bg-accent/90 text-white font-sans font-medium text-sm py-2 px-4 rounded-lg hover:bg-accent transition-all active:scale-[0.98] shadow-sm hover:shadow"
+                                className="flex min-h-11 flex-1 items-center justify-center text-center bg-accent/90 text-white font-sans font-medium text-sm py-2 px-4 max-[260px]:px-2 rounded-lg hover:bg-accent transition-all active:scale-[0.98] shadow-sm hover:shadow"
                             >
                                 View updates
                             </a>
