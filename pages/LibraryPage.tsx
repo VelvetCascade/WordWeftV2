@@ -1218,18 +1218,21 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return () => cancelAnimationFrame(frame);
     }, [renderedShelfBooks, shelfBooks, visibleBookCount, reviewingSelection, activeShelf.id, activeView, query, user.id, isProgressLoading, resumeBook?.id]);
 
-    const updatesUnconfirmed = activeView === 'updates' && !filteredBooks.length && activeShelf.books.some(book => {
-        const progress = allProgress[book.id];
-        if (isUnavailableSavedDraft(book, user.id) || !progress || !hasStartedReleasedChapter(book, progress)) return false;
-        if (libraryChapterListUnconfirmed(book.chapters)) return true;
-        const unread = book.chapters.filter(chapter => chapter.status === 'published' && hasLibraryChapterId(chapter)
-            && (knownChapterProgress(progress.chapters?.[chapter.id]?.progress) ?? 0) === 0);
-        return unread.length > 0 && (!Number.isFinite(knownLibraryReadTime(progress.lastReadTimestamp))
-            || unread.some(chapter => !Number.isFinite(knownLibraryTimestamp(chapter.publishedAt))));
-    });
+    const unconfirmedUpdateCount = useMemo(() => {
+        const confirmedStoryIds = new Set(booksByView.updates.map(book => book.id));
+        return activeShelf.books.some(book => {
+            const progress = allProgress[book.id];
+            if (confirmedStoryIds.has(book.id) || isUnavailableSavedDraft(book, user.id) || !progress || !hasStartedReleasedChapter(book, progress)) return false;
+            if (libraryChapterListUnconfirmed(book.chapters)) return true;
+            const unread = book.chapters.filter(chapter => chapter.status === 'published' && hasLibraryChapterId(chapter)
+                && (knownChapterProgress(progress.chapters?.[chapter.id]?.progress) ?? 0) === 0);
+            return unread.length > 0 && (!Number.isFinite(knownLibraryReadTime(progress.lastReadTimestamp))
+                || unread.some(chapter => !Number.isFinite(knownLibraryTimestamp(chapter.publishedAt))));
+        });
+    }, [activeShelf, allProgress, booksByView.updates, user.id]);
     const shelfStatusEmptyState = activeShelf.books.length > 0
         ? activeView === 'updates'
-            ? updatesUnconfirmed
+            ? unconfirmedUpdateCount
                 ? { title: 'New chapters couldn’t be confirmed.', detail: 'Some release or reading information is missing. Open a story to check its latest chapter list.' }
                 : { title: 'No new chapters on this shelf.', detail: 'When a story here releases a new chapter after your last visit, it will show up here.' }
             : activeView === 'caughtup'
@@ -1297,7 +1300,17 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     if (next < 0) return;
                     event.preventDefault();
                     buttons[next].focus();
-                }}>{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => <button key={view.id} type="button" aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true">{view.id === 'all' ? view.count.toLocaleString() : loadError ? '–' : isProgressLoading ? '…' : view.count.toLocaleString()}</span><span className="sr-only">{view.id !== 'all' && loadError ? 'Story count unavailable' : view.id !== 'all' && isProgressLoading ? 'Checking story count' : `${view.count.toLocaleString()} ${view.count === 1 ? 'story' : 'stories'}`}</span></span></button>)}</nav>
+                }}>{([{ id: 'reading', label: 'Reading', count: booksByView.reading.length }, { id: 'saved', label: 'Saved', count: booksByView.saved.length }, { id: 'finished', label: 'Finished', count: booksByView.finished.length }, { id: 'caughtup', label: 'Caught up', count: booksByView.caughtup.length }, { id: 'updates', label: 'New chapters', count: booksByView.updates.length }, { id: 'all', label: 'All stories', count: booksByView.all.length }] as const).map(view => {
+                    const isUpdateCountPartial = view.id === 'updates' && !loadError && !isProgressLoading && unconfirmedUpdateCount;
+                    const countLabel = `${view.count.toLocaleString()} ${view.count === 1 ? 'story' : 'stories'}`;
+                    const countDisplay = view.id === 'all' ? view.count.toLocaleString()
+                        : loadError ? '–' : isProgressLoading ? '…'
+                        : isUpdateCountPartial ? (view.count ? `${view.count.toLocaleString()}+` : '?') : view.count.toLocaleString();
+                    const countDescription = view.id !== 'all' && loadError ? 'Story count unavailable'
+                        : view.id !== 'all' && isProgressLoading ? 'Checking story count'
+                        : isUpdateCountPartial ? (view.count ? `At least ${countLabel} with new chapters` : 'New chapter count couldn’t be confirmed') : countLabel;
+                    return <button key={view.id} type="button" aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true" title={isUpdateCountPartial ? countDescription : undefined}>{countDisplay}</span><span className="sr-only">{countDescription}</span></span></button>;
+                })}</nav>
                 <div className="ww-library-tools-v2"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={bookSearchInputRef} value={composingQuery ?? query} maxLength={librarySearchLimit} onPaste={event => {
                     const { tooLong, normalized } = libraryQueryPaste(event, librarySearchLimit);
                     setLibrarySearchPasteWarning(tooLong);
