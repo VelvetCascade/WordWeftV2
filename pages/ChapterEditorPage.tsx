@@ -1,3 +1,4 @@
+import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { ReaderTable } from '../components/ReaderTable';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
@@ -1173,9 +1174,6 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const releaseNeedsBirthDate = !!publicationImpact &&
         ['MATURE_18', 'ADULT_21'].includes(publicationImpact.resultingAgeRating) && !currentUser.dateOfBirth;
     const publishNeedsText = !isLoadingContent && !contentLoadError && wordCount === 0;
-    const cancellationDateOnly = typeof chapter?.scheduledAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(chapter.scheduledAt.trim());
-    const scheduledRelease = confirmScheduleCancellation && chapter?.scheduledAt && !cancellationDateOnly ? new Date(chapter.scheduledAt) : null;
-    const scheduledReleaseTime = scheduledRelease && Number.isFinite(scheduledRelease.getTime()) ? scheduledRelease : null;
     const titleBlock = <div className="ww-editor-title-block">
         <span>Chapter {chapterNumber.toLocaleString()} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span>
         <textarea ref={attachTitleField} dir="auto" rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => {
@@ -1298,12 +1296,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const chapterDetailsUnavailable = isLoadingContent || !!contentLoadError;
     const withdrawalRoster = book.chapters.slice(chapterNumber - 1);
     const withdrawalRosterKnown = withdrawalRoster[0]?.id === chapterId && withdrawalRoster.every(item => item.status === 'draft' || item.status === 'scheduled' || item.status === 'published');
-    const rawEditorSchedule: unknown = chapter?.scheduledAt;
-    const editorScheduleDateOnly = typeof rawEditorSchedule === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawEditorSchedule.trim()) ? rawEditorSchedule.trim() : null;
-    const editorScheduleDay = editorScheduleDateOnly ? new Date(editorScheduleDateOnly + 'T00:00:00Z') : null;
-    const editorScheduleDateLabel = editorScheduleDay && Number.isFinite(editorScheduleDay.getTime())
-        && editorScheduleDay.toISOString().slice(0, 10) === editorScheduleDateOnly
-        ? editorScheduleDay.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
+    const { nextReleaseTime: editorReleaseTime, releaseDayKey: editorScheduleDay, releaseCalendarDate: editorScheduleCalendar, floatingRelease: editorFloatingSchedule } = storyReleasePresentation(chapter?.scheduledAt);
+    const scheduledReleaseTime = Number.isFinite(editorReleaseTime) ? new Date(editorReleaseTime) : null;
+    const editorScheduleDateLabel = editorScheduleCalendar?.toLocaleDateString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+    });
+    const unavailableScheduleDetail = editorScheduleDateLabel
+        ? <>Scheduled date: <time dateTime={editorScheduleDay}>{editorScheduleDateLabel}</time>. {editorFloatingSchedule ? 'Release time zone unavailable.' : 'Release time unavailable.'}</>
+        : <>Release date and time are unavailable.</>;
     const renderDetailsPanel = (location: 'desktop' | 'mobile') => <div className="ww-editor-details-content">
         <h3>Chapter details</h3>
         {chapterDetailsUnavailable && <p className="text-sm text-text-body dark:text-dark-text-body">{isLoadingContent ? 'Loading chapter details…' : 'Load the chapter before editing the author note or content warnings.'}</p>}
@@ -1334,8 +1334,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 void leaveEditor('/edit-profile');
             }}>Profile Settings</a> before publishing.</>}</span></p>}
         </details>
-        <div className="ww-editor-detail-section"><h3>Publication</h3>{chapter?.status === 'published' && <small className="ww-editor-release-date">{publicationStatusLabel(chapter)}</small>}<p>{!hasKnownChapterVisibility ? 'The chapter’s visibility could not be confirmed.' : chapter?.status === 'published' ? 'The published version stays live while you work on changes.' : chapter?.status === 'scheduled' ? editorScheduleDateOnly
-            ? <>Scheduled{editorScheduleDateLabel && <> for <time dateTime={editorScheduleDateOnly}>{editorScheduleDateLabel}</time></>}. Release time unavailable. Check the schedule before relying on it.</>
+        <div className="ww-editor-detail-section"><h3>Publication</h3>{chapter?.status === 'published' && <small className="ww-editor-release-date">{publicationStatusLabel(chapter)}</small>}<p>{!hasKnownChapterVisibility ? 'The chapter’s visibility could not be confirmed.' : chapter?.status === 'published' ? 'The published version stays live while you work on changes.' : chapter?.status === 'scheduled' ? !scheduledReleaseTime
+            ? <>{unavailableScheduleDetail} Check the schedule before relying on it.</>
             : `${publicationStatusLabel(chapter)}. Saved changes will be included in the scheduled release. Publishing now replaces this schedule.` : 'Your chapter stays private until you publish it.'}</p>{chapter?.status === 'published' && <button type="button" className="ww-editor-schedule-button" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsPublishedComparisonOpen(true)}>Compare with published version</button>}<button className="ww-editor-save-button" disabled={saveState === 'saving' || isLoadingContent || !!contentLoadError} onClick={() => handleSave('preserve', content, title)}><Cloud size={16} />{chapter?.status === 'published' ? 'Save changes' : 'Save draft'}</button><button className="ww-editor-schedule-button" onClick={() => setIsScheduleOpen(true)} disabled={!canReviewVisibility || saveState === 'saving' || isLoadingContent || !!contentLoadError || book.publicationStatus !== 'published' || chapter?.status === 'published'}>{chapter?.status === 'scheduled' ? 'Reschedule chapter' : 'Schedule chapter'}</button>{chapter?.status === 'scheduled' && <button className="ww-editor-schedule-button" disabled={saveState === 'saving'} onClick={() => setConfirmScheduleCancellation(true)}>Cancel schedule</button>}{book.publicationStatus !== 'published' && <small>Publish the story before scheduling a chapter.</small>}</div>
         <div className="ww-editor-detail-section"><h3>Manuscript copy</h3><p>Take a copy of the current chapter, including unsaved changes.</p>{hasExportFootnotes && !chapterDetailsUnavailable && <p>Plain-text downloads and clipboard copies omit footnote text. Download the formatted copy to keep footnotes.</p>}<div className="ww-editor-export-actions" role="group" aria-label="Manuscript copy options"><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft()}>Download formatted copy</button><button type="button" data-download-plain-manuscript className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft('text')}>Download plain text</button><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={copyManuscriptWithFeedback} aria-disabled={copyingManuscript || undefined} aria-busy={copyingManuscript || undefined}>Copy chapter</button></div><small role="status">{manuscriptNotice}</small></div><div className="ww-editor-detail-section"><h3>Revision history</h3><p>Return to a saved recovery point whenever you need to.</p><button className="ww-editor-history" onClick={() => setIsVersionHistoryOpen(true)} disabled={isNewChapter || chapterDetailsUnavailable}><History size={16} />View revisions</button>{isNewChapter ? <small>Available after your first save.</small> : contentLoadError ? <small>Retry loading the chapter before opening revision history.</small> : isLoadingContent ? <small>Revision history opens after the chapter loads.</small> : saveState !== 'saved' && <small>{saveState === 'saving' ? 'You can compare versions while saving. Wait for the save to finish before making a checkpoint or restoring.' : 'You can compare versions now. Save online before making a checkpoint or restoring.'}</small>}</div>
     </div>;
@@ -1493,9 +1493,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 onConfirm={confirmDiscardDeviceCopy}
                 onCancel={() => { setDiscardDeviceCopyTarget(null); setDiscardDeviceCopyError(''); }}
             />
-            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message={<>“<bdi dir="auto">{typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter'}</bdi>” returns to a private draft. Your chapter text is kept, and you can choose a new release time later. {cancellationDateOnly && (editorScheduleDateLabel
-                ? <>Scheduled date: <time dateTime={editorScheduleDateOnly}>{editorScheduleDateLabel}</time>. Release time unavailable. </>
-                : <>Release date and time are unavailable. </>)}{scheduledReleaseTime && <>Scheduled for <time dateTime={scheduledReleaseTime.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(scheduledReleaseTime)}</time> in your time zone.</>}</>} cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
+            <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message={<>“<bdi dir="auto">{typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter'}</bdi>” returns to a private draft. Your chapter text is kept, and you can choose a new release time later. {scheduledReleaseTime
+                ? <>Scheduled for <time dateTime={scheduledReleaseTime.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(scheduledReleaseTime)}</time> in your time zone.</>
+                : unavailableScheduleDetail}</>} cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
             <PublishedComparisonDialog open={isPublishedComparisonOpen} bookId={bookId} chapterId={chapterId} draft={{ title, content, contentWarnings, disclaimerNote }} onClose={() => setIsPublishedComparisonOpen(false)} />
             <ScheduleChapterDialog
                 isOpen={isScheduleOpen}
