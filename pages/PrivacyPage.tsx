@@ -1,4 +1,4 @@
-import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
+import { closeDisclosureAndRevealSummary, usePolicyContentsFocus } from '../utils/disclosureFocus';
 
 import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
@@ -75,6 +75,7 @@ const SubSection: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
 );
 
 export const PrivacyPage: React.FC = () => {
+    usePolicyContentsFocus('privacy-contents');
     const [sectionHash, setSectionHash] = useState('');
     useEffect(() => {
         const synchronizeSection = () => setSectionHash(window.location.hash);

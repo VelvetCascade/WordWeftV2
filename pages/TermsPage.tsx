@@ -1,4 +1,4 @@
-import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
+import { closeDisclosureAndRevealSummary, usePolicyContentsFocus } from '../utils/disclosureFocus';
 import React, { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Footer } from '../components/Footer';
@@ -16,6 +16,7 @@ const TermsLinks = ({ activeSection }: { activeSection: string }) => <ol>{TERMS_
 }}>{(index + 1).toLocaleString()}. {title}</a></li>)}</ol>;
 
 export const TermsPage: React.FC = () => {
+    usePolicyContentsFocus('terms-contents');
     const [activeSection, setActiveSection] = useState('');
     useEffect(() => {
         const update = () => setActiveSection(window.location.hash);

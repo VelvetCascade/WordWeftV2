@@ -1,4 +1,4 @@
-import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
+import { closeDisclosureAndRevealSummary, usePolicyContentsFocus } from '../utils/disclosureFocus';
 
 import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
@@ -65,6 +65,7 @@ const SubSection: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
 );
 
 export const SafetyRulesPage: React.FC = () => {
+    usePolicyContentsFocus('safety-rule-contents');
     const [activeSection, setActiveSection] = useState('');
     useEffect(() => {
         const update = () => setActiveSection(window.location.hash);
