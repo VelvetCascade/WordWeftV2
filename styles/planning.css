@@ -117,20 +117,36 @@
   }
 }
 
-/* At high zoom, keep scene actions inside their card and easy to tap. */
+/* At high zoom, keep planning actions inside their card and easy to tap. */
 @media (max-width: 220px) {
-  .ww-scene-list-cards > article {
+  :is(.ww-scene-list-cards, .ww-planning-action-grid) > article {
     padding-inline: 5px;
   }
 
-  .ww-scene-list-cards .ww-planning-card-actions {
+  :is(.ww-scene-list-cards, .ww-planning-action-grid) .ww-planning-card-actions {
     justify-content: flex-start;
   }
 
-  .ww-scene-list-cards .ww-planning-card-actions > button {
+  :is(.ww-scene-list-cards, .ww-planning-action-grid) .ww-planning-card-actions > button {
     min-inline-size: 44px;
     max-inline-size: 100%;
     padding-inline: 2px;
     overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 220px) {
+  .ww-writer-v2 .ww-planning-action-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-planning-action-grid > article {
+    min-inline-size: 0;
+  }
+
+  .ww-planning-action-grid .ww-planning-card-avatar {
+    max-inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
   }
 }
