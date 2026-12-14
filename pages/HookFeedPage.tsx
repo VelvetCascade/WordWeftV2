@@ -103,8 +103,13 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
             const clipped = element.scrollHeight > element.clientHeight + 1;
             const trigger = keyboardCollapse.current;
             keyboardCollapse.current = null;
-            if (!clipped && trigger && (document.activeElement === trigger || document.activeElement === document.body)) {
+            const focusedControl = expandControl.current && document.activeElement === expandControl.current;
+            if (!clipped && (focusedControl || (trigger && (document.activeElement === trigger || document.activeElement === document.body)))) {
                 element.focus({ preventScroll: true });
+                const bounds = element.getBoundingClientRect();
+                if (bounds.top < 112 || bounds.bottom > window.innerHeight) {
+                    element.scrollIntoView({ block: 'center', behavior: 'instant' });
+                }
             }
             setHasMore(clipped);
         };
