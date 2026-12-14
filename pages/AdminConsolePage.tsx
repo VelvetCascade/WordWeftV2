@@ -499,8 +499,10 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <>
             <div className="ac-reports">{reports?.items.map(report => {
               const title = typeof report.targetTitle === 'string' ? decodeDisplayEntities(report.targetTitle).trim() : '';
+              const decisionKnown = report.status === 'RESOLVED' || report.status === 'DISMISSED';
+              const statusKnown = report.status === 'PENDING' || decisionKnown;
               return <article key={report.id} className="ac-report">
-              <div className="ac-report-head"><span className="ac-kicker">{report.ticketNumber} · {date(report.createdAt)}</span><Badge text={report.status} /></div>
+              <div className="ac-report-head"><span className="ac-kicker">{report.ticketNumber} · {date(report.createdAt)}</span><Badge text={statusKnown ? report.status : 'Decision status unavailable'} tone={statusKnown ? undefined : 'neutral'} /></div>
               <h3 dir="auto" className="[overflow-wrap:anywhere]">{title || report.targetType}</h3>
               <p>{report.category} · Reported member: {report.reportedUsername || 'Unknown'} · Submitted by {report.reporterUsername || 'Unknown'}</p>
               <blockquote dir="auto">{report.description || 'No additional details provided.'}</blockquote>
@@ -538,7 +540,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'reason' };
                     setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false);
                   }}><span className="min-w-0 [overflow-wrap:anywhere]">Review report</span><ArrowRight size={16} className="shrink-0" aria-hidden="true" /></button>}
-              </> : <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{report.resolutionReason || 'Decision recorded.'}</span></div>}
+              </> : decisionKnown ? <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{report.resolutionReason || 'Decision recorded.'}</span></div> : <p className="ac-muted">WordWeft couldn’t confirm a decision for this report.</p>}
             </article>; })}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
             </div>
