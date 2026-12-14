@@ -556,6 +556,40 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     };
     const passwordRequirementsError = view === 'signup' && showPasswordRequirementsError && !validatePassword(password);
     const passwordChecklistVisible = view === 'signup' && (isPasswordFocused || passwordRequirementsError);
+    useEffect(() => {
+        if (!passwordChecklistVisible) return;
+        let frame: number | undefined;
+        const revealChecklist = () => {
+            if (frame !== undefined) return;
+            frame = requestAnimationFrame(() => {
+                frame = undefined;
+                const field = passwordInput.current;
+                const checklist = document.getElementById('signup-password-requirements');
+                if (!field || !checklist || document.activeElement !== field) return;
+                const viewport = window.visualViewport;
+                const safeTop = (viewport?.offsetTop ?? 0) + 8;
+                const safeBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 8;
+                const input = field.getBoundingClientRect();
+                const hints = checklist.getBoundingClientRect();
+                const top = Math.min(input.top, hints.top), bottom = Math.max(input.bottom, hints.bottom);
+                if (bottom - top <= safeBottom - safeTop) {
+                    const shift = top < safeTop ? top - safeTop : bottom > safeBottom ? bottom - safeBottom : 0;
+                    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                } else if (input.top < safeTop || input.bottom > safeBottom) {
+                    field.scrollIntoView({ block: 'center', behavior: 'instant' });
+                }
+            });
+        };
+        revealChecklist();
+        window.addEventListener('resize', revealChecklist);
+        const viewport = window.visualViewport;
+        viewport?.addEventListener('resize', revealChecklist);
+        return () => {
+            if (frame !== undefined) cancelAnimationFrame(frame);
+            window.removeEventListener('resize', revealChecklist);
+            viewport?.removeEventListener('resize', revealChecklist);
+        };
+    }, [passwordChecklistVisible]);
 
     const getFriendlyError = (err: any): string => {
         const msg = err?.message || '';
