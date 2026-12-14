@@ -3382,6 +3382,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         target.dataset.quoteReturnFocus = 'true';
                         target.addEventListener('blur', () => { delete target.dataset.quoteReturnFocus; }, { once: true });
                         target.focus({ preventScroll: true });
+                        const reader = target.closest('.reader-experience');
+                        const header = reader?.querySelector<HTMLElement>('.reader-header-visible');
+                        const dock = reader?.querySelector<HTMLElement>('.reader-dock-visible');
+                        const headerBottom = header?.getClientRects().length && getComputedStyle(header).visibility === 'visible'
+                            ? header.getBoundingClientRect().bottom : 0;
+                        const dockTop = dock?.getClientRects().length && getComputedStyle(dock).visibility === 'visible'
+                            ? dock.getBoundingClientRect().top : window.innerHeight;
+                        const bounds = target.getBoundingClientRect();
+                        const safeTop = Math.max(8, headerBottom + 8);
+                        const safeBottom = Math.min(window.innerHeight, dockTop) - 8;
+                        if (safeBottom > safeTop && (bounds.top < safeTop || bounds.top + Math.min(24, bounds.height) > safeBottom)) {
+                            window.scrollBy({ top: bounds.top - safeTop, behavior: 'instant' });
+                        }
                     });
                 }}
                 book={book} 
