@@ -59,6 +59,13 @@ const Loading = () => <div className="ac-state" role="status"><RefreshCw classNa
 const ErrorState = ({ message, retry }: { message: string; retry: React.MouseEventHandler<HTMLButtonElement> }) =>
   <div className="ac-state" role="alert"><ShieldAlert size={25} /><h3>Couldn't load this section</h3><p>{message}</p><button onClick={retry} type="button" data-admin-section-retry>Try again</button></div>;
 const Badge = ({ text, tone }: { text: string; tone?: string }) => <span className={`ac-badge ${tone || text.toLowerCase()}`}>{text}</span>;
+const AdminStoryCover = ({ source }: { source: unknown }) => {
+  const [failed, setFailed] = useState(false);
+  const image = typeof source === 'string' ? source.trim() : '';
+  return <span className="ac-story-cover" aria-hidden="true">{image && !failed
+    ? <img src={image} alt="" loading="lazy" onError={() => setFailed(true)} />
+    : <BookOpen size={20} aria-hidden="true" />}</span>;
+};
 const isPastLastAdminPage = (page: number, size: number, total: number) => page > 0 && page * size >= total;
 
 const Pager = ({ page, total, size, onChange, countSummary }: { page: number; total: number; size: number; onChange: (value: number, event: React.MouseEvent<HTMLButtonElement>) => void; countSummary?: string }) => {
@@ -471,7 +478,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               const statusKey = status.toLowerCase();
               const removed = typeof story.removed === 'boolean' && !(statusKey === 'removed' && !story.removed) ? story.removed : null;
               return <tr key={story.id}>
-              <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong><bdi dir="auto">{title}</bdi></strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
+              <td><div className="ac-story"><AdminStoryCover key={story.coverUrl ?? ""} source={story.coverUrl} /><div><strong><bdi dir="auto">{title}</bdi></strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
               <td><Badge text={removed === true ? 'Removed' : status || 'Status unavailable'} /></td>
               <td>{isKnownCount(story.publishedChapters) && isKnownCount(story.chapters) && story.publishedChapters <= story.chapters ? `${number(story.publishedChapters)}/${number(story.chapters)}` : 'Unavailable'}</td><td>{storyCount(story.reads)}</td><td>{storyCount(story.views)}</td><td>{date(story.createdAt)}</td>
               <td>{statusKey === 'published' && removed === false ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} in a new tab`}>Open <span>(new tab)</span><ArrowRight size={15} aria-hidden="true" /></a> : <span className="ac-muted">{removed === null ? 'Public link unavailable' : removed ? 'Removed' : statusKey === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
