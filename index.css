@@ -6743,8 +6743,7 @@ body[data-active-mood="serene"] .ww-prose {
 
 .resilient-image-fallback-cover {
     color: var(--ww-ink);
-    background:
-        linear-gradient(155deg, color-mix(in srgb, var(--ww-brand-soft) 78%, white), var(--ww-canvas));
+    background: var(--ww-paper-soft);
     border: 1px solid var(--ww-line);
 }
 
