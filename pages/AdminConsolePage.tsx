@@ -449,14 +449,15 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           page={page} onPage={setPage} pageData={users} loading={loading} searchChanging={searchChanging} error={error} onRetry={retrySection}>
           <table className="ac-table"><thead><tr><th>Member</th><th>Access</th><th>Joined</th><th>Verification</th><th>Published</th><th>Account</th><th>Action</th></tr></thead><tbody>
             {users?.items.map(user => {
-              const roles = Array.isArray(user.roles) && user.roles.every(role => typeof role === 'string' && role.trim()) ? user.roles : null;
-              const isAdmin = roles?.includes('ROLE_ADMIN');
+              const rawRoles = Array.isArray(user.roles) ? user.roles.map(role => typeof role === 'string' ? role.trim() : null) : null;
+              const isAdmin = rawRoles?.includes('ROLE_ADMIN') === true;
+              const roles = rawRoles?.every(role => role === 'ROLE_ADMIN' || role === 'ROLE_MODERATOR' || role === 'ROLE_USER') ? rawRoles : null;
               const suspended = typeof user.suspended === 'boolean' ? user.suspended : null;
               const memberName = typeof user.username === 'string' ? user.username.trim() : '';
               const memberEmail = typeof user.email === 'string' ? user.email.trim() : '';
               const memberLabel = memberName || memberEmail || `ID ${user.id}`;
               return <tr key={user.id}><td><div className="ac-person"><span className="ac-initial" aria-hidden="true">{Array.from(memberName || memberEmail)[0]?.toLocaleUpperCase() || '?'}</span><div><strong dir="auto">{memberLabel}</strong>{memberName && memberEmail && <small dir="ltr">{memberEmail}</small>}{!memberName && <small>Username unavailable</small>}</div></div></td>
-                <td><Badge text={!roles ? 'Access unavailable' : isAdmin ? 'Admin' : roles.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
+                <td><Badge text={isAdmin ? 'Admin' : !roles ? 'Access unavailable' : roles.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
                 <td>{date(user.joinedAt)}</td><td><Badge text={user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Unverified' : 'Verification unavailable'} /></td>
                 <td>{storyCount(user.publishedStories)}</td><td><Badge text={suspended === null ? 'Status unavailable' : suspended ? 'Suspended' : 'Active'} /></td>
                 <td>{isAdmin ? <span className="ac-muted">Protected admin</span> : !roles || suspended === null ? <span className="ac-muted">Action unavailable</span>
