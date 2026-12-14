@@ -105,6 +105,18 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     }, [user.id]);
     const setConnectionModalType = (list: ConnectionList | null) => setConnectionList(list ? { viewerId: user.id, list } : null);
     const publicPreviewLink = useRef<HTMLAnchorElement>(null);
+    const genreLinks = useRef<HTMLDivElement>(null);
+    const openFavoriteGenre = (event: React.MouseEvent<HTMLAnchorElement>, genre: string) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const path = event.currentTarget.getAttribute('href');
+        if (!path) return;
+        event.preventDefault();
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (entryId && event.detail === 0 && document.activeElement === event.currentTarget) {
+            updateHistoryState({ wordWeftProfilePreviewReturn: { viewerId: user.id, entryId, genre } });
+        }
+        navigatePath(path);
+    };
     useEffect(() => {
         if (window.location.pathname !== '/profile' || !isCurrentHistoryTraversal()) return;
         const history = readHistoryState();
@@ -112,7 +124,10 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
         if (!saved || saved.viewerId !== user.id || saved.entryId !== history.wordWeftEntryId) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftProfilePreviewReturn: null });
-            const link = publicPreviewLink.current;
+            const link = typeof saved.genre === 'string'
+                ? Array.from(genreLinks.current?.querySelectorAll<HTMLAnchorElement>('a[data-profile-genre]') ?? [])
+                    .find(candidate => candidate.dataset.profileGenre === saved.genre)
+                : publicPreviewLink.current;
             if (!link || document.activeElement !== document.body) return;
             link.focus({ preventScroll: true });
             const bounds = link.getBoundingClientRect();
@@ -267,7 +282,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                         {twitterLink && <a href={twitterLink} target="_blank" rel="noreferrer" aria-label="Open X profile (new tab)" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
                                         {instagramLink && <a href={instagramLink} target="_blank" rel="noreferrer" aria-label="Open Instagram profile (new tab)" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
                                         {threadsLink && <a href={threadsLink} target="_blank" rel="noreferrer" aria-label="Open Threads profile (new tab)" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
-                                        {!!favoriteGenres.length && <div className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{favoriteGenres.map(genre => <a key={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigatePath(event.currentTarget.getAttribute("href")!); }} className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:min-w-11 max-[640px]:items-center max-[640px]:justify-center rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-700 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></a>)}</div>}
+                                        {!!favoriteGenres.length && <div ref={genreLinks} className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{favoriteGenres.map(genre => <a key={genre} data-profile-genre={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => openFavoriteGenre(event, genre)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:min-w-11 max-[640px]:items-center max-[640px]:justify-center rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-700 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></a>)}</div>}
                                     </div>
                                 </div>
 
