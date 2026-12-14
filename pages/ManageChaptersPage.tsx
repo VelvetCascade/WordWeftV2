@@ -771,6 +771,12 @@ const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value 
     const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
     const floatingTime = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value.trim());
     const clock = useReleaseClock(validCalendar && !dateOnly && !floatingTime ? when : NaN);
+    if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(timestamp)) {
+        const month = new Date(`${timestamp}-01T00:00:00Z`);
+        return <span className="ww-manage-scheduled-time"><time dateTime={timestamp}>{month.toLocaleDateString(undefined, {
+            year: 'numeric', month: 'long', timeZone: 'UTC',
+        })}</time> · Release day and time unavailable</span>;
+    }
     if ((dateOnly || floatingTime) && validCalendar && prefix && calendar) return <span className="ww-manage-scheduled-time">
         <time dateTime={prefix}>{calendar.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time> · {floatingTime ? 'Release time zone unavailable' : 'Release time unavailable'}
     </span>;
