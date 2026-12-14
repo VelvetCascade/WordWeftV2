@@ -2715,6 +2715,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const dockChapterTotal = releasedPosition < 0 ? book.chapters.length : releasedChapters.length;
     const dockChapterPositionLabel = dockChapterPosition.toLocaleString(undefined, { useGrouping: false });
     const dockChapterTotalLabel = dockChapterTotal.toLocaleString(undefined, { useGrouping: false });
+    // The story page and the contents use the manuscript number, even when earlier chapters are not public.
+    const dockNumberDiffers = releasedPosition >= 0 && releasedPosition !== currentChapterIndex;
+    const dockManuscriptNumber = (currentChapterIndex + 1).toLocaleString(undefined, { useGrouping: false });
     const currentReleaseUnconfirmed = releasedPosition < 0 && chapter.status !== 'draft' && chapter.status !== 'scheduled';
     const dockChapterLabel = currentReleaseUnconfirmed ? 'Outline chapter' : releasedPosition < 0 ? 'Manuscript chapter' : 'Released chapter';
     let previousReleasedIndex = currentChapterIndex - 1;
@@ -3358,8 +3361,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         goToChapter(previousReleasedIndex, event.detail === 0);
                     }}><ChevronLeftIcon className="w-5 h-5" aria-hidden="true" /></a>
                     : <button aria-label={previousDockLabel} data-chapter-destination data-label={previousDockLabel} type="button" disabled><ChevronLeftIcon className="w-5 h-5" /></button>}
-                {isPreview ? <span className="reader-dock-progress" aria-label={`Preview of chapter ${dockChapterPositionLabel} of ${dockChapterTotalLabel}`} role="img"><strong className="col-span-3">Preview</strong></span>
-                    : <span className="reader-dock-progress" role="img" aria-label={`${dockChapterLabel} ${dockChapterPositionLabel} of ${dockChapterTotalLabel}${currentReleaseUnconfirmed ? '; release status unavailable' : ''}; ${displayScrollPercent} read in this chapter`}><strong>{dockChapterPositionLabel}</strong><i><span style={{ width: `${scrollProgress}%` }} /></i><small>{dockChapterTotalLabel}</small></span>}
+                {isPreview ? <span className="reader-dock-progress" aria-label={dockNumberDiffers ? `Preview of chapter ${dockManuscriptNumber}; released chapter ${dockChapterPositionLabel} of ${dockChapterTotalLabel}` : `Preview of chapter ${dockChapterPositionLabel} of ${dockChapterTotalLabel}`} role="img"><strong className="col-span-3">Preview</strong></span>
+                    : <span className="reader-dock-progress" role="img" aria-label={`${dockNumberDiffers ? `Chapter ${dockManuscriptNumber}; released chapter` : dockChapterLabel} ${dockChapterPositionLabel} of ${dockChapterTotalLabel}${currentReleaseUnconfirmed ? '; release status unavailable' : ''}; ${displayScrollPercent} read in this chapter`}>
+                        <strong>{dockNumberDiffers ? `Ch. ${dockManuscriptNumber}` : dockChapterPositionLabel}</strong>
+                        <i className={dockNumberDiffers ? 'col-span-2' : undefined}><span style={{ width: `${scrollProgress}%` }} /></i>
+                        {!dockNumberDiffers && <small>{dockChapterTotalLabel}</small>}
+                    </span>}
                 {nextReleasedIndex >= 0 ? <a href={readerChapterPath(book.id, book.chapters[nextReleasedIndex].id)}
                     aria-label={nextDockLabel} data-chapter-destination data-label={nextDockLabel} onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
