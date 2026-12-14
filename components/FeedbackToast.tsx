@@ -53,10 +53,10 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
         return () => clearTimeout(timer);
     }, [config, focusWithin, hovered, exiting, handleDismiss]);
 
-    const handleRespond = (value: number) => {
-        if (config) {
+    const handleRespond = (value: number, restoreFocus: boolean) => {
+        if (config && !exiting) {
             onRespond(config.feedbackType, value);
-            handleDismiss();
+            handleDismiss(restoreFocus);
         }
     };
 
@@ -94,7 +94,7 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
                     {config.buttons.map(btn => (
                         <button
                             key={btn.value}
-                            onClick={() => handleRespond(btn.value)}
+                            onClick={event => handleRespond(btn.value, event.detail === 0 && document.activeElement === event.currentTarget)}
                             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 dark:border-dark-border text-text-body dark:text-dark-text-body hover:border-accent hover:text-accent hover:bg-accent/5 transition-all max-[760px]:!min-h-11 max-[200px]:!px-1 max-[200px]:[overflow-wrap:anywhere]"
                         >
                             {btn.label}
