@@ -405,6 +405,24 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                     <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} dir="auto" required maxLength={STORY_TITLE_LIMIT}
                       aria-describedby={['fw-story-title-length', storyTitlePasteBlocked ? 'fw-story-title-paste' : '', blankField === 'storyTitle' ? 'fw-storyTitle-blank' : ''].filter(Boolean).join(' ')}
                       value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)}
+                      onKeyDown={event => {
+                        if (event.key !== 'Escape' || !storyTitlePasteBlocked || event.defaultPrevented
+                          || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                          || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const field = event.currentTarget;
+                        setStoryTitlePasteBlocked(false);
+                        requestAnimationFrame(() => {
+                          if (!field.isConnected || document.activeElement !== field) return;
+                          const bounds = field.getBoundingClientRect();
+                          const top = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0;
+                          const dock = document.querySelector('.v2-bottom-nav');
+                          const height = window.visualViewport?.height ?? window.innerHeight;
+                          const bottom = dock?.getClientRects().length ? Math.min(height, dock.getBoundingClientRect().top) : height;
+                          if (bounds.top < top || bounds.bottom > bottom) field.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        });
+                      }}
                       onPaste={event => {
                         const field = event.currentTarget;
                         const clipboardTitle = event.clipboardData.getData('text/plain');
