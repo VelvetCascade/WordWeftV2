@@ -978,11 +978,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             return () => cancelAnimationFrame(frame);
         }
         const isOpeningShortcut = destination.origin === 'rail-opening';
+        const isNewReleaseReturn = destination.origin === 'new-release';
         const isRail = destination.origin === 'rail' || isOpeningShortcut;
-        if (!isRail && activeTab !== 'Chapters') return;
+        if (!isRail && !isNewReleaseReturn && activeTab !== 'Chapters') return;
         const originList = isRail ? chapterRailRef.current : fullChapterListRef.current;
         const targetAttribute = isOpeningShortcut ? 'data-story-opening-chapter' : 'data-chapter-read';
-        const target = originList?.querySelector<HTMLAnchorElement>(`a[${targetAttribute}="${CSS.escape(destination.chapterId)}"]`);
+        const selector = `a[${targetAttribute}="${CSS.escape(destination.chapterId)}"]`;
+        const target = originList?.querySelector<HTMLElement>(selector)
+            ?? (isNewReleaseReturn ? chapterRailRef.current?.querySelector<HTMLElement>(selector)
+                ?? (activeTab !== 'Chapters' ? chapterRailRef.current?.querySelector<HTMLButtonElement>('.ww-story-view-contents') : null) : null);
         if (!target && (isRail || !book)) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftChapterReturn: null });
@@ -1484,7 +1488,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         handleReadChapterClick(startChapter, byKeyboard, byKeyboard ? 'primary' : undefined);
     };
 
-    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false, origin?: 'full' | 'rail' | 'primary' | 'rail-opening') => {
+    const handleReadChapterClick = (chapterIndex: number, retainKeyboardFocus = false, origin?: 'full' | 'rail' | 'primary' | 'rail-opening' | 'new-release') => {
         if (!book) return;
         const chapterId = book.chapters[chapterIndex]?.id;
         const entryId = readHistoryState().wordWeftEntryId;
@@ -1984,9 +1988,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             <button type="button" className="v2-button secondary" aria-disabled={currentReleaseCheck === 'pending' || undefined} aria-busy={currentReleaseCheck === 'pending' || undefined} aria-describedby="story-release-check-status" onClick={() => void checkLatestChapters()}>{currentReleaseCheck === 'pending' ? 'Checking chapters…' : 'Check for new chapters'}</button>
                             <p id="story-release-check-status" className="mt-2 text-sm" role={chapterListRefresh ? undefined : "status"}>{currentReleaseCheck === 'pending' ? 'Checking the latest chapter list.' : currentReleaseCheck === 'failed' ? 'Couldn’t check for new chapters. Your previous chapter list is still shown.' : currentReleaseCheck === 'new' ? 'The chapter list now includes a new release.' : currentReleaseCheck === 'refreshed' ? 'Chapter list refreshed. The earlier list was incomplete, so WordWeft can’t tell which chapters are new.' : currentReleaseCheck === 'checked' ? chapterAvailabilityNotice || 'Chapter list checked. No new release was found.' : ''}{currentReleaseCheck === 'new' && chapterAvailabilityNotice && ` ${chapterAvailabilityNotice}`}</p>
                             {firstNewChapter && <a className="mt-2 inline-block max-w-full min-h-11 content-center [overflow-wrap:anywhere] font-semibold underline" href={`/book/${encodeURIComponent(book.id)}/chapter/${encodeURIComponent(firstNewChapter.id)}`} onClick={event => {
-                                if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 event.preventDefault();
-                                handleReadChapterClick(firstNewChapterIndex);
+                                const returnByKeyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+                                handleReadChapterClick(firstNewChapterIndex, returnByKeyboard, returnByKeyboard ? 'new-release' : undefined);
                             }}>{!currentUser && firstNewChapter.accessLabel === 'PREVIEW' ? 'Preview new chapter' : !currentUser && firstNewChapter.accessLabel === 'SIGN_IN' ? 'Sign in to read new chapter' : firstNewChapter.accessLabel !== undefined && !['FULL', 'PREVIEW', 'SIGN_IN'].includes(firstNewChapter.accessLabel) ? 'Check access to new chapter' : 'Read new chapter'} {(firstNewChapterIndex + 1).toLocaleString()}{firstNewChapter.title?.trim() && <>: <bdi dir="auto">{firstNewChapter.title.trim()}</bdi></>}</a>}
                         </div>}
                         {(storyWarningLabels.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{storyWarningLabels.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{storyWarningLabels.map(label => <li key={label} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{label}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}{storyWarningLabels.includes('Warning details unavailable') && <a className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" href="/safety#safety-12">How WordWeft labels sensitive content</a>}</section>}
