@@ -468,6 +468,7 @@
   .ww-library-v2 .ww-library-results-heading h2 { font-size: 21px !important; }
   .ww-library-v2 .ww-library-book-v2 { grid-template-columns: 54px minmax(0, 1fr); gap: 14px; padding: 22px 0; }
   .ww-library-v2 .ww-library-book-cover { width: 54px; }
+  .ww-library-v2 a.ww-library-book-title { display: flex; min-height: 44px; align-items: center; }
   .ww-library-v2 .ww-library-book-title h3 { font-size: 21px !important; }
   .ww-library-v2 .ww-library-book-summary { font-size: 11px; }
   .ww-library-v2 .ww-library-book-author { font-size: 10px; }
