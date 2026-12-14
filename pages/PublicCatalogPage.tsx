@@ -212,7 +212,13 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 }
                 const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
                 if (restoreFocus && !visible.incompleteStories) partialRetryReturn.current = path;
-                setData(visible);
+                setData(previous => {
+                    if (!preserveCards || !visible.incompleteStories || previous?.loadedCatalogPath !== path) return visible;
+                    // An incomplete retry cannot establish that the stories already shown are gone.
+                    const combined = new Map(previous.books.map(book => [book.id, book]));
+                    for (const book of visible.books) combined.set(book.id, book);
+                    return { ...visible, books: [...combined.values()] };
+                });
                 if (preserveCards && visible.incompleteStories) setPartialOutcome('still-incomplete');
                 const meta = metadataFor(route, visible);
                 if (route.filter === 'tag' && route.page === 1 && books.length < 3) meta.index = false;
