@@ -2444,7 +2444,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         setIsTocVisible(false);
                         requestAnimationFrame(() => setIsStoryBibleOpen(true));
                     }}>Open Story Bible</button>
-                    <button className="reader-toc-return" onClick={closeContents}>Return to chapter {(currentChapterIndex + 1).toLocaleString()}</button>
+                    <button className="reader-toc-return" onClick={closeContents}>{book.chapterRosterIncomplete ? "Return to current chapter" : `Return to chapter ${(currentChapterIndex + 1).toLocaleString()}`}</button>
                     </div>
                 </div>
             </div>

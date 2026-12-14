@@ -211,8 +211,16 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         return true;
       });
       if (result.length && !readable.length) throw new Error('The circle list couldn’t be read.');
-      setPartialDirectoryStatus(readable.length < result.length ? 'partial' : 'none');
-      setCircles(readable.map(item => normalizeCircleCount({ ...item, joined: circleMembershipValue(item.joined) === true })));
+      const incomplete = readable.length < result.length;
+      setPartialDirectoryStatus(incomplete ? 'partial' : 'none');
+      const refreshed = readable.map(item => normalizeCircleCount({ ...item, joined: circleMembershipValue(item.joined) === true }));
+      setCircles(previous => {
+        if (!incomplete || !keepVisible || directoryViewer !== (viewerId ?? null)) return refreshed;
+        // A partial retry can add confirmed circles, but doesn't confirm that earlier circles disappeared.
+        const retained = new Map(previous.map(item => [item.id, item]));
+        for (const item of refreshed) retained.set(item.id, item);
+        return [...retained.values()];
+      });
       if (viewerId) {
         const unchecked = readable.filter(item => circleMembershipValue(item.joined) === null);
         if (unchecked.length) setMembershipChecks(previous => {
