@@ -748,7 +748,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             </div>
                             {followReceipt && <p role="status" className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">{followReceipt === 'confirmed-following' ? 'You’re following ' : followReceipt === 'confirmed-not-following' ? 'You’re not following ' : `You ${followReceipt} `}<bdi dir="auto">{authorName}</bdi>.</p>}
                             {followError && <div className="mb-3">
-                                <p id="author-follow-error" role="alert" dir="auto" className="text-sm font-semibold text-danger [overflow-wrap:anywhere]">{followError}</p>
+                                <p id="author-follow-error" role="alert" dir="auto" className="text-sm font-semibold text-danger dark:text-red-300 [overflow-wrap:anywhere]">{followError}</p>
                                 <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-describedby="author-follow-error" aria-disabled={isFollowStatusChecking || undefined} aria-busy={isFollowStatusChecking || undefined} onClick={event => void checkFollowStatus(event.currentTarget, event.detail === 0)}>{isFollowStatusChecking ? 'Checking follow status…' : 'Check follow status'}</button>
                             </div>}
 
