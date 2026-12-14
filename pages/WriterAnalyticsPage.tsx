@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../api/client';
 import type { Book, WriterAnalytics, WriterStoryAnalytics } from '../types';
 import { formatRate, normalizeDailyTrend } from '../utils/writerAnalytics';
-import { navigatePath, routePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath, routePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/writer-experience.css';
 
@@ -187,12 +187,22 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     }, [showDailyData, analytics]);
     const storyPicker = React.useRef<HTMLSelectElement>(null);
     useEffect(() => {
-        if (isLoading || readHistoryState().wordWeftAnalyticsFocusPicker !== true) return;
-        updateHistoryState({ wordWeftAnalyticsFocusPicker: undefined });
-        const active = document.activeElement;
-        if (active === document.body || active?.id === "ww-story-statistics-heading") {
-            storyPicker.current?.focus({ preventScroll: true });
-        }
+        const state = readHistoryState();
+        const backToPicker = isCurrentHistoryTraversal() && Boolean(state.wordWeftEntryId)
+            && state.wordWeftAnalyticsPickerReturn === state.wordWeftEntryId;
+        if (isLoading || (!backToPicker && state.wordWeftAnalyticsFocusPicker !== true)) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftAnalyticsFocusPicker: undefined, wordWeftAnalyticsPickerReturn: undefined });
+            const active = document.activeElement;
+            const picker = storyPicker.current;
+            if (!picker || (active !== document.body && active?.id !== 'ww-story-statistics-heading')) return;
+            picker.focus({ preventScroll: true });
+            const bounds = picker.getBoundingClientRect();
+            if (bounds.top < 90 || bounds.bottom > window.innerHeight - 68) {
+                picker.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
     }, [isLoading, selectedBookId]);
     const refreshButton = React.useRef<HTMLButtonElement>(null);
     const storyListRetryButton = React.useRef<HTMLButtonElement>(null);
@@ -483,6 +493,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         if (event.target.value) params.set('book', event.target.value);
                         else params.delete('book');
                         const destination = `/write/analytics${params.size ? `?${params}` : ''}`;
+                        if (destination === routePath()) return;
+                        const entryId = readHistoryState().wordWeftEntryId;
+                        if (keyboard && entryId) updateHistoryState({ wordWeftAnalyticsPickerReturn: entryId });
                         navigatePath(destination);
                         if (keyboard && routePath() === destination) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
                     }}>
