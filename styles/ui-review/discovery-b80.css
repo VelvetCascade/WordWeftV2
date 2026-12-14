@@ -45,3 +45,11 @@
         align-self: flex-end;
     }
 }
+
+@media (max-width:130px) {
+    .ww-app .search-results-page .search-results-bar-btn {
+        min-inline-size: 44px;
+        padding-inline: 2px;
+        font-size: clamp(12px, 12vw, 14px);
+    }
+}

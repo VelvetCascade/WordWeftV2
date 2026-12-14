@@ -769,3 +769,22 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Let genre labels use the card width instead of squeezing beside Like. */
+@media (max-width:190px) {
+  .wv-hooks .wv-hook-tags {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .wv-hooks .wv-hook-tags > div {
+    gap: 4px 8px;
+  }
+
+  .wv-hooks .wv-hook-like {
+    flex-direction: column;
+    padding-inline: 4px;
+    text-align: center;
+  }
+}

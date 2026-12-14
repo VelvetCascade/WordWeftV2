@@ -261,3 +261,17 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     font-size: clamp(15px, 12.5vw, 23px);
   }
 }
+
+/* Keep Search guidance within the viewport when text reflows at high zoom. */
+@media (max-width:160px) {
+  .v2-search-heading > p:last-child {
+    font-size: clamp(12px, 10vw, 15px);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width:115px) {
+  .v2-search-heading > p:last-child {
+    margin-inline: -8px;
+  }
+}
