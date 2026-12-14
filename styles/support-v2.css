@@ -833,3 +833,37 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the support address and copy action inside their card at high zoom. */
+@media (max-width:170px) {
+  .wv-help-email {
+    flex-direction: column;
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-help-email > div {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .wv-help-email .wv-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    font-size: 12px;
+    text-align: center;
+  }
+}
+
+@media (max-width:160px) {
+  .wv-pagehead > a[href="#feedback-first-answer"] {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    font-size: 12px;
+    justify-content: center;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}

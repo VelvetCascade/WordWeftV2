@@ -191,3 +191,39 @@
     font-size: 11px;
   }
 }
+
+@media (max-width:160px) {
+  .fw-confirmations #fw-policy-new-tab {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-confirmations nav[aria-describedby="fw-policy-new-tab"] > a {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+  }
+
+  .fw-confirmations nav[aria-describedby="fw-policy-new-tab"] > a > svg {
+    display: none;
+  }
+}
+
+@media (max-width:160px) {
+  .fw-page .fw-page-header :is(.fw-eyebrow, h1, .fw-page-intro) {
+    overflow-wrap: anywhere;
+  }
+
+  .fw-page-header .fw-eyebrow {
+    font-size: 9px;
+    letter-spacing: .025em;
+  }
+
+  html .ww-app .wv-support.fw-page .fw-page-header h1 {
+    font-size: clamp(20px, 18vw, 28px) !important;
+  }
+
+  .fw-page-header .fw-page-intro {
+    font-size: 12px;
+  }
+}
