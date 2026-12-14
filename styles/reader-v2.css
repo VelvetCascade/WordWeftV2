@@ -955,6 +955,17 @@
 }
 
 @media (forced-colors: active) {
+  /* Keep saved reading progress visible when the browser replaces authored backgrounds. */
+  :is(.ww-reading-progress-track, .ww-chapter-timeline-progress) {
+    forced-color-adjust: none;
+    background-color: Canvas;
+    border: 1px solid CanvasText;
+    min-block-size: 5px;
+  }
+  :is(.ww-reading-progress-track, .ww-chapter-timeline-progress) > span {
+    background-color: Highlight;
+  }
+
   .reader-experience.reader-v2 .reader-settings-panel .reader-segmented button[aria-pressed="true"] {
     border: 2px solid ButtonText;
     font-weight: 600;
