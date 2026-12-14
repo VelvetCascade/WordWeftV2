@@ -469,12 +469,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               const title = (typeof story.title === 'string' ? decodeDisplayEntities(story.title).trim() : '') || 'Untitled story';
               const status = typeof story.status === 'string' ? story.status.trim() : '';
               const statusKey = status.toLowerCase();
+              const removed = typeof story.removed === 'boolean' && !(statusKey === 'removed' && !story.removed) ? story.removed : null;
               return <tr key={story.id}>
               <td><div className="ac-story"><span className="ac-story-cover">{story.coverUrl ? <img src={story.coverUrl} alt="" loading="lazy" /> : <BookOpen size={20} />}</span><div><strong><bdi dir="auto">{title}</bdi></strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
-              <td><Badge text={story.removed ? 'Removed' : status || 'Status unavailable'} /></td>
+              <td><Badge text={removed === true ? 'Removed' : status || 'Status unavailable'} /></td>
               <td>{isKnownCount(story.publishedChapters) && isKnownCount(story.chapters) ? `${number(story.publishedChapters)}/${number(story.chapters)}` : 'Unavailable'}</td><td>{storyCount(story.reads)}</td><td>{storyCount(story.views)}</td><td>{date(story.createdAt)}</td>
-              <td>{statusKey === 'published' && !story.removed ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} in a new tab`}>Open <span>(new tab)</span><ArrowRight size={15} aria-hidden="true" /></a> : <span className="ac-muted">{story.removed ? 'Removed' : statusKey === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
-              <td><button className="ac-table-action" type="button" aria-label={`${story.removed ? 'Restore' : 'Remove'} ${title}`} onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: title, action: story.removed ? 'RESTORE' : 'REMOVE' })}>{story.removed ? 'Restore' : 'Remove'}</button></td>
+              <td>{statusKey === 'published' && removed === false ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} in a new tab`}>Open <span>(new tab)</span><ArrowRight size={15} aria-hidden="true" /></a> : <span className="ac-muted">{removed === null ? 'Public link unavailable' : removed ? 'Removed' : statusKey === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>
+              <td>{removed === null ? <span className="ac-muted">Action unavailable</span> : <button className="ac-table-action" type="button" aria-label={`${removed ? 'Restore' : 'Remove'} ${title}`} onClick={() => setDecisionTarget({ kind: 'BOOK', id: story.id, label: title, action: removed ? 'RESTORE' : 'REMOVE' })}>{removed ? 'Restore' : 'Remove'}</button>}</td>
             </tr>; })}
             {!stories?.items.length && <tr><td colSpan={8} className="ac-empty">No stories match your search.</td></tr>}
           </tbody></table>
