@@ -215,15 +215,17 @@ const ReviewRating: React.FC<{ rating: number }> = ({ rating: savedRating }) => 
     if (rating === null) {
         return <span className="text-sm text-text-body dark:text-dark-text-body">Rating unavailable</span>;
     }
+    const filledStar = 'text-amber-700 dark:text-amber-400';
+    const outlineStar = 'fill-none stroke-current stroke-[1.5] text-gray-500 dark:text-gray-400';
     return (
     <span className="inline-flex max-w-full items-center gap-2 text-xs text-text-body dark:text-dark-text-body max-[230px]:flex-col max-[230px]:items-start max-[230px]:gap-1">
         <span className="flex max-w-full" aria-hidden="true">
             {Array.from({ length: 5 }, (_, index) => {
                 const fill = Math.min(Math.max(rating - index, 0), 1);
-                if (fill <= 0 || fill >= 1) return <StarIcon key={index} className={`w-4 h-4 ${fill ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'}`} />;
+                if (fill <= 0 || fill >= 1) return <StarIcon key={index} className={`w-4 h-4 ${fill ? filledStar : outlineStar}`} />;
                 return <span key={index} className="relative inline-flex h-4 w-4">
-                    <StarIcon className="h-4 w-4 text-gray-300 dark:text-gray-600" />
-                    <StarIcon className="absolute inset-0 h-4 w-4 text-amber-500" style={{ clipPath: `inset(0 ${(100 - fill * 100).toFixed(2)}% 0 0)` }} />
+                    <StarIcon className={`h-4 w-4 ${outlineStar}`} />
+                    <StarIcon className={`absolute inset-0 h-4 w-4 ${filledStar}`} style={{ clipPath: `inset(0 ${(100 - fill * 100).toFixed(2)}% 0 0)` }} />
                 </span>;
             })}
         </span>
