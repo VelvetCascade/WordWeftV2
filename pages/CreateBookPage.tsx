@@ -356,7 +356,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span role="status" aria-atomic="true">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "genre" : "genres"} selected</span></div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                <input className="flex-1 min-w-[12ch]" id="genre-search" ref={genreSearchInput} type="search" dir="auto" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
+                                <input className="flex-1 min-w-[12ch] [&::-webkit-search-cancel-button]:appearance-none" id="genre-search" ref={genreSearchInput} type="search" dir="auto" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
                                     aria-describedby={genreSearch.trim() && filteredGenres.length ? "create-story-genre-keyboard" : undefined}
                                     onCompositionStart={event => { composingGenreSearch.current = true; setGenreSearchDraft(event.currentTarget.value); }}
                                     onCompositionEnd={event => { if (!composingGenreSearch.current) { event.currentTarget.value = genreSearch; return; } composingGenreSearch.current = false; setGenreSearch(event.currentTarget.value); setGenreSearchDraft(null); }}
