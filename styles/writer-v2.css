@@ -1718,3 +1718,37 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the New Story section titles within their column at high zoom. */
+@media (max-width: 185px) {
+  .ww-writer-v2 .ww-create-form .ww-create-main .ww-create-section-heading h2 {
+    font-size: 0.875rem !important;
+    line-height: 1.25 !important;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the setup-progress retry a reliable touch target. */
+.ww-writer-v2 .writer-qs > .writer-qs-subtitle > button {
+  min-block-size: 44px;
+}
+
+/* Keep the setup-progress retry usable within the guide at high zoom. */
+@media (max-width: 185px) {
+  .ww-writer-v2 .writer-qs {
+    padding-inline: 5px !important;
+  }
+
+  .ww-writer-v2 .writer-qs > .writer-qs-subtitle:has(> button) {
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .writer-qs > .writer-qs-subtitle > button {
+    display: flex;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: center;
+    padding-inline: 2px;
+  }
+}
