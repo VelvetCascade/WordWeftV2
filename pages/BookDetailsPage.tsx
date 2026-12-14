@@ -1835,7 +1835,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         : 'Read from beginning';
     const resumeChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeChapter?.status === 'published'
-        ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || `Chapter ${(resumeIndex + 1).toLocaleString()}`
+        ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || (chapterRosterIncomplete ? 'Untitled chapter' : `Chapter ${(resumeIndex + 1).toLocaleString()}`)
         : undefined;
     const showContinueChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeIndex >= contentsPreviewLimit;
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
@@ -2035,7 +2035,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         event.preventDefault();
                         handleReadChapterClick(resumeIndex, event.detail === 0, 'rail-opening');
                     }}>Open first released chapter ({(resumeIndex + 1).toLocaleString()})<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></a>}
-                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" onClick={showSavedChapterInContents}>Show chapter {(resumeIndex + 1).toLocaleString()} in contents<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>{chapterRosterIncomplete ? 'The chapter list couldn’t be read.' : 'No published chapters yet.'}</p>}</aside>
+                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" aria-describedby={resumeChapterName && chapterRosterIncomplete ? 'story-resume-chapter' : undefined} onClick={showSavedChapterInContents}>
+                        {chapterRosterIncomplete ? 'Show saved chapter in contents' : `Show chapter ${(resumeIndex + 1).toLocaleString()} in contents`}<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>{chapterRosterIncomplete ? 'The chapter list couldn’t be read.' : 'No published chapters yet.'}</p>}</aside>
                 </section>
 
                 {/* Tab Navigation */}
