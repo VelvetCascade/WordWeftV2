@@ -30,14 +30,17 @@ const confirmationFields = [
 
 const submissionDate = (value: unknown) => {
   const text = typeof value === "string" ? value.trim() : "";
+  if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/.test(text)) {
+    return { date: new Date(`${text}-01T00:00:00Z`), dateTime: text, precision: "month" } as const;
+  }
   const day = /^\d{4}-\d{2}-\d{2}/.exec(text)?.[0];
   if (!day) return null;
   const calendar = new Date(day);
   if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) return null;
-  if (day === text) return { date: calendar, dateTime: day, dayOnly: true };
+  if (day === text) return { date: calendar, dateTime: day, precision: "day" } as const;
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(text)) return null;
   const date = new Date(text);
-  return Number.isFinite(date.getTime()) ? { date, dateTime: date.toISOString(), dayOnly: false } : null;
+  return Number.isFinite(date.getTime()) ? { date, dateTime: date.toISOString(), precision: "instant" } as const : null;
 };
 
 const chapterTotalLabel = (total: unknown) => typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total.toLocaleString() : "Not available";
@@ -146,9 +149,10 @@ const ReviewCard: React.FC<{
     }}>
       <summary>
         <div>
-          <span className="fw-eyebrow">{application.genre} · {submittedAt ? <>Submitted <time dateTime={submittedAt.dateTime}>{new Intl.DateTimeFormat(undefined, submittedAt.dayOnly
-            ? { dateStyle: "medium", timeZone: "UTC" }
-            : { dateStyle: "medium", timeStyle: "short" }).format(submittedAt.date)}</time>{submittedAt.dayOnly && <> · Time not recorded</>}</> : "Submission date unavailable"}</span>
+          <span className="fw-eyebrow">{application.genre} · {submittedAt ? <>Submitted <time dateTime={submittedAt.dateTime}>{new Intl.DateTimeFormat(undefined, submittedAt.precision === "month"
+            ? { year: "numeric", month: "long", timeZone: "UTC" }
+            : submittedAt.precision === "day" ? { dateStyle: "medium", timeZone: "UTC" }
+            : { dateStyle: "medium", timeStyle: "short" }).format(submittedAt.date)}</time>{submittedAt.precision === "month" ? <> · Day and time not recorded</> : submittedAt.precision === "day" ? <> · Time not recorded</> : null}</> : "Submission date unavailable"}</span>
           <h2 id={`${reviewNotesId}-story`} dir="auto" className="[overflow-wrap:anywhere]">{application.storyTitle}</h2>
           <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null} · <bdi dir="ltr">{application.email}</bdi></p>
         </div>
