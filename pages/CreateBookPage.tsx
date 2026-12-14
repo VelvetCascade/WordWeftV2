@@ -60,6 +60,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const genreSearchInput = useRef<HTMLInputElement>(null);
     const genreMatches = useRef<HTMLDivElement>(null);
     const genreNoMatches = useRef<HTMLParagraphElement>(null);
+    const genreRetryControl = useRef<HTMLButtonElement>(null);
     const focusGenreSearch = React.useCallback(() => {
         const field = genreSearchInput.current;
         if (!field) return;
@@ -268,6 +269,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const returnTo = getReturnNavigation('/write', 'Back to Writer Studio');
     const genreTerm = normalizeCreateGenreSearch(genreSearch);
     const filteredGenres = allGenres.filter(genre => normalizeCreateGenreSearch(genre).includes(genreTerm));
+    const genreSearchNeedsRetry = !!genresError && !isLoadingGenres && allGenres.length === 0;
     const hiddenSelectedGenres = selectedGenres.filter(genre => !filteredGenres.includes(genre));
 
     return (
@@ -357,7 +359,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <div className="ww-create-label-row"><label htmlFor="genre-search">Genres</label><span role="status" aria-atomic="true">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "genre" : "genres"} selected</span></div>
                                 <div className="flex flex-wrap items-center gap-2">
                                 <input className="flex-1 min-w-[12ch] [&::-webkit-search-cancel-button]:appearance-none" id="genre-search" ref={genreSearchInput} type="search" dir="auto" placeholder="Search genres" value={genreSearchDraft ?? genreSearch}
-                                    aria-describedby={genreSearch.trim() && filteredGenres.length ? "create-story-genre-keyboard" : undefined}
+                                    aria-describedby={genreSearch.trim() && (filteredGenres.length || genreSearchNeedsRetry) ? "create-story-genre-keyboard" : undefined}
                                     onCompositionStart={event => { composingGenreSearch.current = true; setGenreSearchDraft(event.currentTarget.value); }}
                                     onCompositionEnd={event => { if (!composingGenreSearch.current) { event.currentTarget.value = genreSearch; return; } composingGenreSearch.current = false; setGenreSearch(event.currentTarget.value); setGenreSearchDraft(null); }}
                                     onChange={event => {
@@ -369,7 +371,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                         if (event.key !== 'Enter' || composingGenreSearch.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
                                         event.preventDefault();
                                         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !genreSearch.trim()) return;
-                                        const target = genreMatches.current?.querySelector<HTMLElement>('[data-create-genre-match]') ?? genreNoMatches.current;
+                                        const target = genreMatches.current?.querySelector<HTMLElement>('[data-create-genre-match]') ?? genreNoMatches.current ?? (genreSearchNeedsRetry ? genreRetryControl.current : null);
                                         target?.focus({ preventScroll: true });
                                         target?.scrollIntoView({ block: 'center', behavior: 'instant' });
                                     }} />
@@ -388,12 +390,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <p role="status" aria-atomic="true" className="text-sm text-text-body dark:text-dark-text-body">
                                     {(!isLoadingGenres && !genresError || allGenres.length > 0) && genreSearch.trim() ? `${filteredGenres.length.toLocaleString()} matching ${genresIncomplete ? 'available ' : ''}${filteredGenres.length === 1 ? 'genre' : 'genres'}` : ''}
                                 </p>
-                                {genreSearch.trim() && filteredGenres.length > 0 && <p id="create-story-genre-keyboard" className="text-sm">Press Enter to go to the first match.</p>}
+                                {genreSearch.trim() && (filteredGenres.length > 0 || genreSearchNeedsRetry) && <p id="create-story-genre-keyboard" className="text-sm">
+                                    {genreSearchNeedsRetry ? 'Press Enter to go to Retry loading genres.' : 'Press Enter to go to the first match.'}
+                                </p>}
                                 <div ref={genreMatches} className="ww-create-genres">
                                     <div className={isLoadingGenres || genresError || genresIncomplete ? 'w-full' : 'hidden'}>
                                         {isLoadingGenres ? <p role="status">Loading genres…</p> : genresError ? <p role="alert">{allGenres.length > 0 ? 'More genres couldn’t be loaded. You can keep using the choices shown below.' : genresError}</p> : genresIncomplete ? <p role="status">Some genres couldn’t be shown.</p> : null}
                                         {(genreAttempt > 0 && isLoadingGenres || genresError || genresIncomplete) && <button
-                                            type="button" onClick={retryGenres} aria-disabled={isLoadingGenres || undefined}
+                                            type="button" ref={genreRetryControl} onClick={retryGenres} aria-disabled={isLoadingGenres || undefined}
                                             aria-busy={isLoadingGenres || undefined}
                                             className="aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                                         >{isLoadingGenres ? 'Retrying genres…' : 'Retry loading genres'}</button>}
