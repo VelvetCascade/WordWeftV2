@@ -114,3 +114,27 @@
     padding-inline: 8px 14px;
   }
 }
+
+@media (max-width: 190px) {
+  .ww-writer-v2 .ww-studio-story-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-writer-v2 .ww-studio-story-row > .ww-studio-story-cover {
+    inline-size: min(52px, 100%);
+  }
+
+  .ww-writer-v2 .ww-studio-story-row > .ww-studio-story-cover > .ww-studio-row-cover {
+    max-inline-size: 100%;
+  }
+
+  .ww-writer-v2 .ww-studio-story-row > .ww-studio-status {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-studio-story-row > .ww-studio-story-menu {
+    grid-area: 4 / 1;
+    justify-self: end;
+  }
+}

@@ -909,12 +909,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-pressed={isFavoriteGenre(genre)}
                     aria-disabled={favoritesFull && !isFavoriteGenre(genre) || undefined}
                     aria-describedby={favoritesFull && !isFavoriteGenre(genre) ? 'favorite-genre-limit' : undefined}
-                    className={`max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-left text-sm font-sans font-medium transition-all aria-disabled:cursor-not-allowed aria-disabled:opacity-70 ${isFavoriteGenre(genre)
+                    className={`inline-flex max-w-full items-center gap-1.5 whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-left text-sm font-sans font-medium transition-all aria-disabled:cursor-not-allowed aria-disabled:opacity-70 ${isFavoriteGenre(genre)
                         ? 'bg-primary text-white shadow-md'
                         : 'bg-gray-100 dark:bg-dark-surface-alt text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
                       }`}
                   >
-                    <bdi dir="auto">{genre}</bdi>
+                    {isFavoriteGenre(genre) && <CheckCircleIcon className="size-4 shrink-0" aria-hidden="true" />}
+                    <bdi dir="auto" className="min-w-0">{genre}</bdi>
                   </button>
                 ))}
                 {genreLoad === 'loading' && <p role="status" className="text-sm py-2">Loading genres…</p>}

@@ -314,3 +314,12 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     overflow-wrap: anywhere;
   }
 }
+
+@media (forced-colors: active) {
+  .wv-taste-genres > button[aria-pressed="true"] > bdi {
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+}
