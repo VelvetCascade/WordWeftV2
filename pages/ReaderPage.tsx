@@ -1222,6 +1222,27 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         document.addEventListener('keyup', onSelectionKeyUp);
         return () => document.removeEventListener('keyup', onSelectionKeyUp);
     }, [updateQuoteSelection]);
+    useEffect(() => {
+        const touchSelection = window.matchMedia('(pointer: coarse)');
+        let settle: number | undefined;
+        const onTouchSelectionChange = () => {
+            window.clearTimeout(settle);
+            if (!touchSelection.matches) return;
+            const selection = window.getSelection();
+            if (!selection || selection.isCollapsed || !contentRef.current?.contains(selection.anchorNode) ||
+                !contentRef.current.contains(selection.focusNode)) return;
+            // Native selection handles can move without a mouse or keyboard event.
+            settle = window.setTimeout(() => {
+                if (document.querySelector('[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"]')) return;
+                updateQuoteSelection();
+            }, 140);
+        };
+        document.addEventListener('selectionchange', onTouchSelectionChange);
+        return () => {
+            document.removeEventListener('selectionchange', onTouchSelectionChange);
+            window.clearTimeout(settle);
+        };
+    }, [updateQuoteSelection]);
     const readerChapterLikeKey = JSON.stringify([currentUser?.id, book?.id, chapter?.id]);
     const checkingChapterLike = uncertainReaderLikes.has(readerChapterLikeKey);
     const isEmptyPreview = useMemo(() => {
