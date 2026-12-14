@@ -1414,7 +1414,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         {searchMatchesOtherStatuses ? 'No matches in this reading view.' : searchMatchesAllShelves ? 'No matches on this shelf.' : 'No stories match your search.'}
                     </p>}
                     {isProgressLoading && activeView === 'all' && <p role="status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Your saved stories are available while we check your reading place.</p>}
-                    {isProgressLoading && activeView !== 'all' ? <div className="ww-library-progress-loading" role="status"><span />Loading your reading place…</div> : loadError && activeView !== 'all' ? <section className="ww-library-empty-v2">
+                    {isProgressLoading && activeView !== 'all' ? <div className="ww-library-progress-loading" role="status"><span />Loading your reading place…</div> : loadError && activeView !== 'all' ? <section className="ww-library-empty-v2 ww-library-progress-recovery-v2">
                         <div><span className="ww-page-eyebrow">Reading progress unavailable</span><h2>This reading view couldn’t load.</h2><p>Your library stories are still available. Try loading your progress again, or browse all stories without progress filters.</p><div className="flex flex-wrap gap-2"><button ref={filteredProgressRetryButton} type="button" onClick={event => retryLibraryProgress(event, true)}>Retry loading progress</button><button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingShelfRecoveryFocus.current = { shelfId: activeShelf.id, query };
                             chooseView('all');

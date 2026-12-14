@@ -472,3 +472,29 @@
     flex: none;
   }
 }
+
+/* Keep the public reading-statistics explanation alongside its checkbox. */
+@media (max-width:160px) {
+  .account-v2-settings label:has(> input[aria-labelledby="settings-public-stats-label"]) {
+    flex-direction: column;
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings label:has(> input[aria-labelledby="settings-public-stats-label"]) > span {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
+
+@media (max-width:160px) {
+  .account-v2-settings form:has(#currentPassword) button[type="submit"] {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    font-size: 13px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}

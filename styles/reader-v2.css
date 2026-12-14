@@ -1152,3 +1152,27 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the reading-progress recovery screen inside the Library column. */
+@media (max-width:175px) {
+  .ww-library-v2 .ww-library-progress-recovery-v2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-library-v2 .ww-library-progress-recovery-v2 > div {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-library-v2 .ww-library-progress-recovery-v2 h2 {
+    font-size: clamp(16px, 15vw, 22px) !important;
+  }
+
+  .ww-library-v2 .ww-library-progress-recovery-v2 button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 4px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
