@@ -23,3 +23,44 @@
     background: var(--reader-panel-solid, var(--ww-paper));
   }
 }
+
+@media (max-width: 190px) {
+  .reader-experience.reader-v2 .ww-bible-panel > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-panel > header > h2 {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-panel > header > button {
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 190px) {
+  .reader-experience.reader-v2 .ww-bible-panel {
+    padding-inline: 8px;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-panel > header {
+    margin-inline: -8px;
+    padding-inline: 8px;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-reader .ww-studio-alert {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-reader .ww-studio-alert > .ww-bible-retry {
+    inline-size: 100%;
+    padding-inline: 2px;
+  }
+}
