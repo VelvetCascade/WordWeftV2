@@ -73,6 +73,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [description, setDescription] = useState(book.description || '');
     const [summary, setSummary] = useState(book.summary || '');
     const [summaryPasteWarning, setSummaryPasteWarning] = useState(0);
+    const summaryPasteWarningRef = useRef<HTMLParagraphElement>(null);
     const summaryLimit = 200;
     const rawBookTags: unknown = book.tags;
     const savedStoryTags = Array.isArray(rawBookTags) ? rawBookTags.filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
@@ -312,13 +313,23 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 const excess = Math.max(0, field.value.length - (end - start) + pasted.length - summaryLimit);
                                 setSummaryPasteWarning(excess);
                                 if (excess > 0 || pasted !== raw) event.preventDefault();
+                                if (excess > 0) requestAnimationFrame(() => {
+                                    const warning = summaryPasteWarningRef.current;
+                                    const scrollArea = warning?.closest('.ww-story-details-scroll');
+                                    if (document.activeElement !== field || !warning || !scrollArea) return;
+                                    const view = scrollArea.getBoundingClientRect();
+                                    // Reveal the warning without scrolling the text field out of reach.
+                                    const shift = Math.min(warning.getBoundingClientRect().bottom - view.bottom + 6,
+                                        field.getBoundingClientRect().top - view.top - 6);
+                                    if (shift > 0) scrollArea.scrollTop += shift;
+                                });
                                 if (excess === 0 && pasted !== raw) {
                                     field.setRangeText(pasted, start, end, 'end');
                                     setSummary(field.value);
                                 }
                             }} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" />
                             <p id="story-details-summary-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{summary.length.toLocaleString()}/{summaryLimit.toLocaleString()} characters</p>
-                            {summaryPasteWarning > 0 && <p id="story-details-summary-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the introduction by {summaryPasteWarning.toLocaleString()} {summaryPasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
+                            {summaryPasteWarning > 0 && <p ref={summaryPasteWarningRef} id="story-details-summary-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the introduction by {summaryPasteWarning.toLocaleString()} {summaryPasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
                         </div>
                         <div>
                             <label htmlFor="story-details-tags" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Tags (optional)</label>
