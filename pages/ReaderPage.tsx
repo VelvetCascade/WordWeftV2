@@ -1010,8 +1010,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => document.removeEventListener('selectionchange', clearResolvedWarning);
     }, [quoteLimitChapter]);
     const [quoteTooltipPos, setQuoteTooltipPos] = useState<{ x: number; y: number } | null>(null);
+    const quoteActionOpen = quoteTooltipPos !== null;
     useEffect(() => {
-        if (!quoteTooltipPos) return;
+        if (!quoteActionOpen) return;
+        let positionFrame: number | undefined;
+        const fixedQuoteAction = window.matchMedia('(max-width: 420px), (hover: none) and (pointer: coarse)');
         const dismissStaleQuote = () => {
             const selection = window.getSelection();
             if (selection && !selection.isCollapsed && readerQuoteText(selection, contentRef.current) === selectedQuote) return;
@@ -1019,19 +1022,31 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             setQuoteTooltipPos(null);
             setSelectedQuote('');
         };
-        const repositionQuoteAction = () => {
-            const selection = window.getSelection();
-            if (!selection?.rangeCount || selection.isCollapsed || readerQuoteText(selection, contentRef.current) !== selectedQuote) return;
-            const rect = selection.getRangeAt(0).getBoundingClientRect();
-            setQuoteTooltipPos(quoteActionPosition(rect, contentRef.current?.closest('.reader-experience')));
+        const repositionQuoteAction = (event: Event) => {
+            const scrolling = event.type === 'scroll';
+            if ((scrolling && fixedQuoteAction.matches) || positionFrame !== undefined) return;
+            positionFrame = window.requestAnimationFrame(() => {
+                positionFrame = undefined;
+                const selection = window.getSelection();
+                if (!selection?.rangeCount || selection.isCollapsed || readerQuoteText(selection, contentRef.current) !== selectedQuote) return;
+                const rect = selection.getRangeAt(0).getBoundingClientRect();
+                const top = window.visualViewport?.offsetTop ?? 0;
+                const bottom = top + (window.visualViewport?.height ?? window.innerHeight);
+                if (scrolling && (rect.bottom <= top || rect.top >= bottom)) return;
+                const position = quoteActionPosition(rect, contentRef.current?.closest('.reader-experience'));
+                setQuoteTooltipPos(previous => previous && (previous.x !== position.x || previous.y !== position.y) ? position : previous);
+            });
         };
         document.addEventListener('selectionchange', dismissStaleQuote);
         window.addEventListener('resize', repositionQuoteAction);
+        window.addEventListener('scroll', repositionQuoteAction, { passive: true });
         return () => {
+            if (positionFrame !== undefined) window.cancelAnimationFrame(positionFrame);
             document.removeEventListener('selectionchange', dismissStaleQuote);
             window.removeEventListener('resize', repositionQuoteAction);
+            window.removeEventListener('scroll', repositionQuoteAction);
         };
-    }, [quoteTooltipPos, selectedQuote]);
+    }, [quoteActionOpen, selectedQuote]);
     const [shareInitialTab, setShareInitialTab] = useState<'quick' | 'story' | 'quote'>('quick');
 
     // Character Mention State
