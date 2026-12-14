@@ -49,13 +49,13 @@ export const FeedbackBanner: React.FC<Props> = ({ visible, onDismiss }) => {
                         <a
                             href="/feedback"
                             onClick={() => handleDismiss()}
-                            className="text-accent font-semibold text-sm hover:underline"
+                            className="inline-flex min-h-11 items-center rounded-md text-accent dark:text-dark-text-rich font-semibold text-sm hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                             Share feedback
                         </a>
                         <button
                             onClick={event => handleDismiss(event.detail === 0 ? event.currentTarget : undefined)}
-                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-text-body hover:text-text-rich dark:text-dark-text-body dark:hover:text-dark-text-rich transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             aria-label="Dismiss"
                         >
                             <svg className="w-4 h-4" viewBox="0 0 12 12" fill="none">
