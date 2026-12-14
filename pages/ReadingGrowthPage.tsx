@@ -124,8 +124,11 @@ const eventStoryLabels = (books: Book[]) => {
         if (group.length < 2) continue;
         const ordered = group.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
         const openings = ordered.map(book => {
-            const title = book.chapters.find(chapter => chapter.status === 'published')?.title;
-            return decodeGrowthLabel(title);
+            if (book.studioChapterRosterIncomplete) return '';
+            const firstPublished = book.chapters.findIndex(chapter => chapter.status === 'published');
+            if (firstPublished < 0 || book.chapters.slice(0, firstPublished).some(chapter =>
+                chapter.status !== 'draft' && chapter.status !== 'scheduled')) return '';
+            return decodeGrowthLabel(book.chapters[firstPublished].title);
         });
         ordered.forEach((book, index) => {
             const opening = openings[index];
