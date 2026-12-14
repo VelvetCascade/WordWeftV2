@@ -1086,6 +1086,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const shelfNameLength = newShelfName.trim().length;
     const shelfNameTooLong = shelfNameLength > shelfNameLimit;
     const [newShelfVisibility, setNewShelfVisibility] = useState<'PRIVATE'|'PUBLIC'>('PRIVATE');
+    const [inlineShelfCheck, setInlineShelfCheck] = useState<{ scope: string; name: string; visibility: 'PRIVATE' | 'PUBLIC'; previousIds: Set<string> } | null>(null);
+    const inlineShelfScope = useRef(bookAccessKey);
+    inlineShelfScope.current = bookAccessKey;
+    const inlineShelfInFlight = useRef<symbol | null>(null);
+    const pendingInlineShelf = inlineShelfCheck?.scope === bookAccessKey ? inlineShelfCheck : null;
     const [shelfError, setShelfError] = useState('');
     const [shelfStatus, setShelfStatus] = useState('');
     const [shelfSavedFor, setShelfSavedFor] = useState<{ bookId: string; viewerId: string } | null>(null);
@@ -1107,19 +1112,50 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const pickerShelves = customShelves.filter(shelf => isShelfInSearch(shelf) || (showSelectedShelves && selectedShelfIds.has(shelf.id))).sort((a,b) => shelfSort === 'name' ? a.name.localeCompare(b.name) : 0);
     const selectedOutsideSearch = shelfSearchTerm ? customShelves.filter(shelf => selectedShelfIds.has(shelf.id) && !isShelfInSearch(shelf)).length : 0;
     const createShelfInline = async () => {
-        if (!currentUser || !shelfNameLength || shelfNameTooLong || isSavingShelves) return;
-        setIsSavingShelves(true); setShelfError('');
+        if (!currentUser || inlineShelfInFlight.current || isSavingShelves || (!pendingInlineShelf && (!shelfNameLength || shelfNameTooLong))) return;
+        const request = pendingInlineShelf ?? {
+            scope: bookAccessKey,
+            name: newShelfName.trim(),
+            visibility: newShelfVisibility,
+            previousIds: new Set(currentUser.library.map(shelf => shelf.id)),
+        };
+        const operation = Symbol();
+        inlineShelfInFlight.current = operation;
+        setIsSavingShelves(true);
+        setShelfError('');
+        setShelfStatus('');
+        const stillHere = () => inlineShelfScope.current === request.scope;
+        const unconfirmedNotice = 'WordWeft couldn’t confirm the shelf was created. Your name and selections are still here.';
         try {
-            const updated = await api.createShelf(currentUser.id, newShelfName.trim(), newShelfVisibility);
-            const created = updated.library.find(shelf => !currentUser.library.some(existing => existing.id === shelf.id));
-            onUserUpdate(updated);
-            if (created) {
-                setSelectedShelfIds(ids => new Set(ids).add(created.id));
-                setRevealedCreatedShelfId(matchesShelfQuery(created.name) ? null : created.id);
+            const updated = pendingInlineShelf ? await api.getMe() : await api.createShelf(currentUser.id, request.name, request.visibility);
+            if (!stillHere()) return;
+            const matches = updated?.id === currentUser.id && Array.isArray(updated.library) ? updated.library.filter(shelf =>
+                typeof shelf.id === 'string' && !!shelf.id.trim() && !request.previousIds.has(shelf.id)
+                && shelf.name === request.name && shelf.visibility === request.visibility) : [];
+            if (!updated || matches.length !== 1) {
+                setInlineShelfCheck(request);
+                setShelfError(unconfirmedNotice);
+                return;
             }
-            setNewShelfName(''); setNewShelfVisibility('PRIVATE'); setShelfStatus('Shelf created and selected. Save changes to organize this story.');
-        } catch { setShelfError('The shelf could not be created. Your name and selections are still here.'); }
-        finally { setIsSavingShelves(false); }
+            const [created] = matches;
+            onUserUpdate(updated);
+            setSelectedShelfIds(ids => new Set(ids).add(created.id));
+            setRevealedCreatedShelfId(matchesShelfQuery(created.name) ? null : created.id);
+            setInlineShelfCheck(null);
+            setNewShelfName('');
+            setNewShelfVisibility('PRIVATE');
+            setShelfStatus('Shelf created and selected. Save changes to organize this story.');
+        } catch {
+            if (stillHere()) {
+                setInlineShelfCheck(request);
+                setShelfError(unconfirmedNotice);
+            }
+        } finally {
+            if (inlineShelfInFlight.current === operation) {
+                inlineShelfInFlight.current = null;
+                setIsSavingShelves(false);
+            }
+        }
     };
     const [deleteReviewError, setDeleteReviewError] = useState<string | null>(null);
     const [libraryRemovalError, setLibraryRemovalError] = useState<string | null>(null);
@@ -1184,9 +1220,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         });
         setSelectedShelfIds(currentCustomShelfIds);
         setRevealedCreatedShelfId(null);
-        setNewShelfName('');
-        setNewShelfVisibility('PRIVATE');
-        setShelfError('');
+        setNewShelfName(pendingInlineShelf?.name ?? '');
+        setNewShelfVisibility(pendingInlineShelf?.visibility ?? 'PRIVATE');
+        setShelfError(pendingInlineShelf ? 'WordWeft couldn’t confirm the shelf was created. Your name and selections are still here.' : '');
         setShelfStatus('');
         setShelfSavedFor(null);
         setIsManageShelvesModalOpen(true);
@@ -2324,7 +2360,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             const trigger = disclosure.querySelector<HTMLElement>('summary');
                             trigger?.focus({ preventScroll: true });
                             trigger?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-                        }}><summary>New shelf</summary><label>Shelf name<input dir="auto" aria-describedby="inline-shelf-name-limit" aria-invalid={shelfNameTooLong || undefined} disabled={isSavingShelves} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><p id="inline-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'text-xs text-danger dark:text-red-300' : 'ww-shelf-help'}>{shelfNameLength.toLocaleString()} of {shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ' · Shorten the name before creating this shelf.' : ''}</p><fieldset disabled={isSavingShelves}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!shelfNameLength || shelfNameTooLong || isSavingShelves} onClick={createShelfInline}>{isSavingShelves ? 'Creating…' : 'Create and select shelf'}</button></details>
+                        }}><summary>New shelf</summary><label>Shelf name<input dir="auto" aria-describedby="inline-shelf-name-limit" aria-invalid={shelfNameTooLong || undefined} disabled={isSavingShelves} readOnly={!!pendingInlineShelf} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><p id="inline-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'text-xs text-danger dark:text-red-300' : 'ww-shelf-help'}>{shelfNameLength.toLocaleString()} of {shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ' · Shorten the name before creating this shelf.' : ''}</p><fieldset disabled={isSavingShelves || !!pendingInlineShelf}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset><button type="button" disabled={!pendingInlineShelf && (!shelfNameLength || shelfNameTooLong)} aria-disabled={isSavingShelves || undefined}
+                            aria-busy={isSavingShelves || undefined} aria-describedby={pendingInlineShelf && shelfError ? 'story-shelf-save-error' : undefined}
+                            onClick={createShelfInline}>{isSavingShelves ? pendingInlineShelf ? 'Checking shelf…' : 'Creating…' : pendingInlineShelf ? 'Check shelf' : 'Create and select shelf'}</button></details>
                         {isSavingShelves && <p role="status" className="ww-shelf-help">Wait for this change to finish before editing your shelves.</p>}
                         {shelfError && <p id="story-shelf-save-error" role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
                         {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
