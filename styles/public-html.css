@@ -214,7 +214,7 @@
 
 /* Keep the public story's first chapter action readable at high zoom. */
 @media (max-width: 175px) {
-  .seo-landing .seo-story-actions > .seo-cta {
+  .seo-landing .seo-book-header :is(.seo-story-actions, div) > .seo-cta {
     inline-size: 100%;
     min-block-size: 44px;
     justify-content: center;
@@ -259,6 +259,18 @@
     min-block-size: 44px;
     max-inline-size: 100%;
     align-items: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep story tags easy to tap even before JavaScript starts. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing > section.seo-tags > a {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
     overflow-wrap: anywhere;
   }
 }
