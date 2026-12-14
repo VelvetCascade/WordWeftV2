@@ -3052,7 +3052,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                 )}
                 {isEmptyPreview ? (
-                    <p className="mx-auto my-6 max-w-prose text-sm">No preview content is available for this chapter.</p>
+                    <div className="mx-auto my-6 max-w-prose text-sm">
+                        <p id="reader-preview-unavailable">No preview content is available for this chapter.</p>
+                        {!currentUser && <button type="button" aria-describedby="reader-preview-unavailable"
+                            className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                            onClick={event => {
+                                if (isChapterLoading) return;
+                                keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
+                                setIsChapterLoading(true);
+                                setChapterContentAttempt(value => value + 1);
+                            }}>Retry preview</button>}
+                    </div>
                 ) : chapterContent.access !== 'AUTH_REQUIRED' ? (
                     <div
                         ref={moodContentRef}
@@ -3068,7 +3078,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
+                    <ReaderSignInGate locked={false} previewUnavailable={isEmptyPreview} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
                         storyHref={currentUser ? `/book/${encodeURIComponent(book.id)}` : undefined}
                         onReturnToStory={() => returnToStory(book.id)}
                         bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />

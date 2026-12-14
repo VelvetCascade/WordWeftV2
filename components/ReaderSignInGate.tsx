@@ -6,6 +6,7 @@ import type { ReaderAuthView } from '../utils/readerAuthIntent';
 
 interface ReaderSignInGateProps {
     locked: boolean;
+    previewUnavailable?: boolean;
     onRetryAccess?: (keyboard: boolean) => void;
     retryButtonRef?: React.Ref<HTMLButtonElement>;
     bookTitle: string;
@@ -18,6 +19,7 @@ interface ReaderSignInGateProps {
 
 export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     locked,
+    previewUnavailable = false,
     onRetryAccess,
     retryButtonRef,
     bookTitle,
@@ -72,17 +74,18 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             </div>
             <p className="reader-sign-in-gate-kicker">Continue reading on WordWeft</p>
             <h2 id={headingId}>
-                {onRetryAccess ? 'Chapter access couldn’t be confirmed' : locked ? 'Sign in to read this chapter' : 'Sign in to keep reading'}
+                {onRetryAccess ? 'Chapter access couldn’t be confirmed' : locked || previewUnavailable ? 'Sign in to read this chapter' : 'Sign in to keep reading'}
             </h2>
             <p id={`${headingId}-chapter`} className="[overflow-wrap:anywhere]">In <bdi dir="auto">{bookTitle}</bdi> · Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>
             <p>
-                {onRetryAccess ? locked
+                {onRetryAccess ? locked || previewUnavailable
                     ? 'You’re already signed in. Try checking access again, or return to the story.'
                     : 'You’re already signed in. Keep reading the preview above, check chapter access again, or return to the story.' : locked
                     ? 'Sign in to open this chapter.'
+                    : previewUnavailable ? 'Sign in to read the full chapter. We’ll return you to this chapter after sign-in.'
                     : 'Sign in to finish this chapter and continue through the story. Your place will be kept for you.'}
             </p>
-            {!onRetryAccess && <p id={`${headingId}-return`}>A free account lets you finish the chapter, save your place and follow the writer. We’ll return you to this story after sign-in.</p>}
+            {!onRetryAccess && <p id={`${headingId}-return`}>A free account lets you {previewUnavailable ? "read" : "finish"} the chapter, save your place and follow the writer. We’ll return you to this story after sign-in.</p>}
             <div className="reader-sign-in-gate-actions">
                 {onRetryAccess ? <button type="button" ref={retryButtonRef} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter`} onClick={event => onRetryAccess(event.detail === 0)}>Check chapter access again</button> : <>
                 <button type="button" ref={loginButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'login')}>Sign in</button>
