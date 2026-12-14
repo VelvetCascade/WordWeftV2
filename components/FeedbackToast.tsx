@@ -86,16 +86,16 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
             className={`ww-feedback-toast fixed bottom-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out
                 ${visible && !exiting ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
         >
-            <div className="ww-feedback-toast-card bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-xl px-6 py-4 flex items-center gap-5 max-w-lg">
-                <p className="text-sm text-text-rich dark:text-dark-text-rich font-medium">
+            <div className="ww-feedback-toast-card bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-xl px-6 py-4 flex items-center gap-5 max-w-lg max-[200px]:!grid-cols-1 max-[200px]:!p-2 max-[200px]:!gap-2">
+                <p className="text-sm text-text-rich dark:text-dark-text-rich font-medium max-[200px]:row-start-2 max-[200px]:[overflow-wrap:anywhere]">
                     {config.message}
                 </p>
-                <div className="ww-feedback-toast-actions flex gap-2 flex-shrink-0">
+                <div className="ww-feedback-toast-actions flex gap-2 flex-shrink-0 max-[200px]:!grid-cols-1 max-[200px]:row-start-3">
                     {config.buttons.map(btn => (
                         <button
                             key={btn.value}
                             onClick={() => handleRespond(btn.value)}
-                            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 dark:border-dark-border text-text-body dark:text-dark-text-body hover:border-accent hover:text-accent hover:bg-accent/5 transition-all"
+                            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 dark:border-dark-border text-text-body dark:text-dark-text-body hover:border-accent hover:text-accent hover:bg-accent/5 transition-all max-[760px]:!min-h-11 max-[200px]:!px-1 max-[200px]:[overflow-wrap:anywhere]"
                         >
                             {btn.label}
                         </button>
@@ -103,7 +103,7 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
                 </div>
                 <button
                     onClick={event => handleDismiss(event.detail === 0)}
-                    className="ww-feedback-dismiss text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors flex-shrink-0 ml-1"
+                    className="ww-feedback-dismiss inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-text-body hover:text-text-rich dark:text-dark-text-body dark:hover:text-dark-text-rich transition-colors flex-shrink-0 ml-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[200px]:!col-start-1 max-[200px]:justify-self-end max-[200px]:!m-0"
                     aria-label="Dismiss"
                 >
                     <svg className="w-4 h-4" viewBox="0 0 12 12" fill="none">

@@ -4,3 +4,24 @@
   order: -1;
   transform: rotate(180deg);
 }
+
+@media (max-width: 180px) {
+  .reader-experience.reader-v2 .reader-chapter-end .reader-end-primary-actions > .reader-next-chapter-link {
+    justify-content: center;
+    padding-inline: 4px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .reader-experience.reader-v2 .reader-chapter-end .reader-end-primary-actions > .reader-next-chapter-link > svg {
+    display: none;
+  }
+}
+
+@media (max-width: 180px) {
+  .reader-experience.reader-v2 .reader-ending-context > :is(p, a, button) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+}
