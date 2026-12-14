@@ -29,3 +29,11 @@
     overflow-wrap: anywhere;
   }
 }
+
+@media (pointer: coarse), (max-width: 420px) {
+  .ww-story-page.ww-story-v2 a.ww-review-reply-profile-link {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+}
