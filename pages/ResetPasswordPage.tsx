@@ -213,7 +213,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 Enter your new password below.
                             </p>
 
-                            <form onSubmit={handleSubmit} className="space-y-4" onKeyDown={event => {
+                            <form onSubmit={handleSubmit} className="ww-reset-form space-y-4" onKeyDown={event => {
                                 if (event.defaultPrevented || event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
                                     event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || (!showNewPassword && !showConfirmPassword)) return;
                                 event.preventDefault();

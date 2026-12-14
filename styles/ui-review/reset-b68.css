@@ -48,3 +48,27 @@
     margin-block-start: 4px;
   }
 }
+
+/* Keep password requirements and their live checks readable at high zoom. */
+@media (max-width:160px) {
+  .ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements > h2 {
+    font: 650 .75rem/1.4 'Rubik', sans-serif !important;
+  }
+
+  .ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+@media (max-width:130px) {
+  .ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements {
+    margin-inline: -10px;
+  }
+}

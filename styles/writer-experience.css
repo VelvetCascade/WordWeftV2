@@ -69,3 +69,13 @@
 .ww-writer-v2 button.writer-qs-milestone:not(.is-complete):disabled > span {
   opacity: .65;
 }
+
+@media (max-width:145px) {
+  .ww-writer-v2 .ww-manage-chapter-filters {
+    margin-inline: -6px;
+  }
+
+  .ww-writer-v2 .ww-manage-chapter-filters > div > input[type="search"] {
+    padding-inline: 4px !important;
+  }
+}

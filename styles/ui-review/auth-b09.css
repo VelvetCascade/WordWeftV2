@@ -32,3 +32,14 @@
     font-size: 12px;
   }
 }
+
+@media (max-width:160px) {
+  .account-v2-auth .ww-reset-form :is(label, p, button) {
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-auth .ww-reset-form > button[type="submit"] {
+    font-size: 11.5px;
+    padding-inline: 0;
+  }
+}
