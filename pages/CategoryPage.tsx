@@ -206,13 +206,20 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [selectedGenres.length, isLoading, books.length, loadError]);
   const mobileFiltersTrigger = useRef<HTMLButtonElement>(null);
   const focusAfterFilterApply = useRef(false);
+  const filterWasOpen = useRef(false);
   useEffect(() => {
-    if (isFilterOpen || !focusAfterFilterApply.current) return;
+    if (isFilterOpen) { filterWasOpen.current = true; return; }
+    if (!filterWasOpen.current) return;
+    filterWasOpen.current = false;
+    const applied = focusAfterFilterApply.current;
     focusAfterFilterApply.current = false;
+    const mobileTrigger = mobileFiltersTrigger.current;
+    if (!applied && mobileTrigger?.getClientRects().length) return;
     const frame = requestAnimationFrame(() => {
-      if (document.activeElement === mobileFiltersTrigger.current || document.activeElement === document.body) {
-        catalogSummary.current?.focus();
-      }
+      if (document.activeElement !== mobileTrigger && document.activeElement !== document.body) return;
+      const sidebar = sidebarGenreSearchRef.current;
+      if (!applied && sidebar?.getClientRects().length) sidebar.focus();
+      else catalogSummary.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, [isFilterOpen]);
