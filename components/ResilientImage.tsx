@@ -44,12 +44,17 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
         const readable = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
         const label = readable(fallbackLabel) ? fallbackLabel : readable(alt) ? alt : 'WordWeft';
         const message = readable(fallbackMessage) ? fallbackMessage : undefined;
+        const requestedLabel = readable(props['aria-label']) ? props['aria-label'] : undefined;
+        const labelledBy = readable(props['aria-labelledby']) ? props['aria-labelledby'] : undefined;
+        // Initials add no spoken information when the original image is decorative.
+        const decorative = !message && !readable(alt) && !requestedLabel && !labelledBy;
         return (
             <span
                 className={`${className} resilient-image-fallback resilient-image-fallback-${variant}`}
                 role="img"
-                aria-hidden={props['aria-hidden']}
-                aria-label={message || (readable(alt) ? alt : label)}
+                aria-hidden={props['aria-hidden'] ?? (decorative || undefined)}
+                aria-labelledby={labelledBy}
+                aria-label={decorative ? undefined : requestedLabel || message || (readable(alt) ? alt : label)}
                 style={props.style}
             >
                 <span aria-hidden="true" className={message ? "px-4 text-center !text-sm font-medium" : undefined}>{message || fallbackInitial(label)}</span>
