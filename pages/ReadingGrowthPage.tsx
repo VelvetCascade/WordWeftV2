@@ -75,6 +75,11 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
     const ended = timing === 'ended';
     const starting = timing === 'upcoming';
     const recorded = starting ? event.startAt : event.endAt;
+    const calendarMonth = typeof recorded === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(recorded.trim()) ? recorded.trim() : null;
+    if (!ended && calendarMonth) {
+        const month = new Date(`${calendarMonth}-01T00:00:00Z`);
+        return <>{starting ? 'Scheduled start month:' : 'Scheduled closing month:'} <time dateTime={calendarMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}</time> · Day unavailable</>;
+    }
     const dateOnly = typeof recorded === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(recorded.trim());
     const floatingDate = typeof recorded === 'string' ? eventFloatingDate(recorded.trim()) : null;
     const timestamp = parseEventTime(recorded, true);
