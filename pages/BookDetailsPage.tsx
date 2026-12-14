@@ -248,17 +248,20 @@ const parseReviewDate = (value: unknown) => {
     }
     return { date, dateOnly, dateTime: dateOnly ? raw : date.toISOString() };
 };
-const formatReviewDate = (value: unknown, long = false): string | null => {
+const ReviewTimestamp = ({ value, long = false, posted = false }: { value: unknown; long?: boolean; posted?: boolean }) => {
+    const raw = typeof value === 'string' ? value.trim() : '';
+    if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(raw)) {
+        const label = new Date(`${raw}-01T00:00:00Z`).toLocaleDateString(undefined, {
+            year: 'numeric', month: long ? 'long' : 'short', timeZone: 'UTC',
+        });
+        return <>{posted && 'Posted in '}<time dateTime={raw}>{label} · Day unavailable</time></>;
+    }
     const parsed = parseReviewDate(value);
-    return parsed ? parsed.date.toLocaleDateString(undefined, {
+    if (!parsed) return <>Date unavailable</>;
+    const label = parsed.date.toLocaleDateString(undefined, {
         year: 'numeric', month: long ? 'long' : 'short', day: 'numeric', ...(parsed.dateOnly ? { timeZone: 'UTC' } : {}),
-    }) : null;
-};
-
-const ReviewTimestamp = ({ value, long = false }: { value: unknown; long?: boolean }) => {
-    const label = formatReviewDate(value, long);
-    const parsed = parseReviewDate(value);
-    return label && parsed ? <time dateTime={parsed.dateTime}>{label}</time> : <>Date unavailable</>;
+    });
+    return <>{posted && 'Posted on '}<time dateTime={parsed.dateTime}>{label}</time></>;
 };
 
 const knownReviewerName = (name: unknown) => typeof name === 'string' ? decodeLegacyStoryText(name).trim() : '';
@@ -356,7 +359,6 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     const readableReplies = readableReviewReplies(review.replies);
     const repliesCount = readableReplies.length;
     const partialReplies = Array.isArray(review.replies) && review.replies.some(reply => !isReadableReviewReply(reply));
-    const postedDate = formatReviewDate(review.date, true);
     const [isReplySending, setIsReplySending] = useState(false);
     const [replyError, setReplyError] = useState('');
     const [replyErrorDetail, setReplyErrorDetail] = useState('');
@@ -442,7 +444,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                             <ReviewAuthorName user={review.user} fallback="Reviewer unavailable" className="ww-review-profile-link [overflow-wrap:anywhere]" />
                         </h4>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 sm:mt-0">
-                            {postedDate ? <>Posted on <ReviewTimestamp value={review.date} long /></> : 'Date unavailable'}
+                            <ReviewTimestamp value={review.date} long posted />
                         </p>
                     </div>
                     <div className="mb-2"><ReviewRating rating={review.rating} /></div>
@@ -2167,7 +2169,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" ref={node => { storySignInActions.current.review = node; }} data-story-review-sign-in onClick={event => {
                                     rememberStorySignIn(event, 'review');
                                     onSignInToReview();
-                                }}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4>{!reviewsLoading && !reviewsError && <div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div>}</div><div><ReviewRating rating={currentUserReview.rating} /></div><p className="text-xs text-text-body dark:text-dark-text-body">{formatReviewDate(currentUserReview.date, true) ? <>Posted on <ReviewTimestamp value={currentUserReview.date} long /></> : 'Date unavailable'}</p><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{reviewBodyText(currentUserReview.comment)}</p>
+                                }}>Sign in to review</button></div> : currentUserReview ? <div><div className="ww-story-own-review-heading"><h4 ref={ownReviewHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Your review</h4>{!reviewsLoading && !reviewsError && <div><button onClick={event => openReviewComposer(true, event.currentTarget)} aria-label="Edit your review"><PencilIcon className="w-4 h-4" /></button><button onClick={() => { setDeleteReviewError(null); setConfirmation('review'); }} aria-label="Delete your review"><TrashIcon className="w-4 h-4" /></button></div>}</div><div><ReviewRating rating={currentUserReview.rating} /></div><p className="text-xs text-text-body dark:text-dark-text-body"><ReviewTimestamp value={currentUserReview.date} long posted /></p><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{reviewBodyText(currentUserReview.comment)}</p>
                                     {updatedReviewReceipt?.bookId === bookId && updatedReviewReceipt.reviewerId === currentUser?.id && updatedReviewReceipt.reviewId === currentUserReview.id && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Your review was updated.</p>}
                                     {Array.isArray(currentUserReview.replies) && (() => {
                                         const readable = readableReviewReplies(currentUserReview.replies);
