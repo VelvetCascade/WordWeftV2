@@ -125,6 +125,7 @@
 .ww-chapter-timeline-stats > button { display: inline-flex; align-items: center; gap: 3px; }
 .ww-chapter-timeline-stats > button { min-height: 36px; min-width: 44px; }
 .ww-chapter-timeline-stats .is-liked { color: #A5403B; }
+.dark .ww-chapter-timeline-stats .is-liked { color: #f3ada2; }
 .ww-chapter-timeline-progress { height: 3px; background: var(--reading-line); border-radius: 20px; margin-top: 3px; }
 .ww-chapter-timeline-progress > span { height: 100%; display: block; background: #B88A43; }
 .ww-chapter-access-icon { position: absolute; right: 0; bottom: 18px; color: var(--reading-muted); }
@@ -366,7 +367,7 @@
 .reader-experience.reader-v2 .reader-toc-number { position: relative; z-index: 1; display: grid; place-items: center; width: 25px; height: 25px; background: var(--reader-panel-solid); border: 1px solid var(--reader-line); border-radius: 50%; font: 400 10px Rubik, sans-serif; }
 .reader-experience.reader-v2 .reader-toc-item-completed .reader-toc-number { background: #B88A43; border-color: #B88A43; color: white; }
 .reader-experience.reader-v2 .reader-toc-item-active { border-radius: 8px; color: var(--reader-ink); background: var(--reader-accent-soft); }
-.reader-experience.reader-v2 .reader-toc-item-active .reader-toc-number { border-color: #B88A43; color: #B88A43; font-size: 22px; }
+.reader-experience.reader-v2 .reader-toc-item-active:not(.reader-toc-item-completed) .reader-toc-number { border-color: var(--reader-accent); color: var(--reader-accent); font-size: 22px; }
 .reader-experience.reader-v2 .reader-toc-title { gap: 6px; }
 .reader-experience.reader-v2 .reader-toc-kicker { text-transform: uppercase; color: var(--reader-accent); font: 500 9px Rubik, sans-serif; }
 .reader-experience.reader-v2 .reader-toc-title strong { font: 700 19px/1.3 'WordWeft Serif', Georgia, serif; white-space: normal; }
