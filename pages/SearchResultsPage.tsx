@@ -295,6 +295,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const hasMoreBooks = (results.books?.page ?? 0) < (results.books?.totalPages ?? 0) - 1;
     const hasMoreAuthors = (results.authors?.page ?? 0) < (results.authors?.totalPages ?? 0) - 1;
     const hasMore = activeTab === 'books' ? hasMoreBooks : activeTab === 'authors' ? hasMoreAuthors : (hasMoreBooks || hasMoreAuthors);
+    const currentSection = activeTab === 'books' ? results.books : activeTab === 'authors' ? results.authors : undefined;
+    const isResultEndUnconfirmed = !!currentSection?.items.length && (
+        !Number.isSafeInteger(currentSection.totalPages) || currentSection.totalPages <= currentPage);
+    const canCheckForMore = !!currentSection && isResultEndUnconfirmed && Number.isSafeInteger(currentSection.total)
+        && currentSection.total > currentSection.items.length;
     const bookPreviewHasMore = hasMoreBooks || bookResults.length > BOOK_PREVIEW_LIMIT || totalBooks > bookResults.length;
     const authorPreviewHasMore = hasMoreAuthors || authorResults.length > USER_PREVIEW_LIMIT || totalAuthors > authorResults.length;
     const bookPreviewTotal = Number.isSafeInteger(totalBooks) && totalBooks >= Math.max(bookResults.length, Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) + 1)
@@ -675,20 +680,20 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             search?.focus({ preventScroll: true });
                             search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                         }}>Back to search field</button>}
-                        {activeTab !== 'all' && (emptyFinalPage || currentPage > 0 && !hasMore && !isLoading && !searchError) && !emptyResults && canRunSearch(query)
-                            && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(activeTab === 'books' ? results.books?.incompleteItems : results.authors?.incompleteItems)
-                                ? 'Some results couldn’t be shown. There are no more result pages to load.'
+                        {activeTab !== 'all' && (emptyFinalPage || !hasMore && !isLoading && !searchError && (currentPage > 0 || isResultEndUnconfirmed)) && !emptyResults && canRunSearch(query)
+                            && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isResultEndUnconfirmed ? 'The end of these search results hasn’t been confirmed.'
+                                : currentSection?.incompleteItems ? 'Some results couldn’t be shown. There are no more result pages to load.'
                                 : 'You’ve reached the end of these search results.'}</p>}
                         {newPageCount?.tab === activeTab && <p role="status" className="wv-hint mt-3">{newPageCount.count === 0 ? `No new ${activeTab === 'books' ? 'books' : 'users'} appeared on that page. You can load the next page.`
                             : <>{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</>}</p>}
                         {/* Load More */}
-                        {activeTab !== 'all' && hasMore && (
+                        {activeTab !== 'all' && (hasMore || canCheckForMore) && (
                             <div className="search-results-load-more flex-col items-center gap-2">
                                 {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="m-0 max-w-full text-center text-sm leading-tight text-text-body dark:text-dark-text-body">{searchError === unconfirmedSearchPage ? unconfirmedSearchPage : 'Couldn’t load more results.'}</p>}
                                 <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : undefined} aria-label={!isLoading && searchError ? `Retry loading more ${activeTab === 'books' ? 'books' : 'users'}` : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn min-h-11 aria-disabled:cursor-wait aria-disabled:opacity-70">
                                     {isLoading ? `Loading more ${activeTab === 'books' ? 'books' : 'users'}…` : searchError
                                         ? 'Retry'
-                                        : `Load more ${activeTab === 'books' ? 'books' : 'users'}`}
+                                        : `${canCheckForMore ? 'Check for more' : 'Load more'} ${activeTab === 'books' ? 'books' : 'users'}`}
                                 </button>
                             </div>
                         )}
