@@ -2233,12 +2233,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         }} ref={contentsSearchInput} type="search" value={contentsQueryDraft ?? contentsQuery} maxLength={contentsQueryLimit}
                             onPaste={event => {
                                 const field = event.currentTarget;
-                                const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                                const raw = event.clipboardData.getData('text/plain');
+                                const text = raw.replace(/[\r\n]+/g, ' ');
                                 const begin = field.selectionStart ?? field.value.length;
                                 const end = field.selectionEnd ?? begin;
                                 if (field.value.length - (end - begin) + text.length > contentsQueryLimit) {
                                     event.preventDefault();
                                     setContentsPasteTooLong(true);
+                                } else if (text !== raw) {
+                                    event.preventDefault();
+                                    field.setRangeText(text, begin, end, 'end');
+                                    setContentsPasteTooLong(false);
+                                    if (composingContentsQuery.current) setContentsQueryDraft(field.value);
+                                    else updateContentsQuery(field.value);
                                 }
                             }}
                             onCompositionStart={event => { composingContentsQuery.current = true; setContentsQueryDraft(event.currentTarget.value); }}
