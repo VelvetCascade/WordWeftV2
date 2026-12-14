@@ -467,7 +467,7 @@ export async function getDiscoveryHero(): Promise<DiscoveryHeroGroups> {
     return handleResponse(response);
 }
 
-export type ListedBook = Book & { chapterListAvailable: boolean };
+export type ListedBook = Book & { chapterListAvailable: boolean; chapterListIncomplete: boolean };
 
 export async function getBooks(filters: {
     sort?: 'most_read' | 'most_viewed' | 'recent_update' | 'new';
@@ -488,6 +488,8 @@ export async function getBooks(filters: {
         return {
             ...mapBackendBookToFrontend(chapterListAvailable ? row : { ...row, chapters: [] }),
             chapterListAvailable,
+            chapterListIncomplete: chapterListAvailable && row.chapters.some(chapter =>
+                typeof chapter?.id !== 'string' || !chapter.id.trim()),
         };
     });
     return data;

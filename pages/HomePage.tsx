@@ -992,12 +992,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         const featuredAuthorId = typeof book.author?.id === 'string' ? book.author.id.trim() : '';
         const releasedChapters: Book['chapters'] = publicChapters(book);
         const releasedChapterIds = releasedChapters.map(chapter => typeof chapter.id === 'string' ? chapter.id.trim() : '');
-        const releasedCount = new Set(releasedChapterIds).size;
+        const releasedCount = new Set(releasedChapterIds.filter(Boolean)).size;
         const status = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
         const statusLabel = status === 'completed' ? 'Completed' : status === 'hiatus' ? 'Hiatus' : status === 'ongoing' ? 'Ongoing' : 'Story status unavailable';
         const someChapterStatusesUnknown = book.chapters.some(chapter => chapter.status !== 'published' && chapter.status !== 'draft' && chapter.status !== 'scheduled');
-        const chapterLabel = !book.chapterListAvailable || releasedChapterIds.includes('') ? 'Released chapter count unavailable'
-          : someChapterStatusesUnknown ? (releasedCount === 0 ? 'Chapter release status unavailable'
+        const chapterLabel = !book.chapterListAvailable ? 'Released chapter count unavailable'
+          : (book.chapterListIncomplete || someChapterStatusesUnknown || releasedChapterIds.includes('')) ? (releasedCount === 0 ? 'Chapter release status unavailable'
             : `At least ${releasedCount.toLocaleString()} ${releasedCount === 1 ? 'chapter' : 'chapters'} released`)
           : releasedCount === 0 ? 'No chapters released' : `${releasedCount.toLocaleString()} released ${releasedCount === 1 ? 'chapter' : 'chapters'}`;
         return <article className={`v2-feature-story ww-arrive ${index === 0 ? 'lead' : ''}`} key={book.id}>
