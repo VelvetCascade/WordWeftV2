@@ -222,8 +222,8 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (responsePage != null && responsePage !== route.page) {
         return error(503, 'The requested page could not be loaded', 'WordWeft received results for a different page. Try again to load this page.');
       }
-      if (data && !data.books.length && (data.hasMore === true || data.hasMore === 'true')) {
-        return error(503, 'Stories could not be loaded', 'This page returned no stories even though more were reported. Try loading this page again.');
+      if (data && !data.books.length && data.hasMore !== false && data.hasMore !== 'false') {
+        return error(503, 'Stories could not be loaded', 'WordWeft couldn’t confirm whether there are stories on this page. Try loading this page again.');
       }
       if (data && !data.books.length && route.page > 1) return error(404, 'No stories on this page', 'Go to the first page to browse this collection.', { backToFirstPage: true });
       if (!data || (!data.books.length && route.value)) return error(404, 'No stories at this address', 'Explore the library to find published stories.');

@@ -54,8 +54,7 @@ function CatalogByline({ book, onOpen }: {
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const [data, setData] = useState<any>(null);
-    const [error, setError] = useState(false);
-    const [wrongPage, setWrongPage] = useState(false);
+    const [error, setError] = useState<false | "load" | "wrong-page" | "unconfirmed-empty">(false);
     const [retry, setRetry] = useState(0);
     const [refreshingPartial, setRefreshingPartial] = useState(false);
     const [partialOutcome, setPartialOutcome] = useState<'failed' | 'still-incomplete' | null>(null);
@@ -189,7 +188,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             setRefreshingPartial(false);
         }
         setError(false);
-        setWrongPage(false);
+        let failure: Exclude<typeof error, false> = "load";
         setPartialOutcome(null);
         const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
         fetch(`${base}/public/seo/catalog?page=${route.page}${route.filter ? `&${route.filter}=${encodeURIComponent(route.value)}` : ''}`, { signal: controller.signal })
@@ -199,7 +198,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 if (!Array.isArray(result?.books)) throw new Error('Stories could not be loaded. Please try again.');
                 const responsePage = typeof result.page === 'string' && /^\d+$/.test(result.page.trim()) ? Number(result.page) : result.page;
                 if (result.page != null && responsePage !== route.page) {
-                    if (!preserveCards) setWrongPage(true);
+                    failure = "wrong-page";
                     throw new Error('The response didn’t match the requested page.');
                 }
                 const books = catalogStoryRows(result.books.map((book: any) =>
@@ -207,7 +206,10 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 if (result.books.length && !books.length) throw new Error('Stories could not be loaded. Please try again.');
                 const restoreFocus = preserveCards && document.activeElement === catalog.current?.querySelector('[data-catalog-retry-partial]');
                 const hasMore = result.hasMore === 'true' ? true : result.hasMore === 'false' ? false : result.hasMore;
-                if (!books.length && hasMore === true) throw new Error('The catalogue returned no stories but reported another page.');
+                if (!books.length && hasMore !== false) {
+                    failure = "unconfirmed-empty";
+                    throw new Error('The catalogue did not confirm an empty page.');
+                }
                 const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
                 if (restoreFocus && !visible.incompleteStories) partialRetryReturn.current = path;
                 setData(visible);
@@ -223,7 +225,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     setPartialOutcome('failed');
                     setRefreshingPartial(false);
                     refreshPath.current = null;
-                } else setError(true);
+                } else setError(failure);
             });
         return () => controller.abort();
     }, [path, retry]);
@@ -248,7 +250,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
                 <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
-            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>{wrongPage ? 'WordWeft returned the wrong page. Try again to load the requested results.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error" data-catalog-retry onClick={event => { focusedRetryMessage.current = null;
+            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the catalogue"}.</h2><p>{error === 'wrong-page' ? 'WordWeft returned the wrong page. Try again to load the requested results.' : error === 'unconfirmed-empty' ? 'WordWeft couldn’t confirm whether there are stories on this page.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error" data-catalog-retry onClick={event => { focusedRetryMessage.current = null;
                     retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p ref={catalogueLoadingMessage} tabIndex={-1} className="wv-hint [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{route.value}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
