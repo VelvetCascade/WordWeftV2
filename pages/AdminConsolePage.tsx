@@ -527,7 +527,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'reason' };
                     setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false);
                   }}>Review report <ArrowRight size={16} /></button>}
-              </> : <div className="ac-resolution"><CheckCircle2 size={16} /> {report.resolutionReason || 'Decision recorded.'}</div>}
+              </> : <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{report.resolutionReason || 'Decision recorded.'}</span></div>}
             </article>)}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
             </div>
