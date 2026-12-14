@@ -30,8 +30,11 @@ export const writerCommentDayWithoutTimeZone = (value: unknown) =>
         ? /^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/u.exec(value.trim())?.[1]
         : undefined;
 
+export const writerCommentMonthWithoutDay = (value: unknown): string | null =>
+    typeof value === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(value.trim()) ? value.trim() : null;
+
 export const writerCommentActivityTimestamp = (value: unknown): number =>
-    writerCommentDayWithoutTimeZone(value) ? NaN : writerCommentTimestamp(value);
+    writerCommentDayWithoutTimeZone(value) || writerCommentMonthWithoutDay(value) ? NaN : writerCommentTimestamp(value);
 
 export function writerCommentTimestamp(value: unknown): number {
     const source = typeof value === 'string' ? value.trim() : '';

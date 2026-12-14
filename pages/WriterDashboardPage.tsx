@@ -12,7 +12,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
 import { DisclosureMenu } from '../components/DisclosureMenu';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
-import { loadWriterComments, writerCommentTimestamp, writerCommentDayWithoutTimeZone, writerCommentActivityTimestamp, writerCommentTargets, filterWriterComments, writerThreadReplies, writerCommentPath, isWriterCommentPassage, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
+import { loadWriterComments, writerCommentTimestamp, writerCommentDayWithoutTimeZone, writerCommentMonthWithoutDay, writerCommentActivityTimestamp, writerCommentTargets, filterWriterComments, writerThreadReplies, writerCommentPath, isWriterCommentPassage, type WriterInboxFilter, type ReaderComment } from '../utils/writerComments';
 
 import { WriterReplyForm } from '../components/WriterReplyForm';
 import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage';
@@ -54,6 +54,10 @@ function InboxReaderMessage({ text, context }: { text: string; context: string }
 }
 
 function InboxCommentDate({ value }: { value: string | null | undefined }) {
+    const month = writerCommentMonthWithoutDay(value);
+    if (month) return <time dateTime={month}>{new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, {
+        year: 'numeric', month: 'short', timeZone: 'UTC',
+    })} · Day unavailable</time>;
     const timestamp = writerCommentTimestamp(value);
     if (!Number.isFinite(timestamp) || typeof value !== 'string') return <span className="ww-studio-comment-date">Date unavailable</span>;
     const source = value.trim();
