@@ -2161,7 +2161,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div ref={shelvesDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="manage-shelves-title" aria-describedby="manage-shelves-story" className="ww-story-shelves-panel bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-6 transform transition-all scale-100">
                         <div className="flex justify-between items-center mb-6">
                             <h3 id="manage-shelves-title" tabIndex={-1} data-dialog-focus className="rounded-sm text-xl font-bold font-sans text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Manage shelves</h3>
-                            <button aria-label="Close manage shelves" disabled={isSavingShelves} onClick={() => setIsManageShelvesModalOpen(false)} className="inline-flex shrink-0 items-center justify-center rounded-lg max-[720px]:min-h-11 max-[720px]:min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                            <button aria-label="Close manage shelves" disabled={isSavingShelves} onClick={() => setIsManageShelvesModalOpen(false)} className="inline-flex shrink-0 items-center justify-center rounded-lg max-[720px]:min-h-11 max-[720px]:min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-gray-100">
                                 <XMarkIcon className="w-6 h-6" />
                             </button>
                         </div>
@@ -2244,7 +2244,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             <button
                                 onClick={() => openLibraryRemoval(true)}
                                 disabled={isSavingShelves || pendingAction === 'remove-library'}
-                                className="w-full py-2.5 font-bold text-danger bg-danger/10 hover:bg-danger/20 rounded-xl transition-colors text-sm"
+                                className="w-full py-2.5 font-bold text-danger bg-danger/10 hover:bg-danger/20 rounded-xl transition-colors text-sm dark:text-red-300"
                             >
                                 Remove from Library
                             </button>
