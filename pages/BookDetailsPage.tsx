@@ -515,7 +515,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                             returnFromReplyComposer.current = event.detail === 0 && document.activeElement === event.currentTarget;
                                             setReplyError('');
                                             setIsReplying(false);
-                                        }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">{replyContent.trim() ? "Keep draft" : "Cancel"}</button>
+                                        }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">{replyContent.trim() ? "Keep draft" : "Cancel"}</button>
                                         <button type="submit" onClick={event => { replyKeyboardSubmit.current = event.detail === 0; }} disabled={!replyCheck && !replyContent.trim()} aria-describedby={replyError ? `${repliesId}-reply-error` : undefined} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? replyCheck ? 'Checking reply…' : 'Posting reply…' : replyCheck ? 'Check reply' : 'Post Reply'}</button>
                                     </div>
                                 </div>
