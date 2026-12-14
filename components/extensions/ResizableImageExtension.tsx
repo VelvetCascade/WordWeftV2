@@ -30,6 +30,12 @@ const resizeHandles: Array<{ direction: ImageResizeDirection; label: string }> =
 
 const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, selected, editor }) => {
     const wrapperRef = useRef<HTMLElement | null>(null);
+    const retryImageButton = useRef<HTMLButtonElement>(null);
+    const keyboardImageRetry = useRef(false);
+    const [failedImageSource, setFailedImageSource] = useState<string | null>(null);
+    const imageSource = typeof node.attrs.src === 'string' ? node.attrs.src : '';
+    const imageAlt = typeof node.attrs.alt === 'string' ? node.attrs.alt : '';
+    const imageUnavailable = !imageSource || failedImageSource === imageSource;
     const sizeHint = useId();
     const pointerResizing = useRef(false);
     const initialWidth = normalizeImageWidth(node.attrs.width);
@@ -170,6 +176,7 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
     return (
         <NodeViewWrapper
             as="figure"
+            tabIndex={-1}
             ref={wrapperRef as React.Ref<HTMLElement>}
             className={`rte-resizable-image ${selected ? 'is-selected' : ''}`}
             data-alignment={alignment}
@@ -211,7 +218,27 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
                 </div>
             )}
             <div className="rte-image-frame" contentEditable={false}>
-                <img src={node.attrs.src} alt={node.attrs.alt || ''} title={node.attrs.title || undefined} draggable={false} />
+                {imageUnavailable ? <div className="min-h-[7rem] rounded-md border border-dashed border-border bg-gray-50 p-3 text-center text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body [overflow-wrap:anywhere]">
+                    <p className="font-semibold" role="status">Image couldn’t load.</p>
+                    {imageAlt.trim() && <p dir="auto">{imageAlt}</p>}
+                    {!!imageSource && <button type="button" ref={retryImageButton}
+                        className="min-h-11 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2"
+                        onClick={event => {
+                            keyboardImageRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                            setFailedImageSource(null);
+                        }}>Retry image</button>}
+                </div> : <img src={imageSource} alt={imageAlt} title={node.attrs.title || undefined} draggable={false}
+                    onError={() => {
+                        setFailedImageSource(imageSource);
+                        if (keyboardImageRetry.current) requestAnimationFrame(() => {
+                            if (document.activeElement === document.body) retryImageButton.current?.focus();
+                        });
+                    }}
+                    onLoad={() => {
+                        if (!keyboardImageRetry.current) return;
+                        keyboardImageRetry.current = false;
+                        if (document.activeElement === document.body) wrapperRef.current?.focus({ preventScroll: true });
+                    }} />}
                 {editor.isEditable && resizeHandles.map(handle => (
                     <button
                         type="button"
