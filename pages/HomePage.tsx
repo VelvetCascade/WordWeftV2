@@ -606,6 +606,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const [rankedGenresLoading, setRankedGenresLoading] = useState(true);
   const [rankedGenresError, setRankedGenresError] = useState('');
   const [genresAttempt, setGenresAttempt] = useState(0);
+  const [unavailableGenreArt, setUnavailableGenreArt] = useState<Set<string>>(() => new Set());
   const genresHeading = useRef<HTMLHeadingElement>(null);
   const rankedGenreRetryButton = useRef<HTMLButtonElement>(null);
   const firstRecoveredGenre = useRef<HTMLAnchorElement>(null);
@@ -976,9 +977,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       }}>Retry genres</button></div>}
       {genresAttempt > 0 && !rankedGenresLoading && !rankedGenresError && !featuredGenres.length && <p role="status">No featured genres yet.</p>}
       <div className="v2-genre-strip">{featuredGenres.map((genre, index) => {
-        const art = getGenreArtwork(genre.name);
+        const preferredArt = getGenreArtwork(genre.name);
+        const art = preferredArt && !unavailableGenreArt.has(preferredArt.file) ? preferredArt : null;
         return <a ref={index === 0 ? firstRecoveredGenre : undefined} className={`v2-genre-tile ww-arrive ${art ? '' : 'v2-genre-tile-unillustrated'}`} href={`/genre/${encodeURIComponent(genre.name)}`} key={genre.name} onClick={() => trackEvent('navigation','genre_card_click',genre.name)}>
-          {art ? <img src={art.file} alt="" loading="lazy" style={art.position ? { objectPosition: art.position } : undefined} /> : <i aria-hidden="true">{firstGenreSymbol(genre.name)}</i>}
+          {art ? <img src={art.file} alt="" loading="lazy" onError={() => {
+            setUnavailableGenreArt(previous => previous.has(art.file) ? previous : new Set(previous).add(art.file));
+          }} style={art.position ? { objectPosition: art.position } : undefined} /> : <i aria-hidden="true">{firstGenreSymbol(genre.name)}</i>}
           <span><bdi dir="auto">{genre.name}</bdi><small>{Number.isSafeInteger(genre.bookCount) && genre.bookCount >= 0 ? `${genre.bookCount.toLocaleString()} ${genre.bookCount === 1 ? 'story' : 'stories'}` : 'Story count unavailable'}</small></span>
         </a>;
       })}</div>
