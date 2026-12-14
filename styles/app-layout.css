@@ -316,3 +316,27 @@ html .reader-experience.reader-v2 .reader-conversation-rail {
     overflow-wrap: anywhere;
   }
 }
+
+/* Give feedback and dismiss separate usable targets at high zoom. */
+@media (max-width: 185px) {
+  html .ww-app .ww-feedback-banner .container {
+    padding-inline: 4px !important;
+  }
+
+  html .ww-app .ww-feedback-banner .container > div {
+    display: grid;
+    inline-size: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(min(44px, 100%), 1fr));
+    gap: 4px;
+  }
+
+  html .ww-app .ww-feedback-banner a {
+    min-inline-size: 44px;
+    justify-content: center;
+    text-align: center;
+  }
+
+  html .ww-app .ww-feedback-banner button {
+    justify-self: end;
+  }
+}

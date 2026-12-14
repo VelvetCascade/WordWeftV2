@@ -1286,3 +1286,38 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Let the signed-in contact fields shrink with the form, not their longest option. */
+@media (max-width: 185px) {
+  .wv-contact-form form,
+  .wv-contact-form form > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wv-contact-form form :is(.wv-field, input, select, textarea) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-contact-form form .wv-hint {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Preserve room to type in Feedback fields at high zoom. */
+@media (max-width: 185px) {
+  .wv-support .wv-feedback-form {
+    padding-inline: 4px;
+  }
+
+  .wv-feedback-form .wv-field {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-feedback-form .wv-field textarea {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+}
