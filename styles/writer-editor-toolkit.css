@@ -161,3 +161,17 @@
         line-height: 1.5;
     }
 }
+
+/* Let keyboard and touch users reach the final shortcut on short screens. */
+@media (max-height: 820px) {
+    .rte-toolkit #rte-shortcuts-panel {
+        max-block-size: 20dvh;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+    }
+}
+
+.rte-toolkit #rte-shortcuts-panel:focus-visible {
+    outline: 2px solid var(--tool-accent, currentColor);
+    outline-offset: -2px;
+}

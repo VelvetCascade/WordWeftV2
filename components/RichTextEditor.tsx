@@ -367,7 +367,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
             )}
 
             {showMore && showShortcuts && (
-                <div id="rte-shortcuts-panel" className="rte-shortcuts-panel" role="status">
+                <div id="rte-shortcuts-panel" className="rte-shortcuts-panel" role="region" aria-label="Formatting shortcuts" tabIndex={0}>
                     <span>Use Ctrl on Windows/Linux, ⌘ on Mac.</span>
                     <span><kbd>Ctrl/⌘</kbd> + <kbd>B</kbd> Bold</span>
                     <span><kbd>Ctrl/⌘</kbd> + <kbd>I</kbd> Italic</span>
