@@ -195,7 +195,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 const priorIds = new Set(priorItems?.map(item => item.id) ?? []);
                 const additions = nextPage ? new Set(nextPage.items.filter(item => !priorIds.has(item.id)).map(item => item.id)).size : 0;
                 const newItems = additions > 0;
-                if (newItems && tab !== 'all') setNewPageCount({ tab, count: additions });
+                const hasAnotherConfirmedPage = !!nextPage && Number.isSafeInteger(nextPage.page)
+                    && Number.isSafeInteger(nextPage.totalPages) && nextPage.page < nextPage.totalPages - 1;
+                if (tab !== 'all' && (newItems || (hasAnotherConfirmedPage && !nextPage?.incompleteItems))) {
+                    setNewPageCount({ tab, count: additions });
+                }
                 setEmptyFinalPage(!!nextPage && !newItems
                     && Number.isSafeInteger(nextPage.page) && Number.isSafeInteger(nextPage.totalPages)
                     && nextPage.page >= nextPage.totalPages - 1);
@@ -675,7 +679,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(activeTab === 'books' ? results.books?.incompleteItems : results.authors?.incompleteItems)
                                 ? 'Some results couldn’t be shown. There are no more result pages to load.'
                                 : 'You’ve reached the end of these search results.'}</p>}
-                        {newPageCount?.tab === activeTab && <p role="status" className="wv-hint mt-3">{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</p>}
+                        {newPageCount?.tab === activeTab && <p role="status" className="wv-hint mt-3">{newPageCount.count === 0 ? `No new ${activeTab === 'books' ? 'books' : 'users'} appeared on that page. You can load the next page.`
+                            : <>{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</>}</p>}
                         {/* Load More */}
                         {activeTab !== 'all' && hasMore && (
                             <div className="search-results-load-more flex-col items-center gap-2">
