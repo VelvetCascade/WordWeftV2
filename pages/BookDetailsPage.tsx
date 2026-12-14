@@ -464,7 +464,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                 aria-controls={repliesId}
                                 aria-describedby={`${repliesId}-reviewer`}
                                 onClick={() => { setAreRepliesExpanded(!areRepliesExpanded); rememberExpanded(review.id, !areRepliesExpanded); }}
-                                className="text-sm font-semibold text-accent hover:underline transition-colors"
+                                className="text-sm font-semibold text-accent dark:text-[var(--reading-umber)] hover:underline transition-colors"
                             >
                                 {areRepliesExpanded ? 'Hide' : 'Show'} {repliesCount.toLocaleString()} {repliesCount === 1 ? 'reply' : 'replies'}
                             </button>
