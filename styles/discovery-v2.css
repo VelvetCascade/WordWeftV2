@@ -240,3 +240,30 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     overflow: visible;
   }
 }
+
+/* Put each discovery shortcut on its own row when horizontal space is tight. */
+@media (max-width: 185px) {
+  .ww-discovery-shortcuts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-discovery-shortcuts a {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-inline-size: 0;
+    padding-block: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-discovery-shortcuts a > svg {
+    flex: none;
+    max-inline-size: 100%;
+  }
+
+  .ww-discovery-shortcuts a > span {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}

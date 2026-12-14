@@ -510,3 +510,16 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the missing or expired reset-link recovery action in its card. */
+@media (max-width: 170px) {
+  .account-v2-auth .ww-auth-card .v2-button[href="/auth?view=forgot"] {
+    display: flex;
+    inline-size: 100%;
+    min-inline-size: 0;
+    margin-inline: auto;
+    padding-inline: 2px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}

@@ -103,3 +103,19 @@ html body .ww-page-eyebrow{font:500 11px/1.5 Rubik,sans-serif;letter-spacing:.15
     flex-shrink: 0;
   }
 }
+
+/* Leave usable room for the prompt and Browse action at high zoom. */
+@media (max-width: 185px) {
+  .v2-search-start {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-search-start > .v2-button {
+    flex-direction: column;
+    gap: 4px;
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding-inline: 3px;
+  }
+}

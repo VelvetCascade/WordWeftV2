@@ -913,7 +913,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   return <div className="v2-discovery">
     <DiscoveryHero groups={heroGroups} isLoading={heroLoading} loadError={heroError} onRetry={() => setHeroAttempt(value => value + 1)} onRead={() => trackEvent('navigation', 'hero_cta_click', 'Start Reading')} onWrite={() => trackEvent('navigation', 'hero_cta_click', 'Start Writing')} />
     <div className="v2-home-search"><HeroSearch key={viewerId || 'guest'} viewerId={viewerId} onScrolledPast={() => {}} /></div>
-    <nav className="ww-discovery-shortcuts" aria-label="More ways to discover"><a href="/hooks"><BookOpen size={17} />Find a story by its opening<ArrowRight size={16} /></a><a href="/events">Reading events & challenges<ArrowRight size={16} /></a></nav>
+    <nav className="ww-discovery-shortcuts" aria-label="More ways to discover"><a href="/hooks"><BookOpen size={17} aria-hidden="true" /><span>Find a story by its opening</span><ArrowRight size={16} aria-hidden="true" /></a><a href="/events"><span>Reading events & challenges</span><ArrowRight size={16} aria-hidden="true" /></a></nav>
     <section className="v2-discovery-section" aria-labelledby="stories-heading">
       <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2 id="stories-heading" ref={storiesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories <ArrowRight size={18} /></a></div>
       {discoveryIncomplete && !loadError && (!isLoading || discoveryRetry === 'pending') && <div className="mb-3">
