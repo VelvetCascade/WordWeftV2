@@ -1195,3 +1195,17 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the chapter's community discussion link inside the ending at high zoom. */
+@media (max-width:175px) {
+  .reader-experience.reader-v2 .reader-chapter-end > :is(a[href^="#/community"], a[href^="/community"]) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    font-size: clamp(10px, 9vw, 12px);
+    overflow-wrap: anywhere;
+  }
+}
