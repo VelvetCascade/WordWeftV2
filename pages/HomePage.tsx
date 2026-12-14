@@ -994,7 +994,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry shelves</button>
       </div> : <p role="status">No genre shelves are available yet.</p>}
     </section>}
-    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading ww-home-genre-shelf-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
         !(event.target instanceof HTMLButtonElement)) return;
       const choices = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-controls="home-genre-shelf-stories"]')];

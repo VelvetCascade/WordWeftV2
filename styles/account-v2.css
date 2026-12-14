@@ -737,3 +737,20 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Let Settings headings and help text shrink to fit their panel. */
+@media (max-width: 185px) {
+  .account-v2-settings .ww-settings-panel-head {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings .ww-settings-panel-head > div {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .account-v2-settings .ww-settings-layout[data-section="preferences"] .ww-settings-panel-head h2 {
+    font-size: 0.9375rem;
+  }
+}

@@ -289,3 +289,26 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     flex: none;
   }
 }
+
+/* Keep the selected genre shelf's Explore link on screen at high zoom. */
+@media (max-width: 185px) {
+  .v2-discovery .ww-home-genre-shelf-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .v2-discovery .ww-home-genre-shelf-heading > a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    gap: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-discovery .ww-home-genre-shelf-heading > a > svg {
+    flex: none;
+  }
+}

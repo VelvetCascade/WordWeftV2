@@ -650,7 +650,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                     }}>Clear search</button>}
                 </div>
                 {pasteWarning && <p id="notification-search-paste-limit" className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Notification search supports up to {NOTIFICATION_QUERY_LIMIT.toLocaleString()} characters.</p>}
-                {hasMore && <p id="notification-search-loaded-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Search checks the notifications loaded here. {canLoadMoreInView
+                {hasMore && <p id="notification-search-loaded-help" className="mb-3 text-sm [overflow-wrap:anywhere] max-[185px]:text-xs text-text-body dark:text-dark-text-body">Search checks the notifications loaded here. {canLoadMoreInView
                     ? 'Load older notifications below to search further back.'
                     : 'Open All to load and search older activity.'}</p>}
 
