@@ -54,8 +54,9 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const shortQuery = queryDraft === null && Boolean(query.trim()) && !meetsMinimumSearchLength(query);
     const totalResults = books.length + authors.length;
     const suggestionsPending = queryDraft !== null || isLoading || resultQuery !== query.trim();
-    const selectedLabel = !suggestionsPending && selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
-        ? (selectedIndex < books.length ? `Story: ${books[selectedIndex].title}` : `Writer: ${authors[selectedIndex - books.length].name}`) : '';
+    const selectedSuggestion = !suggestionsPending && selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
+        ? (selectedIndex < books.length ? { kind: 'Story', title: books[selectedIndex].title }
+            : { kind: 'Writer', title: authors[selectedIndex - books.length].name }) : null;
 
 
     // Focus input when overlay opens
@@ -299,7 +300,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                 <div className="ww-search-progress" role="status">{queryDraft !== null ? <span>Finish typing to update suggestions.</span> : showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span className="min-w-0 truncate">Searching for <bdi dir="auto">“{query.trim()}”</bdi>…</span></>}</div>
 
                 <p role="status" aria-atomic="true" className="px-4 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
-                    {selectedLabel ? `${(selectedIndex + 1).toLocaleString()} of ${totalResults.toLocaleString()} · ${selectedLabel}`
+                    {selectedSuggestion ? <>{(selectedIndex + 1).toLocaleString()} of {totalResults.toLocaleString()} · {selectedSuggestion.kind}: <bdi dir="auto">{selectedSuggestion.title}</bdi></>
                         : !suggestionsPending && !searchError && !incompleteSuggestions && totalResults > 0
                             ? `${totalResults.toLocaleString()} quick ${totalResults === 1 ? 'suggestion' : 'suggestions'}` : null}
                 </p>
