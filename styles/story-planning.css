@@ -83,3 +83,19 @@
     min-height: 44px;
   }
 }
+
+/* Keep Studio’s edit and delete actions tappable when a story detail reflows. */
+@media (max-width: 260px) {
+  .ww-bible-entry-footer > div {
+    inline-size: 100%;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .ww-bible-entry-footer > div > button {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}

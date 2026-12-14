@@ -116,3 +116,21 @@
     text-align: center;
   }
 }
+
+/* At high zoom, keep scene actions inside their card and easy to tap. */
+@media (max-width: 220px) {
+  .ww-scene-list-cards > article {
+    padding-inline: 5px;
+  }
+
+  .ww-scene-list-cards .ww-planning-card-actions {
+    justify-content: flex-start;
+  }
+
+  .ww-scene-list-cards .ww-planning-card-actions > button {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
