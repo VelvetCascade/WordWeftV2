@@ -569,6 +569,19 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const retryChapterLoadButton = useRef<HTMLButtonElement>(null);
     const restoreLoadFocus = useRef<string | null>(null);
     const loadIdentity = JSON.stringify([currentUser.id, bookId, chapterId]);
+    const pendingRecoveredDraftFocus = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (localRecovery || !pendingRecoveredDraftFocus.current) return;
+        const identity = pendingRecoveredDraftFocus.current;
+        pendingRecoveredDraftFocus.current = null;
+        const target = titleInputRef.current;
+        if (identity !== loadIdentity || !target || document.activeElement !== document.body) return;
+        target.focus({ preventScroll: true });
+        const bounds = target.getBoundingClientRect();
+        if (bounds.top < 90 || bounds.bottom > window.innerHeight - 68) {
+            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+    }, [localRecovery, loadIdentity]);
     useLayoutEffect(() => {
         if (isLoadingContent || !restoreLoadFocus.current) return;
         const identity = restoreLoadFocus.current;
@@ -1404,7 +1417,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     setResolvingServerDraft(false);
                 }
             }}>{resolvingServerDraft ? 'Saving your version…' : 'Save my version over this server draft'}</button><button onClick={() => exportDraft()}>Export my draft</button></div></section>}
-            {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.{contentLoadError && <small className="block">Retry loading the chapter before recovering this copy into the editor.</small>}</span><button disabled={isLoadingContent || !!contentLoadError} onClick={() => { if (isLoadingContent || contentLoadError) return; recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button>{contentLoadError && <button onClick={() => exportDraft('html', localRecovery)}>Download formatted device copy</button>}<button onClick={() => { setDiscardDeviceCopyError(''); setDiscardDeviceCopyTarget(localRecovery); }}>Discard device copy</button></div>}
+            {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.{contentLoadError && <small className="block">Retry loading the chapter before recovering this copy into the editor.</small>}</span><button disabled={isLoadingContent || !!contentLoadError} onClick={event => {
+                if (isLoadingContent || contentLoadError) return;
+                if (event.detail === 0 && document.activeElement === event.currentTarget) pendingRecoveredDraftFocus.current = loadIdentity;
+                recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button>{contentLoadError && <button onClick={() => exportDraft('html', localRecovery)}>Download formatted device copy</button>}<button onClick={() => { setDiscardDeviceCopyError(''); setDiscardDeviceCopyTarget(localRecovery); }}>Discard device copy</button></div>}
             <div className="ww-editor-workspace">
                 <aside className="ww-editor-chapter-rail">{chapterNavigation("desktop")}</aside>
                 <section ref={manuscriptStage} tabIndex={-1} className="ww-editor-stage focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]" aria-label="Chapter manuscript"><article className="ww-editor-paper">{isLoadingContent ? <div className="ww-editor-loading ww-editor-loading-manuscript" role="status" aria-label="Loading chapter content"><p className="text-sm font-semibold text-text-body dark:text-dark-text-body">Loading chapter content…</p>{showChapterSkeleton && <div aria-hidden="true"><div className="ww-editor-skeleton-title" />{[0, 1, 2].map(group => <div className="ww-editor-skeleton-paragraph" key={group}>{[0, 1, 2, 3].map(line => <span key={line} />)}</div>)}</div>}</div> : contentLoadError ? <div className="ww-editor-load-error" role="alert"><strong>We couldn’t load this chapter safely.</strong><p id="editor-manuscript-load-error" dir="auto" className="[overflow-wrap:anywhere]">{contentLoadError}</p><button aria-describedby="editor-manuscript-load-error" ref={retryChapterLoadButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" onClick={event => {
