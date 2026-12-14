@@ -610,6 +610,35 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const genresHeading = useRef<HTMLHeadingElement>(null);
   const rankedGenreRetryButton = useRef<HTMLButtonElement>(null);
   const firstRecoveredGenre = useRef<HTMLAnchorElement>(null);
+  const genreStrip = useRef<HTMLDivElement>(null);
+  const rememberGenreTile = (event: React.MouseEvent<HTMLAnchorElement>, genre: string) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+        || event.detail !== 0 || document.activeElement !== event.currentTarget) return;
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!entryId) return;
+    updateHistoryState({ wordWeftHomeGenreReturn: { entryId, viewerId, path: window.location.pathname + window.location.search, genre } });
+    flushHistoryState();
+  };
+  useLayoutEffect(() => {
+    if (rankedGenresLoading || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftHomeGenreReturn;
+    if (!saved || saved.entryId !== state.wordWeftEntryId || saved.viewerId !== viewerId
+        || saved.path !== window.location.pathname + window.location.search || typeof saved.genre !== 'string') return;
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftHomeGenreReturn: undefined });
+      if (document.activeElement !== document.body && document.activeElement?.id !== 'main-content') return;
+      const target = genreStrip.current?.querySelector<HTMLAnchorElement>(`a[data-home-genre="${CSS.escape(saved.genre)}"]`)
+        ?? (rankedGenresError ? rankedGenreRetryButton.current : genresHeading.current);
+      if (!target?.isConnected) return;
+      target.focus({ preventScroll: true });
+      const bounds = target.getBoundingClientRect();
+      if (bounds.top < 80 || bounds.bottom > (window.visualViewport?.height ?? window.innerHeight) - 70) {
+        target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [rankedGenresLoading, rankedGenresError, rankedGenres, viewerId]);
   const restoreRankedGenreFocus = useRef(false);
   useLayoutEffect(() => {
     if (rankedGenresLoading || !restoreRankedGenreFocus.current) return;
@@ -976,10 +1005,13 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         setGenresAttempt(value => value + 1);
       }}>Retry genres</button></div>}
       {genresAttempt > 0 && !rankedGenresLoading && !rankedGenresError && !featuredGenres.length && <p role="status">No featured genres yet.</p>}
-      <div className="v2-genre-strip">{featuredGenres.map((genre, index) => {
+      <div ref={genreStrip} className="v2-genre-strip">{featuredGenres.map((genre, index) => {
         const preferredArt = getGenreArtwork(genre.name);
         const art = preferredArt && !unavailableGenreArt.has(preferredArt.file) ? preferredArt : null;
-        return <a ref={index === 0 ? firstRecoveredGenre : undefined} className={`v2-genre-tile ww-arrive ${art ? '' : 'v2-genre-tile-unillustrated'}`} href={`/genre/${encodeURIComponent(genre.name)}`} key={genre.name} onClick={() => trackEvent('navigation','genre_card_click',genre.name)}>
+        return <a ref={index === 0 ? firstRecoveredGenre : undefined} className={`v2-genre-tile ww-arrive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${art ? '' : 'v2-genre-tile-unillustrated'}`} data-home-genre={genre.name} href={`/genre/${encodeURIComponent(genre.name)}`} key={genre.name} onClick={event => {
+          rememberGenreTile(event, genre.name);
+          trackEvent('navigation','genre_card_click',genre.name);
+        }}>
           {art ? <img src={art.file} alt="" loading="lazy" onError={() => {
             setUnavailableGenreArt(previous => previous.has(art.file) ? previous : new Set(previous).add(art.file));
           }} style={art.position ? { objectPosition: art.position } : undefined} /> : <i aria-hidden="true">{firstGenreSymbol(genre.name)}</i>}
