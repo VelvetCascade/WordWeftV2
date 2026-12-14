@@ -410,3 +410,23 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
     letter-spacing: .06em;
   }
 }
+
+@media (max-width:175px) {
+  .ac-shell .ac-activity {
+    padding-inline: 8px;
+  }
+
+  .ac-shell .ac-activity .ac-panel-heading {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ac-shell .ac-activity .ac-panel-heading > div {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ac-shell .ac-activity .ac-panel-heading h2 {
+    font-size: clamp(15px, 13vw, 22px);
+  }
+}

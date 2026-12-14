@@ -1193,3 +1193,21 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep Studio's primary creation actions inside their page heading. */
+@media (max-width:190px) {
+  .ww-writer-v2 .ww-studio-pagehead > div > .ww-studio-primary {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    flex-direction: column;
+    gap: 4px;
+    padding-inline: 4px;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-studio-pagehead > div > .ww-studio-primary > svg {
+    flex: none;
+  }
+}
