@@ -127,3 +127,26 @@
         min-block-size: 44px;
     }
 }
+
+/* Quick-format controls sit on a dark toolbar, even on the light site. */
+.ww-writer-v2 .ww-editor-paper .rte-bubble-menu > .rte-toolbar-btn:not(.rte-toolbar-btn-active) {
+    color: #efebe9;
+}
+
+/* Keep both actions reachable in the link and footnote dialogs at high zoom. */
+@media (max-width: 240px) {
+    .rte-entry-dialog form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rte-entry-dialog .rte-entry-actions {
+        flex-direction: column;
+    }
+
+    .rte-entry-dialog .rte-entry-actions button {
+        min-inline-size: 44px;
+        max-inline-size: 100%;
+        padding-inline: 4px;
+        overflow-wrap: anywhere;
+    }
+}
