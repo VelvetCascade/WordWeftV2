@@ -1128,6 +1128,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [pendingChapterLikes, setPendingChapterLikes] = useState<Set<string>>(new Set());
     const reviewDialogRef = useDialog(isReviewComposeOpen, () => setIsReviewComposeOpen(false), pendingAction !== 'save-review');
     const ownReviewHeading = useRef<HTMLHeadingElement>(null);
+    const reviewShareReturnTarget = useRef<HTMLHeadingElement | null>(null);
+    const closeStoryShare = () => {
+        const target = reviewShareReturnTarget.current;
+        reviewShareReturnTarget.current = null;
+        setIsShareModalOpen(false);
+        if (target) requestAnimationFrame(() => {
+            if (!target.isConnected || ownReviewHeading.current !== target || document.activeElement !== document.body) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            const height = window.visualViewport?.height ?? window.innerHeight;
+            if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+    };
     const dismissReviewShareNudge = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) ownReviewHeading.current?.focus();
         setShowReviewShareNudge(false);
@@ -2333,7 +2346,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
             <ShareModal dialogId="story-share-dialog"
                 isOpen={isShareModalOpen && canShareStory} 
-                onClose={() => setIsShareModalOpen(false)} 
+                onClose={closeStoryShare} 
                 book={book} 
             />
             <ReportModal isOpen={isReportModalOpen} onClose={() => setIsReportModalOpen(false)} targetType="BOOK" targetId={book.id} targetTitle={storyDisplayTitle} />
@@ -2363,7 +2376,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <p className="text-xs text-text-body dark:text-dark-text-body mt-0.5 [overflow-wrap:anywhere]">Help {storyDisplayTitle} reach more readers.</p>
                         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 max-[220px]:grid max-[220px]:grid-cols-1 max-[220px]:items-stretch max-[220px]:[overflow-wrap:anywhere]">
                             <button
-                                onClick={() => { setShowReviewShareNudge(false); setIsShareModalOpen(true); }}
+                                onClick={event => {
+                                    reviewShareReturnTarget.current = event.detail === 0 && document.activeElement === event.currentTarget ? ownReviewHeading.current : null;
+                                    setShowReviewShareNudge(false);
+                                    setIsShareModalOpen(true);
+                                }}
                                 className="min-h-11 text-sm font-bold text-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 Share this Book
