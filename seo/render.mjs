@@ -219,10 +219,13 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       data = await fetchJson(`/author/${segment(route.id)}?page=${route.page}`);
       if (!data) return error(404, 'Author page unavailable', 'This author page is unavailable.');
       const portfolioPage = typeof data.page === 'string' && /^\d+$/.test(data.page.trim()) ? Number(data.page) : data.page;
+      const portfolioTotalPages = typeof data.totalPages === 'string' && /^\d+$/.test(data.totalPages.trim()) ? Number(data.totalPages) : data.totalPages;
+      const portfolioEndConfirmed = data.hasMore === false || data.hasMore === 'false'
+        || (data.hasMore == null && Number.isSafeInteger(portfolioTotalPages) && portfolioTotalPages >= 0 && portfolioTotalPages < route.page);
       if (!Array.isArray(data.books)) data = { ...data, books: [], portfolioUnavailable: true };
       else if (portfolioPage != null && portfolioPage !== route.page) {
         data = { ...data, books: [], portfolioUnavailable: true, portfolioWrongPage: true };
-      } else if (!data.books.length && (data.hasMore === true || data.hasMore === 'true')) {
+      } else if (!data.books.length && !portfolioEndConfirmed) {
         data = { ...data, portfolioUnavailable: true, portfolioEmptyUnconfirmed: true };
       } else {
         if (route.page > 1 && !data.books.length) {
