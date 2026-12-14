@@ -1215,3 +1215,14 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Leave space for the challenge name in membership controls at high zoom. */
+@media (max-width: 185px) {
+  html .ww-app .wv-challenge-card > button.wv-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+}

@@ -288,3 +288,18 @@
     padding-inline: 2px;
   }
 }
+
+/* Keep application progress and field labels inside the form at high zoom. */
+@media (max-width: 185px) {
+  .fw-page .fw-form .ww-form-progress {
+    margin-inline: -4px;
+    font-size: 0.71875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-page .fw-form .fw-field:has(> input[type="url"]) {
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+}
