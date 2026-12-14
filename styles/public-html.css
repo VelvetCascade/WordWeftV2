@@ -193,3 +193,34 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
+
+/* At high zoom, keep account choices readable before scripts load. */
+@media (max-width: 175px) {
+  .seo-landing > .reader-sign-in-gate {
+    padding-inline: 3px;
+  }
+
+  .seo-landing > .reader-sign-in-gate > p:has(> a) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seo-landing > .reader-sign-in-gate > p > a {
+    padding-inline: 0;
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+}
+
+/* Keep the public story's first chapter action readable at high zoom. */
+@media (max-width: 175px) {
+  .seo-landing .seo-story-actions > .seo-cta {
+    inline-size: 100%;
+    min-block-size: 44px;
+    justify-content: center;
+    padding: .5rem .125rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    text-align: center;
+  }
+}

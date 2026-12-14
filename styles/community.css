@@ -662,3 +662,23 @@
     flex: none;
   }
 }
+
+/* Keep circle membership controls readable at high zoom. */
+@media (max-width: 185px) {
+  .community-page .community-circle-hero {
+    padding-inline: 4px;
+  }
+
+  .community-circle-hero-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .community-circle-hero-actions .community-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 1px;
+  }
+}
