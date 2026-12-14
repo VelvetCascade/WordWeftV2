@@ -1111,3 +1111,42 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     flex: none;
   }
 }
+
+/* Keep the reading-challenge retry label inside the error card. */
+@media (max-width: 175px) {
+  .wv-reading-growth .wv-error:has(> #reading-challenge-load-error) {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-reading-growth .wv-error > button[aria-describedby="reading-challenge-load-error"] {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the Reading challenges sign-in words readable at high zoom. */
+@media (max-width: 175px) {
+  .wv-reading-growth .wv-growth-signin {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-reading-growth .wv-growth-signin > .wv-button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    text-align: start;
+  }
+
+  .wv-reading-growth .wv-growth-signin > .wv-button > svg {
+    flex: none;
+  }
+}
