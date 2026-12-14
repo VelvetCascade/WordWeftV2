@@ -23,6 +23,7 @@ const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 const SEARCH_QUERY_LIMIT = 200;
 const unconfirmedSearchPage = 'WordWeft couldn’t confirm which results page it received.';
+const unconfirmedEmptySearchPage = 'WordWeft couldn’t confirm whether this page has results. Try loading it again.';
 const canRunSearch = (query: string) => query.trim().length <= SEARCH_QUERY_LIMIT && meetsMinimumSearchLength(query);
 
 function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; page: number; totalPages: number; total: number; incompleteItems?: boolean }) {
@@ -58,6 +59,9 @@ async function loadSearchPage(query: string, scope: SearchTab, page: number): Pr
         throw new Error(scopedPage.page < page
             ? 'WordWeft received an older search page instead of the next one.'
             : 'WordWeft received a later search page instead of the next one. Try loading more results again.');
+    }
+    if (scopedPage && page > 0 && !scopedPage.items.length && !Number.isSafeInteger(scopedPage.totalPages)) {
+        throw new Error(unconfirmedEmptySearchPage);
     }
     const unavailable = scope === 'all' && !books ? 'books'
         : scope === 'all' && !authors ? 'authors' : undefined;
@@ -689,7 +693,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         {/* Load More */}
                         {activeTab !== 'all' && (hasMore || canCheckForMore) && (
                             <div className="search-results-load-more flex-col items-center gap-2">
-                                {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="m-0 max-w-full text-center text-sm leading-tight text-text-body dark:text-dark-text-body">{searchError === unconfirmedSearchPage ? unconfirmedSearchPage : 'Couldn’t load more results.'}</p>}
+                                {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="m-0 max-w-full text-center text-sm leading-tight text-text-body dark:text-dark-text-body">{(searchError === unconfirmedSearchPage || searchError === unconfirmedEmptySearchPage) ? searchError : 'Couldn’t load more results.'}</p>}
                                 <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : undefined} aria-label={!isLoading && searchError ? `Retry loading more ${activeTab === 'books' ? 'books' : 'users'}` : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn min-h-11 aria-disabled:cursor-wait aria-disabled:opacity-70">
                                     {isLoading ? `Loading more ${activeTab === 'books' ? 'books' : 'users'}…` : searchError
                                         ? 'Retry'
