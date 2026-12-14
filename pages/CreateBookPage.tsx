@@ -100,7 +100,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         { value: 'STRONG_LANGUAGE', label: 'Strong language' }, { value: 'SEXUAL_CONTENT', label: 'Sexual content' },
         { value: 'ABUSE', label: 'Abuse' }, { value: 'SELF_HARM', label: 'Self-harm' },
         { value: 'SUBSTANCE_USE', label: 'Substance use' }, { value: 'GRIEF', label: 'Grief' },
-        { value: 'DISCRIMINATION', label: 'Discrimination' }, { value: 'OTHER', label: 'Other' },
+        { value: 'DISCRIMINATION', label: 'Discrimination' }, { value: 'FLASHING_IMAGES', label: 'Flashing images' }, { value: 'OTHER', label: 'Other' },
     ];
 
     useEffect(() => {
