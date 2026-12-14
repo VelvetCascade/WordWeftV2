@@ -8,3 +8,15 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Give the cast labels the space back from nested padding at high zoom. */
+@media (max-width: 240px) {
+  .ww-scenes-tool .ww-planning-form {
+    padding-inline: 8px !important;
+  }
+
+  .ww-scenes-tool .ww-planning-fields > fieldset button {
+    min-width: min(44px, 100%);
+    padding-inline: 6px;
+  }
+}

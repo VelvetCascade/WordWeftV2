@@ -69,9 +69,11 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         setView(next);
         if(location.pathname.endsWith('/manage')){const params=new URLSearchParams(location.search);next==='timeline'?params.set('view','timeline'):params.delete('view');navigatePath(`${location.pathname}?${params}`);}
     };
-    const editingTrigger = useRef<HTMLElement | null>(null);
+    const firstSceneTrigger = useRef<HTMLButtonElement>(null);
+    const editingTrigger = useRef<{ element: HTMLElement; firstScene: boolean } | null>(null);
     const rememberEditingTrigger = () => {
-        editingTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const active = document.activeElement;
+        editingTrigger.current = active instanceof HTMLElement ? { element: active, firstScene: active === firstSceneTrigger.current } : null;
     };
     const openNew=(chapterId='',kind:'SCENE'|'EVENT'='SCENE')=>{rememberEditingTrigger();setNewKind(kind);setNewChapter(chapterId);setEditing('new');setSuccess('');setError('');};
     const openExisting = (scene: Scene) => { rememberEditingTrigger(); setEditing(scene); setSuccess(''); };
@@ -82,7 +84,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         editingTrigger.current = null;
         setEditing(null);
         if (fromKeyboard && trigger) requestAnimationFrame(() => {
-            if (trigger.isConnected && (document.activeElement === document.body || document.activeElement === cancel)) trigger.focus();
+            const target = trigger.firstScene ? firstSceneTrigger.current : trigger.element;
+            if (target?.isConnected && (document.activeElement === document.body || document.activeElement === cancel)) target.focus();
         });
     };
     const [sceneSearchDraft, setSceneSearchDraft] = useState<string | null>(null);
@@ -262,7 +265,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                 <fieldset><legend className="text-sm font-semibold mb-2">Characters in this moment</legend><div className="flex flex-wrap gap-2">{!characterData.loading&&!characterData.loadError&&!characters.length&&<p className="ww-planning-help">Add a character in Characters to link your cast here.</p>}{characters.map(character=><button type="button" className="px-3 py-2 rounded-full border text-sm" key={character.id} aria-pressed={draft.characterIds.includes(character.id)} onClick={()=>update({...draft,characterIds:draft.characterIds.includes(character.id)?draft.characterIds.filter(id=>id!==character.id):[...draft.characterIds,character.id]})}>{draft.characterIds.includes(character.id)?'✓ ':''}{character.name}</button>)}{!characterData.loading&&!characterData.loadError&&draft.characterIds.filter(id=>!characters.some(character=>character.id===id)).map(id=><button type="button" key={id} className="px-3 py-2 rounded-full border text-sm" onClick={()=>update({...draft,characterIds:draft.characterIds.filter(candidate=>candidate!==id)})}>Remove unavailable character link</button>)}</div>{(characterData.loading||characterData.loadError)&&draft.characterIds.some(id=>!characters.some(character=>character.id===id))&&<p className="ww-planning-help" role="status">{characterData.loadError?'Existing character links are kept. Retry character choices to check them.':'Existing character links are kept while choices load.'}</p>}</fieldset>
             </div>
         </>}</PlanningDraftForm>}
-        {view==='list' && !editing && !loading && !loadError && !sceneRowsIncomplete && !scenes.length && <div className="ww-tool-empty"><span>Sequence</span><h4>Map the moments that matter.</h4><p>Capture a setting, conflict, or reveal. Link it to a chapter whenever you’re ready.</p><button onClick={()=>openNew()}>Plan the first scene →</button></div>}
+        {view==='list' && !editing && !loading && !loadError && !sceneRowsIncomplete && !scenes.length && <div className="ww-tool-empty"><span>Sequence</span><h4>Map the moments that matter.</h4><p>Capture a setting, conflict, or reveal. Link it to a chapter whenever you’re ready.</p><button ref={firstSceneTrigger} onClick={()=>openNew()}>Plan the first scene →</button></div>}
         {!!scenes.length && planningFilters}
         {canJumpToSceneMatch && <p id={`${prefix}-search-keys`} className="ww-planning-help">{visibleScenes.length ? 'Press Enter in search to go to the first matching scene.' : 'Press Enter in search to go to the results message.'}</p>}
         {!loading&&!loadError&&!!scenes.length&&!visibleScenes.length&&<p ref={sceneSearchEmpty} tabIndex={-1} className="ww-planning-no-results focus-visible:outline focus-visible:outline-2" role="status">No scenes match these filters. {view === 'timeline' && visibleReveals.length > 0 && 'Matching Story Bible entries are in Chapter map. '}<button type="button" onClick={clearPlanningFilters}>Clear filters</button></p>}
