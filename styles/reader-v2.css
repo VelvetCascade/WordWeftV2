@@ -956,13 +956,15 @@
 
 @media (forced-colors: active) {
   /* Keep saved reading progress visible when the browser replaces authored backgrounds. */
-  :is(.ww-reading-progress-track, .ww-chapter-timeline-progress) {
+  :is(.ww-reading-progress-track, .ww-chapter-timeline-progress),
+  .reader-experience.reader-v2 .reader-toc-overall {
     forced-color-adjust: none;
     background-color: Canvas;
     border: 1px solid CanvasText;
     min-block-size: 5px;
   }
-  :is(.ww-reading-progress-track, .ww-chapter-timeline-progress) > span {
+  :is(.ww-reading-progress-track, .ww-chapter-timeline-progress) > span,
+  .reader-experience.reader-v2 .reader-toc-overall > span {
     background-color: Highlight;
   }
 
