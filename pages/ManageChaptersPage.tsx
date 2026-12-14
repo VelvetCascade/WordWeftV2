@@ -428,7 +428,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 <option value="ADULT_21">Adult 21+</option>
                             </select>
                             {RATING_SEVERITY[minRequiredRating] > RATING_SEVERITY['ALL_AGES'] && (
-                                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 font-medium">
+                                <p className="text-xs text-amber-800 dark:text-amber-400 mt-1 font-medium">
                                     ⚠️ Chapters in this story contain content warnings requiring at least {minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}.
                                 </p>
                             )}
