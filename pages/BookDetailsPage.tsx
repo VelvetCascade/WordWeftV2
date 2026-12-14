@@ -2278,7 +2278,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
             {/* R2: Post-review share nudge */}
             {!storyIsPrivateDraft && showReviewShareNudge && (
-                <div {...reviewNudgeInteraction} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border shadow-lifted rounded-2xl px-5 py-4 flex items-start gap-4 animate-fade-in max-[900px]:bottom-[calc(96px+env(safe-area-inset-bottom,0px))] max-[900px]:max-h-[calc(100dvh-112px-env(safe-area-inset-bottom,0px))] max-[900px]:overflow-y-auto max-[480px]:w-[calc(100%_-_24px)] max-[480px]:gap-2 max-[480px]:px-3 max-[220px]:grid max-[220px]:grid-cols-1 max-[220px]:px-2">
+                <div {...reviewNudgeInteraction} data-blocks-feedback className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border shadow-lifted rounded-2xl px-5 py-4 flex items-start gap-4 animate-fade-in max-[900px]:bottom-[calc(96px+env(safe-area-inset-bottom,0px))] max-[900px]:max-h-[calc(100dvh-112px-env(safe-area-inset-bottom,0px))] max-[900px]:overflow-y-auto max-[480px]:w-[calc(100%_-_24px)] max-[480px]:gap-2 max-[480px]:px-3 max-[220px]:grid max-[220px]:grid-cols-1 max-[220px]:px-2">
                     <CheckCircleIcon className="w-6 h-6 text-success flex-shrink-0 mt-0.5 max-[220px]:hidden" aria-hidden="true" />
                     <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">Your review is live!</p>

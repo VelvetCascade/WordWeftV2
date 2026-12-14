@@ -20,3 +20,9 @@
   border-radius: 7px;
   color: var(--reading-umber);
 }
+
+/* A review confirmation also takes priority over feedback already showing. */
+body:has([data-blocks-feedback]) .ww-feedback-toast {
+  visibility: hidden;
+  pointer-events: none;
+}

@@ -7,6 +7,8 @@ import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/op
 import { canOfferOptionalPrompt } from '../utils/onboarding';
 import * as api from '../api/client';
 
+const canOfferFeedback = () => canOfferOptionalPrompt() && !document.querySelector('[data-blocks-feedback]');
+
 const TOAST_CONFIGS: Record<string, { message: string; buttons: { label: string; value: number }[] }> = {
     FIRST_EXPERIENCE: {
         message: 'How was your first experience?',
@@ -76,7 +78,7 @@ export function useFeedbackTriggers(enabled = true) {
 
         // Banner check (delayed to not compete with page load)
         const bannerTimer = setTimeout(() => {
-            if (canOfferOptionalPrompt() && cooldown.canShowBanner() && cooldown.canShowFeedback()) {
+            if (canOfferFeedback() && cooldown.canShowBanner() && cooldown.canShowFeedback()) {
                 setShowBanner(true);
                 cooldown.recordBannerShown();
             }
@@ -110,7 +112,7 @@ export function useFeedbackTriggers(enabled = true) {
             } else if (document.visibilityState === 'visible') {
                 // User came back — check if we should show exit feedback
                 const pending = readOptionalSessionValue('ww_pending_exit_feedback');
-                if (pending === 'true' && canOfferOptionalPrompt() && cooldown.canShowFeedback()) {
+                if (pending === 'true' && canOfferFeedback() && cooldown.canShowFeedback()) {
                     writeOptionalSessionValue('ww_pending_exit_feedback', 'false');
                     setModalConfig({
                         mode: 'exit',
@@ -138,7 +140,7 @@ export function useFeedbackTriggers(enabled = true) {
         if (!enabled) return;
         const timer = setTimeout(() => {
             const dayCount = cooldown.getSessionDayCount();
-            if (canOfferOptionalPrompt() && dayCount >= 3 && !cooldown.wasDismissed('POWER_USER') && cooldown.canShowFeedback()) {
+            if (canOfferFeedback() && dayCount >= 3 && !cooldown.wasDismissed('POWER_USER') && cooldown.canShowFeedback()) {
                 setModalConfig({
                     mode: 'power_user',
                     feedbackType: 'POWER_USER',
@@ -156,7 +158,7 @@ export function useFeedbackTriggers(enabled = true) {
     const triggerFeedback = useCallback((type: FeedbackTriggerType, delayMs = 2000) => {
         if (!enabled) return;
         setTimeout(() => {
-            if (!enabledRef.current || !canOfferOptionalPrompt()) return;
+            if (!enabledRef.current || !canOfferFeedback()) return;
             if (!cooldown.canShowFeedback()) return;
             if (cooldown.wasDismissed(type)) return;
 
@@ -199,7 +201,7 @@ export function useFeedbackTriggers(enabled = true) {
         // A follow-up must not interrupt a dialog or a page opened since the rating.
         if (rating <= 1) {
             setTimeout(() => {
-                if (!enabledRef.current || window.location.href !== origin || !canOfferOptionalPrompt()) return;
+                if (!enabledRef.current || window.location.href !== origin || !canOfferFeedback()) return;
                 setModalConfig({
                     mode: 'detail',
                     feedbackType,
