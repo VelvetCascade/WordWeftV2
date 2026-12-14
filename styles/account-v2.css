@@ -582,3 +582,51 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Stack account statistic values and labels when they cannot share a line. */
+@media (max-width: 175px) {
+  .account-v2-profile .ww-profile-stats {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 5px !important;
+  }
+
+  .account-v2-profile .ww-profile-stat-card {
+    padding-inline: 2px !important;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-profile .ww-profile-stat-card > div:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+    gap: 1px;
+  }
+
+  .account-v2-profile .ww-profile-stat-card p.text-3xl {
+    font-size: 11.5px !important;
+  }
+}
+
+/* Don't let a tall link-validation save panel cover its own controls. */
+@media (max-width: 175px) {
+  .account-v2-settings .ww-settings-savebar.is-dirty:has(> div:first-child > button) {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings .ww-settings-savebar > div:first-child > button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 1px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}

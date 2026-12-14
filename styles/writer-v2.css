@@ -1318,3 +1318,14 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     flex: none;
   }
 }
+
+/* Keep Refresh statistics readable inside its button at high zoom. */
+@media (max-width: 175px) {
+  .ww-writer-v2 .ww-analytics-header > .ww-analytics-refresh {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 3px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
