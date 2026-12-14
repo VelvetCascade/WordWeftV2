@@ -2189,7 +2189,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const showCurrentException = Boolean(onlyReleased && chapter.status !== 'published'
             && revealedContentsChapter?.bookId === book.id && revealedContentsChapter?.chapterId === chapter.id);
         const chapterOrdinal = new Intl.NumberFormat(undefined, { minimumIntegerDigits: 2, useGrouping: false });
-        const normalize = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+        const normalize = (value: string) => value.trim()
+            .replace(/[\u3000\uFF01-\uFF9F]+/gu, part => part.normalize('NFKC'))
+            .replace(/[\u2010-\u2013\u2212]/gu, '-')
+            .toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
         const query = searchable ? normalize(contentsQuery) : '';
         const chapterNumber = chapterSearchNumber(query);
         const explicitOrdinal = /^(?:chapter\s+|#\s*)/u.test(query);
