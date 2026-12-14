@@ -1006,7 +1006,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
                         {/* Favorite Genres */}
                         {hasFavoriteGenres && (
-                            <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
+                            <div className="ww-author-favorite-genres bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <BookOpenIcon className="w-5 h-5 text-accent" /> Favorite Genres
                                 </h2>
@@ -1058,7 +1058,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
                         {/* Details Card */}
                         {(joinDate || profileLocation || website) && (
-                            <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
+                            <div className="ww-author-details-card bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
                                 <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <UserGroupIcon className="w-5 h-5 text-accent" /> Details
                                 </h2>

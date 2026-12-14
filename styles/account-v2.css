@@ -630,3 +630,85 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep public author statistics and their labels together at high zoom. */
+@media (max-width: 175px) {
+  .account-v2-author .ww-author-stats {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 5px !important;
+  }
+
+  .account-v2-author .ww-author-stats > div {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    padding-inline: 2px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-author .ww-author-stats span.font-sans {
+    font-size: 11.5px !important;
+  }
+}
+
+/* Give public author details enough horizontal space at high zoom. */
+@media (max-width: 175px) {
+  .account-v2-author .ww-author-details-card {
+    padding-inline: 5px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-author .ww-author-details-card > h2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    font-size: 15px;
+  }
+
+  .account-v2-author .ww-author-details-card > div > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .account-v2-author .ww-author-details-card a {
+    min-inline-size: 44px !important;
+    max-inline-size: 100%;
+  }
+
+  .account-v2-author .ww-author-details-card a > small {
+    white-space: normal;
+  }
+}
+
+/* Keep favorite-genre links readable in the public About panel. */
+@media (max-width: 175px) {
+  html .ww-app .account-v2-author .ww-author-content .ww-author-favorite-genres {
+    padding-inline: 5px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-author .ww-author-favorite-genres > h2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    font-size: 15px;
+  }
+
+  .account-v2-author .ww-author-favorite-genres > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-inline: 0 !important;
+    margin-inline: 0 !important;
+  }
+
+  .account-v2-author .ww-author-favorite-genres a {
+    min-inline-size: 44px !important;
+    inline-size: 100%;
+    justify-content: center;
+    padding-inline: 1px !important;
+    font-size: 12px;
+  }
+}
