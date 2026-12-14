@@ -6,7 +6,7 @@ import { applyMetadata } from '../utils/pageMetadata';
 import { metadataFor, parseRoute, chapterPath } from '../seo/metadata.mjs';
 import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { Flag, MoreHorizontal, Search } from 'lucide-react';
-import type { User, Book, BookProgress, ChapterContentResult, Comment, Character, PassageBookmark  } from '../types';
+import type { User, Book, BookProgress, Chapter, ChapterContentResult, Comment, Character, PassageBookmark  } from '../types';
 import { ChevronLeftIcon, ChevronRightIcon, Bars3Icon, BookmarkIcon, BookmarkIconSolid, XMarkIcon, PlusIcon, ArrowUturnLeftIcon, HeartIcon, HeartIconSolid, ShareIcon, EyeIcon, ChatBubbleLeftIcon } from '../components/icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
 import * as api from '../api/client';
@@ -2751,11 +2751,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     } : undefined;
     const nextChapterRequiresSignIn = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'SIGN_IN';
     const nextChapterIsPreview = !currentUser && book.chapters[nextReleasedIndex]?.accessLabel === 'PREVIEW';
-    const chapterDestinationTitle = (index: number) => knownChapterTitle(book.chapters[index]?.title) || `Chapter ${(index + 1).toLocaleString()}`;
+    const isChapterReleaseUnknown = (item: Chapter) => item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published';
+    const nextSequenceUnconfirmed = nextReleasedIndex >= 0 && (book.chapterRosterIncomplete ||
+        book.chapters.slice(currentChapterIndex + 1, nextReleasedIndex).some(isChapterReleaseUnknown));
+    const previousSequenceUnconfirmed = previousReleasedIndex >= 0 && (book.chapterRosterIncomplete ||
+        book.chapters.slice(previousReleasedIndex + 1, currentChapterIndex).some(isChapterReleaseUnknown));
+    const chapterDestinationTitle = (index: number, unconfirmed: boolean) => knownChapterTitle(book.chapters[index]?.title)
+        || (unconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
+    const nextChapterKind = nextSequenceUnconfirmed ? 'next listed chapter' : 'next chapter';
     const previousAccess = currentUser ? undefined : book.chapters[previousReleasedIndex]?.accessLabel;
     const previousDockLabel = previousReleasedIndex < 0 ? 'Previous chapter' :
-        `${previousAccess === 'PREVIEW' ? 'Previous chapter preview' : 'Previous chapter'}: ${chapterDestinationTitle(previousReleasedIndex)}${previousAccess === 'SIGN_IN' ? ' (sign-in required)' : ''}`;
-    const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `${nextChapterIsPreview ? 'Next chapter preview' : 'Next chapter'}: ${chapterDestinationTitle(nextReleasedIndex)}${nextChapterRequiresSignIn ? ' (sign-in required)' : ''}`;
+        `Previous ${previousSequenceUnconfirmed ? 'listed ' : ''}chapter${previousAccess === 'PREVIEW' ? ' preview' : ''}: ${chapterDestinationTitle(previousReleasedIndex, previousSequenceUnconfirmed)}${previousAccess === 'SIGN_IN' ? ' (sign-in required)' : ''}`;
+    const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `Next ${nextSequenceUnconfirmed ? 'listed ' : ''}chapter${nextChapterIsPreview ? ' preview' : ''}: ${chapterDestinationTitle(nextReleasedIndex, nextSequenceUnconfirmed)}${nextChapterRequiresSignIn ? ' (sign-in required)' : ''}`;
     const upcomingReleaseLabel = Number.isFinite(nextReleaseTime) && nextReleaseTime > releaseClock
         ? { iso: new Date(nextReleaseTime).toISOString(), display: new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' }) }
         : null;
@@ -3113,15 +3120,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 {/* A calm chapter ending: react, continue, or return to the story. */}
                 {chapterContent.access === 'FULL' ? <section className="reader-chapter-end" onFocusCapture={revealFocusedReaderAction}>
                     <span className="reader-end-kicker">{nextReleasedIndex >= 0 ? 'End of chapter' : (laterReleaseUnknown || currentReleaseUnconfirmed) ? 'Release status unavailable' : storyComplete ? 'Story complete' : allReleasedRead ? 'Up to date' : 'End of chapter'}</span>
-                    <h2 id="reader-chapter-end-heading" dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? chapterDestinationTitle(nextReleasedIndex) : currentReleaseUnconfirmed ? 'End of this chapter' : laterReleaseUnknown ? 'The latest confirmed chapter' : storyComplete ? <>You finished <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : allReleasedRead ? <>You’re caught up with <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : 'The final released chapter'}</h2>
-                    <p>{nextReleasedIndex >= 0 ? (nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : nextChapterIsPreview ? 'A preview of the next chapter is available.' : 'The next chapter is ready when you are.') : currentReleaseUnconfirmed ? 'WordWeft couldn’t confirm the release status of this chapter. Return to the story for the latest chapter list.' : laterReleaseUnknown ? 'WordWeft couldn’t confirm whether later chapters are available. Check the story for updates.' : storyComplete ? (writerName ? <>You reached the final page of <bdi dir="auto">{writerName}</bdi>'s story.</> : 'You reached the final page of this story.') : allReleasedRead ? (currentUser ? 'You’ve reached the latest chapter.' : 'You’ve reached the latest chapter. Sign in to save your reading place.') : earlierUnfinished ? 'You have an earlier chapter in progress.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
+                    <h2 id="reader-chapter-end-heading" dir={nextReleasedIndex >= 0 ? 'auto' : undefined}>{nextReleasedIndex >= 0 ? chapterDestinationTitle(nextReleasedIndex, nextSequenceUnconfirmed) : currentReleaseUnconfirmed ? 'End of this chapter' : laterReleaseUnknown ? 'The latest confirmed chapter' : storyComplete ? <>You finished <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : allReleasedRead ? <>You’re caught up with <bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</bdi></> : 'The final released chapter'}</h2>
+                    <p>{nextReleasedIndex >= 0 ? (nextSequenceUnconfirmed ? 'This is the next chapter WordWeft could confirm. There may be chapters in between.' : nextChapterRequiresSignIn ? 'You’ll need to sign in to read the next chapter.' : nextChapterIsPreview ? 'A preview of the next chapter is available.' : 'The next chapter is ready when you are.') : currentReleaseUnconfirmed ? 'WordWeft couldn’t confirm the release status of this chapter. Return to the story for the latest chapter list.' : laterReleaseUnknown ? 'WordWeft couldn’t confirm whether later chapters are available. Check the story for updates.' : storyComplete ? (writerName ? <>You reached the final page of <bdi dir="auto">{writerName}</bdi>'s story.</> : 'You reached the final page of this story.') : allReleasedRead ? (currentUser ? 'You’ve reached the latest chapter.' : 'You’ve reached the latest chapter. Sign in to save your reading place.') : earlierUnfinished ? 'You have an earlier chapter in progress.' : 'Return to the story to explore any chapters you have yet to read.'}</p>
                     <div className="reader-end-primary-actions">
                         {nextReleasedIndex >= 0 ? (
                             <a className="reader-next-chapter-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={readerChapterPath(book.id, book.chapters[nextReleasedIndex].id)} aria-describedby="reader-chapter-end-heading" onClick={event => {
                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                                 event.preventDefault();
                                 goToChapter(nextReleasedIndex, event.detail === 0);
-                            }}><span className="min-w-0 [overflow-wrap:anywhere]">{nextChapterRequiresSignIn ? 'Open next chapter (sign-in required)' : nextChapterIsPreview ? 'Preview next chapter' : 'Read next chapter'}</span> <ChevronRightIcon className="w-5 h-5 shrink-0" aria-hidden="true" /></a>
+                            }}><span className="min-w-0 [overflow-wrap:anywhere]">{nextChapterRequiresSignIn ? `Open ${nextChapterKind} (sign-in required)` : nextChapterIsPreview ? `Preview ${nextChapterKind}` : `Read ${nextChapterKind}`}</span> <ChevronRightIcon className="w-5 h-5 shrink-0" aria-hidden="true" /></a>
                         ) : (
                             <a className="reader-next-chapter-link reader-return-story-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
