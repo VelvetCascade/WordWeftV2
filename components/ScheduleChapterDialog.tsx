@@ -1,3 +1,4 @@
+import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import React, { useEffect, useRef, useState } from 'react';
 import { browserTimezoneLabel, localScheduleInputValue, toUtcSchedule } from '../utils/publishing';
 import { useDialog } from '../hooks/useDialog';
@@ -14,13 +15,10 @@ interface ScheduleChapterDialogProps {
     onClose: () => void;
 }
 
-const isCalendarRelease = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
-
-function toLocalInput(instant?: string | null): string {
-    if (!instant) return localScheduleInputValue();
-    if (isCalendarRelease(instant)) return '';
-    const date = new Date(instant);
-    return Number.isNaN(date.getTime()) ? localScheduleInputValue() : localScheduleInputValue(date);
+function initialScheduleInput(instant: string | null | undefined, rescheduling: boolean): string {
+    if (!rescheduling) return localScheduleInputValue();
+    const { nextReleaseTime } = storyReleasePresentation(instant);
+    return Number.isFinite(nextReleaseTime) ? localScheduleInputValue(new Date(nextReleaseTime)) : '';
 }
 
 /** Find the offset used by the existing Date conversion if the local hour repeats. */
@@ -49,7 +47,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     onConfirm,
     onClose,
 }) => {
-    const [localValue, setLocalValue] = useState(() => toLocalInput(initialScheduledAt));
+    const [localValue, setLocalValue] = useState(() => initialScheduleInput(initialScheduledAt, isRescheduling));
     const [error, setError] = useState('');
     const [errorDetail, setErrorDetail] = useState('');
     const [timeError, setTimeError] = useState('');
@@ -62,13 +60,13 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
 
     useEffect(() => {
         if (isOpen) {
-            setLocalValue(toLocalInput(initialScheduledAt));
+            setLocalValue(initialScheduleInput(initialScheduledAt, isRescheduling));
             setError('');
             setErrorDetail('');
             setTimeError('');
             setConfirmed(false);
         }
-    }, [isOpen, initialScheduledAt]);
+    }, [isOpen, initialScheduledAt, isRescheduling]);
 
     React.useLayoutEffect(() => {
         const input = timeInput.current;
@@ -86,11 +84,9 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
 
     if (!present) return null;
 
-    const currentRelease = isRescheduling && initialScheduledAt ? new Date(initialScheduledAt) : null;
-    const currentDay = typeof initialScheduledAt === 'string' && isCalendarRelease(initialScheduledAt) && currentRelease
-        && Number.isFinite(currentRelease.getTime()) && currentRelease.toISOString().slice(0, 10) === initialScheduledAt
-        ? initialScheduledAt : null;
-    const unchangedReleaseTime = !currentDay && !!currentRelease && Number.isFinite(currentRelease.getTime()) && localValue === toLocalInput(initialScheduledAt);
+    const { nextReleaseTime, releaseDayKey: currentDay, releaseCalendarDate: currentCalendar, floatingRelease } = storyReleasePresentation(isRescheduling ? initialScheduledAt : undefined);
+    const currentRelease = Number.isFinite(nextReleaseTime) ? new Date(nextReleaseTime) : null;
+    const unchangedReleaseTime = !!currentRelease && localValue === localScheduleInputValue(currentRelease);
     const repeatedOffset = unchangedReleaseTime ? null : repeatedLocalTimeOffset(localValue);
     const selectedInstant = localValue ? new Date(localValue) : null;
     const selectedTime = selectedInstant && Number.isFinite(selectedInstant.getTime()) && localScheduleInputValue(selectedInstant) === localValue.slice(0, 16)
@@ -101,7 +97,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         try { toUtcSchedule(localValue); }
         catch (reason) { timeWindowHint = reason instanceof Error ? reason.message : 'Choose a time within the release window.'; }
     }
-    const currentReleaseLabel = !currentDay && currentRelease && !Number.isNaN(currentRelease.getTime())
+    const currentReleaseLabel = currentRelease
         ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(currentRelease)
         : '';
 
@@ -141,7 +137,8 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <span className="ww-schedule-eyebrow">Release planning</span>
                 <h2 id="schedule-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isRescheduling ? 'Reschedule' : 'Schedule'} <bdi dir="auto">{chapterTitle.trim() || 'this chapter'}</bdi></h2>
                 <p>{isRescheduling ? 'Saving a new time replaces the current schedule. Followers will be notified once when the chapter publishes.' : 'WordWeft will publish it automatically and notify your followers once.'}</p>
-                {currentDay && currentRelease && <p className="ww-current-schedule"><strong>Current release date:</strong> <time dateTime={currentDay}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(currentRelease)}</time> · Release time unavailable.</p>}
+                {currentCalendar && <p className="ww-current-schedule"><strong>Current release date:</strong> <time dateTime={currentDay}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(currentCalendar)}</time> · {floatingRelease ? 'Release time zone unavailable.' : 'Release time unavailable.'} Enter a new date and time.</p>}
+                {isRescheduling && !currentRelease && !currentCalendar && <p className="ww-current-schedule">Current release time unavailable. Enter a new date and time.</p>}
                 {currentReleaseLabel && <p className="ww-current-schedule"><strong>Current release time:</strong> <time dateTime={currentRelease!.toISOString()}>{currentReleaseLabel}</time> ({browserTimezoneLabel()})</p>}
                 {releaseSummary && <section className="ww-schedule-summary" aria-label="Scheduled release summary"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{releaseSummary.bookTitle}</bdi></strong><span>Chapter {releaseSummary.chapterNumber.toLocaleString()} · {releaseSummary.wordCount.toLocaleString()} {releaseSummary.wordCount === 1 ? "word" : "words"}</span>{releaseSummary.contentWarnings.length > 0 ? <div><strong>Content warnings</strong><ul aria-label="Content warnings" className="mt-1 list-disc space-y-1 pl-4">{releaseSummary.contentWarnings.map((warning, index) => <li key={index} dir="auto" className="text-start [overflow-wrap:anywhere]">{warning}</li>)}</ul></div> : <span>Content warnings: None</span>}{releaseSummary.authorNote && <span className="whitespace-pre-line [overflow-wrap:anywhere]">Reader-visible author note: <bdi dir="auto">{releaseSummary.authorNote}</bdi></span>}<small id="chapter-schedule-public-scope">This chapter becomes public at the release time. Saved edits are included until it publishes. Later private chapters stay private.</small>{releaseSummary.blockedReason && <div><p role="alert">{releaseSummary.blockedReason}</p>{releaseSummary.blockedAction && <button type="button" className="ww-studio-text-link" disabled={isSubmitting} onClick={releaseSummary.blockedAction.onClick}>{releaseSummary.blockedAction.label}</button>}</div>}</section>}
 
