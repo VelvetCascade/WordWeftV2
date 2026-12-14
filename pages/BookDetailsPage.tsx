@@ -665,7 +665,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         try {
             const fresh = await api.getBookById(bookId);
             if (releaseRequest.current !== request) return;
-            if (!fresh || fresh.id !== bookId || !Array.isArray(fresh.chapters)) throw new Error('Chapter list unavailable');
+            if (!fresh || fresh.id !== bookId || fresh.chapterRosterIncomplete || !Array.isArray(fresh.chapters)) throw new Error('Chapter list unavailable');
             const freshChapters = storyChapterRows(fresh.chapters);
             if (!freshChapters.length && previouslyPublished.size > 0) throw new Error('The released chapter list unexpectedly came back empty.');
             if (fresh.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim()
@@ -1235,7 +1235,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
             if (fetchedBook && fetchedBook.id !== bookId) throw new Error('WordWeft returned a different story. Try again to load this one.');
-            setChapterRosterIncomplete(!!fetchedBook?.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim()));
+            setChapterRosterIncomplete(fetchedBook?.chapterRosterIncomplete === true);
             setBook(fetchedBook ? { ...fetchedBook, chapters: storyChapterRows(fetchedBook.chapters) } : null);
             setLoadedBookAccessKey(bookAccessKey);
             if (fetchedBook) {
