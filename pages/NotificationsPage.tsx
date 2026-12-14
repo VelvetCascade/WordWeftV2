@@ -661,7 +661,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 {normalizedSearch && !isLoading && (!error || retrySingleRead || retryAllRead) && filtered.length > 0 && <p role="status" aria-atomic="true" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
                     {filtered.length.toLocaleString()} {filtered.length === 1 ? 'match' : 'matches'} in {hasMore || listIncomplete ? 'loaded notifications' : 'notifications'}
                 </p>}
-                {(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread && <p id="notification-mark-all-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body">
+                {(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread && <p id="notification-mark-all-scope" className="mb-3 text-sm [overflow-wrap:anywhere] max-[185px]:text-xs text-text-body dark:text-dark-text-body">
                     Mark all read includes notifications outside this search or filter.
                 </p>}
                 {listIncomplete && <div className="mb-3 text-sm text-text-body dark:text-dark-text-body">

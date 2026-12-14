@@ -298,3 +298,19 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     flex: none;
   }
 }
+
+/* Keep the search retry control readable and easy to tap. */
+@media (max-width: 700px) {
+  .search-results-page .search-results-empty > .search-results-load-more-btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+@media (max-width: 185px) {
+  .search-results-page .search-results-empty > .search-results-load-more-btn {
+    inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
