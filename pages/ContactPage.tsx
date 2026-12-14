@@ -166,7 +166,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const referenceCopyRequest = useRef<{ reference: string } | null>(null);
     const [copyingReference, setCopyingReference] = useState<string | null>(null);
     const referenceCopyButton = useRef<HTMLButtonElement>(null);
-    const manualReferenceField = useRef<HTMLInputElement>(null);
+    const manualReferenceField = useRef<HTMLTextAreaElement>(null);
     const restoreReferenceButton = useRef<string | null>(null);
     const dismissManualReference = () => {
         restoreReferenceButton.current = contactReference ?? null;
@@ -432,7 +432,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                     event.stopPropagation();
                                     dismissManualReference();
                                   }}><label className="wv-field mt-2">Copy the reference from this field
-                                    <input ref={manualReferenceField} readOnly dir="auto" value={contactReference} onFocus={event => event.currentTarget.select()} />
+                                    <textarea ref={manualReferenceField} readOnly dir="auto" rows={2} wrap="soft" value={contactReference} className="!min-h-11 !resize-none [field-sizing:content] [overflow-wrap:anywhere]" onFocus={event => event.currentTarget.select()} />
                                   </label><button type="button" className="wv-button mt-2 min-h-11" onClick={dismissManualReference}>Hide manual reference</button></div>)}
                         </div>}{!contactReference && <p id="contact-sent-reference">No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
                             <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
