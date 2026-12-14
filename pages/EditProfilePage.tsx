@@ -93,6 +93,26 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [location, setLocation] = useState(draft?.location ?? user.location ?? '');
   const [website, setWebsite] = useState(draft?.website ?? user.website ?? '');
   const websiteField = useRef<HTMLInputElement>(null);
+  const websiteWarning = useRef<HTMLParagraphElement>(null);
+  const focusWebsiteCorrection = () => {
+    const field = websiteField.current;
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      const notice = websiteWarning.current;
+      if (!notice || document.activeElement !== field) return;
+      const label = (field.labels?.[0] ?? field).getBoundingClientRect();
+      const input = field.getBoundingClientRect();
+      const error = notice.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const top = (viewport?.offsetTop ?? 0) + (mobile ? 78 : 96);
+      const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - (mobile ? 65 : 12);
+      const first = error.bottom - label.top <= bottom - top ? label.top : input.top;
+      const shift = first < top || error.bottom - first > bottom - top ? first - top : Math.max(0, error.bottom - bottom);
+      if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+  };
   const websiteInvalid = Boolean(website.trim() && !profileWebsiteLink(website));
   const [dateOfBirth, setDateOfBirth] = useState(draft?.dateOfBirth ?? user.dateOfBirth ?? '');
   const [birthDateError, setBirthDateError] = useState(false);
@@ -413,7 +433,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }
 
     if (section === 'profile' && websiteInvalid) {
-      websiteField.current?.focus();
+      focusWebsiteCorrection();
       return;
     }
     if (section === 'profile' && (twErr || igErr || thErr)) {
@@ -755,7 +775,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   placeholder="https://yoursite.com"
                   className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                 />
-                {websiteInvalid && <p id="ww-settings-website-error" className="mt-1 text-xs text-danger">Enter a website address like example.com or https://example.com.</p>}
+                {websiteInvalid && <p id="ww-settings-website-error" ref={websiteWarning} className="mt-1 text-xs text-danger">Enter a website address like example.com or https://example.com.</p>}
               </div>
             </div>
 
@@ -957,7 +977,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <div className={`ww-settings-savebar flex justify-between items-center w-full ${isDirty ? 'is-dirty' : ''}`}>
               <div>
                 <p role="status" aria-atomic="true">{isDirty && !saveError && !saveSuccess && (activeSection === 'preferences' ? 'Unsaved story preferences' : 'Unsaved profile changes')}</p>
-                {activeSection === "profile" && websiteInvalid && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => websiteField.current?.focus()}>Review website address</button>}
+                {activeSection === "profile" && websiteInvalid && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={focusWebsiteCorrection}>Review website address</button>}
                 {profileHasLinkErrors && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => focusSocialError(socialErrors)}>Review link errors</button>}
                 {saveError && <p id="settings-profile-save-error" dir="auto" role="alert" className="text-sm text-danger font-sans [overflow-wrap:anywhere]">{saveError}</p>}
                 {saveSuccess && <p ref={settingsSaveReceipt} tabIndex={-1} role="status" className="text-sm text-success dark:text-green-300 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{saveSuccess}</p>}
