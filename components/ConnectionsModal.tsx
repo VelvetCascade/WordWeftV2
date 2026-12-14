@@ -13,7 +13,7 @@ import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 const connectionBioText = (value: unknown) => {
     if (typeof value !== 'string') return '';
     return /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(value)
-        ? plainText(value.replace(/<\/?(?:strong|em|b|i|u|span|a|mark|small|s|code)\b[^>]*>/giu, '')) : value;
+        ? plainText(value.replace(/<\/?(?:strong|em|b|i|u|span|a|mark|small|s|code)\b[^>]*>/giu, '')) : decodeDisplayEntities(value);
 };
 
 interface ConnectionsModalProps {
