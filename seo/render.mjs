@@ -139,7 +139,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const error = (status, title, message, { backToFirstPage = false, chapterListPath = null } = {}) => {
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
-    const actionPath = canRetry ? route.path + (route.page > 1 ? `?page=${route.page}` : '') : firstPageLink ? route.path : chapterListPath || '';
+    // Change the query on retries so browsers make a request rather than only following the same fragment.
+    const retryTail = route.kind === 'book' && url.searchParams.get('tab') === 'chapters'
+      ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
+      : route.page > 1 ? `?page=${route.page}` : '';
+    const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path : chapterListPath || '';
     const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath ? 'View published chapters' : 'Try again';
     const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${actionLabel}</a></p>` : '';
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
