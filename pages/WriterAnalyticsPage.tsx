@@ -372,7 +372,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         let incomplete = false;
         const releases = new Map<string, { storyTitle?: string; chapterTitle: string }[]>();
         const releaseKeys = new Set<string>();
-        const storyTitles = new Map(storyOptions.map(story => [story.bookId, story.title?.trim()]));
+        const storyTitles = new Map(storyOptions.map(story => [story.bookId, analyticsReadableTitle(story.title)]));
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
             if (!marker) { if (!selectedBookId) incomplete = true; return; }
@@ -402,7 +402,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             const story = ownedById.get(marker.bookId);
             const savedTitle = story?.chapters?.find(chapter => chapter.id === marker.chapterId)?.title;
             const chapterTitle = analyticsReadableTitle(marker.chapterTitle) || analyticsReadableTitle(savedTitle) || 'Untitled chapter';
-            const storyTitle = storyTitles.get(marker.bookId) || (typeof story?.title === 'string' && story.title.trim()) || 'Untitled story';
+            const storyTitle = storyTitles.get(marker.bookId) || analyticsReadableTitle(story?.title) || 'Untitled story';
             const release = { storyTitle: selectedBookId ? undefined : storyTitle, chapterTitle };
             releases.set(date, [...(releases.get(date) || []), release]);
         });
