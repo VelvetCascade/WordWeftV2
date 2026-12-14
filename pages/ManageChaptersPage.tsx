@@ -273,7 +273,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="story-details-title" aria-busy={isSaving || isCoverUploading} className="ww-story-details-dialog bg-white dark:bg-dark-surface w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
                 <div className="ww-story-details-header p-6 border-b dark:border-dark-border flex justify-between items-center">
                     <h3 id="story-details-title" tabIndex={-1} data-dialog-focus className="text-xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Story details</h3>
-                    <button onClick={requestClose} disabled={isSaving || isCoverUploading} aria-label="Close story details"><XMarkIcon className="w-6 h-6 text-gray-500" /></button>
+                    <button onClick={requestClose} disabled={isSaving || isCoverUploading} aria-label="Close story details"><XMarkIcon className="w-6 h-6 text-gray-500 dark:text-gray-300" /></button>
                 </div>
                 <div className="ww-story-details-scroll p-6 overflow-y-auto">
                     {isDirty && navigationReminder && <p className="ww-planning-help mb-4 font-semibold" role="status">Story details stayed open to protect your edits. Save your changes, or close this window and choose whether to discard them.</p>}
