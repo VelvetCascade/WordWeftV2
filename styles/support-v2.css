@@ -1022,3 +1022,27 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the destination of reading-goal jump links readable at high zoom. */
+@media (max-width: 185px) {
+  html .ww-app .wv-reading-growth .wv-support-shell {
+    width: calc(100% - 16px);
+  }
+
+  .wv-reading-growth .wv-growth-sectionhead {
+    align-items: stretch;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-reading-growth .wv-growth-sectionhead > div {
+    min-inline-size: 0;
+  }
+
+  .wv-reading-growth .wv-growth-sectionhead .wv-eyebrow {
+    letter-spacing: .08em;
+  }
+
+  .ww-app .wv-reading-growth .wv-growth-sectionhead h2 {
+    font-size: clamp(17px, 15vw, 27px);
+  }
+}

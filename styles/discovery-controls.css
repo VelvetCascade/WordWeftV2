@@ -275,3 +275,26 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     margin-inline: -8px;
   }
 }
+
+/* Put the mobile Browse filter trigger on a full row at high zoom. */
+@media (max-width: 185px) {
+  .v2-browse-results .ww-library-filter > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+
+  .v2-browse-results .ww-library-filter button[aria-haspopup="dialog"] {
+    inline-size: 100%;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding-inline: 1px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+
+  .v2-browse-results .ww-library-filter button[aria-haspopup="dialog"] > svg {
+    flex: none;
+  }
+}
