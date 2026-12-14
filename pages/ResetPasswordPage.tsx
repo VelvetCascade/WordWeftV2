@@ -32,8 +32,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             setPasteLimitField({ field, excess });
         }
     };
+    const pasteWarning = useRef<HTMLParagraphElement>(null);
     const renderPasteWarning = (field: 'new' | 'confirm') => pasteLimitField?.field === field && (
-        <p id="ww-reset-paste-limit" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. The {pasteLimitField?.field === 'new' ? 'new' : 'confirmation'} password can be up to {(64).toLocaleString()} characters. Shorten this entry by {pasteLimitField.excess.toLocaleString()} {pasteLimitField.excess === 1 ? 'character' : 'characters'} before trying again.</p>
+        <p ref={pasteWarning} id="ww-reset-paste-limit" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. The {pasteLimitField?.field === 'new' ? 'new' : 'confirmation'} password can be up to {(64).toLocaleString()} characters. Shorten this entry by {pasteLimitField.excess.toLocaleString()} {pasteLimitField.excess === 1 ? 'character' : 'characters'} before trying again.</p>
     );
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
@@ -57,6 +58,20 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         setCapsLockField(event.getModifierState('CapsLock') ? field : null);
     const newPasswordInput = useRef<HTMLInputElement>(null);
     const confirmPasswordInput = useRef<HTMLInputElement>(null);
+    useLayoutEffect(() => {
+        if (!pasteLimitField) return;
+        const field = (pasteLimitField.field === 'new' ? newPasswordInput : confirmPasswordInput).current;
+        const warning = pasteWarning.current;
+        if (!field || !warning || document.activeElement !== field) return;
+        const viewport = window.visualViewport;
+        const top = (viewport?.offsetTop ?? 0) + 12;
+        const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
+        const fieldTop = field.getBoundingClientRect().top;
+        const warningBottom = warning.getBoundingClientRect().bottom;
+        const shift = fieldTop < top || warningBottom - fieldTop > bottom - top
+            ? fieldTop - top : Math.max(0, warningBottom - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    }, [pasteLimitField]);
     const resetConfirmationRef = useRef<HTMLHeadingElement>(null);
     const expiredLinkHeading = useRef<HTMLHeadingElement>(null);
     const expiredLink = error === EXPIRED_RESET_LINK;
