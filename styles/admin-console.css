@@ -50,7 +50,22 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-chart-legend span { display:flex; align-items:center; gap:6px; }
 .ac-dot { display:inline-block; width:8px; height:8px; border-radius:2px; }
 .ac-dot.signups,.ac-bar.signups { background:#99634b; }
-.ac-dot.stories,.ac-bar.stories { background:#d4bc9f; }
+/* Keep the chart legible and distinguish new stories from signups without color alone. */
+.ac-dot.stories,.ac-bar.stories {
+  background-color: #79644d;
+  background-image: repeating-linear-gradient(135deg, transparent 0 2px, #ffffff35 2px 3px, transparent 3px 5px);
+}
+.dark :is(.ac-dot,.ac-bar).signups { background-color: #bc8b73; }
+.dark :is(.ac-dot,.ac-bar).stories { background-color: #d4bc9f; }
+@media (forced-colors: active) {
+  .ac-shell :is(.ac-dot,.ac-bar).signups,
+  .ac-shell :is(.ac-dot,.ac-bar).stories { forced-color-adjust: none; }
+  .ac-shell :is(.ac-dot,.ac-bar).signups { background: CanvasText; }
+  .ac-shell :is(.ac-dot,.ac-bar).stories {
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+}
 .ac-chart { height:200px; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:10px; border-bottom:1px solid #dcd3c8; align-items:end; padding:5px 1px 0; }
 .ac-chart-day { height:100%; display:flex; flex-direction:column; align-items:center; gap:10px; }
 .ac-chart-bars { flex:1; width:100%; display:flex; align-items:end; justify-content:center; gap:4px; min-height:0; }
