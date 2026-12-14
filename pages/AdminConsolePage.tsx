@@ -121,7 +121,9 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
     if (!expected) activityByDay.set(day.day, day);
     else if (expected.signups !== day.signups || expected.stories !== day.stories) conflictingDays.add(day.day);
   }
-  const activity = Array.from(activityByDay.values()).filter(day => !conflictingDays.has(day.day));
+  const activity = Array.from(activityByDay.values())
+    .filter(day => !conflictingDays.has(day.day))
+    .sort((left, right) => left.day < right.day ? -1 : left.day > right.day ? 1 : 0);
   const incompleteActivity = Boolean(conflictingDays.size || (rawActivity && validActivity.length < rawActivity.length));
   const maximum = activity.reduce((max, item) => Math.max(max, item.signups, item.stories), 1);
   const countPhrase = (count: number, singular: string, plural: string) => `${number(count)} ${count === 1 ? singular : plural}`;
