@@ -488,15 +488,17 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           </select></label></div>
           {actionMessage && <p className="ac-action-message" role="status">{actionMessage}</p>}
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <>
-            <div className="ac-reports">{reports?.items.map(report => <article key={report.id} className="ac-report">
+            <div className="ac-reports">{reports?.items.map(report => {
+              const title = typeof report.targetTitle === 'string' ? decodeDisplayEntities(report.targetTitle).trim() : '';
+              return <article key={report.id} className="ac-report">
               <div className="ac-report-head"><span className="ac-kicker">{report.ticketNumber} · {date(report.createdAt)}</span><Badge text={report.status} /></div>
-              <h3>{report.targetTitle || report.targetType}</h3>
+              <h3 dir="auto" className="[overflow-wrap:anywhere]">{title || report.targetType}</h3>
               <p>{report.category} · Reported member: {report.reportedUsername || 'Unknown'} · Submitted by {report.reporterUsername || 'Unknown'}</p>
               <blockquote dir="auto">{report.description || 'No additional details provided.'}</blockquote>
               {report.status === 'PENDING' && (report.targetType === 'COMMUNITY_POST' || report.targetType === 'COMMUNITY_COMMENT') ? <div className="ac-community-handoff"><p>Community posts and comments are handled by the existing moderation workflow, which records content actions and audit history.</p><a className="ac-text-button" href="/community">Open Community, then select the Moderation desk shield icon <ArrowRight size={16} /></a></div> : report.status === 'PENDING' ? <>
                 {(report.targetType === 'BOOK' || report.targetType === 'USER') && <button className="ac-outline ac-report-action" type="button" onClick={() => setDecisionTarget({
                   kind: report.targetType === 'BOOK' ? 'BOOK' : 'USER', id: report.targetId,
-                  label: report.targetTitle || report.reportedUsername || report.targetId,
+                  label: title || report.reportedUsername || report.targetId,
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
@@ -528,7 +530,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                     setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false);
                   }}>Review report <ArrowRight size={16} /></button>}
               </> : <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{report.resolutionReason || 'Decision recorded.'}</span></div>}
-            </article>)}
+            </article>; })}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
             </div>
             {reports && <Pager page={page} total={reports.total} size={reports.size} onChange={setPage} />}
