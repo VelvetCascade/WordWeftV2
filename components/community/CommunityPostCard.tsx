@@ -18,6 +18,27 @@ const communityCardLabel = (value: unknown) => typeof value === 'string'
 
 const pollCountLabel = (value: number) => `${value.toLocaleString()} ${value === 1 ? 'vote' : 'votes'}`;
 
+type ShareResultOrigin = { trigger: HTMLButtonElement; scrollY: number; focused: Element | null };
+
+function revealShareResult(element: HTMLElement, origin: ShareResultOrigin, container?: HTMLElement | null) {
+  const active = document.activeElement;
+  if (!origin.trigger.isConnected || Math.abs(window.scrollY - origin.scrollY) > 12 ||
+      (active !== origin.trigger && active !== origin.focused && active !== document.body)) return;
+  const viewport = window.visualViewport;
+  const viewportTop = viewport?.offsetTop ?? 0;
+  const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+  const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+  const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+  const top = Math.max(viewportTop, header?.height ? header.bottom : viewportTop) + 8;
+  const bottom = Math.min(viewportBottom, dock?.height ? dock.top : viewportBottom) - 8;
+  if (top >= bottom) return;
+  const group = container?.getBoundingClientRect();
+  const bounds = group && group.height <= bottom - top ? group : element.getBoundingClientRect();
+  const offset = bounds.top < top ? bounds.top - top : bounds.bottom > bottom ? bounds.bottom - bottom : 0;
+  if (offset) window.scrollBy({ top: offset, behavior: 'instant' });
+  return window.scrollY;
+}
+
 export const communityWarningKey = (warnings: unknown) => JSON.stringify([...new Set(communityVisibleWarnings(warnings))].sort());
 
 export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean, keyboard: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
@@ -235,11 +256,31 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const manualShareLink = useRef<HTMLTextAreaElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
   const manualShareTrigger = useRef<HTMLButtonElement | null>(null);
-  const pointerShareOrigin = useRef<{ trigger: HTMLButtonElement; scrollY: number; focused: Element | null } | null>(null);
+  const pointerShareOrigin = useRef<ShareResultOrigin | null>(null);
+  const copyResultOrigin = useRef<ShareResultOrigin | null>(null);
+  const copyResultMessage = useRef<HTMLParagraphElement>(null);
   const returnFromManualShare = useRef<'keyboard' | 'pointer' | null>(null);
   const shareAttempt = useRef(0);
   const shareInFlight = useRef(false);
   const [sharing, setSharing] = useState(false);
+  useLayoutEffect(() => {
+    const receipt = copyResultMessage.current;
+    const origin = copyResultOrigin.current;
+    if (!shared || !origin || !receipt) return;
+    copyResultOrigin.current = null;
+    let observer: ResizeObserver | undefined;
+    const reveal = () => {
+      const scrollY = revealShareResult(receipt, origin);
+      if (scrollY === undefined) observer?.disconnect();
+      else origin.scrollY = scrollY;
+    };
+    reveal();
+    if (typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(reveal);
+      observer.observe(receipt);
+    }
+    return () => observer?.disconnect();
+  }, [shared]);
   useLayoutEffect(() => {
     if (!manualShareUrl) {
       const returnMethod = returnFromManualShare.current;
@@ -263,22 +304,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       return;
     }
     const link = manualShareLink.current;
-    const active = document.activeElement;
-    if (!pointer?.trigger.isConnected || !link || Math.abs(window.scrollY - pointer.scrollY) > 12 ||
-        (active !== pointer.trigger && active !== pointer.focused && active !== document.body)) return;
-    const viewport = window.visualViewport;
-    const viewportTop = viewport?.offsetTop ?? 0;
-    const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
-    const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
-    const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
-    const top = Math.max(viewportTop, header?.height ? header.bottom : viewportTop) + 8;
-    const bottom = Math.min(viewportBottom, dock?.height ? dock.top : viewportBottom) - 8;
-    if (top >= bottom) return;
-    const field = link.getBoundingClientRect();
-    const group = link.closest('label')?.getBoundingClientRect();
-    const bounds = group && group.height <= bottom - top ? group : field;
-    const offset = bounds.top < top ? bounds.top - top : bounds.bottom > bottom ? bounds.bottom - bottom : 0;
-    if (offset) window.scrollBy({ top: offset, behavior: 'instant' });
+    if (link && pointer) revealShareResult(link, pointer, link.closest('label'));
   }, [manualShareUrl]);
   const hideManualShare = (method: 'keyboard' | 'pointer') => {
     shareAttempt.current++;
@@ -292,17 +318,19 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     window.clearTimeout(copyReceiptTimer.current);
     setShared(false);
     const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
-    const pointer = event.detail !== 0
-      ? { trigger: event.currentTarget, scrollY: window.scrollY, focused: document.activeElement } : null;
+    const shareOrigin = { trigger: event.currentTarget, scrollY: window.scrollY, focused: document.activeElement };
+    const pointer = event.detail !== 0 ? shareOrigin : null;
     const attempt = ++shareAttempt.current;
     manualShareTrigger.current = null;
     pointerShareOrigin.current = null;
+    copyResultOrigin.current = null;
     const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
     setManualShareUrl('');
     try {
       if (navigator.share) await navigator.share({ title: postTitle || (authorName ? `Conversation by ${authorName}` : 'Community discussion'), url });
       else {
         await navigator.clipboard.writeText(url);
+        copyResultOrigin.current = shareOrigin;
         setShared(true);
         copyReceiptTimer.current = window.setTimeout(() => setShared(false), 2500);
       }
@@ -470,7 +498,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         </div>}<small ref={voteSummary} tabIndex={post.votedOptionId || voteVerification === 'unrecorded' ? -1 : undefined} className={post.votedOptionId || voteVerification === 'unrecorded' ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{mismatchedVoteTotal ? 'Vote total unconfirmed' : totalVotes !== null ? pollCountLabel(totalVotes) : 'Vote total unavailable'}{post.votedOptionId ? currentVoteLabel ? <> · Your vote: <bdi dir="auto">{currentVoteLabel}</bdi></> : ' · Your vote is recorded. The chosen option is unavailable.' : ' · Results'}{postLocked && ' · Voting is closed'}</> : voteVerification === 'needed' ? '' : voteVerification === 'unrecorded' ? <span role="status">{postLocked ? 'No vote is recorded. Voting is closed.' : 'No vote is recorded. You can choose an option now.'}</span> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
       {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label="Share discussion"><Share2 size={17} /><span>{sharing ? 'Sharing…' : 'Share'}</span></button></footer>}
-      {active && <p role="status" aria-atomic="true" className={shared ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{shared ? 'Discussion link copied.' : ''}</p>}
+      {active && <p ref={copyResultMessage} role="status" aria-atomic="true" className={shared ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{shared ? 'Discussion link copied.' : ''}</p>}
     </>}
     {manualShareUrl && <div className="px-4 pb-4 max-[245px]:px-2" onKeyDown={event => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
