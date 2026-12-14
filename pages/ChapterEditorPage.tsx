@@ -138,6 +138,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const previewNodes = htmlToDOM(content);
     const isBlankPreview = previewNodes.every(isBlankPreviewNode);
     let footnoteOrdinal = 0;
+    const unavailableMention = (label: React.ReactNode) => <span><bdi dir="auto">{label}</bdi>{' '}<small className="font-normal">(character entry unavailable)</small></span>;
     const options = {
         replace: (domNode: any) => {
             if (domNode.type === 'tag' && domNode.name === 'pre') {
@@ -200,40 +201,34 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 const id = domNode.attribs['data-id'];
                 const label = domNode.attribs['data-label'];
                 const character = characters.find(c => c.id === id);
+                if (!character) return unavailableMention(label || domToReact(domNode.children, options));
                 return (
                     <span
-                        role={character ? 'button' : undefined}
-                        tabIndex={character ? 0 : undefined}
-                        onKeyDown={event => { if (character && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onCharacterClick(character); } }}
-                        onClick={() => character && onCharacterClick(character)}
-                        className={`font-semibold cursor-pointer transition-all duration-200 ${!character ? 'text-gray-400 line-through decoration-1' : 'text-accent hover:text-primary hover:underline underline-offset-2 decoration-accent/40'}`}
-                        title={character ? `View ${label || character.name}` : "Character not found"}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCharacterClick(character); } }}
+                        onClick={() => onCharacterClick(character)}
+                        className="font-semibold cursor-pointer text-accent hover:text-primary hover:underline underline-offset-2 decoration-accent/40 transition-all duration-200"
+                        title={`View ${label || character.name}`}
                     >
-                        {label || (character ? character.name : 'Unknown')}
+                        {label || character.name}
                     </span>
                 );
             }
-            // Fallback for older format or other mentions
+            // Older mentions carry their text inside the span instead of data-label.
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs.class === 'mention') {
-                const id = domNode.attribs['data-id'];
-                // Try to get label from children
-                // Often text is inside
-                // This handles TipTap output: <span class="mention" data-id="...">@Name</span>
-                // But TipTap renderLabel I set creates text node inside.
-                // So we can let default render handle children, or wrap it.
-                // Actually, if we just want click handler:
-                const character = characters.find(c => c.id === id);
+                const character = characters.find(c => c.id === domNode.attribs['data-id']);
+                const label = domToReact(domNode.children, options);
+                if (!character) return unavailableMention(label);
                 return (
                     <span
-                        role={character ? 'button' : undefined}
-                        tabIndex={character ? 0 : undefined}
-                        onKeyDown={event => { if (character && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onCharacterClick(character); } }}
-                        onClick={() => character && onCharacterClick(character)}
-                        className={`font-semibold cursor-pointer text-accent hover:text-primary hover:underline underline-offset-2 decoration-accent/40 transition-all duration-200`}
-                    >
-                        {domToReact(domNode.children, options)}
-                    </span>
-                )
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCharacterClick(character); } }}
+                        onClick={() => onCharacterClick(character)}
+                        className="font-semibold cursor-pointer text-accent hover:text-primary hover:underline underline-offset-2 decoration-accent/40 transition-all duration-200"
+                    >{label}</span>
+                );
             }
             // Handle Spoiler / Hidden Text
             if (
