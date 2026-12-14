@@ -1752,3 +1752,15 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     padding-inline: 2px;
   }
 }
+
+@media (forced-colors: active) {
+  .ww-writer-v2 .writer-qs-progress-bar {
+    forced-color-adjust: none;
+    background: Canvas !important;
+    border: 1px solid CanvasText;
+  }
+
+  .ww-writer-v2 .writer-qs-progress-fill {
+    background: Highlight !important;
+  }
+}
