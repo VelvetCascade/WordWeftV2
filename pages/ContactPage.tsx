@@ -251,7 +251,25 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             includedIncidentId: currentUser && includeIncident && incidentId ? incidentId : undefined,
         } });
     }, [currentUser?.id, query, formData, submitted, includeIncident, incidentId]);
+    const focusTopicGuidance = useRef<HTMLSelectElement | null>(null);
+    useLayoutEffect(() => {
+        const select = focusTopicGuidance.current;
+        focusTopicGuidance.current = null;
+        const guidance = document.getElementById('contact-topic-guidance');
+        if (!select || document.activeElement !== select || !guidance) return;
+        const viewport = window.visualViewport;
+        const compact = window.matchMedia('(max-width: 767px)').matches;
+        const top = (viewport?.offsetTop ?? 0) + (compact ? 78 : 96);
+        const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - (compact ? 64 : 12);
+        const fieldTop = select.getBoundingClientRect().top;
+        const guidanceBottom = guidance.getBoundingClientRect().bottom;
+        const shift = fieldTop < top || guidanceBottom - fieldTop > bottom - top
+            ? fieldTop - top : Math.max(0, guidanceBottom - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    }, [formData.category]);
     const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+        if (event.currentTarget instanceof HTMLSelectElement && event.currentTarget.id === 'contact-category'
+            && document.activeElement === event.currentTarget) focusTopicGuidance.current = event.currentTarget;
         setFormData(previous => ({ ...previous, [event.target.name]: event.target.value }));
         if (event.target.name === 'name') setNameError('');
         if (event.target.name === 'subject') setSubjectError('');
