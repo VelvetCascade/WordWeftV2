@@ -1436,3 +1436,38 @@
     font-size: 0.875rem;
   }
 }
+
+@media (max-width: 245px) {
+  /* Keep both controls reachable when there's no room beside the review heading. */
+  .ww-story-page.ww-story-v2 .ww-story-own-review-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-own-review-heading > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+    gap: 2px;
+  }
+
+  .ww-story-page.ww-story-v2 .ww-story-own-review-heading button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 245px) {
+  .ww-story-page.ww-story-v2 .ww-more-from-author > .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .ww-story-page.ww-story-v2 .ww-more-from-author .ww-book-info h3 > a {
+    display: grid;
+    align-content: center;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+  }
+}
