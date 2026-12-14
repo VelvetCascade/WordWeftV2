@@ -54,7 +54,7 @@ export function StoryCardAuthor({ author, prefix = false, linkClassName }: { aut
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true, mobileGenreBelowCover = false }) => {
   const title = getStoryDisplayTitle(book);
   const primaryGenre = Array.isArray(book.genres)
-    ? book.genres.find((genre): genre is string => typeof genre === 'string' && Boolean(genre.trim()))?.trim()
+    ? book.genres.map(genre => typeof genre === 'string' ? decodeDisplayEntities(genre).trim() : '').find(Boolean)
     : undefined;
   const views = readCardNumber(book.viewCount);
   const viewsKnown = views !== null && Number.isSafeInteger(views) && views >= 0;
