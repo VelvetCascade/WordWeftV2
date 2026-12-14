@@ -1556,7 +1556,16 @@ function mapBackendUserToFrontend(backendData: any): User {
                 };
             })
         })),
-        writtenBooks: (backendData.writtenBooks || []).map(mapBackendBookToFrontend),
+        writtenBooks: (backendData.writtenBooks || []).map((book: any) => {
+            if (!book) return book;
+            const hasRoster = Array.isArray(book.chapters);
+            const studioChapterRosterIncomplete = !hasRoster || book.chapters.some((chapter: any) =>
+                typeof chapter?.id !== 'string' || !chapter.id.trim());
+            return {
+                ...mapBackendBookToFrontend(hasRoster ? book : { ...book, chapters: [] }),
+                studioChapterRosterIncomplete,
+            };
+        }),
         hasSeenWritingDemo: backendData.hasSeenWritingDemo ?? false,
         notificationPreferences: backendData.notificationPreferences,
         dateOfBirth: backendData.dateOfBirth,

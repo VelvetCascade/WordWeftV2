@@ -142,6 +142,7 @@ export interface Book {
   tags: string[];
   summary: string;
   chapters: Chapter[];
+  studioChapterRosterIncomplete?: boolean;
   readingStatus?: StoryStatus;
   publicationStatus: 'draft' | 'published';
   publishedDate?: string;
