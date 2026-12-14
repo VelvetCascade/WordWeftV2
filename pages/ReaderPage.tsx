@@ -283,7 +283,7 @@ const CommentItem: React.FC<{
 
             <div className={`bg-gray-50 dark:bg-dark-surface-alt p-[clamp(10px,3.2vw,12px)] rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
                 <div className="relative flex items-start gap-2 mb-1">
-                    <div className="reader-comment-avatar flex-shrink-0 size-[24px]" aria-hidden="true">
+                    <div className="reader-comment-avatar flex-shrink-0 size-[24px] max-[220px]:hidden" aria-hidden="true">
                         <ResilientImage
                             src={comment.user?.avatarUrl}
                             fallbackLabel={identity.name}
@@ -297,7 +297,7 @@ const CommentItem: React.FC<{
                                 href={identity.href}
                             ><bdi dir="auto" className="block [overflow-wrap:anywhere]">{identity.name}</bdi></a>
                                 : <span className="reader-comment-profile-link min-w-0 font-sans font-bold text-xs text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]" dir="auto">{identity.name}</span>}
-                            <ReaderCommentDate className="shrink-0 whitespace-nowrap text-[10px] text-gray-400" value={comment.createdAt} />
+                            <ReaderCommentDate className="min-w-0 max-w-full text-[10px] text-gray-400 [overflow-wrap:anywhere]" value={comment.createdAt} />
                         </div>
                         {depth > MAX_READER_THREAD_INDENT && parentName && <p className="text-xs mt-1 break-words">Reply to <bdi dir="auto">{parentName}</bdi></p>}
                         <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body mt-1 break-words text-start [unicode-bidi:plaintext]">{comment.content}</p>
