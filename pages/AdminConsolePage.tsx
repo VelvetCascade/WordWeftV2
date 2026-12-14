@@ -522,13 +522,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   }}>Cancel</button></div>
                   {reviewError && <p id="ac-review-error" className="ac-decision-error mt-3" role="alert">{reviewError}</p>}
                   {saving && <p role="status">Recording this decision…</p>}</div>
-                : <button className="ac-outline" type="button" disabled={saving} ref={button => {
+                : <button className="ac-outline inline-flex min-h-11 max-w-full items-center gap-2 text-start" type="button" disabled={saving} ref={button => {
                     if (button) reviewTriggers.current.set(report.id, button);
                     else reviewTriggers.current.delete(report.id);
                   }} onClick={event => {
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'reason' };
                     setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false);
-                  }}>Review report <ArrowRight size={16} /></button>}
+                  }}><span className="min-w-0 [overflow-wrap:anywhere]">Review report</span><ArrowRight size={16} className="shrink-0" aria-hidden="true" /></button>}
               </> : <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{report.resolutionReason || 'Decision recorded.'}</span></div>}
             </article>; })}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
