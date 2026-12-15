@@ -789,6 +789,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         }} aria-label={`Remove ${genre}`}><bdi dir="auto">{genre}</bdi> <X size={13} /></button>)}</div><div className="wv-taste-genres" ref={tasteGenreResults}>{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60"><bdi dir="auto">{genre}</bdi></button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
                         {genresFailed && <div role="status" className="wv-error">
                             <p>The full genre list couldn’t be loaded. You can still use the genres shown here.</p>
+                            {!genresPending && !!genreQuery.trim() && catalog.length === 0 && <p ref={emptyTasteGenreResults} role="status" tabIndex={-1} className="wv-hint shrink-0 rounded-sm focus-visible:outline focus-visible:outline-2">No matches in the genres loaded so far.</p>}
                             <button type="button" className="wv-button" disabled={savingTaste} onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) tasteSearch.current?.focus();
                                 setGenresAttempt(value => value + 1);

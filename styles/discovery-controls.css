@@ -378,3 +378,11 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     overflow: visible;
   }
 }
+
+/* Leave a full keyboard-focus target below the pinned genre-picker header at high zoom. */
+@media (min-width: 246px) and (max-height: 200px) {
+  html .ww-app .wv-hooks .wv-taste-header { align-items: start; gap: 8px; }
+  html .ww-app .wv-hooks .wv-taste-header .wv-eyebrow { display: none; }
+  html .ww-app .wv-hooks .wv-taste-header h2 { margin: 0; font-size: 20px; line-height: 1.15; }
+  html .ww-app .wv-hooks .wv-taste-header p:not(.wv-eyebrow) { margin: 0; line-height: 1.25; }
+}
