@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { useReleaseClock } from '../hooks/useReleaseClock';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
@@ -486,17 +487,28 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             <textarea id="story-details-note" dir="auto" value={customDisclaimer} aria-describedby={notePasteWarning ? 'story-details-note-audience story-details-note-limit story-details-note-paste' : 'story-details-note-audience story-details-note-limit'} onChange={event => {
                                 setCustomDisclaimer(event.target.value);
                                 setNotePasteWarning(0);
+                            }} onKeyDown={event => {
+                                if (event.key !== 'Escape' || !notePasteWarning || event.defaultPrevented ||
+                                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                                    event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (!event.repeat) setNotePasteWarning(0);
                             }} onPaste={event => {
                                 const field = event.currentTarget;
                                 const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                                 const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
                                 const excess = Math.max(0, field.value.length - selected + pasted.length - contentNoteLimit);
                                 setNotePasteWarning(excess);
-                                if (excess > 0) event.preventDefault();
+                                if (excess > 0) {
+                                    event.preventDefault();
+                                    const pane = field.closest<HTMLElement>('.ww-story-details-scroll');
+                                    if (pane) revealPlanningFieldFeedback(field, 'story-details-note-paste', { element: pane });
+                                }
                             }} maxLength={contentNoteLimit} rows={3} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" placeholder="Optional context for readers" />
                             <p id="story-details-note-audience" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Readers can see this note with the story’s content guidance. Use it for context you want to share publicly.</p>
                             <p id="story-details-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
-                            {notePasteWarning > 0 && <p id="story-details-note-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the content note by {notePasteWarning.toLocaleString()} {notePasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
+                            {notePasteWarning > 0 && <p id="story-details-note-paste" role="status" className="mt-1 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the copied text by {notePasteWarning.toLocaleString()} {notePasteWarning === 1 ? 'character' : 'characters'} to fit.</p>}
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
                             <label htmlFor="editIsAIGenerated" className="flex items-center gap-3 cursor-pointer py-2 max-[240px]:flex-col max-[240px]:items-start">
