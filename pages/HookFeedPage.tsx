@@ -642,6 +642,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const catalog = useMemo(() => searchGenreCatalog(genres, taste, genreQuery, { foldLatinAccents: true, matchWordsInAnyOrder: true }), [genres, taste, genreQuery]);
     const tasteLimitReached = taste.length >= MAX_FAVORITE_GENRES;
+    const allGenreMatchesAtLimit = !!genreQuery.trim() && tasteLimitReached && catalog.length > 0 &&
+        catalog.every(genre => !taste.some(value => value.toLowerCase() === genre.toLowerCase()));
 
     useEffect(() => {
         if (!editingTaste || !tasteDialog.current) return;
@@ -795,9 +797,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         {!genresPending && !genresFailed && genreQuery.trim() && catalog.length > 0 && <p role="status" className="wv-hint shrink-0">
                             {catalog.length.toLocaleString()} matching {catalog.length === 1 ? 'genre' : 'genres'}
                         </p>}
+                        {allGenreMatchesAtLimit && <p ref={emptyTasteGenreResults} role="status" tabIndex={-1} className="wv-hint shrink-0 rounded-sm focus-visible:outline focus-visible:outline-2">Remove a selected genre to add a matching result.</p>}
                         {!genresPending && !genresFailed && catalog.length === 0 && <p ref={emptyTasteGenreResults} role="status" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{genres.length === 0 && taste.length === 0 ? "No genres are available to choose right now." : genreQuery.trim() ? <>No genres match <bdi dir="auto">“{genreQuery.trim()}”</bdi>. Try another name.</> : "No genres match. Try another name."}</p>}
                         {tasteError && <p id="hook-taste-save-error" className="wv-error !mt-2 shrink-0 [overflow-wrap:anywhere]" role="alert">{tasteError}</p>}
-                        <div className="wv-taste-footer"><span role="status">{savingTaste && <span className="mb-1 block">Wait for your genres to save before making more changes.</span>}{taste.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} genres selected{tasteLimitReached && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}{!tasteChanged && !savingTaste && <span className="mt-1 block">No genre changes to save.</span>}</span><button type="button" disabled={!tasteChanged} aria-describedby={tasteError ? "hook-taste-save-error" : undefined} aria-disabled={savingTaste || undefined} aria-busy={savingTaste || undefined} onClick={() => void saveTaste()} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
+                        <div className="wv-taste-footer"><span role="status">{savingTaste && <span className="mb-1 block">Wait for your genres to save before making more changes.</span>}{taste.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} genres selected{tasteLimitReached && !allGenreMatchesAtLimit && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}{!tasteChanged && !savingTaste && <span className="mt-1 block">No genre changes to save.</span>}</span><button type="button" disabled={!tasteChanged} aria-describedby={tasteError ? "hook-taste-save-error" : undefined} aria-disabled={savingTaste || undefined} aria-busy={savingTaste || undefined} onClick={() => void saveTaste()} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
                     </section>
                 </dialog>}
                 {error && <div role="alert" className="wv-error wv-hook-error"><span id="hook-load-error" dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{error}</span><button aria-describedby="hook-load-error" ref={retryOpeningButton} type="button" className="wv-button" onClick={event => {
@@ -842,16 +845,17 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         </div>
                     </div>
                 </article> : !error ? <section className="wv-empty wv-hook-empty">
-                    {seen.length > 0 && !feedIncomplete ? <RotateCcw size={30} aria-hidden="true" /> : <BookOpen size={30} aria-hidden="true" />}
-                    <h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{feedIncomplete ? 'New openings couldn’t be loaded.' : seen.length > 0 ? 'No more openings for now.' : selectedTaste.length > 0 ? 'No openings match your genres right now.' : 'No openings are available right now.'}</h2>
-                    <p id={feedIncomplete ? 'hook-empty-incomplete-notice' : undefined}>{feedIncomplete ? 'Some openings couldn’t be shown. Try again without clearing your recent history.' : seen.length > 0 ? 'Reset your recent history to reshuffle the feed, or choose different genres.' : selectedTaste.length > 0 ? 'Choose different genres, or browse the full catalogue.' : 'You can still explore the story catalogue.'}</p>
+                    {seen.length > 0 && !feedIncomplete && !selectedTaste.length ? <RotateCcw size={30} aria-hidden="true" /> : <BookOpen size={30} aria-hidden="true" />}
+                    <h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{feedIncomplete ? 'New openings couldn’t be loaded.' : selectedTaste.length > 0 ? seen.length > 0 ? 'No new openings match your genres right now.' : 'No openings match your genres right now.' : seen.length > 0 ? 'No more openings for now.' : 'No openings are available right now.'}</h2>
+                    <p id={feedIncomplete ? 'hook-empty-incomplete-notice' : undefined}>{feedIncomplete ? 'Some openings couldn’t be shown. Try again without clearing your recent history.' : selectedTaste.length > 0 ? 'Choose different genres, or browse the full catalogue.' : seen.length > 0 ? 'Reset your recent history to reshuffle the feed, or choose different genres.' : 'You can still explore the story catalogue.'}</p>
                     <div className="wv-actions">
-                        {feedIncomplete ? <button type="button" className="wv-button wv-button-primary" aria-describedby="hook-empty-incomplete-notice" onClick={event => {
+                        {feedIncomplete && <button type="button" className="wv-button wv-button-primary" aria-describedby="hook-empty-incomplete-notice" onClick={event => {
                             feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
                             void loadFeed();
-                        }}>Retry missing openings</button> : seen.length > 0 ? <button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} /></button>
-                            : selectedTaste.length > 0 && <button type="button" onClick={openTasteSettings} className="wv-button wv-button-primary">Change genres <SlidersHorizontal size={16} /></button>}
-                        {((!feedIncomplete && seen.length > 0) || (feedIncomplete && selectedTaste.length > 0)) && <button type="button" onClick={openTasteSettings} className="wv-button">Change genres <SlidersHorizontal size={16} aria-hidden="true" /></button>}
+                        }}>Retry missing openings</button>}
+                        {!feedIncomplete && seen.length > 0 && !selectedTaste.length && <button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} aria-hidden="true" /></button>}
+                        {(selectedTaste.length > 0 || (!feedIncomplete && seen.length > 0)) && <button type="button" onClick={openTasteSettings} className={`wv-button${!feedIncomplete && selectedTaste.length > 0 ? ' wv-button-primary' : ''}`}>Change genres <SlidersHorizontal size={16} aria-hidden="true" /></button>}
+                        {!feedIncomplete && seen.length > 0 && selectedTaste.length > 0 && <button type="button" onClick={reshuffle} className="wv-button">Reshuffle openings <RotateCcw size={16} aria-hidden="true" /></button>}
                         <a href="/category" className="wv-button">Browse stories</a>
                     </div>
                 </section> : null}
