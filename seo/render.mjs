@@ -14,7 +14,7 @@ const paragraphs = (text, { preserveLines = false } = {}) => {
   return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${h(line)}</p>`).join('');
 };
 const links = (values, kind) => [...new Set(catalogTextValues(values).map(value => value.trim()))]
-  .map(value => `<a href="/${kind}/${segment(value)}">${h(value)}</a>`).join(' ');
+  .map(value => `<a dir="auto" href="/${kind}/${segment(value)}">${h(value)}</a>`).join(' ');
 const cardByline = book => {
   const author = publicBookAuthor(book);
   const id = author?.id;
