@@ -200,6 +200,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
             if (e.key === 'Enter') e.preventDefault();
             return;
         }
+        if (e.key === 'Escape' && (pasteWarning || e.repeat)) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!e.repeat) setPasteWarning(false);
+            return;
+        }
         if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (suggestionsPending || totalResults === 0)) return;
         if (e.key === 'ArrowDown') {
             e.preventDefault();
@@ -450,7 +456,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                             <path d="m14 8-6 6" />
                         </svg>
                         <p className="max-w-full [overflow-wrap:anywhere] text-text-body dark:text-dark-text-body">No quick suggestions for "<bdi dir="auto">{query}</bdi>"</p>
-                        <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Full search also checks genres, tags and story summaries.</p>
+                        <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">Full search also checks genres, tags and story summaries.</p>
                         <button type="button" className="ww-recovery-action" onClick={navigateToFullSearch}>Search all fields</button>
                         <a className="ww-recovery-action" href="/category" onClick={event => {
                             if (event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) onClose();
