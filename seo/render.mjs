@@ -17,7 +17,7 @@ const paragraphs = (text, { preserveLines = false } = {}) => {
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
   const paragraphOptions = { preserveLines: true };
-  if (!/<(?:span|details|h[1-6])\b/i.test(source)) return paragraphs(source, paragraphOptions);
+  if (!/<(?:span|details|pre|h[1-6])\b/i.test(source)) return paragraphs(source, paragraphOptions);
 
   // The public text fallback strips markup. Keep the Reader's spoiler and disclosure behavior.
   let changed = false;
@@ -32,13 +32,29 @@ const chapterPreviewParagraphs = content => {
     }
     return result + paragraphs(pending, paragraphOptions);
   };
+  const isInlineSpoiler = node => node.name === 'span' && (Object.hasOwn(node.attribs, 'data-spoiler')
+    || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'));
+  const codeText = node => {
+    if (node.type === 'text') {
+      // Decode authored code entities without flattening whitespace or interpreting code as markup.
+      return htmlToDOM(node.data.replaceAll('<', '&lt;')).map(part => part.type === 'text' ? part.data : '').join('');
+    }
+    if (node.type !== 'tag') return '';
+    if (isInlineSpoiler(node)) return '[Spoiler hidden]';
+    if (node.name === 'br') return '\n';
+    return node.children.map(codeText).join('');
+  };
   const project = node => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
     if (node.type !== 'tag') return [];
-    if (node.name === 'span' && (Object.hasOwn(node.attribs, 'data-spoiler')
-      || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'))) {
+    if (isInlineSpoiler(node)) {
       changed = true;
       return ['[Spoiler hidden]'];
+    }
+    if (node.name === 'pre') {
+      changed = true;
+      const code = node.children.map(codeText).join('');
+      return code.trim() ? [{ html: `<pre dir="ltr"><code>${h(code)}</code></pre>` }] : [];
     }
     if (/^h[1-6]$/.test(node.name)) {
       changed = true;
