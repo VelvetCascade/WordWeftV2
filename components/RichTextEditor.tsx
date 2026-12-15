@@ -164,6 +164,8 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
     const context = useWriterEditorState(editor);
     const [showShortcuts, setShowShortcuts] = useState(false);
     const [showMore, setShowMore] = useState(false);
+    const moreToolsTrigger = useRef<HTMLButtonElement>(null);
+    const shortcutsTrigger = useRef<HTMLButtonElement>(null);
     const closeMoreTools = () => {
         setShowMore(false);
         setShowShortcuts(false);
@@ -212,7 +214,23 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
             if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                 || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
                 || (event.target as HTMLElement).closest('[role="dialog"]')) return;
-            if (event.key === 'Escape') { closeMoreTools(); editor.commands.focus(); }
+            if (event.key === 'Escape') {
+                const target = event.target as HTMLElement;
+                if (showShortcuts && (target === shortcutsTrigger.current || target.closest('#rte-shortcuts-panel'))) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setShowShortcuts(false);
+                    requestAnimationFrame(() => shortcutsTrigger.current?.focus());
+                } else if (showMore) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeMoreTools();
+                    requestAnimationFrame(() => moreToolsTrigger.current?.focus());
+                } else {
+                    editor.commands.focus();
+                }
+                return;
+            }
             if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target as HTMLElement).tagName !== 'BUTTON') return;
             const row = (event.target as HTMLElement).closest('.rte-toolbar-main, .rte-more-tools');
             if (!row) return;
@@ -283,7 +301,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
             <div className="rte-toolbar-pinned" role="group" aria-label="History and more tools">
                 <ToolbarButton onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo (Ctrl/Cmd+Z)"><UndoIcon /></ToolbarButton>
                 <ToolbarButton onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo (Ctrl/Cmd+Shift+Z)"><RedoIcon /></ToolbarButton>
-                <button type="button" onPointerDown={preserveEditorSelection} className="rte-more-trigger" onClick={() => { if (showMore) closeMoreTools(); else setShowMore(true); }} aria-expanded={showMore} aria-controls="rte-more-tools">More <span aria-hidden="true">{showMore ? '−' : '+'}</span></button>
+                <button type="button" onPointerDown={preserveEditorSelection} ref={moreToolsTrigger} className="rte-more-trigger" onClick={() => { if (showMore) closeMoreTools(); else setShowMore(true); }} aria-expanded={showMore} aria-controls="rte-more-tools">More <span aria-hidden="true">{showMore ? '−' : '+'}</span></button>
             </div>
             </div>
             {showMore && <div className="rte-more-tools" id="rte-more-tools" onClick={event => {
@@ -342,6 +360,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
 
                     <button
                         type="button"
+                        ref={shortcutsTrigger}
                         className={`rte-toolbar-help ${showShortcuts ? 'active' : ''}`}
                         onClick={() => setShowShortcuts((visible) => !visible)}
                         aria-expanded={showShortcuts}
