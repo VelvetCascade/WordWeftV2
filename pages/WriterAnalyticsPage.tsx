@@ -124,7 +124,9 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
     </>;
 };
 
-export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBooks }) => {
+export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBooks: storyRecords }) => {
+    const ownedBooks = useMemo(() => (storyRecords ?? []).filter(book =>
+        typeof book?.id === 'string' && !!book.id.trim()), [storyRecords]);
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const summary: Partial<WriterAnalytics['summary']> = useMemo(() => {
         const raw = analytics.summary;
