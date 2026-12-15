@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { Bell, BookOpen, MessageCircle, CornerDownRight, UserPlus, Settings2, CheckCheck } from 'lucide-react';
 import '../styles/account-v2.css';
 import React, { useLayoutEffect, useState, useEffect, useCallback, useRef } from 'react';
@@ -264,6 +265,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const checkedKey = preferenceError?.settingsUncertain ? preferenceError.key : null;
         setCheckingPreferences(true);
         setPreferenceCheckFailed(false);
+        if (keyboard && invalidPreferences) revealPlanningFieldFeedback(event.currentTarget, 'notification-pref-check');
         try {
             const refreshed = await api.getMe();
             if (prefViewer.current !== viewerId) return;
@@ -501,7 +503,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 : preferenceCheckFailed ? 'Your notification preferences still couldn’t be confirmed. No changes were submitted.'
                                 : 'Some saved notification preferences couldn’t be confirmed. Check them again before making changes.'}</p>
                             <button type="button" className="ww-notification-clear-search mt-2 min-h-11" aria-describedby="notification-pref-check"
-                                aria-disabled={checkingPreferences || undefined} onClick={event => void checkPreferences(event)}>Check saved preferences</button>
+                                aria-disabled={checkingPreferences || undefined} aria-busy={checkingPreferences || undefined}
+                                onClick={event => void checkPreferences(event)}>{checkingPreferences ? 'Checking saved preferences…' : 'Check saved preferences'}</button>
                         </div> : [
                             { key: 'follows' as const, label: 'Follows', desc: 'When someone follows you' },
                             { key: 'comments' as const, label: 'Comments', desc: 'Comments on your chapters and replies' },
