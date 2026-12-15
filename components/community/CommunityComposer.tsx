@@ -395,6 +395,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           });
           setPollPasteExcess(excess);
           setPollPasteWarningIndex(excess > 0 ? index : null);
+          const field = event.currentTarget;
+          const panel = field.closest<HTMLElement>('.community-modal');
+          if (excess > 0 && panel) {
+            revealPlanningFieldFeedback(field, `${pollOptionsErrorId}-paste-${index}`, {
+              element: panel, stickyStart: '.community-modal-header',
+            });
+          }
         }} />{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. Shorten this option by {pollPasteExcess.toLocaleString()} {pollPasteExcess === 1 ? 'character' : 'characters'} to fit.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${(index + 1).toLocaleString()}`} onClick={event => {
         const options = draft.pollOptions!;
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
