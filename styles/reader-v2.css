@@ -821,6 +821,10 @@
 }
 /* A crowded mobile table needs room for complete words before overflow is measured. */
 @media (max-width: 767px) {
+  .reader-experience.reader-v2 .reader-copy table :is(th, td) {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
   .reader-experience.reader-v2 .reader-copy table:has(> :is(thead, tbody, tfoot) > tr > :nth-child(4)) :is(th, td) {
     min-inline-size: 5.5rem;
   }
