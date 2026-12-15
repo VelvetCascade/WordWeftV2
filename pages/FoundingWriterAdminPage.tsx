@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
 import { ApiError, downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
@@ -87,6 +88,13 @@ const ReviewCard: React.FC<{
   const savingReview = useRef(false);
   const [message, setMessage] = useState('');
   const saveFeedback = useRef<HTMLParagraphElement>(null);
+  const saveControl = useRef<HTMLButtonElement>(null);
+  const saveStatusId = `${reviewNotesId}-save-status`;
+  const hasSaveStatus = saving || message === 'Review saved.';
+  React.useLayoutEffect(() => {
+    const button = saveControl.current;
+    if (hasSaveStatus && button) revealPlanningFieldFeedback(button, saveStatusId);
+  }, [hasSaveStatus, saving, saveStatusId]);
   const keyboardSaveTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (saving || !message || !keyboardSaveTrigger.current) return;
@@ -227,15 +235,15 @@ const ReviewCard: React.FC<{
               }} /></label>
           <p id={`${reviewNotesId}-count`} className="text-xs">{notes.length.toLocaleString()} of {reviewNotesLimit.toLocaleString()} characters</p>
           {notesPasteWarning && <p id={`${reviewNotesId}-paste`} role="status" className="text-sm text-danger dark:text-red-300">Nothing was pasted. Shorten the text or make room in your notes first.</p>}
-          <button className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story`} onClick={event => {
+          <button ref={saveControl} className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story${hasSaveStatus ? ` ${saveStatusId}` : ""}`} onClick={event => {
           if (savingReview.current) return;
           keyboardSaveTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
           void save();
         }}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
         {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
-        {saving && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
-        {message && <p ref={saveFeedback} tabIndex={message === 'Review saved.' ? undefined : -1} className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
+        {saving && <p id={saveStatusId} role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
+        {message && <p id={message === 'Review saved.' ? saveStatusId : undefined} ref={saveFeedback} tabIndex={message === 'Review saved.' ? undefined : -1} className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
       </div>
     </details>
   );
@@ -256,8 +264,20 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const refreshPending = useRef(false);
+  const [refreshingFromHeader, setRefreshingFromHeader] = useState(false);
   const focusAfterRetry = useRef(false);
   const retryButton = useRef<HTMLButtonElement>(null);
+  const refreshFocusOrigin = useRef<HTMLButtonElement | null>(null);
+  const listErrorId = React.useId();
+  React.useLayoutEffect(() => {
+    if (loading || refreshingFromHeader || !refreshFocusOrigin.current) return;
+    const origin = refreshFocusOrigin.current;
+    refreshFocusOrigin.current = null;
+    if (!error || document.activeElement !== origin) return;
+    const retry = retryButton.current;
+    retry?.focus({ preventScroll: true });
+    if (retry) revealPlanningFieldFeedback(retry, listErrorId);
+  }, [error, listErrorId, loading, refreshingFromHeader]);
   const applicationCount = useRef<HTMLParagraphElement>(null);
   const emptyHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -289,12 +309,16 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   const refreshApplications = () => {
     if (loading || refreshPending.current) return;
     refreshPending.current = true;
+    setRefreshingFromHeader(true);
     setReload(value => value + 1);
   };
-  const chooseRefresh = () => {
+  const chooseRefresh = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (loading || refreshPending.current) return;
     if (dirtyReviews.current.size > 0) setRequestedChange({ kind: 'refresh' });
-    else refreshApplications();
+    else {
+      refreshFocusOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+      refreshApplications();
+    }
   };
   const chooseFilter = (value: typeof filter) => {
     if (value === filter) return;
@@ -345,7 +369,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         }
         setError('The application list could not be loaded. Please try again.');
       })
-      .finally(() => { if (active) { refreshPending.current = false; setLoading(false); } });
+      .finally(() => { if (active) { refreshPending.current = false; setRefreshingFromHeader(false); setLoading(false); } });
     return () => { active = false; };
   }, [filter, isAdmin, reload]);
 
@@ -365,7 +389,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
       <div className="fw-shell">
         <header className="fw-admin-header">
           <div><p className="fw-eyebrow">WordWeft administration</p><h1>Founding Writer applications</h1><p>Review each story proposal, keep private notes and move the application to Pending, Accepted or Rejected.</p></div>
-          <button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={chooseRefresh}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
+          <button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={loading || refreshingFromHeader || undefined} aria-busy={loading || refreshingFromHeader || undefined} onClick={chooseRefresh}><RefreshCw size={16} aria-hidden="true" /> {refreshingFromHeader ? 'Refreshing…' : 'Refresh'}</button>
         </header>
         <nav className="fw-admin-filters" aria-label="Filter applications by status">
           {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
@@ -380,7 +404,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
           }}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
         </div>}
         {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
-        {error && <div className="fw-admin-message" role="alert"><p>{error}</p><button ref={retryButton} className="fw-secondary-button scroll-mt-[112px]" type="button" onClick={event => {
+        {error && <div className="fw-admin-message" role="alert"><p id={listErrorId}>{error}</p><button ref={retryButton} aria-describedby={listErrorId} className="fw-secondary-button scroll-mt-[112px]" type="button" onClick={event => {
           if (refreshPending.current) return;
           refreshPending.current = true;
           focusAfterRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
