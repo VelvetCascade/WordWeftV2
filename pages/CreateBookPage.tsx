@@ -310,7 +310,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const returnTo = getReturnNavigation('/write', 'Back to Writer Studio');
     const genreTerm = normalizeCreateGenreSearch(genreSearch);
     const filteredGenres = allGenres.filter(genre => normalizeCreateGenreSearch(genre).includes(genreTerm));
-    const genreSearchNeedsRetry = !!genresError && !isLoadingGenres && allGenres.length === 0;
+    const genreSearchNeedsRetry = !isLoadingGenres && filteredGenres.length === 0 && (!!genresError || genresIncomplete);
     const hiddenSelectedGenres = selectedGenres.filter(genre => !filteredGenres.includes(genre));
 
     return (
@@ -422,7 +422,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                         if (event.key !== 'Enter' || composingGenreSearch.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
                                         event.preventDefault();
                                         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !genreSearch.trim()) return;
-                                        const target = genreMatches.current?.querySelector<HTMLElement>('[data-create-genre-match]') ?? genreNoMatches.current ?? (genreSearchNeedsRetry ? genreRetryControl.current : null);
+                                        const target = genreMatches.current?.querySelector<HTMLElement>('[data-create-genre-match]')
+                                            ?? (genreSearchNeedsRetry ? genreRetryControl.current : null) ?? genreNoMatches.current;
                                         target?.focus({ preventScroll: true });
                                         target?.scrollIntoView({ block: 'center', behavior: 'instant' });
                                     }} />
