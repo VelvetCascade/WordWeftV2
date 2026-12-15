@@ -580,7 +580,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               {report.status === 'PENDING' && (report.targetType === 'COMMUNITY_POST' || report.targetType === 'COMMUNITY_COMMENT') ? <div className="ac-community-handoff"><p>Community posts and comments are handled by the existing moderation workflow, which records content actions and audit history.</p><a className="ac-text-button" href="/community">Open Community, then select the Moderation desk shield icon <ArrowRight size={16} /></a></div> : report.status === 'PENDING' ? <>
                 {(report.targetType === 'BOOK' || report.targetType === 'USER') && <button className="ac-outline ac-report-action" type="button" onClick={() => setDecisionTarget({
                   kind: report.targetType === 'BOOK' ? 'BOOK' : 'USER', id: report.targetId,
-                  label: title || report.reportedUsername || report.targetId,
+                  label: report.targetType === 'USER' ? reportedName || title || report.targetId : title || report.targetId,
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
