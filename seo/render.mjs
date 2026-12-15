@@ -119,6 +119,14 @@ const warningRow = (label, values) => {
   }).filter(Boolean))];
   return warnings.length ? `<div><strong>${label}</strong> <bdi dir="auto">${h(warnings.join(', '))}</bdi></div>` : '';
 };
+const readerAuthorNotes = (storyNote, chapterNote) => {
+  const story = paragraphs(typeof storyNote === 'string' ? storyNote : '', { preserveLines: true });
+  const chapter = paragraphs(typeof chapterNote === 'string' ? chapterNote : '', { preserveLines: true });
+  const note = (label, content) => content ? `<div><strong>${label}</strong>${content}</div>` : '';
+  if (story && story === chapter) return note('Story and chapter note', story);
+  return note('Story note', story) + note('Chapter note', chapter);
+};
+
 
 export function renderPublicBody(route, data) {
   if (route.kind === 'catalog') {
@@ -149,6 +157,7 @@ export function renderPublicBody(route, data) {
   if (route.kind === 'chapter') {
     const chapter = chapters.find(ch => ch.id === route.chapterId), index = chapters.indexOf(chapter);
     const warningRows = warningRow('Story content notes:', book.contentWarnings) + warningRow('Chapter content notes:', chapter.contentWarnings);
+    const contentNotes = warningRows + readerAuthorNotes(book.customDisclaimer, chapter.disclaimerNote);
     const preview = chapter.access === 'PREVIEW';
     const previewText = preview ? chapterPreviewParagraphs(chapter.content) : '';
     const previewUnavailable = preview && !previewText;
@@ -156,7 +165,7 @@ export function renderPublicBody(route, data) {
       const target = chapters[position];
       return target ? `<a href="${chapterPath(book.id, target.id)}">${label}: <bdi dir="auto">${h(listedTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</a>` : '';
     };
-    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120 ? '<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">Jump to sign in for this chapter</a></p></noscript>' : ''}${chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${warningRows ? `<aside class="seo-content-notes" aria-label="Content notes">${warningRows}</aside>` : ''}${paragraphs(book.customDisclaimer)}${paragraphs(chapter.disclaimerNote)}${preview ? `<article class="seo-manuscript">${previewText || `<p>No preview text is available for this chapter.</p><p><a class="seo-chapter-jump" href="${chapterPath(book.id, chapter.id)}">Retry preview</a></p>`}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`);
+    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120 ? '<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">Jump to sign in for this chapter</a></p></noscript>' : ''}${chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside class="seo-content-notes" aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article class="seo-manuscript">${previewText || `<p>No preview text is available for this chapter.</p><p><a class="seo-chapter-jump" href="${chapterPath(book.id, chapter.id)}">Retry preview</a></p>`}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`);
   }
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
   const storyDisclaimer = paragraphs(book.customDisclaimer);
