@@ -527,7 +527,26 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 const tooLong = field.value.length - (end - start) + pasted.length > SEARCH_QUERY_LIMIT;
                                 if (tooLong || pasted !== raw) event.preventDefault();
                                 setSearchPasteWarning(tooLong);
-                                if (!tooLong && pasted !== raw) {
+                                if (tooLong) {
+                                    requestAnimationFrame(() => {
+                                        const feedback = document.getElementById('search-paste-warning');
+                                        if (!feedback || document.activeElement !== field) return;
+                                        const bar = field.closest('form');
+                                        if (!bar) return;
+                                        const viewport = window.visualViewport;
+                                        const offset = viewport?.offsetTop ?? 0;
+                                        const viewportBottom = offset + (viewport?.height ?? window.innerHeight);
+                                        const header = document.querySelector('.v2-nav-wrap');
+                                        const dock = document.querySelector('.v2-bottom-nav');
+                                        const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+                                        const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
+                                        const formTop = bar.getBoundingClientRect().top;
+                                        const feedbackBottom = feedback.getBoundingClientRect().bottom;
+                                        const shift = formTop < top || feedbackBottom - formTop > bottom - top
+                                            ? formTop - top : Math.max(0, feedbackBottom - bottom);
+                                        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                                    });
+                                } else if (pasted !== raw) {
                                     field.setRangeText(pasted, start, end, 'end');
                                     setInputValue(field.value);
                                 }
