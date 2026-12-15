@@ -620,6 +620,11 @@ function StorySynopsis({ summary }: { summary: string }) {
             const lines = Number(style.getPropertyValue('--ww-synopsis-lines'));
             const lineHeight = parseFloat(style.lineHeight);
             const clipped = lines > 0 && Number.isFinite(lineHeight) && text.scrollHeight > lines * lineHeight + 1;
+            if (!clipped && synopsisToggle.current && document.activeElement === synopsisToggle.current) {
+                // The wider layout no longer needs the focused expander. Keep focus on its content.
+                text.focus({ preventScroll: true });
+                text.scrollIntoView({ block: 'start', behavior: 'instant' });
+            }
             setHasHiddenLines(clipped);
             if (!clipped) setExpanded(false);
         };
