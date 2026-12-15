@@ -522,7 +522,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     }, [actionStatus, shelfToDelete]);
     const [pendingPublicAdd, setPendingPublicAdd] = useState<PendingPublicAdd | null>(null);
     const [publicAddError, setPublicAddError] = useState('');
-    const [pendingShelfRemoval, setPendingShelfRemoval] = useState<Pick<PendingPublicAdd, 'shelfId' | 'shelfName' | 'bookIds'> | null>(null);
+    const [pendingShelfRemoval, setPendingShelfRemoval] = useState<(Pick<PendingPublicAdd, 'shelfId' | 'shelfName' | 'bookIds'> & { previewTitles: string[] }) | null>(null);
     const [shelfRemovalError, setShelfRemovalError] = useState('');
     const [pendingPublicShelfId, setPendingPublicShelfId] = useState<string | null>(null);
     const [publicShelfError, setPublicShelfError] = useState('');
@@ -653,7 +653,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (!shelf || !removableSelected.length || bulkBusy) return;
         if (removableSelected.length === 1) { void organizeSelected('REMOVE', undefined, event.detail === 0 ? event.currentTarget : undefined); return; }
         setShelfRemovalError('');
-        setPendingShelfRemoval({ shelfId: shelf.id, shelfName: shelf.name, bookIds: removableSelected });
+        const previewTitles = removableSelected.slice(0, 3).map(id =>
+            libraryStoryTitle(allBooks.find(story => story.id === id)?.title));
+        setPendingShelfRemoval({ shelfId: shelf.id, shelfName: shelf.name, bookIds: removableSelected, previewTitles });
     };
     const addSelectionToShelf = (event: React.MouseEvent<HTMLButtonElement>) => {
         const shelf = customShelves.find(item => item.id === bulkShelfId);
@@ -1662,7 +1664,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             <ConfirmDialog
                 isOpen={!!pendingShelfRemoval}
                 title="Remove stories from this shelf?"
-                message={pendingShelfRemoval ? <>Remove {pendingShelfRemoval.bookIds.length.toLocaleString()} stories from <bdi dir="auto">“{pendingShelfRemoval.shelfName}”</bdi>? They’ll stay in your Library and on any other shelves.</> : ""}
+                message={pendingShelfRemoval ? <>
+                    Remove {pendingShelfRemoval.bookIds.length.toLocaleString()} stories from <bdi dir="auto">“{pendingShelfRemoval.shelfName}”</bdi>?
+                    <span className="my-2 block">
+                        {pendingShelfRemoval.previewTitles.map((title, index) => <span key={pendingShelfRemoval.bookIds[index]} className="block">• <bdi dir="auto">{title}</bdi></span>)}
+                        {pendingShelfRemoval.bookIds.length > pendingShelfRemoval.previewTitles.length && <span className="block">And {(pendingShelfRemoval.bookIds.length - pendingShelfRemoval.previewTitles.length).toLocaleString()} more.</span>}
+                    </span>
+                    They’ll stay in your Library and on any other shelves.
+                </> : ""}
                 confirmLabel="Remove from shelf"
                 processingLabel="Removing stories…"
                 isProcessing={bulkBusy}
