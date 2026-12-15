@@ -171,6 +171,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
     const [tableDeleteTarget, setTableDeleteTarget] = useState<{ doc: import('@tiptap/pm/model').Node; selection: import('@tiptap/pm/state').Selection } | null>(null);
     const [tableDeleteError, setTableDeleteError] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
+    const scrollCueRef = useRef<HTMLButtonElement>(null);
     const [overflow, setOverflow] = useState(false);
     const [scrollEnd, setScrollEnd] = useState(false);
     useEffect(() => {
@@ -220,7 +221,21 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
         }}>
             <div className="rte-toolbar-main">
             <div className="rte-toolbar-scroll-wrap">
-            <div ref={scrollRef} className="rte-toolbar-scroll" aria-label="Core formatting; scroll for more options">
+            <div ref={scrollRef} className="rte-toolbar-scroll" aria-label="Core formatting; scroll for more options" onFocusCapture={event => {
+                const control = event.target;
+                const tools = event.currentTarget;
+                if (!(control instanceof HTMLElement) || !control.matches(':focus-visible')) return;
+                requestAnimationFrame(() => {
+                    const cue = scrollCueRef.current;
+                    if (!cue || !cue.getClientRects().length || document.activeElement !== control || !tools.contains(control)) return;
+                    const viewport = tools.getBoundingClientRect();
+                    const bounds = control.getBoundingClientRect();
+                    const left = viewport.left + 4;
+                    const right = Math.min(viewport.right, cue.getBoundingClientRect().left) - 4;
+                    const shift = bounds.left < left ? bounds.left - left : Math.max(0, bounds.right - right);
+                    if (shift) tools.scrollBy({ left: shift, behavior: 'instant' });
+                });
+            }}>
                 <ToolbarGroup label="Text formatting" primary>
                     <label className="rte-block-style-label">
                         <span className="sr-only">Text style</span>
@@ -251,7 +266,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                 <MoodPicker editor={editor} />
                 <EditorEntryButton editor={editor} kind="link" shortcut><LinkIconSvg /></EditorEntryButton>
             </div>
-            {overflow && <button className="rte-scroll-cue" type="button" onPointerDown={preserveEditorSelection} aria-label={scrollEnd ? 'Scroll to first formatting tools' : 'Scroll to more formatting tools'} onClick={event => {
+            {overflow && <button ref={scrollCueRef} className="rte-scroll-cue" type="button" onPointerDown={preserveEditorSelection} aria-label={scrollEnd ? 'Scroll to first formatting tools' : 'Scroll to more formatting tools'} onClick={event => {
                 const tools = scrollRef.current;
                 if (!tools) return;
                 if (!scrollEnd) {
