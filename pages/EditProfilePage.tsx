@@ -645,6 +645,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const favoritesFull = selectedGenres.length >= MAX_FAVORITE_GENRES;
   const showNewPasswordRequirements = isNewPasswordFocused || newPassword.length > 0;
   const showConfirmationMismatch = confirmPasswordChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword && passwordFieldError?.field !== 'confirmPassword';
+  const confirmPasswordInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const field = confirmPasswordInput.current;
+    if (showConfirmationMismatch && field && document.activeElement === field) {
+      revealPlanningFieldFeedback(field, 'settings-confirm-password-mismatch');
+    }
+  }, [showConfirmationMismatch]);
 
 
   return (
@@ -1122,7 +1129,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <div className="relative">
                   <input
                     type={showConfirmPassword ? "text" : "password"}
-                    id="confirmPassword" autoComplete="new-password" name="confirm-new-password"
+                    id="confirmPassword" ref={confirmPasswordInput} autoComplete="new-password" name="confirm-new-password"
                     value={confirmPassword}
                     onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'confirmPassword' || showConfirmationMismatch || undefined}
