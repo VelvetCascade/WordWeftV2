@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { useReleaseClock } from '../hooks/useReleaseClock';
@@ -824,12 +825,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         catch { return true; }
     });
     const [canSaveSingleKeyShortcuts, setCanSaveSingleKeyShortcuts] = useState(true);
-    const changeSingleKeyShortcuts = (enabled: boolean) => {
+    const changeSingleKeyShortcuts = (enabled: boolean, field: HTMLInputElement) => {
         setSingleKeyShortcuts(enabled);
         try {
             localStorage.setItem('ww_reader_single_key_shortcuts', enabled ? 'on' : 'off');
             setCanSaveSingleKeyShortcuts(true);
-        } catch { setCanSaveSingleKeyShortcuts(false); }
+        } catch {
+            setCanSaveSingleKeyShortcuts(false);
+            const panel = field.closest<HTMLElement>('.reader-settings-panel');
+            if (panel) {
+                const heading = panel.querySelector('.reader-settings-heading');
+                revealPlanningFieldFeedback(field.closest('label') ?? field, 'reader-shortcut-save-warning', {
+                    element: panel,
+                    stickyStart: heading && getComputedStyle(heading).position === 'sticky' ? '.reader-settings-heading' : undefined,
+                }, field);
+            }
+        }
     };
     const [atmosphereIntensity, setAtmosphereIntensity] = useState<AtmosphereIntensity>(() => { try { return readAtmosphereIntensity(localStorage.getItem('ww_reader_atmosphere')); } catch { return 'full'; } });
     const [canSaveAtmosphere, setCanSaveAtmosphere] = useState(true);
@@ -3423,9 +3434,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                 </div>
                 <div className="reader-setting-group mt-5">
-                    <label><input type="checkbox" checked={singleKeyShortcuts} aria-describedby="reader-shortcut-help" onChange={event => changeSingleKeyShortcuts(event.currentTarget.checked)} /> Single-key shortcuts</label>
+                    <label><input type="checkbox" checked={singleKeyShortcuts} aria-describedby={canSaveSingleKeyShortcuts ? "reader-shortcut-help" : "reader-shortcut-help reader-shortcut-save-warning"} onChange={event => changeSingleKeyShortcuts(event.currentTarget.checked, event.currentTarget)} /> Single-key shortcuts</label>
                     <p id="reader-shortcut-help">Turn off shortcuts for focus mode and text size. Escape still closes panels.</p>
-                    {!canSaveSingleKeyShortcuts && <p role="status">This change works here, but the browser couldn’t save it.</p>}
+                    {!canSaveSingleKeyShortcuts && <p id="reader-shortcut-save-warning" role="status">This change works here, but the browser couldn’t save it.</p>}
                 </div>
                 <div className="reader-shortcuts">{singleKeyShortcuts && <><span><kbd>F</kbd> Focus</span><span><kbd>[</kbd> Smaller text</span><span><kbd>]</kbd> Larger text</span></>}<span><kbd>Esc</kbd> Close panels</span></div>
             </div></div>}
