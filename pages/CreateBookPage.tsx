@@ -581,7 +581,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     <>Before trying again, <a href="/write?view=stories" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline focus-visible:outline focus-visible:outline-2">Check My Stories (opens in a new tab)</a>.</>
                                 )}
                                 {submitError.startsWith('Add your date of birth') && (
-                                    <a href="/edit-profile?section=preferences&amp;focus=birthday" className="underline">Open Profile Settings</a>
+                                    <a href="/edit-profile?section=preferences&amp;focus=birthday" className="inline-flex min-h-11 min-w-11 max-w-full items-center rounded-sm underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Open Profile Settings</a>
                                 )}
                             </p>
                         )}
