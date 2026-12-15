@@ -2024,6 +2024,16 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const hasAvailableChapterMatch = !!chapterQuery && matchingChapters.some(({ chapter }) => chapter.status === 'published');
     const savedChapterHiddenBySearch = showContinueChapter && !!chapterQuery
         && !matchingChapters.some(({ index }) => index === resumeIndex);
+    const chapterFocusViewport = () => {
+        const viewport = window.visualViewport;
+        const offset = viewport?.offsetTop ?? 0;
+        const end = offset + (viewport?.height ?? window.innerHeight);
+        const nav = document.querySelector('.v2-nav-wrap');
+        const dock = document.querySelector('.v2-bottom-nav');
+        const top = Math.max(offset, nav?.getClientRects().length ? nav.getBoundingClientRect().bottom : offset);
+        const bottom = Math.min(end, dock?.getClientRects().length ? dock.getBoundingClientRect().top : end);
+        return { top, bottom };
+    };
     const moveChapterLinkFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (!["Home", "End", "ArrowUp", "ArrowDown"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
             || event.defaultPrevented || event.nativeEvent.isComposing || !(event.target instanceof Element)) return;
@@ -2040,21 +2050,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         link.focus({ preventScroll: true });
         link.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
         const bounds = link.getBoundingClientRect();
-        const x = bounds.left + bounds.width / 2;
-        const y = bounds.top + Math.min(20, bounds.height / 2);
-        if (y < 0 || y >= window.innerHeight || !link.contains(document.elementFromPoint(x, y))) {
-            // Fixed navigation can obscure the title. Don't center an oversized title and hide its start.
-            revealChapterTitle(link);
-        }
+        const { top, bottom } = chapterFocusViewport();
+        if (bounds.top < top || bounds.bottom > bottom) revealChapterTitle(link);
     };
     const revealChapterTitle = (link: HTMLElement, behavior: ScrollBehavior = 'instant') => {
-        const viewport = window.visualViewport;
-        const viewportTop = viewport?.offsetTop ?? 0;
-        const top = viewportTop + 96;
-        const bottom = viewportTop + (viewport?.height ?? window.innerHeight) - 68;
+        const { top, bottom } = chapterFocusViewport();
         const bounds = link.getBoundingClientRect();
-        // Center titles that fit. For a title taller than the usable area, show its beginning.
-        const start = top + Math.max(0, (bottom - top - bounds.height) / 2);
+        // Center a title that fits between the actual bars. Keep the start visible for a taller title.
+        const free = bottom - top - bounds.height;
+        const start = top + (free >= 0 ? free / 2 : Math.max(0, Math.min(4, bottom - top)));
         window.scrollBy({ top: bounds.top - start, behavior });
     };
     const showSavedChapterInContents = () => {
