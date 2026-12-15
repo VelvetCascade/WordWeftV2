@@ -118,7 +118,7 @@ export function renderPublicBody(route, data) {
     ? '<noscript><a class="seo-chapter-jump" href="#published-chapters">Jump to published chapters</a></noscript>'
     : '';
   const previewLink = openPreview
-    ? `<a class="seo-chapter-jump" href="${chapterPath(book.id, openPreview.id)}">Read an open preview</a>`
+    ? `<a class="seo-chapter-jump" href="${chapterPath(book.id, openPreview.id)}"><span>Read an open preview: <bdi dir="auto">${h(listedTitle(openPreview, chapters.indexOf(openPreview)))}</bdi></span></a>`
     : '';
   const readingActions = previewLink || jumpToChapters
     ? `<div class="seo-story-actions">${startReading}${previewLink}${jumpToChapters}</div>`

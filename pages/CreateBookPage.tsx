@@ -20,7 +20,7 @@ interface CreateBookPageProps {
 }
 
 
-const revealStoryFieldNotice = (field: HTMLElement, noticeId: string) => {
+const revealStoryFieldNotice = (field: HTMLElement, noticeId: string, aboveField = false) => {
     requestAnimationFrame(() => {
         const notice = document.getElementById(noticeId);
         if (!notice || document.activeElement !== field) return;
@@ -31,10 +31,13 @@ const revealStoryFieldNotice = (field: HTMLElement, noticeId: string) => {
         const header = document.querySelector('.v2-nav-wrap');
         const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
         const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
-        const fieldTop = field.getBoundingClientRect().top;
-        const noticeEnd = notice.getBoundingClientRect().bottom;
-        const shift = fieldTop < top || noticeEnd - fieldTop > bottom - top
-            ? fieldTop - top : Math.max(0, noticeEnd - bottom);
+        const fieldBox = field.getBoundingClientRect();
+        const noticeBox = notice.getBoundingClientRect();
+        // For a tall textarea, keep its warning and the start of the field visible.
+        const start = aboveField ? noticeBox.top : fieldBox.top;
+        const end = aboveField ? Math.min(fieldBox.bottom, fieldBox.top + 56) : noticeBox.bottom;
+        const shift = start < top || end - start > bottom - top
+            ? start - top : Math.max(0, end - bottom);
         if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
     });
 };
@@ -388,8 +391,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="description">Synopsis <small>(optional)</small></label><span id="synopsis-count">{description.length.toLocaleString()} / {SYNOPSIS_LIMIT.toLocaleString()} characters</span></div>
-                                <textarea id="description" dir="auto" ref={synopsisInput} aria-label="Synopsis" aria-invalid={synopsisOverLimit || undefined} aria-describedby={synopsisOverLimit ? 'synopsis-count synopsis-limit' : 'synopsis-count'} value={description} onChange={e => setDescription(e.target.value)} rows={6} placeholder="What makes this story impossible to put down?" />
                                 {synopsisOverLimit && <p id="synopsis-limit" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Your full synopsis is still here. Remove {(description.length - SYNOPSIS_LIMIT).toLocaleString()} {description.length - SYNOPSIS_LIMIT === 1 ? 'character' : 'characters'} to save.</p>}
+                                <textarea id="description" dir="auto" ref={synopsisInput} aria-label="Synopsis" aria-invalid={synopsisOverLimit || undefined} aria-describedby={synopsisOverLimit ? 'synopsis-count synopsis-limit' : 'synopsis-count'} value={description} onChange={event => {
+                                    const field = event.currentTarget;
+                                    setDescription(field.value);
+                                    if (!synopsisOverLimit && field.value.length > SYNOPSIS_LIMIT) revealStoryFieldNotice(field, 'synopsis-limit', true);
+                                }} rows={6} placeholder="What makes this story impossible to put down?" />
                             </div>
                         </section>
 
