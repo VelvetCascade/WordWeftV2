@@ -11,4 +11,25 @@
         white-space: normal;
         overflow-wrap: anywhere;
     }
+
+    .ww-app .v2-discovery .ww-home-genre-shelf-heading {
+        flex-wrap: wrap;
+        gap: 8px 16px;
+    }
+
+    .ww-app .v2-discovery .ww-home-genre-shelf-heading > a {
+        min-block-size: 44px;
+        min-inline-size: min(44px, 100%);
+        max-inline-size: 100%;
+        white-space: normal;
+    }
+
+    .ww-app .v2-discovery .ww-home-genre-shelf-heading > a > bdi {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .ww-app .v2-discovery .ww-home-genre-shelf-heading > a > svg {
+        flex: none;
+    }
 }
