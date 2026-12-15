@@ -74,7 +74,7 @@ const formatJoinDate = (dateStr?: string) => {
 
 // ── Main Component ──
 
-export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onFollowingChange?: (targetId: string, following: boolean) => void; onSignIn?: () => void }> = ({ authorId, currentUser = null, onFollowingChange, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onFollowingChange?: (targetId: string, following: boolean, priorConfirmed?: boolean) => void; onSignIn?: () => void }> = ({ authorId, currentUser = null, onFollowingChange, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const { trackEvent } = useAnalytics();
     const [author, setAuthor] = useState<Author | null>(null);
     const [shelfRefresh, setShelfRefresh] = useState<{ authorId: string; shelfId: string; failed: boolean } | null>(null);
@@ -512,7 +512,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 setAuthor(current => current?.id === author.id ? { ...current, followersCount: count } : current);
             }
             setFollowReceipt(isNowFollowing ? 'followed' : 'unfollowed');
-            onFollowingChange?.(author.id, isNowFollowing);
+            onFollowingChange?.(author.id, isNowFollowing, prevAuthor.isFollowing);
         } catch (error) {
             if (currentFollowScope.current !== followScope) return;
             // Revert on failure

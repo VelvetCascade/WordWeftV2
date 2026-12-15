@@ -155,6 +155,11 @@ function revealFocusFromNavigation(event: React.FocusEvent<HTMLElement>) {
   });
 }
 
+const confirmedFollowingCount = (value: unknown) => {
+  const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
+};
+
 const App: React.FC = () => {
   const [page, setPage] = useState<Page>({ name: 'home' });
   // Reader chapter changes replace the URL locally. Account updates must not
@@ -180,14 +185,29 @@ const App: React.FC = () => {
     if (accountUpdateEpoch !== sessionEpoch.current) return;
     setCurrentUser(current => accountUpdateEpoch === sessionEpoch.current && sessionAuthenticated.current && current?.id === updatedUser.id ? updatedUser : current);
   }, [accountUpdateEpoch]);
-  const handleFollowingChange = useCallback((targetId: string, following: boolean) => {
+  const followingRefresh = useRef(0);
+  const handleFollowingChange = useCallback((targetId: string, following: boolean, priorConfirmed?: boolean) => {
+    const viewerId = currentUser?.id;
+    if (accountUpdateEpoch !== sessionEpoch.current || !sessionAuthenticated.current || !viewerId) return;
+    const request = ++followingRefresh.current;
+    const knownFollowing = Array.isArray(currentUser?.following) ? currentUser.following : null;
+    const total = confirmedFollowingCount(currentUser?.followingCount);
+    // The session can know the total without having every followed ID.
+    // If a confirmed transition cannot be applied to that partial array, read the total again.
+    if (knownFollowing && total !== null && total > knownFollowing.length
+        && priorConfirmed !== undefined && priorConfirmed !== following && knownFollowing.includes(targetId) === following) {
+      void api.getMe().then(fresh => {
+        if (fresh?.id !== viewerId || request !== followingRefresh.current || accountUpdateEpoch !== sessionEpoch.current || !sessionAuthenticated.current) return;
+        const count = confirmedFollowingCount(fresh.followingCount);
+        if (count === null) return;
+        setCurrentUser(current => current?.id === viewerId && request === followingRefresh.current
+          && accountUpdateEpoch === sessionEpoch.current && sessionAuthenticated.current ? { ...current, followingCount: count } : current);
+      }).catch(() => undefined);
+    }
     setCurrentUser(current => {
       if (accountUpdateEpoch !== sessionEpoch.current || !sessionAuthenticated.current || !current
           || current.id !== currentUser?.id || !Array.isArray(current.following) || current.following.includes(targetId) === following) return current;
-      const rawCount: unknown = current.followingCount;
-      const parsedCount = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
-      const previousCount = typeof parsedCount === 'number' && Number.isSafeInteger(parsedCount) && parsedCount >= 0
-        ? parsedCount : current.following.length;
+      const previousCount = confirmedFollowingCount(current.followingCount) ?? current.following.length;
       const nextCount = Math.max(0, previousCount + (following ? 1 : -1));
       return {
         ...current,
@@ -195,7 +215,7 @@ const App: React.FC = () => {
         followingCount: Number.isSafeInteger(nextCount) ? nextCount : undefined,
       };
     });
-  }, [accountUpdateEpoch, currentUser?.id]);
+  }, [accountUpdateEpoch, currentUser]);
 
   // Preserve the complete intended destination through sign-in and onboarding.
   const navigateTo = (target: Page) => {
@@ -641,12 +661,7 @@ const App: React.FC = () => {
         return <ReadingGrowthPage currentUser={currentUser} onSignIn={() => { setIntendedPage({ name: 'reading-growth', returnToChallenges: true }); window.location.hash = '/auth'; }}
           onSignInToEvent={eventId => { setIntendedPage({ name: 'reading-growth', eventId }); window.location.hash = '/auth'; }} />;
       case 'profile':
-        return <ProfilePage user={currentUser!} onOwnUnfollow={targetId => {
-          setCurrentUser(current => {
-            if (accountUpdateEpoch !== sessionEpoch.current || !current || current.id !== currentUser?.id || !current.following.includes(targetId)) return current;
-            return { ...current, following: current.following.filter(id => id !== targetId), followingCount: Math.max(0, (current.followingCount ?? current.following.length) - 1) };
-          });
-        }} />;
+        return <ProfilePage user={currentUser!} onOwnUnfollow={targetId => handleFollowingChange(targetId, false, true)} />;
       case 'library':
         return <LibraryPage user={currentUser!} onUserUpdate={handleAccountUpdate} />;
       case 'edit-profile':
