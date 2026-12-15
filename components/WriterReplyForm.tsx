@@ -57,6 +57,7 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
             event.nativeEvent.isComposing||event.nativeEvent.keyCode===229||sending)return;
         event.preventDefault();
         event.stopPropagation();
+        if(event.repeat)return;
         if(pasteWarning){setPasteWarning(false);return;}
         keepDraftButton.current?.click();
     }}>{sending && <p id={`${id}-sending`} role="status" className="text-sm text-text-body dark:text-dark-text-body">Posting your reply. If it doesn’t go through, your draft stays here.</p>}{error&&<p id={`${id}-error`} ref={errorRef} tabIndex={-1} role="alert" dir="auto" className="ww-studio-alert min-w-0 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}<fieldset className="ww-planning-edit-fields" disabled={sending} aria-busy={sending}><label htmlFor={id}>Your reply</label><p id={`${id}-destination`} className="text-sm text-text-body dark:text-dark-text-body">Your reply appears in <bdi dir="auto">{thread.chapterTitle}</bdi> in <bdi dir="auto">{thread.bookTitle}</bdi>, not as a private message.</p><textarea id={id} dir="auto" value={recovery.value.text} onChange={event=>{setPasteWarning(false);if(error)setError('');recovery.setValue({text:event.target.value});}} onPaste={event=>{

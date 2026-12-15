@@ -303,7 +303,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             setQuery('');
             noteSearch.current?.focus();
         }}>Clear</button>}</div>}
-        {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p ref={noNoteSearchMatches} tabIndex={-1} className="ww-planning-no-results rounded-sm focus-visible:outline focus-visible:outline-2" role="status">No notes match your search. <button type="button" onClick={event => {
+        {!loading && !loadError && !!scopedNotes.length && !visibleNotes.length && <p ref={noNoteSearchMatches} tabIndex={-1} className="ww-planning-no-results rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{noteListIncomplete ? "None of the notes we could load match your search." : "No notes match your search."} <button type="button" onClick={event => {
             setQuery('');
             if (event.detail === 0) noteSearch.current?.focus();
         }}>Clear search</button></p>}

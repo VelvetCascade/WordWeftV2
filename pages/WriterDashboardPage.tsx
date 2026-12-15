@@ -109,7 +109,7 @@ const storyShelfState = (ownerId: string): { filter: StoryStatusFilter; search: 
 };
 const inboxCommentContextId = (comment: ReaderComment) => encodeURIComponent(JSON.stringify([comment.bookId, comment.chapterId, comment.id]));
 const studioReaderName = (comment: ReaderComment): string =>
-    typeof comment.user?.name === 'string' && comment.user.name.trim() ? comment.user.name.trim() : 'Reader unavailable';
+    studioReadableLabel(comment.user?.name) || 'Reader unavailable';
 
 const studioReaderInitials = (comment: ReaderComment): string => {
     const label = studioReaderName(comment);
@@ -785,7 +785,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                     event.preventDefault();
                     closeDisclosureAndRevealSummary(event.currentTarget);
-                }}><summary className="min-h-11 cursor-pointer py-2 font-semibold underline decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2">{(repliesByThread.get(comment)?.length || 0).toLocaleString()} {repliesByThread.get(comment)?.length === 1 ? "reply" : "replies"}</summary>{repliesByThread.get(comment)?.map(({ comment: reply, parentName })=><div className="ww-studio-comment-reply" key={reply.id}><div className="mb-1 flex flex-wrap items-center gap-x-3"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(reply)}</bdi></strong><span className="text-xs text-[var(--studio-muted)]"><InboxCommentDate value={reply.createdAt} /></span></div>{parentName && <small className="block text-text-body dark:text-dark-text-body">Reply to <bdi dir="auto">{parentName}</bdi></small>}<p dir="auto" className="whitespace-pre-wrap">{reply.content}</p></div>)}
+                }}><summary className="min-h-11 cursor-pointer py-2 font-semibold underline decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2">{(repliesByThread.get(comment)?.length || 0).toLocaleString()} {repliesByThread.get(comment)?.length === 1 ? "reply" : "replies"}</summary>{repliesByThread.get(comment)?.map(({ comment: reply, parentName })=><div className="ww-studio-comment-reply" key={reply.id}><div className="mb-1 flex flex-wrap items-center gap-x-3"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(reply)}</bdi></strong><span className="text-xs text-[var(--studio-muted)]"><InboxCommentDate value={reply.createdAt} /></span></div>{studioReadableLabel(parentName) && <small className="block text-text-body dark:text-dark-text-body">Reply to <bdi dir="auto">{studioReadableLabel(parentName)}</bdi></small>}<p dir="auto" className="whitespace-pre-wrap">{reply.content}</p></div>)}
                 {((repliesByThread.get(comment)?.length ?? 0) >= 4 || (repliesByThread.get(comment)?.reduce((total, { comment: reply }) => total + reply.content.length, 0) ?? 0) >= 700) && <button type="button" className="ww-studio-text-link mt-2 min-h-11 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     const details = event.currentTarget.closest('details');
                     if (details) closeDisclosureAndRevealSummary(details);
