@@ -31,9 +31,10 @@ export const CommunitySession: React.FC<{ user: User | null; onSignIn: () => voi
 export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: string }> = ({ author, date }) => {
   const dateSource = typeof date === 'string' ? date.trim() : '';
   const yearOnly = /^\d{4}$/u.test(dateSource) && dateSource !== '0000';
-  const monthOnly = /^\d{4}-(?:0[1-9]|1[0-2])$/u.test(dateSource) && !dateSource.startsWith('0000-');
-  const partialCalendar = yearOnly || monthOnly
-    ? new Date(`${dateSource}${yearOnly ? '-01-01' : '-01'}T00:00:00Z`) : null;
+  const monthOnly = /^(?!0000)\d{4}[-/](?:0[1-9]|1[0-2])$/u.test(dateSource);
+  const monthKey = monthOnly ? dateSource.replace('/', '-') : null;
+  const partialCalendar = yearOnly || monthKey
+    ? new Date(`${monthKey ?? dateSource}${yearOnly ? '-01-01' : '-01'}T00:00:00Z`) : null;
   const partialCalendarLabel = partialCalendar?.toLocaleDateString(undefined, {
     year: 'numeric', ...(monthOnly ? { month: 'short' } : {}), timeZone: 'UTC',
   });
@@ -44,7 +45,9 @@ export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: s
   const floatingDay = /^(\d{4}-\d{2}-\d{2})[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/i.exec(dateSource)?.[1];
   const dayOnly = dateOnly ? dateSource : floatingDay;
   const invalidUnzonedClock = datePrefix && !dateOnly && !floatingDay && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(dateSource);
-  const formattedDate = dateSource && !invalidUnzonedClock ? new Date(dayOnly ? `${dayOnly}T00:00:00Z` : dateSource) : null;
+  // Numeric fragments can make Date guess a month, day, or even a different year.
+  const ambiguousCalendar = /^\d+(?:[-/]\d{1,2})?$/u.test(dateSource);
+  const formattedDate = dateSource && !invalidUnzonedClock && !ambiguousCalendar ? new Date(dayOnly ? `${dayOnly}T00:00:00Z` : dateSource) : null;
   const calendarDate = datePrefix ? new Date(datePrefix + 'T00:00:00Z') : null;
   const calendarValid = !calendarDate || (Number.isFinite(calendarDate.getTime()) && calendarDate.toISOString().slice(0, 10) === datePrefix);
   const dateYear = dayOnly ? formattedDate?.getUTCFullYear() : formattedDate?.getFullYear();
@@ -57,7 +60,7 @@ export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: s
   const identity = <><span className="community-avatar absolute start-0 top-1/2 -translate-y-1/2" aria-hidden="true"><ResilientImage src={author?.avatarUrl} alt="" fallbackLabel={authorName} className="community-avatar-image" /></span><bdi dir="auto">{authorName}</bdi></>;
   return <div className="community-author relative !block min-h-[38px] ps-12">
   {authorId ? <a href={`/author/${encodeURIComponent(authorId)}`} className="community-author-name">{identity}</a> : <span className="community-author-name">{identity}</span>}<span className="community-badges">{knownCommunityBadges(author?.badges).map(badge => <span key={badge} title={badge.replaceAll('_', ' ').toLowerCase()}><BadgeCheck size={13} aria-hidden="true" /><span>{badge === 'VERIFIED_CREATOR' ? 'Creator' : badge === 'EDITORIAL_STAFF' ? 'Editorial' : 'Moderator'}</span></span>)}</span>{date != null && (partialCalendarLabel
-    ? (monthOnly ? <time dateTime={dateSource}>{partialCalendarLabel} · Day unavailable</time>
+    ? (monthOnly ? <time dateTime={monthKey ?? undefined}>{partialCalendarLabel} · Day unavailable</time>
       : <span className="community-muted text-xs">{partialCalendarLabel} · Month and day unavailable</span>)
     : calendarValid && formattedDate && Number.isFinite(formattedDate.getTime())
     ? <time dateTime={dayOnly ?? dateSource}>{formattedDate.toLocaleString(undefined, { month: 'short', day: 'numeric', year: dateYear === currentYear ? undefined : 'numeric', ...(dayOnly ? { timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit' }) })}{floatingDay && ' · Time zone unavailable'}</time>
