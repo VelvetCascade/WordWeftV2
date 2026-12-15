@@ -81,6 +81,14 @@ const eventMonthEnd = (month: string | null) => {
     return nextMonth.getTime() + 12 * 3_600_000;
 };
 
+const eventCalendarEnd = (value: unknown) => {
+    const month = eventMonthKey(value);
+    if (month) return eventMonthEnd(month);
+    const { releaseCalendarDate } = storyReleasePresentation(value);
+    // A date without a time zone has ended only after it ends in UTC−12.
+    return releaseCalendarDate ? releaseCalendarDate.getTime() + 36 * 3_600_000 : NaN;
+};
+
 const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: number) => {
     if (timing === 'unknown') return 'Schedule unavailable';
     const ended = timing === 'ended';
@@ -99,7 +107,8 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
     const date = Number.isFinite(timestamp) ? new Date(timestamp) : null;
     if (ended && (!date || !Number.isFinite(date.getTime()) || date.getTime() > now)) return 'Ended';
     if (!date || !Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
-    if (dateOnly || floatingDate) return <>{starting ? 'Scheduled start date:' : ended ? 'Scheduled closing date:' : 'Closing date:'} <time dateTime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time> · {floatingDate ? 'Time zone not specified' : 'Time not specified'}</>;
+    if (ended && (dateOnly || floatingDate) && now < eventCalendarEnd(recorded)) return 'Ended';
+    if (dateOnly || floatingDate) return <>{starting ? 'Scheduled start date:' : ended ? 'Ended · Scheduled closing date:' : 'Closing date:'} <time dateTime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time> · {floatingDate ? 'Time zone not specified' : 'Time not specified'}</>;
     return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? date.getTime() <= now ? 'Scheduled start was' : 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
         month: 'short', day: 'numeric', year: date.getFullYear() !== new Date(now).getFullYear() ? 'numeric' : undefined,
         hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
@@ -185,7 +194,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         const boundaries = events.flatMap(event => [
             parseEventTime(event.startAt),
             parseEventTime(event.endAt) + 1,
-            event.timing === 'ended' ? eventMonthEnd(eventMonthKey(event.endAt)) : NaN,
+            event.timing === 'ended' ? eventCalendarEnd(event.endAt) : NaN,
         ]);
         const next = Math.min(...boundaries.filter(value => Number.isFinite(value) && value > eventClock));
         const updateClock = () => {
