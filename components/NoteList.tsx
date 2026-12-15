@@ -4,7 +4,7 @@ import type { Note } from '../types';
 import * as api from '../api/client';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PlanningDraftForm } from './PlanningDraftForm';
-import { notifyPlanningUpdated } from '../utils/planningTools';
+import { notifyPlanningUpdated, revealPlanningFieldFeedback } from '../utils/planningTools';
 import { filterPlanningNotes, normalizeNoteSearchText } from '../utils/planningSearch';
 import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { useDialog } from '../hooks/useDialog';
@@ -168,6 +168,12 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             pane.scrollBy({ top: start - destination, behavior: 'instant' });
         });
     };
+    const revealNotePasteWarning = (field: HTMLElement, noticeId: string) => {
+        const element = field.closest<HTMLElement>('.ww-note-editor-expanded');
+        revealPlanningFieldFeedback(field, noticeId, element
+            ? { element, stickyStart: '.ww-note-editor-heading', stickyEnd: '.ww-planning-actions' }
+            : undefined);
+    };
     const expandedHeading = useRef<HTMLHeadingElement>(null);
     const expandedSaveError = useRef<HTMLParagraphElement>(null);
     const keepKeyboardSaveFocus = useRef(false);
@@ -251,6 +257,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                     const exceedsTitleLimit = field.value.length - (end - start) + pasted.length > NOTE_TITLE_LIMIT;
                     if (exceedsTitleLimit || pasted !== raw) event.preventDefault();
                     setTitlePasteWarning(exceedsTitleLimit);
+                    if (exceedsTitleLimit) revealNotePasteWarning(field, `${prefix}-title-paste-warning`);
                     if (!exceedsTitleLimit && pasted !== raw) {
                         field.setRangeText(pasted, start, end, 'end');
                         update({ ...draft, title: field.value });
@@ -261,6 +268,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                     if (field.value.length - (field.selectionEnd - field.selectionStart) + inserted.length > NOTE_LIMIT) {
                         event.preventDefault();
                         setPasteWarning(true);
+                        revealNotePasteWarning(field, `${prefix}-paste-warning`);
                     } else setPasteWarning(false);
                 }} onChange={event => { setPasteWarning(false); update({ ...draft, content: event.target.value }); }} />{pasteWarning && <p id={`${prefix}-paste-warning`} role="status">Nothing was added. Paste a shorter selection or free up space in this note first.</p>}</div></div>
                 <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={event => {
