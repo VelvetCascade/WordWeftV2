@@ -1,6 +1,7 @@
 import { sceneDisplayTitle } from './storyTimeline.ts';
 import type { Character, Chapter, Note, Scene } from '../types';
 import { chapterSearchNumber } from './chapterSearchNumber.ts';
+import { decodeDisplayEntities } from './storyDisplayTitle.ts';
 
 export function parseCharacterAliases(value: string): string[] {
     const seen = new Set<string>();
@@ -30,7 +31,7 @@ export function filterPlanningCharacters(characters: (Character & { aliases?: st
 }
 export function planningSceneChapterLabel(chapter: Chapter, index: number) {
     const fallback = `Chapter ${index + 1}`;
-    const title = chapter.title?.trim();
+    const title = typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '';
     return title && title !== fallback ? `${fallback}: ${title}` : fallback;
 }
 export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: string, characterId: string, chapters: Chapter[], characters: Character[]) {

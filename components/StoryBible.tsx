@@ -13,6 +13,25 @@ import '../styles/story-planning.css';
 const MAX_LINKED_CHARACTERS = 20;
 const STORY_DETAIL_TITLE_LIMIT = 120;
 const STORY_DETAIL_BODY_LIMIT = 3000;
+
+function revealBiblePasteNotice(field: HTMLElement, noticeId: string) {
+    requestAnimationFrame(() => {
+        const notice = document.getElementById(noticeId);
+        if (!notice || document.activeElement !== field) return;
+        const viewport = window.visualViewport;
+        const offset = viewport?.offsetTop ?? 0;
+        const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
+        const dock = document.querySelector('.v2-bottom-nav');
+        const header = document.querySelector('.v2-nav-wrap');
+        const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+        const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
+        const fieldTop = field.getBoundingClientRect().top;
+        const noticeEnd = notice.getBoundingClientRect().bottom;
+        const shift = fieldTop < top || noticeEnd - fieldTop > bottom - top
+            ? fieldTop - top : Math.max(0, noticeEnd - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+}
 const hasPlanningId = <T extends { id: string }>(record: T): boolean =>
     Boolean(record && typeof record.id === 'string' && record.id.trim());
 const knownLinkIds = (value: unknown): string[] => Array.isArray(value)
@@ -163,7 +182,10 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
                         const selection = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
                         const overLimit = field.value.length - selection + text.length > STORY_DETAIL_TITLE_LIMIT;
                         setTitlePasteWarning(overLimit);
-                        if (overLimit) event.preventDefault();
+                        if (overLimit) {
+                            event.preventDefault();
+                            revealBiblePasteNotice(field, `${prefix}-title-paste-warning`);
+                        }
                     }} placeholder="What changes or becomes known?" />{titlePasteWarning && <p id={`${prefix}-title-paste-warning`} role="status" className="ww-bible-help">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}</div>
                 <div className="ww-planning-field"><div className="flex flex-wrap items-baseline justify-between gap-x-2"><label htmlFor={`${prefix}-detail`}>Detail</label><small id={`${prefix}-detail-count`}>{draft.detail.length.toLocaleString()} of {STORY_DETAIL_BODY_LIMIT.toLocaleString()} characters</small></div><textarea dir="auto" id={`${prefix}-detail`} rows={5} maxLength={STORY_DETAIL_BODY_LIMIT} value={draft.detail}
                     aria-describedby={`${prefix}-detail-count${detailPasteWarning ? ` ${prefix}-detail-paste-warning` : ""}`}
@@ -174,7 +196,10 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
                         const selection = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
                         const overLimit = field.value.length - selection + text.length > STORY_DETAIL_BODY_LIMIT;
                         setDetailPasteWarning(overLimit);
-                        if (overLimit) event.preventDefault();
+                        if (overLimit) {
+                            event.preventDefault();
+                            revealBiblePasteNotice(field, `${prefix}-detail-paste-warning`);
+                        }
                     }} />{detailPasteWarning && <p id={`${prefix}-detail-paste-warning`} role="status" className="ww-bible-help">Nothing was pasted. Shorten what you copied or make room in your detail first.</p>}</div>
                 <fieldset aria-describedby={linkDescriptions || undefined}><legend>Linked characters {draft.kind === 'RELATIONSHIP' ? '(choose two)' : draft.kind === 'CHARACTER' || draft.kind === 'MOTIVATION' ? '(at least one)' : '(optional)'}</legend><PlanningLoadState loading={cast.loading} error={cast.loadError} retry={cast.retry} label="character choices" />{partialCast && <div className="ww-studio-alert"><p role="status">Some character choices couldn’t be shown.</p><button type="button" className="min-h-11 focus-visible:outline focus-visible:outline-2" aria-disabled={cast.loading || undefined} onClick={() => { if (!cast.loading) cast.retry(); }}>Retry missing character choices</button></div>}<div className="ww-bible-cast">{castRecords.map(character => <button key={character.id} type="button" dir="auto" aria-pressed={draft.characterIds.includes(character.id)} onClick={() => update({ ...draft, characterIds: draft.characterIds.includes(character.id) ? draft.characterIds.filter(id => id !== character.id) : [...draft.characterIds, character.id] })}>{storyBibleCharacterName(character.name) || "Character unavailable"}</button>)}{!castChoicesUnverified && unverifiedCharacterIds.map(id => <button type="button" key={id} onClick={() => update({ ...draft, characterIds: draft.characterIds.filter(value => value !== id) })}>Remove unavailable character</button>)}</div>{unavailableLinks && <p id={`${prefix}-unavailable-links`} className="ww-bible-help font-semibold" role="status">Remove the unavailable character {unverifiedCharacterIds.length === 1 ? 'link' : 'links'} before saving. Your other links and entry text stay unchanged.</p>}{castChoicesUnverified && unverifiedCharacterIds.length > 0 && <p className="ww-bible-help" role="status">{(cast.loadError || partialCast) && !cast.loading ? 'Existing links are kept. Retry character choices to check which links are available.' : 'Existing links are kept while character choices load.'}</p>}{!castChoicesUnverified && !castRecords.length && <p className="ww-bible-help">Add your cast in Characters, or choose World & lore for an entry without a character.</p>}{relationshipCount !== null && <p id={`${prefix}-relationship-count`} className="ww-bible-help" role="status">{relationshipCount} of 2 linked characters.{relationshipCount > 2 ? ` Remove ${relationshipCount - 2} linked ${relationshipCount === 3 ? 'character' : 'characters'} to save.` : ''}</p>}{showLinkLimit && <p id={`${prefix}-link-limit`} className="ww-bible-help font-semibold" role="status">{overLinkLimit ? `An entry can link up to ${MAX_LINKED_CHARACTERS} characters. Remove ${draft.characterIds.length - MAX_LINKED_CHARACTERS} to save.` : `Linked ${MAX_LINKED_CHARACTERS} characters, the limit for one entry.`}</p>}</fieldset>
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-reveal`}>Reader reveal</label><select id={`${prefix}-reveal`} value={draft.revealChapterId} onChange={event => update({ ...draft, revealChapterId: event.target.value })}><option value="">Available from the start</option>{chapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>After {chapter.label}{chapter.status !== 'published' ? ' · not released' : ''}</option>)}{draft.revealChapterId && !chapters.some(chapter => chapter.id === draft.revealChapterId) && <option value={draft.revealChapterId}>Previously selected chapter · unavailable</option>}</select><small>{draft.visibility === 'PRIVATE' ? 'Private entries remain visible only to you, regardless of the reveal rule.' : 'Readers must complete this published chapter. Draft and unavailable chapter reveals stay hidden. Secret details also require an explicit reveal.'}</small></div>

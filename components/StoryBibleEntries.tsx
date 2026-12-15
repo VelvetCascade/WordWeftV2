@@ -2,11 +2,12 @@ import React from 'react';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import type { Character, Chapter, StoryBibleEntry } from '../types';
 import { bibleKinds } from '../utils/storyBible';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 export function storyBibleChapterLabel(chapter: Chapter, index: number) {
     const canonical = `Chapter ${index + 1}`;
     const fallback = `Chapter ${(index + 1).toLocaleString()}`;
-    const title = typeof chapter.title === 'string' ? chapter.title.trim() : '';
+    const title = typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '';
     return title && title !== canonical && title !== fallback ? `${fallback}: ${title}` : fallback;
 }
 
