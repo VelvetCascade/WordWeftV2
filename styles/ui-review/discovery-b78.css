@@ -4,4 +4,11 @@
         flex-wrap: wrap;
         overflow: visible;
     }
+
+    .ww-app .v2-discovery .v2-genre-tabs > button {
+        min-inline-size: min(44px, 100%);
+        max-inline-size: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
 }
