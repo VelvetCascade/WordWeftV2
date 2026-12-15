@@ -407,6 +407,22 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const copyLinkReceipt = useRef<HTMLSpanElement>(null);
     const publicLinkInput = useRef<HTMLInputElement>(null);
     const copyLinkError = useRef<HTMLParagraphElement>(null);
+    const deviceShareButton = useRef<HTMLButtonElement>(null);
+    const deviceShareError = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const panel = sharePanelRef.current;
+        const button = deviceShareButton.current;
+        const notice = deviceShareError.current;
+        if (!isOpen || activeTab !== 'quick' || !nativeShareError || !panel || !button || !notice || document.activeElement !== button) return;
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const bottom = top + panel.clientHeight;
+        const buttonTop = button.getBoundingClientRect().top;
+        const noticeEnd = notice.getBoundingClientRect().bottom;
+        const shift = buttonTop < top + 4 || noticeEnd - buttonTop > panel.clientHeight - 8
+            ? buttonTop - top - 4
+            : Math.max(0, noticeEnd - bottom + 4);
+        if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+    }, [activeTab, isOpen, nativeShareError]);
     useLayoutEffect(() => {
         const panel = sharePanelRef.current;
         const field = publicLinkInput.current;
@@ -632,12 +648,12 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </div>
 
                             {typeof navigator !== 'undefined' && navigator.share && (
-                                <button type="button" onClick={handleNativeShare} aria-describedby={nativeShareError ? `${tabId}-native-share-error` : undefined} aria-disabled={nativeSharePending || undefined} aria-busy={nativeSharePending || undefined} className="w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary flex items-center justify-center gap-2 max-[180px]:flex-col max-[180px]:gap-1 max-[180px]:px-1 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                                <button ref={deviceShareButton} type="button" onClick={handleNativeShare} aria-describedby={nativeShareError ? `${tabId}-native-share-error` : undefined} aria-disabled={nativeSharePending || undefined} aria-busy={nativeSharePending || undefined} className="w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary flex items-center justify-center gap-2 max-[180px]:flex-col max-[180px]:gap-1 max-[180px]:px-1 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                                     <ShareIcon className="w-5 h-5 shrink-0" aria-hidden="true" /> {nativeSharePending ? 'Opening share options…' : 'Share via…'}
                                 </button>
                             )}
 
-                            {nativeShareError && <p id={`${tabId}-native-share-error`} role="alert" className="[overflow-wrap:anywhere] rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
+                            {nativeShareError && <p ref={deviceShareError} id={`${tabId}-native-share-error`} role="alert" className="[overflow-wrap:anywhere] rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
 
                             <div className="ww-share-channels grid grid-cols-5 gap-3 max-[480px]:gap-x-[8px] max-[480px]:[&>a>div]:size-[44px] max-[480px]:[&>button>div]:size-[44px] max-[480px]:[&>a>div>svg]:size-[22px] max-[480px]:[&>button>div>svg]:size-[22px]">
                                 <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></a>

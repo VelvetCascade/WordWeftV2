@@ -5,7 +5,7 @@ import { decodeDisplayEntities } from './storyDisplayTitle.ts';
 
 export function parseCharacterAliases(value: string): string[] {
     const seen = new Set<string>();
-    return value.split(',').map(alias => alias.trim()).filter(alias => {
+    return value.split(/[,،，、]/u).map(alias => alias.trim()).filter(alias => {
         const key = alias.toLocaleLowerCase().normalize('NFC');
         if (!alias || seen.has(key)) return false;
         seen.add(key); return true;
