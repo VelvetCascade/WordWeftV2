@@ -13,6 +13,7 @@ export type AdminActionTarget = {
 };
 
 const inputLimits = { reason: 1000, note: 2000 } as const;
+const expectedDecisionState = { SUSPEND: 'SUSPENDED', REINSTATE: 'ACTIVE', REMOVE: 'REMOVED', RESTORE: 'AVAILABLE' } as const;
 type DecisionInput = keyof typeof inputLimits;
 
 export const AdminDecisionModal: React.FC<{
@@ -46,6 +47,7 @@ export const AdminDecisionModal: React.FC<{
     </small>
   );
   const [saving, setSaving] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
@@ -66,7 +68,7 @@ export const AdminDecisionModal: React.FC<{
   const isRemoval = target.action === 'REMOVE' || target.action === 'SUSPEND';
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (saving || confirmDiscard || reason.trim().length < 10) return;
+    if (saving || confirmDiscard || unconfirmed || reason.trim().length < 10) return;
     setSaving(true); setError('');
     const payload: AdminModerationDecision = {
       action: target.action, reason: reason.trim(), note: note.trim(),
@@ -76,6 +78,12 @@ export const AdminDecisionModal: React.FC<{
       const result = await (target.kind === 'USER'
         ? moderateAdminUser(target.id, payload)
         : moderateAdminStory(target.id, payload));
+      if (result?.targetType !== target.kind || result.targetId !== target.id || result.action !== target.action ||
+        result.state !== expectedDecisionState[target.action] || typeof result.auditRecorded !== 'boolean') {
+        setUnconfirmed(true);
+        setError('WordWeft couldn’t verify this action. Your draft is still here. Check the current status before making another decision.');
+        return;
+      }
       onComplete(result);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The action could not be saved.');
@@ -116,7 +124,7 @@ export const AdminDecisionModal: React.FC<{
         <div className="ac-dialog-actions">
           <button type="button" onClick={requestClose} disabled={saving}>Cancel</button>
           <button type="submit" className={`${isRemoval ? 'ac-danger' : 'ac-primary'} aria-busy:cursor-wait aria-busy:opacity-50`}
-            disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-busy={saving || undefined}
+            disabled={unconfirmed || reason.trim().length < 10} aria-disabled={saving || undefined} aria-busy={saving || undefined}
             aria-describedby={saving ? 'ac-decision-pending-draft' : error ? 'ac-decision-save-error' : undefined}>
             {saving ? 'Applying action…' : target.action === 'SUSPEND' ? 'Suspend member'
               : target.action === 'REINSTATE' ? 'Reinstate member'
