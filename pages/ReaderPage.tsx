@@ -1206,6 +1206,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
     const contentsDialogRef = useDialog(isTocVisible, closeContents);
     const preferencesDialogRef = useDialog(isSettingsPanelVisible, () => setIsSettingsPanelVisible(false));
+    useLayoutEffect(() => {
+        if (!isSettingsPanelVisible || (fontSize > MIN_READER_TEXT_SIZE && fontSize < MAX_READER_TEXT_SIZE)) return;
+        const dialog = preferencesDialogRef.current;
+        const id = fontSize >= MAX_READER_TEXT_SIZE ? 'reader-max-text-size' : 'reader-min-text-size';
+        const control = document.activeElement;
+        if (!dialog || !control || !dialog.contains(control) || control.getAttribute('aria-describedby') !== id) return;
+        const notice = dialog.querySelector<HTMLElement>(`#${id}`);
+        if (!notice) return;
+        const top = dialog.getBoundingClientRect().top + dialog.clientTop;
+        const bottom = top + dialog.clientHeight;
+        const noticeEnd = notice.getBoundingClientRect().bottom;
+        if (noticeEnd > bottom - 4) dialog.scrollBy({ top: noticeEnd - bottom + 4, behavior: 'instant' });
+    }, [fontSize, isSettingsPanelVisible, preferencesDialogRef]);
     const contentsPresent = usePresence(isTocVisible);
     useLayoutEffect(() => {
         if (!isTocVisible) return;
@@ -3383,10 +3396,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <strong aria-live="polite">{fontSize.toLocaleString()}px</strong>
                             <button type="button" aria-label="Increase text size" aria-describedby={fontSize >= MAX_READER_TEXT_SIZE ? "reader-max-text-size" : undefined} aria-disabled={fontSize >= MAX_READER_TEXT_SIZE || undefined} tabIndex={fontSize >= MAX_READER_TEXT_SIZE ? -1 : 0} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { if (!(fontSize >= MAX_READER_TEXT_SIZE)) changeAppearance(() => setFontSize(size => Math.min(MAX_READER_TEXT_SIZE, size + 1))); }}>A+</button>
                         </div>
-                        <button type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" aria-disabled={fontSize === defaultReaderTextSize() || undefined} onClick={() => { const defaultSize = defaultReaderTextSize(); if (fontSize !== defaultSize) changeAppearance(() => setFontSize(defaultSize)); }}>Reset text size</button>
-                        <p id="reader-text-size-range">Text size ranges from {MIN_READER_TEXT_SIZE.toLocaleString()} to {MAX_READER_TEXT_SIZE.toLocaleString()} pixels.</p>
                         {fontSize <= MIN_READER_TEXT_SIZE && <p id="reader-min-text-size">Minimum text size</p>}
                         {fontSize >= MAX_READER_TEXT_SIZE && <p id="reader-max-text-size">Maximum text size</p>}
+                        <button type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" aria-disabled={fontSize === defaultReaderTextSize() || undefined} onClick={() => { const defaultSize = defaultReaderTextSize(); if (fontSize !== defaultSize) changeAppearance(() => setFontSize(defaultSize)); }}>Reset text size</button>
+                        <p id="reader-text-size-range">Text size ranges from {MIN_READER_TEXT_SIZE.toLocaleString()} to {MAX_READER_TEXT_SIZE.toLocaleString()} pixels.</p>
                     </div>
                     <div className="reader-setting-group">
                         <label>Typeface</label>
