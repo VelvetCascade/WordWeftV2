@@ -93,8 +93,6 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         form.scrollBy({ top: (bothFit ? error.bottom - bottom : field.top - top) + 4, behavior: 'instant' });
     }, [isOpen, timeError]);
 
-    if (!present) return null;
-
     const { nextReleaseTime, releaseDayKey: currentDay, releaseCalendarDate: currentCalendar, floatingRelease } = storyReleasePresentation(isRescheduling ? initialScheduledAt : undefined);
     const currentRelease = Number.isFinite(nextReleaseTime) ? new Date(nextReleaseTime) : null;
     const rawReleaseMonth = isRescheduling && typeof initialScheduledAt === 'string' ? initialScheduledAt.trim() : '';
@@ -102,14 +100,31 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     const unchangedReleaseTime = !!currentRelease && localValue === localScheduleInputValue(currentRelease);
     const repeatedOffset = unchangedReleaseTime ? null : repeatedLocalTimeOffset(localValue);
     const selectedInstant = localValue ? new Date(localValue) : null;
-    const selectedTime = selectedInstant && Number.isFinite(selectedInstant.getTime()) && localScheduleInputValue(selectedInstant) === localValue.slice(0, 16)
+    const normalizesToDifferentTime = !!selectedInstant && Number.isFinite(selectedInstant.getTime())
+        && localScheduleInputValue(selectedInstant) !== localValue.slice(0, 16);
+    const nonexistentTime = normalizesToDifferentTime && /^[1-9]\d{3}-/u.test(localValue);
+    const nonexistentTimeMessage = 'This time does not exist because the clocks go forward. Choose a different release time.';
+    const selectedTime = selectedInstant && Number.isFinite(selectedInstant.getTime()) && !normalizesToDifferentTime
         ? { label: new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' }).format(selectedInstant), iso: selectedInstant.toISOString() }
         : null;
     let timeWindowHint = '';
-    if (selectedTime && !unchangedReleaseTime && !timeError) {
+    if (selectedInstant && !nonexistentTime && !unchangedReleaseTime && !timeError) {
         try { toUtcSchedule(localValue); }
         catch (reason) { timeWindowHint = reason instanceof Error ? reason.message : 'Choose a time within the release window.'; }
     }
+    const timeFeedbackId = timeWindowHint ? 'chapter-release-window-hint'
+        : nonexistentTime && !timeError ? 'chapter-release-nonexistent-time'
+        : repeatedOffset ? 'chapter-release-repeated-time' : null;
+    React.useLayoutEffect(() => {
+        const field = timeInput.current;
+        const pane = field?.closest('form');
+        if (isOpen && field && pane && timeFeedbackId) {
+            revealPlanningFieldFeedback(field, timeFeedbackId, { element: pane });
+        }
+    }, [isOpen, localValue, timeFeedbackId]);
+
+    if (!present) return null;
+
     const currentReleaseLabel = currentRelease
         ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(currentRelease)
         : '';
@@ -121,7 +136,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         try {
             scheduledAt = toUtcSchedule(localValue);
             if (localScheduleInputValue(new Date(scheduledAt)) !== localValue.slice(0, 16)) {
-                throw new Error('This local time does not exist because the clocks change. Choose a different release time.');
+                throw new Error(nonexistentTimeMessage);
             }
         } catch (failure) {
             setTimeError(failure instanceof Error ? failure.message : 'Choose a valid release time.');
@@ -160,16 +175,14 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <input
                     id="chapter-release-time"
                     ref={timeInput}
-                    aria-invalid={!!timeError || undefined}
+                    aria-invalid={!!timeError || nonexistentTime || undefined}
                     type="datetime-local"
                     value={localValue}
-                    aria-describedby={`chapter-release-zone chapter-release-window${selectedTime ? ' chapter-release-selected' : ''}${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : timeWindowHint ? ' chapter-release-window-hint' : ''}`}
+                    aria-describedby={`chapter-release-zone chapter-release-window${selectedTime ? ' chapter-release-selected' : ''}${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : timeWindowHint ? ' chapter-release-window-hint' : nonexistentTime ? ' chapter-release-nonexistent-time' : ''}`}
                     onChange={event => {
                         const field = event.currentTarget;
                         const next = field.value;
                         if (next !== localValue) {
-                            const pane = field.closest('form');
-                            if (pane) revealPlanningFieldFeedback(field, 'chapter-release-window-hint', { element: pane });
                             setConfirmed(false);
                             setError('');
                             setErrorDetail('');
@@ -185,6 +198,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <small id="chapter-release-window">Choose a time at least {(2).toLocaleString()} minutes from now and within the next year.</small>
                 {selectedTime && <p id="chapter-release-selected" className="text-sm">Selected local time: <time dateTime={selectedTime.iso}>{selectedTime.label}</time></p>}
                 {timeWindowHint && <small id="chapter-release-window-hint" role="status">{timeWindowHint}</small>}
+                {nonexistentTime && !timeError && <small id="chapter-release-nonexistent-time" role="status">{nonexistentTimeMessage}</small>}
                 {repeatedOffset && <small id="chapter-release-repeated-time" role="status">This time occurs twice when the clocks go back. WordWeft uses the first occurrence ({repeatedOffset}).</small>}
                 {unchangedReleaseTime && <small id="chapter-release-unchanged">Choose a different date or time to update this schedule.</small>}
                 {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" aria-describedby="chapter-schedule-public-scope" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
