@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import React, { useEffect, useRef, useState } from 'react';
@@ -55,6 +56,15 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     const timeInput = useRef<HTMLInputElement>(null);
     const timeErrorNotice = useRef<HTMLDivElement>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const scheduleAction = useRef<HTMLButtonElement>(null);
+    React.useLayoutEffect(() => {
+        const button = scheduleAction.current;
+        const pane = button?.closest('form');
+        const statusId = isSubmitting ? 'chapter-schedule-busy' : error ? 'chapter-schedule-save-error' : null;
+        if (isOpen && statusId && button && pane) {
+            revealPlanningFieldFeedback(button, statusId, { element: pane });
+        }
+    }, [error, isOpen, isSubmitting]);
     const [confirmed, setConfirmed] = useState(false);
     const dialogRef = useDialog(isOpen, onClose, !isSubmitting);
     const present = usePresence(isOpen);
@@ -155,8 +165,11 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     value={localValue}
                     aria-describedby={`chapter-release-zone chapter-release-window${selectedTime ? ' chapter-release-selected' : ''}${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : timeWindowHint ? ' chapter-release-window-hint' : ''}`}
                     onChange={event => {
-                        const next = event.currentTarget.value;
+                        const field = event.currentTarget;
+                        const next = field.value;
                         if (next !== localValue) {
+                            const pane = field.closest('form');
+                            if (pane) revealPlanningFieldFeedback(field, 'chapter-release-window-hint', { element: pane });
                             setConfirmed(false);
                             setError('');
                             setErrorDetail('');
@@ -181,7 +194,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 {error && <div id="chapter-schedule-save-error" dir="auto" className="ww-schedule-error text-start [overflow-wrap:anywhere]" role="alert">{error}{errorDetail && <span dir="auto" className="mt-1 block text-start">{errorDetail}</span>}</div>}
                 <div className="ww-schedule-actions">
                     <button type="button" onClick={onClose} disabled={isSubmitting}>Keep editing</button>
-                    <button type="submit" aria-describedby={isSubmitting ? "chapter-schedule-busy" : releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime ? "chapter-release-confirm-hint" : error ? "chapter-schedule-save-error" : undefined} disabled={unchangedReleaseTime || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70">{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
+                    <button ref={scheduleAction} type="submit" aria-describedby={isSubmitting ? "chapter-schedule-busy" : releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime ? "chapter-release-confirm-hint" : error ? "chapter-schedule-save-error" : undefined} disabled={unchangedReleaseTime || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70">{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
                 </div>
             </form>
         </div>
