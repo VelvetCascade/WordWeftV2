@@ -17,7 +17,7 @@ const paragraphs = (text, { preserveLines = false } = {}) => {
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
   const paragraphOptions = { preserveLines: true };
-  if (!/<(?:span|details|pre|h[1-6])\b/i.test(source)) return paragraphs(source, paragraphOptions);
+  if (!/<(?:span|details|pre|table|h[1-6])\b/i.test(source)) return paragraphs(source, paragraphOptions);
 
   // The public text fallback strips markup. Keep the Reader's spoiler and disclosure behavior.
   let changed = false;
@@ -44,12 +44,36 @@ const chapterPreviewParagraphs = content => {
     if (node.name === 'br') return '\n';
     return node.children.map(codeText).join('');
   };
+  const tableCellSpan = (attributes, name) => {
+    const value = String(attributes[name] ?? '').trim();
+    const span = /^\d{1,3}$/.test(value) ? Number(value) : 0;
+    return span > 1 && span <= 100 ? ` ${name}="${span}"` : '';
+  };
+  const tableMarkup = node => {
+    if (node.type !== 'tag') return '';
+    const tag = node.name;
+    if (tag === 'td' || tag === 'th') {
+      const scope = tag === 'th' && ['row', 'col', 'rowgroup', 'colgroup'].includes(node.attribs.scope) ? ` scope="${node.attribs.scope}"` : '';
+      const spans = tableCellSpan(node.attribs, 'colspan') + tableCellSpan(node.attribs, 'rowspan');
+      return `<${tag}${scope}${spans} dir="auto">${renderChunks(node.children.flatMap(project))}</${tag}>`;
+    }
+    if (tag === 'caption') return `<caption dir="auto">${renderChunks(node.children.flatMap(project))}</caption>`;
+    if (['thead', 'tbody', 'tfoot', 'tr'].includes(tag)) return `<${tag}>${node.children.map(tableMarkup).join('')}</${tag}>`;
+    return '';
+  };
   const project = node => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
     if (node.type !== 'tag') return [];
     if (isInlineSpoiler(node)) {
       changed = true;
       return ['[Spoiler hidden]'];
+    }
+    if (node.name === 'table') {
+      changed = true;
+      const content = node.children.map(tableMarkup).join('');
+      if (!content) return [];
+      const label = node.children.some(child => child.type === 'tag' && child.name === 'caption') ? '' : ' aria-label="Chapter table"';
+      return [{ html: `<div class="seo-preview-table" tabindex="0" role="region" aria-label="Table in chapter preview"><table${label}>${content}</table></div>` }];
     }
     if (node.name === 'pre') {
       changed = true;
