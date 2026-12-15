@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 
@@ -700,7 +701,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const query = libraryQuery.trim();
     if (!meetsMinimumSearchLength(query) || query.length > 200) {
       setLibrarySearchError(!meetsMinimumSearchLength(query) ? 'Enter at least two characters to search.' : `Use ${(200).toLocaleString()} characters or fewer to search.`);
-      librarySearchInput.current?.focus();
+      const field = librarySearchInput.current;
+      if (field) {
+        field.focus({ preventScroll: true });
+        revealPlanningFieldFeedback(field, 'catalog-search-hint');
+      }
       return;
     }
     setLibrarySearchError('');
@@ -821,13 +826,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 if (input.value.length - (end - start) + text.length > 200) {
                   event.preventDefault();
                   setLibrarySearchError(libraryPasteLimitWarning);
+                  revealPlanningFieldFeedback(input, 'catalog-search-hint');
                 } else if (text !== raw) {
                   event.preventDefault();
                   input.setRangeText(text, start, end, 'end');
                   setLibraryQuery(input.value);
                   setLibrarySearchError('');
                 }
-              }} aria-invalid={!!librarySearchError || undefined}
+              }} aria-invalid={!!librarySearchError && librarySearchError !== libraryPasteLimitWarning || undefined}
               onCompositionStart={() => { composingLibrarySearch.current = true; }}
               onCompositionEnd={event => { if (!composingLibrarySearch.current) event.currentTarget.value = libraryQuery; composingLibrarySearch.current = false; }}
               onKeyDown={event => {
@@ -835,6 +841,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 if (event.key === 'Escape' && (libraryQuery || blockedPaste) && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
                     && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !composingLibrarySearch.current) {
                   event.preventDefault();
+                  if (event.repeat) return;
                   if (!blockedPaste) setLibraryQuery('');
                   setLibrarySearchError('');
                   return;
@@ -850,11 +857,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
               }} placeholder="Search stories" aria-label="Search the library" aria-describedby={librarySearchError ? 'catalog-search-hint catalog-search-fields' : 'catalog-search-fields'} />
             <button type="submit">Search</button>
           </form>
+          {librarySearchError && <p id="catalog-search-hint" role="status" className="text-sm text-accent mt-2">{librarySearchError}</p>}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
             <p id="catalog-search-fields" className="text-xs text-text-body dark:text-dark-text-body">Search by title, genre, tag, or summary.{selectedGenres[0] && <> Search looks across all genres, not just <bdi dir="auto">{browseGenreLabel(selectedGenres[0])}</bdi>.</>}</p>
             {libraryQuery && <button type="button" aria-label="Clear story search" className="min-h-11 shrink-0 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => { composingLibrarySearch.current = false; composingLibraryEnter.current = false; setLibraryQuery(''); setLibrarySearchError(''); librarySearchInput.current?.focus(); }}>Clear</button>}
           </div>
-          {librarySearchError && <p id="catalog-search-hint" role="status" className="text-sm text-accent mt-2">{librarySearchError}</p>}
           {quickGenres.length > 0 && (
             <div className="ww-library-quick-genres">
               <span>Start with</span>
