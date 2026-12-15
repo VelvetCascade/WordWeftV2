@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../../utils/planningTools';
 import { manuscriptPlainText } from '../../utils/manuscriptText';
 import { releaseRatingLabel } from '../../utils/publishing';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -60,12 +61,16 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   useEffect(() => { setRevealedWarningKey(saved => saved === warningKey ? saved : null); }, [warningKey]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const postErrorId = React.useId();
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [action, setAction] = useState<'DELETE' | PostModerationAction | null>(null);
   const [reason, setReason] = useState('');
+  const reasonLimit = 1000;
+  const [reasonPasteExcess, setReasonPasteExcess] = useState(0);
+  const reasonPasteId = React.useId();
   const [actionError, setActionError] = useState('');
-  const dismissAction = () => { setAction(null); setActionError(''); };
+  const dismissAction = () => { setAction(null); setActionError(''); setReasonPasteExcess(0); };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainer = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -186,7 +191,11 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       }
       if (removeFromSaved && updated.saved === false) removeFromSaved(post.id, keyboardTrigger);
       else onUpdate(updated, reactionCommentCount);
-    } catch (err) { onUpdate(post, reactionCommentCount); setError(communityError(err)); } finally { setPending(false); }
+    } catch (err) {
+      onUpdate(post, reactionCommentCount);
+      setError(communityError(err));
+      if (keyboardTrigger) revealPlanningFieldFeedback(keyboardTrigger, postErrorId);
+    } finally { setPending(false); }
   };
   const [pendingVoteId, setPendingVoteId] = useState<string | null>(null);
   const [voteVerification, setVoteVerification] = useState<'idle' | 'needed' | 'unrecorded'>('idle');
@@ -500,7 +509,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
           <button ref={checkVoteButton} type="button" className="community-poll-option min-h-11 focus-visible:outline focus-visible:outline-2" aria-disabled={checkingVote || undefined} aria-busy={checkingVote || undefined} onClick={checkVote}>Check vote</button>
         </div>}<small ref={voteSummary} tabIndex={post.votedOptionId || voteVerification === 'unrecorded' ? -1 : undefined} className={post.votedOptionId || voteVerification === 'unrecorded' ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{mismatchedVoteTotal ? 'Vote total unconfirmed' : totalVotes !== null ? pollCountLabel(totalVotes) : 'Vote total unavailable'}{post.votedOptionId ? currentVoteLabel ? <> · Your vote: <bdi dir="auto">{currentVoteLabel}</bdi></> : ' · Your vote is recorded. The chosen option is unavailable.' : ' · Results'}{postLocked && ' · Voting is closed'}</> : voteVerification === 'needed' ? '' : voteVerification === 'unrecorded' ? <span role="status">{postLocked ? 'No vote is recorded. Voting is closed.' : pollVotingUnconfirmed ? 'No vote is recorded. Voting status is unavailable.' : 'No vote is recorded. You can choose an option now.'}</span> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : pollVotingUnconfirmed ? 'Voting status unavailable. Reload this discussion to check again.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
-      {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={() => react('like')} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label="Share discussion"><Share2 size={17} /><span>{sharing ? 'Sharing…' : 'Share'}</span></button></footer>}
+      {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={postLikeCountId} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={event => react('like', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label="Share discussion"><Share2 size={17} /><span>{sharing ? 'Sharing…' : 'Share'}</span></button></footer>}
       {active && <p ref={copyResultMessage} role="status" aria-atomic="true" className={shared ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{shared ? 'Discussion link copied.' : ''}</p>}
     </>}
     {manualShareUrl && <div className="px-4 pb-4 max-[245px]:px-2" onKeyDown={event => {
@@ -516,9 +525,28 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       </label>
       <button type="button" className="community-button min-h-11" onClick={event => hideManualShare(event.detail === 0 ? 'keyboard' : 'pointer')}>Hide link</button>
     </div>}
-    {error && !action && <p className="community-error" role="alert">{error}</p>}
+    {error && !action && <p id={postErrorId} className="community-error" role="alert" dir="auto">{error}</p>}
     {editing && circle && <CommunityComposer circles={[circle]} editing={post} onClose={() => setEditing(false)} onSaved={updated => onUpdate(updated)} />}
     <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={postTitle || (authorName ? `Post by ${authorName}` : 'Community post')} />
-    {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea required={action === 'REMOVE'} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)} /></label>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
+    {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <><label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea dir="auto" required={action === 'REMOVE'} maxLength={reasonLimit} value={reason} readOnly={pending} aria-describedby={reasonPasteExcess > 0 ? reasonPasteId : undefined} onChange={event => {
+      setReason(event.target.value);
+      setReasonPasteExcess(0);
+    }} onPaste={event => {
+      const field = event.currentTarget;
+      if (field.readOnly) return;
+      const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+      const excess = field.value.length - (field.selectionEnd - field.selectionStart) + text.length - reasonLimit;
+      if (excess <= 0) return;
+      event.preventDefault();
+      setReasonPasteExcess(excess);
+      const panel = field.closest<HTMLElement>('.community-modal');
+      if (panel) {
+        const heading = panel.querySelector('.community-modal-header');
+        revealPlanningFieldFeedback(field, reasonPasteId, {
+          element: panel,
+          stickyStart: heading && getComputedStyle(heading).position === 'sticky' ? '.community-modal-header' : undefined,
+        });
+      }
+    }} /></label>{reasonPasteExcess > 0 && <p id={reasonPasteId} role="status" className="community-field-error">Nothing was pasted. Shorten the copied text by {reasonPasteExcess.toLocaleString()} {reasonPasteExcess === 1 ? 'character' : 'characters'}.</p>}</>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : 'Confirm'}</button></div></form></CommunityModal>}
   </article>;
 };
