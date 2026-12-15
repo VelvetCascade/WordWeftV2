@@ -804,18 +804,24 @@ const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value 
     const validCalendar = !calendar || (Number.isFinite(calendar.getTime()) && calendar.toISOString().slice(0, 10) === prefix);
     const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
     const floatingTime = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value.trim());
-    const clock = useReleaseClock(validCalendar && !dateOnly && !floatingTime ? when : NaN);
-    if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(timestamp)) {
-        const month = new Date(`${timestamp}-01T00:00:00Z`);
-        return <span className="ww-manage-scheduled-time"><time dateTime={timestamp}>{month.toLocaleDateString(undefined, {
+    const month = /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(timestamp) ? new Date(`${timestamp}-01T00:00:00Z`) : null;
+    const nextMonth = month ? new Date(month) : null;
+    if (nextMonth) nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    // A date without a known time zone has passed only once it has ended even in UTC−12.
+    const dateWithoutZone = (dateOnly || floatingTime) && validCalendar ? calendar : null;
+    const cutoff = nextMonth ? nextMonth.getTime() + 12 * 3_600_000
+        : dateWithoutZone ? dateWithoutZone.getTime() + 36 * 3_600_000 : validCalendar ? when : NaN;
+    const clock = useReleaseClock(cutoff);
+    const passed = cutoff <= clock;
+    if (month) {
+        return <span className="ww-manage-scheduled-time">{passed && <>Scheduled month passed: </>}<time dateTime={timestamp}>{month.toLocaleDateString(undefined, {
             year: 'numeric', month: 'long', timeZone: 'UTC',
-        })}</time> · Release day and time unavailable</span>;
+        })}</time> · {passed ? 'Publication not confirmed' : 'Release day and time unavailable'}</span>;
     }
-    if ((dateOnly || floatingTime) && validCalendar && prefix && calendar) return <span className="ww-manage-scheduled-time">
-        <time dateTime={prefix}>{calendar.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time> · {floatingTime ? 'Release time zone unavailable' : 'Release time unavailable'}
+    if (dateWithoutZone && prefix) return <span className="ww-manage-scheduled-time">
+        {passed && <>Scheduled date passed: </>}<time dateTime={prefix}>{dateWithoutZone.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</time> · {passed ? 'Publication not confirmed' : floatingTime ? 'Release time zone unavailable' : 'Release time unavailable'}
     </span>;
     if (!validCalendar || !Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
-    const passed = when <= clock;
     return <span className="ww-manage-scheduled-time">{passed && <>Scheduled time passed: </>}<time dateTime={new Date(when).toISOString()}>{new Date(when).toLocaleString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
     })}</time></span>;
