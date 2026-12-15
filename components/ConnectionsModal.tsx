@@ -1,8 +1,9 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import '../styles/account-v2.css';
 import { useDialog } from '../hooks/useDialog';
 import { navigatePath } from '../utils/navigation';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import type { Author } from '../types';
 import { XMarkIcon, UserCircleIcon } from './icons/Icons';
 import * as api from '../api/client';
@@ -62,6 +63,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     const [connectionComposition, setConnectionComposition] = useState<string | null>(null);
     const composingConnectionQuery = useRef(false);
     const connectionInput = useRef<HTMLInputElement>(null);
+    useLayoutEffect(() => {
+        const field = connectionInput.current;
+        const pane = field?.closest<HTMLElement>('[data-connections-scroll]');
+        if (namePasteWarning && field && pane) {
+            revealPlanningFieldFeedback(field, 'connections-name-paste-limit', { element: pane });
+        }
+    }, [namePasteWarning]);
     const restoredVisit = useRef(false);
     useEffect(() => {
         setConnectionQuery(isOpen ? resumeVisit?.query ?? '' : '');
@@ -245,6 +253,10 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     ? 'WordWeft still couldn’t check this follow status. No new request was sent.'
                     : refused ? failure.message || 'This follow could not be updated.'
                         : 'WordWeft couldn’t confirm the change. Check follow status before trying again.' }));
+                const pane = trigger.closest<HTMLElement>('[data-connections-scroll]');
+                if (keyboard && pane) {
+                    revealPlanningFieldFeedback(trigger, `${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}`, { element: pane });
+                }
             }
         } finally {
             followRequests.current.delete(user.id);
@@ -286,7 +298,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                         <XMarkIcon className="w-5 h-5 text-gray-500" />
                     </button>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                <div data-connections-scroll className="min-h-0 flex-1 overflow-y-auto p-2">
                     {subjectName && !isOwnList && <p id="connections-modal-owner" className="px-3 pt-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{type === "followers" ? "People following " : "People followed by "}<bdi dir="auto">{subjectName}</bdi></p>}
                     {!showLoading && !error && (users.length > 8 || keepNameSearch) && <div className="p-3">
                         <label htmlFor="connections-name-search" className="text-sm font-semibold">Find a name</label>
@@ -319,6 +331,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                     || (!namePasteWarning && !(connectionComposition ?? connectionQuery))) return;
                                 event.preventDefault();
                                 event.stopPropagation();
+                                if (event.repeat) return;
                                 if (namePasteWarning) {
                                     setNamePasteWarning(false);
                                     return;
