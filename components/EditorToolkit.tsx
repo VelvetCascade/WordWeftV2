@@ -57,6 +57,11 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     const id = useId();
     const close = () => { formOpen.current = false; setOpen(false); };
     const dialog = useDialog(open, close);
+    useLayoutEffect(() => {
+        if (open && feedback?.kind === 'input') {
+            dialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+        }
+    }, [dialog, feedback, open]);
     const start = () => {
         const selected = editor.state.selection;
         const note = kind === 'footnote' && selected instanceof NodeSelection && selected.node.type.name === 'footnote' ? selected.node : null;
