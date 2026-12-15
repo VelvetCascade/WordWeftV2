@@ -140,6 +140,28 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
     const accessLabel = signedIn && chapter.accessLabel === 'SIGN_IN' ? 'FULL' : chapter.accessLabel ?? 'FULL';
     const likeCountDescription = React.useId();
     const likeErrorDescription = React.useId();
+    const likeControl = useRef<HTMLButtonElement>(null);
+    const likeFeedback = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const notice = likeFeedback.current;
+        if (!likeError || !notice || document.activeElement !== likeControl.current) return;
+        const viewport = window.visualViewport;
+        const offset = viewport?.offsetTop ?? 0;
+        const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
+        const dock = document.querySelector('.v2-bottom-nav');
+        const header = document.querySelector('.v2-nav-wrap');
+        const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+        const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
+        const bounds = notice.getBoundingClientRect();
+        if (bounds.top < top || bounds.bottom > bottom) {
+            if (notice.closest('.ww-story-contents-scroll')) {
+                notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+            } else {
+                const shift = bounds.top < top ? bounds.top - top : bounds.bottom - bottom;
+                window.scrollBy({ top: shift, behavior: 'instant' });
+            }
+        }
+    }, [likeError]);
     const likeCount = isStoryCounter(chapter.likesCount) ? chapter.likesCount.toLocaleString() : null;
     const viewCount = isStoryCounter(chapter.viewCount) ? chapter.viewCount : null;
     const commentCount = isStoryCounter(chapter.commentCount) ? chapter.commentCount : null;
@@ -153,13 +175,13 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
                 <div className="ww-chapter-timeline-meta"><span>Chapter {(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><span>{actionLabel}{showProgress && actionLabel !== chapterProgressText && <> · <span aria-hidden="true">{chapterProgressText}</span></>}</span></div>
                 <TitleHeading className="[overflow-wrap:anywhere]">{chapter.status === 'published' ? <a ref={currentChapterLinkRef} href={`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id)}`} data-chapter-read={chapter.id} aria-current={current ? "location" : undefined} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label={`${chapterName} — ${actionLabel}`} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onRead(event.detail === 0 && document.activeElement === event.currentTarget); } }}><bdi>{chapterName}</bdi></a> : <bdi>{chapterName}</bdi>}</TitleHeading>
                 {chapter.status === 'published' && <div className="ww-chapter-timeline-stats">
-                    {chapter.status === 'published' ? <button type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={isLikePending ? `${reactionNeedsCheck ? 'Checking' : 'Updating'} like for ${chapterName}` : reactionNeedsCheck ? `Check like for ${chapterName}` : `${!signedIn ? 'Sign in to like' : chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-describedby={[reactionNeedsCheck || likeCount === null ? undefined : likeCountDescription, likeError ? likeErrorDescription : undefined].filter(Boolean).join(' ') || undefined} aria-pressed={signedIn && !reactionNeedsCheck ? !!chapter.isLiked : undefined} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 max-[640px]:!min-h-11 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{isLikePending && <span aria-hidden="true">{reactionNeedsCheck ? 'Checking…' : 'Updating…'}</span>}{!isLikePending && reactionNeedsCheck && <span>Check like</span>}{!signedIn && <span aria-hidden="true">Sign in to like</span>}{reactionNeedsCheck ? null : likeCount === null ? (signedIn ? (chapter.isLiked ? 'Liked' : 'Like') : null) : <><span aria-hidden="true">{likeCount}</span><span id={likeCountDescription} className="sr-only">{likeCount} {chapter.likesCount === 1 ? 'like' : 'likes'}</span></>}</button>
+                    {chapter.status === 'published' ? <button ref={likeControl} type="button" onClick={() => onToggleLike(chapter.id)} aria-disabled={isLikePending || undefined} aria-busy={isLikePending} aria-label={isLikePending ? `${reactionNeedsCheck ? 'Checking' : 'Updating'} like for ${chapterName}` : reactionNeedsCheck ? `Check like for ${chapterName}` : `${!signedIn ? 'Sign in to like' : chapter.isLiked ? 'Unlike' : 'Like'} ${chapterName}`} aria-describedby={[reactionNeedsCheck || likeCount === null ? undefined : likeCountDescription, likeError ? likeErrorDescription : undefined].filter(Boolean).join(' ') || undefined} aria-pressed={signedIn && !reactionNeedsCheck ? !!chapter.isLiked : undefined} className={`aria-disabled:cursor-wait aria-disabled:opacity-70 max-[640px]:!min-h-11 ${chapter.isLiked ? 'is-liked' : ''}`}>{chapter.isLiked ? <HeartIconSolid className="w-3.5 h-3.5" /> : <HeartIcon className="w-3.5 h-3.5" />}{isLikePending && <span aria-hidden="true">{reactionNeedsCheck ? 'Checking…' : 'Updating…'}</span>}{!isLikePending && reactionNeedsCheck && <span>Check like</span>}{!signedIn && <span aria-hidden="true">Sign in to like</span>}{reactionNeedsCheck ? null : likeCount === null ? (signedIn ? (chapter.isLiked ? 'Liked' : 'Like') : null) : <><span aria-hidden="true">{likeCount}</span><span id={likeCountDescription} className="sr-only">{likeCount} {chapter.likesCount === 1 ? 'like' : 'likes'}</span></>}</button>
                         : <span><HeartIcon className="w-3.5 h-3.5" aria-hidden="true" />{likeCount === null ? 'Likes unavailable' : <><span className="sr-only">Likes: </span>{likeCount}</>}</span>}
                     <span><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" />{viewCount === null ? 'Views unavailable' : `${viewCount.toLocaleString()} ${viewCount === 1 ? 'view' : 'views'}`}</span>
                     <span><ChatBubbleLeftIcon className="w-3.5 h-3.5" aria-hidden="true" />{commentCount === null ? 'Comments unavailable' : `${commentCount.toLocaleString()} ${commentCount === 1 ? 'comment' : 'comments'}`}</span>
                     {isStoryCounter(chapter.wordCount) && chapter.wordCount > 0 && <span>· {Math.ceil(chapter.wordCount / 230).toLocaleString()} min</span>}
                 </div>}
-                {likeError && <p id={likeErrorDescription} role="alert" className="mt-2 text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{likeError}</p>}
+                {likeError && <p ref={likeFeedback} id={likeErrorDescription} role="alert" className="mt-2 text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{likeError}</p>}
                 {showProgress && <div className="ww-chapter-timeline-progress" role="progressbar" aria-label={`Reading progress for chapter ${(index + 1).toLocaleString()}: ${chapterName}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progressValue)} aria-valuetext={chapterProgressText}><span style={{ width: `${Math.min(100, progressValue)}%` }} /></div>}
             </div>
             {releaseStatusUnavailable ? <span aria-hidden="true" className="ww-chapter-access-icon inline-grid h-5 w-5 place-items-center rounded-full border border-current text-xs font-bold">?</span>

@@ -309,9 +309,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             ? (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'ch_' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36))
             : initialChapterId
     );
-    const isNewChapter = initialChapterId === 'new' && (!currentUser.writtenBooks?.find(b => b.id === bookId)?.chapters.some(c => c.id === chapterId));
-
-    const book = currentUser.writtenBooks?.find(b => b.id === bookId);
+    const book = currentUser.writtenBooks?.find(b => b?.id === bookId);
+    const isNewChapter = initialChapterId === 'new' && !book?.chapters.some(c => c.id === chapterId);
     const chapter = isNewChapter ? null : book?.chapters.find(c => c.id === chapterId);
     const hasKnownChapterVisibility = isNewChapter || (chapter && ['draft', 'scheduled', 'published'].includes(chapter.status));
     const canReviewVisibility = hasKnownChapterVisibility && (book?.publicationStatus === 'draft' || book?.publicationStatus === 'published');

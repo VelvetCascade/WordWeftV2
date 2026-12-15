@@ -616,7 +616,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const instagramLink = profileSocialLink('instagram', author.socials?.instagram);
     const threadsLink = profileSocialLink('threads', author.socials?.threads);
     const hasSocials = Boolean(twitterLink || instagramLink || threadsLink);
-    const publicShelfLabel = (name: unknown) => typeof name === "string" && name.trim() ? name.trim().normalize('NFC') : "Untitled public shelf";
+    const publicShelfLabel = (name: unknown) => (typeof name === "string" ? decodeDisplayEntities(name).trim().normalize('NFC') : "") || "Untitled public shelf";
     const publicShelfHeadingId = (id: string) => "author-shelf-" + encodeURIComponent(id);
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
     const readerLevel = typeof publicStats?.readerLevel === 'string' ? publicStats.readerLevel.trim() : '';

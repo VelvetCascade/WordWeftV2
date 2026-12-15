@@ -1039,7 +1039,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         window.location.hash = `/write/book/${bookId}/chapter/new/edit`;
     };
 
-    const book = currentUser.writtenBooks?.find(b => b.id === bookId);
+    const book = currentUser.writtenBooks?.find(b => b?.id === bookId);
 
     const chapterRosterIncomplete = book?.studioChapterRosterIncomplete === true;
     const latestChapterRosterContext = useRef({ currentUser, bookId });
