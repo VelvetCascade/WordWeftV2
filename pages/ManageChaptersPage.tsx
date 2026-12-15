@@ -1120,6 +1120,50 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         }
     };
 
+    const [releaseListStatus, setReleaseListStatus] = useState<'idle' | 'checking' | 'ready' | 'error'>('idle');
+    const releaseListRequest = useRef<object | null>(null);
+    const releaseListNotice = useRef<HTMLParagraphElement>(null);
+    useEffect(() => {
+        setReleaseListStatus('idle');
+        return () => { releaseListRequest.current = null; };
+    }, [bookId, currentUser.id]);
+    useEffect(() => {
+        if (releaseListStatus !== 'ready' && releaseListStatus !== 'error') return;
+        const active = document.activeElement;
+        if (active === document.body || active === importReturnHeading.current || active?.closest('[data-release-recovery]')) {
+            releaseListNotice.current?.focus();
+        }
+    }, [releaseListStatus]);
+
+    const refreshReleaseList = async () => {
+        if (releaseListRequest.current) return;
+        const request = {};
+        releaseListRequest.current = request;
+        setReleaseListStatus('checking');
+        try {
+            const snapshot = await api.getMe();
+            if (releaseListRequest.current !== request) return;
+            const latest = latestChapterRosterContext.current;
+            const recovered = snapshot?.writtenBooks?.find(story => story?.id === bookId);
+            if (latest.currentUser !== currentUser || latest.bookId !== bookId || snapshot?.id !== currentUser.id
+                || !recovered || recovered.studioChapterRosterIncomplete || !Array.isArray(recovered.chapters)) {
+                setReleaseListStatus('error');
+                return;
+            }
+            onUserUpdate({
+                ...currentUser,
+                writtenBooks: currentUser.writtenBooks?.map(story => story?.id === bookId
+                    ? { ...story, publicationStatus: recovered.publicationStatus, chapters: recovered.chapters, studioChapterRosterIncomplete: false }
+                    : story),
+            });
+            setReleaseListStatus('ready');
+        } catch {
+            if (releaseListRequest.current === request) setReleaseListStatus('error');
+        } finally {
+            if (releaseListRequest.current === request) releaseListRequest.current = null;
+        }
+    };
+
     // Derived state
     const listedChapterAddresses = book?.chapters.map(chapter => typeof chapter.id === 'string' ? chapter.id.trim() : '') ?? [];
     const canVerifyChapterOrder = !chapterRosterIncomplete && listedChapterAddresses.every(Boolean) && new Set(listedChapterAddresses).size === listedChapterAddresses.length;
@@ -1640,6 +1684,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <div><span>Manuscript</span><h2>Chapters</h2></div>
                             <p>{chapterRosterIncomplete ? 'Full chapter count unavailable' : `${publishedChapterCount.toLocaleString()} of ${book.chapters.length.toLocaleString()} published`}</p>
                         </div>
+                        {releaseListStatus !== 'idle' && <div data-release-recovery className="mb-4">
+                            <p ref={releaseListNotice} tabIndex={-1} role="status" className="ww-planning-help">
+                                {releaseListStatus === 'checking' ? 'Checking the latest chapter list…'
+                                    : releaseListStatus === 'ready' ? 'A fresh chapter list is loaded.'
+                                    : 'Couldn’t refresh the chapter list. Check again before retrying the release.'}
+                            </p>
+                            {releaseListStatus === 'error' && <button type="button" className="ww-studio-text-link min-h-11" onClick={() => void refreshReleaseList()}>Check chapter list again</button>}
+                        </div>}
                         {chapterRosterIncomplete && <div className="ww-manage-empty ww-manage-empty-search">
                             <h3>{book.chapters.length > 0 ? 'Showing the chapters WordWeft could load.' : 'WordWeft couldn’t load your chapter list.'}</h3>
                             <p>This doesn’t mean any chapters were deleted. Check again for the saved list.</p>
@@ -1820,7 +1872,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 setResumeReleaseSelection(reviewedChapterIds.current);
                 setReleaseTarget(null);
                 setShowPublishStoryDialog(true);
-            } : undefined} onClose={() => setReleaseTarget(null)} onPublished={(updatedUser, storyBecomesPublic) => { onUserUpdate(updatedUser); setErrorMsg(null); if (storyBecomesPublic) setShowPublishCelebration(true); }} />}
+            } : undefined} onClose={() => setReleaseTarget(null)} onReturnUnconfirmed={() => {
+                setReleaseTarget(null);
+                requestAnimationFrame(() => importReturnHeading.current?.focus({ preventScroll: true }));
+                void refreshReleaseList();
+            }} onPublished={(updatedUser, storyBecomesPublic) => { onUserUpdate(updatedUser); setErrorMsg(null); if (storyBecomesPublic) setShowPublishCelebration(true); }} />}
             <PublishStoryDialog
                 isOpen={showPublishStoryDialog}
                 chapters={book.chapters}

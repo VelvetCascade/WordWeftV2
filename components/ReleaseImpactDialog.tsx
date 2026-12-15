@@ -8,10 +8,11 @@ import { releaseRatingLabel, releaseNotificationSummary } from '../utils/publish
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import '../styles/publishing-editor.css';
 
-export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePublishedUpdates = false, onClose, onBack, onPublished }: {
+export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePublishedUpdates = false, onClose, onBack, onPublished, onReturnUnconfirmed }: {
     bookId: string; chapterId: string; bookTitle: string; onClose: () => void;
     includePublishedUpdates?: boolean;
     onBack?: () => void;
+    onReturnUnconfirmed: () => void;
     onPublished: (user: User, storyBecomesPublic: boolean) => void;
 }) {
     const [impact, setImpact] = useState<api.PublicationImpact | null>(null);
@@ -114,7 +115,7 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
                 {publishing && <p id="chapter-release-publishing" role="status">Waiting for WordWeft to confirm the release.</p>}
                 <div className="ww-session-actions">
                     {publishUnconfirmed ? (
-                        <button ref={recoveryButton} type="button" onClick={onClose} aria-describedby="chapter-release-unconfirmed">Return to chapter list</button>
+                        <button ref={recoveryButton} type="button" onClick={onReturnUnconfirmed} aria-describedby="chapter-release-unconfirmed">Return to chapter list</button>
                     ) : (
                         <>
                             {!impact && !loading && <button ref={refreshButton} aria-describedby={error ? "chapter-release-review-error" : undefined} onClick={refreshReview}>Refresh release review</button>}
