@@ -23,14 +23,30 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
     const keyboardRetry = useRef(false);
     const keyboardOpen = useRef(false);
     useLayoutEffect(() => {
-        if (!open || comparison || error) {
+        if (!open) {
             keyboardOpen.current = false;
             return;
         }
+        if (!keyboardOpen.current) return;
         const button = toggleButton.current;
         const pane = button?.closest<HTMLElement>('.ww-release-review-body');
-        if (loading && keyboardOpen.current && button && pane) {
+        if (loading && button && pane) {
             revealPlanningFieldFeedback(button, `${reviewId}-loading`, { element: pane });
+            return;
+        }
+        if (!comparison && !error) return;
+        keyboardOpen.current = false;
+        if (!pane || document.activeElement !== button) return;
+        if (error) {
+            const retry = retryButton.current;
+            retry?.focus({ preventScroll: true });
+            if (retry) revealPlanningFieldFeedback(retry, `${reviewId}-error`, { element: pane });
+        } else {
+            const preview = result.current;
+            if (!preview) return;
+            preview.focus({ preventScroll: true });
+            const top = pane.getBoundingClientRect().top + pane.clientTop;
+            pane.scrollBy({ top: preview.getBoundingClientRect().top - top - 8, behavior: 'instant' });
         }
     }, [comparison, error, loading, open, reviewId]);
     useLayoutEffect(() => {
