@@ -35,22 +35,33 @@ function InboxReaderMessage({ text, context }: { text: string; context: string }
     const messageId = React.useId();
     const messageRef = useRef<HTMLParagraphElement>(null);
     const toggleRef = useRef<HTMLButtonElement>(null);
-    const keyboardToggle = useRef(false);
+    const keyboardToggle = useRef<HTMLElement | null>(null);
+    const closeFromKeyboard = (event: React.KeyboardEvent<HTMLElement>) => {
+        if (!expanded || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing
+            || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const toggle = toggleRef.current;
+        if (!toggle) return;
+        event.preventDefault();
+        event.stopPropagation();
+        toggle.focus({ preventScroll: true });
+        keyboardToggle.current = toggle;
+        setExpanded(false);
+    };
     const shortened = text.length > 1200;
     const displayText = shortened && !expanded ? readerPassageExcerpt(text, 1199) : text;
     useLayoutEffect(() => {
-        if (!keyboardToggle.current) return;
-        keyboardToggle.current = false;
-        if (document.activeElement !== toggleRef.current) return;
+        const trigger = keyboardToggle.current;
+        keyboardToggle.current = null;
+        if (!trigger || document.activeElement !== trigger) return;
         const target = expanded ? messageRef.current : toggleRef.current;
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: expanded ? 'start' : 'center', behavior: 'instant' });
     }, [expanded]);
     return <>
-        <p ref={messageRef} id={messageId} dir="auto" tabIndex={shortened && expanded ? -1 : undefined}
+        <p ref={messageRef} id={messageId} dir="auto" onKeyDown={closeFromKeyboard} tabIndex={shortened && expanded ? -1 : undefined}
             className={`ww-studio-comment-content scroll-mt-[96px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${shortened && !expanded ? 'line-clamp-6' : ''}`}>{displayText}</p>
-        {shortened && <button ref={toggleRef} type="button" aria-expanded={expanded} aria-controls={messageId} aria-describedby={context} onClick={event => {
-            keyboardToggle.current = event.detail === 0;
+        {shortened && <button ref={toggleRef} type="button" aria-expanded={expanded} aria-controls={messageId} aria-describedby={context} onKeyDown={closeFromKeyboard} onClick={event => {
+            keyboardToggle.current = event.detail === 0 ? event.currentTarget : null;
             setExpanded(value => !value);
         }} className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{expanded ? 'Show less of this comment' : 'Read full comment'}</button>}
     </>;
