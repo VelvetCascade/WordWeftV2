@@ -65,6 +65,19 @@ const categories = [
 
 const SUPPORT_EMAIL = 'wordweftstudio@gmail.com';
 
+const revealCopyReceipt = (trigger: HTMLElement, receipt: HTMLElement) => {
+    const viewport = window.visualViewport;
+    const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
+    const visibleBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+    const dock = document.querySelector('.v2-bottom-nav');
+    const bottom = (dock?.getClientRects().length ? Math.min(visibleBottom, dock.getBoundingClientRect().top) : visibleBottom) - 8;
+    const triggerTop = trigger.getBoundingClientRect().top;
+    const receiptBottom = receipt.getBoundingClientRect().bottom;
+    if (receiptBottom - triggerTop > bottom - top) return;
+    const shift = triggerTop < top ? triggerTop - top : Math.max(0, receiptBottom - bottom);
+    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+};
+
 export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => void; staticOnly?: boolean }> = ({ currentUser, onSignIn, staticOnly = false }) => {
     const { trackEvent } = useAnalytics();
     const [emailCopyStatus, setEmailCopyStatus] = useState<'idle' | 'copying' | 'copied' | 'unavailable'>('idle');
@@ -89,16 +102,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         const trigger = copyTrigger.current;
         const receipt = emailCopyReceipt.current;
         if (emailCopyStatus !== 'copied' || !trigger || !receipt || document.activeElement !== trigger) return;
-        const viewport = window.visualViewport;
-        const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
-        const visibleBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
-        const dock = document.querySelector('.v2-bottom-nav');
-        const bottom = (dock?.getClientRects().length ? Math.min(visibleBottom, dock.getBoundingClientRect().top) : visibleBottom) - 8;
-        const triggerTop = trigger.getBoundingClientRect().top;
-        const receiptBottom = receipt.getBoundingClientRect().bottom;
-        if (receiptBottom - triggerTop > bottom - top) return;
-        const shift = triggerTop < top ? triggerTop - top : Math.max(0, receiptBottom - bottom);
-        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+        revealCopyReceipt(trigger, receipt);
     }, [emailCopyStatus]);
     const copySupportEmail = async () => {
         if (emailCopyInFlight.current) return;
@@ -182,6 +186,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const referenceCopyRequest = useRef<{ reference: string } | null>(null);
     const [copyingReference, setCopyingReference] = useState<string | null>(null);
     const referenceCopyButton = useRef<HTMLButtonElement>(null);
+    const referenceCopiedNotice = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const trigger = referenceCopyButton.current;
+        const receipt = referenceCopiedNotice.current;
+        if (!referenceCopy?.success || referenceCopy.reference !== contactReference ||
+            !trigger || !receipt || document.activeElement !== trigger) return;
+        revealCopyReceipt(trigger, receipt);
+    }, [contactReference, referenceCopy]);
     const manualReferenceField = useRef<HTMLTextAreaElement>(null);
     const restoreReferenceButton = useRef<string | null>(null);
     const dismissManualReference = () => {
@@ -502,7 +514,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <button ref={referenceCopyButton} type="button" className="wv-button mt-2 min-h-11" aria-disabled={copyingReference === contactReference || undefined} onClick={() => void copyReference(contactReference)}>Copy reference</button>
                             {copyingReference === contactReference && <p role="status">Copying reference…</p>}
                             {referenceCopy?.reference === contactReference && (referenceCopy.success
-                                ? <p role="status">Reference copied.</p>
+                                ? <p ref={referenceCopiedNotice} role="status">Reference copied.</p>
                                 : <div onKeyDown={event => {
                                     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
                                         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

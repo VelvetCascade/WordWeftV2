@@ -123,7 +123,11 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
 @media(min-width:761px){html .ww-app .ww-library-page .ww-book-cover-wrap{width:100%;height:280px;aspect-ratio:auto}}
 
 @media (max-width:600px) {
-  .wv-taste-selected { max-height: 94px; }
+  /* Keep all selected genres in the sheet instead of hiding a row in a nested scroll area. */
+  .ww-app .wv-hooks .wv-taste-dialog { overflow-y: auto; overscroll-behavior: contain; }
+  .ww-app .wv-hooks .wv-taste-panel { max-height: none; }
+  .ww-app .wv-hooks .wv-taste-header { position: sticky; top: 0; z-index: 1; background: var(--ww-paper); }
+  .wv-taste-selected { max-height: none; overflow: visible; }
   .wv-taste-selected button { min-height: 44px; }
 }
 
