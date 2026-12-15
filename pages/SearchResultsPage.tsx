@@ -499,8 +499,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 if (event.key === 'Escape' && (event.currentTarget.value || draftDiffers || searchPasteWarning) && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
                                     !composingSearch.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                                     event.preventDefault();
-                                    if (draftDiffers) setInputValue(query);
-                                    setSearchPasteWarning(false);
+                                    if (event.repeat) return;
+                                    if (searchPasteWarning) setSearchPasteWarning(false);
+                                    else if (draftDiffers) setInputValue(query);
                                     return;
                                 }
                                 if (event.key !== 'Enter') return;

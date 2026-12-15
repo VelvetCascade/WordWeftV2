@@ -65,7 +65,7 @@ const categories = [
 
 const SUPPORT_EMAIL = 'wordweftstudio@gmail.com';
 
-const revealCopyReceipt = (trigger: HTMLElement, receipt: HTMLElement) => {
+const revealBelowFocusedControl = (trigger: HTMLElement, receipt: HTMLElement) => {
     const viewport = window.visualViewport;
     const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
     const visibleBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
@@ -102,7 +102,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         const trigger = copyTrigger.current;
         const receipt = emailCopyReceipt.current;
         if (emailCopyStatus !== 'copied' || !trigger || !receipt || document.activeElement !== trigger) return;
-        revealCopyReceipt(trigger, receipt);
+        revealBelowFocusedControl(trigger, receipt);
     }, [emailCopyStatus]);
     const copySupportEmail = async () => {
         if (emailCopyInFlight.current) return;
@@ -192,7 +192,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         const receipt = referenceCopiedNotice.current;
         if (!referenceCopy?.success || referenceCopy.reference !== contactReference ||
             !trigger || !receipt || document.activeElement !== trigger) return;
-        revealCopyReceipt(trigger, receipt);
+        revealBelowFocusedControl(trigger, receipt);
     }, [contactReference, referenceCopy]);
     const manualReferenceField = useRef<HTMLTextAreaElement>(null);
     const restoreReferenceButton = useRef<string | null>(null);
@@ -269,6 +269,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const longName = formData.name.length > 100;
     const [subjectError, setSubjectError] = useState('');
     const subjectTooLong = formData.subject.length > SUBJECT_LIMIT;
+    const subjectInput = useRef<HTMLInputElement>(null);
+    const subjectLengthWarning = useRef<HTMLSpanElement>(null);
+    useLayoutEffect(() => {
+        const field = subjectInput.current;
+        const warning = subjectLengthWarning.current;
+        if (!subjectTooLong || !field || !warning || document.activeElement !== field) return;
+        revealBelowFocusedControl(field, warning);
+    }, [subjectTooLong]);
     const [messageError, setMessageError] = useState('');
     const messageInput = useRef<HTMLTextAreaElement>(null);
     const messageErrorNotice = useRef<HTMLSpanElement>(null);
@@ -532,7 +540,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                 <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={accountEmail || formData.email} onChange={handleChange} required readOnly={!!accountEmail} aria-describedby="contact-email-note" /></label><span className="wv-contact-email-note" id="contact-email-note">{accountEmail ? "Uses the email on your account." : "Enter an email address where support can reply."}</span></div>
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" aria-describedby={(formData.category === "privacy" || formData.category === "safety" || formData.category === "appeal" || formData.category === "copyright") ? "contact-topic-guidance" : undefined} value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{formData.category === "privacy" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Describe the privacy request without adding passwords, payment details, or identity documents.</p>}{formData.category === "safety" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Share the link and explain what happened. Leave out private information about yourself or anyone else.</p>}{formData.category === "copyright" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Include the WordWeft story link and identify the original work. A public link to it helps if you have one.</p>}{formData.category === "appeal" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Include the decision or its reference, if you have one, and explain what you’d like us to reconsider.</p>}
-                            <label className="wv-field" htmlFor="contact-subject"><span id="contact-subject-label">Subject</span> <span aria-hidden="true">*</span><input dir="auto" id="contact-subject" aria-labelledby="contact-subject-label" name="subject" aria-invalid={!!subjectError || subjectTooLong || undefined} aria-describedby={subjectError ? "contact-subject-length contact-subject-error" : "contact-subject-length"} value={formData.subject} onChange={handleChange} required placeholder="A short description" /><span id="contact-subject-length" className="wv-hint">{formData.subject.length.toLocaleString()} of {SUBJECT_LIMIT.toLocaleString()} characters{subjectTooLong && !subjectError && <span role="status" className="block font-semibold">{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, "subject")}</span>}</span>{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block" role="alert">{subjectError}</span>}</label>
+                            <label className="wv-field" htmlFor="contact-subject"><span id="contact-subject-label">Subject</span> <span aria-hidden="true">*</span><input ref={subjectInput} dir="auto" id="contact-subject" aria-labelledby="contact-subject-label" name="subject" aria-invalid={!!subjectError || subjectTooLong || undefined} aria-describedby={subjectError ? "contact-subject-length contact-subject-error" : "contact-subject-length"} value={formData.subject} onChange={handleChange} required placeholder="A short description" /><span id="contact-subject-length" className="wv-hint">{formData.subject.length.toLocaleString()} of {SUBJECT_LIMIT.toLocaleString()} characters{subjectTooLong && !subjectError && <span ref={subjectLengthWarning} role="status" className="block font-semibold">{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, "subject")}</span>}</span>{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block" role="alert">{subjectError}</span>}</label>
                             <label className="wv-field" htmlFor="contact-message"><span id="contact-message-label">Your message</span> <span aria-hidden="true">*</span><span id="contact-message-guidance" className="wv-hint block font-normal [overflow-wrap:anywhere]">Tell us what happened. Include a story or chapter link if it helps.</span>{messageError && <span ref={messageErrorNotice} id="contact-message-error" className="wv-error mt-2 block" role="alert">{messageError}</span>}<textarea ref={messageInput} dir="auto" id="contact-message" name="message" aria-labelledby="contact-message-label" aria-describedby={messageError ? "contact-message-guidance contact-message-length contact-message-error" : "contact-message-guidance contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Describe the issue" /></label><p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, "message")}</span>}</p>
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
