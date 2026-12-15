@@ -150,6 +150,12 @@ const ReviewCard: React.FC<{
         || (event.target instanceof HTMLElement && event.target.closest('select'))) return;
       event.preventDefault();
       event.stopPropagation();
+      // Holding Escape must not close another layer after clearing a note warning.
+      if (event.repeat) return;
+      if (notesPasteWarning && event.target instanceof HTMLTextAreaElement) {
+        setNotesPasteWarning(false);
+        return;
+      }
       closeDisclosureAndRevealSummary(event.currentTarget);
     }}>
       <summary>
@@ -198,7 +204,26 @@ const ReviewCard: React.FC<{
                 const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
                 const exceeds = field.value.length - selected + pasted.length > reviewNotesLimit;
                 setNotesPasteWarning(exceeds);
-                if (exceeds) event.preventDefault();
+                if (!exceeds) return;
+                event.preventDefault();
+                requestAnimationFrame(() => {
+                  if (!field.isConnected || document.activeElement !== field) return;
+                  const notice = document.getElementById(`${reviewNotesId}-paste`);
+                  if (!notice) return;
+                  const viewport = window.visualViewport;
+                  const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
+                  const visibleBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+                  const dock = document.querySelector('.v2-bottom-nav');
+                  const bottom = (dock?.getClientRects().length ? Math.min(visibleBottom, dock.getBoundingClientRect().top) : visibleBottom) - 8;
+                  const fieldTop = field.getBoundingClientRect().top;
+                  const noticeBottom = notice.getBoundingClientRect().bottom;
+                  if (noticeBottom - fieldTop <= bottom - top) {
+                    const shift = fieldTop < top ? fieldTop - top : Math.max(0, noticeBottom - bottom);
+                    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                  } else if (notice.getBoundingClientRect().top < top || noticeBottom > bottom) {
+                    notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+                  }
+                });
               }} /></label>
           <p id={`${reviewNotesId}-count`} className="text-xs">{notes.length.toLocaleString()} of {reviewNotesLimit.toLocaleString()} characters</p>
           {notesPasteWarning && <p id={`${reviewNotesId}-paste`} role="status" className="text-sm text-danger dark:text-red-300">Nothing was pasted. Shorten the text or make room in your notes first.</p>}

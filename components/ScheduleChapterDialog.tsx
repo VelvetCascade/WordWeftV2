@@ -1,3 +1,4 @@
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import React, { useEffect, useRef, useState } from 'react';
 import { browserTimezoneLabel, localScheduleInputValue, toUtcSchedule } from '../utils/publishing';
@@ -137,7 +138,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
             <form className="ww-schedule-dialog" onSubmit={handleSubmit}>
                 <button type="button" className="ww-studio-dialog-close" onClick={onClose} disabled={isSubmitting} aria-label="Close scheduling"><X size={20} /></button>
                 <span className="ww-schedule-eyebrow">Release planning</span>
-                <h2 id="schedule-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isRescheduling ? 'Reschedule' : 'Schedule'} <bdi dir="auto">{chapterTitle.trim() || 'this chapter'}</bdi></h2>
+                <h2 id="schedule-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isRescheduling ? 'Reschedule' : 'Schedule'} <bdi dir="auto">{decodeDisplayEntities(chapterTitle).trim() || 'this chapter'}</bdi></h2>
                 <p>{isRescheduling ? 'Saving a new time replaces the current schedule. Followers will be notified once when the chapter publishes.' : 'WordWeft will publish it automatically and notify your followers once.'}</p>
                 {currentCalendar && <p className="ww-current-schedule"><strong>Current release date:</strong> <time dateTime={currentDay}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(currentCalendar)}</time> · {floatingRelease ? 'Release time zone unavailable.' : 'Release time unavailable.'} Enter a new date and time.</p>}
                 {currentReleaseMonth && <p className="ww-current-schedule"><strong>Current release month:</strong> <time dateTime={currentReleaseMonth}>{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${currentReleaseMonth}-01T00:00:00Z`))}</time> · Release day and time unavailable. Enter a new date and time.</p>}

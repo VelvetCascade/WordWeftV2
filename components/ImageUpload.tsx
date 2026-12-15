@@ -68,6 +68,27 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     const retryPreviewButton = useRef<HTMLButtonElement>(null);
     const uniqueId = useRef(`image-upload-${Math.random().toString(36).slice(2, 8)}`);
 
+    const rejectPickedImage = (input: HTMLInputElement, message: string) => {
+        setError(message);
+        input.value = '';
+        requestAnimationFrame(() => {
+            const trigger = chooseImageButton.current;
+            const notice = document.getElementById(`${uniqueId.current}-error`);
+            if (!trigger || !notice || (document.activeElement !== trigger && document.activeElement !== input
+                && document.activeElement !== document.body)) return;
+            const viewport = window.visualViewport;
+            const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
+            const visibleBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+            const dock = document.querySelector('.v2-bottom-nav');
+            const bottom = (dock?.getClientRects().length ? Math.min(visibleBottom, dock.getBoundingClientRect().top) : visibleBottom) - 8;
+            const bounds = notice.getBoundingClientRect();
+            const dialog = notice.closest('[role="dialog"]')?.getBoundingClientRect();
+            if (bounds.top < Math.max(top, dialog?.top ?? top) || bounds.bottom > Math.min(bottom, dialog?.bottom ?? bottom)) {
+                notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+    };
+
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -78,21 +99,18 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         setReadyImage(null);
 
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-            setError('Choose a JPG, PNG, or WEBP image.');
-            e.target.value = '';
+            rejectPickedImage(e.currentTarget, 'Choose a JPG, PNG, or WEBP image.');
             return;
         }
 
         if (file.size === 0) {
-            setError('Choose an image file that isn’t empty.');
-            e.target.value = '';
+            rejectPickedImage(e.currentTarget, 'Choose an image file that isn’t empty.');
             return;
         }
 
         // 1. Size Check (5MB max before compression)
         if (file.size > 5 * 1024 * 1024) {
-            setError('This image is over 5 MB. Choose a smaller file and try again.');
-            e.target.value = '';
+            rejectPickedImage(e.currentTarget, 'This image is over 5 MB. Choose a smaller file and try again.');
             return;
         }
 
