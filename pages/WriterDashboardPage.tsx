@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { useReleaseClock } from '../hooks/useReleaseClock';
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
@@ -552,17 +553,28 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         notice.scrollIntoView({ block: 'center', behavior: 'instant' });
         notice.focus({ preventScroll: true });
     }, [view, inboxThreadKey, commentsLoading, commentsError, resolvedConversationSource, commentsSourceKey, linkedThread]);
+    const [inboxRetrySource, setInboxRetrySource] = useState<string | null>(null);
+    const retryingInbox = commentsLoading && inboxRetrySource === commentsSourceKey;
     const inboxRetryButton = useRef<HTMLButtonElement>(null);
-    const inboxRetryFocus = useRef<string | null>(null);
+    const inboxRetryFocus = useRef<{ scope: string; trigger: HTMLButtonElement } | null>(null);
     useLayoutEffect(() => {
-        if (inboxRetryFocus.current === null || commentsLoading) return;
-        const requestedScope = inboxRetryFocus.current;
+        if (retryingInbox && inboxRetryButton.current) {
+            revealPlanningFieldFeedback(inboxRetryButton.current, 'writer-inbox-request-error');
+        } else if (inboxRetrySource !== null) {
+            setInboxRetrySource(null);
+        }
+    }, [retryingInbox, inboxRetrySource]);
+    useLayoutEffect(() => {
+        const request = inboxRetryFocus.current;
+        if (!request || commentsLoading) return;
         inboxRetryFocus.current = null;
-        if (view !== 'comments' || requestedScope !== replyScope || document.activeElement !== inboxHeading.current) return;
+        if (view !== 'comments' || request.scope !== replyScope
+            || (document.activeElement !== request.trigger && document.activeElement !== document.body)) return;
         const destination = commentsError ? inboxRetryButton.current
             : inboxSection.current?.querySelector<HTMLElement>('[data-writer-inbox-thread-link]')
                 ?? inboxSection.current?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter][aria-pressed="true"]');
-        destination?.focus();
+        if (destination === request.trigger) revealPlanningFieldFeedback(destination, 'writer-inbox-request-error');
+        else destination?.focus();
     }, [commentsLoading, commentsError, replyScope, view]);
     const keepChosenInboxFocus = () => { positionedThread.current = inboxThreadKey; setReturnedThreadUnavailable(false); };
     useEffect(() => { setMovedReply(null); }, [replyScope]);
@@ -762,19 +774,17 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 {inboxStoryTitle && <p role="status" className="mb-2 text-sm font-medium text-[var(--studio-ink)] [overflow-wrap:anywhere]">Showing comments for: <bdi>{inboxStoryTitle}</bdi></p>}
                 <p id="writer-inbox-filter-help" className="text-sm mb-6">New means reader activity since your previous inbox visit. Replied means you have answered the thread.</p>
                 {newFilterOmitsUndatedActivity && <p role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">Some reader activity has no confirmed time. Check All comments to review those conversations.</p>}
-                {commentsError&&<div role="alert" className="ww-studio-alert"><span id="writer-inbox-request-error" dir="auto" className="[overflow-wrap:anywhere]">{comments.length ? commentsError : 'Reader comments couldn’t load. Try again.'}</span><button type="button" ref={inboxRetryButton} aria-describedby="writer-inbox-request-error" onClick={event => {
-                    if (event.detail === 0 && document.activeElement === event.currentTarget) {
-                        inboxRetryFocus.current = replyScope;
-                        const heading = inboxHeading.current;
-                        heading?.focus({ preventScroll: true });
-                        requestAnimationFrame(() => {
-                            if (heading && document.activeElement === heading) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
-                        });
-                    }
+                {(commentsError || retryingInbox) && <div className="ww-studio-alert"><span id="writer-inbox-request-error" dir="auto" role="status" className="[overflow-wrap:anywhere]">
+                    {retryingInbox ? comments.length ? 'Checking for missing conversations. The comments already loaded are still here.' : 'Trying to load reader conversations again.' : comments.length ? commentsError : 'Reader comments couldn’t load. Try again.'}
+                </span><button type="button" ref={inboxRetryButton} aria-disabled={retryingInbox || undefined} aria-describedby="writer-inbox-request-error" className="aria-disabled:cursor-wait" onClick={event => {
+                    if (commentsLoading) return;
+                    const trigger = event.currentTarget;
+                    inboxRetryFocus.current = event.detail === 0 && document.activeElement === trigger ? { scope: replyScope, trigger } : null;
+                    setInboxRetrySource(commentsSourceKey);
                     setCommentsLoading(true);
                     setCommentsRefresh(value => value + 1);
-                }}>Try again</button></div>}
-                {commentsLoading&&<p role="status">Loading reader conversations…</p>}
+                }}>{retryingInbox ? 'Retrying conversations…' : 'Try again'}</button></div>}
+                {commentsLoading&&!retryingInbox&&<p role="status">Loading reader conversations…</p>}
                 {inboxThread && !commentsLoading && resolvedConversationSource === commentsSourceKey && !linkedThread && <p ref={missingInboxThreadNotice} tabIndex={-1} className="mb-3 rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{commentsError ? 'This conversation isn’t in the results loaded so far.' : 'This conversation is no longer available in your inbox. You can still browse your other conversations.'}</p>}
                 {movedReply?.scope === replyScope && inboxFilter === 'unanswered' && <div className="mb-4 rounded-lg border p-4">
                     <p role="status">Reply posted. This conversation moved to Replied.</p>
