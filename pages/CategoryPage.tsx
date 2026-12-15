@@ -7,7 +7,7 @@ import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from
 import type { Book } from '../types';
 import { BookCard, StoryCardAuthor } from '../components/BookCard';
 import { AgeRatingBadge } from '../components/AgeRatingBadge';
-import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { CatalogPlaceholder } from '../components/ContentPlaceholder';
 import { Footer } from '../components/Footer';
 import { Squares2X2Icon, Bars3Icon, ChevronDownIcon, FunnelIcon, XMarkIcon, StarIcon, SearchIcon } from '../components/icons/Icons';
@@ -19,6 +19,8 @@ import { ResilientImage } from '../components/ResilientImage';
 import { useDialog } from '../hooks/useDialog';
 import '../styles/discovery-v2.css';
 import '../styles/discovery-controls.css';
+
+const browseGenreLabel = (name: string) => decodeDisplayEntities(name).trim() || name;
 
 type ViewMode = 'grid' | 'list';
 type SortOption = 'most_read' | 'most_viewed' | 'recent_update' | 'new';
@@ -100,7 +102,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     </a>
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
-        {listCardGenreNames(book.genres).map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} dir="auto" className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[760px]:inline-flex max-[760px]:min-h-11 max-[760px]:min-w-11 max-[760px]:items-center max-[760px]:justify-center">{g}</a>)}
+        {listCardGenreNames(book.genres).map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} dir="auto" className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[760px]:inline-flex max-[760px]:min-h-11 max-[760px]:min-w-11 max-[760px]:items-center max-[760px]:justify-center">{browseGenreLabel(g)}</a>)}
       </div>
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{getStoryDisplayTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" /></p>
@@ -595,8 +597,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     revealSortOption(choices[next]);
   };
 
-  const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true });
-  const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true });
+  const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreLabel });
+  const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreLabel });
   const genreFeedback = (matchingCount: number, mobile = false) => genresStatus === 'error'
     ? <div className="my-2"><p role="status" id={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} className="mb-2 text-sm text-text-body dark:text-dark-text-body">{allGenres.length ? 'Missing genres couldn’t be loaded. You can still use the ones shown.' : 'Genre filters couldn’t be loaded.'}</p><button className="ww-recovery-action" type="button" aria-describedby={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
@@ -756,7 +758,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
               const isSelected = draftGenre.includes(g);
               return (
                 <button type="button" key={g} data-browse-genre-match aria-pressed={isSelected} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-1 whitespace-normal px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${isSelected ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
-                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
+                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{browseGenreLabel(g)}</bdi>
                   {isSelected && <span aria-hidden="true" data-selected-indicator className="shrink-0 font-bold">✓</span>}
                 </button>
               );
@@ -764,7 +766,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
           {genreFeedback(filteredDraftGenres.length, true)}{partialGenreRetry(true)}
           {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong><bdi dir="auto">{draftGenre[0]}</bdi></strong></p>
+            <p role="status" className="min-w-0 break-words text-sm text-text-body dark:text-dark-text-body">Selected genre: <strong><bdi dir="auto">{browseGenreLabel(draftGenre[0])}</bdi></strong></p>
             <button type="button" className="min-h-11 rounded px-2 text-sm text-accent hover:underline" onClick={event => {
               if (event.detail === 0 && document.activeElement === event.currentTarget) {
                 const search = draftGenreSearchRef.current;
@@ -849,7 +851,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <button type="submit">Search</button>
           </form>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3">
-            <p id="catalog-search-fields" className="text-xs text-text-body dark:text-dark-text-body">Search by title, genre, tag, or summary.{selectedGenres[0] && <> Search looks across all genres, not just <bdi dir="auto">{selectedGenres[0]}</bdi>.</>}</p>
+            <p id="catalog-search-fields" className="text-xs text-text-body dark:text-dark-text-body">Search by title, genre, tag, or summary.{selectedGenres[0] && <> Search looks across all genres, not just <bdi dir="auto">{browseGenreLabel(selectedGenres[0])}</bdi>.</>}</p>
             {libraryQuery && <button type="button" aria-label="Clear story search" className="min-h-11 shrink-0 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => { composingLibrarySearch.current = false; composingLibraryEnter.current = false; setLibraryQuery(''); setLibrarySearchError(''); librarySearchInput.current?.focus(); }}>Clear</button>}
           </div>
           {librarySearchError && <p id="catalog-search-hint" role="status" className="text-sm text-accent mt-2">{librarySearchError}</p>}
@@ -860,7 +862,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 const selected = selectedGenres.includes(item.name);
                 return <button type="button" key={item.name} aria-pressed={selected} onClick={() => toggleGenre(item.name)} className={selected ? 'active' : ''}>
                   {selected && <span aria-hidden="true" data-quick-genre-selected className="me-1 font-bold">✓</span>}
-                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{item.name}</bdi> <GenreStoryCount count={item.bookCount} />
+                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{browseGenreLabel(item.name)}</bdi> <GenreStoryCount count={item.bookCount} />
                 </button>;
               })}
             </div>
@@ -871,7 +873,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <aside className="v2-browse-filters" aria-label="Story filters">
             <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" dir="auto" aria-label="Search genres" aria-keyshortcuts={genreSearch ? filteredGenres.length ? 'Escape ArrowDown Enter' : 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget, false)} onChange={event => changeGenreInput(event, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
               const count = genreCount(item);
-              return <label key={item}><input type="radio" name="browse-genre" data-browse-genre-match checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} />{item}{count !== undefined && <GenreStoryCount count={count} />}</label>;
+              return <label key={item}><input type="radio" name="browse-genre" data-browse-genre-match checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} /><bdi dir="auto">{browseGenreLabel(item)}</bdi>{count !== undefined && <GenreStoryCount count={count} />}</label>;
             })}{genreFeedback(filteredGenres.length)}{partialGenreRetry(false)}</fieldset>
             <fieldset><legend>Sort stories</legend>{SORT_OPTIONS.map(([value,label]) => <label key={value}><input type="radio" name="browse-sort" checked={sortOption === value} onChange={() => setSortOption(value)} />{label}</label>)}</fieldset>
             {selectedGenres.length > 0 && <button type="button" onClick={event => {
@@ -921,8 +923,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <div className="flex flex-wrap items-center gap-2 pt-3">
               {selectedGenres.map(g => (
                 <div key={g} className="flex min-w-0 max-w-full items-center gap-1 bg-accent/10 text-accent text-sm font-medium px-2 py-1 rounded-full">
-                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
-                  <button type="button" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Remove ${g} filter`} onClick={event => {
+                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{browseGenreLabel(g)}</bdi>
+                  <button type="button" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Remove ${browseGenreLabel(g)} filter`} onClick={event => {
                     if (event.detail === 0 && document.activeElement === event.currentTarget) catalogSummary.current?.focus({ preventScroll: true });
                     toggleGenre(g);
                   }}><XMarkIcon className="w-4 h-4" aria-hidden="true" /><span aria-hidden="true">Clear</span></button>
@@ -933,7 +935,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         </div>
 
         {!isLoading && !loadError && books.length > 0 && <h2 className="sr-only">Story results</h2>}
-        <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] ? <bdi dir="auto">{selectedGenres[0]}</bdi> : "All genres"} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] ? <bdi dir="auto">{browseGenreLabel(selectedGenres[0])}</bdi> : "All genres"} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
         {!isLoading && !loadError && hasIncompleteCatalog && <div className="mb-3 text-sm">
           <p id="browse-partial-status" role="status">{partialRetry === 'pending' ? 'Retrying missing stories. You can still open the available stories below.'
             : partialRetry === 'failed' ? 'The missing stories still couldn’t be loaded. Your earlier results are still below.'
@@ -953,7 +955,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <CatalogPlaceholder view={viewMode} />
         ) : loadError ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-danger/20 bg-white p-8 text-center shadow-soft dark:bg-dark-surface max-[250px]:px-3 max-[250px]:py-6" role="alert">
-            <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{selectedGenres[0] ? <>Couldn’t load <bdi dir="auto">{selectedGenres[0]}</bdi> stories.</> : "The library couldn’t be loaded."}</h2>
+            <h2 className="text-xl font-bold text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{selectedGenres[0] ? <>Couldn’t load <bdi dir="auto">{browseGenreLabel(selectedGenres[0])}</bdi> stories.</> : "The library couldn’t be loaded."}</h2>
             <p id="browse-catalog-error" className="mt-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{loadError}</p>
             <button type="button" aria-describedby="browse-catalog-error" ref={retryCatalogButton} onClick={event => {
               keyboardCatalogRetry.current = event.detail === 0 ? { filter: selectedGenres[0], sort: sortOption, trigger: event.currentTarget } : null;
@@ -963,7 +965,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           </div>
         ) : books.length === 0 ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-soft [overflow-wrap:anywhere] dark:border-dark-border dark:bg-dark-surface max-[250px]:px-3 max-[250px]:py-6">
-            <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres[0] ? <>No stories match <bdi dir="auto" className="[overflow-wrap:anywhere]">“{selectedGenres[0]}”</bdi> yet.</> : 'No stories are available to browse yet.'}</h2>
+            <h2 ref={emptyCatalogHeading} tabIndex={-1} className="text-xl font-bold text-text-rich dark:text-dark-text-rich focus:outline focus:outline-2 focus:outline-offset-4">{selectedGenres[0] ? <>No stories match <bdi dir="auto" className="[overflow-wrap:anywhere]">“{browseGenreLabel(selectedGenres[0])}”</bdi> yet.</> : 'No stories are available to browse yet.'}</h2>
             <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{selectedGenres.length > 0 ? 'Try another genre or clear the current filter.' : 'Check back for new stories.'}</p>
             {!selectedGenres.length && <a href="/hooks" className="mt-5 inline-flex min-h-11 max-w-full items-center justify-center rounded-xl bg-accent px-6 py-2.5 font-semibold text-white focus-visible:outline focus-visible:outline-2 max-[250px]:px-1.5 max-[250px]:text-sm">Explore story openings</a>}
             {selectedGenres.length > 0 && <button onClick={event => {

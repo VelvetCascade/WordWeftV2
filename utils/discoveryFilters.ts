@@ -17,7 +17,7 @@ export function availableGenreShortcuts(rows: AvailableGenre[], preferences: str
     ).slice(0, limit);
 }
 
-export function searchGenreCatalog(catalog: string[], selected: string[], query: string, options?: { matchWordsInAnyOrder?: boolean; foldLatinAccents?: boolean }): string[] {
+export function searchGenreCatalog(catalog: string[], selected: string[], query: string, options?: { matchWordsInAnyOrder?: boolean; foldLatinAccents?: boolean; displayLabel?: (value: string) => string }): string[] {
     const labels = new Map<string, string>();
     [...selected, ...catalog].forEach(value => { if (value.trim() && !labels.has(normalize(value))) labels.set(normalize(value), value); });
     const normalizeMatch = (value: string) => {
@@ -25,12 +25,11 @@ export function searchGenreCatalog(catalog: string[], selected: string[], query:
         return options?.foldLatinAccents ? lowered.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1') : lowered;
     };
     const normalizedQuery = normalizeMatch(query);
-    if (!options?.matchWordsInAnyOrder) return [...labels.values()].filter(value => normalizeMatch(value).includes(normalizedQuery));
     const words = normalizedQuery.split(/\s+/).filter(Boolean);
-    return [...labels.values()].filter(value => {
-        const label = normalizeMatch(value);
-        return words.every(word => label.includes(word));
-    });
+    const matches = (label: string) => options?.matchWordsInAnyOrder
+        ? words.every(word => label.includes(word)) : label.includes(normalizedQuery);
+    return [...labels.values()].filter(value => matches(normalizeMatch(value))
+        || (!!options?.displayLabel && matches(normalizeMatch(options.displayLabel(value)))));
 }
 
 function editDistance(a: string, b: string): number {
