@@ -2519,7 +2519,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         onChange={(e) => {
                                             const newSet = new Set(selectedShelfIds);
                                             if (e.target.checked) newSet.add(shelf.id);
-                                            else newSet.delete(shelf.id);
+                                            else {
+                                                newSet.delete(shelf.id);
+                                                if (!isShelfInSearch(shelf) && e.currentTarget === document.activeElement && e.currentTarget.matches(':focus-visible')) {
+                                                    const search = shelfSearchInput.current;
+                                                    search?.focus({ preventScroll: true });
+                                                    search?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                                                }
+                                            }
                                             setSelectedShelfIds(newSet);
                                         }}
                                         className="w-5 h-5 text-accent rounded border-gray-300 focus:ring-accent"
