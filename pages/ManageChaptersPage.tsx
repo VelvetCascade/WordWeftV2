@@ -77,7 +77,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const summaryLimit = 200;
     const rawBookTags: unknown = book.tags;
     const savedStoryTags = Array.isArray(rawBookTags) ? rawBookTags.filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
-        : typeof rawBookTags === 'string' ? rawBookTags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean) : [];
+        : typeof rawBookTags === 'string' ? rawBookTags.split(/[,،，、]/u).map(tag => tag.trim()).filter(Boolean) : [];
     const savedStoryTagsText = savedStoryTags.join(', ');
     const [tags, setTags] = useState(savedStoryTagsText);
     const [coverUrl, setCoverUrl] = useState(book.coverUrl);
@@ -110,7 +110,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const unlockDetails = useRef<(() => void) | null>(null);
     const [navigationReminder, setNavigationReminder] = useState(false);
     const editedTagKeys = new Set<string>();
-    const parsedTags = tags === savedStoryTagsText ? savedStoryTags : tags.split(/[,،，]/u).map(tag => tag.trim().normalize('NFC')).filter(tag => {
+    const parsedTags = tags === savedStoryTagsText ? savedStoryTags : tags.split(/[,،，、]/u).map(tag => tag.trim().normalize('NFC')).filter(tag => {
         if (!tag) return false;
         const key = tag.toLocaleLowerCase();
         if (editedTagKeys.has(key)) return false;
@@ -348,7 +348,10 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         </div>
                         <div>
                             <label htmlFor="story-details-tags" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Tags (optional)</label>
-                            <input id="story-details-tags" dir="auto" value={tags} onChange={event => setTags(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" aria-describedby={parsedTags.length ? "story-details-tags-help story-details-tags-count" : "story-details-tags-help"} />
+                            <input id="story-details-tags" dir="auto" value={tags} onKeyDown={event => {
+                                // Editing a tag should not submit all story details.
+                                if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) event.preventDefault();
+                            }} onChange={event => setTags(event.target.value)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" aria-describedby={parsedTags.length ? "story-details-tags-help story-details-tags-count" : "story-details-tags-help"} />
                             <p id="story-details-tags-help" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Separate tags with commas.</p>
                             {parsedTags.length > 0 && <div className="mt-2">
                                 <p id="story-details-tags-count" role="status" className="text-xs text-text-body dark:text-dark-text-body">{parsedTags.length.toLocaleString()} {parsedTags.length === 1 ? 'tag' : 'tags'} ready to save</p>

@@ -195,7 +195,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
             target.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
     }, [showAllTagPreviews]);
-    const enteredTags = tags.split(/[,،，]/u).map(tag => tag.trim()).filter(Boolean);
+    const enteredTags = tags.split(/[,،，、]/u).map(tag => tag.trim()).filter(Boolean);
     const tagKeys = new Set<string>();
     const parsedTags = enteredTags.filter(tag => {
         const key = tag.normalize('NFC');

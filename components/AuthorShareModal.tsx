@@ -407,6 +407,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const copyLinkReceipt = useRef<HTMLSpanElement>(null);
     const publicLinkInput = useRef<HTMLInputElement>(null);
     const copyLinkError = useRef<HTMLParagraphElement>(null);
+    const cardDownloadNotice = useRef<HTMLParagraphElement>(null);
     const deviceShareButton = useRef<HTMLButtonElement>(null);
     const deviceShareError = useRef<HTMLParagraphElement>(null);
     useLayoutEffect(() => {
@@ -531,6 +532,20 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         setActiveTab(next);
         shareTabButtons.current[next]?.focus();
     };
+
+    useLayoutEffect(() => {
+        const panel = sharePanelRef.current;
+        const button = cardDownloadButton.current;
+        const notice = cardDownloadNotice.current;
+        if (!isOpen || activeTab !== 'card' || !cardDownloadMessage || !panel || !button || !notice) return;
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const buttonTop = button.getBoundingClientRect().top;
+        const noticeEnd = notice.getBoundingClientRect().bottom;
+        const shift = buttonTop < top + 4 || noticeEnd - buttonTop > panel.clientHeight - 8
+            ? buttonTop - top - 4
+            : Math.max(0, noticeEnd - (top + panel.clientHeight) + 4);
+        if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+    }, [activeTab, cardDownloadMessage, isOpen]);
 
     if (!isOpen) return null;
 
@@ -732,8 +747,8 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             >
                                 {cardStatus === 'loading' ? 'Preparing card…' : cardDownloadMessage === 'error' ? 'Retry card download' : 'Download Card'}
                             </button>
-                            {cardDownloadMessage === 'requested' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
-                            {cardDownloadMessage === 'error' && <p id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
+                            {cardDownloadMessage === 'requested' && <p ref={cardDownloadNotice} id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
+                            {cardDownloadMessage === 'error' && <p ref={cardDownloadNotice} id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
                             {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] max-[180px]:!px-[3px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
                                 if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing
                                     || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
