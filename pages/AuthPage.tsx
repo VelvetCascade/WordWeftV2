@@ -64,6 +64,12 @@ const verificationDigits = (value: string) =>
         return String((point - first) % 10);
     }).join('');
 
+const revealAuthControlStatus = (control: HTMLElement, notice: string) => {
+    const card = control.closest<HTMLElement>('.ww-auth-card');
+    const scrolls = card && card.scrollHeight > card.clientHeight && /auto|scroll/.test(getComputedStyle(card).overflowY);
+    revealPlanningFieldFeedback(control, notice, scrolls ? { element: card } : undefined);
+};
+
 const InputField: React.FC<{
     id: string;
     label: string;
@@ -91,15 +97,10 @@ const InputField: React.FC<{
     const [pasteWarning, setPasteWarning] = useState(false);
     const maxLength = id === 'username' ? 20 : id === 'email' ? 50 : id.toLowerCase().includes('password') ? 64 : undefined;
     const describe = [extraDescription, helpText ? `${id}-help` : undefined, errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
-    const revealInputStatus = (field: HTMLInputElement, notice: string) => {
-        const card = field.closest<HTMLElement>('.ww-auth-card');
-        const scrolls = card && card.scrollHeight > card.clientHeight && /auto|scroll/.test(getComputedStyle(card).overflowY);
-        revealPlanningFieldFeedback(field, notice, scrolls ? { element: card } : undefined);
-    };
     const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => {
         const on = event.getModifierState('CapsLock');
         setCapsLock(on);
-        if (on && !capsLock) revealInputStatus(event.currentTarget, `${id}-caps-lock`);
+        if (on && !capsLock) revealAuthControlStatus(event.currentTarget, `${id}-caps-lock`);
     };
     const hideOnEscape = (event: React.KeyboardEvent) => {
         if (!showToggle || !isPasswordVisible || event.key !== 'Escape' || event.nativeEvent.isComposing
@@ -146,7 +147,7 @@ const InputField: React.FC<{
                     if (typeof limit === 'number' && retained + pastedLength > limit) {
                         event.preventDefault();
                         setPasteWarning(true);
-                        revealInputStatus(field, `${id}-paste-warning`);
+                        revealAuthControlStatus(field, `${id}-paste-warning`);
                     }
                 } : undefined}
                 min={min}
@@ -305,7 +306,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         if (view === 'login' && error && trigger?.isConnected &&
             (document.activeElement === document.body || document.activeElement === trigger)) {
             trigger.focus({ preventScroll: true });
-            authFormErrorNotice.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            revealAuthControlStatus(trigger, 'ww-auth-form-error');
         }
     }, [error, isLoading, view]);
     useEffect(() => {
