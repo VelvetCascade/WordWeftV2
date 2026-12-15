@@ -12,11 +12,32 @@ import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { isCompatibleForm } from '../utils/formDrafts';
 import { FormDraftNotice } from '../components/FormDraftNotice';
 import { readerPassageExcerpt } from '../utils/readingTools';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 interface CreateBookPageProps {
     currentUser: User;
     onUserUpdate: (user: User) => void;
 }
+
+
+const revealStoryPasteNotice = (field: HTMLElement, noticeId: string) => {
+    requestAnimationFrame(() => {
+        const notice = document.getElementById(noticeId);
+        if (!notice || document.activeElement !== field) return;
+        const viewport = window.visualViewport;
+        const offset = viewport?.offsetTop ?? 0;
+        const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
+        const dock = document.querySelector('.v2-bottom-nav');
+        const header = document.querySelector('.v2-nav-wrap');
+        const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+        const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
+        const fieldTop = field.getBoundingClientRect().top;
+        const noticeEnd = notice.getBoundingClientRect().bottom;
+        const shift = fieldTop < top || noticeEnd - fieldTop > bottom - top
+            ? fieldTop - top : Math.max(0, noticeEnd - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+};
 
 const SYNOPSIS_LIMIT = 50_000;
 
@@ -32,7 +53,8 @@ type StoryDetailsDraft = typeof emptyStoryDetails;
 const validStoryDraft = (value: unknown): value is StoryDetailsDraft => isCompatibleForm(emptyStoryDetails, value)
     && ['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(value.ageRating);
 
-const normalizeCreateGenreSearch = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD')
+const createGenreLabel = (value: string) => decodeDisplayEntities(value).trim() || value.trim();
+const normalizeCreateGenreSearch = (value: string) => createGenreLabel(value).toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onUserUpdate }) => {
@@ -239,10 +261,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         };
 
         try {
-            const existingBookIds = new Set((currentUser.writtenBooks || []).map(book => book.id));
+            const existingBookIds = new Set((currentUser.writtenBooks ?? []).flatMap(book => typeof book?.id === 'string' && book.id.trim() ? [book.id] : []));
             const updatedUser = await api.createBook(currentUser.id, newBookData);
             const matches = updatedUser.id === currentUser.id ? (updatedUser.writtenBooks ?? []).filter(book =>
-                typeof book.id === 'string' && !!book.id.trim() && !existingBookIds.has(book.id)
+                typeof book?.id === 'string' && !!book.id.trim() && !existingBookIds.has(book.id)
                 && book.publicationStatus === 'draft' && typeof book.title === 'string' && book.title.trim() === newBookData.title) : [];
             if (matches.length !== 1) {
                 throw new Error(unconfirmedCreate);
@@ -307,8 +329,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
                                     const exceeds = field.value.length - selected + pasted.length > STORY_TITLE_LIMIT;
                                     setTitlePasteWarning(exceeds);
-                                    if (exceeds) event.preventDefault();
-                                    else if (pasted !== raw) {
+                                    if (exceeds) {
+                                        event.preventDefault();
+                                        revealStoryPasteNotice(field, 'create-story-title-paste');
+                                    } else if (pasted !== raw) {
                                         event.preventDefault();
                                         const start = field.selectionStart ?? field.value.length;
                                         const end = field.selectionEnd ?? start;
@@ -405,7 +429,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     {(allGenres.length > 0 || !isLoadingGenres && !genresError) && <>
                                         {filteredGenres.length ? filteredGenres.map(g => (
                                         <button key={g} type="button" data-create-genre-match aria-pressed={selectedGenres.includes(g)} onClick={() => toggleGenre(g)} className={`max-w-full min-w-0 text-start ${selectedGenres.includes(g) ? 'selected' : ''}`}>
-                                            {selectedGenres.includes(g) && <Check size={13} className="shrink-0" aria-hidden="true" />}<bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
+                                            {selectedGenres.includes(g) && <Check size={13} className="shrink-0" aria-hidden="true" />}<bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{createGenreLabel(g)}</bdi>
                                         </button>
                                         )) : <p ref={genreNoMatches} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{genreSearch.trim() ? genresIncomplete ? 'No matches in the genres that loaded. Retry to check the rest.' : 'No genres match your search.' : 'No genres are available right now.'}</p>}
                                     </>}
@@ -413,10 +437,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 {hiddenSelectedGenres.length > 0 && <div>
                                     <small>Selected genres outside these results</small>
                                     <div className="ww-create-genres" role="group" aria-label="Selected genres outside these results">
-                                        {hiddenSelectedGenres.map(genre => <button key={genre} type="button" className="selected max-w-full min-w-0 text-start" aria-label={`Remove ${genre}`} onClick={event => {
+                                        {hiddenSelectedGenres.map(genre => <button key={genre} type="button" className="selected max-w-full min-w-0 text-start" aria-label={`Remove ${createGenreLabel(genre)}`} onClick={event => {
                                             toggleGenre(genre);
                                             if (event.detail === 0) focusGenreSearch();
-                                        }}><Check size={13} className="shrink-0" aria-hidden="true" /><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></button>)}
+                                        }}><Check size={13} className="shrink-0" aria-hidden="true" /><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{createGenreLabel(genre)}</bdi></button>)}
                                     </div>
                                 </div>}
                             </div>
@@ -476,7 +500,10 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
                                     const exceeds = field.value.length - selected + pasted.length > contentNoteLimit;
                                     setNotePasteWarning(exceeds);
-                                    if (exceeds) event.preventDefault();
+                                    if (exceeds) {
+                                        event.preventDefault();
+                                        revealStoryPasteNotice(field, 'content-note-paste');
+                                    }
                                 }} placeholder="Add context without spoiling the story." />
                                 <p id="content-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
                                 {notePasteWarning && <p id="content-note-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your content note first.</p>}
