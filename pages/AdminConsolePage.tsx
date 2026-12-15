@@ -521,12 +521,14 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           <table className="ac-table"><thead><tr><th>Story</th><th>Status</th><th>Chapters</th><th>Reads</th><th>Views</th><th>Created</th><th>Details</th><th>Action</th></tr></thead><tbody>
             {stories?.items.map(story => {
               const title = (typeof story.title === 'string' ? decodeDisplayEntities(story.title).trim() : '') || 'Untitled story';
+              const authorName = typeof story.authorName === 'string' ? decodeDisplayEntities(story.authorName).trim() : '';
+              const category = (typeof story.category === 'string' ? decodeDisplayEntities(story.category).trim() : '') || 'Uncategorized';
               const status = typeof story.status === 'string' ? story.status.trim() : '';
               const statusKey = status.toLowerCase();
               const removalDisagrees = statusKey === 'removed' && story.removed === false;
               const removed = typeof story.removed === 'boolean' && !removalDisagrees ? story.removed : null;
               return <tr key={story.id}>
-              <td><div className="ac-story"><AdminStoryCover key={story.coverUrl ?? ""} source={story.coverUrl} /><div><strong><bdi dir="auto">{title}</bdi></strong><small>{typeof story.authorName === 'string' && story.authorName.trim() ? <>by <bdi dir="auto">{story.authorName.trim()}</bdi></> : 'Author unavailable'} · {story.category || 'Uncategorized'}</small></div></div></td>
+              <td><div className="ac-story"><AdminStoryCover key={story.coverUrl ?? ""} source={story.coverUrl} /><div><strong><bdi dir="auto">{title}</bdi></strong><small>{authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'} · <bdi dir="auto">{category}</bdi></small></div></div></td>
               <td><Badge text={removalDisagrees ? 'Removal status unconfirmed' : removed === true ? 'Removed' : status || 'Status unavailable'} /></td>
               <td>{isKnownCount(story.publishedChapters) && isKnownCount(story.chapters) && story.publishedChapters <= story.chapters ? `${number(story.publishedChapters)}/${number(story.chapters)}` : 'Unavailable'}</td><td>{storyCount(story.reads)}</td><td>{storyCount(story.views)}</td><td>{date(story.createdAt)}</td>
               <td>{statusKey === 'published' && removed === false ? <a className="ac-table-link" href={`/book/${encodeURIComponent(story.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} in a new tab`}>Open <span>(new tab)</span><ArrowRight size={15} aria-hidden="true" /></a> : <span className="ac-muted">{removed === null ? 'Public link unavailable' : removed ? 'Removed' : statusKey === 'draft' ? 'Private draft' : 'No public link'}</span>}</td>

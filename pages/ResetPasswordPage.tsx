@@ -120,6 +120,20 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     }, [mismatch, mismatchAttempt]);
     const showConfirmationHint = !mismatch && confirmationChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword;
     const confirmationMatches = confirmationChecked && Boolean(newPassword) && newPassword === confirmPassword;
+    const confirmationNotice = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const field = confirmPasswordInput.current;
+        const notice = confirmationNotice.current;
+        if (!field || !notice || document.activeElement !== field) return;
+        const viewport = window.visualViewport;
+        const top = (viewport?.offsetTop ?? 0) + 12;
+        const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
+        const inputTop = field.getBoundingClientRect().top;
+        const noticeBottom = notice.getBoundingClientRect().bottom;
+        if (noticeBottom - inputTop > bottom - top) return;
+        const shift = inputTop < top ? inputTop - top : Math.max(0, noticeBottom - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    }, [confirmationMatches, showConfirmationHint]);
     const visibleError = requirementsError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
 
     const validatePassword = (pw: string) => {
@@ -357,8 +371,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 </div>
 
                                 {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
-                                {showConfirmationHint && <p id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger dark:text-red-300">The confirmation doesn’t match your new password yet.</p>}
-                                {confirmationMatches && <p id="ww-reset-confirmation-match" role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Passwords match.</p>}
+                                {showConfirmationHint && <p ref={confirmationNotice} id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger dark:text-red-300">The confirmation doesn’t match your new password yet.</p>}
+                                {confirmationMatches && <p ref={confirmationNotice} id="ww-reset-confirmation-match" role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Passwords match.</p>}
                                 {visibleError && <p id="ww-reset-error" ref={resetError} role="alert" dir="auto" className="text-center text-xs text-danger dark:text-red-300 font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}{visibleError === UNCONFIRMED_RESET && <> <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Request a new reset link</a></>}</p>}
 
 
