@@ -142,7 +142,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                 <form onSubmit={submit}>
                     <label htmlFor={`${id}-value`}>{kind === 'link' ? 'Web address' : 'Note text'}</label>
                     {kind === 'link' ? <input id={`${id}-value`} data-dialog-focus value={value} onChange={event => updateValue(event.target.value)} placeholder="https://example.com" inputMode="url" autoComplete="url" aria-describedby={error ? `${id}-error` : undefined} aria-invalid={feedback?.kind === 'input'} />
-                        : <textarea id={`${id}-value`} data-dialog-focus rows={4} value={value} onChange={event => updateValue(event.target.value)} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={feedback?.kind === 'input'} />}
+                        : <textarea id={`${id}-value`} data-dialog-focus dir="auto" rows={4} value={value} onChange={event => updateValue(event.target.value)} aria-describedby={error ? `${id}-error` : undefined} aria-invalid={feedback?.kind === 'input'} />}
                     {error && <p id={`${id}-error`} role="alert" className="rte-tool-error">{error}</p>}
                     <div className="rte-entry-actions"><button type="button" onClick={close}>Cancel</button><button type="submit" disabled={kind === 'link' && !editingLink && !value.trim()}>{kind === 'link' ? editingLink && !value.trim() ? 'Remove link' : 'Save link' : editingNote ? 'Save note' : 'Add note'}</button></div>
                 </form>
