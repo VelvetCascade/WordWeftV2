@@ -201,6 +201,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     }, []);
     const { trackEvent } = useAnalytics();
     const notificationSearch = useRef<HTMLInputElement>(null);
+    const notificationPasteNotice = useRef<HTMLParagraphElement>(null);
     const notificationsMain = useRef<HTMLDivElement>(null);
     const olderRecovery = useRef<HTMLDivElement>(null);
     const olderListStatus = useRef<HTMLParagraphElement>(null);
@@ -606,7 +607,26 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             const end = input.selectionEnd ?? start;
                             const tooLong = input.value.length - (end - start) + pasted.length > NOTIFICATION_QUERY_LIMIT;
                             if (tooLong || raw !== pasted) event.preventDefault();
-                            if (tooLong) { setPasteWarningViewer(viewerId ?? null); return; }
+                            if (tooLong) {
+                                setPasteWarningViewer(viewerId ?? null);
+                                requestAnimationFrame(() => {
+                                    const notice = notificationPasteNotice.current;
+                                    if (!notice || document.activeElement !== input) return;
+                                    const viewport = window.visualViewport;
+                                    const offset = viewport?.offsetTop ?? 0;
+                                    const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
+                                    const dock = document.querySelector('.v2-bottom-nav');
+                                    const header = document.querySelector('.v2-nav-wrap');
+                                    const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+                                    const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
+                                    const fieldTop = input.getBoundingClientRect().top;
+                                    const noticeEnd = notice.getBoundingClientRect().bottom;
+                                    const shift = fieldTop < top || noticeEnd - fieldTop > bottom - top
+                                        ? fieldTop - top : Math.max(0, noticeEnd - bottom);
+                                    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                                });
+                                return;
+                            }
                             setPasteWarningViewer(null);
                             if (raw !== pasted) {
                                 input.setRangeText(pasted, start, end, 'end');
@@ -627,10 +647,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         }}
                         onKeyDown={event => {
                             if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || composingCurrentSearch || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-                            if (event.key === 'Escape' && pasteWarning) {
+                            if (event.key === 'Escape' && (pasteWarning || searchQuery)) {
                                 event.preventDefault();
                                 event.stopPropagation();
-                                setPasteWarningViewer(null);
+                                if (event.repeat) return;
+                                if (pasteWarning) setPasteWarningViewer(null);
+                                else setSearchQuery('');
                                 return;
                             }
                             if (!searchQuery) return;
@@ -643,11 +665,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 event.preventDefault();
                                 destination.focus();
                             }
-                            if (event.key === 'Escape') {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                setSearchQuery('');
-                            }
+
                         }}
                         aria-keyshortcuts={searchQuery ? searchNavigationAvailable ? 'Escape Enter' : 'Escape' : undefined}
                         placeholder="Search notifications..."
@@ -662,7 +680,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         notificationSearch.current?.focus();
                     }}>Clear search</button>}
                 </div>
-                {pasteWarning && <p id="notification-search-paste-limit" className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Notification search supports up to {NOTIFICATION_QUERY_LIMIT.toLocaleString()} characters.</p>}
+                {pasteWarning && <p ref={notificationPasteNotice} id="notification-search-paste-limit" className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. Notification search supports up to {NOTIFICATION_QUERY_LIMIT.toLocaleString()} characters.</p>}
                 {hasMore && <p id="notification-search-loaded-help" className="mb-3 text-sm [overflow-wrap:anywhere] max-[185px]:text-xs text-text-body dark:text-dark-text-body">Search checks the notifications loaded here. {canLoadMoreInView
                     ? 'Load older notifications below to search further back.'
                     : 'Open All to load and search older activity.'}</p>}
