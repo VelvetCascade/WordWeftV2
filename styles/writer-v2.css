@@ -174,6 +174,7 @@
 .ww-writer-v2 .ww-manage-tabs small { display: inline; min-width: 0; height: auto; background: none; color: inherit; font-size: 14px; margin-left: 5px; }
 .ww-manage-workspace-toolbar { display: flex; align-items: center; gap: 20px; margin-bottom: 25px; }
 .ww-manage-workspace-toolbar .ww-studio-story-menu { margin-left: auto; }
+.ww-manage-workspace-toolbar .ww-studio-story-menu > summary { min-inline-size: 44px; }
 @media (pointer:coarse), (max-width:600px) { .ww-manage-workspace-toolbar .ww-studio-story-menu > div > :is(a,button) { min-height:44px; } }
 .ww-manage-guide-note { padding: 17px 20px; margin-bottom: 20px; background: var(--studio-blue-soft); color: var(--studio-blue); border-radius: 7px; font-size: 13px; line-height: 1.7; }
 .ww-writer-v2 .ww-manage-section-head { display: none; }
@@ -827,7 +828,6 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
 
   .ww-manage-workspace-toolbar > .ww-studio-text-link { min-height: 44px; }
   .ww-manage-workspace-toolbar > .ww-studio-text-link > svg { flex-shrink: 0; }
-  .ww-manage-workspace-toolbar .ww-studio-story-menu > summary { min-inline-size: 44px; }
 }
 
 /* Give chapter titles their own line instead of squeezing them beside the menu. */
