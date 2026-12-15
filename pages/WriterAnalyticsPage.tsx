@@ -125,6 +125,16 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
     </>;
 };
 
+const reconcileStoryDirectory = (
+    previous: WriterStoryAnalytics[],
+    directory: { items: WriterStoryAnalytics[]; incomplete: boolean },
+) => {
+    if (!directory.incomplete) return directory.items;
+    // A partial reply can add or update choices, but it cannot establish a story was removed.
+    const freshIds = new Set(directory.items.map(story => story.bookId));
+    return [...directory.items, ...previous.filter(story => !freshIds.has(story.bookId))];
+};
+
 export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBooks: storyRecords }) => {
     const ownedBooks = useMemo(() => (storyRecords ?? []).filter(book =>
         typeof book?.id === 'string' && !!book.id.trim()), [storyRecords]);
@@ -256,7 +266,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 setStoryListState('failed');
                 return;
             }
-            setStoryOptions(directory.items);
+            setStoryOptions(previous => reconcileStoryDirectory(previous, directory));
             setStoryListState(directory.incomplete ? 'partial' : 'ready');
         }).catch(() => { if (active) setStoryListState('failed'); });
         return () => { active = false; };
@@ -283,7 +293,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 const directory = readStoryDirectory(result.stories);
                 if (!selectedBookId) {
                     if (directory) {
-                        setStoryOptions(directory.items);
+                        setStoryOptions(previous => reconcileStoryDirectory(previous, directory));
                         setStoryListState(directory.incomplete ? 'partial' : 'ready');
                     } else {
                         setStoryListState('failed');
