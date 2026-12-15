@@ -333,7 +333,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         if (view === 'forgot' && error && trigger?.isConnected &&
             (document.activeElement === document.body || document.activeElement === trigger)) {
             trigger.focus({ preventScroll: true });
-            authFormErrorNotice.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            revealAuthControlStatus(trigger, 'ww-auth-form-error');
         }
     }, [error, isLoading, view]);
 
