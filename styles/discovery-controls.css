@@ -356,3 +356,21 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
 .ww-app .search-results-page .ww-search-recovery-query > span {
   min-inline-size: 0;
 }
+
+/* Keep the query and Close control available while recovery actions scroll. */
+@media (min-width: 761px) and (max-height: 420px) {
+  .ww-app .search-overlay-container {
+    overflow-y: auto;
+  }
+  .ww-app .search-overlay-container > .search-overlay-input-wrapper {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--ww-paper);
+  }
+  .ww-app .search-overlay-container > .search-overlay-results {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+}
