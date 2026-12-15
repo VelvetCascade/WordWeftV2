@@ -119,7 +119,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const [blockedLink, setBlockedLink] = useState('');
     const [isOpen, setIsOpen] = useState(false);
     const [keepMarkAllResult, setKeepMarkAllResult] = useState(false);
-    const visibleUnreadCount = notifications.filter(notification => !notification.read).length;
+    const visibleUnreadCount = notifications.filter(notification => notification.read === false).length;
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
     const confirmedUnreadCount = presentedUnreadStatus === 'known' ? unreadCount : 0;
     const hasKnownUnread = confirmedUnreadCount > 0 || visibleUnreadCount > 0;
@@ -234,10 +234,12 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                             const Icon = getNotificationIcon(notification.type);
                             const copy = notificationCopy(notification);
                             const target = getNotificationTarget(notification);
-                            const actionable = !notification.read || !!target;
+                            const unread = notification.read === false;
+                            const readUnknown = notification.read !== true && !unread;
+                            const actionable = unread || !!target;
                             const notificationHref = readNotificationHref(notification, target);
                             const Row = notificationHref ? 'a' : actionable ? 'button' : 'div';
-                            return <Row href={notificationHref} className={`v2-notification-item ww-arrive-quiet focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${notification.read ? '' : 'is-unread'}`} key={notification.id} data-notice-row={notification.id} tabIndex={actionable ? undefined : -1} onClick={actionable ? event => {
+                            return <Row href={notificationHref} className={`v2-notification-item ww-arrive-quiet focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${unread ? 'is-unread' : ''}`} key={notification.id} data-notice-row={notification.id} tabIndex={actionable ? undefined : -1} onClick={actionable ? event => {
                                 if (notificationHref) {
                                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                                     event.preventDefault();
@@ -247,7 +249,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                     setBlockedLink('Save your changes before opening this notification.');
                                     return;
                                 }
-                                if (!notification.read) {
+                                if (unread) {
                                     if (!target && event.detail === 0 && document.activeElement === event.currentTarget) keyboardReadRow.current = notification.id;
                                     onMarkRead(notification.id);
                                 }
@@ -259,8 +261,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 }
                             } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" aria-hidden="true" fallbackLabel={copy.actor || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
-                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} />{!notification.read && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{!notification.read && !target && <small className="mt-1 block font-semibold underline underline-offset-2">Mark as read</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
-                                {!notification.read && <span className="v2-notification-unread" aria-hidden="true" />}
+                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} />{unread && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{readUnknown && <small className="v2-notification-date-unavailable">Read status unavailable</small>}{unread && !target && <small className="mt-1 block font-semibold underline underline-offset-2">Mark as read</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
+                                {unread && <span className="v2-notification-unread" aria-hidden="true" />}
                             </Row>;
                         })}
                         {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : listIncomplete ? 'Notifications couldn’t be shown.' : hasMore ? 'No notifications in this batch.' : hasKnownUnread ? 'Unread notifications aren’t shown here.' : presentedUnreadStatus !== 'known' ? 'No notifications are shown.' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : hasMore ? 'Older activity is still available.' : listIncomplete || hasKnownUnread || presentedUnreadStatus !== 'known' ? 'Open all notifications to check again.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
