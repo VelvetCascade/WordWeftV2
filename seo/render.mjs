@@ -17,7 +17,7 @@ const paragraphs = (text, { preserveLines = false } = {}) => {
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
   const paragraphOptions = { preserveLines: true };
-  if (!/<(?:span|details)\b/i.test(source)) return paragraphs(source, paragraphOptions);
+  if (!/<(?:span|details|h[1-6])\b/i.test(source)) return paragraphs(source, paragraphOptions);
 
   // The public text fallback strips markup. Keep the Reader's spoiler and disclosure behavior.
   let changed = false;
@@ -26,7 +26,7 @@ const chapterPreviewParagraphs = content => {
     for (const chunk of chunks) {
       if (typeof chunk === 'string') pending += chunk;
       else {
-        result += paragraphs(pending, paragraphOptions) + chunk.disclosure;
+        result += paragraphs(pending, paragraphOptions) + chunk.html;
         pending = '';
       }
     }
@@ -40,13 +40,20 @@ const chapterPreviewParagraphs = content => {
       changed = true;
       return ['[Spoiler hidden]'];
     }
+    if (/^h[1-6]$/.test(node.name)) {
+      changed = true;
+      const label = plainText(node.children.flatMap(project).filter(part => typeof part === 'string').join(''));
+      if (!label) return [];
+      const heading = node.name === 'h1' ? 'h2' : node.name;
+      return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto">${h(label)}</${heading}>` }];
+    }
     if (node.name === 'details') {
       changed = true;
       const summary = node.children.find(child => child.type === 'tag' && child.name === 'summary');
       const label = summary && plainText(summary.children.flatMap(project).filter(part => typeof part === 'string').join(''));
       const body = node.children.filter(child => child !== summary).flatMap(project);
       const open = Object.hasOwn(node.attribs, 'open') ? ' open' : '';
-      return [{ disclosure: `<details${open}><summary dir="auto">${h(label || 'More details')}</summary>${renderChunks(body)}</details>` }];
+      return [{ html: `<details${open}><summary dir="auto">${h(label || 'More details')}</summary>${renderChunks(body)}</details>` }];
     }
     if (node.name === 'br') return ['<br>'];
     const chunks = node.children.flatMap(project);
