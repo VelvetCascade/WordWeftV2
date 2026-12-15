@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import { Footer } from '../components/Footer';
@@ -84,6 +85,11 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const catalogueLoadingMessage = useRef<HTMLParagraphElement>(null);
     const focusedRetryMessage = useRef<HTMLParagraphElement | null>(null);
     const partialRetryReturn = useRef<string | null>(null);
+    const partialRetryButton = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        const button = partialRetryButton.current;
+        if (button && (refreshingPartial || partialOutcome)) revealPlanningFieldFeedback(button, 'catalog-partial-notice');
+    }, [refreshingPartial, partialOutcome]);
     useEffect(() => {
         if (partialRetryReturn.current === null || !data) return;
         const recoveryPath = partialRetryReturn.current;
@@ -260,7 +266,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p ref={catalogueLoadingMessage} tabIndex={-1} className="wv-hint [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
-                {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{partialOutcome === 'failed' ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : partialOutcome === 'still-incomplete' ? 'Some stories are still unavailable after retrying. The stories already loaded are below.' : 'Some stories on this page could not be shown.'}</p><button type="button" data-catalog-retry-partial className="wv-button" aria-disabled={refreshingPartial} aria-describedby="catalog-partial-notice" onClick={() => {
+                {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{refreshingPartial ? 'Checking for missing stories. The stories already loaded are still below.' : partialOutcome === 'failed' ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : partialOutcome === 'still-incomplete' ? 'Some stories are still unavailable after retrying. The stories already loaded are below.' : 'Some stories on this page could not be shown.'}</p><button type="button" ref={partialRetryButton} data-catalog-retry-partial className="wv-button aria-disabled:cursor-wait" aria-disabled={refreshingPartial || undefined} aria-describedby="catalog-partial-notice" onClick={() => {
                     if (refreshingPartial) return;
                     refreshPath.current = path;
                     setRefreshingPartial(true);
