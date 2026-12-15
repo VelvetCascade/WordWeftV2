@@ -1,3 +1,4 @@
+import { revealDisclosureOpening } from '../utils/revealReaderBlock';
 import React from 'react';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import type { Character, Chapter, StoryBibleEntry } from '../types';
@@ -19,30 +20,7 @@ function revealGateLabel(chapters: Chapter[], id: StoryBibleEntry['revealChapter
     return `After ${storyBibleChapterLabel(chapter, index)}${chapter.status === 'published' ? '' : ' · not released'}`;
 }
 
-const revealDetailOpening = (event: React.MouseEvent<HTMLElement>) => {
-    const summary = event.currentTarget;
-    const details = summary.closest('details');
-    if (event.detail !== 0 || document.activeElement !== summary || !details || details.open) return;
-    requestAnimationFrame(() => {
-        const paragraph = details.querySelector('p');
-        if (!details.open || !paragraph || document.activeElement !== summary) return;
-        const pane = summary.closest<HTMLElement>('.ww-bible-panel');
-        if (!pane) return;
-        const viewport = window.visualViewport;
-        const viewportTop = viewport?.offsetTop ?? 0;
-        const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
-        const box = pane.getBoundingClientRect();
-        const top = Math.max(viewportTop, box.top + pane.clientTop) + 8;
-        const bottom = Math.min(viewportBottom, box.top + pane.clientTop + pane.clientHeight) - 8;
-        const title = summary.getBoundingClientRect();
-        const text = paragraph.getBoundingClientRect();
-        const lineHeight = Number.parseFloat(getComputedStyle(paragraph).lineHeight) || 20;
-        const opening = Math.min(text.bottom, text.top + lineHeight * 2);
-        const shift = title.top < top || opening - title.top > bottom - top
-            ? title.top - top : Math.max(0, opening - bottom);
-        if (shift) pane.scrollBy({ top: shift, behavior: 'instant' });
-    });
-};
+const revealDetailOpening = revealDisclosureOpening('.ww-bible-panel');
 
 const hideRevealedDetail = (details: HTMLDetailsElement) => {
     details.open = false;

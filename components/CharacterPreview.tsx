@@ -6,7 +6,10 @@ import { ResilientImage } from './ResilientImage';
 import { useDialog } from '../hooks/useDialog';
 import { ReaderStoryBible } from './ReaderStoryBible';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
+import { revealDisclosureOpening } from '../utils/revealReaderBlock';
 import '../styles/character-preview.css';
+
+const revealCharacterSpoilerOpening = revealDisclosureOpening('.ww-character-preview-panel');
 
 interface CharacterPreviewProps {
     character: Character | null;
@@ -76,7 +79,7 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
                     event.preventDefault();
                     event.stopPropagation();
                     hideSpoiler(event.currentTarget);
-                }}><summary tabIndex={0} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p>{typeof character.spoilerDetails === 'string' && character.spoilerDetails.length > 650 &&
+                }}><summary tabIndex={0} onClick={revealCharacterSpoilerOpening} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p>{typeof character.spoilerDetails === 'string' && character.spoilerDetails.length > 650 &&
                     <button type="button" className="mt-2 min-h-11 rounded px-2 underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                         const details = event.currentTarget.closest('details');
                         if (details) hideSpoiler(details);

@@ -1,3 +1,5 @@
+import type React from 'react';
+
 /** Reveal readable content without putting its top behind fixed Reader controls. */
 export function revealReaderBlock(block: HTMLElement, precedingControl?: HTMLElement) {
     // Studio embeds the Reader in a scrollable preview while the page is fixed.
@@ -31,3 +33,31 @@ export function revealReaderBlock(block: HTMLElement, precedingControl?: HTMLEle
         scrollBy(bounds.top - top);
     }
 }
+
+export const revealDisclosureOpening = (paneSelector: string) => (event: React.MouseEvent<HTMLElement>) => {
+    const summary = event.currentTarget;
+    const details = summary.closest('details');
+    if (event.detail !== 0 || document.activeElement !== summary || !details || details.open) return;
+    requestAnimationFrame(() => {
+        const paragraph = details.querySelector('p');
+        if (!details.open || !paragraph || document.activeElement !== summary) return;
+        const pane = summary.closest<HTMLElement>(paneSelector);
+        if (!pane) return;
+        const viewport = window.visualViewport;
+        const viewportTop = viewport?.offsetTop ?? 0;
+        const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+        const box = pane.getBoundingClientRect();
+        const header = pane.querySelector(':scope > header');
+        const stickyEdge = header && getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : 0;
+        const top = Math.max(viewportTop, box.top + pane.clientTop, stickyEdge) + 8;
+        const bottom = Math.min(viewportBottom, box.top + pane.clientTop + pane.clientHeight) - 8;
+        const title = summary.getBoundingClientRect();
+        const text = paragraph.getBoundingClientRect();
+        const lineHeight = Number.parseFloat(getComputedStyle(paragraph).lineHeight) || 20;
+        const opening = Math.min(text.bottom, text.top + lineHeight * 2);
+        const shift = title.top < top || opening - title.top > bottom - top
+            ? title.top - top : Math.max(0, opening - bottom);
+        if (shift) pane.scrollBy({ top: shift, behavior: 'instant' });
+    });
+};
+
