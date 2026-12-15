@@ -6,7 +6,7 @@ import { CharacterAvatar } from './CharacterAvatar';
 import { CharacterPreview } from './CharacterPreview';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PlanningDraftForm } from './PlanningDraftForm';
-import { notifyPlanningUpdated } from '../utils/planningTools';
+import { notifyPlanningUpdated, revealPlanningFieldFeedback } from '../utils/planningTools';
 import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { PlanningLoadState } from './PlanningLoadState';
 import { filterPlanningCharacters, parseCharacterAliases } from '../utils/planningSearch';
@@ -99,7 +99,10 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         const selection=(field.selectionEnd??0)-(field.selectionStart??0);
         const pasted=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n');
         const exceeds=field.value.length-selection+pasted.length>field.maxLength;
-        if(exceeds)event.preventDefault();
+        if(exceeds){
+            event.preventDefault();
+            revealPlanningFieldFeedback(field,`${prefix}-${key}-paste`);
+        }
         setProsePasteWarning(exceeds?key:null);
     };
     const proseWarningId=(field:CharacterProseField)=>`${prefix}-${field}-paste`;
@@ -184,7 +187,14 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                         {warning&&<p id={`${inputId}-paste`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the text to fit this {CHARACTER_IDENTITY_LIMIT}-character field.</p>}
                     </div>;
                 })}</div>
-                <div className="ww-planning-field"><label htmlFor={`${prefix}-aliases`}>Aliases <small>(optional)</small></label><input id={`${prefix}-aliases`} dir="auto" aria-invalid={aliasError ? true : undefined} aria-describedby={`${prefix}-aliases-hint${aliasError ? ` ${prefix}-aliases-error` : ''}`} value={draft.aliases} placeholder="Pen name, nickname, secret identity" onChange={event=>update({...draft,aliases:event.target.value})}/><small id={`${prefix}-aliases-hint`}>Separate up to 20 names with commas (100 characters each). Aliases are private planning names; use public background for names readers should see.</small>{aliasError && <p id={`${prefix}-aliases-error`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">{aliasError}</p>}</div>
+                <div className="ww-planning-field"><label htmlFor={`${prefix}-aliases`}>Aliases <small>(optional)</small></label><input id={`${prefix}-aliases`} dir="auto" aria-invalid={aliasError ? true : undefined} aria-describedby={`${prefix}-aliases-hint${aliasError ? ` ${prefix}-aliases-error` : ''}`} value={draft.aliases} placeholder="Pen name, nickname, secret identity" onChange={event=>{
+                    const field=event.currentTarget;
+                    const value=field.value;
+                    const nextError=aliasValidation(parseCharacterAliases(value));
+                    update({...draft,aliases:value});
+                    if(!nextError||nextError===aliasError)return;
+                    revealPlanningFieldFeedback(field,`${prefix}-aliases-error`);
+                }}/><small id={`${prefix}-aliases-hint`}>Separate up to 20 names with commas (100 characters each). Aliases are private planning names; use public background for names readers should see.</small>{aliasError && <p id={`${prefix}-aliases-error`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">{aliasError}</p>}</div>
                 {(['description','goal'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='description'?'Background':'Goal / motivation'} <small>{draft[field].length}/{field==='description'?500:200}</small></label><textarea id={`${prefix}-${field}`} dir="auto" maxLength={field==='description'?500:200} value={draft[field]}
                     aria-describedby={prosePasteWarning===field?proseWarningId(field):undefined}
                     onPaste={event=>checkProsePaste(event,field)}
