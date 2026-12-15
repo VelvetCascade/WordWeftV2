@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../api/client';
@@ -207,6 +208,17 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return () => cancelAnimationFrame(frame);
     }, [isLoading, selectedBookId]);
     const refreshButton = React.useRef<HTMLButtonElement>(null);
+    const statsRetryButton = React.useRef<HTMLButtonElement>(null);
+    const statsRefreshFocus = React.useRef<string | null>(null);
+    React.useLayoutEffect(() => {
+        if (isLoading || statsRefreshFocus.current === null) return;
+        const requestedBook = statsRefreshFocus.current;
+        statsRefreshFocus.current = null;
+        if (!error || requestedBook !== selectedBookId || document.activeElement !== refreshButton.current) return;
+        const retry = statsRetryButton.current;
+        retry?.focus({ preventScroll: true });
+        if (retry) revealPlanningFieldFeedback(retry, 'writer-statistics-error');
+    }, [error, isLoading, selectedBookId]);
     const storyListRetryButton = React.useRef<HTMLButtonElement>(null);
     const storyListFocusRecovery = React.useRef<string | null>(null);
     React.useLayoutEffect(() => {
@@ -506,8 +518,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                         {storyOptions.map(story => <option dir="auto" key={story.bookId} value={story.bookId}>{storyOptionLabels.get(story.bookId) || story.title}</option>)}
                     </select>
                 </label>
-                <button type="button" ref={refreshButton} className="ww-analytics-refresh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                <button type="button" ref={refreshButton} className="ww-analytics-refresh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                     if (isLoading) return;
+                    statsRefreshFocus.current = event.detail === 0 && document.activeElement === event.currentTarget ? selectedBookId : null;
                     setIsLoading(true);
                     setRefreshKey(value => value + 1);
                 }} aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} aria-describedby={isLoading ? "ww-statistics-refresh-status" : undefined}>{isLoading ? 'Refreshing…' : 'Refresh statistics'}</button>
@@ -527,8 +540,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     setStoryListAttempt(value => value + 1);
                 }}>Retry story list</button></p>}
                 {storyListAttempt > 0 && storyListState === 'loading' && <p role="status">Loading the story list…</p>}
-                {error && <p role="alert"><span id="writer-statistics-error" className="[overflow-wrap:anywhere]">Statistics could not load: <bdi dir="auto">{error}</bdi></span> <button type="button" aria-describedby="writer-statistics-error" onClick={event => {
+                {error && <p role="alert"><span id="writer-statistics-error" className="[overflow-wrap:anywhere]">Statistics could not load: <bdi dir="auto">{error}</bdi></span> <button type="button" ref={statsRetryButton} aria-describedby="writer-statistics-error" onClick={event => {
+                    statsRefreshFocus.current = null;
                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                        statsRefreshFocus.current = selectedBookId;
                         const target = refreshButton.current;
                         target?.focus({ preventScroll: true });
                         requestAnimationFrame(() => {
