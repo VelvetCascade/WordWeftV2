@@ -279,7 +279,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         <MoodAtmosphere contentRef={previewProseRef} active={true} />
                         <div className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
                             <span>{chapterNumber === null ? 'Chapter number unconfirmed' : `Chapter ${chapterNumber.toLocaleString()}`}{chapterReadingTimeSuffix(wordCount)}</span>
-                            <h1 dir="auto">{title.trim() || (chapterNumber === null ? 'Untitled chapter' : `Chapter ${chapterNumber.toLocaleString()}`)}</h1>
+                            <h1 dir="auto">{decodeDisplayEntities(title).trim() || (chapterNumber === null ? 'Untitled chapter' : `Chapter ${chapterNumber.toLocaleString()}`)}</h1>
                             <div className="reader-chapter-meta"><span>{approximateWordCount ? "About " : ""}{chapterWordCountLabel(wordCount)}</span></div>
                             </div>
                             {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
