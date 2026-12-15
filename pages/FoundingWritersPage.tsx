@@ -418,7 +418,14 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                       aria-invalid={profileLinkInvalid || undefined} aria-describedby={profileLinkInvalid ? 'fw-public-profile-error' : undefined}
                       value={form.instagramProfileUrl}
                       onBlur={event => setProfileLinkInvalid(event.currentTarget.validity.typeMismatch)}
-                      onInvalid={event => setProfileLinkInvalid(event.currentTarget.validity.typeMismatch)}
+                      onFocus={event => {
+                        if (profileLinkInvalid) revealFoundingFormFeedback(event.currentTarget, 'fw-public-profile-error');
+                      }}
+                      onInvalid={event => {
+                        const field = event.currentTarget;
+                        setProfileLinkInvalid(field.validity.typeMismatch);
+                        if (field.validity.typeMismatch) revealFoundingFormFeedback(field, 'fw-public-profile-error');
+                      }}
                       onChange={event => {
                         setField('instagramProfileUrl', event.currentTarget.value);
                         if (!event.currentTarget.validity.typeMismatch) setProfileLinkInvalid(false);
@@ -538,12 +545,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         changeChapterConfirmation(null);
                         if (chapterFileInput.current) {
                           chapterFileInput.current.value = '';
-                          if (event.detail === 0) {
-                            requestAnimationFrame(() => {
-                              const field = chapterFileInput.current;
-                              field?.focus({ preventScroll: true });
-                              field?.scrollIntoView({ block: 'start', behavior: 'instant' });
-                            });
+                          if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                            const field = chapterFileInput.current;
+                            field.focus({ preventScroll: true });
+                            revealFoundingFormFeedback(field, 'fw-upload-help');
                           }
                         }
                       }}>Remove selected chapter file</button>}
