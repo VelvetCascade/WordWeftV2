@@ -587,6 +587,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   <textarea id="ac-reason" ref={reviewReasonField} dir="auto" className="text-start [unicode-bidi:plaintext]" disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
                     aria-describedby={['ac-reason-count', reasonPasteBlocked ? 'ac-reason-paste' : '', reviewError ? 'ac-review-error' : ''].filter(Boolean).join(' ')}
                     onChange={event => { setReason(event.target.value); setReviewError(''); setReasonPasteBlocked(false); }}
+                    onKeyDown={event => {
+                      if (!reasonPasteBlocked || event.key !== 'Escape' || event.defaultPrevented || event.altKey || event.ctrlKey
+                        || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setReasonPasteBlocked(false);
+                    }}
                     onPaste={event => {
                       const field = event.currentTarget;
                       const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
@@ -596,7 +603,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                       setReasonPasteAttempt(value => value + 1);
                     }} placeholder="Write a specific reason for this decision." />
                   <p id="ac-reason-count" className="ac-muted">{number(reason.length)} / {number(REPORT_REASON_MAX)} characters</p>
-                  {reasonPasteBlocked && <p id="ac-reason-paste" ref={reasonPasteNotice} role="status">Nothing was pasted. Decision reasons can be up to 1,000 characters.</p>}
+                  {reasonPasteBlocked && <p ref={reasonPasteNotice} className="flex flex-wrap items-center gap-2">
+                    <span id="ac-reason-paste" role="status">Nothing was pasted. Decision reasons can be up to {number(REPORT_REASON_MAX)} characters.</span>
+                    <button type="button" disabled={saving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                      setReasonPasteBlocked(false);
+                      reviewReasonField.current?.focus({ preventScroll: true });
+                    }}>Dismiss paste warning</button>
+                  </p>}
                   <div><button type="button" className="ac-primary aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={saving ? "ac-review-progress" : reviewError ? "ac-review-error" : undefined} onClick={event => void review(report.id, 'RESOLVED', event.currentTarget, event.detail === 0)}><CheckCircle2 size={16} /> Resolve</button>
                   <button type="button" className="aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={saving ? "ac-review-progress" : reviewError ? "ac-review-error" : undefined} onClick={event => void review(report.id, 'DISMISSED', event.currentTarget, event.detail === 0)}><XCircle size={16} /> Dismiss</button>
                   <button type="button" disabled={saving} onClick={event => {
