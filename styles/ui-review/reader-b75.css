@@ -20,3 +20,12 @@
 .reader-experience.reader-v2 .reader-copy details > :not(summary) {
   border-top-color: var(--reader-line);
 }
+
+/* Inline code follows the reading surface, not the site chrome.
+   Leave fenced code blocks to their separate reader styling. */
+.reader-experience.reader-v2 .reader-copy code:not(pre code) {
+  background: var(--reader-accent-soft);
+  color: var(--reader-ink);
+  border-color: var(--reader-line);
+  opacity: 1;
+}
