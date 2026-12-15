@@ -229,6 +229,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [eventReload, setEventReload] = useState(0);
     const [partialEventsStatus, setPartialEventsStatus] = useState<'idle' | 'pending' | 'failed' | 'still-incomplete'>('idle');
     const [partialEventsReload, setPartialEventsReload] = useState(0);
+    const partialEventsRetryButton = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        const trigger = partialEventsRetryButton.current;
+        if (partialEventsStatus !== 'idle' && trigger && document.activeElement === trigger && trigger.matches(':focus-visible')) {
+            revealPlanningFieldFeedback(trigger, 'event-partial-status');
+        }
+    }, [partialEventsStatus]);
     const partialEventsRequest = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement | null; fragment: string; target: string } | null>(null);
     const pendingJoins = useRef(new Set<string>());
     const joinStatusTargets = useRef(new Map<string, HTMLSpanElement>());
@@ -881,8 +888,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     {eventLinkMissing && <p ref={eventLinkNotice} tabIndex={-1} className="wv-hint mb-3 focus-visible:outline focus-visible:outline-2" role="status">{eventIncomplete ? 'The event in this link hasn’t loaded yet. Retry missing events to look for it.' : 'The event in this link is not listed. You can browse the available genre events below.'}</p>}
                     {missingReturnedEvent && !eventLinkMissing && !eventError && <p className="wv-hint" role="status">That event is no longer listed. You can browse the other genre events below.</p>}
                     {!loadingEvents && !eventError && eventIncomplete && <div className="wv-hint mb-3">
-                        <p role="status" id="event-partial-status">{partialEventsStatus === 'failed' ? 'Couldn’t load the missing events. The available events are still below.' : partialEventsStatus === 'still-incomplete' ? 'Some events still couldn’t be shown. The events already loaded are still here.' : 'Some genre events couldn’t be shown. The available events are listed below.'}</p>
-                        <button type="button" className="wv-button wv-button-plain" aria-describedby="event-partial-status" aria-disabled={partialEventsStatus === 'pending' || undefined} aria-busy={partialEventsStatus === 'pending' || undefined} onClick={click => {
+                        <p role="status" id="event-partial-status">{partialEventsStatus === 'pending' ? 'Checking for missing events. The events already loaded are still here.' : partialEventsStatus === 'failed' ? 'Couldn’t load the missing events. The available events are still below.' : partialEventsStatus === 'still-incomplete' ? 'Some events still couldn’t be shown. The events already loaded are still here.' : 'Some genre events couldn’t be shown. The available events are listed below.'}</p>
+                        <button type="button" ref={partialEventsRetryButton} className="wv-button wv-button-plain" aria-describedby="event-partial-status" aria-disabled={partialEventsStatus === 'pending' || undefined} aria-busy={partialEventsStatus === 'pending' || undefined} onClick={click => {
                             if (partialEventsStatus === 'pending' || partialEventsRequest.current) return;
                             partialEventsRequest.current = {
                                 ownerId, trigger: click.detail === 0 ? click.currentTarget : null,
