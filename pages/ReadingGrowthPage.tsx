@@ -287,6 +287,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         const request = Symbol();
         storyRefreshes.current.set(eventId, request);
         setStoryRefreshStatus(previous => ({ ...previous, [eventId]: 'checking' }));
+        const feedbackId = `event-story-list-status-${encodeURIComponent(eventId)}`;
+        if (keyboardTrigger) revealPlanningFieldFeedback(keyboardTrigger, feedbackId);
         try {
             const latest = await api.getGenreEvents();
             if (storyRefreshes.current.get(eventId) !== request) return;
@@ -301,6 +303,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         } catch {
             if (storyRefreshes.current.get(eventId) === request) {
                 setStoryRefreshStatus(previous => ({ ...previous, [eventId]: 'failed' }));
+                if (keyboardTrigger) revealPlanningFieldFeedback(keyboardTrigger, feedbackId);
             }
         } finally {
             if (storyRefreshes.current.get(eventId) === request) storyRefreshes.current.delete(eventId);
