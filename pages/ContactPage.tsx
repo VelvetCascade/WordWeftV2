@@ -242,6 +242,30 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [subjectError, setSubjectError] = useState('');
     const subjectTooLong = formData.subject.length > SUBJECT_LIMIT;
     const [messageError, setMessageError] = useState('');
+    const messageInput = useRef<HTMLTextAreaElement>(null);
+    const messageErrorNotice = useRef<HTMLSpanElement>(null);
+    const [messageErrorAttempt, setMessageErrorAttempt] = useState(0);
+    useLayoutEffect(() => {
+        const field = messageInput.current;
+        const notice = messageErrorNotice.current;
+        if (!messageError || !field || !notice || document.activeElement !== field) return;
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement !== field || !notice.isConnected) return;
+            const viewport = window.visualViewport;
+            const viewportTop = viewport?.offsetTop ?? 0;
+            const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+            const header = document.querySelector('.v2-nav-wrap');
+            const dock = document.querySelector('.v2-bottom-nav');
+            const top = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop) + 8;
+            const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
+            const noticeTop = notice.getBoundingClientRect().top;
+            const firstLineBottom = field.getBoundingClientRect().top + 36;
+            const shift = noticeTop < top || firstLineBottom - noticeTop > bottom - top
+                ? noticeTop - top : Math.max(0, firstLineBottom - bottom);
+            if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [messageError, messageErrorAttempt]);
     const messageToSend = `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}`;
     const messageTooLong = messageToSend.length > MESSAGE_LIMIT;
     useEffect(() => {
@@ -296,9 +320,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         }
         if (!formData.message.trim()) {
             setMessageError('Write a message so support knows what happened.');
-            const message = document.getElementById('contact-message');
-            message?.focus({ preventScroll: true });
-            message?.scrollIntoView({ block: 'center' });
+            messageInput.current?.focus({ preventScroll: true });
+            setMessageErrorAttempt(value => value + 1);
             return;
         }
         const trigger = keyboardSubmit.current ? document.activeElement : null;
@@ -461,7 +484,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" aria-describedby={(formData.category === "privacy" || formData.category === "safety" || formData.category === "appeal" || formData.category === "copyright") ? "contact-topic-guidance" : undefined} value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{formData.category === "privacy" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Describe the privacy request without adding passwords, payment details, or identity documents.</p>}{formData.category === "safety" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Share the link and explain what happened. Leave out private information about yourself or anyone else.</p>}{formData.category === "copyright" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Include the WordWeft story link and identify the original work. A public link to it helps if you have one.</p>}{formData.category === "appeal" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Include the decision or its reference, if you have one, and explain what you’d like us to reconsider.</p>}
                             <label className="wv-field" htmlFor="contact-subject"><span id="contact-subject-label">Subject</span> <span aria-hidden="true">*</span><input dir="auto" id="contact-subject" aria-labelledby="contact-subject-label" name="subject" aria-invalid={!!subjectError || subjectTooLong || undefined} aria-describedby={subjectError ? "contact-subject-length contact-subject-error" : "contact-subject-length"} value={formData.subject} onChange={handleChange} required placeholder="A short description" /><span id="contact-subject-length" className="wv-hint">{formData.subject.length.toLocaleString()} of {SUBJECT_LIMIT.toLocaleString()} characters{subjectTooLong && !subjectError && <span role="status" className="block font-semibold">{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, "subject")}</span>}</span>{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block" role="alert">{subjectError}</span>}</label>
-                            <label className="wv-field" htmlFor="contact-message"><span id="contact-message-label">Your message</span> <span aria-hidden="true">*</span><span id="contact-message-guidance" className="wv-hint block font-normal [overflow-wrap:anywhere]">Tell us what happened. Include a story or chapter link if it helps.</span><textarea dir="auto" id="contact-message" name="message" aria-labelledby="contact-message-label" aria-describedby={messageError ? "contact-message-guidance contact-message-length contact-message-error" : "contact-message-guidance contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Describe the issue" /></label>{messageError && <p id="contact-message-error" className="wv-error -mt-3" role="alert">{messageError}</p>}<p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, "message")}</span>}</p>
+                            <label className="wv-field" htmlFor="contact-message"><span id="contact-message-label">Your message</span> <span aria-hidden="true">*</span><span id="contact-message-guidance" className="wv-hint block font-normal [overflow-wrap:anywhere]">Tell us what happened. Include a story or chapter link if it helps.</span>{messageError && <span ref={messageErrorNotice} id="contact-message-error" className="wv-error mt-2 block" role="alert">{messageError}</span>}<textarea ref={messageInput} dir="auto" id="contact-message" name="message" aria-labelledby="contact-message-label" aria-describedby={messageError ? "contact-message-guidance contact-message-length contact-message-error" : "contact-message-guidance contact-message-length"} aria-invalid={Boolean(messageError) || messageTooLong || undefined} value={formData.message} onChange={handleChange} required rows={6} placeholder="Describe the issue" /></label><p id="contact-message-length" className="wv-hint">{messageToSend.length.toLocaleString()} of {MESSAGE_LIMIT.toLocaleString()} characters{includeIncident && incidentId ? ' · Includes the incident reference' : ''}.{messageTooLong && <span role="status" className="block font-semibold">{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, "message")}</span>}</p>
                             <SupportIncidentReference incidentId={incidentId} selected={includeIncident} onChange={setIncludeIncident} />
                             </fieldset>
                             {sendErrorText && <p id="contact-send-error" ref={sendErrorRef} dir="auto" tabIndex={-1} className="wv-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
