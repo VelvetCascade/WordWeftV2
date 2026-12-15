@@ -11,6 +11,7 @@ import { AdminDecisionModal, type AdminActionTarget } from '../components/admin/
 import '../styles/admin-console.css';
 
 const REPORT_REASON_MAX = 1000;
+const DIRECTORY_QUERY_MAX = 80;
 
 type Section = 'overview' | 'members' | 'stories' | 'reports' | 'audit' | 'settings';
 
@@ -219,6 +220,8 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
   }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
+  const pasteWarningId = useId();
+  const [pasteWarning, setPasteWarning] = useState(false);
   const [draftQuery, setDraftQuery] = useState<string | null>(null);
   const pageSummaryRef = useRef<HTMLParagraphElement>(null);
   const pastLastPage = pageData && isPastLastAdminPage(page, pageData.size, pageData.total);
@@ -243,6 +246,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
   const clearFilters = () => {
     composing.current = false;
     setDraftQuery(null);
+    setPasteWarning(false);
     onQuery('');
     onFilter('ALL');
     onPage(0);
@@ -252,6 +256,22 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
     <div className="ac-panel-heading"><div><span className="ac-kicker">Directory</span><h2>{heading}</h2><p>{description}</p></div>{draftQuery === null && !searchChanging && !loading && !error && <span className="ac-count">{number(pageData?.total)}</span>}</div>
     <div className="ac-filters">
       <label className="ac-search"><Search size={18} /><input ref={searchRef} dir="auto" className="text-start" value={draftQuery ?? query}
+        onPaste={event => {
+          const field = event.currentTarget;
+          const start = field.selectionStart ?? field.value.length;
+          const end = field.selectionEnd ?? start;
+          const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]+/g, '');
+          const tooLong = field.value.length - (end - start) + pasted.length > DIRECTORY_QUERY_MAX;
+          if (tooLong) event.preventDefault();
+          setPasteWarning(tooLong);
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || !pasteWarning || event.defaultPrevented || composing.current
+            || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          if (!event.repeat) setPasteWarning(false);
+        }}
         onCompositionStart={event => { composing.current = true; setDraftQuery(event.currentTarget.value); }}
         onCompositionEnd={event => {
           if (!composing.current) return;
@@ -260,11 +280,13 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
           onQuery(event.currentTarget.value);
         }}
         onChange={event => {
+          setPasteWarning(false);
           if (composing.current) setDraftQuery(event.currentTarget.value);
           else onQuery(event.currentTarget.value);
-        }} placeholder={placeholder} maxLength={80} aria-label={placeholder} /></label>
+        }} placeholder={placeholder} maxLength={DIRECTORY_QUERY_MAX} aria-label={placeholder} aria-describedby={pasteWarning ? pasteWarningId : undefined} /></label>
       <label className="ac-select"><span>Filter</span><select value={filter} onChange={event => onFilter(event.target.value)}>{filterOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
+    {pasteWarning && <p id={pasteWarningId} data-admin-directory-paste-warning role="status" className="ac-muted my-2 [overflow-wrap:anywhere]">Nothing was pasted. Search supports up to {number(DIRECTORY_QUERY_MAX)} characters.</p>}
     {pageData && draftQuery === null && <p ref={pageSummaryRef} tabIndex={-1} role="status" className="ac-muted my-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{pageSummary}</p>}
     {draftQuery !== null ? <div className="ac-state" role="status"><p>Finish typing to update search results.</p></div>
       : searchChanging ? <div className="ac-state" role="status"><RefreshCw className="ac-spin" size={22} aria-hidden="true" /><p>Updating search results…</p></div> : loading ? <Loading /> : error ? <ErrorState message={error} retry={onRetry} /> : pastLastPage ? (
