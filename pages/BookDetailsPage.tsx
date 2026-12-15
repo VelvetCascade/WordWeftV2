@@ -611,7 +611,14 @@ function StorySynopsis({ summary }: { summary: string }) {
         collapseTrigger.current = null;
         if (!trigger.isConnected) return;
         const bounds = trigger.getBoundingClientRect();
-        if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+        const viewport = window.visualViewport;
+        const offset = viewport?.offsetTop ?? 0;
+        const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
+        const dock = document.querySelector('.v2-bottom-nav');
+        const header = document.querySelector('.v2-nav-wrap');
+        const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+        const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
+        if (bounds.top < top || bounds.bottom > bottom) {
             trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
     }, [expanded]);
