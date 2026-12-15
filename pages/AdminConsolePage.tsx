@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CheckCircle2, ClipboardList,
@@ -355,7 +356,25 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
   }, [reasonPasteBlocked, reasonPasteAttempt]);
   const [saving, setSaving] = useState(false);
+  const activeReviewAction = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const action = activeReviewAction.current;
+    if (!saving) activeReviewAction.current = null;
+    const messageId = saving ? 'ac-review-progress' : reviewError ? 'ac-review-error' : null;
+    if (section === 'reports' && action && messageId) revealPlanningFieldFeedback(action, messageId);
+  }, [reviewError, saving, section]);
   const [actionMessage, setActionMessage] = useState('');
+  const reportReceipt = useRef<HTMLParagraphElement>(null);
+  const reportReceiptOrigin = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const origin = reportReceiptOrigin.current;
+    if (!origin) return;
+    reportReceiptOrigin.current = null;
+    const receipt = reportReceipt.current;
+    if (section !== 'reports' || !receipt || (document.activeElement !== origin && document.activeElement !== document.body)) return;
+    receipt.focus({ preventScroll: true });
+    receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [actionMessage, section]);
 
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const sectionContent = useRef<HTMLDivElement>(null);
@@ -437,12 +456,14 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     return () => { active = false; };
   }, [isAdmin, section, page, filter, debouncedQuery, directoryKey, reload]);
 
-  const review = async (id: string, status: 'RESOLVED' | 'DISMISSED') => {
+  const review = async (id: string, status: 'RESOLVED' | 'DISMISSED', trigger: HTMLButtonElement, keyboard: boolean) => {
     if (reason.trim().length < 10 || saving) return;
     if (!window.confirm(`Mark this report as ${status.toLowerCase()}? This action will be recorded.`)) return;
+    activeReviewAction.current = trigger;
     setSaving(true); setActionMessage(''); setReviewError('');
     try {
       await resolveAdminReport(id, status, reason.trim());
+      if (keyboard && document.activeElement === trigger) reportReceiptOrigin.current = trigger;
       setReason(''); setReviewId(null); setActionMessage('The report has been reviewed and recorded.');
       setReload(value => value + 1);
     } catch (cause) {
@@ -543,7 +564,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           <div className="ac-filters"><label className="ac-select"><span>Status</span><select value={filter} onChange={event => { setFilter(event.target.value); setPage(0); setReviewId(null); }}>
             {[['PENDING','Pending'],['ALL','All'],['RESOLVED','Resolved'],['DISMISSED','Dismissed']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
           </select></label></div>
-          {actionMessage && <p className="ac-action-message" role="status">{actionMessage}</p>}
+          {actionMessage && <p ref={reportReceipt} tabIndex={-1} className="ac-action-message focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{actionMessage}</p>}
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <>
             <div className="ac-reports">{reports?.items.map(report => {
               const title = typeof report.targetTitle === 'string' ? decodeDisplayEntities(report.targetTitle).trim() : '';
@@ -576,14 +597,14 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                     }} placeholder="Write a specific reason for this decision." />
                   <p id="ac-reason-count" className="ac-muted">{number(reason.length)} / {number(REPORT_REASON_MAX)} characters</p>
                   {reasonPasteBlocked && <p id="ac-reason-paste" ref={reasonPasteNotice} role="status">Nothing was pasted. Decision reasons can be up to 1,000 characters.</p>}
-                  <div><button type="button" className="ac-primary" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'RESOLVED')}><CheckCircle2 size={16} /> Resolve</button>
-                  <button type="button" disabled={saving || reason.trim().length < 10} onClick={() => void review(report.id, 'DISMISSED')}><XCircle size={16} /> Dismiss</button>
+                  <div><button type="button" className="ac-primary aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={saving ? "ac-review-progress" : reviewError ? "ac-review-error" : undefined} onClick={event => void review(report.id, 'RESOLVED', event.currentTarget, event.detail === 0)}><CheckCircle2 size={16} /> Resolve</button>
+                  <button type="button" className="aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={saving ? "ac-review-progress" : reviewError ? "ac-review-error" : undefined} onClick={event => void review(report.id, 'DISMISSED', event.currentTarget, event.detail === 0)}><XCircle size={16} /> Dismiss</button>
                   <button type="button" disabled={saving} onClick={event => {
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'trigger' };
                     setReviewId(null); setReason(''); setReasonPasteBlocked(false);
                   }}>Cancel</button></div>
-                  {reviewError && <p id="ac-review-error" className="ac-decision-error mt-3" role="alert">{reviewError}</p>}
-                  {saving && <p role="status">Recording this decision…</p>}</div>
+                  {reviewError && <p id="ac-review-error" dir="auto" className="ac-decision-error mt-3 [overflow-wrap:anywhere]" role="alert">{reviewError}</p>}
+                  {saving && <p id="ac-review-progress" role="status">Recording this decision…</p>}</div>
                 : <button className="ac-outline inline-flex min-h-11 max-w-full items-center gap-2 text-start" type="button" disabled={saving} ref={button => {
                     if (button) reviewTriggers.current.set(report.id, button);
                     else reviewTriggers.current.delete(report.id);
