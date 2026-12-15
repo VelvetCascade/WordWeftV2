@@ -34,7 +34,8 @@ interface ManageChaptersPageProps {
 }
 
 const genreSelectionKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
-const foldGenreSearch = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+const displayStoryGenre = (value: string) => decodeDisplayEntities(value).trim() || value;
+const foldGenreSearch = (value: string) => displayStoryGenre(value).trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 type Tab = 'chapters' | 'characters' | 'scenes' | 'notes' | 'bible';
 const releaseChapterTitle = (title: unknown) => (typeof title === 'string' ? decodeDisplayEntities(title).trim() : '') || 'Untitled chapter';
@@ -401,8 +402,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             {genres.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mb-3">
                                     {genres.map(g => (
-                                        <button key={g} type="button" aria-label={`Remove ${g}`} onClick={() => toggleGenre(g)} className="inline-flex min-w-0 max-w-full items-center gap-1 px-2.5 py-1 rounded-full text-start text-xs font-bold bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors">
-                                            <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</span> <span className="shrink-0 text-white/70" aria-hidden="true">×</span>
+                                        <button key={g} type="button" aria-label={`Remove ${displayStoryGenre(g)}`} onClick={() => toggleGenre(g)} className="inline-flex min-w-0 max-w-full items-center gap-1 px-2.5 py-1 rounded-full text-start text-xs font-bold bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors">
+                                            <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{displayStoryGenre(g)}</span> <span className="shrink-0 text-white/70" aria-hidden="true">×</span>
                                         </button>
                                     ))}
                                 </div>
@@ -443,7 +444,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 {filteredGenres.map(g => (
                                     <button key={g} type="button" aria-pressed={selectedGenreKeys.has(genreSelectionKey(g))} onClick={() => toggleGenre(g)} dir="auto" className={`inline-flex min-w-0 max-w-full items-center gap-1 px-3 py-1 rounded-full text-start text-xs font-bold transition-colors ${selectedGenreKeys.has(genreSelectionKey(g)) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt dark:text-dark-text-body hover:bg-gray-200 dark:hover:bg-dark-border'}`}>
                                         {selectedGenreKeys.has(genreSelectionKey(g)) && <span aria-hidden="true" data-genre-selected-mark className="shrink-0">✓</span>}
-                                        <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
+                                        <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{displayStoryGenre(g)}</bdi>
                                     </button>
                                 ))}
                                 {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
