@@ -57,7 +57,8 @@ const validStoryDraft = (value: unknown): value is StoryDetailsDraft => isCompat
     && ['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(value.ageRating);
 
 const createGenreLabel = (value: string) => decodeDisplayEntities(value).trim() || value.trim();
-const normalizeCreateGenreSearch = (value: string) => createGenreLabel(value).toLocaleLowerCase().normalize('NFD')
+const normalizeCreateGenreSearch = (value: string) => createGenreLabel(value)
+    .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC')).toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onUserUpdate }) => {
