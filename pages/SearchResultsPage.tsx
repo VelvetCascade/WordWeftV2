@@ -494,7 +494,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 setInputValue(event.currentTarget.value);
                             }}
                             onKeyDown={event => {
-                                if (event.key === 'Escape' && (draftDiffers || searchPasteWarning) && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+                                // Chromium clears a nonempty search field on Escape, even when it
+                                // already matches the results. Keep that query until the user edits it.
+                                if (event.key === 'Escape' && (event.currentTarget.value || draftDiffers || searchPasteWarning) && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
                                     !composingSearch.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                                     event.preventDefault();
                                     if (draftDiffers) setInputValue(query);
