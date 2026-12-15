@@ -176,6 +176,16 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
     if (field === 'draftedChapterCount' || field === 'plannedChapterCount') setPlannedChapterCountError(false);
   };
 
+  const updateChapterCount = (kind: 'draftedChapterCount' | 'plannedChapterCount', input: HTMLInputElement) => {
+    const next = Number(input.value);
+    const drafted = kind === 'draftedChapterCount' ? next : draftedChapters;
+    const planned = kind === 'plannedChapterCount' ? next : plannedChapters;
+    setField(kind, input.value);
+    if (!showChapterPlanError && validChapterCount(drafted) && validChapterCount(planned) && planned < drafted) {
+      revealFoundingFormFeedback(input, 'fw-planned-count-error');
+    }
+  };
+
   const changeChapterConfirmation = (file: File | null) => {
     setConfirmedFile(file);
     setReviewing(false);
@@ -540,8 +550,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                       <div className="fw-confirmations"><label><input id="fw-confirm-chapter-file" required type="checkbox" checked={chapterFileConfirmed} disabled={!chapterFile} aria-describedby={!chapterFile ? 'fw-upload-help' : undefined} onChange={event => changeChapterConfirmation(event.target.checked ? chapterFile : null)} /><span>{chapterFile ? 'I confirm that this file contains at least three chapters.' : 'Choose a file, then confirm it contains at least three chapters.'}</span></label></div>
                     </div>
                     <label className="fw-field fw-field-wide">Where do you currently publish? <small>Optional</small><input dir="auto" maxLength={300} placeholder="Platform, publication or website" value={form.existingPublishingPlatform} onChange={event => setField('existingPublishingPlatform', event.target.value)} /></label>
-                    <label className="fw-field">Chapters already drafted <b>*</b><input required type="number" aria-describedby="fw-count-range" min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => setField('draftedChapterCount', event.target.value)} /></label>
-                    <label className="fw-field">Estimated total chapters <b>*</b><input id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={showChapterPlanError || undefined} aria-describedby={showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onChange={event => setField('plannedChapterCount', event.target.value)} />{showChapterPlanError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role={plannedChapterCountError ? "alert" : undefined}>Estimated total chapters must include the chapters you have already drafted.</span>}</label>
+                    <label className="fw-field">Chapters already drafted <b>*</b><input required type="number" aria-describedby={showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => updateChapterCount('draftedChapterCount', event.currentTarget)} /></label>
+                    <label className="fw-field">Estimated total chapters <b>*</b><input id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={showChapterPlanError || undefined} aria-describedby={showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onChange={event => updateChapterCount('plannedChapterCount', event.currentTarget)} />{showChapterPlanError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role={plannedChapterCountError ? "alert" : undefined}>Estimated total chapters must include the chapters you have already drafted.</span>}</label>
                     <p id="fw-count-range" className="fw-field-wide text-sm">Use a whole number from 3 to 10,000 in each chapter count.</p>
                     <label className="fw-field fw-field-wide">Expected time to complete the story <b>*</b><select required value={form.expectedCompletionPeriod} onChange={event => setField('expectedCompletionPeriod', event.target.value as FoundingWriterCompletionPeriod)}><option value="">Choose a timeframe</option>{completionPeriods.map(period => <option value={period.value} key={period.value}>{period.label}</option>)}</select></label>
                   </div>

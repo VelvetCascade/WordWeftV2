@@ -241,7 +241,19 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                 }}>Retry missing notes</button>
         </div>}
         {success && <p ref={noteSaveReceipt} tabIndex={-1} role="status" className="rounded-sm focus-visible:outline focus-visible:outline-2">{success}</p>}
-        {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined} onFocusCapture={expanded ? revealExpandedField : undefined}>
+        {editing && <div ref={expandedRef} className={expanded ? 'ww-note-editor-expanded' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Private note editor' : undefined} tabIndex={expanded ? -1 : undefined} onFocusCapture={expanded ? revealExpandedField : undefined} onKeyDown={event => {
+            if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || busyAction ||
+                !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) return;
+            const isTitle = event.target.id === `${prefix}-title` && titlePasteWarning;
+            const isContent = event.target.id === `${prefix}-content` && pasteWarning;
+            if (!isTitle && !isContent) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.repeat) return;
+            if (isTitle) setTitlePasteWarning(false);
+            if (isContent) setPasteWarning(false);
+        }}>
             <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => <>
                 <div className="ww-note-editor-heading"><div><h4 ref={expandedHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4>
                     {busyAction === 'save' && <p role="status" className="mt-1 text-xs text-[var(--studio-ink)]">Saving your private note…</p>}
