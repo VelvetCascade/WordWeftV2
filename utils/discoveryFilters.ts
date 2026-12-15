@@ -21,8 +21,10 @@ export function searchGenreCatalog(catalog: string[], selected: string[], query:
     const labels = new Map<string, string>();
     [...selected, ...catalog].forEach(value => { if (value.trim() && !labels.has(normalize(value))) labels.set(normalize(value), value); });
     const normalizeMatch = (value: string) => {
-        const lowered = normalize(value);
-        return options?.foldLatinAccents ? lowered.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1') : lowered;
+        const lowered = normalize(value.replace(/[\u3000\uFF01-\uFF9F]+/gu, part => part.normalize('NFKC')));
+        return options?.foldLatinAccents
+            ? lowered.normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC')
+            : lowered.normalize('NFC');
     };
     const normalizedQuery = normalizeMatch(query);
     const words = normalizedQuery.split(/\s+/).filter(Boolean);
