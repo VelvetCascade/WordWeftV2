@@ -422,7 +422,10 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const recommendationHeading = post.type === 'RECOMMENDATION' && !postTitle
     ? recommendedStory ? <>Recommendation: <bdi dir="auto" className="[overflow-wrap:anywhere]">{recommendedStory}</bdi></> : 'Reading recommendation'
     : null;
-  const visiblePostTitleId = showContent && !hidden && (postTitle || recommendationHeading) ? postActionTitleId : undefined;
+  const legacyPostHeading = !postTitle && post.type !== 'UPDATE' && post.type !== 'RECOMMENDATION'
+    ? post.type === 'POLL' ? 'Community poll' : post.type === 'WORKSHOP' ? 'Writing workshop' : post.type === 'RELEASE' ? 'New release' : 'Community discussion'
+    : null;
+  const visiblePostTitleId = showContent && !hidden && (postTitle || recommendationHeading || legacyPostHeading) ? postActionTitleId : undefined;
   const postActionAuthorId = !visiblePostTitleId && authorName ? `${postActionTitleId}-author` : undefined;
   const postActionAuthorLabel = postActionAuthorId ? <>Post by <bdi dir="auto" className="[overflow-wrap:anywhere]">{authorName}</bdi></> : null;
   const circle = post.circle;
@@ -453,7 +456,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       const frame = event.currentTarget.getBoundingClientRect();
       if (item.top < frame.top) event.currentTarget.scrollTop += item.top - frame.top;
       else if (item.bottom > frame.bottom) event.currentTarget.scrollTop += item.bottom - frame.bottom;
-    }}><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for {postTitle ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{postTitle}</bdi> : recommendationHeading}</> : postActionAuthorLabel ?? "Post actions"}</p>
+    }}><p className="m-0 border-b border-[var(--ww-line)] px-3 py-2 text-xs font-semibold text-[var(--ww-muted)]">{visiblePostTitleId ? <>Actions for {postTitle ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{postTitle}</bdi> : recommendationHeading || legacyPostHeading}</> : postActionAuthorLabel ?? "Post actions"}</p>
       {post.canEdit && post.status === 'ACTIVE' && <>{circle && Array.isArray(post.contentWarnings) && <button onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           menuTrigger.current?.focus({ preventScroll: true });
@@ -479,7 +482,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         {contentWarnings.length > 0 && <button className="community-text-button community-warning-toggle min-h-11" aria-describedby={visiblePostTitleId} ref={warningToggle} onClick={event => setWarningRevealed(false, event)} aria-expanded={true}>Hide content</button>}
         {!detail && !postTitle && post.type === 'UPDATE' && <h2 className="community-post-title"><a href={href}>Community update</a></h2>}
         {!detail && recommendationHeading && <h2 id={visiblePostTitleId} className="community-post-title"><a href={href}>{recommendationHeading}</a></h2>}
-        {detail && !postTitle && post.type !== 'UPDATE' && post.type !== 'RECOMMENDATION' && <h1 className="community-post-title">{post.type === 'POLL' ? 'Community poll' : post.type === 'WORKSHOP' ? 'Writing workshop' : post.type === 'RELEASE' ? 'New release' : 'Community discussion'}</h1>}
+        {legacyPostHeading && (detail ? <h1 id={visiblePostTitleId} className="community-post-title">{legacyPostHeading}</h1>
+          : <h2 id={visiblePostTitleId} className="community-post-title"><a href={href}>{legacyPostHeading}</a></h2>)}
         {detail && !postTitle && (post.type === 'UPDATE' || post.type === 'RECOMMENDATION')
           ? <h1 id={visiblePostTitleId} className="community-post-title">{post.type === 'UPDATE' ? 'Community update' : recommendationHeading}</h1>
           : postTitle && (detail ? <h1 id={visiblePostTitleId} dir="auto" className="community-post-title">{postTitle}</h1> : <h2 id={visiblePostTitleId} dir="auto" className="community-post-title"><a href={href}>{postTitle}</a></h2>)}
