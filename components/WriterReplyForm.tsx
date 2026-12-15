@@ -5,6 +5,7 @@ import * as api from '../api/client';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { FormDraftNotice } from './FormDraftNotice';
 import { ArrowRight } from 'lucide-react';
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 const initialReply = { text: '' };
 const REPLY_LIMIT = 2000;
 const validReply = (value:unknown):value is typeof initialReply => !!value && typeof value==='object' && typeof (value as typeof initialReply).text==='string';
@@ -35,6 +36,11 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
     const replyLength = recovery.value.text.length;
     const atLimit = replyLength === REPLY_LIMIT;
     const overLimit = replyLength > REPLY_LIMIT;
+    const replyInput = useRef<HTMLTextAreaElement>(null);
+    useLayoutEffect(() => {
+        const field = replyInput.current;
+        if ((atLimit || overLimit) && field) revealPlanningFieldFeedback(field, `${id}-limit`);
+    }, [atLimit, overLimit, id]);
     const send=async(event:React.FormEvent)=>{
         event.preventDefault();if(!recovery.value.text.trim()||sending||overLimit)return;
         if(keyboardAttempt.current)formRef.current?.focus({preventScroll:true});
@@ -60,7 +66,7 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
         if(event.repeat)return;
         if(pasteWarning){setPasteWarning(false);return;}
         keepDraftButton.current?.click();
-    }}>{sending && <p id={`${id}-sending`} role="status" className="text-sm text-text-body dark:text-dark-text-body">Posting your reply. If it doesn’t go through, your draft stays here.</p>}{error&&<p id={`${id}-error`} ref={errorRef} tabIndex={-1} role="alert" dir="auto" className="ww-studio-alert min-w-0 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}<fieldset className="ww-planning-edit-fields" disabled={sending} aria-busy={sending}><label htmlFor={id}>Your reply</label><p id={`${id}-destination`} className="text-sm text-text-body dark:text-dark-text-body">Your reply appears in <bdi dir="auto">{thread.chapterTitle}</bdi> in <bdi dir="auto">{thread.bookTitle}</bdi>, not as a private message.</p><textarea id={id} dir="auto" value={recovery.value.text} onChange={event=>{setPasteWarning(false);if(error)setError('');recovery.setValue({text:event.target.value});}} onPaste={event=>{
+    }}>{sending && <p id={`${id}-sending`} role="status" className="text-sm text-text-body dark:text-dark-text-body">Posting your reply. If it doesn’t go through, your draft stays here.</p>}{error&&<p id={`${id}-error`} ref={errorRef} tabIndex={-1} role="alert" dir="auto" className="ww-studio-alert min-w-0 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error}</p>}<fieldset className="ww-planning-edit-fields" disabled={sending} aria-busy={sending}><label htmlFor={id}>Your reply</label><p id={`${id}-destination`} className="text-sm text-text-body dark:text-dark-text-body">Your reply appears in <bdi dir="auto">{thread.chapterTitle}</bdi> in <bdi dir="auto">{thread.bookTitle}</bdi>, not as a private message.</p><textarea ref={replyInput} id={id} dir="auto" value={recovery.value.text} onChange={event=>{setPasteWarning(false);if(error)setError('');recovery.setValue({text:event.target.value});}} onPaste={event=>{
         const field=event.currentTarget;
         const inserted=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n');
         if(field.value.length-(field.selectionEnd-field.selectionStart)+inserted.length>REPLY_LIMIT){
