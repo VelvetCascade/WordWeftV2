@@ -10,7 +10,8 @@
   font-family: Rubik, sans-serif;
 }
 .dark .rte-toolkit { --tool-paper: var(--studio-surface, #202a39); --tool-ink: var(--studio-ink, #edf0f5); --tool-muted: var(--studio-muted, #a8b2c2); --tool-line: var(--studio-line, #344155); --tool-soft: var(--studio-canvas, #171e2a); --tool-accent: #aabde8; }
-.rte-toolkit .rte-toolbar-main { display: flex; align-items: center; gap: 6px; padding: 5px 8px; min-width: 0; }
+/* Anchor manuscript navigation panels to their buttons, not below expanded formatting tools. */
+.rte-toolkit .rte-toolbar-main { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 8px; min-width: 0; }
 .rte-toolkit .rte-toolbar-scroll-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
 .rte-toolkit .rte-toolbar-scroll { padding: 2px 26px 2px 0 !important; min-height: 44px !important; gap: 5px !important; scrollbar-width: thin !important; }
 .rte-toolkit .rte-toolbar-scroll::-webkit-scrollbar { display: block !important; height: 3px; }
