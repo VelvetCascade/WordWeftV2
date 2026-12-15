@@ -810,8 +810,9 @@ const highlightSegments = typeof Intl.Segmenter === "function" ? new Intl.Segmen
 function searchMatchRanges(value: string, query: string): Array<{ start: number; end: number }> {
     const term = query.trim();
     if (term.length < 2 || term.length > 90) return [];
-    const fold = (text: string) => text.normalize('NFKC').normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
-        .normalize('NFC').toLocaleLowerCase().replace(/ς/gu, 'σ').replace(/[‘’]/gu, "'").replace(/[‐‑]/gu, '-');
+    // Case first so Turkish dotted İ is not turned into dotless ı by accent folding.
+    const fold = (text: string) => text.normalize('NFKC').toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+        .normalize('NFC').replace(/ς/gu, 'σ').replace(/[‘’]/gu, "'").replace(/[‐‑]/gu, '-');
     const needle = fold(term);
     if (!needle) return [];
     const offsets: Array<{ start: number; end: number }> = [];
