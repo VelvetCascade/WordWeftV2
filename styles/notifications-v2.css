@@ -181,3 +181,21 @@ button.v2-notification-item:hover { background: var(--ww-paper-soft); }
     overflow-wrap: anywhere;
   }
 }
+
+/* A fixed header, action bar and footer leave too little room for one
+   notification on short landscape screens. Let the whole sheet scroll. */
+@media (max-height: 280px) {
+  .v2-notifications-panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block-start: 64px;
+  }
+  .v2-notifications-panel > * { flex-shrink: 0; }
+  .v2-notifications-panel > .v2-notifications-heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ww-paper);
+  }
+  .v2-notifications-panel > .v2-notifications-list { overflow: visible; }
+}
