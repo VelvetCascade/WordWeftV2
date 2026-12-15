@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -418,6 +419,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         const generation = feedGenerationRef.current;
         partialRequest.current = token;
         setPartialRetry('pending');
+        if (keyboardTrigger) revealPlanningFieldFeedback(keyboardTrigger, 'hook-missing-openings-status');
         const excluded = [...new Set([...seen, ...cards.map(card => card.bookId)])];
         const excludedIds = new Set(excluded);
         try {
@@ -821,7 +823,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         : partialRetry === 'failed' ? 'The missing openings still couldn’t load. Your current opening is still here.'
                         : 'Some openings couldn’t load. You can still read these.'}</p>
                     <button type="button" className="wv-button wv-button-plain" aria-disabled={partialRetry === 'pending' || undefined}
-                        aria-describedby="hook-missing-openings-status" onClick={event => void retryMissingOpenings(event.detail === 0 ? event.currentTarget : undefined)}>Retry missing openings</button>
+                        aria-busy={partialRetry === 'pending' || undefined} aria-describedby="hook-missing-openings-status"
+                        onClick={event => void retryMissingOpenings(event.detail === 0 ? event.currentTarget : undefined)}>
+                        {partialRetry === 'pending' ? 'Retrying missing openings…' : 'Retry missing openings'}
+                    </button>
                 </div>}
                 <p role="status" aria-atomic="true" className="wv-hint mb-2">{!loading && !error && current ? `Opening ${(index + 1).toLocaleString()} of ${cards.length.toLocaleString()} loaded` : ''}</p>
                 {loading ? <section className="wv-hook-loading" role="status"><p>{likingOpeningKey ? 'Saving your like on the selected opening…' : 'Loading openings…'}</p><div className="wv-hook-loading-lines" aria-hidden="true"><span /><span /><span /></div></section> : current ? <article className="wv-hook-card" ref={cardRef} tabIndex={0} onKeyDown={handleOpeningKey} aria-label={`${openingTitle}: opening preview`} aria-describedby="hook-keys" aria-keyshortcuts="ArrowLeft ArrowRight Enter">
