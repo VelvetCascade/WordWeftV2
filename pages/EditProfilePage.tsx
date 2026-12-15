@@ -574,6 +574,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const field = passwordFormRef.current?.querySelector<HTMLInputElement>(`#${capsLockPasswordField}`);
     if (field) revealPlanningFieldFeedback(field, `${capsLockPasswordField}-caps-lock`);
   }, [capsLockPasswordField]);
+  useLayoutEffect(() => {
+    if (!passwordFieldError) return;
+    const field = passwordFormRef.current?.querySelector<HTMLInputElement>(`#${passwordFieldError.field}`);
+    if (field) revealPlanningFieldFeedback(field, `${field.id}-error`);
+  }, [passwordFieldError]);
   const passwordSubmitRef = useRef<HTMLButtonElement>(null);
   const passwordReceiptRef = useRef<HTMLParagraphElement>(null);
   const revealPasswordReceipt = useRef(false);
