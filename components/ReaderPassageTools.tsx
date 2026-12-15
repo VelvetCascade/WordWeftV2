@@ -121,6 +121,13 @@ export const ReaderPassageTools: React.FC<{
     const [attempt, setAttempt] = useState(0);
     const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement } | null>(null);
     const ref = useDialog(open, onClose, !busy);
+    useLayoutEffect(() => {
+        const panel = ref.current;
+        const field = findInputRef.current;
+        if (open && queryPasteWarning && panel && field) {
+            revealPlanningFieldFeedback(field, 'reader-find-paste-warning', { element: panel, stickyStart: 'header' });
+        }
+    }, [open, queryPasteWarning, ref]);
     const privateNoteOverLimit = note.length > PRIVATE_NOTE_LIMIT;
     useLayoutEffect(() => {
         const panel = ref.current;
@@ -402,6 +409,7 @@ export const ReaderPassageTools: React.FC<{
                             && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                             event.preventDefault();
                             event.stopPropagation();
+                            if (event.repeat) return;
                             if (queryPasteWarning) {
                                 setQueryPasteWarning(false);
                                 return;
