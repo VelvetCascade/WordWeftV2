@@ -20,7 +20,7 @@ import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
 import { hasQuickRating, profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
 import { countLabel } from '../utils/profilePresentation';
-import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import '../styles/discovery-v2.css';
 
 // ─── Hero Search with Inline Autocomplete ─────────────────────
@@ -897,6 +897,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const selectedShelf = (availableShelves.find(name => name === activeShelf)
     ?? (savedShelfKey && availableShelves.find(name => name.trim().normalize('NFC').toLocaleLowerCase() === savedShelfKey))
     ) || availableShelves[0];
+  const selectedShelfLabel = selectedShelf ? decodeDisplayEntities(selectedShelf).trim() || selectedShelf : '';
   useEffect(() => {
     if (genreShelvesLoading || !genreRetryFocus.current) return;
     genreRetryFocus.current = false;
@@ -1072,7 +1073,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry shelves</button>
       </div> : <p role="status">No genre shelves are available yet.</p>}
     </section>}
-    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading ww-home-genre-shelf-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelf}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading ww-home-genre-shelf-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelfLabel}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
         !(event.target instanceof HTMLButtonElement)) return;
       const choices = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-controls="home-genre-shelf-stories"]')];
@@ -1088,15 +1089,15 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       if (selectedShelf && shelfScroller.current) shelfPositions.current.set(selectedShelf, shelfScroller.current.scrollLeft);
       setActiveShelf(genre);
       updateHistoryState({ wordWeftHomeShelf: { path: window.location.pathname + window.location.search, viewerId, genre } });
-    }}><bdi dir="auto">{genre}</bdi></button>)}</div>{(genreShelvesIncomplete || genreShelvesError) && <div className="ww-section-retry">
+    }}><bdi dir="auto">{decodeDisplayEntities(genre).trim() || genre}</bdi></button>)}</div>{(genreShelvesIncomplete || genreShelvesError) && <div className="ww-section-retry">
       <p role="status">{genreShelvesLoading ? 'Checking for missing genre shelves…' : 'Some genre shelves couldn’t be shown. You can still browse the shelves below.'}</p>
       <button type="button" ref={genreRetryTarget} className="v2-button secondary" aria-disabled={genreShelvesLoading || undefined} onClick={event => {
         if (genreShelvesLoading) return;
         genreRetryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (genreRetryFocus.current) genreShelfHeading.current?.focus({ preventScroll: true });
         setGenreShelvesAttempt(value => value + 1);
-      }}>Retry missing shelves</button></div>}<p id="home-shelf-contents-status" className="wv-hint [overflow-wrap:anywhere]" role="status">{countLabel(genreBooks[selectedShelf]?.length ?? 0, "story", "stories")} shown on the <bdi dir="auto">{selectedShelf}</bdi> shelf.</p>{shelfClips && <p id="home-shelf-scroll-hint" className="wv-hint mb-2">Swipe or scroll for more stories. With the shelf focused, Home and End jump to either end.</p>}<div id="home-genre-shelf-stories" ref={shelfScroller} className="v2-scroll-shelf focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" key={selectedShelf}
-      tabIndex={shelfClips ? 0 : undefined} role="region" aria-label={`Stories on the ${selectedShelf} shelf`} onClickCapture={rememberShelfStory} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined} aria-keyshortcuts={shelfClips ? "Home End" : undefined} onKeyDown={event => {
+      }}>Retry missing shelves</button></div>}<p id="home-shelf-contents-status" className="wv-hint [overflow-wrap:anywhere]" role="status">{countLabel(genreBooks[selectedShelf]?.length ?? 0, "story", "stories")} shown on the <bdi dir="auto">{selectedShelfLabel}</bdi> shelf.</p>{shelfClips && <p id="home-shelf-scroll-hint" className="wv-hint mb-2">Swipe or scroll for more stories. With the shelf focused, Home and End jump to either end.</p>}<div id="home-genre-shelf-stories" ref={shelfScroller} className="v2-scroll-shelf focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" key={selectedShelf}
+      tabIndex={shelfClips ? 0 : undefined} role="region" aria-label={`Stories on the ${selectedShelfLabel} shelf`} onClickCapture={rememberShelfStory} aria-describedby={shelfClips ? "home-shelf-scroll-hint" : undefined} aria-keyshortcuts={shelfClips ? "Home End" : undefined} onKeyDown={event => {
         if (!shelfClips || event.target !== event.currentTarget || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
           event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || (event.key !== 'Home' && event.key !== 'End')) return;
         event.preventDefault();
