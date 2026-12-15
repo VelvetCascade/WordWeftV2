@@ -179,6 +179,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const tasteTrigger = useRef<HTMLButtonElement>(null);
     const tasteReturnFocus = useRef<HTMLButtonElement | null>(null);
     const cardRef = useRef<HTMLElement>(null);
+    const emptyPartialRetryReceipt = useRef<HTMLParagraphElement>(null);
     const openStoryLink = useRef<HTMLAnchorElement>(null);
     const openAuthorLink = useRef<HTMLAnchorElement>(null);
     const restoreOpeningFocus = useRef<HTMLElement | null>(null);
@@ -441,8 +442,14 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             setPartialRetry(!stillIncomplete && !newCards.length ? 'no-additional-openings' : 'idle');
             if (shouldRestoreFocus) requestAnimationFrame(() => {
                 if (feedGenerationRef.current === generation && (document.activeElement === document.body || document.activeElement === keyboardTrigger)) {
-                    cardRef.current?.focus({ preventScroll: true });
-                    cardRef.current?.scrollIntoView({ block: 'nearest' });
+                    const receipt = newCards.length === 0 ? emptyPartialRetryReceipt.current : null;
+                    if (receipt) {
+                        receipt.focus({ preventScroll: true });
+                        receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    } else {
+                        cardRef.current?.focus({ preventScroll: true });
+                        cardRef.current?.scrollIntoView({ block: 'nearest' });
+                    }
                 }
             });
         } catch {
@@ -808,7 +815,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
                     void loadFeed();
                 }}>Try again</button></div>}
-                {partialRetry === 'no-additional-openings' && !loading && !error && current && <p role="status" className="wv-hint">No additional openings loaded. You can keep reading this one.</p>}
+                {partialRetry === 'no-additional-openings' && !loading && !error && current && <p ref={emptyPartialRetryReceipt} role="status" tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No additional openings loaded. You can keep reading this one.</p>}
                 {feedIncomplete && !loading && !error && current && <div className="wv-hint">
                     <p role="status" id="hook-missing-openings-status">{partialRetry === 'pending' ? 'Retrying missing openings. You can keep reading this one.'
                         : partialRetry === 'failed' ? 'The missing openings still couldn’t load. Your current opening is still here.'
