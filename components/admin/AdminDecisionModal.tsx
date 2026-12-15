@@ -101,22 +101,23 @@ export const AdminDecisionModal: React.FC<{
       <form onSubmit={event => void submit(event)} className="ac-decision-form">
         <label htmlFor="ac-decision-reason">Reason for this action <strong>Required</strong></label>
         <textarea id="ac-decision-reason" dir="auto" className="text-start [unicode-bidi:plaintext]" aria-describedby={pasteExcess.reason ? 'ac-decision-reason-help ac-decision-reason-paste' : 'ac-decision-reason-help'} data-dialog-focus minLength={10} maxLength={inputLimits.reason} required
-          value={reason} onPaste={guardPaste('reason')} onKeyDown={dismissPasteWarning('reason')} onChange={event => { setReason(event.target.value); updatePasteExcess('reason', 0); }}
+          readOnly={saving} value={reason} onPaste={guardPaste('reason')} onKeyDown={dismissPasteWarning('reason')} onChange={event => { setReason(event.target.value); updatePasteExcess('reason', 0); }}
           placeholder="Describe the policy issue, evidence, or reason for reversal." />
         <small id="ac-decision-reason-help">Enter at least 10 characters. The reason is saved in the moderation history.</small>
         {pasteWarning('reason')}
         <label htmlFor="ac-decision-note">Internal case note <span>Optional · admin-only</span></label>
-        <textarea id="ac-decision-note" dir="auto" className="text-start [unicode-bidi:plaintext]" aria-describedby={pasteExcess.note ? 'ac-decision-note-help ac-decision-note-paste' : 'ac-decision-note-help'} value={note} maxLength={inputLimits.note}
+        <textarea id="ac-decision-note" dir="auto" className="text-start [unicode-bidi:plaintext]" aria-describedby={pasteExcess.note ? 'ac-decision-note-help ac-decision-note-paste' : 'ac-decision-note-help'} readOnly={saving} value={note} maxLength={inputLimits.note}
           onPaste={guardPaste('note')} onKeyDown={dismissPasteWarning('note')} onChange={event => { setNote(event.target.value); updatePasteExcess('note', 0); }}
           placeholder="Additional context for other administrators reviewing this action…" />
         <small id="ac-decision-note-help">This note goes in the admin moderation log. No email is sent.</small>
         {pasteWarning('note')}
+        {saving && <small id="ac-decision-pending-draft" role="status">Applying this action with the reason and note shown. You can edit them if it fails.</small>}
         {error && <p id="ac-decision-save-error" className="ac-decision-error" role="alert">{error}</p>}
         <div className="ac-dialog-actions">
           <button type="button" onClick={requestClose} disabled={saving}>Cancel</button>
           <button type="submit" className={`${isRemoval ? 'ac-danger' : 'ac-primary'} aria-busy:cursor-wait aria-busy:opacity-50`}
             disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-busy={saving || undefined}
-            aria-describedby={error ? 'ac-decision-save-error' : undefined}>
+            aria-describedby={saving ? 'ac-decision-pending-draft' : error ? 'ac-decision-save-error' : undefined}>
             {saving ? 'Applying action…' : target.action === 'SUSPEND' ? 'Suspend member'
               : target.action === 'REINSTATE' ? 'Reinstate member'
               : target.action === 'REMOVE' ? 'Remove from public view' : 'Restore story'}
