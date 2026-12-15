@@ -240,7 +240,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     });
     const prefViewer = useRef(viewerId);
     prefViewer.current = viewerId;
-    const [invalidPreferences, setInvalidPreferences] = useState(false);
+    const [invalidPreferences, setInvalidPreferences] = useState(() => !!currentUser && !completeNotificationPreferences(currentUser.notificationPreferences));
     const [checkingPreferences, setCheckingPreferences] = useState(false);
     const [preferenceCheckFailed, setPreferenceCheckFailed] = useState(false);
     const pendingPreferenceRequest = useRef(false);
@@ -253,7 +253,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     useEffect(() => {
         if (currentUser) {
             const userPrefs = currentUser.notificationPreferences;
-            setInvalidPreferences(userPrefs !== undefined && !completeNotificationPreferences(userPrefs));
+            setInvalidPreferences(!completeNotificationPreferences(userPrefs));
             if (completeNotificationPreferences(userPrefs)) setPreferences(userPrefs);
         }
     }, [currentUser]);
