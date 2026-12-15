@@ -14,6 +14,24 @@ import { filterPlanningCharacters, filterPlanningScenes, filterPlanningNotes, pl
 
 interface WorldBuildingSidebarProps { bookId:string; ownerId?:string; chapterId?:string; knownChapterRoster?:{bookId:string; chapters:Chapter[]}; isOpen:boolean; onClose:()=>void; }
 type Tab='characters'|'scenes'|'notes'|'bible';
+function collectGuideRows<T extends { id: string }>(data: unknown, readable: (row: T) => boolean) {
+    const records = Array.isArray(data) ? data as T[] : [];
+    const seen = new Set<string>();
+    const available = records.filter(row => {
+        if (!row || typeof row.id !== 'string' || !row.id.trim() || seen.has(row.id) || !readable(row)) return false;
+        seen.add(row.id);
+        return true;
+    });
+    return { available, incomplete: !Array.isArray(data) || available.length !== records.length };
+}
+const guideCharacterReadable = (character: Character) => typeof character.name === 'string' && !!character.name.trim() &&
+    ([character.role, character.description, character.goal].every(value => value == null || typeof value === 'string')) &&
+    (character.aliases == null || (Array.isArray(character.aliases) && character.aliases.every(alias => typeof alias === 'string')));
+const guideSceneReadable = (scene: Scene) => (scene.description == null || typeof scene.description === 'string') &&
+    (scene.characterIds == null || (Array.isArray(scene.characterIds) && scene.characterIds.every(id => typeof id === 'string')));
+const guideNoteReadable = (note: Note) => (note.title == null || typeof note.title === 'string') &&
+    (note.content == null || typeof note.content === 'string');
+
 export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,ownerId,chapterId,knownChapterRoster,isOpen,onClose})=>{
     const [activeTab,setActiveTab]=useState<Tab>('characters');
     const refreshBibleAttempt=React.useRef(0);
@@ -37,6 +55,9 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     const [chapterNotes,setChapterNotes]=useState(false);
     const [refresh,setRefresh]=useState(0);
     const [query,setQuery]=useState('');
+    const [sceneListIncomplete,setSceneListIncomplete]=useState(false);
+    const [characterListIncomplete,setCharacterListIncomplete]=useState(false);
+    const [noteListIncomplete,setNoteListIncomplete]=useState(false);
     const [sceneCastRetry,setSceneCastRetry]=useState(0);
     const [sceneCastState,setSceneCastState]=useState<'loading'|'ready'|'error'>('loading');
     const [sceneChapter,setSceneChapter]=useState('');
@@ -65,7 +86,19 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
             return()=>{active=false;};
         }
         const read=activeTab==='characters'?api.getCharactersByBookId(bookId):activeTab==='scenes'?api.getScenesByBookId(bookId):chapterNotes&&chapterId&&chapterId!=='new'?api.getNotesByChapterId(chapterId):api.getNotesByBookId(bookId);
-        read.then(data=>{if(!active)return;if(activeTab==='characters')setCharacters(data as Character[]);else if(activeTab==='scenes')setScenes(data as Scene[]);else setNotes(data as Note[]);}).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'The story guide could not load.');}).finally(()=>{if(active)setLoading(false);});
+        read.then(data=>{
+            if(!active)return;
+            if(activeTab==='characters'){
+                const {available,incomplete}=collectGuideRows(data,guideCharacterReadable);
+                setCharacters(available);setCharacterListIncomplete(incomplete);
+            }else if(activeTab==='scenes'){
+                const {available,incomplete}=collectGuideRows(data,guideSceneReadable);
+                setScenes(available);setSceneListIncomplete(incomplete);
+            }else{
+                const {available,incomplete}=collectGuideRows(data,guideNoteReadable);
+                setNotes(available);setNoteListIncomplete(incomplete);
+            }
+        }).catch(failure=>{if(active)setError(failure instanceof Error?failure.message:'The story guide could not load.');}).finally(()=>{if(active)setLoading(false);});
         api.getBookById(bookId).then(book=>{if(active&&Array.isArray(book?.chapters))setChapterRoster({bookId,chapters:book.chapters});}).catch(()=>{});
         return()=>{active=false;};
     },[isOpen,activeTab,bookId,chapterId,chapterNotes,refresh]);
@@ -74,13 +107,16 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
         let active=true;
         setSceneCastState('loading');
         api.getCharactersByBookId(bookId).then(data=>{
-            if(active){setCharacters(data);setSceneCastState('ready');}
+            if(active){
+                const {available,incomplete}=collectGuideRows(data,guideCharacterReadable);
+                setCharacters(available);setCharacterListIncomplete(incomplete);setSceneCastState('ready');
+            }
         }).catch(()=>{
             if(active)setSceneCastState('error');
         });
         return()=>{active=false;};
     },[isOpen,activeTab,bookId,chapterId,managing,refresh,sceneCastRetry]);
-    useEffect(()=>{setManaging(false);setChapterNotes(!!chapterId&&chapterId!=='new');setCharacters([]);setScenes([]);setNotes([]);setQuery('');setSceneChapter('');setSceneCharacter('');},[bookId,chapterId]);
+    useEffect(()=>{setManaging(false);setChapterNotes(!!chapterId&&chapterId!=='new');setCharacters([]);setScenes([]);setSceneListIncomplete(false);setCharacterListIncomplete(false);setNoteListIncomplete(false);setNotes([]);setQuery('');setSceneChapter('');setSceneCharacter('');},[bookId,chapterId]);
     const visibleCharacters=filterPlanningCharacters(characters,query);
     const sceneChapterLabels = new Map(sceneChapters.map((chapter, index) => [chapter.id, planningSceneChapterLabel(chapter, index)]));
     const guideScenes = React.useMemo(() => scenes.map(scene => ({
@@ -108,10 +144,13 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
                 {activeTab==='notes'&&<div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={!chapterNotes} onClick={()=>{setChapterNotes(false);setQuery('');}}>Story-wide notes</button>{chapterId&&chapterId!=='new'&&<button aria-pressed={chapterNotes} onClick={()=>{setChapterNotes(true);setQuery('');}}>This chapter</button>}</div>}
                 <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search {activeTab}<input id={`${prefix}-search`} type="search" dir="auto" className="text-start" value={query} placeholder={activeTab==='characters'?'Name, alias, or detail':activeTab==='scenes'?'Scene, chapter, or character':'Title or content'} onChange={event=>setQuery(event.target.value)}/></label>{activeTab==='scenes'&&<><label htmlFor={`${prefix}-chapter`}>Chapter<select id={`${prefix}-chapter`} value={sceneChapter} onChange={event=>setSceneChapter(event.target.value)}><option value="">All chapters</option><option value="unlinked">Unlinked scenes</option>{sceneChapters.map(ch=><option key={ch.id} value={ch.id}>{sceneChapterLabels.get(ch.id)}</option>)}</select></label><label htmlFor={`${prefix}-character`}>Character<select id={`${prefix}-character`} disabled={sceneCastState!=='ready'&&!characters.length} value={sceneCharacter} onChange={event=>setSceneCharacter(event.target.value)}><option value="">All characters</option>{characters.map(char=><option key={char.id} value={char.id}>{char.name}</option>)}</select></label></>}</div>
                 {activeTab==='scenes'&&sceneCastState==='error'&&<div className="ww-studio-alert" role="alert"><p>Character choices could not load. Scene plans are still available.</p><button onClick={()=>setSceneCastRetry(value=>value+1)}>Retry character choices</button></div>}
+                {activeTab==='characters'&&!loading&&!error&&characterListIncomplete&&<p className="ww-planning-help" role="status">{characters.length?'Some characters couldn’t be shown. Available characters are still here.':'The character list couldn’t be confirmed.'}</p>}
+                {activeTab==='notes'&&!loading&&!error&&noteListIncomplete&&<p className="ww-planning-help" role="status">{notes.length?'Some notes couldn’t be shown. Available notes are still here.':'The note list couldn’t be confirmed.'}</p>}
+                {activeTab==='scenes'&&!loading&&!error&&sceneListIncomplete&&<p className="ww-planning-help" role="status">{scenes.length ? 'Some scenes couldn’t be shown. Available scenes are still here.' : 'The scene list couldn’t be confirmed.'}</p>}
                 {loading?<p role="status" className="text-center py-8 text-sm">Loading…</p>:error?null:<div className="space-y-4">
-                {activeTab==='characters'&&(visibleCharacters.length?visibleCharacters.map(char=><article key={char.id} className="p-3 bg-card-bg dark:bg-dark-card-bg rounded-xl border border-border dark:border-dark-border"><div className="flex items-center gap-3 mb-2"><CharacterAvatar name={char.name} imageUrl={char.imageUrl} size="sm"/><div><h4 dir="auto" className="font-bold text-sm text-start [overflow-wrap:anywhere]">{char.name}</h4><p dir="auto" className="text-xs text-primary text-start [overflow-wrap:anywhere] dark:text-[var(--studio-blue,var(--ww-ink))]">{char.role}</p></div></div>{('aliases' in char)&&Array.isArray(char.aliases)&&char.aliases.length>0&&<p className="ww-planning-aliases">Also known as {char.aliases.join(', ')}</p>}<div className="ww-planning-badges"><span>Background · {char.descriptionVisibility==='PRIVATE'?'Private':'Public'}</span><span>Goal · {char.goalVisibility==='PUBLIC'?'Public':'Private'}</span></div><p dir="auto" className="text-sm whitespace-pre-wrap text-start [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{char.description}</p>{char.goal&&<p className="text-sm mt-2"><strong>Goal:</strong> <bdi dir="auto" className="[overflow-wrap:anywhere]">{char.goal}</bdi></p>}</article>):<p className="text-sm text-center">{query?'No characters match your search.':'No characters yet.'}</p>)}
-                {activeTab==='scenes'&&(visibleScenes.length?visibleScenes.map(scene=><article key={scene.id} className="p-3 bg-card-bg dark:bg-dark-card-bg rounded-xl border border-border dark:border-dark-border"><h4 dir="auto" className="font-bold text-sm mb-1 text-start [overflow-wrap:anywhere]">{scene.title}</h4><div className="ww-planning-badges"><span>Private plan</span><span>{scene.chapterId ? (sceneChapterLabels.get(scene.chapterId) ?? 'Chapter unavailable') : 'No chapter linked'}</span></div><p className="text-xs mb-2 [overflow-wrap:anywhere]">{[scene.setting,scene.time].filter((label): label is string => typeof label === 'string' && !!label.trim()).map((label,index)=><React.Fragment key={index}>{index>0 && ' · '}<bdi dir="auto">{label}</bdi></React.Fragment>)}</p><p dir="auto" className="text-sm whitespace-pre-wrap text-start [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{scene.description}</p>{scene.characterIds?.length>0&&<p className="ww-planning-help [overflow-wrap:anywhere]"><strong>Characters:</strong> {scene.characterIds.map((id,index)=><React.Fragment key={`${id}:${index}`}>{index>0&&' · '}<bdi dir="auto">{characters.find(char=>char.id===id)?.name || (sceneCastState==='loading'?'Loading character name…':sceneCastState==='error'?'Character name not loaded':'Character unavailable')}</bdi></React.Fragment>)}</p>}</article>):<p className="text-sm text-center">{query||sceneChapter||sceneCharacter?'No scenes match these filters.':'No scenes yet.'}</p>)}
-                {activeTab==='notes'&&(visibleNotes.length?visibleNotes.map(note=><article key={note.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/10 rounded-xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" className="font-bold text-sm mb-1 text-start">{note.title||'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span><bdi dir="auto">{chapterNotes?noteChapterLabel||'This chapter':'Story-wide'}</bdi></span></div><p dir="auto" className="text-sm whitespace-pre-wrap text-start [unicode-bidi:plaintext]">{note.content}</p></article>):<p className="text-sm text-center">{query?'No notes match your search.':chapterNotes?'No notes for this chapter yet.':'No story-wide notes yet.'}</p>)}
+                {activeTab==='characters'&&(visibleCharacters.length?visibleCharacters.map(char=><article key={char.id} className="p-3 bg-card-bg dark:bg-dark-card-bg rounded-xl border border-border dark:border-dark-border"><div className="flex items-center gap-3 mb-2"><CharacterAvatar name={char.name} imageUrl={char.imageUrl} size="sm"/><div><h4 dir="auto" className="font-bold text-sm text-start [overflow-wrap:anywhere]">{char.name}</h4><p dir="auto" className="text-xs text-primary text-start [overflow-wrap:anywhere] dark:text-[var(--studio-blue,var(--ww-ink))]">{char.role}</p></div></div>{('aliases' in char)&&Array.isArray(char.aliases)&&char.aliases.length>0&&<p className="ww-planning-aliases">Also known as {char.aliases.join(', ')}</p>}<div className="ww-planning-badges"><span>Background · {char.descriptionVisibility==='PRIVATE'?'Private':'Public'}</span><span>Goal · {char.goalVisibility==='PUBLIC'?'Public':'Private'}</span></div><p dir="auto" className="text-sm whitespace-pre-wrap text-start [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{char.description}</p>{char.goal&&<p className="text-sm mt-2"><strong>Goal:</strong> <bdi dir="auto" className="[overflow-wrap:anywhere]">{char.goal}</bdi></p>}</article>):<p className="text-sm text-center">{query?'No characters match your search.':characterListIncomplete?'No readable characters were returned.':'No characters yet.'}</p>)}
+                {activeTab==='scenes'&&(visibleScenes.length?visibleScenes.map(scene=><article key={scene.id} className="p-3 bg-card-bg dark:bg-dark-card-bg rounded-xl border border-border dark:border-dark-border"><h4 dir="auto" className="font-bold text-sm mb-1 text-start [overflow-wrap:anywhere]">{scene.title}</h4><div className="ww-planning-badges"><span>Private plan</span><span>{scene.chapterId ? (sceneChapterLabels.get(scene.chapterId) ?? 'Chapter unavailable') : 'No chapter linked'}</span></div><p className="text-xs mb-2 [overflow-wrap:anywhere]">{[scene.setting,scene.time].filter((label): label is string => typeof label === 'string' && !!label.trim()).map((label,index)=><React.Fragment key={index}>{index>0 && ' · '}<bdi dir="auto">{label}</bdi></React.Fragment>)}</p><p dir="auto" className="text-sm whitespace-pre-wrap text-start [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{scene.description}</p>{scene.characterIds?.length>0&&<p className="ww-planning-help [overflow-wrap:anywhere]"><strong>Characters:</strong> {scene.characterIds.map((id,index)=><React.Fragment key={`${id}:${index}`}>{index>0&&' · '}<bdi dir="auto">{characters.find(char=>char.id===id)?.name || (sceneCastState==='loading'?'Loading character name…':sceneCastState==='error'||characterListIncomplete?'Character name not loaded':'Character unavailable')}</bdi></React.Fragment>)}</p>}</article>):<p className="text-sm text-center">{query||sceneChapter||sceneCharacter?'No scenes match these filters.':sceneListIncomplete?'No readable scenes were returned.':'No scenes yet.'}</p>)}
+                {activeTab==='notes'&&(visibleNotes.length?visibleNotes.map(note=><article key={note.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/10 rounded-xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" className="font-bold text-sm mb-1 text-start">{note.title||'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span><bdi dir="auto">{chapterNotes?noteChapterLabel||'This chapter':'Story-wide'}</bdi></span></div><p dir="auto" className="text-sm whitespace-pre-wrap text-start [unicode-bidi:plaintext]">{note.content}</p></article>):<p className="text-sm text-center">{query?'No notes match your search.':noteListIncomplete?'No readable notes were returned.':chapterNotes?'No notes for this chapter yet.':'No story-wide notes yet.'}</p>)}
             </div>}</>}
         </div>
         <div className="p-4 border-t dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt text-center" style={{paddingBottom:'max(16px, env(safe-area-inset-bottom))'}}>{activeTab==='bible'?null:ownerId?<button className="ww-studio-text-link min-h-11" onClick={()=>setManaging(value=>!value)}>{managing?'Back to guide':'Add or edit here'}</button>:<a href={`/write/book/${bookId}/manage?tab=${activeTab}`} className="ww-studio-text-link">Manage your story guide</a>}<p className="text-xs mt-2">Close the guide to continue at the same place in your manuscript.</p></div>
