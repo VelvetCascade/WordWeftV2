@@ -70,7 +70,11 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         if (!value) return;
         if (matchesExistingTag) {
             setAlreadyAdded(true);
-            if (returnToInput) inputRef.current?.focus();
+            setIdeaUpdate(null);
+            if (returnToInput && inputRef.current) {
+                inputRef.current.focus({ preventScroll: true });
+                revealPlanningFieldFeedback(inputRef.current, 'feedback-feature-duplicate');
+            }
             return;
         }
         onChange([...tags, value]); setInput(''); setAlreadyAdded(false);
