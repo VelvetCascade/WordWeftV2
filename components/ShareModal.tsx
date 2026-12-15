@@ -7,7 +7,7 @@ import type { Book } from '../types';
 import { ShareIcon, LinkIcon, DocumentDuplicateIcon, XMarkIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { storyShareUrl } from '../utils/shareLinks';
-import { getStoryDisplayTitle } from '../utils/storyDisplayTitle';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { chapterPath, publicBookTitle } from '../seo/metadata.mjs';
 
 interface ShareModalProps {
@@ -791,7 +791,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const linkLabel = chapterId ? 'Chapter link' : 'Story link';
 
     const storyTitle = getStoryDisplayTitle(book);
-    const chapterTitle = typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter';
+    const chapterTitle = (typeof chapter?.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || 'Untitled chapter';
     const shareTitle = chapter ? `${storyTitle} - ${chapterTitle}` : storyTitle;
     const realAuthorName = quoteCredit(book.author?.name);
     const authorName = realAuthorName || 'an unknown author';
