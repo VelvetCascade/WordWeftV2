@@ -225,6 +225,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [challengeReload, setChallengeReload] = useState(0);
     const [partialChallengesStatus, setPartialChallengesStatus] = useState<'idle' | 'pending' | 'failed' | 'still-incomplete'>('idle');
     const [partialChallengesReload, setPartialChallengesReload] = useState(0);
+    const partialChallengesRetryButton = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        const trigger = partialChallengesRetryButton.current;
+        if (partialChallengesStatus !== 'idle' && trigger && document.activeElement === trigger && trigger.matches(':focus-visible')) {
+            revealPlanningFieldFeedback(trigger, 'challenge-partial-status');
+        }
+    }, [partialChallengesStatus]);
     const partialChallengesRequest = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement | null } | null>(null);
     const [eventReload, setEventReload] = useState(0);
     const [partialEventsStatus, setPartialEventsStatus] = useState<'idle' | 'pending' | 'failed' | 'still-incomplete'>('idle');
@@ -828,8 +835,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 ref={challengeHeading} id="challenges-title" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {currentUser && !loadingChallenges && !challengeError && challengeIncomplete && <div className="wv-hint">
-                        <p role="status" id="challenge-partial-status">{partialChallengesStatus === 'failed' ? 'Couldn’t load the missing challenges. The available challenges are still below.' : partialChallengesStatus === 'still-incomplete' ? 'Some challenges still couldn’t load. The goals already loaded are still here.' : 'Some reading challenges couldn’t load.'}</p>
-                        <button type="button" className="wv-button wv-button-plain" aria-describedby="challenge-partial-status" aria-disabled={partialChallengesStatus === 'pending' || undefined} aria-busy={partialChallengesStatus === 'pending' || undefined} onClick={click => {
+                        <p role="status" id="challenge-partial-status">{partialChallengesStatus === 'pending' ? 'Checking for missing challenges. Your loaded goals and progress are still here.' : partialChallengesStatus === 'failed' ? 'Couldn’t load the missing challenges. The available challenges are still below.' : partialChallengesStatus === 'still-incomplete' ? 'Some challenges still couldn’t load. The goals already loaded are still here.' : 'Some reading challenges couldn’t load.'}</p>
+                        <button type="button" ref={partialChallengesRetryButton} className="wv-button wv-button-plain" aria-describedby="challenge-partial-status" aria-disabled={partialChallengesStatus === 'pending' || undefined} aria-busy={partialChallengesStatus === 'pending' || undefined} onClick={click => {
                             if (partialChallengesStatus === 'pending' || partialChallengesRequest.current) return;
                             partialChallengesRequest.current = { ownerId, trigger: click.detail === 0 ? click.currentTarget : null };
                             setPartialChallengesReload(value => value + 1);
