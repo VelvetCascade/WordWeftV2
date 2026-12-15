@@ -794,28 +794,41 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             ? { scope: releaseScope, button: event.currentTarget, origin } : null;
         void checkLatestChapters(origin);
     };
-    const pendingKeyboardStoryRetry = useRef<{ accessKey: string; origin: 'story' | 'chapters' } | null>(null);
+    const [storyErrorRetryKey, setStoryErrorRetryKey] = useState<string | null>(null);
+    const retryingStoryError = isLoading && storyErrorRetryKey === bookAccessKey;
+    const pendingKeyboardStoryRetry = useRef<{ accessKey: string; origin: 'story' | 'chapters'; trigger: HTMLButtonElement } | null>(null);
     const storyLoadRetry = useRef<HTMLButtonElement>(null);
     const chapterListRetry = useRef<HTMLButtonElement>(null);
     const storyLoadHeading = useRef<HTMLHeadingElement>(null);
     const retryStory = (event: React.MouseEvent<HTMLButtonElement>, origin: 'story' | 'chapters' = 'story') => {
-        pendingKeyboardStoryRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
-            ? { accessKey: bookAccessKey, origin } : null;
+        if (isLoading) return;
+        const trigger = event.currentTarget;
+        pendingKeyboardStoryRetry.current = event.detail === 0 && document.activeElement === trigger
+            ? { accessKey: bookAccessKey, origin, trigger } : null;
+        if (origin === 'story' && loadError) setStoryErrorRetryKey(bookAccessKey);
         setIsLoading(true);
         setLoadAttempt(value => value + 1);
     };
+    useLayoutEffect(() => {
+        if (retryingStoryError && storyLoadRetry.current) {
+            revealPlanningFieldFeedback(storyLoadRetry.current, 'story-load-error');
+        } else if (storyErrorRetryKey !== null) {
+            setStoryErrorRetryKey(null);
+        }
+    }, [bookAccessKey, retryingStoryError, storyErrorRetryKey]);
     useEffect(() => {
         const pending = pendingKeyboardStoryRetry.current;
         if (!pending) return;
         if (pending.accessKey !== bookAccessKey) { pendingKeyboardStoryRetry.current = null; return; }
         if (isLoading || loadedBookAccessKey !== bookAccessKey) return;
         pendingKeyboardStoryRetry.current = null;
-        if (document.activeElement !== document.body) return;
+        if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
         const target = loadError ? storyLoadRetry.current : pending.origin === 'chapters' && book
             ? chapterListRetry.current ?? chapterListHeadingRef.current ?? storyLoadHeading.current
             : storyLoadHeading.current;
         target?.focus({ preventScroll: true });
         if (pending.origin === 'chapters') target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        else if (target && loadError) revealPlanningFieldFeedback(target, 'story-load-error');
     }, [book, bookAccessKey, isLoading, loadError, loadedBookAccessKey]);
     const [authorBooks, setAuthorBooks] = useState<Book[]>([]);
     const markAuthorStoryForReturn = (event: React.MouseEvent<HTMLElement>) => {
@@ -1842,12 +1855,25 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     };
 
-    if (isLoading || loadedBookAccessKey !== bookAccessKey) {
+    if (!retryingStoryError && (isLoading || loadedBookAccessKey !== bookAccessKey)) {
         return <StoryPlaceholder />;
     }
 
-    if (loadError) {
-        return <section className="v2-load-state ww-error-recovery" role="alert"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1>This story couldn’t be loaded.</h1><p id="story-load-error" dir="auto" className="[overflow-wrap:anywhere]">{loadError}</p><div className="v2-hero-actions"><button ref={storyLoadRetry} aria-describedby="story-load-error" onClick={retryStory} className="v2-button">Try again</button><a href="/category" className="v2-button secondary">Browse stories</a></div></section>;
+    if (loadError || retryingStoryError) {
+        return <section className="v2-load-state ww-error-recovery">
+            <ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" />
+            <h1>This story couldn’t be loaded.</h1>
+            <p id="story-load-error" dir="auto" role="status" className="[overflow-wrap:anywhere]">
+                {retryingStoryError ? 'Trying to load this story again.' : loadError}
+            </p>
+            <div className="v2-hero-actions">
+                <button ref={storyLoadRetry} type="button" aria-describedby="story-load-error"
+                    aria-disabled={retryingStoryError || undefined} onClick={retryStory} className="v2-button aria-disabled:cursor-wait">
+                    {retryingStoryError ? 'Retrying story…' : 'Try again'}
+                </button>
+                <a href="/category" className="v2-button secondary">Browse stories</a>
+            </div>
+        </section>;
     }
 
     if (!book) {

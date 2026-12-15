@@ -365,14 +365,26 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             heading?.focus({ preventScroll: true });
         }
     }, [ownerId, loadingChallenges]);
+    const [challengeRetryOwner, setChallengeRetryOwner] = useState<string | null>(null);
+    const retryingChallengeDirectory = loadingChallenges && challengeRetryOwner !== null && challengeRetryOwner === ownerId;
+    const challengeDirectoryRetryButton = useRef<HTMLButtonElement>(null);
     const keyboardChallengeRetry = useRef<{ ownerId: string | undefined; trigger: HTMLButtonElement } | null>(null);
+    useLayoutEffect(() => {
+        if (retryingChallengeDirectory && challengeDirectoryRetryButton.current) {
+            revealPlanningFieldFeedback(challengeDirectoryRetryButton.current, 'reading-challenge-load-error');
+        } else if (challengeRetryOwner !== null) {
+            setChallengeRetryOwner(null);
+        }
+    }, [retryingChallengeDirectory, challengeRetryOwner]);
     useEffect(() => {
         const requested = keyboardChallengeRetry.current;
         if (!requested || loadingChallenges) return;
         keyboardChallengeRetry.current = null;
         if (!ownerId || requested.ownerId !== ownerId ||
             (document.activeElement !== requested.trigger && document.activeElement !== challengeHeading.current && document.activeElement !== document.body)) return;
-        challengeSection.current?.querySelector<HTMLElement>('[data-challenge-recovery-target]')?.focus();
+        const target = challengeSection.current?.querySelector<HTMLElement>('[data-challenge-recovery-target]');
+        if (target === requested.trigger) revealPlanningFieldFeedback(target, 'reading-challenge-load-error');
+        else target?.focus();
     }, [loadingChallenges, challengeError, challenges, ownerId]);
     const eventSection = useRef<HTMLElement>(null);
     const eventLinkNotice = useRef<HTMLParagraphElement>(null);
@@ -804,11 +816,16 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             setPartialChallengesReload(value => value + 1);
                         }}>{partialChallengesStatus === 'pending' ? 'Retrying missing challenges…' : 'Retry missing challenges'}</button>
                     </div>}
-                    {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track finished chapters, finished stories, and estimated reading time.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError ? <div className="wv-error" role="alert"><p id="reading-challenge-load-error">Reading challenges could not be loaded.</p><button type="button" className="wv-button" aria-describedby="reading-challenge-load-error" data-challenge-recovery-target onClick={click => {
-                        keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
-                        if (keyboardChallengeRetry.current) revealRefreshedHeading(challengeHeading.current, click.currentTarget);
-                        setChallengeReload(value => value + 1);
-                    }}>Retry reading challenges</button></div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
+                    {!currentUser ? <div className="wv-growth-signin"><Target size={29} aria-hidden="true" /><div><h3>Keep a goal that travels with you.</h3><p>Sign in to track finished chapters, finished stories, and estimated reading time.</p></div><button type="button" onClick={onSignIn} className="wv-button wv-button-primary">Sign in to join <ArrowRight size={17} /></button></div> : loadingChallenges && !retryingChallengeDirectory ? <div className="wv-challenge-loading" role="status"><p>Loading your challenges…</p><div className="wv-challenge-grid" aria-hidden="true">{[0, 1, 2].map(item => <div key={item} />)}</div></div> : challengeError || retryingChallengeDirectory ? <div className="wv-error">
+                        <p id="reading-challenge-load-error" role="status">{retryingChallengeDirectory ? 'Trying to load your reading challenges again.' : 'Reading challenges could not be loaded.'}</p>
+                        <button type="button" ref={challengeDirectoryRetryButton} className="wv-button aria-disabled:cursor-wait" aria-disabled={retryingChallengeDirectory || undefined} aria-describedby="reading-challenge-load-error" data-challenge-recovery-target onClick={click => {
+                            if (loadingChallenges || !ownerId) return;
+                            keyboardChallengeRetry.current = click.detail === 0 ? { ownerId, trigger: click.currentTarget } : null;
+                            setChallengeRetryOwner(ownerId);
+                            setLoadingChallenges(true);
+                            setChallengeReload(value => value + 1);
+                        }}>{retryingChallengeDirectory ? 'Retrying reading challenges…' : 'Retry reading challenges'}</button>
+                    </div> : challenges.length ? <div className="wv-challenge-grid">{challenges.map(challenge => {
                         const tracked = hasJoinedChallenge(challenge);
                         const checkingMembership = joinNeedsCheck[challenge.id] === true || (!tracked && !confirmedChallengeNonMembership(challenge.joined));
                         const membershipHintId = `challenge-membership-hint-${encodeURIComponent(challenge.id)}`;
