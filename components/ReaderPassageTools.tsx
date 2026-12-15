@@ -13,6 +13,8 @@ const unsavedNotes = new Map<string, string>();
 const FIND_PAGE_SIZE = 50;
 const FIND_QUERY_LIMIT = 200;
 const PRIVATE_NOTE_LIMIT = 4000;
+const savedPrivateNote = 'Saved online · Only you can see this passage and note.';
+const savedEarlierPrivateNote = 'Earlier note saved online. Newer changes are unsaved and retained in this tab.';
 const FIND_EXCERPT_LENGTH = 180;
 const SAVED_EXCERPT_LIMIT = 180;
 const hasSavedExcerpt = (quote: unknown): quote is string => typeof quote === 'string' && !!quote.trim();
@@ -122,11 +124,22 @@ export const ReaderPassageTools: React.FC<{
     const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement } | null>(null);
     const ref = useDialog(open, onClose, !busy);
     useLayoutEffect(() => {
+        const button = noteSaveButton.current;
+        const panel = ref.current;
+        if (open && button && panel && (status === savedPrivateNote || status === savedEarlierPrivateNote)) {
+            revealPlanningFieldFeedback(button, 'reader-passage-status', { element: panel, stickyStart: 'header' });
+        }
+    }, [open, ref, status]);
+    useLayoutEffect(() => {
         const panel = ref.current;
         const field = findInputRef.current;
-        if (open && queryPasteWarning && panel && field) {
-            revealPlanningFieldFeedback(field, 'reader-find-paste-warning', { element: panel, stickyStart: 'header' });
-        }
+        const warning = panel?.querySelector<HTMLElement>('#reader-find-paste-warning');
+        if (!open || !queryPasteWarning || !panel || !field || !warning || document.activeElement !== field) return;
+        const viewport = window.visualViewport;
+        const bottom = Math.min(panel.getBoundingClientRect().bottom, (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight)) - 6;
+        const shift = warning.getBoundingClientRect().bottom - bottom;
+        if (shift > 0) panel.scrollBy({ top: shift, behavior: 'instant' });
+        else revealPlanningFieldFeedback(field, 'reader-find-paste-warning', { element: panel, stickyStart: 'header' });
     }, [open, queryPasteWarning, ref]);
     const privateNoteOverLimit = note.length > PRIVATE_NOTE_LIMIT;
     useLayoutEffect(() => {
@@ -314,7 +327,7 @@ export const ReaderPassageTools: React.FC<{
             if (unchanged) unsavedNotes.delete(draftKey);
             setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id && item.id !== replacedId)]);
             setLoadedBookmarkContext(bookmarkContext);
-            setStatus(unchanged ? 'Saved online · Only you can see this passage and note.' : 'Earlier note saved online. Newer changes are unsaved and retained in this tab.');
+            setStatus(unchanged ? savedPrivateNote : savedEarlierPrivateNote);
         } catch (failure) {
             if (bookmarkContextRef.current === bookmarkContext) {
                 const rejected = failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
@@ -461,7 +474,7 @@ export const ReaderPassageTools: React.FC<{
                 })}</div>
             </>}
             {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {(paragraphIndex + 1).toLocaleString()}</h3><p className="[overflow-wrap:anywhere]">In chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p><blockquote dir="auto" className="text-start [overflow-wrap:anywhere]">{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea ref={privateNoteRef} className="scroll-mt-[36px]" dir="auto" id="reader-private-note" data-dialog-focus={preferNoteFocus || undefined} aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); setError(""); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab until you reload or close it. Save online before leaving.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}{bookmarkWriteBlocked && <p id="reader-note-readiness" role="status">{savedNoteNeedsReload ? 'Reload saved passages before saving, so WordWeft can check for an existing note. Your draft stays here.' : 'Checking for an existing private note. You can keep editing while it loads.'}</p>}<button ref={noteSaveButton} type="button" className="reader-tools-primary aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!busy && !!userId && note.length > PRIVATE_NOTE_LIMIT} aria-disabled={busy || bookmarkWriteBlocked || undefined} aria-busy={savingPassage || (bookmarkWriteBlocked && !savedNoteNeedsReload) || undefined} aria-describedby={[error && "reader-passage-save-error", bookmarkWriteBlocked && "reader-note-readiness"].filter(Boolean).join(" ") || undefined} onClick={save}>{savingPassage ? 'Saving…' : bookmarkWriteBlocked ? savedNoteNeedsReload ? 'Check saved passages first' : 'Checking saved note…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
-            {status && <p role="status">{status}</p>}{error && <p ref={noteSaveError} id="reader-passage-save-error" role="alert">{error}</p>}
+            {status && <p id="reader-passage-status" role="status">{status}</p>}{error && <p ref={noteSaveError} id="reader-passage-save-error" role="alert">{error}</p>}
             <section><h3 ref={savedPassagesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : <>{loadError || (loadedBookmarkContext === bookmarkContext && partialBookmarks) ? <div><p id="reader-reload-bookmark-message" role={loading || !loadError ? 'status' : 'alert'}>{loading ? 'Loading your private passages…' : !loadError ? 'Some saved passages could not be shown. Your other saved passages are still here.' : visibleBookmarks.length ? 'Saved passages could not be loaded. Showing passages already loaded here. Your unsaved note stays here.' : 'Saved passages could not be loaded. Your unsaved note stays here.'}</p><button type="button" aria-describedby="reader-reload-bookmark-message" aria-disabled={loading || undefined} aria-busy={loading} className="aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                 if (loading) return;
                 if (event.detail === 0) keyboardReload.current = { context: bookmarkContext, trigger: event.currentTarget };
