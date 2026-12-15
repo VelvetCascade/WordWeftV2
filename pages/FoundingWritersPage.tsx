@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Upload } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { submitFoundingWriterApplication } from '../api/client';
@@ -142,6 +143,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
   ];
   const [submitting, setSubmitting] = useState(false);
+  const uploadProgressCard = useRef<HTMLDivElement>(null);
+  const keyboardUploadTrigger = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (!submitting) return;
+    const trigger = keyboardUploadTrigger.current;
+    keyboardUploadTrigger.current = null;
+    const card = uploadProgressCard.current;
+    if (!trigger || !card || (document.activeElement !== trigger && document.activeElement !== document.body)) return;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [submitting]);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const submissionError = useRef<HTMLParagraphElement>(null);
@@ -151,7 +163,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
     if (submitting || !error || !trigger) return;
     failedKeyboardConfirmation.current = null;
     if (document.activeElement === document.body || document.activeElement === trigger) {
-      submissionError.current?.focus();
+      const alert = submissionError.current;
+      if (alert) {
+        alert.focus({ preventScroll: true });
+        revealPlanningFieldFeedback(alert, 'fw-application-confirm');
+      }
     }
   }, [error, submitting]);
   const [plannedChapterCountError, setPlannedChapterCountError] = useState(false);
@@ -265,6 +281,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
       });
       return;
     }
+    keyboardUploadTrigger.current = confirmationTrigger;
     setSubmitting(true);
     setUploadPercent(null);
     setError('');
@@ -608,10 +625,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                     applicantNameRef.current?.scrollIntoView({ block: 'center' });
                   }); }}>Edit application</button>
                 </div>}
-                {error && <p ref={submissionError} tabIndex={-1} className="fw-form-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
+
 
                 {submitting ? (
-                  <div className="fw-upload-progress-card" role="status" aria-live="polite">
+                  <div ref={uploadProgressCard} tabIndex={-1} className="fw-upload-progress-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status" aria-label="Application upload progress" aria-live="polite">
                     <div className="fw-upload-progress-header">
                       <div className="fw-upload-progress-status"><span className="fw-upload-spinner" aria-hidden="true" /><span>{uploadPercent === 100 ? 'Recording your application…' : 'Uploading manuscript…'}</span></div>
                       {uploadPercent !== null && <span className="fw-upload-progress-percent" aria-hidden="true">{new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(uploadPercent / 100)}</span>}
@@ -624,7 +641,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                 ) : (
                   <div className="fw-submit-row max-[260px]:grid-cols-[minmax(0,1fr)]">
                     <p>We use this information only to review and respond to your application.</p>
-                    <button className="fw-primary-button max-[260px]:!gap-1 max-[260px]:!px-2" type={reviewing ? 'button' : 'submit'} onClick={event => {
+                    {error && <p id="fw-application-error" ref={submissionError} tabIndex={-1} className="fw-form-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
+                    <button id="fw-application-confirm" aria-describedby={error ? "fw-application-error" : undefined} className="fw-primary-button max-[260px]:!gap-1 max-[260px]:!px-2" type={reviewing ? 'button' : 'submit'} onClick={event => {
                       if (!reviewing || !event.currentTarget.form) return;
                       keyboardConfirmation.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
                       explicitConfirmation.current = true;
