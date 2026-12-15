@@ -60,12 +60,26 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     if (identityRef.current !== identity) { identityRef.current = identity; generationRef.current += 1; }
 
     const unreadCountRevision = useRef(0);
+    const unreadPollInFlight = useRef<number | null>(null);
+    const recheckCountAfterRead = useRef(false);
+    const invalidatePollForRead = useCallback(() => {
+        if (unreadPollInFlight.current === null) return;
+        unreadCountRevision.current += 1;
+        unreadPollInFlight.current = null;
+        recheckCountAfterRead.current = true;
+    }, []);
 
     // Fetch unread count
-    const fetchUnreadCount = useCallback(async () => {
+    const fetchUnreadCount = useCallback(async (recoverReadFailure = false) => {
         if (!isLoggedIn) return;
+        if (!recoverReadFailure && (pendingAllRead.current || pendingRead.current.size)) {
+            recheckCountAfterRead.current = true;
+            return;
+        }
+        recheckCountAfterRead.current = false;
         const generation = generationRef.current;
         const revision = ++unreadCountRevision.current;
+        unreadPollInFlight.current = revision;
         setUnreadCountStatus(previous => previous === 'known' ? previous : 'loading');
         try {
             const count = await api.getUnreadNotificationCount();
@@ -76,8 +90,13 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             if (generation === generationRef.current && revision === unreadCountRevision.current) {
                 setUnreadCountStatus('unavailable');
             }
+        } finally {
+            if (generation === generationRef.current && unreadPollInFlight.current === revision) unreadPollInFlight.current = null;
         }
     }, [isLoggedIn, ownerId]);
+    const flushDeferredUnreadCount = useCallback(() => {
+        if (recheckCountAfterRead.current && !pendingAllRead.current && !pendingRead.current.size) void fetchUnreadCount();
+    }, [fetchUnreadCount]);
 
     // Fetch notifications
     const fetchNotifications = useCallback(async (pageNum: number, append = false) => {
@@ -150,6 +169,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     // Initial load
     useEffect(() => {
         stateOwnerRef.current = identity;
+        unreadPollInFlight.current = null; recheckCountAfterRead.current = false;
         streamedNotices.current.clear(); streamVersion.current = 0;
         notificationsRequestRef.current = false; readStateDuringRequest.current = null; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
         setLoadMoreError(false);
@@ -209,6 +229,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                     if (count === null) return;
                     // A live total supersedes any count request already in flight.
                     unreadCountRevision.current += 1;
+                    unreadPollInFlight.current = null;
                     setUnreadCount(count);
                     setUnreadCountStatus('known');
                     setError(previous => previous === 'Notifications could not be refreshed.' ? '' : previous);
@@ -252,6 +273,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (pendingAllRead.current || pendingRead.current.has(id) || !notificationsRef.current.some(n => n.id === id && n.read === false)) return;
         const generation = generationRef.current;
         pendingRead.current.add(id);
+        invalidatePollForRead();
         readStateDuringRequest.current?.set(id, true);
         setFailedReadNoticeId(null);
         setError(previous => previous === 'That notification could not be marked as read. Try again.' ? '' : previous);
@@ -267,14 +289,20 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             setFailedReadNoticeId(id);
             setError('That notification could not be marked as read. Try again.');
             // A stream update may already have restored the total while the request was pending.
-            await fetchUnreadCount();
-        } finally { if (generation === generationRef.current) pendingRead.current.delete(id); }
-    }, [fetchUnreadCount]);
+            await fetchUnreadCount(true);
+        } finally {
+            if (generation === generationRef.current) {
+                pendingRead.current.delete(id);
+                flushDeferredUnreadCount();
+            }
+        }
+    }, [fetchUnreadCount, flushDeferredUnreadCount, invalidatePollForRead]);
 
     const markAllAsRead = useCallback(async () => {
         if (pendingAllRead.current || pendingRead.current.size) return;
         const generation = generationRef.current;
         pendingAllRead.current = true;
+        invalidatePollForRead();
         setIsMarkingAllRead(true);
         setError(previous => previous === 'Notifications could not be marked as read. Try again.' ? '' : previous);
         const previousReadStatus = new Map(notificationsRef.current.map(n => [n.id, n.read]));
@@ -288,10 +316,16 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             if (generation !== generationRef.current) return;
             previousReadStatus.forEach((read, id) => readStateDuringRequest.current?.set(id, read));
             setNotifications(prev => prev.map(n => previousReadStatus.has(n.id) ? { ...n, read: previousReadStatus.get(n.id)! } : n));
-            await fetchUnreadCount();
+            await fetchUnreadCount(true);
             if (generation === generationRef.current) setError('Notifications could not be marked as read. Try again.');
-        } finally { if (generation === generationRef.current) { pendingAllRead.current = false; setIsMarkingAllRead(false); } }
-    }, [fetchUnreadCount]);
+        } finally {
+            if (generation === generationRef.current) {
+                pendingAllRead.current = false;
+                setIsMarkingAllRead(false);
+                flushDeferredUnreadCount();
+            }
+        }
+    }, [fetchUnreadCount, flushDeferredUnreadCount, invalidatePollForRead]);
 
     const dismissToast = useCallback(() => {
         setToastNotification(null);
