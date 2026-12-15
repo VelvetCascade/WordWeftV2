@@ -168,6 +168,7 @@ const WorldBuildingDemo = () => {
 
 const SearchDemo = () => {
     const demoInput = useRef<HTMLInputElement>(null);
+    const sampleResults = useRef<HTMLDivElement>(null);
     const composing = useRef(false);
     const [composition, setComposition] = useState<string | null>(null);
     const [query, setQuery] = useState(() => {
@@ -197,10 +198,23 @@ const SearchDemo = () => {
     const needle = sampleMatchText(liveQuery);
     const matches = needle ? examples.filter(([title, , author]) =>
         sampleMatchText(title).includes(needle) || (author ? sampleMatchText(author).includes(needle) : false)) : [];
-    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><div className="wv-demo-search"><label className="flex min-w-0 flex-1 items-center gap-2"><Search size={18} className="shrink-0" aria-hidden="true" /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} dir="auto" className="text-start" aria-invalid={liveQueryTooLong || undefined} aria-describedby={liveQueryTooLong ? "feature-live-search-limit" : undefined} value={composition ?? query} onKeyDown={event => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing && !composing.current && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && query) {
+    return <div className="wv-feature-demo"><div className="wv-demo-topline">Search demonstration · Fictional examples</div><div className="wv-demo-search"><label className="flex min-w-0 flex-1 items-center gap-2"><Search size={18} className="shrink-0" aria-hidden="true" /><span className="sr-only">Search demonstration stories and writers</span><input ref={demoInput} dir="auto" className="text-start" aria-invalid={liveQueryTooLong || undefined} aria-keyshortcuts={liveQuery ? "Enter Escape" : undefined} aria-describedby={[liveQuery && "feature-sample-search-keyboard", liveQueryTooLong && "feature-live-search-limit"].filter(Boolean).join(" ") || undefined} value={composition ?? query} onKeyDown={event => {
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composing.current ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key === 'Escape' && query) {
             event.preventDefault();
             resetSample('');
+        } else if (event.key === 'Enter' && liveQuery && sampleResults.current) {
+            event.preventDefault();
+            const region = sampleResults.current;
+            region.focus({ preventScroll: true });
+            const bounds = region.getBoundingClientRect();
+            const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0;
+            const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+            const bottom = dock && dock.height ? dock.top : window.innerHeight;
+            if (bounds.top < header + 8 || bounds.top + Math.min(44, bounds.height) > bottom - 8) {
+                window.scrollBy({ top: bounds.top - header - 8, behavior: 'instant' });
+            }
         }
     }} onCompositionStart={event => {
         composing.current = true;
@@ -213,7 +227,7 @@ const SearchDemo = () => {
     }} onChange={event => {
         if (composing.current) setComposition(event.currentTarget.value);
         else changeQuery(event.currentTarget.value);
-    }} placeholder="Try midnight" /></label>{(composition ?? query) && <button type="button" aria-label="Clear sample search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={() => resetSample('')}>Clear</button>}</div>{matches.length > 0 && <p role="status" className="wv-demo-hint">{matches.length.toLocaleString()} sample {matches.length === 1 ? 'match' : 'matches'}</p>}<div className="wv-world-list" aria-live={matches.length ? "off" : "polite"}>{matches.map(([title, type, author]) => <div key={title}><h3>{title}</h3><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No sample results for that term.' : 'Type a title or writer name.'}</p>}</div>{!matches.length && <div className="flex flex-wrap gap-2">{query.trim() && <button type="button" className="wv-demo-control min-h-11" onClick={() => {
+    }} placeholder="Try midnight" /></label>{(composition ?? query) && <button type="button" aria-label="Clear sample search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={() => resetSample('')}>Clear</button>}</div>{matches.length > 0 && <p role="status" className="wv-demo-hint">{matches.length.toLocaleString()} sample {matches.length === 1 ? 'match' : 'matches'}</p>}<span id="feature-sample-search-keyboard" className="sr-only">Press Enter to go to the sample results.</span><div ref={sampleResults} role="region" aria-label="Sample search results" tabIndex={-1} className="wv-world-list rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-live={matches.length ? "off" : "polite"}>{matches.map(([title, type, author]) => <div key={title}><h3>{title}</h3><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No sample results for that term.' : 'Type a title or writer name.'}</p>}</div>{!matches.length && <div className="flex flex-wrap gap-2">{query.trim() && <button type="button" className="wv-demo-control min-h-11" onClick={() => {
         demoInput.current?.focus();
         demoInput.current?.select();
     }}>Edit sample search</button>}<button type="button" className="wv-demo-control min-h-11" onClick={() => resetSample('midnight')}>Show sample results</button></div>}{composition !== null && <p role="status" className="wv-demo-hint">The sample and live search still use the last completed term while you type.</p>}{liveQueryTooLong ? <p id="feature-live-search-limit" role="status" className="wv-demo-hint">Shorten this to 200 characters or fewer to search WordWeft.</p> : <a className="wv-demo-link" href={liveSearchUrl}>{canOpenLiveQuery ? <span className="min-w-0 [overflow-wrap:anywhere]">Search WordWeft for “<bdi dir="auto">{liveQuery}</bdi>”</span> : 'Open WordWeft search'} <ArrowRight size={15} /></a>}</div>;
