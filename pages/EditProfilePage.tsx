@@ -566,6 +566,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const passwordReceiptRef = useRef<HTMLParagraphElement>(null);
   const revealPasswordReceipt = useRef(false);
   useLayoutEffect(() => {
+    const button = passwordSubmitRef.current;
+    if (activeSection === 'security' && passwordError && !isPasswordSaving && button) {
+      revealPlanningFieldFeedback(button, 'settings-password-update-error');
+    }
+  }, [activeSection, passwordError, isPasswordSaving]);
+  useLayoutEffect(() => {
     if (!passwordSuccess || isPasswordSaving || !revealPasswordReceipt.current) return;
     revealPasswordReceipt.current = false;
     const receipt = passwordReceiptRef.current;
@@ -1163,11 +1169,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               </div>
             </fieldset>
 
-            {passwordError && <p id="settings-password-update-error" role="alert" className="text-sm text-danger font-sans">{passwordError}</p>}
             {passwordSuccess && <p ref={passwordReceiptRef} tabIndex={-1} role="status" className="text-sm text-success dark:text-green-300 font-sans focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{passwordSuccess}</p>}
 
             <p className="ww-account-security-note">Your email, birthday, private library and drafts are never shown on your public profile. <a href="/privacy">Read our privacy policy</a>.</p>
             <div className="flex flex-col items-end gap-2">
+              {passwordError && <p id="settings-password-update-error" role="alert" dir="auto" className="self-stretch text-sm text-danger dark:text-red-300 font-sans [overflow-wrap:anywhere]">{passwordError}</p>}
               {isPasswordSaving && <p id="settings-password-update-pending" className="text-sm text-text-muted dark:text-dark-text-muted" role="status">Updating your password. The fields will unlock if it doesn’t go through.</p>}
               <button
                 ref={passwordSubmitRef}

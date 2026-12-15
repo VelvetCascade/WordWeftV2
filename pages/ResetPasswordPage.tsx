@@ -87,10 +87,17 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     useEffect(() => {
         if (expiredLink) expiredLinkHeading.current?.focus();
     }, [expiredLink]);
-    useEffect(() => {
-        if (isLoading || !returnToRetry.current) return;
+    useLayoutEffect(() => {
+        const button = retryButton.current;
+        if (isLoading) {
+            if (button) revealPlanningFieldFeedback(button, 'ww-reset-pending');
+            return;
+        }
+        const restoreRetryFocus = returnToRetry.current;
         returnToRetry.current = false;
-        if (error && !success && !expiredLink && document.activeElement === document.body) retryButton.current?.focus();
+        if (!button || !error || success || expiredLink || error === PASSWORD_REQUIREMENTS || error === PASSWORD_MISMATCH) return;
+        if (restoreRetryFocus && document.activeElement === document.body) button.focus({ preventScroll: true });
+        revealPlanningFieldFeedback(button, 'ww-reset-error');
     }, [isLoading, error, success, expiredLink]);
     const requirementsError = error === PASSWORD_REQUIREMENTS;
     const passwordRequirementsNotice = useRef<HTMLParagraphElement>(null);
