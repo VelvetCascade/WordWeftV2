@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { useDialog } from '../hooks/useDialog';
 import '../styles/account-v2.css';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -90,7 +91,16 @@ const InputField: React.FC<{
     const [pasteWarning, setPasteWarning] = useState(false);
     const maxLength = id === 'username' ? 20 : id === 'email' ? 50 : id.toLowerCase().includes('password') ? 64 : undefined;
     const describe = [extraDescription, helpText ? `${id}-help` : undefined, errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
-    const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState('CapsLock'));
+    const revealInputStatus = (field: HTMLInputElement, notice: string) => {
+        const card = field.closest<HTMLElement>('.ww-auth-card');
+        const scrolls = card && card.scrollHeight > card.clientHeight && /auto|scroll/.test(getComputedStyle(card).overflowY);
+        revealPlanningFieldFeedback(field, notice, scrolls ? { element: card } : undefined);
+    };
+    const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => {
+        const on = event.getModifierState('CapsLock');
+        setCapsLock(on);
+        if (on && !capsLock) revealInputStatus(event.currentTarget, `${id}-caps-lock`);
+    };
     const hideOnEscape = (event: React.KeyboardEvent) => {
         if (!showToggle || !isPasswordVisible || event.key !== 'Escape' || event.nativeEvent.isComposing
             || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -136,6 +146,7 @@ const InputField: React.FC<{
                     if (typeof limit === 'number' && retained + pastedLength > limit) {
                         event.preventDefault();
                         setPasteWarning(true);
+                        revealInputStatus(field, `${id}-paste-warning`);
                     }
                 } : undefined}
                 min={min}
