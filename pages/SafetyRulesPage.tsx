@@ -50,7 +50,7 @@ const BulletList: React.FC<{ items: string[] }> = ({ items }) => (
     <ul className="space-y-1.5 pl-4">
         {items.map((item, i) => (
             <li key={i} className="flex items-start gap-2">
-                <span className="text-accent mt-1.5 text-xs">●</span>
+                <span aria-hidden="true" className="mt-1.5 shrink-0 text-xs text-[var(--support-umber)]">●</span>
                 <span>{item}</span>
             </li>
         ))}
