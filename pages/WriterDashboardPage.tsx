@@ -124,7 +124,7 @@ const studioStoryTitle = (title: unknown) => studioReadableLabel(title) || 'Unti
 // Ignore Latin accents without collapsing distinct spellings in other scripts.
 const normalizeStorySearch = (text: string) => text.trim()
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
-    .replace(/[\u2010\u2011]/gu, '-').toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').replace(/ς/gu, 'σ');
+    .replace(/[\u2010\u2011]/gu, '-').toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ');
 const studioOverviewCount = (value: unknown) => {
     const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
     return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
