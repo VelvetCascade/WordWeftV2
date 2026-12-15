@@ -1120,7 +1120,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         }
     };
 
-    const [releaseListStatus, setReleaseListStatus] = useState<'idle' | 'checking' | 'ready' | 'error'>('idle');
+    const [releaseListStatus, setReleaseListStatus] = useState<'idle' | 'checking' | 'retrying' | 'ready' | 'error'>('idle');
     const releaseListRequest = useRef<object | null>(null);
     const releaseListNotice = useRef<HTMLParagraphElement>(null);
     useEffect(() => {
@@ -1135,11 +1135,11 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         }
     }, [releaseListStatus]);
 
-    const refreshReleaseList = async () => {
+    const refreshReleaseList = async (retry = false) => {
         if (releaseListRequest.current) return;
         const request = {};
         releaseListRequest.current = request;
-        setReleaseListStatus('checking');
+        setReleaseListStatus(retry ? 'retrying' : 'checking');
         try {
             const snapshot = await api.getMe();
             if (releaseListRequest.current !== request) return;
@@ -1685,12 +1685,18 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <p>{chapterRosterIncomplete ? 'Full chapter count unavailable' : `${publishedChapterCount.toLocaleString()} of ${book.chapters.length.toLocaleString()} published`}</p>
                         </div>
                         {releaseListStatus !== 'idle' && <div data-release-recovery className="mb-4">
-                            <p ref={releaseListNotice} tabIndex={-1} role="status" className="ww-planning-help">
-                                {releaseListStatus === 'checking' ? 'Checking the latest chapter list…'
+                            <p id="studio-release-list-notice" ref={releaseListNotice} tabIndex={-1} role="status" className="ww-planning-help">
+                                {releaseListStatus === 'checking' || releaseListStatus === 'retrying' ? 'Checking the latest chapter list…'
                                     : releaseListStatus === 'ready' ? 'A fresh chapter list is loaded.'
                                     : 'Couldn’t refresh the chapter list. Check again before retrying the release.'}
                             </p>
-                            {releaseListStatus === 'error' && <button type="button" className="ww-studio-text-link min-h-11" onClick={() => void refreshReleaseList()}>Check chapter list again</button>}
+                            {(releaseListStatus === 'error' || releaseListStatus === 'retrying') && (
+                                <button type="button" className="ww-studio-text-link min-h-11 aria-disabled:cursor-wait aria-disabled:opacity-70"
+                                    aria-describedby="studio-release-list-notice" aria-disabled={releaseListStatus === 'retrying' || undefined}
+                                    aria-busy={releaseListStatus === 'retrying' || undefined} onClick={() => void refreshReleaseList(true)}>
+                                    {releaseListStatus === 'retrying' ? 'Checking chapter list…' : 'Check chapter list again'}
+                                </button>
+                            )}
                         </div>}
                         {chapterRosterIncomplete && <div className="ww-manage-empty ww-manage-empty-search">
                             <h3>{book.chapters.length > 0 ? 'Showing the chapters WordWeft could load.' : 'WordWeft couldn’t load your chapter list.'}</h3>
