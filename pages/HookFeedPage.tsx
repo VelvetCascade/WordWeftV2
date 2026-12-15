@@ -725,13 +725,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             aria-describedby={genrePasteTooLong ? "hook-genre-paste-limit" : undefined}
                             aria-keyshortcuts={genreQuery.trim() ? "Enter" : undefined}
                             onKeyDown={event => {
-                                if (event.key === 'Escape' && (genrePasteTooLong || genreQuery) && !event.defaultPrevented
+                                if (event.key === 'Escape' && (event.repeat || genrePasteTooLong || genreQuery) && !event.defaultPrevented
                                     && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
                                     && !composingGenre.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                                     event.preventDefault();
                                     if (event.repeat) return;
                                     if (genrePasteTooLong) setGenrePasteTooLong(false);
-                                    else if (!savingTaste) setEditingTaste(false);
+                                    else setGenreQuery('');
                                     return;
                                 }
                                 if (event.key !== 'Enter' || !genreQuery.trim() || event.repeat || event.defaultPrevented
