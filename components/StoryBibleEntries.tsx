@@ -19,6 +19,31 @@ function revealGateLabel(chapters: Chapter[], id: StoryBibleEntry['revealChapter
     return `After ${storyBibleChapterLabel(chapter, index)}${chapter.status === 'published' ? '' : ' · not released'}`;
 }
 
+const revealDetailOpening = (event: React.MouseEvent<HTMLElement>) => {
+    const summary = event.currentTarget;
+    const details = summary.closest('details');
+    if (event.detail !== 0 || document.activeElement !== summary || !details || details.open) return;
+    requestAnimationFrame(() => {
+        const paragraph = details.querySelector('p');
+        if (!details.open || !paragraph || document.activeElement !== summary) return;
+        const pane = summary.closest<HTMLElement>('.ww-bible-panel');
+        if (!pane) return;
+        const viewport = window.visualViewport;
+        const viewportTop = viewport?.offsetTop ?? 0;
+        const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+        const box = pane.getBoundingClientRect();
+        const top = Math.max(viewportTop, box.top + pane.clientTop) + 8;
+        const bottom = Math.min(viewportBottom, box.top + pane.clientTop + pane.clientHeight) - 8;
+        const title = summary.getBoundingClientRect();
+        const text = paragraph.getBoundingClientRect();
+        const lineHeight = Number.parseFloat(getComputedStyle(paragraph).lineHeight) || 20;
+        const opening = Math.min(text.bottom, text.top + lineHeight * 2);
+        const shift = title.top < top || opening - title.top > bottom - top
+            ? title.top - top : Math.max(0, opening - bottom);
+        if (shift) pane.scrollBy({ top: shift, behavior: 'instant' });
+    });
+};
+
 const hideRevealedDetail = (details: HTMLDetailsElement) => {
     details.open = false;
     const summary = details.querySelector('summary');
@@ -56,12 +81,12 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
         const linkedCast = ((Array.isArray(characters) && characters.length > 0) || showUnavailableCast) && linkedIds.length > 0 && <p className="ww-bible-linked-cast"><span className="mr-1 font-semibold">Characters:</span>{linkedIds.map((id, index) => <React.Fragment key={`${id}:${index}`}>{index > 0 && ' · '}<bdi dir="auto">{linkedCharacterName(id)}</bdi></React.Fragment>)}</p>;
         return <article key={entry.id} className="ww-bible-entry ww-arrive-quiet">
         <div className="ww-bible-entry-meta"><span>{typeof bibleKinds[entry.kind] === 'string' ? bibleKinds[entry.kind] : 'Story detail'}</span>{onEdit && <span>{entry.visibility === 'PRIVATE' ? 'Private plan' : entry.visibility === 'PUBLIC' ? entry.revealChapterId ? 'Chapter reveal' : 'Public from the start' : 'Visibility unavailable'}</span>}</div>
-        {entry.kind === 'SECRET' && !onEdit ? <details onKeyDown={dismissDetailOnEscape}><summary tabIndex={0}><bdi>{typeof entry.title === "string" && entry.title.trim() ? decodeStoryBibleText(entry.title) || "Untitled reveal" : "Untitled reveal"}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>{linkedCast}{typeof entry.detail === 'string' && entry.detail.length > 650 && <button type="button" className="mt-2 min-h-11 rounded px-2 underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+        {entry.kind === 'SECRET' && !onEdit ? <details onKeyDown={dismissDetailOnEscape}><summary tabIndex={0} onClick={revealDetailOpening}><bdi>{typeof entry.title === "string" && entry.title.trim() ? decodeStoryBibleText(entry.title) || "Untitled reveal" : "Untitled reveal"}</bdi> <span className="ww-bible-reveal-label">Reveal detail</span><span className="ww-bible-hide-label">Hide detail</span></summary><p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>{linkedCast}{typeof entry.detail === 'string' && entry.detail.length > 650 && <button type="button" className="mt-2 min-h-11 rounded px-2 underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
             onClick={event => {
                 const details = event.currentTarget.closest('details');
                 if (details) hideRevealedDetail(details);
             }}>Hide revealed detail</button>}</details> : <><h4 dir="auto" id={`${idPrefix}-${encodeURIComponent(entry.id)}`} data-story-bible-result={onEdit ? true : undefined} tabIndex={onEdit ? -1 : undefined} className={onEdit ? "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" : undefined}>{entryTitle}</h4>{typeof entry.detail === "string" && entry.detail.length > 650 && !onEdit ? <details onKeyDown={dismissDetailOnEscape}>
-            <summary><span className="ww-bible-reveal-label">Read full detail</span><span className="ww-bible-reveal-label sr-only"> for <bdi>{entryTitle}</bdi></span><span className="ww-bible-hide-label">Show less</span><span className="ww-bible-hide-label sr-only"> of <bdi>{entryTitle}</bdi></span></summary>
+            <summary onClick={revealDetailOpening}><span className="ww-bible-reveal-label">Read full detail</span><span className="ww-bible-reveal-label sr-only"> for <bdi>{entryTitle}</bdi></span><span className="ww-bible-hide-label">Show less</span><span className="ww-bible-hide-label sr-only"> of <bdi>{entryTitle}</bdi></span></summary>
             <p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>
             <button type="button" className="mt-2 rounded px-1 underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
                 onClick={event => {
