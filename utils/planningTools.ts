@@ -7,7 +7,7 @@ export function notifyPlanningUpdated(bookId: string) {
     window.dispatchEvent(new CustomEvent('wordweft:planning-updated', { detail: { bookId } }));
 }
 
-type PlanningFeedbackPane = { element: HTMLElement; stickyStart?: string; stickyEnd?: string };
+type PlanningFeedbackPane = { element: HTMLElement; stickyStart?: string; stickyEnd?: string; inset?: number };
 export const revealPlanningFieldFeedback=(field:HTMLElement,noticeId:string,pane?:PlanningFeedbackPane,focusedElement:HTMLElement=field)=>{
     requestAnimationFrame(()=>{
         if(!field.isConnected||document.activeElement!==focusedElement)return;
@@ -22,8 +22,9 @@ export const revealPlanningFieldFeedback=(field:HTMLElement,noticeId:string,pane
             const bounds=pane.element.getBoundingClientRect();
             const header=pane.stickyStart?pane.element.querySelector(pane.stickyStart)?.getBoundingClientRect():undefined;
             const footer=pane.stickyEnd?pane.element.querySelector(pane.stickyEnd)?.getBoundingClientRect():undefined;
-            top=Math.max(viewport?.offsetTop??0,bounds.top,header?.bottom??bounds.top)+8;
-            bottom=Math.min(visibleBottom,bounds.bottom,footer?.top??bounds.bottom)-8;
+            const inset=pane.inset??8;
+            top=Math.max(viewport?.offsetTop??0,bounds.top,header?.bottom??bounds.top)+inset;
+            bottom=Math.min(visibleBottom,bounds.bottom,footer?.top??bounds.bottom)-inset;
         }
         const fieldBounds=field.getBoundingClientRect();
         const warningBounds=warning.getBoundingClientRect();
