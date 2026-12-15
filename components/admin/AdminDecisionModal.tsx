@@ -93,13 +93,13 @@ export const AdminDecisionModal: React.FC<{
       </div>
       <form onSubmit={event => void submit(event)} className="ac-decision-form">
         <label htmlFor="ac-decision-reason">Reason for this action <strong>Required</strong></label>
-        <textarea id="ac-decision-reason" aria-describedby={pasteExcess.reason ? 'ac-decision-reason-help ac-decision-reason-paste' : 'ac-decision-reason-help'} data-dialog-focus minLength={10} maxLength={inputLimits.reason} required
+        <textarea id="ac-decision-reason" dir="auto" className="text-start [unicode-bidi:plaintext]" aria-describedby={pasteExcess.reason ? 'ac-decision-reason-help ac-decision-reason-paste' : 'ac-decision-reason-help'} data-dialog-focus minLength={10} maxLength={inputLimits.reason} required
           value={reason} onPaste={guardPaste('reason')} onChange={event => { setReason(event.target.value); updatePasteExcess('reason', 0); }}
           placeholder="Describe the policy issue, evidence, or reason for reversal." />
         <small id="ac-decision-reason-help">Enter at least 10 characters. The reason is saved in the moderation history.</small>
         {pasteWarning('reason')}
         <label htmlFor="ac-decision-note">Internal case note <span>Optional · admin-only</span></label>
-        <textarea id="ac-decision-note" aria-describedby={pasteExcess.note ? 'ac-decision-note-help ac-decision-note-paste' : 'ac-decision-note-help'} value={note} maxLength={inputLimits.note}
+        <textarea id="ac-decision-note" dir="auto" className="text-start [unicode-bidi:plaintext]" aria-describedby={pasteExcess.note ? 'ac-decision-note-help ac-decision-note-paste' : 'ac-decision-note-help'} value={note} maxLength={inputLimits.note}
           onPaste={guardPaste('note')} onChange={event => { setNote(event.target.value); updatePasteExcess('note', 0); }}
           placeholder="Additional context for other administrators reviewing this action…" />
         <small id="ac-decision-note-help">This note goes in the admin moderation log. No email is sent.</small>
