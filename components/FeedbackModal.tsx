@@ -1,7 +1,8 @@
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { useDialog } from '../hooks/useDialog';
 import { ConfirmDialog } from './ConfirmDialog';
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 
 export type ModalMode = 'detail' | 'exit' | 'power_user';
 
@@ -37,6 +38,14 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
         requestAnimationFrame(() => feedbackDraft.current?.focus());
     };
     const dialogRef = useDialog(Boolean(config), dismissIfIdle, !isSubmitting);
+    const submitButton = useRef<HTMLButtonElement>(null);
+    const errorId = `${feedbackInputId}-send-error`;
+    useLayoutEffect(() => {
+        const pane = dialogRef.current;
+        if (sendError && !isSubmitting && pane && submitButton.current) {
+            revealPlanningFieldFeedback(submitButton.current, errorId, { element: pane });
+        }
+    }, [dialogRef, errorId, isSubmitting, sendError]);
     const activeConfig = useRef(config);
     const pendingConfig = useRef<ModalConfig | null>(null);
     const confirmationText = useRef<HTMLParagraphElement>(null);
@@ -161,7 +170,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                 className="w-full px-4 py-3 rounded-xl text-sm max-[200px]:px-2 border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface-alt text-text-rich dark:text-dark-text-rich focus:ring-2 focus:ring-accent focus:border-accent transition-all resize-none leading-relaxed"
                                 data-dialog-focus
                             />
-                            {sendError && <p role="alert" className="text-sm text-danger dark:text-red-300">{sendError}</p>}
+                            {sendError && <p id={errorId} role="alert" className="text-sm text-danger dark:text-red-300">{sendError}</p>}
                             <div className="flex gap-3 max-[200px]:grid max-[200px]:grid-cols-1 max-[200px]:gap-2">
                                 <button
                                     onClick={dismissIfIdle}
@@ -171,6 +180,8 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                     Skip
                                 </button>
                                 <button
+                                    ref={submitButton}
+                                    aria-describedby={sendError ? errorId : undefined}
                                     onClick={handleSubmit}
                                     disabled={!text.trim()}
                                     aria-disabled={isSubmitting || undefined}
