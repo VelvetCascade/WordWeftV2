@@ -238,7 +238,21 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
     return (
         <div className="search-overlay-backdrop ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onClick={onClose} ref={overlayRef} role="dialog" aria-modal="true" aria-labelledby="search-overlay-title">
-            <div className="search-overlay-container" onClick={(e) => e.stopPropagation()}>
+            <div className="search-overlay-container" onClick={(e) => e.stopPropagation()} onFocusCapture={event => {
+                const panel = event.currentTarget;
+                const target = event.target;
+                const form = panel.querySelector('form');
+                if (!form || !(target instanceof HTMLElement) || form.contains(target) ||
+                    !window.matchMedia('(min-width: 761px) and (max-height: 420px)').matches) return;
+                requestAnimationFrame(() => {
+                    if (!target.isConnected || document.activeElement !== target) return;
+                    const bounds = target.getBoundingClientRect();
+                    const top = form.getBoundingClientRect().bottom + 4;
+                    const bottom = panel.getBoundingClientRect().bottom - 4;
+                    const shift = bounds.top < top ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+                    if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+                });
+            }}>
                 <h2 id="search-overlay-title" className="sr-only">Search WordWeft</h2>
                 {/* Search Input */}
                 <form className="search-overlay-input-wrapper" onSubmit={event => { event.preventDefault(); navigateToFullSearch(); }}>
