@@ -380,7 +380,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           revealPlanningFieldFeedback(field, bodyLengthId, { element: panel, stickyStart: '.community-modal-header' });
         }
       }} placeholder={draft.type === 'WORKSHOP' ? 'Share an excerpt and tell us what kind of feedback would help.' : 'What’s on your reading or writing mind?'} aria-invalid={!!errors.body || bodyOverLimit > 0 || undefined} aria-describedby={errors.body ? bodyLengthId + " " + bodyErrorId : bodyLengthId} />{bodyOverLimit === 0 && bodyMeter}{errors.body && <small id={bodyErrorId} className="community-field-error">{errors.body}</small>}</div>
-      {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span className="sr-only">Option {(index + 1).toLocaleString()}</span><input dir="auto" data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={[index === invalidPollOption ? pollOptionsErrorId : '', index === pollPasteWarningIndex ? `${pollOptionsErrorId}-paste-${index}` : ''].filter(Boolean).join(' ') || undefined} placeholder={`Option ${(index + 1).toLocaleString()}`}
+      {!editing && draft.type === 'POLL' && <fieldset className="community-poll-editor" tabIndex={-1} aria-invalid={!!errors.pollOptions && invalidPollOption < 0 || undefined} aria-describedby={errors.pollOptions && invalidPollOption < 0 ? pollOptionsErrorId : undefined}><legend>Poll options</legend>{draft.pollOptions?.map((option, index) => <div key={index}><label className="community-field"><span id={`${pollOptionsErrorId}-label-${index}`} className="sr-only">Option {(index + 1).toLocaleString()}</span><input dir="auto" aria-labelledby={`${pollOptionsErrorId}-label-${index}`} data-poll-option-index={index} maxLength={100} value={option} aria-invalid={index === invalidPollOption || undefined} aria-describedby={[index === invalidPollOption ? pollOptionsErrorId : '', index === pollPasteWarningIndex ? `${pollOptionsErrorId}-paste-${index}` : ''].filter(Boolean).join(' ') || undefined} placeholder={`Option ${(index + 1).toLocaleString()}`}
+        onKeyDown={event => {
+          if (pollPasteWarningIndex !== index || event.key !== 'Escape' || event.repeat || event.defaultPrevented ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          event.preventDefault();
+          event.stopPropagation();
+          setPollPasteWarningIndex(null);
+        }}
         onChange={event => { setPollPasteWarningIndex(null); patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) }); }}
         onPaste={event => {
           const excess = pasteSingleLineWithinLimit(event, 100, value => {
