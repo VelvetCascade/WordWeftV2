@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { closeDisclosureAndRevealSummary } from "../utils/disclosureFocus";
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
@@ -256,15 +257,21 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         receipt === 'failed' ? 'Your message wasn’t sent. Your draft is still here. Try again.' : null);
     const sendErrorRef = useRef<HTMLParagraphElement>(null);
     const keyboardSubmit = useRef(false);
+    const sendButton = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        if (isSubmitting && sendButton.current) revealPlanningFieldFeedback(sendButton.current, 'contact-send-state');
+    }, [isSubmitting]);
     const restoreErrorFocus = useRef<Element | null>(null);
     useEffect(() => {
         const trigger = restoreErrorFocus.current;
         if (isSubmitting || !error || !trigger) return;
         restoreErrorFocus.current = null;
         if (document.activeElement === trigger || document.activeElement === document.body) {
-            sendErrorRef.current?.focus();
+            const alert = sendErrorRef.current;
+            alert?.focus();
+            if (alert && receipt === 'unconfirmed') revealPlanningFieldFeedback(alert, 'contact-check-delivery-link');
         }
-    }, [error, isSubmitting]);
+    }, [error, isSubmitting, receipt]);
     const [nameError, setNameError] = useState('');
     const longName = formData.name.length > 100;
     const nameInput = useRef<HTMLInputElement>(null);
@@ -555,13 +562,13 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             {sendErrorText && <p id="contact-send-error" ref={sendErrorRef} dir="auto" tabIndex={-1} className="wv-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{sendErrorText}</p>}
                             {receipt === 'unconfirmed' && !isSubmitting && <div>
                                 <p id="contact-resend-warning" className="wv-hint">Check delivery first. Resending may create a duplicate message.</p>
-                                <a className="wv-button min-h-11 w-fit" href={`mailto:${SUPPORT_EMAIL}`}>Email support to check delivery</a>
+                                <a id="contact-check-delivery-link" className="wv-button min-h-11 w-fit" href={`mailto:${SUPPORT_EMAIL}`}>Email support to check delivery</a>
                             </div>}
                             {(messageTooLong || subjectTooLong) && <div id="contact-send-length-reason" className="wv-hint">
                                 {subjectTooLong && <p>{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, 'subject')}</p>}
                                 {messageTooLong && <p>{shortenSupportField(messageToSend.length - MESSAGE_LIMIT, 'message')}</p>}
                             </div>}
-                            <button type="submit" aria-describedby={[isSubmitting ? 'contact-send-state' : '', messageTooLong || subjectTooLong ? 'contact-send-length-reason' : '', sendErrorText && !isSubmitting ? 'contact-send-error' : '', receipt === 'unconfirmed' && !isSubmitting ? 'contact-resend-warning' : ''].filter(Boolean).join(' ') || undefined} onClick={event => {
+                            <button ref={sendButton} type="submit" aria-describedby={[isSubmitting ? 'contact-send-state' : '', messageTooLong || subjectTooLong ? 'contact-send-length-reason' : '', sendErrorText && !isSubmitting ? 'contact-send-error' : '', receipt === 'unconfirmed' && !isSubmitting ? 'contact-resend-warning' : ''].filter(Boolean).join(' ') || undefined} onClick={event => {
                                 if (isSubmitting) { event.preventDefault(); return; }
                                 const active = document.activeElement;
                                 // Do not send a support message from Enter in another form field.
