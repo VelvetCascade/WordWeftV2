@@ -1,3 +1,4 @@
+import { decodeDisplayEntities } from '../../utils/storyDisplayTitle';
 import { revealPlanningFieldFeedback } from '../../utils/planningTools';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../../api/community';
@@ -5,7 +6,10 @@ import type { ModerationReport } from '../../types/community';
 import { communityError } from '../../utils/community';
 import { CommunityEmpty, CommunityLoading, CommunityModal } from './CommunityShared';
 
-const reportTitle = (report: ModerationReport) => typeof report.targetTitle === 'string' && report.targetTitle.trim() ? report.targetTitle : 'Untitled reported item';
+const reportTitle = (report: ModerationReport) => {
+  const title = typeof report.targetTitle === 'string' ? decodeDisplayEntities(report.targetTitle).trim() : '';
+  return title || 'Untitled reported item';
+};
 function ReportDate({ value }: { value: unknown }) {
   const source = typeof value === 'string' ? value.trim() : '';
   if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(source)) {
