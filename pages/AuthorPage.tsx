@@ -907,8 +907,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
             <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0} onFocus={event => {
-                if (selectedTab !== 'published' || event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
-                const heading = event.currentTarget.querySelector<HTMLElement>('#author-public-shelves, #author-published-stories');
+                if (selectedTab === 'posts' || event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
+                const heading = event.currentTarget.querySelector<HTMLElement>(selectedTab === 'published'
+                    ? '#author-public-shelves, #author-published-stories' : 'h2[tabindex="-1"]');
                 if (!heading) return;
                 heading.focus({ preventScroll: true });
                 const box = heading.getBoundingClientRect();
@@ -1038,7 +1039,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Bio Section */}
                         {hasAuthorBio && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
-                                <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
+                                <h2 tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <QuillIcon className="w-5 h-5 shrink-0 text-accent" aria-hidden="true" /> <span className="min-w-0 [overflow-wrap:anywhere]">About <bdi dir="auto">{authorName}</bdi></span>
                                 </h2>
                                 <p dir="auto" className="text-text-body dark:text-dark-text-body leading-relaxed text-lg whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext]">
@@ -1050,7 +1051,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Favorite Genres */}
                         {hasFavoriteGenres && (
                             <div className="ww-author-favorite-genres bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
-                                <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
+                                <h2 tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <BookOpenIcon className="w-5 h-5 text-accent" /> Favorite Genres
                                 </h2>
                                 <div className="flex flex-wrap gap-2.5">
@@ -1075,7 +1076,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Reading Stats (public) */}
                         {publicStats && showReadingActivity && (
                             <div className="bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
-                                <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-6 flex items-center gap-2">
+                                <h2 tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-6 flex items-center gap-2">
                                     <TrophyIcon className="w-5 h-5 text-accent" /> Reading Activity
                                 </h2>
                                 <div className="grid grid-cols-2 max-[320px]:grid-cols-1 md:grid-cols-4 gap-4">
@@ -1102,7 +1103,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {/* Details Card */}
                         {(joinDate || profileLocation || website) && (
                             <div className="ww-author-details-card bg-white dark:bg-dark-surface rounded-2xl p-8 border border-gray-100 dark:border-dark-border shadow-sm">
-                                <h2 className="font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
+                                <h2 tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <UserGroupIcon className="w-5 h-5 text-accent" /> Details
                                 </h2>
                                 <div className="space-y-3">
