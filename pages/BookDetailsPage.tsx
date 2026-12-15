@@ -455,6 +455,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                 setReplyCheck(null);
                 if (result === 'absent') {
                     setReplyCheckNotice('No matching reply was found in the saved thread. Your draft is still here to post.');
+                    if (submitTrigger instanceof HTMLElement) revealPlanningFieldFeedback(submitTrigger, `${repliesId}-reply-check-result`);
                     return;
                 }
             } else await onReply(review.id, replyContent);
@@ -473,6 +474,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
             setReplyError(checking ? 'WordWeft still couldn’t confirm this reply. You can check again without posting.'
                 : refused ? 'Your reply could not be posted. Please try again.'
                   : 'WordWeft couldn’t confirm this reply. Check the thread before trying again. Your draft is still here.');
+            if (submitTrigger instanceof HTMLElement) revealPlanningFieldFeedback(submitTrigger, `${repliesId}-reply-error`);
         } finally {
             replyInFlight.current = false;
             setIsReplySending(false);
@@ -565,7 +567,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                         autoFocus
                                     />
                                     {replyError && <p id={`${repliesId}-reply-error`} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300 [overflow-wrap:anywhere]">{replyError}{replyErrorDetail && <span dir="auto" className="mt-1 block text-start">{replyErrorDetail}</span>}</p>}
-                                    {replyCheckNotice && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{replyCheckNotice}</p>}
+                                    {replyCheckNotice && <p id={`${repliesId}-reply-check-result`} role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{replyCheckNotice}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
                                         <button type="button" disabled={isReplySending} onClick={event => {
                                             returnFromReplyComposer.current = event.detail === 0 && document.activeElement === event.currentTarget;
@@ -2472,9 +2474,31 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             const trigger = disclosure.querySelector<HTMLElement>('summary');
                             trigger?.focus({ preventScroll: true });
                             trigger?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-                        }}><summary>New shelf</summary><label>Shelf name<input dir="auto" aria-describedby={duplicateInlineShelfName ? "inline-shelf-name-limit inline-shelf-duplicate-name" : "inline-shelf-name-limit"} aria-invalid={shelfNameTooLong || undefined} disabled={isSavingShelves} readOnly={!!pendingInlineShelf} value={newShelfName} onChange={event => setNewShelfName(event.target.value)} placeholder="For example, Weekend reads" /></label><p id="inline-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'text-xs text-danger dark:text-red-300' : 'ww-shelf-help'}>{shelfNameLength.toLocaleString()} of {shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ' · Shorten the name before creating this shelf.' : ''}</p>
+                        }}><summary>New shelf</summary><label>Shelf name<input dir="auto" aria-describedby={duplicateInlineShelfName ? "inline-shelf-name-limit inline-shelf-duplicate-name" : "inline-shelf-name-limit"} aria-invalid={shelfNameTooLong || undefined} disabled={isSavingShelves} readOnly={!!pendingInlineShelf} value={newShelfName} onChange={event => {
+                            const field = event.currentTarget;
+                            setNewShelfName(field.value);
+                            const panel = shelvesDialogRef.current;
+                            if (panel && !shelfNameTooLong && field.value.trim().length > shelfNameLimit) {
+                                const header = panel.firstElementChild;
+                                revealPlanningFieldFeedback(field, 'inline-shelf-name-limit', {
+                                    element: panel,
+                                    stickyStart: header && getComputedStyle(header).position === 'sticky' ? ':scope > div:first-child' : undefined,
+                                });
+                            }
+                        }} placeholder="For example, Weekend reads" /></label><p id="inline-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'text-xs text-danger dark:text-red-300' : 'ww-shelf-help'}>{shelfNameLength.toLocaleString()} of {shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ' · Shorten the name before creating this shelf.' : ''}</p>
                             {duplicateInlineShelfName && <p id="inline-shelf-duplicate-name" role="status" className="ww-shelf-help">A shelf already has this name. A different name will make it easier to find.</p>}
-                            <fieldset disabled={isSavingShelves || !!pendingInlineShelf}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" aria-describedby={newShelfVisibility === 'PUBLIC' ? 'inline-public-shelf-visibility' : undefined} checked={newShelfVisibility === 'PUBLIC'} onChange={() => setNewShelfVisibility('PUBLIC')} />Public · On your profile</label></fieldset>
+                            <fieldset disabled={isSavingShelves || !!pendingInlineShelf}><legend>Who can see this shelf?</legend><label><input type="radio" name="inline-shelf-visibility" checked={newShelfVisibility === 'PRIVATE'} onChange={() => setNewShelfVisibility('PRIVATE')} />Private · Only you</label><label><input type="radio" name="inline-shelf-visibility" aria-describedby={newShelfVisibility === 'PUBLIC' ? 'inline-public-shelf-visibility' : undefined} checked={newShelfVisibility === 'PUBLIC'} onChange={event => {
+                                setNewShelfVisibility('PUBLIC');
+                                const field = event.currentTarget;
+                                const panel = shelvesDialogRef.current;
+                                if (panel) {
+                                    const header = panel.firstElementChild;
+                                    revealPlanningFieldFeedback(field.closest('label') ?? field, 'inline-public-shelf-visibility', {
+                                        element: panel,
+                                        stickyStart: header && getComputedStyle(header).position === 'sticky' ? ':scope > div:first-child' : undefined,
+                                    }, field);
+                                }
+                            }} />Public · On your profile</label></fieldset>
                             {newShelfVisibility === 'PUBLIC' && <p id="inline-public-shelf-visibility" className="ww-shelf-help">The shelf name appears on your public profile when you create it. This story stays off the shelf until you save changes.</p>}<button type="button" disabled={!pendingInlineShelf && (!shelfNameLength || shelfNameTooLong)} aria-disabled={isSavingShelves || undefined}
                             aria-busy={isSavingShelves || undefined} aria-describedby={[pendingInlineShelf && shelfError && 'story-shelf-save-error', newShelfVisibility === 'PUBLIC' && 'inline-public-shelf-visibility'].filter(Boolean).join(' ') || undefined}
                             onClick={createShelfInline}>{isSavingShelves ? pendingInlineShelf ? 'Checking shelf…' : 'Creating…' : pendingInlineShelf ? 'Check shelf' : newShelfVisibility === 'PUBLIC' ? 'Create and select public shelf' : 'Create and select shelf'}</button></details>
