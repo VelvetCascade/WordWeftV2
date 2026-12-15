@@ -386,3 +386,15 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
   html .ww-app .wv-hooks .wv-taste-header h2 { margin: 0; font-size: 20px; line-height: 1.15; }
   html .ww-app .wv-hooks .wv-taste-header p:not(.wv-eyebrow) { margin: 0; line-height: 1.25; }
 }
+
+@media (max-width: 600px) {
+  .ww-catalog-grid .ww-book-info h3 > a {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+  }
+  .ww-catalog-grid .ww-book-info h3 > a > bdi {
+    min-inline-size: 0;
+  }
+}
