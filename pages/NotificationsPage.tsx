@@ -125,12 +125,12 @@ const NotificationTimestamp = ({ value }: { value: unknown }) => {
     </>}</time>;
 };
 
-const getTypeCategory = (rawType: unknown): string => {
+const getTypeCategory = (rawType: unknown): string | null => {
     const type = typeof rawType === 'string' ? rawType : '';
     if (type.startsWith('COMMUNITY_')) return 'COMMUNITY';
     if (['NEW_FOLLOWER', 'NEW_COMMENT', 'COMMENT_REPLY'].includes(type)) return 'SOCIAL';
     if (['AUTHOR_NEW_CHAPTER', 'AUTHOR_NEW_STORY', 'BOOK_UPDATE'].includes(type)) return 'STORIES';
-    return 'SYSTEM';
+    return type === 'SYSTEM_UPDATE' ? 'SYSTEM' : null;
 };
 
 const getNotificationTarget = (n: AppNotification): Page | null => {
