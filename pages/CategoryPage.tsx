@@ -303,7 +303,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229
           || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       setIsFilterOpen(false);
       setIsSortOpen(false);
@@ -752,11 +752,15 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             {clearGenreButton(true)}
           </div>
           <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-            {filteredDraftGenres.map(g => (
-              <button type="button" key={g} data-browse-genre-match aria-pressed={draftGenre.includes(g)} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${draftGenre.includes(g) ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
-                {g}
-              </button>
-            ))}
+            {filteredDraftGenres.map(g => {
+              const isSelected = draftGenre.includes(g);
+              return (
+                <button type="button" key={g} data-browse-genre-match aria-pressed={isSelected} onClick={() => setDraftGenre(previous => previous.includes(g) ? [] : [g])} className={`inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-1 whitespace-normal px-3 py-1.5 rounded-full text-sm font-sans font-medium transition-colors ${isSelected ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-dark-surface-alt text-text-body dark:text-dark-text-body'}`}>
+                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{g}</bdi>
+                  {isSelected && <span aria-hidden="true" data-selected-indicator className="shrink-0 font-bold">✓</span>}
+                </button>
+              );
+            })}
           </div>
           {genreFeedback(filteredDraftGenres.length, true)}{partialGenreRetry(true)}
           {draftGenre.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
