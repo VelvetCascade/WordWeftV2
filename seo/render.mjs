@@ -158,9 +158,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path : chapterListPath || '';
     const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath ? 'View published chapters' : 'Try again';
     const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${actionLabel}</a></p>` : '';
+    const previousPage = firstPageLink && route.kind === 'catalog' && route.page > 2 ? route.page - 1 : null;
+    const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + '?page=' + previousPage)}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
     const recoveryLinks = status === 404
-      ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${browseLink}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
+      ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${browseLink}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
       : browseLink;
     return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}${recoveryLinks}`), { noindex: true, persistNoindex: noindex }) };
   };
@@ -246,7 +248,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (data && !data.books.length && data.hasMore !== false && data.hasMore !== 'false') {
         return error(503, 'Stories could not be loaded', 'WordWeft couldn’t confirm whether there are stories on this page. Try loading this page again.');
       }
-      if (data && !data.books.length && route.page > 1) return error(404, 'No stories on this page', 'Go to the first page to browse this collection.', { backToFirstPage: true });
+      if (data && !data.books.length && route.page > 1) return error(404, 'No stories on this page', route.page > 2 ? 'Try the previous page or return to the first page of this collection.' : 'Go to the first page to browse this collection.', { backToFirstPage: true });
       if (!data || (!data.books.length && route.value)) return error(404, 'No stories at this address', 'Explore the library to find published stories.');
       const books = catalogStoryRows(data.books);
       if (data.books.length && !books.length) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
