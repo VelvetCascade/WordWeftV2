@@ -443,7 +443,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 story,
                 opening: (() => {
                     const title = ownedById.get(story.bookId)?.chapters?.find(chapter => chapter.status === 'published')?.title;
-                    return typeof title === 'string' ? title.trim() : '';
+                    return analyticsReadableTitle(title);
                 })(),
             }));
             contextual.sort((a,b) => a.story.bookId < b.story.bookId ? -1 : a.story.bookId > b.story.bookId ? 1 : 0);
