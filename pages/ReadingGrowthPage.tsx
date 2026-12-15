@@ -643,7 +643,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         return () => { active = false; };
     }, [ownerId, challengeReload, partialChallengesReload]);
 
-    const writtenBooks = useMemo(() => currentUser?.writtenBooks || [], [currentUser?.writtenBooks]);
+    const writtenBooks = useMemo(() => (currentUser?.writtenBooks ?? []).filter(book =>
+        typeof book?.id === 'string' && !!book.id.trim()), [currentUser?.writtenBooks]);
 
     const matchesEventGenre = (book: Book, event: GenreEvent) =>
         typeof event.genre === "string" && !!event.genre.trim() && book.genres.some(genre => genre.trim().toLowerCase() === event.genre.trim().toLowerCase());

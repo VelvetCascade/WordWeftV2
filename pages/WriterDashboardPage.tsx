@@ -177,7 +177,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [inboxControls, setInboxControls] = useState(() => inboxControlsState(currentUser.id));
     const inboxFilter = inboxControls.ownerId === currentUser.id ? inboxControls.filter : 'all';
     const inboxBookId = inboxControls.ownerId === currentUser.id && currentUser.writtenBooks?.some(book =>
-        book.id === inboxControls.bookId && book.publicationStatus === 'published') ? inboxControls.bookId : '';
+        book?.id === inboxControls.bookId && book.publicationStatus === 'published') ? inboxControls.bookId : '';
     const setInboxFilter = (next: WriterInboxFilter) => setInboxControls(previous => ({
         ownerId: currentUser.id,
         filter: next,
@@ -654,7 +654,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     }
                     setCommentsRefresh(value => value + 1);
                 }}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered', '', null, repliesByThread).slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={inboxCommentContextId(comment)}><small id={`studio-preview-${inboxCommentContextId(comment)}`} className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(comment)}</bdi> · <bdi dir="auto">{studioStoryTitle(comment.bookTitle)}</bdi> · <bdi dir="auto">{studioReadableLabel(comment.chapterTitle) || 'Chapter title unavailable'}</bdi></small><small><InboxCommentDate value={comment.createdAt} /></small><p dir="auto" className="text-start">{readerPassageExcerpt(comment.content, 140)}</p><a href={`/write?view=comments&thread=${encodeURIComponent(comment.id)}&threadBook=${encodeURIComponent(comment.bookId)}&threadChapter=${encodeURIComponent(comment.chapterId)}`} className="ww-studio-text-link" aria-describedby={`studio-preview-${inboxCommentContextId(comment)}`}>Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{drafts.length.toLocaleString()} private {drafts.length === 1 ? 'story' : 'stories'} · {published.length.toLocaleString()} published{unknownPublication > 0 && <> · {unknownPublication.toLocaleString()} with publication status unavailable</>}</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
-                <div className="ww-studio-quickstart"><WriterQuickStart currentUser={currentUser} /></div>
+                <div className="ww-studio-quickstart"><WriterQuickStart currentUser={{ ...currentUser, writtenBooks: allBooks }} /></div>
             </>}
 
             {view === 'stories' && <section ref={storiesSection} onClickCapture={rememberStoryReturn}>{storyRecordsIncomplete && <p role="status" className="mb-3 text-sm text-[var(--studio-muted)]">Some story records couldn’t be shown. Your available stories are still here.</p>}<div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status" className="flex-wrap">{visibleStatusFilters.map(value => {
