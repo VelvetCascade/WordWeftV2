@@ -265,10 +265,15 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   const [reload, setReload] = useState(0);
   const refreshPending = useRef(false);
   const [refreshingFromHeader, setRefreshingFromHeader] = useState(false);
+  const [retryingList, setRetryingList] = useState(false);
   const focusAfterRetry = useRef(false);
   const retryButton = useRef<HTMLButtonElement>(null);
   const refreshFocusOrigin = useRef<HTMLButtonElement | null>(null);
   const listErrorId = React.useId();
+  React.useLayoutEffect(() => {
+    const retry = retryButton.current;
+    if (retryingList && retry) revealPlanningFieldFeedback(retry, listErrorId);
+  }, [listErrorId, retryingList]);
   React.useLayoutEffect(() => {
     if (loading || refreshingFromHeader || !refreshFocusOrigin.current) return;
     const origin = refreshFocusOrigin.current;
@@ -369,7 +374,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         }
         setError('The application list could not be loaded. Please try again.');
       })
-      .finally(() => { if (active) { refreshPending.current = false; setRefreshingFromHeader(false); setLoading(false); } });
+      .finally(() => { if (active) { refreshPending.current = false; setRefreshingFromHeader(false); setRetryingList(false); setLoading(false); } });
     return () => { active = false; };
   }, [filter, isAdmin, reload]);
 
@@ -403,13 +408,18 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
             chooseFilter(movedReview.status);
           }}>View {statusLabels[movedReview.status].toLowerCase()} applications</button>
         </div>}
-        {loading && <div className="fw-admin-message" role="status">Loading applications…</div>}
-        {error && <div className="fw-admin-message" role="alert"><p id={listErrorId}>{error}</p><button ref={retryButton} aria-describedby={listErrorId} className="fw-secondary-button scroll-mt-[112px]" type="button" onClick={event => {
-          if (refreshPending.current) return;
-          refreshPending.current = true;
-          focusAfterRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
-          setReload(value => value + 1);
-        }}>Try again</button></div>}
+        {loading && !retryingList && <div className="fw-admin-message" role="status">Loading applications…</div>}
+        {(error || retryingList) && <div className="fw-admin-message" role={retryingList ? undefined : 'alert'}>
+          <p id={listErrorId} role={retryingList ? 'status' : undefined}>{retryingList ? 'Trying to load the application list again.' : error}</p>
+          <button ref={retryButton} aria-describedby={listErrorId} className="fw-secondary-button scroll-mt-[112px] aria-disabled:cursor-wait aria-disabled:opacity-70" type="button"
+            aria-disabled={retryingList || undefined} aria-busy={retryingList || undefined} onClick={event => {
+              if (refreshPending.current) return;
+              refreshPending.current = true;
+              focusAfterRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
+              setRetryingList(true);
+              setReload(value => value + 1);
+            }}>{retryingList ? 'Trying again…' : 'Try again'}</button>
+        </div>}
         {!loading && !error && partialApplications && <p role="status">Some applications couldn’t be shown for this filter. You can refresh to try again.</p>}
         {!loading && !error && loadedFilter === filter && applications.length > 0 && <p ref={applicationCount} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2" role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
         {!loading && !error && applications.length === 0 && <div className="fw-admin-message fw-admin-empty"><h2 ref={emptyHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2">No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
