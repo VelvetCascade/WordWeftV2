@@ -722,14 +722,15 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         type="button"
                         ref={exportButton}
                         onClick={handleConfirm}
-                        disabled={isExporting || !loaded}
-                        className="crop-modal-confirm-btn"
+                        disabled={!loaded}
+                        aria-disabled={isExporting || undefined}
+                        className="crop-modal-confirm-btn aria-disabled:opacity-50 aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         aria-label={isExporting ? 'Processing image' : 'Use image'}
                         aria-busy={isExporting}
                         title="Use cropped image"
                     >
                         <Check className="w-4 h-4" />
-                        <span>{isExporting ? 'Processing…' : 'Use image'}</span>
+                        <span className={isExporting ? '!inline' : undefined}>{isExporting ? 'Processing…' : 'Use image'}</span>
                     </button>
                 </div>
 
