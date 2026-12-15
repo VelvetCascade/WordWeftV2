@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { matureStoryAgeEligibility } from '../utils/profilePresentation';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -1567,12 +1568,23 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 const start = field.selectionStart ?? field.value.length;
                 const end = field.selectionEnd ?? start;
                 const candidate = (field.value.slice(0, start) + incoming + field.value.slice(end)).trim();
-                if (candidate.length > shelfNameLimit) { event.preventDefault(); setShelfNamePasteTooLong(candidate.length - shelfNameLimit); }
+                if (candidate.length > shelfNameLimit) {
+                    event.preventDefault();
+                    setShelfNamePasteTooLong(candidate.length - shelfNameLimit);
+                    const panel = createShelfDialogRef.current;
+                    if (panel) {
+                        const actions = panel.querySelector<HTMLElement>('[data-create-shelf-actions]');
+                        revealPlanningFieldFeedback(field, 'library-shelf-name-paste-limit', {
+                            element: panel,
+                            stickyEnd: actions && getComputedStyle(actions).position === 'sticky' ? '[data-create-shelf-actions]' : undefined,
+                        });
+                    }
+                }
             }} onChange={event => { setNewShelfName(event.target.value); setCreateShelfError(""); setShelfNamePasteTooLong(0); }} onKeyDown={event => {
                 if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
                 event.preventDefault();
                 void createShelf(true);
-            }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><p id="library-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'mt-2 text-sm text-danger dark:text-red-300' : 'mt-2 text-sm text-text-body dark:text-dark-text-body'}>{shelfNameLength.toLocaleString()}/{shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ` · Remove ${(shelfNameLength - shelfNameLimit).toLocaleString()} ${shelfNameLength - shelfNameLimit === 1 ? 'character' : 'characters'} to create this shelf.` : ''}</p>{shelfNamePasteTooLong > 0 && <p id="library-shelf-name-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Shorten the shelf name by {shelfNamePasteTooLong.toLocaleString()} {shelfNamePasteTooLong === 1 ? 'character' : 'characters'}.</p>}{duplicateShelfName && <p id="library-shelf-duplicate-name" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">A shelf already has this name. A different name will make it easier to find.</p>}{earlierShelfChecks.map(([key, request], index) => <div key={key} className="mt-3 rounded-lg border border-border p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+            }} placeholder="For example, Weekend reads" className="mt-2 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 outline-none focus:border-accent focus:bg-white dark:border-dark-border dark:bg-dark-surface-alt" /></label><p id="library-shelf-name-limit" role={shelfNameTooLong ? 'status' : undefined} className={shelfNameTooLong ? 'mt-2 text-sm text-danger dark:text-red-300' : 'mt-2 text-sm text-text-body dark:text-dark-text-body'}>{shelfNameLength.toLocaleString()}/{shelfNameLimit.toLocaleString()} characters{shelfNameTooLong ? ` · Remove ${(shelfNameLength - shelfNameLimit).toLocaleString()} ${shelfNameLength - shelfNameLimit === 1 ? 'character' : 'characters'} to create this shelf.` : ''}</p>{shelfNamePasteTooLong > 0 && <p id="library-shelf-name-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. Shorten the copied text by {shelfNamePasteTooLong.toLocaleString()} {shelfNamePasteTooLong === 1 ? 'character' : 'characters'}.</p>}{duplicateShelfName && <p id="library-shelf-duplicate-name" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">A shelf already has this name. A different name will make it easier to find.</p>}{earlierShelfChecks.map(([key, request], index) => <div key={key} className="mt-3 rounded-lg border border-border p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
                 <p id={`earlier-shelf-check-${index}`}>Earlier shelf “<bdi dir="auto" className="[overflow-wrap:anywhere]">{request.name}</bdi>” wasn’t confirmed.</p>
                 <button type="button" className="mt-1 min-h-11 rounded-sm px-1 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
                     aria-describedby={`earlier-shelf-check-${index}`} aria-disabled={isCreatingShelf || !!checkingEarlierShelf || undefined}
