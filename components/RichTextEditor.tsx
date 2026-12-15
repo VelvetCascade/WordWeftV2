@@ -209,7 +209,9 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
 
     return (
         <div className="rte-toolbar rte-toolkit" role="toolbar" aria-label="Chapter formatting" onKeyDown={event => {
-            if (event.defaultPrevented || (event.target as HTMLElement).closest('[role="dialog"]')) return;
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                || (event.target as HTMLElement).closest('[role="dialog"]')) return;
             if (event.key === 'Escape') { closeMoreTools(); editor.commands.focus(); }
             if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target as HTMLElement).tagName !== 'BUTTON') return;
             const row = (event.target as HTMLElement).closest('.rte-toolbar-main, .rte-more-tools');
