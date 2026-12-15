@@ -1078,7 +1078,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 setChapterRosterError('The story changed while checking. Try again to get its latest chapter list.');
                 return;
             }
-            const recovered = snapshot?.writtenBooks?.find(story => story.id === bookId);
+            const recovered = snapshot?.writtenBooks?.find(story => story?.id === bookId);
             if (snapshot?.id !== currentUser.id || !recovered || recovered.studioChapterRosterIncomplete) {
                 setChapterRosterError('The full chapter list is still unavailable. Try again in a moment.');
                 return;
@@ -1086,7 +1086,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             chapterRosterRecoveryFocus.current = trigger && document.activeElement === trigger ? trigger : null;
             onUserUpdate({
                 ...currentUser,
-                writtenBooks: currentUser.writtenBooks?.map(story => story.id === bookId
+                writtenBooks: currentUser.writtenBooks?.map(story => story?.id === bookId
                     ? { ...story, chapters: recovered.chapters, studioChapterRosterIncomplete: false }
                     : story),
             });
@@ -1638,6 +1638,22 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 if (field.value.length - (end - start) + text.length > chapterSearchLimit) {
                                     event.preventDefault();
                                     setChapterSearchPasteWarning(true);
+                                    requestAnimationFrame(() => {
+                                        const notice = document.getElementById('studio-chapter-paste-limit');
+                                        if (!notice || document.activeElement !== field) return;
+                                        const viewport = window.visualViewport;
+                                        const offset = viewport?.offsetTop ?? 0;
+                                        const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
+                                        const dock = document.querySelector('.v2-bottom-nav');
+                                        const header = document.querySelector('.v2-nav-wrap');
+                                        const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+                                        const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
+                                        const fieldTop = field.getBoundingClientRect().top;
+                                        const noticeEnd = notice.getBoundingClientRect().bottom;
+                                        const shift = fieldTop < top || noticeEnd - fieldTop > bottom - top
+                                            ? fieldTop - top : Math.max(0, noticeEnd - bottom);
+                                        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                                    });
                                 } else if (text !== raw) {
                                     event.preventDefault();
                                     field.setRangeText(text, start, end, 'end');
@@ -1652,6 +1668,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                                     event.preventDefault();
                                     event.stopPropagation();
+                                    if (event.repeat) return;
                                     if (chapterSearchPasteWarning) setChapterSearchPasteWarning(false);
                                     else changeChapterControls('', chapterFilter);
                                     return;

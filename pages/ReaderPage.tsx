@@ -2336,6 +2336,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 if (field.value.length - (end - begin) + text.length > contentsQueryLimit) {
                                     event.preventDefault();
                                     setContentsPasteTooLong(true);
+                                    requestAnimationFrame(() => {
+                                        const panel = field.closest<HTMLElement>('.reader-toc-options');
+                                        const notice = panel?.querySelector<HTMLElement>('#reader-toc-paste-limit');
+                                        if (!panel || !notice || document.activeElement !== field
+                                            || !['auto', 'scroll'].includes(getComputedStyle(panel).overflowY)) return;
+                                        const top = panel.getBoundingClientRect().top + panel.clientTop;
+                                        const bottom = top + panel.clientHeight;
+                                        const fieldTop = field.getBoundingClientRect().top;
+                                        const noticeEnd = notice.getBoundingClientRect().bottom;
+                                        const shift = fieldTop < top || noticeEnd - fieldTop > panel.clientHeight
+                                            ? fieldTop - top : Math.max(0, noticeEnd - bottom + 2);
+                                        if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+                                    });
                                 } else if (text !== raw) {
                                     event.preventDefault();
                                     field.setRangeText(text, begin, end, 'end');
