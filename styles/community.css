@@ -349,6 +349,7 @@
 .dark :is(.community-page,.community-post-page,.community-author-feed,.community-modal){--ww-copy:#d1d6ce;--ww-ink:#f0ede7;--ww-muted:#b5bdb1;--ww-paper:#242b27;--ww-paper-strong:#2b322d;--ww-canvas:#191c1c;--ww-line:#414941;--ww-brand:#d0afca;--ww-brand-strong:#e2c9dc;--ww-brand-soft:#38313c}
 .dark :is(.community-post,.community-feed-heading select,.community-compose-post,.community-button,.community-modal,.community-modal-header){background:var(--ww-paper);color:var(--ww-ink)}
 .dark .community-compose-invitation,.dark .community-workshop-context{background:var(--ww-brand-soft);border-color:var(--ww-line)}
+.dark .community-modal .community-field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { background: var(--ww-canvas); }
 .dark .community-post-body{color:var(--ww-copy)}
 .dark .community-button.primary{background:#72566f;color:#fff;border-color:#94738f}
 .dark .community-sidebar-footer>button{color:var(--ww-brand)}
