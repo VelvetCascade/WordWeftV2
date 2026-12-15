@@ -973,7 +973,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         }}
                                         className="inline-flex min-h-11 items-center min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
                                     >
-                                        {g}
+                                        {decodeDisplayEntities(g).trim() || g}
                                     </a>
                                 ))}
                             </div>
