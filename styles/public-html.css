@@ -263,8 +263,9 @@
   }
 }
 
-/* Keep story tags easy to tap even before JavaScript starts. */
+/* Keep story genres and tags easy to tap even before JavaScript starts. */
 @media (max-width: 700px), (pointer: coarse) {
+  .seo-landing .seo-book-header .seo-tags > a,
   .seo-landing > section.seo-tags > a {
     display: inline-flex;
     align-items: center;
