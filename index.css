@@ -72,6 +72,13 @@
 .seo-preview-table th { background:var(--ww-brand-soft); font-weight:700; }
 .seo-preview-table caption { padding-block-end:.375rem; text-align:start; font-weight:700; }
 .seo-preview-table :is(caption,th,td) p { margin:0; line-height:1.5; }
+.seo-manuscript sup a,.seo-preview-footnotes a { color:var(--ww-brand-strong); text-decoration:underline; text-underline-offset:.15em; }
+.seo-preview-footnotes a { display:inline-flex; align-items:center; min-height:44px; }
+.seo-manuscript sup a,.seo-preview-footnotes li { scroll-margin-block-start:1rem; }
+.seo-preview-footnotes { margin-block:1.25rem; padding:.875rem; border-block-start:1px solid var(--ww-line); }
+.seo-preview-footnotes ol { padding-inline-start:1.5rem; list-style:decimal; }
+.seo-preview-footnotes li { margin-block:.875rem; }
+.seo-preview-footnotes li > p { margin:0; white-space:pre-wrap; }
 .seo-landing .reader-sign-in-gate > p:has(> a) { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
 .seo-landing .reader-sign-in-gate > p > a { display:inline-flex; min-height:44px; min-width:44px; align-items:center; justify-content:center; padding:.35rem .65rem; border:1px solid var(--ww-line); border-radius:.5rem; color:var(--ww-brand-strong); font-weight:700; }
 .seo-landing .reader-sign-in-gate > p > a:first-child { background:var(--ww-brand-strong); color:var(--ww-on-brand); border-color:var(--ww-brand-strong); }

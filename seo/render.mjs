@@ -5,22 +5,32 @@ import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRou
 const navigation = `<nav class="seo-public-nav" aria-label="Main navigation"><a href="/">WordWeft</a><a href="/category">Browse stories</a><a href="/writing-tools">Writing tools</a><a href="/features">Features</a><a href="/auth">Sign in</a></nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
 export const wrapPublic = body => `<a class="seo-skip-link" href="#main-content">Skip to main content</a>` + navigation + `<main id="main-content" tabindex="-1" class="seo-landing">${body}</main>` + footer;
-const paragraphs = (text, { preserveLines = false } = {}) => {
+const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
   const source = String(text || '');
   if (preserveLines && !/<\/?[a-z][^>]*>/i.test(source)) {
     return source.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/)
-      .map(part => part.trim().split('\n').map(line => h(plainText(line))).join('<br>'))
+      .map(part => part.trim().split('\n').map(line => formatText(plainText(line))).join('<br>'))
       .filter(Boolean).map(part => `<p dir="auto">${part}</p>`).join('');
   }
-  return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${h(line)}</p>`).join('');
+  return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${formatText(line)}</p>`).join('');
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  const paragraphOptions = { preserveLines: true };
-  if (!/<(?:span|details|pre|table|h[1-6])\b/i.test(source)) return paragraphs(source, paragraphOptions);
+  if (!/<(?:span|details|pre|table|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
 
-  // The public text fallback strips markup. Keep the Reader's spoiler and disclosure behavior.
+  // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
+  let noteOrdinal = 0;
+  let tokenSequence = 0;
+  const noteToken = /\uE000wwnote\d+\uE001/g;
+  const literalNoteTokens = new Set(source.match(noteToken) ?? []);
+  const noteLinks = new Map();
+  const paragraphOptions = {
+    preserveLines: true,
+    formatText: value => h(value).replace(noteToken, token => noteLinks.get(token) ?? token),
+  };
+  const renderNotes = notes => !notes.length ? '' : `<section class="seo-preview-footnotes" aria-label="Footnotes"><h2>Footnotes</h2><ol>${notes.map(({ id, number, note }) =>
+    `<li id="preview-footnote-${id}" value="${number}" tabindex="-1"><p dir="auto">${h(note)}</p><a href="#preview-note-ref-${id}">Back to footnote ${number}</a></li>`).join('')}</ol></section>`;
   const renderChunks = chunks => {
     let result = '', pending = '';
     for (const chunk of chunks) {
@@ -34,10 +44,11 @@ const chapterPreviewParagraphs = content => {
   };
   const isInlineSpoiler = node => node.name === 'span' && (Object.hasOwn(node.attribs, 'data-spoiler')
     || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'));
+  const decodePreviewText = text => htmlToDOM(text.replaceAll('<', '&lt;')).map(part => part.type === 'text' ? part.data : '').join('');
   const codeText = node => {
     if (node.type === 'text') {
       // Decode authored code entities without flattening whitespace or interpreting code as markup.
-      return htmlToDOM(node.data.replaceAll('<', '&lt;')).map(part => part.type === 'text' ? part.data : '').join('');
+      return decodePreviewText(node.data);
     }
     if (node.type !== 'tag') return '';
     if (isInlineSpoiler(node)) return '[Spoiler hidden]';
@@ -49,28 +60,47 @@ const chapterPreviewParagraphs = content => {
     const span = /^\d{1,3}$/.test(value) ? Number(value) : 0;
     return span > 1 && span <= 100 ? ` ${name}="${span}"` : '';
   };
-  const tableMarkup = node => {
+  const tableMarkup = (node, notes) => {
     if (node.type !== 'tag') return '';
     const tag = node.name;
     if (tag === 'td' || tag === 'th') {
       const scope = tag === 'th' && ['row', 'col', 'rowgroup', 'colgroup'].includes(node.attribs.scope) ? ` scope="${node.attribs.scope}"` : '';
       const spans = tableCellSpan(node.attribs, 'colspan') + tableCellSpan(node.attribs, 'rowspan');
-      return `<${tag}${scope}${spans} dir="auto">${renderChunks(node.children.flatMap(project))}</${tag}>`;
+      return `<${tag}${scope}${spans} dir="auto">${renderChunks(node.children.flatMap(child => project(child, notes)))}</${tag}>`;
     }
-    if (tag === 'caption') return `<caption dir="auto">${renderChunks(node.children.flatMap(project))}</caption>`;
-    if (['thead', 'tbody', 'tfoot', 'tr'].includes(tag)) return `<${tag}>${node.children.map(tableMarkup).join('')}</${tag}>`;
+    if (tag === 'caption') return `<caption dir="auto">${renderChunks(node.children.flatMap(child => project(child, notes)))}</caption>`;
+    if (['thead', 'tbody', 'tfoot', 'tr'].includes(tag)) return `<${tag}>${node.children.map(child => tableMarkup(child, notes)).join('')}</${tag}>`;
     return '';
   };
-  const project = node => {
+  const project = (node, notes) => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
     if (node.type !== 'tag') return [];
     if (isInlineSpoiler(node)) {
       changed = true;
       return ['[Spoiler hidden]'];
     }
+    if (notes && node.name === 'span' && Object.hasOwn(node.attribs, 'data-footnote')) {
+      const note = decodePreviewText(node.attribs['data-footnote']).trim();
+      if (note) {
+        changed = true;
+        const id = ++noteOrdinal;
+        const legacyMarker = node.children.filter(child => child.type === 'text').map(child => child.data).join('');
+        const number = [node.attribs['data-footnote-index'], legacyMarker].map(value => {
+          const marker = value?.trim() ?? '';
+          return /^\d+$/.test(marker) ? Number(marker) : NaN;
+        }).find(value => Number.isSafeInteger(value) && value > 0) ?? id;
+        let token;
+        do {
+          token = `\uE000wwnote${++tokenSequence}\uE001`;
+        } while (literalNoteTokens.has(token));
+        notes.push({ id, number, note });
+        noteLinks.set(token, `<sup><a id="preview-note-ref-${id}" href="#preview-footnote-${id}" aria-label="Footnote ${number}">${number}</a></sup>`);
+        return [token];
+      }
+    }
     if (node.name === 'table') {
       changed = true;
-      const content = node.children.map(tableMarkup).join('');
+      const content = node.children.map(child => tableMarkup(child, notes)).join('');
       if (!content) return [];
       const label = node.children.some(child => child.type === 'tag' && child.name === 'caption') ? '' : ' aria-label="Chapter table"';
       return [{ html: `<div class="seo-preview-table" tabindex="0" role="region" aria-label="Table in chapter preview"><table${label}>${content}</table></div>` }];
@@ -82,7 +112,7 @@ const chapterPreviewParagraphs = content => {
     }
     if (/^h[1-6]$/.test(node.name)) {
       changed = true;
-      const label = plainText(node.children.flatMap(project).filter(part => typeof part === 'string').join(''));
+      const label = plainText(node.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
       if (!label) return [];
       const heading = node.name === 'h1' ? 'h2' : node.name;
       return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto">${h(label)}</${heading}>` }];
@@ -90,18 +120,20 @@ const chapterPreviewParagraphs = content => {
     if (node.name === 'details') {
       changed = true;
       const summary = node.children.find(child => child.type === 'tag' && child.name === 'summary');
-      const label = summary && plainText(summary.children.flatMap(project).filter(part => typeof part === 'string').join(''));
-      const body = node.children.filter(child => child !== summary).flatMap(project);
+      const label = summary && plainText(summary.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
+      const sectionNotes = [];
+      const body = node.children.filter(child => child !== summary).flatMap(child => project(child, sectionNotes));
       const open = Object.hasOwn(node.attribs, 'open') ? ' open' : '';
-      return [{ html: `<details${open}><summary dir="auto">${h(label || 'More details')}</summary>${renderChunks(body)}</details>` }];
+      return [{ html: `<details${open}><summary dir="auto">${h(label || 'More details')}</summary>${renderChunks(body)}${renderNotes(sectionNotes)}</details>` }];
     }
     if (node.name === 'br') return ['<br>'];
-    const chunks = node.children.flatMap(project);
+    const chunks = node.children.flatMap(child => project(child, notes));
     if (/^(?:p|h[1-6]|div|li|blockquote)$/.test(node.name)) chunks.push('</' + node.name + '>');
     return chunks;
   };
-  const chunks = htmlToDOM(source, { decodeEntities: false }).flatMap(project);
-  return changed ? renderChunks(chunks) : paragraphs(source, paragraphOptions);
+  const notes = [];
+  const chunks = htmlToDOM(source, { decodeEntities: false }).flatMap(node => project(node, notes));
+  return changed ? renderChunks(chunks) + renderNotes(notes) : paragraphs(source, { preserveLines: true });
 };
 const links = (values, kind) => [...new Set(catalogTextValues(values).map(value => value.trim()))]
   .map(value => `<a dir="auto" href="/${kind}/${segment(value)}">${h(catalogDisplayLabel(value))}</a>`).join(' ');
