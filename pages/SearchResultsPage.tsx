@@ -368,6 +368,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const focused = document.activeElement;
         const mayMove = focused === document.body || focused === retry.trigger || focused === searchRetryLoading.current;
         if (isLoading) {
+            const currentInlineButton = inlineRetryButton.current;
+            if (inlineRetry && currentInlineButton === focused && currentInlineButton === retry.trigger) {
+                revealPlanningFieldFeedback(currentInlineButton, 'search-incomplete-results');
+            }
             const loading = searchRetryLoading.current;
             if (mayMove && !inlineRetry && loading && loading !== focused) {
                 loading.focus({ preventScroll: true });
@@ -660,7 +664,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     : inlineRetry && searchError
                                         ? 'Missing results still couldn’t be loaded. Your earlier results are still here.'
                                         : 'Some search results couldn’t be shown.'}</p>
-                                <button ref={inlineRetryButton} type="button" className="min-h-11 font-semibold underline underline-offset-4" aria-describedby="search-incomplete-results" aria-disabled={isLoading || undefined} onClick={event => {
+                                <button ref={inlineRetryButton} type="button" className="min-h-11 font-semibold underline underline-offset-4" aria-describedby="search-incomplete-results" aria-disabled={isLoading || undefined} aria-busy={inlineRetry && isLoading || undefined} onClick={event => {
                                     if (loadingRef.current) return;
                                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                         searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
