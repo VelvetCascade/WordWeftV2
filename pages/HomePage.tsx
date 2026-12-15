@@ -987,7 +987,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const requestedOrder = SORT_OPTIONS.find(option => option.value === sortMode)?.label;
   const featuredArtwork = featuredGenres.map(genre => getGenreArtwork(genre.name)).filter(Boolean);
   const spotlight = books[0]?.author;
-  const spotlightName = typeof spotlight?.name === 'string' ? spotlight.name.trim() : '';
+  const spotlightName = typeof spotlight?.name === 'string' ? decodeDisplayEntities(spotlight.name).trim() : '';
   const spotlightId = typeof spotlight?.id === 'string' ? spotlight.id.trim() : '';
   const spotlightBio = typeof spotlight?.bio === 'string' ? spotlight.bio.trim() : '';
   return <div className="v2-discovery">
@@ -1013,8 +1013,8 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         setAttempt(value => value + 1);
       }}><RefreshCw size={16} />Try again</button></div> : isLoading && !books.length ? <div className="v2-story-discovery-grid" aria-label="Loading stories" aria-busy="true">{[0,1,2].map(index => <div className="v2-story-skeleton" key={index}><div /><span /><span /></div>)}</div> : !books.length && shelfSortAvailable ? null : !books.length ? <div className="v2-load-state"><BookOpen size={28} /><h3>A new shelf, a new beginning.</h3><p>The first stories are on their way. Your words could be among them.</p><a href="/write" className="v2-button">Start a story <ArrowRight size={16} /></a></div> : <div className="v2-story-discovery-grid" ref={openingStories} onClickCapture={rememberRankedStory}>{books.slice(0,3).map((book,index) => {
         const storyTitle = getStoryDisplayTitle(book);
-        const featuredGenre = Array.isArray(book.genres) ? book.genres.find(genre => typeof genre === 'string' && genre.trim())?.trim() : undefined;
-        const featuredAuthorName = typeof book.author?.name === 'string' ? book.author.name.trim() : '';
+        const featuredGenre = Array.isArray(book.genres) ? book.genres.map(genre => typeof genre === 'string' ? decodeDisplayEntities(genre).trim() : '').find(Boolean) : undefined;
+        const featuredAuthorName = typeof book.author?.name === 'string' ? decodeDisplayEntities(book.author.name).trim() : '';
         const featuredAuthorId = typeof book.author?.id === 'string' ? book.author.id.trim() : '';
         const releasedChapters: Book['chapters'] = publicChapters(book);
         const releasedChapterIds = releasedChapters.map(chapter => typeof chapter.id === 'string' ? chapter.id.trim() : '');

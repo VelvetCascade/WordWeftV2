@@ -114,7 +114,12 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     const keyboard = (event: React.KeyboardEvent) => {
         if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        if (event.key === 'Tab') { close(); return; }
+        if (event.key === 'Tab') {
+            // Let native tab navigation move out of the open menu before restoring
+            // the trigger to the tab order; onBlur closes it once focus leaves.
+            if (isOpen) requestAnimationFrame(() => close());
+            return;
+        }
         if (event.shiftKey) return;
         if (event.key === 'Escape' && isOpen) { event.preventDefault(); event.stopPropagation(); close(true); return; }
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -134,6 +139,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
             <button
                 type="button"
                 ref={triggerRef}
+                tabIndex={isOpen ? -1 : undefined}
                 onClick={() => setIsOpen(prev => !prev)}
                 aria-expanded={isOpen}
                 aria-haspopup="menu"
