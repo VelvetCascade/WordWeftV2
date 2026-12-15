@@ -1683,14 +1683,18 @@ export const getNotifications = async (page = 0, size = 20, type?: string): Prom
     return handleResponse(response);
 };
 
+export const readUnreadNotificationCount = (rawCount: unknown): number | null => {
+    const count = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
+    return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
+};
+
 export const getUnreadNotificationCount = async (): Promise<number> => {
     const response = await fetch(`${API_BASE_URL}/notifications/unread-count`, {
         headers: getHeaders(),
     });
     const data = await handleResponse(response);
-    const rawCount: unknown = data?.count;
-    const count = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
-    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) throw new Error('Unread notification count is unavailable.');
+    const count = readUnreadNotificationCount(data?.count);
+    if (count === null) throw new Error('Unread notification count is unavailable.');
     return count;
 };
 

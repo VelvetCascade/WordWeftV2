@@ -195,8 +195,9 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 if (generation !== generationRef.current) return;
                 try {
                     const data = JSON.parse(event.data);
-                    if (!Number.isSafeInteger(data?.count) || data.count < 0) return;
-                    setUnreadCount(data.count);
+                    const count = api.readUnreadNotificationCount(data?.count);
+                    if (count === null) return;
+                    setUnreadCount(count);
                     setUnreadCountStatus('known');
                     setError(previous => previous === 'Notifications could not be refreshed.' ? '' : previous);
                 } catch (e) {
