@@ -6,7 +6,7 @@ export const meetsMinimumSearchLength = (value: string) => {
     return !iterator.next().done && !iterator.next().done;
 };
 
-export interface AvailableGenre { name: string; bookCount: number; readCount: number }
+export interface AvailableGenre { name: string; displayName?: string; bookCount: number; readCount: number }
 const normalize = (value: string) => value.trim().toLocaleLowerCase();
 
 export function availableGenreShortcuts(rows: AvailableGenre[], preferences: string[] = [], limit = 6): AvailableGenre[] {
@@ -45,8 +45,13 @@ function editDistance(a: string, b: string): number {
 
 export function searchRecovery(query: string, rows: AvailableGenre[]): { genres: AvailableGenre[]; queries: string[] } {
     const value = normalize(query).slice(0, 200);
-    const relevant = rows.filter(row => row.bookCount > 0 && (normalize(row.name).includes(value) ||
-        value.includes(normalize(row.name)) || (value.length >= 4 && editDistance(value, normalize(row.name)) <= 2)));
+    const matches = (name: string) => {
+        const label = normalize(name);
+        return !!label && (label.includes(value) || value.includes(label) || (value.length >= 4 && editDistance(value, label) <= 2));
+    };
+    const relevant = rows.filter(row => row.bookCount > 0 && (
+        matches(row.name) || (row.displayName !== undefined && matches(row.displayName))
+    ));
     const genres = availableGenreShortcuts(relevant.length ? relevant : rows, [], 3);
     const queries = [...new Set(value.split(/[^\p{L}\p{M}\p{N}\u200c\u200d]+/u).filter(word => word.length >= 3 && /[\p{L}\p{N}]/u.test(word) && word !== value))].slice(0, 3);
     return { genres, queries };

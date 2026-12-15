@@ -1,3 +1,4 @@
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 
@@ -128,7 +129,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 const readCount = Number.isSafeInteger(item.readCount) && item.readCount >= 0 ? item.readCount : 0;
                 const prior = available.get(key);
                 if (!prior || bookCount > prior.bookCount || (bookCount === prior.bookCount && readCount > prior.readCount)) {
-                    available.set(key, { name: prior?.name ?? name, bookCount, readCount });
+                    available.set(key, { name: prior?.name ?? name, displayName: decodeDisplayEntities(name).trim() || name, bookCount, readCount });
                 }
             }
             setGenres([...available.values()]);
@@ -187,13 +188,18 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             }
             const visibleBookCount = page > 0 && data.books ? mergeSearchPage(displayedResults.current.books?.items ?? [], data.books.items).length : data.books?.items.length;
             const visibleAuthorCount = page > 0 && data.authors ? mergeSearchPage(displayedResults.current.authors?.items ?? [], data.authors.items).length : data.authors?.items.length;
-            const verifiedTotal = (total: number, visible: number | undefined) =>
-                Number.isSafeInteger(total) && total >= (visible ?? 0) ? total : undefined;
+            const verifiedTotal = (section: { total: number; page: number; totalPages: number }, visible: number | undefined) => {
+                const { total, page: sectionPage, totalPages } = section;
+                if (!Number.isSafeInteger(total) || total < (visible ?? 0)) return undefined;
+                const confirmedFinalPage = Number.isSafeInteger(sectionPage) && Number.isSafeInteger(totalPages)
+                    && sectionPage > 0 && sectionPage === totalPages - 1;
+                return confirmedFinalPage && visible !== undefined && total !== visible ? undefined : total;
+            };
             setResultCounts(previous => ({
                 ...(previous.query === q.trim() ? previous : {}),
                 query: q.trim(),
-                ...(data.books ? { books: verifiedTotal(data.books.total, visibleBookCount) } : data.unavailable === 'books' ? { books: undefined } : {}),
-                ...(data.authors ? { authors: verifiedTotal(data.authors.total, visibleAuthorCount) } : data.unavailable === 'authors' ? { authors: undefined } : {}),
+                ...(data.books ? { books: verifiedTotal(data.books, visibleBookCount) } : data.unavailable === 'books' ? { books: undefined } : {}),
+                ...(data.authors ? { authors: verifiedTotal(data.authors, visibleAuthorCount) } : data.unavailable === 'authors' ? { authors: undefined } : {}),
             }));
             if (page === 0) {
                 if (keepReadable && data.unavailable) {
@@ -315,6 +321,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         !Number.isSafeInteger(currentSection.totalPages) || currentSection.totalPages <= currentPage);
     const canCheckForMore = !!currentSection && isResultEndUnconfirmed && Number.isSafeInteger(currentSection.total)
         && currentSection.total > currentSection.items.length;
+    const finalCountMismatch = !!currentSection && !hasMore && !isResultEndUnconfirmed && currentPage > 0
+        && Number.isSafeInteger(currentSection.total) && currentSection.total > currentSection.items.length;
     const bookPreviewHasMore = hasMoreBooks || bookResults.length > BOOK_PREVIEW_LIMIT || totalBooks > bookResults.length;
     const authorPreviewHasMore = hasMoreAuthors || authorResults.length > USER_PREVIEW_LIMIT || totalAuthors > authorResults.length;
     const bookPreviewTotal = Number.isSafeInteger(totalBooks) && totalBooks >= Math.max(bookResults.length, Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) + 1)
@@ -719,7 +727,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 }}>Retry search results</button>}<button type="button" className="ww-recovery-action" onClick={() => {
                                     resultsSearchInput.current?.focus();
                                     resultsSearchInput.current?.select();
-                                }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action ww-search-recovery-query" href={`/search?q=${encodeURIComponent(word)}`}><span>Search <bdi dir="auto">“{word}”</bdi></span></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}><span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="auto">{genre.name}</bdi> · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</span></a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
+                                }}>Edit search</button>{otherMatches > 0 && <button type="button" className="ww-recovery-action" onClick={event => openPreviewScope(activeTab === 'books' ? 'authors' : 'books', event)}>See {otherMatches.toLocaleString()} matching {otherLabel}</button>}{recovery.queries.map(word => <a key={word} className="ww-recovery-action ww-search-recovery-query" href={`/search?q=${encodeURIComponent(word)}`}><span>Search <bdi dir="auto">“{word}”</bdi></span></a>)}{recovery.genres.map(genre => <a key={genre.name} className="ww-recovery-action" href={`/genre/${encodeURIComponent(genre.name)}`}><span className="min-w-0 [overflow-wrap:anywhere]"><bdi dir="auto">{genre.displayName ?? genre.name}</bdi> · {genre.bookCount.toLocaleString()} {genre.bookCount === 1 ? 'story' : 'stories'}</span></a>)}<a className="ww-recovery-action" href="/category">Browse all stories</a></div>
                             </div>
                         )}
 
@@ -730,6 +738,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                         }}>Back to search field</button>}
                         {activeTab !== 'all' && (emptyFinalPage || !hasMore && !isLoading && !searchError && (currentPage > 0 || isResultEndUnconfirmed)) && !emptyResults && canRunSearch(query)
                             && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isResultEndUnconfirmed ? 'The end of these search results hasn’t been confirmed.'
+                                : finalCountMismatch ? 'WordWeft reported more matches than it could show. No more result pages are available.'
                                 : currentSection?.incompleteItems ? 'Some results couldn’t be shown. There are no more result pages to load.'
                                 : 'You’ve reached the end of these search results.'}</p>}
                         {newPageCount?.tab === activeTab && <p role="status" className="wv-hint mt-3">{newPageCount.count === 0 ? `No new ${activeTab === 'books' ? 'books' : 'users'} appeared on that page. You can load the next page.`
