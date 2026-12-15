@@ -753,6 +753,18 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                                 if (input.value.length - (end - start) + text.length > HOOK_GENRE_QUERY_LIMIT) {
                                     event.preventDefault();
                                     setGenrePasteTooLong(true);
+                                    requestAnimationFrame(() => {
+                                        const dialog = tasteDialog.current;
+                                        const warning = document.getElementById('hook-genre-paste-limit');
+                                        if (!dialog?.open || !warning || document.activeElement !== input) return;
+                                        const top = dialog.getBoundingClientRect().top + dialog.clientTop;
+                                        const inputTop = input.getBoundingClientRect().top;
+                                        const warningBottom = warning.getBoundingClientRect().bottom;
+                                        const bottom = top + dialog.clientHeight;
+                                        const shift = inputTop < top || warningBottom - inputTop > dialog.clientHeight - 8
+                                            ? inputTop - top - 4 : Math.max(0, warningBottom - bottom + 4);
+                                        if (shift) dialog.scrollBy({ top: shift, behavior: 'instant' });
+                                    });
                                 } else if (text !== raw) {
                                     event.preventDefault();
                                     input.setRangeText(text, start, end, 'end');

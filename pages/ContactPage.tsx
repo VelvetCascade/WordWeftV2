@@ -84,6 +84,22 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     useEffect(() => {
         if (emailCopyStatus === 'unavailable') selectManualEmail();
     }, [emailCopyStatus]);
+    const emailCopyReceipt = useRef<HTMLParagraphElement>(null);
+    React.useLayoutEffect(() => {
+        const trigger = copyTrigger.current;
+        const receipt = emailCopyReceipt.current;
+        if (emailCopyStatus !== 'copied' || !trigger || !receipt || document.activeElement !== trigger) return;
+        const viewport = window.visualViewport;
+        const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
+        const visibleBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+        const dock = document.querySelector('.v2-bottom-nav');
+        const bottom = (dock?.getClientRects().length ? Math.min(visibleBottom, dock.getBoundingClientRect().top) : visibleBottom) - 8;
+        const triggerTop = trigger.getBoundingClientRect().top;
+        const receiptBottom = receipt.getBoundingClientRect().bottom;
+        if (receiptBottom - triggerTop > bottom - top) return;
+        const shift = triggerTop < top ? triggerTop - top : Math.max(0, receiptBottom - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    }, [emailCopyStatus]);
     const copySupportEmail = async () => {
         if (emailCopyInFlight.current) return;
         emailCopyInFlight.current = true;
@@ -466,7 +482,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
                         </div>}</div>
-                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p>{!staticOnly && <><button ref={copyTrigger} type="button" className="wv-button mt-3" aria-disabled={emailCopyStatus === 'copying' || undefined} onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copying' ? <p>Copying email address…</p> : emailCopyStatus === 'copied' ? <p>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <><textarea ref={manualCopyInput} readOnly rows={2} wrap="soft" dir="ltr" aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 block min-h-11 w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm leading-snug [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} onKeyDown={event => {
+                        <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p>{!staticOnly && <><button ref={copyTrigger} type="button" className="wv-button mt-3" aria-disabled={emailCopyStatus === 'copying' || undefined} onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copying' ? <p>Copying email address…</p> : emailCopyStatus === 'copied' ? <p ref={emailCopyReceipt}>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <><textarea ref={manualCopyInput} readOnly rows={2} wrap="soft" dir="ltr" aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 block min-h-11 w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm leading-snug [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} onKeyDown={event => {
                             if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
                                 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                             event.preventDefault();
