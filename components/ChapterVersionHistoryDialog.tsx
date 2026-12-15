@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/client';
@@ -80,7 +81,12 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         const submitter = checkpointSubmitter.current;
         checkpointSubmitter.current = null;
         if (submitter && (document.activeElement === submitter || document.activeElement === document.body)) {
-            checkpointInput.current?.focus({ preventScroll: true });
+            const input = checkpointInput.current;
+            const pane = input?.closest<HTMLElement>('.ww-version-dialog');
+            if (input && pane) {
+                input.focus({ preventScroll: true });
+                revealPlanningFieldFeedback(input, 'checkpoint-save-receipt', { element: pane });
+            }
         }
     }, [busy]);
     const [error, setError] = useState('');
@@ -110,6 +116,15 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     }, [checkpointNameTooLong, isOpen]);
     const [checkpointReview, setCheckpointReview] = useState<{ label: string; oldestLabel: string } | null>(null);
     const [checkpointReviewError, setCheckpointReviewError] = useState('');
+    const [checkpointError, setCheckpointError] = useState('');
+    const checkpointAction = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        const button = checkpointAction.current;
+        const pane = button?.closest<HTMLElement>('.ww-version-dialog');
+        if (!busy && checkpointError && button && pane) {
+            revealPlanningFieldFeedback(button, 'checkpoint-save-error', { element: pane });
+        }
+    }, [busy, checkpointError]);
     const [compareTo, setCompareTo] = useState('draft');
     const [destination, setDestination] = useState<ChapterSnapshot | null>(null);
     const [destinationLoading, setDestinationLoading] = useState(false);
@@ -162,7 +177,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     useEffect(() => {
         if (!isOpen) return;
         comparisonOpener.current = null; comparisonFocus.current = null;
-        setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setDestination(null); setLabel(''); setRestoreTarget(null); setCheckpointReview(null); setCheckpointReviewError('');
+        setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setDestination(null); setLabel(''); setRestoreTarget(null); setCheckpointReview(null); setCheckpointReviewError(''); setCheckpointError('');
     }, [isOpen, bookId, chapterId]);
 
     useEffect(() => {
@@ -287,7 +302,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     };
     const saveCheckpoint = async (checkpointLabel: string, reviewed = false) => {
         if (!canModifyHistory || busy || isLoading || listError || !checkpointLabel) return;
-        setBusy('checkpoint'); setError(''); setCheckpointReviewError(''); setNotice('');
+        setBusy('checkpoint'); setError(''); setCheckpointReviewError(''); setNotice(''); setCheckpointError('');
         try {
             const revision = await api.createChapterCheckpoint(bookId, chapterId, checkpointLabel, expectedRevision);
             if (revisions.some(prior => prior.id === revision.id)) {
@@ -302,7 +317,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
             checkpointFocusAfterSave.current = false;
             const message = failure instanceof Error ? failure.message : 'Could not save this checkpoint.';
             if (reviewed) setCheckpointReviewError(message);
-            else setError(message);
+            else setCheckpointError(message);
         }
         finally { setBusy(''); }
     };
@@ -355,8 +370,8 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                         onClick={retryVersions}>{retryingList ? 'Retrying versions…' : 'Retry loading versions'}</button>
                 </div>}
                 {!canModifyHistory && <p role="status">You can compare versions. Save this draft online to make a checkpoint or restore an earlier version.</p>}
-                <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input ref={checkpointInput} dir="auto" id="checkpoint-name" value={label} aria-invalid={checkpointNameTooLong || undefined} aria-describedby={["checkpoint-name-count", checkpointNameTooLong && "checkpoint-name-limit", label.length > 0 && !label.trim() && "checkpoint-name-empty"].filter(Boolean).join(" ")} onChange={event => setLabel(event.target.value)} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button disabled={busy !== 'checkpoint' && (!canModifyHistory || !!busy || isLoading || !!listError || !label.trim() || checkpointNameTooLong)} aria-disabled={busy === 'checkpoint' || undefined} aria-busy={busy === 'checkpoint' || undefined} className="aria-busy:cursor-wait aria-busy:opacity-70">{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div><p id="checkpoint-name-count" className="mt-1 text-xs">{label.length.toLocaleString()} of {checkpointNameLimit.toLocaleString()} characters</p>{label.length > 0 && !label.trim() && <p id="checkpoint-name-empty" role="status">Use at least one non-space character to name this checkpoint.</p>}{checkpointNameTooLong && <p ref={checkpointLimitFeedback} id="checkpoint-name-limit" role="status">Your full checkpoint name is still here. Shorten the checkpoint name to {checkpointNameLimit.toLocaleString()} characters before saving.</p>}</form>
-                <small role="status" className="[overflow-wrap:anywhere]">{notice && <>Checkpoint saved: “<bdi dir="auto">{notice}</bdi>”. Your chapter and live release are unchanged.</>}</small>
+                <form className="ww-version-checkpoint" onSubmit={checkpoint}><label htmlFor="checkpoint-name">Name a checkpoint</label><div><input ref={checkpointInput} dir="auto" id="checkpoint-name" value={label} aria-invalid={checkpointNameTooLong || undefined} aria-describedby={["checkpoint-name-count", checkpointNameTooLong && "checkpoint-name-limit", label.length > 0 && !label.trim() && "checkpoint-name-empty"].filter(Boolean).join(" ")} onChange={event => { setLabel(event.target.value); setCheckpointError(''); }} placeholder="Before revising the ending" disabled={!canModifyHistory || !!busy || isLoading} /><button ref={checkpointAction} aria-describedby={checkpointError ? 'checkpoint-save-error' : undefined} disabled={busy !== 'checkpoint' && (!canModifyHistory || !!busy || isLoading || !!listError || !label.trim() || checkpointNameTooLong)} aria-disabled={busy === 'checkpoint' || undefined} aria-busy={busy === 'checkpoint' || undefined} className="aria-busy:cursor-wait aria-busy:opacity-70">{busy === 'checkpoint' ? 'Saving…' : 'Save checkpoint'}</button></div>{checkpointError && <p id="checkpoint-save-error" dir="auto" className="ww-version-error [overflow-wrap:anywhere]" role="alert">{checkpointError}</p>}<p id="checkpoint-name-count" className="mt-1 text-xs">{label.length.toLocaleString()} of {checkpointNameLimit.toLocaleString()} characters</p>{label.length > 0 && !label.trim() && <p id="checkpoint-name-empty" role="status">Use at least one non-space character to name this checkpoint.</p>}{checkpointNameTooLong && <p ref={checkpointLimitFeedback} id="checkpoint-name-limit" role="status">Your full checkpoint name is still here. Shorten the checkpoint name to {checkpointNameLimit.toLocaleString()} characters before saving.</p>}</form>
+                <small id="checkpoint-save-receipt" role="status" className="[overflow-wrap:anywhere]">{notice && <>Checkpoint saved: “<bdi dir="auto">{notice}</bdi>”. Your chapter and live release are unchanged.</>}</small>
                 {!comparison && !isLoading && !listError && revisions.length > 0 && <p role="status">{revisions.length.toLocaleString()} {revisions.length === 1 ? "recovery point" : "recovery points"}</p>}
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3 ref={comparisonHeading} dir="auto" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{displayRevisionLabel(comparison)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option dir="auto" key={revision.id} value={revision.id}>{displayRevisionLabel(revision)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
