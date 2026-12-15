@@ -11,6 +11,26 @@ import { isCompatibleForm } from '../utils/formDrafts';
 import { FormDraftNotice } from '../components/FormDraftNotice';
 import '../styles/quality.css';
 
+function revealFoundingFormFeedback(field: HTMLElement, noticeId: string, allowBodyFocus = false) {
+    requestAnimationFrame(() => {
+      if (!field.isConnected || (document.activeElement !== field && (!allowBodyFocus || document.activeElement !== document.body))) return;
+      const notice = document.getElementById(noticeId);
+      if (!notice) return;
+      const top = Math.max(0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      const dock = document.querySelector('.v2-bottom-nav');
+      const bottom = (dock?.getClientRects().length ? Math.min(height, dock.getBoundingClientRect().top) : height) - 8;
+      const input = field.getBoundingClientRect();
+      const feedback = notice.getBoundingClientRect();
+      if (feedback.bottom - input.top <= bottom - top) {
+        const shift = input.top < top ? input.top - top : Math.max(0, feedback.bottom - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+      } else if (feedback.top < top || feedback.bottom > bottom) {
+        notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+}
+
 const benefits = [
   'A permanent Founding Writer badge on your profile',
   'Personal help setting up your profile and first story',
@@ -460,7 +480,13 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                       <em id="fw-story-title-length">{form.storyTitle.length.toLocaleString()} / {STORY_TITLE_LIMIT.toLocaleString()} characters</em>
                       {storyTitlePasteBlocked && <span id="fw-story-title-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Story titles can be up to 200 characters.</span>}
                       {blankText('storyTitle')}</label>
-                    <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} dir="auto" className="text-start [unicode-bidi:plaintext]" required rows={5} aria-invalid={synopsisTooLong || blankField === 'storyDescription' || undefined} aria-describedby={['fw-synopsis-length', synopsisTooLong ? 'fw-synopsis-overflow' : '', blankField === 'storyDescription' ? 'fw-storyDescription-blank' : ''].filter(Boolean).join(' ')} value={form.storyDescription} onChange={event => setField('storyDescription', event.target.value)} /><em id="fw-synopsis-length">{form.storyDescription.length.toLocaleString()} / {synopsisLimit.toLocaleString()} characters</em>{synopsisTooLong && <span id="fw-synopsis-overflow" className="fw-form-error fw-field-error" role="status">Your full synopsis is still here. Shorten it to 1,000 characters before reviewing.</span>}{blankText('storyDescription')}</label>
+                    <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} dir="auto" className="text-start [unicode-bidi:plaintext]" required rows={5} aria-invalid={synopsisTooLong || blankField === 'storyDescription' || undefined} aria-describedby={['fw-synopsis-length', synopsisTooLong ? 'fw-synopsis-overflow' : '', blankField === 'storyDescription' ? 'fw-storyDescription-blank' : ''].filter(Boolean).join(' ')} value={form.storyDescription} onChange={event => {
+                      const field = event.currentTarget;
+                      const highlightLimit = !synopsisTooLong && field.value.length > synopsisLimit;
+                      setField('storyDescription', field.value);
+                      if (!highlightLimit) return;
+                      revealFoundingFormFeedback(field, 'fw-synopsis-overflow');
+                    }} /><em id="fw-synopsis-length">{form.storyDescription.length.toLocaleString()} / {synopsisLimit.toLocaleString()} characters</em>{synopsisTooLong && <span id="fw-synopsis-overflow" className="fw-form-error fw-field-error" role="status">Your full synopsis is still here. Shorten it to 1,000 characters before reviewing.</span>}{blankText('storyDescription')}</label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
                       <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" className="scroll-mt-[112px]" ref={chapterFileInput} required={!chapterFile} type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError && !chapterFile || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
@@ -492,6 +518,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         }
                         setChapterFile(file);
                         changeChapterConfirmation(null);
+                        if (file) revealFoundingFormFeedback(event.currentTarget, 'fw-upload-help', true);
                       }} /></label>
                       {chapterFileError && <p id="fw-upload-error" className="fw-form-error fw-field-error" role="alert">{chapterFileError}</p>}
                       <p id="fw-upload-help" role="status">{chapterFile ? <><bdi className="fw-upload-filename">{chapterFile.name}</bdi> · {chapterFileSizeLabel(chapterFile.size)} selected. Uploaded when you submit.</> : recovery.restored ? 'Your form is restored. Please choose your manuscript again; files are not saved in browser drafts.' : 'Choose one file containing at least three chapters.'}</p>
