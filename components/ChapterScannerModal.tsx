@@ -6,6 +6,7 @@ import { CharacterSuggestionList } from './CharacterSuggestionList';
 import { useCharacterSuggestions } from '../hooks/useCharacterSuggestions';
 import { characterScanText, type CharacterNameDraft } from '../utils/characterRecognition';
 import { useDialog } from '../hooks/useDialog';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 interface ChapterScannerModalProps {
     isOpen: boolean;
@@ -103,7 +104,7 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
             <div className="ww-editor-scanner" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="character-scan-title" aria-describedby="character-scan-chapter" tabIndex={-1}>
                 <header><div><span className="ww-studio-eyebrow">YOUR CHAPTER’S CAST</span><h2 id="character-scan-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><Search size={22} aria-hidden="true" />Scan for characters</h2></div><button type="button" onClick={onClose} disabled={isProcessing} aria-label="Close character scan"><X size={21} aria-hidden="true" /></button></header>
                 <div ref={stepContent} className="ww-editor-scanner-content">
-                    <p id="character-scan-chapter" className="mb-2 text-sm [overflow-wrap:anywhere]">Chapter: <bdi dir="auto">{chapterTitle?.trim() || 'Untitled chapter'}</bdi></p>
+                    <p id="character-scan-chapter" className="mb-2 text-sm [overflow-wrap:anywhere]">Chapter: <bdi dir="auto">{decodeDisplayEntities(chapterTitle ?? '').trim() || 'Untitled chapter'}</bdi></p>
                     <span className="ww-editor-scanner-step">Step {step.toLocaleString()} of {(2).toLocaleString()}</span>
                     <h3 ref={stepHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{step === 1 ? 'Review suggested characters' : 'Link character names'}</h3>
                     {isProcessing && <p role="status" className="my-2 text-sm font-semibold">Waiting for WordWeft to confirm the selected characters.</p>}
