@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import { HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, type AuthoredPassage } from '../utils/readingTools';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -120,6 +121,14 @@ export const ReaderPassageTools: React.FC<{
     const [attempt, setAttempt] = useState(0);
     const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement } | null>(null);
     const ref = useDialog(open, onClose, !busy);
+    const privateNoteOverLimit = note.length > PRIVATE_NOTE_LIMIT;
+    useLayoutEffect(() => {
+        const panel = ref.current;
+        const field = privateNoteRef.current;
+        if (open && privateNoteOverLimit && panel && field) {
+            revealPlanningFieldFeedback(field, 'reader-note-length', { element: panel, stickyStart: 'header' });
+        }
+    }, [open, privateNoteOverLimit, ref]);
     useLayoutEffect(() => {
         if (!open || !preferNoteFocus || paragraphIndex === null || !userId) return;
         privateNoteRef.current?.scrollIntoView({ block: 'center' });

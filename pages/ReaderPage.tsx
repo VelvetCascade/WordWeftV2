@@ -1853,7 +1853,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     useEffect(() => {
         const handleReaderShortcuts = (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) return;
+            if (event.key === 'Escape' && (event.repeat || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) return;
             keyboardNavigationRef.current = true;
             const target = event.target as HTMLElement;
             if ((event.key === 'Enter' || event.key === ' ') && target.closest('.reader-reveal-controls')
