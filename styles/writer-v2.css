@@ -221,6 +221,9 @@
 .ww-writer-v2 .ww-editor-save-state.saving { color: var(--studio-muted); }
 .ww-writer-v2 .ww-editor-actions button { min-height: 40px; display: inline-flex !important; justify-content: center; align-items: center; gap: 9px; padding: 0 15px; border: 1px solid var(--studio-line); border-radius: 8px; color: var(--studio-ink); background: var(--studio-paper); font-size: 13px; }
 .ww-writer-v2 .ww-editor-actions .ww-editor-focus { width: 37px; min-width: 37px; padding: 0; border-color: transparent; color: var(--studio-muted); }
+@media (any-pointer: coarse) {
+  .ww-writer-v2 .ww-editor-actions .ww-editor-focus { min-width: 44px; min-height: 44px; }
+}
 .ww-writer-v2 .ww-editor-publish-button { display: inline-flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 17px; border: 1px solid #344e83; border-radius: 7px; color: #fff !important; background: #344e83 !important; font: 500 13px/1.4 Rubik,sans-serif; box-shadow: 0 3px 5px #2438581a; }
 .ww-editor-workspace { display: grid; grid-template-columns: 210px minmax(0,1fr) 270px; height: calc(100dvh - 70px); }
 .ww-editor-chapter-rail { padding: 28px 20px; overflow-y: auto; background: var(--studio-paper); border-right: 1px solid var(--studio-line); }
