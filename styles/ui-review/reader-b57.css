@@ -25,6 +25,15 @@
   }
 }
 
+/* Reclaim spare sign-in padding without losing its minimum tap target. */
+@media (min-width: 271px) and (max-width: 300px) {
+  html .v2-nav .v2-signin {
+    padding-inline: 4px;
+    min-inline-size: 44px;
+    justify-content: center;
+  }
+}
+
 /* Retain the labelled home link when even the compact wordmark will not fit. */
 @media (max-width: 270px) {
   html .v2-nav > .v2-brand > span {

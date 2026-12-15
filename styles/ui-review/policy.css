@@ -65,6 +65,12 @@
   }
 }
 
+@container founding-commission (max-width: 260px) {
+  .ww-app .fw-page .fw-commission-table th:nth-child(2) {
+    width: 37%;
+  }
+}
+
 @media (max-width: 280px) {
   .ww-app .wv-legal .wv-policy-mobile > summary {
     display: grid;
