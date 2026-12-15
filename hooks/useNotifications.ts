@@ -58,18 +58,21 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const generationRef = useRef(0);
     if (identityRef.current !== identity) { identityRef.current = identity; generationRef.current += 1; }
 
+    const unreadCountRevision = useRef(0);
+
     // Fetch unread count
     const fetchUnreadCount = useCallback(async () => {
         if (!isLoggedIn) return;
         const generation = generationRef.current;
+        const revision = ++unreadCountRevision.current;
         setUnreadCountStatus(previous => previous === 'known' ? previous : 'loading');
         try {
             const count = await api.getUnreadNotificationCount();
-            if (generation !== generationRef.current) return;
+            if (generation !== generationRef.current || revision !== unreadCountRevision.current) return;
             setUnreadCount(count);
             setUnreadCountStatus('known');
         } catch (e) {
-            if (generation === generationRef.current) {
+            if (generation === generationRef.current && revision === unreadCountRevision.current) {
                 setUnreadCountStatus('unavailable');
             }
         }
@@ -197,6 +200,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                     const data = JSON.parse(event.data);
                     const count = api.readUnreadNotificationCount(data?.count);
                     if (count === null) return;
+                    // A live total supersedes any count request already in flight.
+                    unreadCountRevision.current += 1;
                     setUnreadCount(count);
                     setUnreadCountStatus('known');
                     setError(previous => previous === 'Notifications could not be refreshed.' ? '' : previous);
