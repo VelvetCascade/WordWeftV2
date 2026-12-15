@@ -1225,7 +1225,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         (shelf.visibility === 'PUBLIC' && book?.publicationStatus === 'published');
     const newlySelectedPublicShelves = customShelves.filter(shelf => shelf.visibility === 'PUBLIC'
         && selectedShelfIds.has(shelf.id) && !shelf.books.some(book => book.id === bookId));
-    const normalizeShelfSearch = (value: string) => value.toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1');
+    const normalizeShelfSearch = (value: string) => value
+        .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
+        .toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
     const shelfSearchTerm = normalizeShelfSearch(shelfQuery.trim());
     const matchesShelfQuery = (name: string) => normalizeShelfSearch(name).includes(shelfSearchTerm);
     const isShelfInSearch = (shelf: Shelf) => matchesShelfQuery(shelf.name) || shelf.id === revealedCreatedShelfId;
