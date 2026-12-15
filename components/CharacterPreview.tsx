@@ -43,6 +43,20 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
     const currentIndex = released.findIndex(chapter => chapter.id === previewChapterId);
     const spoilerPermitted = !character.spoilerChapterId || (revealIndex >= 0 && currentIndex >= revealIndex);
     const revealPosition = (chapters ?? []).findIndex(chapter => chapter.id === character.spoilerChapterId && chapter.status === 'published');
+    const hideSpoiler = (details: HTMLDetailsElement) => {
+        details.open = false;
+        const summary = details.querySelector('summary');
+        const panel = dialogRef.current;
+        const header = previewHeader.current;
+        if (!summary) return;
+        summary.focus({ preventScroll: true });
+        if (!panel || !header) return;
+        const bounds = summary.getBoundingClientRect();
+        const top = header.getBoundingClientRect().bottom + 8;
+        const bottom = panel.getBoundingClientRect().bottom - 8;
+        const shift = bounds.top < top ? bounds.top - top : bounds.bottom > bottom ? bounds.bottom - bottom : 0;
+        if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+    };
     return (
         <div className="ww-character-preview-overlay"
             onPointerDown={event => { backdropPress.current = event.target === event.currentTarget; }}
@@ -61,19 +75,12 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
                     if (event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
                     event.stopPropagation();
-                    event.currentTarget.open = false;
-                    const summary = event.currentTarget.querySelector('summary');
-                    const panel = dialogRef.current;
-                    const header = previewHeader.current;
-                    if (!summary) return;
-                    summary.focus({ preventScroll: true });
-                    if (!panel || !header) return;
-                    const bounds = summary.getBoundingClientRect();
-                    const top = header.getBoundingClientRect().bottom + 8;
-                    const bottom = panel.getBoundingClientRect().bottom - 8;
-                    const shift = bounds.top < top ? bounds.top - top : bounds.bottom > bottom ? bounds.bottom - bottom : 0;
-                    if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
-                }}><summary tabIndex={0} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p></details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>{revealIndex >= 0 && currentIndex >= 0 && revealPosition >= 0 && currentIndex < revealIndex
+                    hideSpoiler(event.currentTarget);
+                }}><summary tabIndex={0} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p>{typeof character.spoilerDetails === 'string' && character.spoilerDetails.length > 650 &&
+                    <button type="button" className="mt-2 min-h-11 rounded px-2 underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                        const details = event.currentTarget.closest('details');
+                        if (details) hideSpoiler(details);
+                    }}>Hide these spoiler details</button>}</details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>{revealIndex >= 0 && currentIndex >= 0 && revealPosition >= 0 && currentIndex < revealIndex
                     ? `More details become available in Chapter ${(revealPosition + 1).toLocaleString()}.`
                     : 'More details become available later in the story.'}</p></section> : null}
                 <ReaderStoryBible key={character.id} bookId={character.bookId} chapterId={previewChapterId} characterId={character.id} characters={characters} chapters={chapters} refreshKey={knownRevision} />

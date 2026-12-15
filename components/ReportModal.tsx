@@ -191,7 +191,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                         const excess = field.value.length - selected + incoming.length - REPORT_NOTE_LIMIT;
                         if (incoming && excess > 0) {
                             event.preventDefault();
-                            setPasteWarning(`Nothing was pasted. Shorten the note by ${excess.toLocaleString()} ${excess === 1 ? 'character' : 'characters'} to stay within ${REPORT_NOTE_LIMIT.toLocaleString()} characters.`);
+                            setPasteWarning(`Nothing was pasted. Shorten what you copied by at least ${excess.toLocaleString()} ${excess === 1 ? 'character' : 'characters'}, then try again. Your note is unchanged.`);
                             requestAnimationFrame(() => {
                                 if (field.isConnected && document.activeElement === field) {
                                     pasteWarningRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
