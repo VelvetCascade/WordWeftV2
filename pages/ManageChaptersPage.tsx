@@ -793,7 +793,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
 };
 
 const chapterRowTitle = (chapter: Chapter, index: number) =>
-    typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title : `Chapter ${(index + 1).toLocaleString()}`;
+    (typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || `Chapter ${(index + 1).toLocaleString()}`;
 
 const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
     const timestamp = typeof value === 'string' ? value.trim() : '';
