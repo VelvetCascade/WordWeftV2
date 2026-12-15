@@ -20,7 +20,7 @@ interface CreateBookPageProps {
 }
 
 
-const revealStoryPasteNotice = (field: HTMLElement, noticeId: string) => {
+const revealStoryFieldNotice = (field: HTMLElement, noticeId: string) => {
     requestAnimationFrame(() => {
         const notice = document.getElementById(noticeId);
         if (!notice || document.activeElement !== field) return;
@@ -96,6 +96,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     }, []);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
+    const keyboardDraftSubmit = useRef(false);
+    const recoveryFocusOrigin = useRef<HTMLElement | null>(null);
+    const draftSaveFeedback = useRef<HTMLParagraphElement>(null);
     const [notePasteWarning, setNotePasteWarning] = useState(false);
     const contentNoteLimit = 1000;
     const [titlePasteWarning, setTitlePasteWarning] = useState(false);
@@ -170,6 +173,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     };
 
     const [isSubmitting, setIsSubmitting] = useState(false);
+    useLayoutEffect(() => {
+        const origin = recoveryFocusOrigin.current;
+        if (!origin || isSubmitting) return;
+        recoveryFocusOrigin.current = null;
+        if (document.activeElement !== origin || !draftSaveFeedback.current) return;
+        draftSaveFeedback.current.focus({ preventScroll: true });
+        draftSaveFeedback.current.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [isSubmitting, submitError]);
     const isSubmittingRef = useRef(false);
     const activeCreateView = useRef<symbol | null>(null);
     useLayoutEffect(() => {
@@ -207,6 +218,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const unconfirmedCreate = 'WordWeft didn’t confirm this new story. Your draft is still here.';
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        const keyboardOrigin = keyboardDraftSubmit.current && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        keyboardDraftSubmit.current = false;
         if (isSubmittingRef.current || isCoverUploading || composingGenreSearch.current) return;
         setSubmitError('');
         if (!title.trim()) { setSubmitError('Give your story a title.'); return; }
@@ -281,6 +294,8 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
         } catch (error) {
             console.error("Failed to create story:", error);
             const refused = error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+            if (!refused && keyboardOrigin && activeCreateView.current === createView &&
+                createView !== null && routePath() + window.location.hash === createUrl) recoveryFocusOrigin.current = keyboardOrigin;
             setSubmitError(refused ? error.message : unconfirmedCreate);
         } finally {
             setIsSubmitting(false);
@@ -331,7 +346,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     setTitlePasteWarning(exceeds);
                                     if (exceeds) {
                                         event.preventDefault();
-                                        revealStoryPasteNotice(field, 'create-story-title-paste');
+                                        revealStoryFieldNotice(field, 'create-story-title-paste');
                                     } else if (pasted !== raw) {
                                         event.preventDefault();
                                         const start = field.selectionStart ?? field.value.length;
@@ -360,7 +375,11 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             )}
                             <div className="ww-create-field">
                                 <div className="ww-create-label-row"><label htmlFor="story-summary">A short introduction <small>(optional)</small></label><span id="story-summary-count">{summary.length.toLocaleString()} / {STORY_SUMMARY_LIMIT.toLocaleString()} characters</span></div>
-                                <input ref={summaryInput} id="story-summary" dir="auto" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : !summary.trim() && fallbackIntroduction ? 'story-summary-count story-summary-preview' : 'story-summary-count'} onChange={event => setSummary(event.target.value)} placeholder="One line that invites the reader in." />
+                                <input ref={summaryInput} id="story-summary" dir="auto" type="text" value={summary} aria-invalid={summaryOverLimit || undefined} aria-describedby={summaryOverLimit ? 'story-summary-count story-summary-over-limit' : !summary.trim() && fallbackIntroduction ? 'story-summary-count story-summary-preview' : 'story-summary-count'} onChange={event => {
+                                    const field = event.currentTarget;
+                                    setSummary(field.value);
+                                    if (!summaryOverLimit && field.value.length > STORY_SUMMARY_LIMIT) revealStoryFieldNotice(field, 'story-summary-over-limit');
+                                }} placeholder="One line that invites the reader in." />
                                 {!summary.trim() && fallbackIntroduction && <div id="story-summary-preview" className="rounded-lg border border-current/25 p-2 text-sm">
                                     <p className="font-semibold">Introduction preview from your synopsis</p>
                                     <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{fallbackIntroduction}</p>
@@ -502,7 +521,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     setNotePasteWarning(exceeds);
                                     if (exceeds) {
                                         event.preventDefault();
-                                        revealStoryPasteNotice(field, 'content-note-paste');
+                                        revealStoryFieldNotice(field, 'content-note-paste');
                                     }
                                 }} placeholder="Add context without spoiling the story." />
                                 <p id="content-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
@@ -547,7 +566,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                     </fieldset>
                     <footer className="ww-create-actions">
                         {submitError && (
-                            <p id="create-story-submit-error" dir="auto" className="ww-create-submit-error [overflow-wrap:anywhere]" role="alert">
+                            <p ref={draftSaveFeedback} id="create-story-submit-error" tabIndex={-1} dir="auto" className="ww-create-submit-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">
                                 {submitError}{' '}
                                 {submitError === unconfirmedCreate && (
                                     <>Before trying again, <a href="/write?view=stories" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline focus-visible:outline focus-visible:outline-2">Check My Stories (opens in a new tab)</a>.</>
@@ -557,7 +576,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 )}
                             </p>
                         )}
-                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
+                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" onClick={event => { keyboardDraftSubmit.current = event.detail === 0; }} disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>
                         <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>{recovery.dirty && recovery.location !== "none" ? "Keep draft and leave" : "Cancel"}</button>
