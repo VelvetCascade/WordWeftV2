@@ -149,6 +149,16 @@ const CharacterDemo = () => {
     }}>Elara Nightshade</button>. The map trembled in her hands.</p></article><div id="feature-character-card" hidden={!open}><div className="wv-character-card"><UserRound size={27} aria-hidden="true" /><div><h3 tabIndex={-1} ref={noteHeading} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Elara Nightshade</h3><span>Protagonist</span><p>A scholar turned warrior, searching for the truth behind her family’s history.</p><button type="button" className="wv-demo-control min-h-11" onClick={() => { restoreMention.current = true; toggleCharacter(); }}>Close character note</button></div></div></div><p className="wv-demo-hint" role="status">{open ? 'Character note open. Select her name again to close it.' : 'Select the character’s name to open the writer’s character note.'}</p></div>;
 };
 
+const revealFeatureRegion = (region: HTMLElement) => {
+    const bounds = region.getBoundingClientRect();
+    const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0;
+    const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+    const bottom = dock && dock.height ? dock.top : window.innerHeight;
+    if (bounds.top < header + 8 || bounds.top + Math.min(44, bounds.height) > bottom - 8) {
+        window.scrollBy({ top: bounds.top - header - 8, behavior: 'instant' });
+    }
+};
+
 const WorldBuildingDemo = () => {
     const [tab, setTab] = useState<'characters' | 'scenes' | 'notes'>(() => {
         const saved = readHistoryState().wordWeftFeaturesStoryGuide;
@@ -163,7 +173,7 @@ const WorldBuildingDemo = () => {
         scenes: [['The Crimson Library', `Act I, Ch. ${(3).toLocaleString()} · Beneath the castle`], ['Battle of Windhollow', `Act II, Ch. ${(7).toLocaleString()} · The army clashes at dawn`]],
         notes: [['Magic system rules', 'Lore · Three tiers of elemental magic'], ['Timeline of Eldoria', 'Reference · Key historical dates']],
     };
-    return <div className="wv-feature-demo wv-world-demo"><div className="wv-demo-topline">Story guide demonstration</div><div className="wv-demo-choices" role="group" aria-label="Story guide section">{(['characters', 'scenes', 'notes'] as const).map(value => <button type="button" key={value} aria-pressed={tab === value} aria-controls="features-story-guide-results" onClick={() => chooseTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div><p role="status" aria-atomic="true" className="wv-demo-hint">Showing {content[tab].length.toLocaleString()} {tab}</p><div id="features-story-guide-results" role="region" aria-label={`Sample ${tab}`} className="wv-world-list">{content[tab].map(([title, detail]) => <div key={title}><h3>{title}</h3><p>{detail}</p></div>)}</div></div>;
+    return <div className="wv-feature-demo wv-world-demo"><div className="wv-demo-topline">Story guide demonstration</div><div className="wv-demo-choices" role="group" aria-label="Story guide section">{(['characters', 'scenes', 'notes'] as const).map(value => <button type="button" key={value} aria-pressed={tab === value} aria-controls="features-story-guide-results" onClick={() => chooseTab(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div><p role="status" aria-atomic="true" className="wv-demo-hint">Showing {content[tab].length.toLocaleString()} {tab}</p><div id="features-story-guide-results" role="region" aria-label={`Sample ${tab}`} tabIndex={0} onFocus={event => { if (event.target === event.currentTarget) revealFeatureRegion(event.currentTarget); }} className="wv-world-list rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{content[tab].map(([title, detail]) => <div key={title}><h3>{title}</h3><p>{detail}</p></div>)}</div></div>;
 };
 
 const SearchDemo = () => {
@@ -208,13 +218,7 @@ const SearchDemo = () => {
             event.preventDefault();
             const region = sampleResults.current;
             region.focus({ preventScroll: true });
-            const bounds = region.getBoundingClientRect();
-            const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0;
-            const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
-            const bottom = dock && dock.height ? dock.top : window.innerHeight;
-            if (bounds.top < header + 8 || bounds.top + Math.min(44, bounds.height) > bottom - 8) {
-                window.scrollBy({ top: bounds.top - header - 8, behavior: 'instant' });
-            }
+            revealFeatureRegion(region);
         }
     }} onCompositionStart={event => {
         composing.current = true;
