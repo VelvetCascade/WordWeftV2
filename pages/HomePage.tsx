@@ -982,10 +982,13 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     window.addEventListener('resize', update);
     return () => { watcher?.disconnect(); window.removeEventListener('resize', update); };
   }, [selectedShelf, genreBooks]);
-  const featuredGenres = rankedGenres.slice(0, 8);
+  const featuredGenres = rankedGenres.slice(0, 8).map(genre => ({ ...genre, readableName: decodeDisplayEntities(genre.name).trim() || genre.name }));
   const loadedOrder = SORT_OPTIONS.find(option => option.value === loadedSortMode)?.label;
   const requestedOrder = SORT_OPTIONS.find(option => option.value === sortMode)?.label;
-  const featuredArtwork = featuredGenres.map(genre => getGenreArtwork(genre.name)).filter(Boolean);
+  const featuredArtwork = Array.from(new Map(featuredGenres.flatMap(genre => {
+    const artwork = getGenreArtwork(genre.readableName);
+    return artwork ? [[artwork.file, artwork] as const] : [];
+  })).values());
   const spotlight = books[0]?.author;
   const spotlightName = typeof spotlight?.name === 'string' ? decodeDisplayEntities(spotlight.name).trim() : '';
   const spotlightId = typeof spotlight?.id === 'string' ? spotlight.id.trim() : '';
@@ -1041,7 +1044,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       }}>Retry genres</button></div>}
       {genresAttempt > 0 && !rankedGenresLoading && !rankedGenresError && !featuredGenres.length && <p role="status">No featured genres yet.</p>}
       <div ref={genreStrip} className="v2-genre-strip">{featuredGenres.map((genre, index) => {
-        const preferredArt = getGenreArtwork(genre.name);
+        const preferredArt = getGenreArtwork(genre.readableName);
         const art = preferredArt && !unavailableGenreArt.has(preferredArt.file) ? preferredArt : null;
         return <a ref={index === 0 ? firstRecoveredGenre : undefined} className={`v2-genre-tile ww-arrive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${art ? '' : 'v2-genre-tile-unillustrated'}`} data-home-genre={genre.name} href={`/genre/${encodeURIComponent(genre.name)}`} key={genre.name} onClick={event => {
           rememberGenreTile(event, genre.name);
@@ -1049,8 +1052,8 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>
           {art ? <img src={art.file} alt="" loading="lazy" onError={() => {
             setUnavailableGenreArt(previous => previous.has(art.file) ? previous : new Set(previous).add(art.file));
-          }} style={art.position ? { objectPosition: art.position } : undefined} /> : <i aria-hidden="true">{firstGenreSymbol(genre.name)}</i>}
-          <span><bdi dir="auto">{genre.name}</bdi><small>{Number.isSafeInteger(genre.bookCount) && genre.bookCount >= 0 ? `${genre.bookCount.toLocaleString()} ${genre.bookCount === 1 ? 'story' : 'stories'}` : 'Story count unavailable'}</small></span>
+          }} style={art.position ? { objectPosition: art.position } : undefined} /> : <i aria-hidden="true">{firstGenreSymbol(genre.readableName)}</i>}
+          <span><bdi dir="auto">{genre.readableName}</bdi><small>{Number.isSafeInteger(genre.bookCount) && genre.bookCount >= 0 ? `${genre.bookCount.toLocaleString()} ${genre.bookCount === 1 ? 'story' : 'stories'}` : 'Story count unavailable'}</small></span>
         </a>;
       })}</div>
       {!!featuredArtwork.length && <details className="v2-artwork-credits" onKeyDown={event => {
