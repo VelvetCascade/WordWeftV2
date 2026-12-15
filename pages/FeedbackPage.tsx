@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
@@ -122,6 +123,11 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
     const [userType, setUserType] = useState(() => textDraft('userType'));
     const ratingButtons = useRef<Array<HTMLButtonElement | null>>([]);
     const [overallRating, setOverallRating] = useState(() => Number.isInteger(initialDraft.overallRating) ? Math.max(0, Math.min(5, initialDraft.overallRating)) : 0);
+    useLayoutEffect(() => {
+        if (!overallRating) return;
+        const selected = ratingButtons.current[overallRating - 1];
+        if (selected && document.activeElement === selected) revealPlanningFieldFeedback(selected, 'feedback-selected-rating');
+    }, [overallRating]);
     const [triedFeatures, setTriedFeatures] = useState<Record<string, boolean>>(() => Object.fromEntries(Object.entries(initialDraft.triedFeatures || {}).filter(([, value]) => typeof value === 'boolean')) as Record<string, boolean>);
     const [otherFeature, setOtherFeature] = useState(() => textDraft('otherFeature'));
     const [whatFeltGood, setWhatFeltGood] = useState(() => textDraft('whatFeltGood'));
@@ -258,7 +264,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                     <fieldset disabled={isSubmitting} className="m-0 min-w-0 border-0 p-0">
                     <h2 id="feedback-first-answer" tabIndex={-1} className="scroll-mt-24 rounded text-base font-semibold focus-visible:outline focus-visible:outline-2">Your answers</h2>
                     <Group number={1} title="What describes you best?"><Options name="userType" clearLabel="Clear reader or writer answer" choices={[["writer", "Mainly a writer"], ["reader", "Mainly a reader"], ["both", "Both"]]} value={userType} onChange={setUserType} /></Group>
-                    <Group number={2} title="Overall experience" subtitle="How would you rate your experience so far?"><div className="wv-feedback-rating max-[360px]:!gap-1" role="radiogroup" aria-label="Overall experience rating">{ratingLabels.map((label, index) => <button key={label} ref={element => { ratingButtons.current[index] = element; }} type="button" role="radio" aria-checked={overallRating === index + 1} tabIndex={index === Math.max(0, overallRating - 1) ? 0 : -1} aria-label={`${(index + 1).toLocaleString()}: ${label}`} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${overallRating === index + 1 ? 'is-selected' : ''}`} onKeyDown={event => ratingKeyDown(event, index)} onClick={() => setOverallRating(index + 1)}>{(index + 1).toLocaleString()}</button>)}</div><div className="wv-feedback-rating-labels"><span>{ratingLabels[0]}</span><span>{ratingLabels[4]}</span></div><p className="ww-feedback-selected-rating m-0 text-center text-xs font-semibold" aria-live="polite">{overallRating > 0 ? `Selected: ${overallRating.toLocaleString()} of ${ratingLabels.length.toLocaleString()}. ${ratingLabels[overallRating - 1]}` : 'No rating selected.'}</p>{overallRating > 0 && <button type="button" className="wv-button mx-auto" onClick={event => {
+                    <Group number={2} title="Overall experience" subtitle="How would you rate your experience so far?"><div className="wv-feedback-rating max-[360px]:!gap-1" role="radiogroup" aria-label="Overall experience rating">{ratingLabels.map((label, index) => <button key={label} ref={element => { ratingButtons.current[index] = element; }} type="button" role="radio" aria-checked={overallRating === index + 1} tabIndex={index === Math.max(0, overallRating - 1) ? 0 : -1} aria-label={`${(index + 1).toLocaleString()}: ${label}`} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${overallRating === index + 1 ? 'is-selected' : ''}`} onKeyDown={event => ratingKeyDown(event, index)} onClick={() => setOverallRating(index + 1)}>{(index + 1).toLocaleString()}</button>)}</div><div className="wv-feedback-rating-labels"><span>{ratingLabels[0]}</span><span>{ratingLabels[4]}</span></div><p id="feedback-selected-rating" className="ww-feedback-selected-rating m-0 text-center text-xs font-semibold" aria-live="polite">{overallRating > 0 ? `Selected: ${overallRating.toLocaleString()} of ${ratingLabels.length.toLocaleString()}. ${ratingLabels[overallRating - 1]}` : 'No rating selected.'}</p>{overallRating > 0 && <button type="button" className="wv-button mx-auto" onClick={event => {
                         const firstRating = ratingButtons.current[0];
                         if (event.currentTarget === document.activeElement && firstRating) {
                             const keyboard = event.detail === 0;
