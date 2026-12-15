@@ -103,9 +103,9 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const keyboardDraftSubmit = useRef(false);
     const recoveryFocusOrigin = useRef<HTMLElement | null>(null);
     const draftSaveFeedback = useRef<HTMLParagraphElement>(null);
-    const [notePasteWarning, setNotePasteWarning] = useState(false);
+    const [notePasteWarning, setNotePasteWarning] = useState(0);
     const contentNoteLimit = 1000;
-    const [titlePasteWarning, setTitlePasteWarning] = useState(false);
+    const [titlePasteWarning, setTitlePasteWarning] = useState(0);
     const titleInput = useRef<HTMLInputElement>(null);
     const titleOverLimit = title.length > STORY_TITLE_LIMIT;
     const [customFormatError, setCustomFormatError] = useState(false);
@@ -341,14 +341,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="title">Story title <small aria-hidden="true">(required)</small></label>
-                                <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-invalid={titleOverLimit || undefined} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(false); setTitle(event.target.value); }} onPaste={event => {
+                                <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-invalid={titleOverLimit || undefined} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(0); setTitle(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
                                     const raw = event.clipboardData.getData('text/plain');
                                     const pasted = raw.replace(/[\r\n]+/g, ' ');
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                                    const exceeds = field.value.length - selected + pasted.length > STORY_TITLE_LIMIT;
-                                    setTitlePasteWarning(exceeds);
-                                    if (exceeds) {
+                                    const excess = Math.max(0, field.value.length - selected + pasted.length - STORY_TITLE_LIMIT);
+                                    setTitlePasteWarning(excess);
+                                    if (excess > 0) {
                                         event.preventDefault();
                                         revealStoryFieldNotice(field, 'create-story-title-paste');
                                     } else if (pasted !== raw) {
@@ -360,7 +360,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     }
                                 }} required placeholder="The Last Sky-Sailor" autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches} />
                                 <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Remove {(title.length - STORY_TITLE_LIMIT).toLocaleString()} {title.length - STORY_TITLE_LIMIT === 1 ? 'character' : 'characters'} to save.</span>}</p>
-                                {titlePasteWarning && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}
+                                {titlePasteWarning > 0 && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Remove {titlePasteWarning.toLocaleString()} {titlePasteWarning === 1 ? 'character' : 'characters'} from the copied text or make that much room in your title.</p>}
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="category">Format <small>(optional)</small></label>
@@ -522,19 +522,19 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="customDisclaimer">Author’s content note <span className="text-text-body dark:text-dark-text-body">(optional)</span></label>
-                                <textarea id="customDisclaimer" dir="auto" rows={3} maxLength={contentNoteLimit} value={customDisclaimer} aria-describedby={notePasteWarning ? 'content-note-limit content-note-paste' : 'content-note-limit'} onChange={event => { setNotePasteWarning(false); setCustomDisclaimer(event.target.value); }} onPaste={event => {
+                                <textarea id="customDisclaimer" dir="auto" rows={3} maxLength={contentNoteLimit} value={customDisclaimer} aria-describedby={notePasteWarning ? 'content-note-limit content-note-paste' : 'content-note-limit'} onChange={event => { setNotePasteWarning(0); setCustomDisclaimer(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
                                     const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                                    const exceeds = field.value.length - selected + pasted.length > contentNoteLimit;
-                                    setNotePasteWarning(exceeds);
-                                    if (exceeds) {
+                                    const excess = Math.max(0, field.value.length - selected + pasted.length - contentNoteLimit);
+                                    setNotePasteWarning(excess);
+                                    if (excess > 0) {
                                         event.preventDefault();
                                         revealStoryFieldNotice(field, 'content-note-paste');
                                     }
                                 }} placeholder="Add context without spoiling the story." />
                                 <p id="content-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
-                                {notePasteWarning && <p id="content-note-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Shorten what you copied or make room in your content note first.</p>}
+                                {notePasteWarning > 0 && <p id="content-note-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Remove {notePasteWarning.toLocaleString()} {notePasteWarning === 1 ? 'character' : 'characters'} from the copied text or make that much room in your content note.</p>}
                             </div>
                         </section>
                     </div>
