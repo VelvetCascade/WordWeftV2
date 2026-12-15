@@ -250,11 +250,12 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         } catch (e) {
             if (generation !== generationRef.current) return;
             setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: false } : n));
-            setUnreadCount(prev => prev + 1);
             setFailedReadNoticeId(id);
             setError('That notification could not be marked as read. Try again.');
+            // A stream update may already have restored the total while the request was pending.
+            await fetchUnreadCount();
         } finally { if (generation === generationRef.current) pendingRead.current.delete(id); }
-    }, []);
+    }, [fetchUnreadCount]);
 
     const markAllAsRead = useCallback(async () => {
         if (pendingAllRead.current || pendingRead.current.size) return;
