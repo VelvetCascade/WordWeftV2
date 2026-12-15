@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { CalendarDays as CalendarIcon, MapPin as MapPinIcon, Link as LinkIcon, Feather as QuillIcon, Search } from 'lucide-react';
 import '../styles/account-v2.css';
@@ -163,6 +164,16 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const currentFollowScope = useRef(followScope);
     currentFollowScope.current = followScope;
     const [followError, setFollowError] = useState('');
+    const followRecoveryButton = useRef<HTMLButtonElement>(null);
+    const pendingFollowRecovery = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        if (isFollowLoading || pendingFollowRecovery.current !== followScope) return;
+        pendingFollowRecovery.current = null;
+        const check = followRecoveryButton.current;
+        if (!followNeedsCheck || !check || document.activeElement !== authorFollowButton.current) return;
+        check.focus({ preventScroll: true });
+        revealPlanningFieldFeedback(check, 'author-follow-error');
+    }, [followNeedsCheck, followScope, isFollowLoading]);
     const [followReceipt, setFollowReceipt] = useState<'followed' | 'unfollowed' | 'confirmed-following' | 'confirmed-not-following' | null>(null);
     const resumedPublicConnectionVisit = useRef<{ targetId: string; query: string; keyboard: boolean } | undefined>(undefined);
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(() => {
@@ -445,10 +456,11 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         }
     };
 
-    const handleFollowToggle = async () => {
+    const handleFollowToggle = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!author || isFollowLoading || isFollowStatusChecking || followNeedsCheck || followMutation.current === followScope) return;
         if (!currentUser) { onSignIn(); return; }
         
+        const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
         followMutation.current = followScope;
         // Optimistic UI update
         const prevAuthor = { ...author };
@@ -482,6 +494,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             // Revert on failure
             setAuthor(current => current?.id === prevAuthor.id ? prevAuthor : current);
             const unconfirmed = !(error instanceof api.ApiError) || error.status >= 500 || error.status === 408;
+            if (unconfirmed && keyboard) pendingFollowRecovery.current = followScope;
             setFollowNeedsCheck(unconfirmed);
             setFollowError(unconfirmed
                 ? 'WordWeft couldn’t confirm whether you’re following this author. The button shows the last known state.'
@@ -749,7 +762,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                             {followReceipt && <p role="status" className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">{followReceipt === 'confirmed-following' ? 'You’re following ' : followReceipt === 'confirmed-not-following' ? 'You’re not following ' : `You ${followReceipt} `}<bdi dir="auto">{authorName}</bdi>.</p>}
                             {followError && <div className="mb-3">
                                 <p id="author-follow-error" role="alert" dir="auto" className="text-sm font-semibold text-danger dark:text-red-300 [overflow-wrap:anywhere]">{followError}</p>
-                                <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-describedby="author-follow-error" aria-disabled={isFollowStatusChecking || undefined} aria-busy={isFollowStatusChecking || undefined} onClick={event => void checkFollowStatus(event.currentTarget, event.detail === 0)}>{isFollowStatusChecking ? 'Checking follow status…' : 'Check follow status'}</button>
+                                <button ref={followRecoveryButton} type="button" className="min-h-11 text-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-describedby="author-follow-error" aria-disabled={isFollowStatusChecking || undefined} aria-busy={isFollowStatusChecking || undefined} onClick={event => void checkFollowStatus(event.currentTarget, event.detail === 0)}>{isFollowStatusChecking ? 'Checking follow status…' : 'Check follow status'}</button>
                             </div>}
 
                             {/* Bio */}

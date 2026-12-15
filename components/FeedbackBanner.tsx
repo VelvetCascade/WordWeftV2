@@ -15,9 +15,9 @@ export const FeedbackBanner: React.FC<Props> = ({ visible, onDismiss }) => {
     const handleDismiss = (keyboardTrigger?: HTMLElement) => {
         if (exiting) return;
         const target = keyboardTrigger ? previousFocus.current : null;
+        if (target?.isConnected && document.activeElement === keyboardTrigger) target.focus({ preventScroll: true });
         setExiting(true);
         setTimeout(() => {
-            if (target?.isConnected && document.activeElement === keyboardTrigger) target.focus({ preventScroll: true });
             setExiting(false);
             onDismiss();
         }, 300);
@@ -25,6 +25,7 @@ export const FeedbackBanner: React.FC<Props> = ({ visible, onDismiss }) => {
 
     return (
         <div
+            inert={exiting}
             onFocusCapture={event => {
                 if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) {
                     previousFocus.current = event.relatedTarget;
