@@ -226,7 +226,18 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                     {actor && <><strong><bdi dir="auto">{actor}</bdi></strong>{' '}</>}<bdi dir="auto">{message}</bdi>
                     {href && <small className="mt-1 block font-semibold underline underline-offset-2" aria-hidden="true">{destinationLabel}</small>}
                     {blockedDestination === notification.id && <small className="mt-1 block">Save your changes before opening this notification.</small>}
-                    {!target && notificationDestinationExpected(notification.type) && <small className="mt-1 block">Destination unavailable. <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-2" href="/notifications">View notifications</a></small>}
+                    {!target && notificationDestinationExpected(notification.type) && <small className="mt-1 block">Destination unavailable. <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-2" href="/notifications" onClick={event => {
+                        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        if (isNavigationLocked()) {
+                            restoreLockedNavigation();
+                            setBlockedDestination(notification.id);
+                            return;
+                        }
+                        if (window.location.pathname === '/notifications' && event.detail === 0) document.getElementById('main-content')?.focus();
+                        onDismiss();
+                        navigatePath('/notifications');
+                    }}>View notifications</a></small>}
                 </span>
             </Body>
 
