@@ -269,6 +269,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
 
     const genreQuery = foldGenreSearch(genreSearch);
     const filteredGenres = allGenres.filter(genre => foldGenreSearch(genre).includes(genreQuery));
+    const noMatchInPartialGenres = (genreStatus === 'failed' || genreStatus === 'partial') &&
+        genreSearchDraft === null && !!genreQuery && filteredGenres.length === 0;
     const clearGenreSearch = () => {
         setGenreSearch('');
         genreSearchInput.current?.focus({ preventScroll: true });
@@ -433,6 +435,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                     }
                                 }}
                                 aria-keyshortcuts={genreSearchDraft === null && genreSearch ? 'Escape' : undefined}
+                                aria-describedby={noMatchInPartialGenres ? 'story-details-partial-genre-matches' : undefined}
                                 className="w-full p-2 mb-2 rounded-lg border text-sm dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich focus:ring-1 focus:ring-accent focus:border-accent"
                             />
                             {genreSearchDraft === null && genreSearch && <button type="button" className="mb-2 min-h-11 rounded-lg border px-3 text-sm font-semibold text-text-body hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-dark-text-body dark:hover:bg-white/10" onClick={clearGenreSearch} onKeyDown={dismissGenreSearch}>Clear genre search</button>}
@@ -446,6 +449,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
                                 {(genreStatus === 'failed' || genreStatus === 'partial') && <div className="text-sm text-text-body dark:text-dark-text-body">
                                     <p role="alert">{genreStatus === 'partial' ? 'Some genre choices couldn’t be shown.' : 'Genre choices could not load.'} Your selected genres are kept.{genreStatus === 'failed' && allGenres.length > 0 && ' The choices already loaded are still available.'}</p>
+                                    {noMatchInPartialGenres && <p id="story-details-partial-genre-matches" role="status" className="mt-1">No matches in the genres loaded so far.</p>}
                                     <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
                                         if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
                                         setGenreAttempt(value => value + 1);
