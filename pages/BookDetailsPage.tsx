@@ -192,6 +192,19 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
 };
 
 const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void; hoverRating: number; setHoverRating: (r: number) => void; disabled?: boolean }> = ({ rating, setRating, hoverRating, setHoverRating, disabled = false }) => {
+    const showSelection = (button: HTMLButtonElement) => {
+        const panel = button.closest<HTMLElement>('.ww-review-compose-panel');
+        if (!panel) return;
+        const stickySelector = (selector: string) => {
+            const control = panel.querySelector(selector);
+            return control && getComputedStyle(control).position === 'sticky' ? selector : undefined;
+        };
+        revealPlanningFieldFeedback(button, 'story-review-rating-selection', {
+            element: panel,
+            stickyStart: stickySelector('.ww-review-compose-heading'),
+            stickyEnd: stickySelector('.ww-review-compose-actions'),
+        });
+    };
     return (
         <div role="radiogroup" aria-label="Your star rating" className="flex flex-wrap items-center gap-y-1" onMouseLeave={() => setHoverRating(0)}>
             {[...Array(5)].map((_, i) => {
@@ -203,17 +216,21 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
                         role="radio"
                         tabIndex={starValue === (rating || 1) ? 0 : -1}
                         disabled={disabled}
-                        onClick={() => setRating(starValue)}
+                        onClick={event => { setRating(starValue); showSelection(event.currentTarget); }}
                         onKeyDown={event => {
                             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                             const next = event.key === 'Home' ? 1 : event.key === 'End' ? 5
-                                : event.key === 'ArrowRight' || event.key === 'ArrowUp' ? starValue % 5 + 1
-                                : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? (starValue + 3) % 5 + 1 : null;
+                                : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? starValue % 5 + 1
+                                : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? (starValue + 3) % 5 + 1 : null;
                             if (next === null) return;
                             event.preventDefault();
                             setHoverRating(0);
                             setRating(next);
-                            event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.ww-review-star-button')[next - 1]?.focus();
+                            const target = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.ww-review-star-button')[next - 1];
+                            if (target) {
+                                target.focus({ preventScroll: true });
+                                showSelection(target);
+                            }
                         }}
                         onMouseEnter={() => { if (!disabled) setHoverRating(starValue); }}
                         className="ww-review-star-button rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -1417,8 +1434,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (!Array.isArray(result)) throw new Error('Reviews could not be loaded.');
             const readable = result.filter(review => review && typeof review.id === 'string' && review.id.trim() && typeof review.comment === 'string');
             if (result.length > 0 && readable.length === 0) throw new Error('Reviews could not be loaded.');
-            setAllReviews(distinctStoryReviews(readable));
-            setPartialReviews(readable.length < result.length);
+            const incomplete = readable.length < result.length;
+            setAllReviews(previous => distinctStoryReviews(keepReadable && incomplete ? [...readable, ...previous] : readable));
+            setPartialReviews(incomplete);
         })
             .catch(error => { if (active) setReviewsError(keepReadable ? 'Couldn’t load the missing reviews. The earlier reviews are still shown.'
                 : error instanceof Error ? error.message : 'Reviews could not be loaded.'); })
@@ -2361,7 +2379,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 )}
             </div>
 
-            {isReviewComposeOpen && currentUser && !storyIsPrivateDraft && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p className="[overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi>{storyAuthorName && <> by <bdi dir="auto">{storyAuthorName}</bdi></>}</p><form onSubmit={handleSubmitReview}><p id="story-review-visibility" className="text-sm text-text-body dark:text-dark-text-body">Your rating and review will be public on this story.</p><label>Your rating</label><StarRatingInput rating={userRating} setRating={value => { setUserRating(value); if (reviewError) setReviewError(null); }} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review' || !!reviewNeedsCheck} /><p role="status" aria-atomic="true" className="text-sm font-medium text-text-body dark:text-dark-text-body">{userRating > 0 ? `Selected: ${userRating.toLocaleString()} of ${(5).toLocaleString()} stars.` : 'Choose a star rating.'}</p><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" dir="auto" readOnly={pendingAction === 'save-review' || !!reviewNeedsCheck} aria-describedby="story-review-count story-review-visibility" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => {
+            {isReviewComposeOpen && currentUser && !storyIsPrivateDraft && <div className="ww-review-compose-overlay" onClick={event => { if (event.target === event.currentTarget && pendingAction !== 'save-review') setIsReviewComposeOpen(false); }}><div ref={reviewDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="review-compose-title" className="ww-review-compose-panel"><div className="ww-review-compose-heading"><h2 id="review-compose-title">{isEditingReview ? 'Edit your review' : 'Rate & review'}</h2><button type="button" onClick={() => setIsReviewComposeOpen(false)} disabled={pendingAction === 'save-review'} aria-label="Close review"><XMarkIcon className="w-5 h-5" /></button></div><p className="[overflow-wrap:anywhere]"><bdi dir="auto">{storyDisplayTitle}</bdi>{storyAuthorName && <> by <bdi dir="auto">{storyAuthorName}</bdi></>}</p><form onSubmit={handleSubmitReview}><p id="story-review-visibility" className="text-sm text-text-body dark:text-dark-text-body">Your rating and review will be public on this story.</p><label>Your rating</label><StarRatingInput rating={userRating} setRating={value => { setUserRating(value); if (reviewError) setReviewError(null); }} hoverRating={hoverRating} setHoverRating={setHoverRating} disabled={pendingAction === 'save-review' || !!reviewNeedsCheck} /><p id="story-review-rating-selection" role="status" aria-atomic="true" className="text-sm font-medium text-text-body dark:text-dark-text-body">{userRating > 0 ? `Selected: ${userRating.toLocaleString()} of ${(5).toLocaleString()} stars.` : 'Choose a star rating.'}</p><label htmlFor="story-review-content">Your review</label><textarea id="story-review-content" dir="auto" readOnly={pendingAction === 'save-review' || !!reviewNeedsCheck} aria-describedby="story-review-count story-review-visibility" aria-invalid={reviewOverLimit || undefined} value={userComment} onChange={event => {
     const field = event.currentTarget;
     setUserComment(field.value);
     if (reviewError) setReviewError(null);
