@@ -922,10 +922,17 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
     const [readingPlaceStatus, setReadingPlaceStatus] = useState<'checking' | 'ready' | 'unavailable'>('checking');
     const [readingPlaceAttempt, setReadingPlaceAttempt] = useState(0);
+    const [readingPlaceRetryScope, setReadingPlaceRetryScope] = useState<string | null>(null);
+    const retryingReadingPlace = readingPlaceStatus === 'checking' && readingPlaceRetryScope === bookAccessKey;
     const readingPlaceRevision = useRef(0);
     const readingPlaceRetry = useRef<HTMLButtonElement>(null);
     const readingPlaceAction = useRef<HTMLButtonElement | HTMLAnchorElement | null>(null);
     const keyboardReadingPlaceRetry = useRef<{ ownerId: string | undefined; bookId: string; trigger: HTMLButtonElement } | null>(null);
+    useLayoutEffect(() => {
+        const retry = readingPlaceRetry.current;
+        if (retryingReadingPlace && retry) revealPlanningFieldFeedback(retry, 'story-reading-place-status');
+        else if (readingPlaceRetryScope !== null) setReadingPlaceRetryScope(null);
+    }, [readingPlaceRetryScope, retryingReadingPlace]);
     useLayoutEffect(() => {
         const request = keyboardReadingPlaceRetry.current;
         if (!request || readingPlaceStatus === 'checking') return;
@@ -2075,11 +2082,21 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         }} aria-describedby={libraryAddErrorOrigin === 'actions' ? 'story-library-add-error' : undefined} aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-pressed={libraryNeedsCheck ? undefined : isBookInLibrary}>{pendingAction === 'toggle-library' ? libraryNeedsCheck ? 'Checking library…' : 'Updating…' : !currentUser ? 'Sign in to add to library' : libraryNeedsCheck ? 'Check library' : isBookInLibrary ? 'In your library' : 'Add to library'}{isBookInLibrary ? <CheckCircleIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}</button>{canShareStory && <button className="ww-story-share-action" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>Share<ShareIcon className="w-4 h-4" /></button>}{isBookInLibrary && <button className="ww-story-share-action" onClick={openManageShelvesModal}>Organize shelves</button>}</div>{isBookInLibrary && shelfSavedFor?.bookId === bookId && shelfSavedFor.viewerId === currentUser?.id && <p className="ww-shelf-help" role="status">Your shelf choices were saved.</p>}
                         {libraryAddReceipt?.scope === bookAccessKey && <p className="ww-shelf-help" role="status">{libraryAddReceipt.text}</p>}
                         {libraryAddErrorOrigin === 'actions' && <p id="story-library-add-error" role="alert" className="my-2 text-sm font-semibold text-danger [overflow-wrap:anywhere] dark:text-red-300">{libraryAddErrorText}</p>}
-                        {currentUser && resumeIndex !== null && readingPlaceStatus === 'unavailable' && <p className="ww-shelf-status" role="status"><span id="story-reading-place-error">Your saved reading place could not load.</span> <button type="button" aria-describedby="story-reading-place-error" className="font-semibold underline underline-offset-4 max-[720px]:inline-flex max-[720px]:min-h-11 max-[720px]:items-center" ref={readingPlaceRetry} onClick={event => {
-                            keyboardReadingPlaceRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
-                                ? { ownerId: currentUser.id, bookId, trigger: event.currentTarget } : null;
-                            setReadingPlaceAttempt(value => value + 1);
-                        }}>Retry reading place</button></p>}
+                        {currentUser && resumeIndex !== null && (readingPlaceStatus === 'unavailable' || retryingReadingPlace) && (
+                            <p className="ww-shelf-status" role="status">
+                                <span id="story-reading-place-status">{retryingReadingPlace ? 'Checking your saved reading place.' : 'Your saved reading place could not load.'}</span>{' '}
+                                <button type="button" aria-describedby="story-reading-place-status" aria-disabled={retryingReadingPlace || undefined}
+                                    aria-busy={retryingReadingPlace || undefined} className="font-semibold underline underline-offset-4 max-[720px]:inline-flex max-[720px]:min-h-11 max-[720px]:items-center aria-disabled:cursor-wait"
+                                    ref={readingPlaceRetry} onClick={event => {
+                                        if (readingPlaceStatus === 'checking') return;
+                                        keyboardReadingPlaceRetry.current = event.detail === 0 && document.activeElement === event.currentTarget
+                                            ? { ownerId: currentUser.id, bookId, trigger: event.currentTarget } : null;
+                                        setReadingPlaceRetryScope(bookAccessKey);
+                                        setReadingPlaceStatus('checking');
+                                        setReadingPlaceAttempt(value => value + 1);
+                                    }}>{retryingReadingPlace ? 'Retrying reading place…' : 'Retry reading place'}</button>
+                            </p>
+                        )}
                         {!canShareStory && !storyIsPrivateDraft && <p className="ww-shelf-status">Sharing is unavailable until this story’s publication is confirmed.</p>}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         {storySummary && <StorySynopsis summary={storySummary} />}
