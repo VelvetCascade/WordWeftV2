@@ -361,6 +361,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const socialFields = useRef<Record<'twitter' | 'instagram' | 'threads', HTMLInputElement | null>>({
     twitter: null, instagram: null, threads: null,
   });
+  const { twitter: twitterError, instagram: instagramError, threads: threadsError } = socialErrors;
+  useLayoutEffect(() => {
+    if (activeSection !== 'profile') return;
+    const errors = { twitter: twitterError, instagram: instagramError, threads: threadsError };
+    const active = (['twitter', 'instagram', 'threads'] as const).find(key => errors[key] && document.activeElement === socialFields.current[key]);
+    if (!active) return;
+    const field = socialFields.current[active];
+    if (field) revealPlanningFieldFeedback(field, `ww-settings-social-${active}-error`);
+  }, [activeSection, twitterError, instagramError, threadsError]);
   const focusSocialError = (errors: Partial<Record<'twitter' | 'instagram' | 'threads', string>>) => {
     const first = (['twitter', 'instagram', 'threads'] as const).find(field => errors[field]);
     if (!first) return;
