@@ -46,6 +46,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const streamedNotices = useRef(new Map<string, { notice: AppNotification; version: number }>());
     const streamVersion = useRef(0);
     const notificationsRequestRef = useRef(false);
+    const readStateDuringRequest = useRef<Map<string, AppNotification['read']> | null>(null);
     const notificationsRef = useRef(notifications);
     notificationsRef.current = notifications;
     const pendingRead = useRef(new Set<string>());
@@ -83,6 +84,11 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (!isLoggedIn || notificationsRequestRef.current) return;
         const generation = generationRef.current;
         notificationsRequestRef.current = true;
+        // A list response may describe an earlier state than a read action taken while it was loading.
+        const readOverrides = new Map(notificationsRef.current
+            .filter(notice => pendingRead.current.has(notice.id) || pendingAllRead.current && notice.read === true)
+            .map(notice => [notice.id, notice.read]));
+        readStateDuringRequest.current = readOverrides;
         setIsLoading(true);
         setError('');
         setLoadMoreError(false);
@@ -100,7 +106,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             const rawHasNext: unknown = data.hasNext;
             const hasNext = typeof rawHasNext === 'boolean' ? rawHasNext
                 : rawHasNext === 'true' || rawHasNext !== 'false' && Number.isSafeInteger(data.totalPages) && pageNum + 1 < data.totalPages;
-            const readableBatch = data.notifications.filter(notice => notice && typeof notice.id === 'string' && notice.id.trim()).map(normalizeReadFlag);
+            const readableBatch = data.notifications.filter(notice => notice && typeof notice.id === 'string' && notice.id.trim())
+                .map(notice => readOverrides.has(notice.id) ? { ...notice, read: readOverrides.get(notice.id)! } : normalizeReadFlag(notice));
             if (data.notifications.length && !readableBatch.length) throw new Error('Notification records are unreadable.');
             const incomplete = readableBatch.length !== data.notifications.length;
             setListIncomplete(previous => incomplete || (append && previous));
@@ -136,7 +143,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 setError('Notifications could not be loaded. Please try again.');
             }
         } finally {
-            if (generation === generationRef.current) { notificationsRequestRef.current = false; setIsLoading(false); }
+            if (generation === generationRef.current) { notificationsRequestRef.current = false; readStateDuringRequest.current = null; setIsLoading(false); }
         }
     }, [isLoggedIn, ownerId]);
 
@@ -144,7 +151,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     useEffect(() => {
         stateOwnerRef.current = identity;
         streamedNotices.current.clear(); streamVersion.current = 0;
-        notificationsRequestRef.current = false; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
+        notificationsRequestRef.current = false; readStateDuringRequest.current = null; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
         setLoadMoreError(false);
         setListIncomplete(false);
         setOlderNotice('');
@@ -245,6 +252,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         if (pendingAllRead.current || pendingRead.current.has(id) || !notificationsRef.current.some(n => n.id === id && n.read === false)) return;
         const generation = generationRef.current;
         pendingRead.current.add(id);
+        readStateDuringRequest.current?.set(id, true);
         setFailedReadNoticeId(null);
         setError(previous => previous === 'That notification could not be marked as read. Try again.' ? '' : previous);
         notificationsRef.current = notificationsRef.current.map(n => n.id === id ? { ...n, read: true } : n);
@@ -254,6 +262,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             await api.markNotificationRead(id);
         } catch (e) {
             if (generation !== generationRef.current) return;
+            readStateDuringRequest.current?.set(id, false);
             setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: false } : n));
             setFailedReadNoticeId(id);
             setError('That notification could not be marked as read. Try again.');
@@ -269,6 +278,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         setIsMarkingAllRead(true);
         setError(previous => previous === 'Notifications could not be marked as read. Try again.' ? '' : previous);
         const previousReadStatus = new Map(notificationsRef.current.map(n => [n.id, n.read]));
+        previousReadStatus.forEach((_, id) => readStateDuringRequest.current?.set(id, true));
         notificationsRef.current = notificationsRef.current.map(n => ({ ...n, read: true }));
         setNotifications(notificationsRef.current);
         setUnreadCount(0);
@@ -276,6 +286,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             await api.markAllNotificationsRead();
         } catch (e) {
             if (generation !== generationRef.current) return;
+            previousReadStatus.forEach((read, id) => readStateDuringRequest.current?.set(id, read));
             setNotifications(prev => prev.map(n => previousReadStatus.has(n.id) ? { ...n, read: previousReadStatus.get(n.id)! } : n));
             await fetchUnreadCount();
             if (generation === generationRef.current) setError('Notifications could not be marked as read. Try again.');
