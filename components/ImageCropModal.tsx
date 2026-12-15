@@ -715,7 +715,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         <X className="w-5 h-5" />
                     </button>
                     <div className="crop-modal-title">
-                        <Crop className="w-5 h-5" />
+                        <Crop className={isExporting ? "w-5 h-5 max-[480px]:hidden" : "w-5 h-5"} />
                         <span role="heading" aria-level={2} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Crop {contextLabel}</span>
                     </div>
                     <button
@@ -724,12 +724,12 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         onClick={handleConfirm}
                         disabled={!loaded}
                         aria-disabled={isExporting || undefined}
-                        className="crop-modal-confirm-btn aria-disabled:opacity-50 aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="crop-modal-confirm-btn aria-disabled:cursor-wait aria-disabled:max-[480px]:!px-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         aria-label={isExporting ? 'Processing image' : 'Use image'}
                         aria-busy={isExporting}
                         title="Use cropped image"
                     >
-                        <Check className="w-4 h-4" />
+                        <Check className={isExporting ? "w-4 h-4 max-[480px]:hidden" : "w-4 h-4"} />
                         <span className={isExporting ? '!inline' : undefined}>{isExporting ? 'Processing…' : 'Use image'}</span>
                     </button>
                 </div>

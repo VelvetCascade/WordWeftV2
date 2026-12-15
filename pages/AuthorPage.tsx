@@ -164,6 +164,13 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const currentFollowScope = useRef(followScope);
     currentFollowScope.current = followScope;
     const [followError, setFollowError] = useState('');
+    const [followReceipt, setFollowReceipt] = useState<'followed' | 'unfollowed' | 'confirmed-following' | 'confirmed-not-following' | null>(null);
+    useLayoutEffect(() => {
+        const button = authorFollowButton.current;
+        if (!isFollowLoading && button && (followReceipt === 'followed' || followReceipt === 'unfollowed')) {
+            revealPlanningFieldFeedback(button, 'author-follow-receipt');
+        }
+    }, [followReceipt, isFollowLoading]);
     const followRecoveryButton = useRef<HTMLButtonElement>(null);
     const pendingFollowRecovery = useRef<string | null>(null);
     useLayoutEffect(() => {
@@ -174,7 +181,6 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         check.focus({ preventScroll: true });
         revealPlanningFieldFeedback(check, 'author-follow-error');
     }, [followNeedsCheck, followScope, isFollowLoading]);
-    const [followReceipt, setFollowReceipt] = useState<'followed' | 'unfollowed' | 'confirmed-following' | 'confirmed-not-following' | null>(null);
     const resumedPublicConnectionVisit = useRef<{ targetId: string; query: string; keyboard: boolean } | undefined>(undefined);
     const [connectionModalType, setConnectionModalType] = useState<'followers' | 'following' | null>(() => {
         if (!isCurrentHistoryTraversal()) return null;
@@ -759,7 +765,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 </button>
                                 {!isOwnProfile && <button onClick={() => currentUser ? setIsReportOpen(true) : onSignIn()} className="min-h-11 rounded-full px-3 py-2.5 text-xs font-semibold text-gray-500 hover:text-danger focus-visible:outline focus-visible:outline-2" title={currentUser ? "Report profile" : undefined}>{currentUser ? "Report" : "Sign in to report"}</button>}
                             </div>
-                            {followReceipt && <p role="status" className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">{followReceipt === 'confirmed-following' ? 'You’re following ' : followReceipt === 'confirmed-not-following' ? 'You’re not following ' : `You ${followReceipt} `}<bdi dir="auto">{authorName}</bdi>.</p>}
+                            {followReceipt && <p id="author-follow-receipt" role="status" className="mb-3 text-sm font-semibold [overflow-wrap:anywhere]">{followReceipt === 'confirmed-following' ? 'You’re following ' : followReceipt === 'confirmed-not-following' ? 'You’re not following ' : `You ${followReceipt} `}<bdi dir="auto">{authorName}</bdi>.</p>}
                             {followError && <div className="mb-3">
                                 <p id="author-follow-error" role="alert" dir="auto" className="text-sm font-semibold text-danger dark:text-red-300 [overflow-wrap:anywhere]">{followError}</p>
                                 <button ref={followRecoveryButton} type="button" className="min-h-11 text-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-describedby="author-follow-error" aria-disabled={isFollowStatusChecking || undefined} aria-busy={isFollowStatusChecking || undefined} onClick={event => void checkFollowStatus(event.currentTarget, event.detail === 0)}>{isFollowStatusChecking ? 'Checking follow status…' : 'Check follow status'}</button>
