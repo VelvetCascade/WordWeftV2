@@ -16,24 +16,45 @@ const paragraphs = (text, { preserveLines = false } = {}) => {
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<span\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  const paragraphOptions = { preserveLines: true };
+  if (!/<(?:span|details)\b/i.test(source)) return paragraphs(source, paragraphOptions);
 
-  // The public text fallback strips markup, so mask the same inline spoilers as the Reader first.
-  let masked = false;
-  const previewText = node => {
-    if (node.type === 'text') return node.data.replaceAll('<', '&lt;');
-    if (node.type !== 'tag') return '';
+  // The public text fallback strips markup. Keep the Reader's spoiler and disclosure behavior.
+  let changed = false;
+  const renderChunks = chunks => {
+    let result = '', pending = '';
+    for (const chunk of chunks) {
+      if (typeof chunk === 'string') pending += chunk;
+      else {
+        result += paragraphs(pending, paragraphOptions) + chunk.disclosure;
+        pending = '';
+      }
+    }
+    return result + paragraphs(pending, paragraphOptions);
+  };
+  const project = node => {
+    if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
+    if (node.type !== 'tag') return [];
     if (node.name === 'span' && (Object.hasOwn(node.attribs, 'data-spoiler')
       || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'))) {
-      masked = true;
-      return '[Spoiler hidden]';
+      changed = true;
+      return ['[Spoiler hidden]'];
     }
-    if (node.name === 'br') return '<br>';
-    const text = node.children.map(previewText).join('');
-    return /^(?:p|h[1-6]|div|li|blockquote)$/.test(node.name) ? text + '</' + node.name + '>' : text;
+    if (node.name === 'details') {
+      changed = true;
+      const summary = node.children.find(child => child.type === 'tag' && child.name === 'summary');
+      const label = summary && plainText(summary.children.flatMap(project).filter(part => typeof part === 'string').join(''));
+      const body = node.children.filter(child => child !== summary).flatMap(project);
+      const open = Object.hasOwn(node.attribs, 'open') ? ' open' : '';
+      return [{ disclosure: `<details${open}><summary dir="auto">${h(label || 'More details')}</summary>${renderChunks(body)}</details>` }];
+    }
+    if (node.name === 'br') return ['<br>'];
+    const chunks = node.children.flatMap(project);
+    if (/^(?:p|h[1-6]|div|li|blockquote)$/.test(node.name)) chunks.push('</' + node.name + '>');
+    return chunks;
   };
-  const safeText = htmlToDOM(source, { decodeEntities: false }).map(previewText).join('');
-  return paragraphs(masked ? safeText : source, { preserveLines: true });
+  const chunks = htmlToDOM(source, { decodeEntities: false }).flatMap(project);
+  return changed ? renderChunks(chunks) : paragraphs(source, paragraphOptions);
 };
 const links = (values, kind) => [...new Set(catalogTextValues(values).map(value => value.trim()))]
   .map(value => `<a dir="auto" href="/${kind}/${segment(value)}">${h(catalogDisplayLabel(value))}</a>`).join(' ');
