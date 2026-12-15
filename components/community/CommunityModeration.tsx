@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../../utils/planningTools';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../../api/community';
 import type { ModerationReport } from '../../types/community';
@@ -103,14 +104,28 @@ export const CommunityModeration = () => {
     <p className="community-muted [overflow-wrap:anywhere]">Report ticket: <bdi>{typeof selection.report.ticketNumber === 'string' && selection.report.ticketNumber.trim() ? selection.report.ticketNumber : 'Unavailable'}</bdi></p>
     <p className="community-muted">{selection.resolution === 'DISMISS' ? 'Dismiss this report without removing the content.' : 'Remove the reported content and resolve this report.'}</p><label className="community-field"><span id={reasonLabelId}>Resolution reason</span><textarea dir="auto" aria-labelledby={reasonLabelId} required maxLength={reasonLimit} readOnly={pending}
       aria-describedby={pending ? `${reasonLimitId} community-resolution-pending` : reasonLimitId} value={reason}
+      aria-keyshortcuts={reasonPasteWarning > 0 ? 'Escape' : undefined}
       onChange={event => { setReasonPasteWarning(0); setDecisionError(''); setReason(event.target.value); }}
+      onKeyDown={event => {
+        if (!reasonPasteWarning || event.key !== 'Escape' || event.defaultPrevented || event.altKey || event.ctrlKey
+          || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) setReasonPasteWarning(0);
+      }}
       onPaste={event => {
-        const { selectionStart, selectionEnd } = event.currentTarget;
+        const field = event.currentTarget;
+        const { selectionStart, selectionEnd } = field;
         const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
         const excess = reason.length - (selectionEnd - selectionStart) + text.length - reasonLimit;
-        if (excess > 0) { event.preventDefault(); setReasonPasteWarning(excess); }
+        if (excess > 0) {
+          event.preventDefault();
+          setReasonPasteWarning(excess);
+          const pane = field.closest<HTMLElement>('.community-modal');
+          if (pane) revealPlanningFieldFeedback(field, reasonLimitId, { element: pane, stickyStart: '.community-modal-header' });
+        }
       }} />
       <small id={reasonLimitId} role={reasonPasteWarning ? 'status' : undefined} className={reasonPasteWarning ? 'community-field-error' : 'community-muted'}>
-        {reasonPasteWarning ? `Nothing was pasted. Remove ${reasonPasteWarning.toLocaleString()} ${reasonPasteWarning === 1 ? "character" : "characters"} and try again.` : `${reason.length.toLocaleString()} of ${reasonLimit.toLocaleString()} characters`}
+        {reasonPasteWarning ? `Nothing was pasted. Remove ${reasonPasteWarning.toLocaleString()} ${reasonPasteWarning === 1 ? "character" : "characters"} and try again. Press Escape to clear this warning without closing.` : `${reason.length.toLocaleString()} of ${reasonLimit.toLocaleString()} characters`}
       </small></label>{pending && <p id="community-resolution-pending" className="community-muted" role="status">Sending this reason. You can edit it again if the decision fails.</p>}{decisionError && <p id={decisionErrorId} className="community-error" role="alert">{decisionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={closeDecision}>Cancel</button><button className="community-button primary" aria-describedby={decisionError ? decisionErrorId : pending ? 'community-resolution-pending' : undefined} disabled={!reason.trim()} aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? 'Resolving…' : 'Confirm resolution'}</button></div></form></CommunityModal>}</section>;
 };
