@@ -388,7 +388,27 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         const tooLong = input.value.length - (end - start) + text.length > HELP_SEARCH_LIMIT;
                         setHelpPasteBlocked(tooLong);
                         if (tooLong || text !== raw) event.preventDefault();
-                        if (tooLong || text === raw) return;
+                        if (tooLong) {
+                            // Wait for the warning to render before reserving room above the mobile dock.
+                            requestAnimationFrame(() => {
+                                const warning = document.getElementById('help-search-paste-warning');
+                                if (document.activeElement !== input || !warning) return;
+                                const viewport = window.visualViewport;
+                                const viewportTop = viewport?.offsetTop ?? 0;
+                                const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+                                const header = document.querySelector('.v2-nav-wrap');
+                                const dock = document.querySelector('.v2-bottom-nav');
+                                const top = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop) + 8;
+                                const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
+                                const fieldTop = input.getBoundingClientRect().top;
+                                const warningBottom = warning.getBoundingClientRect().bottom;
+                                const shift = fieldTop < top || warningBottom - fieldTop > bottom - top
+                                    ? fieldTop - top : Math.max(0, warningBottom - bottom);
+                                if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                            });
+                            return;
+                        }
+                        if (text === raw) return;
                         input.setRangeText(text, start, end, 'end');
                         if (composingHelp.current) setQueryComposition(input.value);
                         else setQuery(input.value);
@@ -403,10 +423,11 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     onKeyDown={event => {
                         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                             || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingHelp.current) return;
-                        if (event.key === 'Escape' && helpPasteBlocked) {
+                        if (event.key === 'Escape' && (helpPasteBlocked || event.repeat)) {
+                            // Holding Escape after dismissing the warning must not clear the live search.
                             event.preventDefault();
                             event.stopPropagation();
-                            setHelpPasteBlocked(false);
+                            if (helpPasteBlocked) setHelpPasteBlocked(false);
                             return;
                         }
                         if (event.key !== 'Enter' || !keywords.length) return;
