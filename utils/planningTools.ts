@@ -8,9 +8,9 @@ export function notifyPlanningUpdated(bookId: string) {
 }
 
 type PlanningFeedbackPane = { element: HTMLElement; stickyStart?: string; stickyEnd?: string };
-export const revealPlanningFieldFeedback=(field:HTMLElement,noticeId:string,pane?:PlanningFeedbackPane)=>{
+export const revealPlanningFieldFeedback=(field:HTMLElement,noticeId:string,pane?:PlanningFeedbackPane,focusedElement:HTMLElement=field)=>{
     requestAnimationFrame(()=>{
-        if(!field.isConnected||document.activeElement!==field)return;
+        if(!field.isConnected||document.activeElement!==focusedElement)return;
         const warning=document.getElementById(noticeId);
         if(!warning)return;
         const viewport=window.visualViewport;
@@ -25,12 +25,14 @@ export const revealPlanningFieldFeedback=(field:HTMLElement,noticeId:string,pane
             top=Math.max(viewport?.offsetTop??0,bounds.top,header?.bottom??bounds.top)+8;
             bottom=Math.min(visibleBottom,bounds.bottom,footer?.top??bounds.bottom)-8;
         }
-        const fieldTop=field.getBoundingClientRect().top;
-        const warningBottom=warning.getBoundingClientRect().bottom;
-        if(warningBottom-fieldTop<=bottom-top){
-            const shift=fieldTop<top?fieldTop-top:Math.max(0,warningBottom-bottom);
+        const fieldBounds=field.getBoundingClientRect();
+        const warningBounds=warning.getBoundingClientRect();
+        const groupTop=Math.min(fieldBounds.top,warningBounds.top);
+        const groupBottom=Math.max(fieldBounds.bottom,warningBounds.bottom);
+        if(groupBottom-groupTop<=bottom-top){
+            const shift=groupTop<top?groupTop-top:Math.max(0,groupBottom-bottom);
             if(shift)(pane?.element??window).scrollBy({top:shift,behavior:'instant'});
-        }else if(warning.getBoundingClientRect().top<top||warningBottom>bottom){
+        }else if(warningBounds.top<top||warningBounds.bottom>bottom){
             if(pane){
                 const bounds=warning.getBoundingClientRect();
                 pane.element.scrollBy({top:(bounds.top+bounds.bottom-top-bottom)/2,behavior:'instant'});
