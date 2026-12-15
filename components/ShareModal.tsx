@@ -724,15 +724,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const quoteRetryTarget = React.useRef<HTMLButtonElement>(null);
     const quoteRetrySource = React.useRef<HTMLButtonElement>(null);
     const quoteRetryKeyboard = React.useRef(false);
-    React.useEffect(() => {
-        if (!isOpen || activeTab !== 'quote') { quoteRetryKeyboard.current = false; return; }
-        if (quotePreview === 'loading' || !quoteRetryKeyboard.current) return;
-        quoteRetryKeyboard.current = false;
-        const focused = document.activeElement;
-        if (focused === document.body || focused === quoteRetrySource.current) {
-            (quotePreview === 'ready' ? quoteRetryTarget.current : quoteRetrySource.current)?.focus({ preventScroll: true });
-        }
-    }, [isOpen, activeTab, quotePreview]);
     const imageExportAttempt = useRef(0);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -776,6 +767,18 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             });
         }
     }, []);
+    React.useEffect(() => {
+        if (!isOpen || activeTab !== 'quote') { quoteRetryKeyboard.current = false; return; }
+        if (quotePreview === 'loading' || !quoteRetryKeyboard.current) return;
+        quoteRetryKeyboard.current = false;
+        const focused = document.activeElement;
+        if (focused === document.body || focused === quoteRetrySource.current) {
+            const target = quotePreview === 'ready' ? quoteRetryTarget.current : quoteRetrySource.current;
+            if (!target) return;
+            target.focus({ preventScroll: true });
+            revealInSharePanel(target);
+        }
+    }, [isOpen, activeTab, quotePreview, revealInSharePanel]);
     const copyLinkButton = useRef<HTMLButtonElement>(null);
     const copyLinkStatus = useRef<HTMLSpanElement>(null);
     React.useLayoutEffect(() => {
