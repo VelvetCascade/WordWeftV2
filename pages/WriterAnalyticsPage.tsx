@@ -211,7 +211,14 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const statsRetryButton = React.useRef<HTMLButtonElement>(null);
     const statsRefreshFocus = React.useRef<string | null>(null);
     React.useLayoutEffect(() => {
-        if (isLoading || statsRefreshFocus.current === null) return;
+        if (statsRefreshFocus.current === null) return;
+        if (isLoading) {
+            const button = refreshButton.current;
+            if (statsRefreshFocus.current === selectedBookId && button) {
+                revealPlanningFieldFeedback(button, 'ww-statistics-refresh-status');
+            }
+            return;
+        }
         const requestedBook = statsRefreshFocus.current;
         statsRefreshFocus.current = null;
         if (!error || requestedBook !== selectedBookId || document.activeElement !== refreshButton.current) return;
