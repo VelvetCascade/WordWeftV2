@@ -1,3 +1,4 @@
+import { htmlToDOM } from 'html-react-parser';
 import { DEFAULT_IMAGE, SITE_ORIGIN, staticPages, primaryDiscoveryLinks } from './content.mjs';
 import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRoute, metadataFor, renderHead, bookPath, chapterPath, authorPath, segment, isPublicBook, publicChapters, publicChapterTitle, publicAuthorProfileName, publicBookAuthor, publicBookTitle, catalogStoryRows, hasIncompleteCatalogStories, catalogTextValues, catalogDisplayLabel } from './metadata.mjs';
 
@@ -12,6 +13,27 @@ const paragraphs = (text, { preserveLines = false } = {}) => {
       .filter(Boolean).map(part => `<p dir="auto">${part}</p>`).join('');
   }
   return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${h(line)}</p>`).join('');
+};
+const chapterPreviewParagraphs = content => {
+  const source = String(content ?? '');
+  if (!/<span\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+
+  // The public text fallback strips markup, so mask the same inline spoilers as the Reader first.
+  let masked = false;
+  const previewText = node => {
+    if (node.type === 'text') return node.data.replaceAll('<', '&lt;');
+    if (node.type !== 'tag') return '';
+    if (node.name === 'span' && (Object.hasOwn(node.attribs, 'data-spoiler')
+      || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'))) {
+      masked = true;
+      return '[Spoiler hidden]';
+    }
+    if (node.name === 'br') return '<br>';
+    const text = node.children.map(previewText).join('');
+    return /^(?:p|h[1-6]|div|li|blockquote)$/.test(node.name) ? text + '</' + node.name + '>' : text;
+  };
+  const safeText = htmlToDOM(source, { decodeEntities: false }).map(previewText).join('');
+  return paragraphs(masked ? safeText : source, { preserveLines: true });
 };
 const links = (values, kind) => [...new Set(catalogTextValues(values).map(value => value.trim()))]
   .map(value => `<a dir="auto" href="/${kind}/${segment(value)}">${h(catalogDisplayLabel(value))}</a>`).join(' ');
@@ -97,7 +119,7 @@ export function renderPublicBody(route, data) {
     const chapter = chapters.find(ch => ch.id === route.chapterId), index = chapters.indexOf(chapter);
     const warningRows = warningRow('Story content notes:', book.contentWarnings) + warningRow('Chapter content notes:', chapter.contentWarnings);
     const preview = chapter.access === 'PREVIEW';
-    const previewText = preview ? paragraphs(chapter.content, { preserveLines: true }) : '';
+    const previewText = preview ? chapterPreviewParagraphs(chapter.content) : '';
     const previewUnavailable = preview && !previewText;
     const jump = (position, label) => {
       const target = chapters[position];
