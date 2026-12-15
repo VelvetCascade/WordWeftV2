@@ -667,8 +667,15 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 })}</div><div className="flex min-w-0 items-center gap-2.5 text-[var(--studio-blue)] max-[760px]:min-h-[49px] max-[760px]:border-t max-[760px]:border-[var(--studio-line)]"><Search size={17} aria-hidden="true" className="shrink-0 max-[200px]:hidden" /><input ref={storySearchInput} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" type="search" dir="auto" value={storySearchComposition ?? search} maxLength={storySearchLimit}
                 aria-describedby={[storySearchPasteWarning && 'studio-story-search-paste-warning', storySearchQuery && 'studio-story-search-enter-hint'].filter(Boolean).join(' ') || undefined}
                 onKeyDown={event => {
-                    if (event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                         || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingStorySearch.current) return;
+                    if (event.repeat) {
+                        if (event.key === 'Escape' && (storySearchPasteWarning || search)) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                        }
+                        return;
+                    }
                     if (event.key === 'Escape' && storySearchPasteWarning) {
                         // Dismiss the paste warning without clearing the searchbox's existing query.
                         event.preventDefault();

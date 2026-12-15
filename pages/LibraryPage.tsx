@@ -952,6 +952,19 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const shelfNameTooLong = shelfNameLength > shelfNameLimit;
     const duplicateShelfName = !!shelfNameLength && customShelves.some(shelf =>
         shelf.name.trim().normalize('NFC').toLocaleLowerCase() === newShelfName.trim().normalize('NFC').toLocaleLowerCase());
+    React.useLayoutEffect(() => {
+        const panel = createShelfDialogRef.current;
+        const field = newShelfNameInput.current;
+        const nameWarning = shelfNameTooLong ? 'library-shelf-name-limit' : duplicateShelfName ? 'library-shelf-duplicate-name' : null;
+        if (!isCreateShelfOpen || !nameWarning || !panel || !field) return;
+        const heading = panel.firstElementChild;
+        const actions = panel.querySelector('[data-create-shelf-actions]');
+        revealPlanningFieldFeedback(field, nameWarning, {
+            element: panel,
+            stickyStart: heading && getComputedStyle(heading).position === 'sticky' ? ':scope > div:first-child' : undefined,
+            stickyEnd: actions && getComputedStyle(actions).position === 'sticky' ? '[data-create-shelf-actions]' : undefined,
+        });
+    }, [createShelfDialogRef, duplicateShelfName, isCreateShelfOpen, shelfNameTooLong]);
     const shelfCheckKey = (name: string) => JSON.stringify([user.id, name.trim().normalize('NFC').toLocaleLowerCase()]);
     const pendingShelfCheck = pendingShelfChecks[shelfCheckKey(newShelfName)];
     const earlierShelfChecks = Object.entries(pendingShelfChecks)
