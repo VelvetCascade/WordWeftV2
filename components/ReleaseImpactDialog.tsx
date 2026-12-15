@@ -49,7 +49,10 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
     useLayoutEffect(() => {
         if (loading || impact || !expiredFromReview.current) return;
         expiredFromReview.current = false;
-        refreshButton.current?.focus({ preventScroll: true });
+        const button = refreshButton.current;
+        const pane = button?.closest<HTMLElement>('.ww-release-review-body');
+        button?.focus({ preventScroll: true });
+        if (button && pane) revealPlanningFieldFeedback(button, 'chapter-release-review-error', { element: pane });
     }, [loading, impact]);
     useLayoutEffect(() => {
         const button = publishButton.current;
@@ -98,7 +101,7 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
             <div className="ww-release-review-body min-h-0 overflow-y-auto overscroll-contain" role="region" aria-label="Release details and approvals" tabIndex={0}>
                 <small id="story-release-review-book" className="block [overflow-wrap:anywhere]"><bdi dir="auto">{bookTitle}</bdi></small>
                 {loading && <p role="status">Checking every affected chapter…</p>}
-                {error && <p role="alert">{error}</p>}
+                {error && <p id="chapter-release-review-error" role="alert" dir="auto" className="text-start [overflow-wrap:anywhere]">{error}</p>}
                 {publishUnconfirmed && <p id="chapter-release-unconfirmed" role="status">WordWeft couldn’t verify whether the release went through. Return to the chapter list and refresh it before trying again.</p>}
                 {impact && <><p>{impact.storyBecomesPublic ? 'This private story becomes public and can appear in discovery.' : 'The story stays public. Readers can open these released versions immediately.'}</p><p>Story rating after release: <strong>{releaseRatingLabel(impact.resultingAgeRating)}</strong></p>
                     {includePublishedUpdates && lastChapterNumber > 0 && <p>This release includes {includesPublishedEdits ? 'saved updates to published chapters' : 'chapters'} through Chapter {lastChapterNumber.toLocaleString()}. Later drafts and updates stay private.</p>}
@@ -109,7 +112,18 @@ export function ReleaseImpactDialog({ bookId, chapterId, bookTitle, includePubli
                 {noChanges && <p role="status">No new chapters or saved edits are included in this release. Change the chapter selection or save an edit first.</p>}
                 {publishPrerequisite && <p id="release-publish-prerequisite" className="text-sm">{publishPrerequisite}</p>}
                 {publishing && <p id="chapter-release-publishing" role="status">Waiting for WordWeft to confirm the release.</p>}
-                <div className="ww-session-actions">{!impact && !loading && <button ref={refreshButton} onClick={refreshReview}>Refresh release review</button>}<button ref={publishButton} aria-describedby={publishing ? "chapter-release-publishing" : publishPrerequisite ? "release-publish-prerequisite" : undefined} aria-disabled={publishing || undefined} aria-busy={publishing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" disabled={!impact || !approved || !artworkApproved || impact.chapters.some(chapter => !chapter.complete) || !!noChanges} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish this release'}</button>{onBack && <button type="button" disabled={publishing} onClick={onBack}>Back to chapter selection</button>}<button ref={recoveryButton} disabled={publishing} onClick={onClose}>{publishUnconfirmed ? 'Return to chapter list' : 'Keep drafts private'}</button></div>
+                <div className="ww-session-actions">
+                    {publishUnconfirmed ? (
+                        <button ref={recoveryButton} type="button" onClick={onClose} aria-describedby="chapter-release-unconfirmed">Return to chapter list</button>
+                    ) : (
+                        <>
+                            {!impact && !loading && <button ref={refreshButton} aria-describedby={error ? "chapter-release-review-error" : undefined} onClick={refreshReview}>Refresh release review</button>}
+                            <button ref={publishButton} aria-describedby={publishing ? "chapter-release-publishing" : publishPrerequisite ? "release-publish-prerequisite" : undefined} aria-disabled={publishing || undefined} aria-busy={publishing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" disabled={!impact || !approved || !artworkApproved || impact.chapters.some(chapter => !chapter.complete) || !!noChanges} onClick={() => void publish()}>{publishing ? 'Publishing…' : 'Publish this release'}</button>
+                            {onBack && <button type="button" disabled={publishing} onClick={onBack}>Back to chapter selection</button>}
+                            <button disabled={publishing} onClick={onClose}>Keep drafts private</button>
+                        </>
+                    )}
+                </div>
             </div>
         </div>
     </div>;
