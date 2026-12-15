@@ -2,6 +2,9 @@ import { SITE_ORIGIN, SITE_NAME, DEFAULT_IMAGE, staticPages, landingPages } from
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 export const plainText = value => String(value ?? '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, ' ').trim();
+// Route values remain untouched for API filters and navigation. Only the display label is decoded.
+export const catalogDisplayLabel = value =>
+    typeof value === 'string' ? plainText(value.replaceAll('<', '&lt;')) || value : '';
 export const excerpt = (value, max = 160) => { const text = plainText(value); return text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`; };
 export const safeImage = value => { if (typeof value !== 'string' || !value.trim()) return DEFAULT_IMAGE; try { const url = new URL(value, SITE_ORIGIN); return ['https:', 'http:'].includes(url.protocol) ? url.href : DEFAULT_IMAGE; } catch { return DEFAULT_IMAGE; } };
 export const serializeJson = data => JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
@@ -117,11 +120,11 @@ export function metadataFor(route, data = null) {
     index = (data.books || []).some(isPublicBook);
     graph = [{ '@type': 'ProfilePage', url: SITE_ORIGIN + path, mainEntity: { '@type': 'Person', name: authorName, description, url: SITE_ORIGIN + authorPath(author.id), image } }, breadcrumbs([['Home', '/'], [authorName, authorPath(author.id)]])];
   } else if (route.kind === 'catalog') {
-    const label = route.value || 'Original';
+    const label = catalogDisplayLabel(route.value) || 'Original';
     title = route.value ? `${label} Stories & Novels to Read Online | WordWeft` : route.path === '/home' ? 'Discover Stories & Independent Writers | WordWeft' : 'Browse Stories & Novels by Genre | WordWeft';
     description = route.filter === 'tag' ? `Explore published stories tagged ${label} on WordWeft. Browse book descriptions, meet their authors, and open a chapter to start reading.` : `Read ${label.toLowerCase()} stories online on WordWeft. Discover novels and fiction from independent writers and explore their published chapters.`;
     index = !!data?.books?.length;
-    graph = [{ '@type': 'CollectionPage', name: title, url: SITE_ORIGIN + path, mainEntity: { '@type': 'ItemList', itemListElement: (data?.books || []).map((book, i) => ({ '@type': 'ListItem', position: (route.page - 1) * 24 + i + 1, url: SITE_ORIGIN + bookPath(book.id), name: publicBookTitle(book) })) } }, breadcrumbs([['Home', '/'], [route.value || 'Stories', route.path]])];
+    graph = [{ '@type': 'CollectionPage', name: title, url: SITE_ORIGIN + path, mainEntity: { '@type': 'ItemList', itemListElement: (data?.books || []).map((book, i) => ({ '@type': 'ListItem', position: (route.page - 1) * 24 + i + 1, url: SITE_ORIGIN + bookPath(book.id), name: publicBookTitle(book) })) } }, breadcrumbs([['Home', '/'], [catalogDisplayLabel(route.value) || 'Stories', route.path]])];
   } else {
     index = false;
     title = route.kind === 'missing' ? 'Page Not Found | WordWeft' : route.path.startsWith('/search') ? 'Search Stories & Authors | WordWeft' : route.path.startsWith('/write') ? 'Writing Studio | WordWeft' : 'Your WordWeft';

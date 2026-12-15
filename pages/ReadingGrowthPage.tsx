@@ -646,8 +646,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const writtenBooks = useMemo(() => (currentUser?.writtenBooks ?? []).filter(book =>
         typeof book?.id === 'string' && !!book.id.trim()), [currentUser?.writtenBooks]);
 
-    const matchesEventGenre = (book: Book, event: GenreEvent) =>
-        typeof event.genre === "string" && !!event.genre.trim() && book.genres.some(genre => genre.trim().toLowerCase() === event.genre.trim().toLowerCase());
+    const matchesEventGenre = (book: Book, event: GenreEvent) => {
+        const key = decodeGrowthLabel(event.genre).normalize('NFC').toLowerCase();
+        return !!key && book.genres.some(genre => decodeGrowthLabel(genre).normalize('NFC').toLowerCase() === key);
+    };
     const matchingPublishedBooks = (event: GenreEvent): Book[] => writtenBooks.filter(book =>
         book.publicationStatus === 'published' && matchesEventGenre(book, event));
     const eligibleBooks = (event: GenreEvent): Book[] => {
