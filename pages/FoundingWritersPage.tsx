@@ -430,7 +430,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         setField('instagramProfileUrl', event.currentTarget.value);
                         if (!event.currentTarget.validity.typeMismatch) setProfileLinkInvalid(false);
                       }} />
-                      {profileLinkInvalid && <span id="fw-public-profile-error" className="fw-form-error fw-field-error" role="status">Enter a full link, such as https://example.com/your-profile, or leave this field blank.</span>}
+                      {profileLinkInvalid && <span id="fw-public-profile-error" className="fw-form-error fw-field-error !py-1" role="status">Use a full link, like https://example.com, or leave blank.</span>}
                     </label>
                   </div>
                 </fieldset>
