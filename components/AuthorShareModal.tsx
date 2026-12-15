@@ -442,7 +442,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         const panel = sharePanelRef.current;
         const receipt = copyLinkReceipt.current;
         const button = copyLinkButton.current;
-        if (!isOpen || activeTab !== 'quick' || !copied || copying || !panel || !receipt || document.activeElement !== button) return;
+        if (!isOpen || activeTab !== 'quick' || (!copied && !copying) || !panel || !receipt || document.activeElement !== button) return;
         const bottom = panel.getBoundingClientRect().bottom - 4;
         const offset = receipt.getBoundingClientRect().bottom - bottom;
         if (offset > 0) panel.scrollBy({ top: offset, behavior: 'instant' });
