@@ -554,6 +554,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .dark .ww-writer-v2{--studio-blue:#aabde8}
 .dark .ww-writer-v2 .ww-tool-empty button,
 .dark .ww-writer-v2 .ww-tool-empty > span { color: var(--studio-blue); }
+.dark .ww-writer-v2 .ww-schedule-eyebrow { color: var(--studio-blue); }
 .dark .ww-writer-v2 .ww-create-eyebrow,
 .dark .ww-writer-v2 .ww-create-section-heading.compact > span,
 .dark .ww-writer-v2 .ww-create-preview-note > span {
