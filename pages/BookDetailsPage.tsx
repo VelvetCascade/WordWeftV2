@@ -1305,12 +1305,18 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const reviewDialogRef = useDialog(isReviewComposeOpen, () => setIsReviewComposeOpen(false), pendingAction !== 'save-review');
     const ownReviewHeading = useRef<HTMLHeadingElement>(null);
     const reviewShareReturnTarget = useRef<HTMLHeadingElement | null>(null);
+    const libraryShareReturnTarget = useRef<{ scope: string; button: HTMLButtonElement } | null>(null);
     const closeStoryShare = () => {
-        const target = reviewShareReturnTarget.current;
+        const reviewTarget = reviewShareReturnTarget.current;
+        const libraryTarget = libraryShareReturnTarget.current;
+        const target = reviewTarget ?? libraryTarget?.button;
         reviewShareReturnTarget.current = null;
+        libraryShareReturnTarget.current = null;
         setIsShareModalOpen(false);
         if (target) requestAnimationFrame(() => {
-            if (!target.isConnected || ownReviewHeading.current !== target || document.activeElement !== document.body) return;
+            const stillCurrent = reviewTarget ? ownReviewHeading.current === target :
+                libraryAddScope.current === libraryTarget?.scope && storySignInActions.current.library === target;
+            if (!target.isConnected || !stillCurrent || document.activeElement !== document.body) return;
             target.focus({ preventScroll: true });
             const bounds = target.getBoundingClientRect();
             const height = window.visualViewport?.height ?? window.innerHeight;
@@ -2160,7 +2166,13 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {(storyWarningLabels.length > 0 || contentNote) && <section className="book-content-guidance" aria-labelledby="story-content-guidance-title"><strong role="heading" aria-level={2} id="story-content-guidance-title">Content guidance</strong>{storyWarningLabels.length > 0 && <ul className="content-warning-list m-0 list-none p-0" role="list" aria-label="Story content warnings">{storyWarningLabels.map(label => <li key={label} className="min-w-0 max-w-full [overflow-wrap:anywhere]"><span>{label}</span></li>)}</ul>}{contentNote && <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{contentNote}</p>}{storyWarningLabels.includes('Warning details unavailable') && <a className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" href="/safety#safety-12">How WordWeft labels sensitive content</a>}</section>}
                         {!storyIsPrivateDraft && <a href={discussLink(book.id, null, isStoryAuthor)} className="ww-story-community-link"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>}
                         {storyIsPrivateDraft && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">This is a private draft. Publish it before sharing a public link.</p>}
-                        {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet" {...libraryNudgeInteraction}><span role="status">{canShareStory ? "Saved to your library. Share this story?" : "Saved to your library."}</span>{canShareStory && <button onClick={() => { setShowLibraryNudge(false); setIsShareModalOpen(true); }}>Share</button>}</div>}
+                        {!storyIsPrivateDraft && showLibraryNudge && <div className="ww-library-saved-nudge ww-arrive-quiet" {...libraryNudgeInteraction}><span role="status">{canShareStory ? "Saved to your library. Share this story?" : "Saved to your library."}</span>{canShareStory && <button type="button" aria-haspopup="dialog" onClick={event => {
+                            const button = storySignInActions.current.library;
+                            libraryShareReturnTarget.current = button && event.detail === 0 && document.activeElement === event.currentTarget
+                                ? { scope: bookAccessKey, button } : null;
+                            setShowLibraryNudge(false);
+                            setIsShareModalOpen(true);
+                        }}>Share</button>}</div>}
                     </div>
                     <aside ref={chapterRailRef} className="ww-story-contents-rail" aria-label="Table of contents"><span className="ww-page-eyebrow">Table of contents</span><h2>{chapterCountUnavailable ? 'Chapter count unavailable' : <>{book.chapters.length.toLocaleString()} {book.chapters.length === 1 ? 'chapter' : 'chapters'}{chapterRosterIncomplete ? ' shown' : ''}</>}</h2>{book.chapters.length > 0 ? <><p>{book.chapters.length > contentsPreviewLimit ? <>Showing the first {contentsPreviewLimit.toLocaleString()} of {book.chapters.length.toLocaleString()} {chapterRosterIncomplete ? 'loaded chapters' : 'chapters'}.{releasedChapterCount < book.chapters.length && <> {releasedChapterLabel}.</>}</> : releasedChapterCount < book.chapters.length ? <>{releasedChapterLabel}{(chapterRosterIncomplete || hasUnknownReleaseStatus) && '.'}</> : 'Read in chapter order.'}{chapterRosterIncomplete ? ' The full chapter list couldn’t be confirmed.' : hasUnknownReleaseStatus && ' Some chapter release statuses are unavailable.'}</p><div ref={chapterRailScrollRef} onKeyDown={moveChapterLinkFocus} role={chapterRailClips ? "region" : undefined} aria-label={chapterRailClips ? "Scrollable chapter preview" : undefined} tabIndex={chapterRailClips ? 0 : undefined} className="ww-story-contents-scroll rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{book.chapters.slice(0, contentsPreviewLimit).map((chapter, index) => <ChapterItem key={chapter.id} bookId={book.id} titleHeading="h3" chapter={chapter} index={index} signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus} progress={storyChapterDisplayProgress(chapter, readingProgress)} current={hasStartedReading && !hasFinishedShownChapters && resumeIndex === index} onRead={keyboard => handleReadChapterClick(index, keyboard, 'rail')} onToggleLike={id => handleToggleChapterLike(id, 'rail')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'rail')]} isLikePending={pendingChapterLikes.has(chapterLikeRequestKey(chapter.id))} reactionNeedsCheck={needsChapterLikeCheck.has(chapterLikeRequestKey(chapter.id))} />)}</div><button className="ww-story-view-contents" onClick={() => {
                         setChapterSearch(''); setActiveTab('Chapters');
