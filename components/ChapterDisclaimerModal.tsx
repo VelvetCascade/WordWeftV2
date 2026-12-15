@@ -3,12 +3,7 @@ import type { AgeRating, ContentWarning } from '../types';
 import { AgeRatingBadge } from './AgeRatingBadge';
 import { useDialog } from '../hooks/useDialog';
 
-const WARNING_LABELS: Record<ContentWarning, string> = {
-    VIOLENCE: 'Violence', GORE: 'Graphic injury or gore', STRONG_LANGUAGE: 'Strong language',
-    SEXUAL_CONTENT: 'Sexual content', ABUSE: 'Abuse or coercion', SELF_HARM: 'Self-harm',
-    SUBSTANCE_USE: 'Substance use', GRIEF: 'Grief or bereavement', DISCRIMINATION: 'Discrimination or hate',
-    FLASHING_IMAGES: 'Flashing images', OTHER: 'Other sensitive material',
-};
+import { contentWarningLabels as WARNING_LABELS } from '../seo/metadata.mjs';
 
 export const warningLabel = (warning: string) => WARNING_LABELS[warning as ContentWarning] || warning.replaceAll('_', ' ').toLowerCase().replace(/^./, c => c.toUpperCase());
 
