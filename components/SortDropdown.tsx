@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { ChevronDownIcon } from './icons/Icons';
 import { usePresence } from '../hooks/usePresence';
 
@@ -14,10 +14,21 @@ interface SortDropdownProps {
     label?: string;
 }
 
+function sortViewport() {
+    const visual = window.visualViewport;
+    const visibleTop = visual?.offsetTop ?? 0;
+    const visibleBottom = visibleTop + (visual?.height ?? window.innerHeight);
+    const header = document.querySelector('.v2-nav-wrap');
+    const dock = document.querySelector('.v2-bottom-nav');
+    return {
+        top: Math.max(visibleTop, header?.getBoundingClientRect().bottom ?? visibleTop) + 8,
+        bottom: Math.min(visibleBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : visibleBottom) - 8,
+    };
+}
+
 function revealSortControl(control: HTMLElement) {
     const bounds = control.getBoundingClientRect();
-    const top = 96;
-    const bottom = window.innerHeight - (window.matchMedia('(max-width: 767px)').matches ? 68 : 12);
+    const { top, bottom } = sortViewport();
     if (bounds.top < top) {
         window.scrollBy({ top: bounds.top - top, behavior: 'instant' });
     } else if (bounds.bottom > bottom) {
@@ -40,7 +51,6 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
         const inset = 3;
         if (optionBox.bottom > menuBox.bottom - inset) menu.scrollTop += optionBox.bottom - menuBox.bottom + inset;
         else if (optionBox.top < menuBox.top + inset) menu.scrollTop -= menuBox.top - optionBox.top + inset;
-        revealSortControl(option);
     };
     const close = (restoreFocus = false) => {
         setIsOpen(false);
@@ -62,12 +72,43 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
         return () => document.removeEventListener('pointerdown', handleClickOutside);
     }, [isOpen]);
 
-    useEffect(() => {
-        if (!isOpen) return;
-        const frame = requestAnimationFrame(() => {
-            focusSortOption(menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') || menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]'));
-        });
-        return () => cancelAnimationFrame(frame);
+    useLayoutEffect(() => {
+        const menu = menuRef.current;
+        const trigger = triggerRef.current;
+        if (!isOpen || !menu || !trigger) return;
+        const first = menu.querySelector<HTMLElement>('[role="menuitemradio"]');
+        const placeMenu = () => {
+            const bounds = trigger.getBoundingClientRect();
+            const { top, bottom } = sortViewport();
+            const gap = 8;
+            const above = Math.max(0, bounds.top - top - gap);
+            const below = Math.max(0, bottom - bounds.bottom - gap);
+            const minRow = (first?.offsetHeight ?? 44) + 8;
+            const overlap = Math.max(above, below) < minRow;
+            const opensUp = !overlap && menu.scrollHeight + 2 > below && above > below;
+            menu.style.top = overlap ? `${top - bounds.top}px` : opensUp ? 'auto' : 'calc(100% + 8px)';
+            menu.style.bottom = opensUp ? 'calc(100% + 8px)' : 'auto';
+            menu.style.marginTop = '0';
+            menu.style.maxHeight = `${Math.max(0, overlap ? bottom - top : opensUp ? above : below)}px`;
+            if (document.activeElement instanceof HTMLElement && menu.contains(document.activeElement)) {
+                focusSortOption(document.activeElement);
+            }
+        };
+        revealSortControl(trigger);
+        placeMenu();
+        focusSortOption(menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? first);
+        const size = typeof ResizeObserver === 'function' ? new ResizeObserver(placeMenu) : null;
+        size?.observe(trigger);
+        if (first) size?.observe(first);
+        window.addEventListener('scroll', placeMenu, { passive: true });
+        window.addEventListener('resize', placeMenu);
+        window.visualViewport?.addEventListener('resize', placeMenu);
+        return () => {
+            size?.disconnect();
+            window.removeEventListener('scroll', placeMenu);
+            window.removeEventListener('resize', placeMenu);
+            window.visualViewport?.removeEventListener('resize', placeMenu);
+        };
     }, [isOpen]);
 
     const keyboard = (event: React.KeyboardEvent) => {
