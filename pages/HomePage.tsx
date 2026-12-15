@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
@@ -291,8 +292,13 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       } else {
         navigateToFullSearch();
       }
-    } else if (e.key === 'Escape' && isFocused && meetsMinimumSearchLength(query)) {
+    } else if (e.key === 'Escape' && (pasteTooLong || (isFocused && meetsMinimumSearchLength(query)))) {
       e.preventDefault();
+      if (e.repeat) return;
+      if (pasteTooLong) {
+        setPasteTooLong(false);
+        return;
+      }
       revealInlineSearchField();
       setIsFocused(false);
       setSelectedIndex(-1);
@@ -385,6 +391,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                 if (field.value.length - (end - start) + text.length > HOME_SEARCH_LIMIT) {
                   event.preventDefault();
                   setPasteTooLong(true);
+                  revealPlanningFieldFeedback(field, 'home-query-paste-limit');
                 } else if (text !== raw) {
                   event.preventDefault();
                   field.setRangeText(text, start, end, 'end');

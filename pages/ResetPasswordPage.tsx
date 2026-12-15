@@ -1,3 +1,4 @@
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import '../styles/account-v2.css';
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
@@ -58,6 +59,11 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         setCapsLockField(event.getModifierState('CapsLock') ? field : null);
     const newPasswordInput = useRef<HTMLInputElement>(null);
     const confirmPasswordInput = useRef<HTMLInputElement>(null);
+    useLayoutEffect(() => {
+        if (!capsLockField) return;
+        const field = (capsLockField === 'new' ? newPasswordInput : confirmPasswordInput).current;
+        if (field) revealPlanningFieldFeedback(field, capsLockField === 'new' ? 'ww-new-password-caps' : 'ww-confirm-password-caps');
+    }, [capsLockField]);
     useLayoutEffect(() => {
         if (!pasteLimitField) return;
         const field = (pasteLimitField.field === 'new' ? newPasswordInput : confirmPasswordInput).current;
@@ -302,8 +308,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             {showNewPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
-                                    {renderPasteWarning('new')}
                                     {capsLockField === 'new' && <p id="ww-new-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
+                                    {renderPasteWarning('new')}
                                     {requirementsError && <p id="ww-reset-requirements-error" ref={passwordRequirementsNotice} role="alert" className="mt-2 text-xs font-semibold text-danger dark:text-red-300">{PASSWORD_REQUIREMENTS}</p>}
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
                                         <h2 className="mb-2 text-sm font-semibold">Password requirements</h2>
@@ -367,10 +373,10 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             {showConfirmPassword ? 'Hide' : 'Show'}
                                         </button>
                                     </div>
+                                    {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                     {renderPasteWarning('confirm')}
                                 </div>
 
-                                {capsLockField === 'confirm' && <p id="ww-confirm-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                 {showConfirmationHint && <p ref={confirmationNotice} id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger dark:text-red-300">The confirmation doesn’t match your new password yet.</p>}
                                 {confirmationMatches && <p ref={confirmationNotice} id="ww-reset-confirmation-match" role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Passwords match.</p>}
                                 {visibleError && <p id="ww-reset-error" ref={resetError} role="alert" dir="auto" className="text-center text-xs text-danger dark:text-red-300 font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}{visibleError === UNCONFIRMED_RESET && <> <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Request a new reset link</a></>}</p>}
