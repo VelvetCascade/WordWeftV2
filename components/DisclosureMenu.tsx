@@ -1,6 +1,18 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
+function disclosureViewport() {
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop ?? 0;
+    const bottom = top + (viewport?.height ?? window.innerHeight);
+    const header = document.querySelector('.v2-nav-wrap');
+    const dock = document.querySelector('.v2-bottom-nav');
+    return {
+        safeTop: Math.max(top, header?.getClientRects().length ? header.getBoundingClientRect().bottom : top) + 6,
+        safeBottom: Math.min(bottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : bottom) - 6,
+    };
+}
+
 /** A compact action disclosure that closes predictably and stays within the app viewport. */
 export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode; className?: string; contentClassName?: string }> = ({ label, children, className = '', contentClassName = '' }) => {
     const root = useRef<HTMLDetailsElement>(null);
@@ -36,15 +48,13 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
             const rightEdge = Math.min(innerWidth - 8, Math.max(frame.right, panelWidth + 8));
             const inset = frame.right - rightEdge;
             setRightInset(inset === 0 ? undefined : inset);
-            const nav = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect().height || 0;
-            const safeTop = 96;
-            const safeBottom = innerHeight - nav - 8;
+            const { safeTop, safeBottom } = disclosureViewport();
             const below = safeBottom - anchor.bottom - 4;
             const above = anchor.top - safeTop - 4;
             if (Math.max(above, below) < 58) {
                 setPlacement('overlap');
                 setOverlapTop(safeTop - frame.top);
-                setMaxHeight(Math.max(44, safeBottom - safeTop));
+                setMaxHeight(Math.max(0, safeBottom - safeTop));
                 return;
             }
             const up = content.current.scrollHeight > below && above > below;
@@ -53,9 +63,17 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
             setMaxHeight(up ? above : below);
         };
         position();
+        const viewport = window.visualViewport;
         window.addEventListener('resize', position);
         window.addEventListener('scroll', position, true);
-        return () => { window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true); };
+        viewport?.addEventListener('resize', position);
+        viewport?.addEventListener('scroll', position);
+        return () => {
+            window.removeEventListener('resize', position);
+            window.removeEventListener('scroll', position, true);
+            viewport?.removeEventListener('resize', position);
+            viewport?.removeEventListener('scroll', position);
+        };
     }, [open]);
     useEffect(() => {
         if (!open) return;
@@ -68,8 +86,8 @@ export const DisclosureMenu: React.FC<{ label: string; children: React.ReactNode
                 const anchor = trigger.current;
                 if (anchor) {
                     const bounds = anchor.getBoundingClientRect();
-                    const dockHeight = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect().height || 0;
-                    if (bounds.top < 96 || bounds.bottom > innerHeight - dockHeight - 8) {
+                    const { safeTop, safeBottom } = disclosureViewport();
+                    if (bounds.top < safeTop || bounds.bottom > safeBottom) {
                         anchor.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
                     }
                 }
