@@ -427,3 +427,17 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep artwork and license attribution links easy to tap without enlarging the credits text. */
+@media (max-width: 760px), (pointer: coarse) {
+  .v2-artwork-credits a {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+  .v2-artwork-credits > p a { justify-content: center; }
+}
