@@ -11,7 +11,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { ImageUpload } from '../components/ImageUpload';
 import { ResilientImage } from '../components/ResilientImage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { getReturnNavigation, goBackOrReplace } from '../utils/navigation';
+import { getReturnNavigation, goBackOrReplace, isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/quality.css';
 import { MAX_FAVORITE_GENRES } from '../utils/onboarding';
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
@@ -229,7 +229,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const focusNewSection = useRef(false);
   const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
     const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
-    return section === 'security' || section === 'preferences' ? section : savedSettings?.activeSection ?? 'profile';
+    const restored = savedSettings?.activeSection;
+    if ((restored === 'profile' || restored === 'preferences' || restored === 'security') && isCurrentHistoryTraversal()) return restored;
+    return section === 'security' || section === 'preferences' ? section : restored ?? 'profile';
   });
   useLayoutEffect(() => {
     const field = birthDateInput.current;
