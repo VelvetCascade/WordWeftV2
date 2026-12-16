@@ -632,6 +632,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const [rankedGenresError, setRankedGenresError] = useState('');
   const [genresAttempt, setGenresAttempt] = useState(0);
   const [unavailableGenreArt, setUnavailableGenreArt] = useState<Set<string>>(() => new Set());
+  const [genreArtworkAttempts, setGenreArtworkAttempts] = useState<Record<string, number>>({});
   const genresHeading = useRef<HTMLHeadingElement>(null);
   const rankedGenreRetryButton = useRef<HTMLButtonElement>(null);
   const firstRecoveredGenre = useRef<HTMLAnchorElement>(null);
@@ -1005,6 +1006,26 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     const artwork = getGenreArtwork(genre.readableName);
     return artwork ? [[artwork.file, artwork] as const] : [];
   })).values());
+  const failedGenreArtwork = featuredArtwork.filter(artwork => unavailableGenreArt.has(artwork.file));
+  const retryGenreArtwork = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!failedGenreArtwork.length) return;
+    const files = new Set(failedGenreArtwork.map(artwork => artwork.file));
+    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+      const firstAffected = featuredGenres.findIndex(genre => {
+        const art = getGenreArtwork(genre.readableName);
+        return !!art && files.has(art.file);
+      });
+      const target = genreStrip.current?.querySelectorAll<HTMLAnchorElement>('a[data-home-genre]')[firstAffected];
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+    setGenreArtworkAttempts(current => {
+      const versions = { ...current };
+      for (const file of files) versions[file] = (versions[file] ?? 0) + 1;
+      return versions;
+    });
+    setUnavailableGenreArt(current => new Set([...current].filter(file => !files.has(file))));
+  };
   const spotlight = books[0]?.author;
   const spotlightName = typeof spotlight?.name === 'string' ? decodeDisplayEntities(spotlight.name).trim() : '';
   const spotlightId = typeof spotlight?.id === 'string' ? spotlight.id.trim() : '';
@@ -1066,12 +1087,16 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
           rememberGenreTile(event, genre.name);
           trackEvent('navigation','genre_card_click',genre.name);
         }}>
-          {art ? <img src={art.file} alt="" loading="lazy" onError={() => {
+          {art ? <img src={genreArtworkAttempts[art.file] ? `${art.file}?retry=${genreArtworkAttempts[art.file]}` : art.file} alt="" loading="lazy" onError={() => {
             setUnavailableGenreArt(previous => previous.has(art.file) ? previous : new Set(previous).add(art.file));
           }} style={art.position ? { objectPosition: art.position } : undefined} /> : <i aria-hidden="true">{firstGenreSymbol(genre.readableName)}</i>}
           <span><bdi dir="auto">{genre.readableName}</bdi><small>{Number.isSafeInteger(genre.bookCount) && genre.bookCount >= 0 ? `${genre.bookCount.toLocaleString()} ${genre.bookCount === 1 ? 'story' : 'stories'}` : 'Story count unavailable'}</small></span>
         </a>;
       })}</div>
+      {!!failedGenreArtwork.length && <div className="mt-3 flex flex-wrap items-center gap-2">
+        <p id="home-genre-art-unavailable" className="text-sm text-text-body dark:text-dark-text-body" role="status">Some genre artwork couldn’t load. You can still browse the genres.</p>
+        <button type="button" className="v2-button secondary min-h-11" aria-describedby="home-genre-art-unavailable" onClick={retryGenreArtwork}>Retry genre artwork</button>
+      </div>}
       {!!featuredArtwork.length && <details className="v2-artwork-credits" onKeyDown={event => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
         event.preventDefault();
