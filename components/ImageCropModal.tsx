@@ -738,7 +738,13 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 </div>
 
                 {/* ── Body ─────────────────────────────────────────────── */}
-                {exportError && <p className="shrink-0 px-4 py-2 text-sm font-semibold text-danger dark:text-red-300" role="alert">{exportError}</p>}
+                {exportError && <div className="flex shrink-0 items-center gap-2 px-3 py-1.5">
+                    <p className="min-w-0 flex-1 text-sm font-semibold text-danger dark:text-red-300 [@media(max-height:250px)]:text-xs" role="alert">{exportError}</p>
+                    <button type="button" className="crop-toolbar-btn min-h-11 shrink-0" aria-label="Dismiss crop error" onClick={() => {
+                        setExportError('');
+                        requestAnimationFrame(() => exportButton.current?.focus({ preventScroll: true }));
+                    }}>Dismiss</button>
+                </div>}
                 <div className="crop-modal-body">
 
                     {/* Crop canvas area */}
