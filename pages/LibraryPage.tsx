@@ -341,10 +341,10 @@ const libraryQueryPaste = (event: React.ClipboardEvent<HTMLInputElement>, limit:
 
 const LIBRARY_BATCH_SIZE = 20;
 const LIBRARY_SELECTION_LIMIT = 100;
-type ShelfChangePreview = { shelfId: string; shelfName: string; bookIds: string[]; previewTitles: string[] };
+type ShelfChangePreview = { shelfId: string; shelfName: string; bookIds: string[]; previewStories: { title: string; author: string | null }[] };
 const ShelfStoryTitlePreview = ({ change }: { change: ShelfChangePreview }) => <span className="my-2 block">
-    {change.previewTitles.map((title, index) => <span key={change.bookIds[index]} className="block">• <bdi dir="auto">{title}</bdi></span>)}
-    {change.bookIds.length > change.previewTitles.length && <span className="block">And {(change.bookIds.length - change.previewTitles.length).toLocaleString()} more.</span>}
+    {change.previewStories.map(({ title, author }, index) => <span key={change.bookIds[index]} className="block">• <bdi dir="auto">{title}</bdi>{author && <> by <bdi dir="auto">{author}</bdi></>}</span>)}
+    {change.bookIds.length > change.previewStories.length && <span className="block">And {(change.bookIds.length - change.previewStories.length).toLocaleString()} more.</span>}
 </span>;
 
 export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => void }> = ({ user, onUserUpdate }) => {
@@ -690,14 +690,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             setActionStatus('');
         } finally { shelfMutationInFlight.current = false; setBulkAction(null); }
     };
-    const previewStoryTitles = (bookIds: string[]) => bookIds.slice(0, 3).map(id =>
-        libraryStoryTitle(allBooks.find(story => story.id === id)?.title));
+    const previewShelfStories = (bookIds: string[]) => bookIds.slice(0, 3).map(id => {
+        const story = allBooks.find(book => book.id === id);
+        return { title: libraryStoryTitle(story?.title), author: knownLibraryTitle(story?.author?.name) };
+    });
     const removeSelectionFromShelf = (event: React.MouseEvent<HTMLButtonElement>) => {
         const shelf = customShelves.find(item => item.id === bulkShelfId);
         if (!shelf || !removableSelected.length || bulkBusy) return;
         if (removableSelected.length === 1) { void organizeSelected('REMOVE', undefined, event.detail === 0 ? event.currentTarget : undefined); return; }
         setShelfRemovalError('');
-        setPendingShelfRemoval({ shelfId: shelf.id, shelfName: shelf.name, bookIds: removableSelected, previewTitles: previewStoryTitles(removableSelected) });
+        setPendingShelfRemoval({ shelfId: shelf.id, shelfName: shelf.name, bookIds: removableSelected, previewStories: previewShelfStories(removableSelected) });
     };
     const addSelectionToShelf = (event: React.MouseEvent<HTMLButtonElement>) => {
         const shelf = customShelves.find(item => item.id === bulkShelfId);
@@ -705,7 +707,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (!shelf || newCount === 0 || bulkBusy || !hasKnownShelfVisibility(shelf.visibility)) return;
         if (shelf?.visibility === 'PUBLIC' && newCount > 0) {
             setPublicAddError('');
-            setPendingPublicAdd({ shelfId: shelf.id, shelfName: shelf.name, bookIds: addableSelected, previewTitles: previewStoryTitles(addableSelected) });
+            setPendingPublicAdd({ shelfId: shelf.id, shelfName: shelf.name, bookIds: addableSelected, previewStories: previewShelfStories(addableSelected) });
         } else {
             void organizeSelected('ADD', undefined, event.detail === 0 ? event.currentTarget : undefined);
         }
