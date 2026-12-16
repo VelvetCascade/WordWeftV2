@@ -1,5 +1,5 @@
 /* Keep the lesson readable even on the narrower landscape phone sizes. */
-@media (orientation: landscape) and (min-width: 360px) and (max-width: 479px) and (max-height: 250px),
+@media (orientation: landscape) and (min-width: 280px) and (max-width: 479px) and (max-height: 250px),
        (orientation: landscape) and (min-width: 480px) and (max-width: 680px) and (max-height: 420px) {
   .ww-writing-tour .ww-writing-tour-body {
     display: grid;
@@ -37,7 +37,7 @@
 }
 
 /* On the shortest split screens, give the lesson the space used by the eyebrow and heading margins. */
-@media (orientation: landscape) and (min-width: 360px) and (max-width: 479px) and (max-height: 250px) {
+@media (orientation: landscape) and (min-width: 280px) and (max-width: 479px) and (max-height: 250px) {
   .ww-writing-tour .ww-writing-tour-header > div > span {
     display: none;
   }
@@ -54,5 +54,17 @@
   html .ww-writing-tour .ww-writing-tour-content h3 {
     font-size: 18px;
     margin-block-end: 6px;
+  }
+}
+
+/* Save space for the lesson without reducing tap targets in a short split view. */
+@media (orientation: landscape) and (min-width: 280px) and (max-width: 359px) and (max-height: 225px) {
+  .ww-writing-tour .ww-writing-tour-body {
+    grid-template-columns: clamp(108px, 38vw, 140px) minmax(0, 1fr);
+  }
+
+  .ww-writing-tour .ww-writing-tour-header,
+  .ww-writing-tour .ww-writing-tour-footer {
+    padding-block: 4px;
   }
 }
