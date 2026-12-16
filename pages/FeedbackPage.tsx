@@ -171,7 +171,21 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             active.scrollIntoView({ block: 'nearest', behavior: 'instant' });
             return;
         }
-        confirmationHeading.current?.focus();
+        const heading = confirmationHeading.current;
+        if (!heading) return;
+        heading.focus({ preventScroll: true });
+        const viewport = window.visualViewport;
+        const offset = viewport?.offsetTop ?? 0;
+        const end = offset + (viewport?.height ?? window.innerHeight);
+        const nav = document.querySelector('.v2-nav-wrap');
+        const dock = document.querySelector('.v2-bottom-nav');
+        const top = Math.max(offset, nav?.getClientRects().length ? nav.getBoundingClientRect().bottom : offset);
+        const bottom = Math.min(end, dock?.getClientRects().length ? dock.getBoundingClientRect().top : end);
+        const bounds = heading.getBoundingClientRect();
+        if (bounds.top < top || bounds.bottom > bottom) {
+            const visibleTop = top + Math.max(0, (bottom - top - bounds.height) / 2);
+            window.scrollBy({ top: bounds.top - visibleTop, behavior: 'instant' });
+        }
     }, [submitted, draftOwner, receiptKey]);
     const [incidentId] = useState(latestSupportIncident);
     const [incidentChoice, setIncidentChoice] = useState<{ owner: string | null; id: string } | null>(() =>
