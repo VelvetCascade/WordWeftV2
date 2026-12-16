@@ -762,13 +762,18 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const explanation = panel?.querySelector<HTMLElement>('#new-library-shelf-public-explanation');
         if (!isCreateShelfOpen || newShelfVisibility !== 'PUBLIC' || !panel || !option || !explanation
             || document.activeElement !== option) return;
-        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const panelTop = panel.getBoundingClientRect().top + panel.clientTop;
+        const header = panel.firstElementChild;
         const actions = panel.querySelector<HTMLElement>('[data-create-shelf-actions]');
-        const bottom = Math.min(top + panel.clientHeight, actions?.getBoundingClientRect().top ?? Infinity);
-        const optionTop = (option.closest('label') ?? option).getBoundingClientRect().top;
+        const headerBottom = header && getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : panelTop;
+        const actionsTop = actions && getComputedStyle(actions).position === 'sticky' ? actions.getBoundingClientRect().top : Infinity;
+        const top = Math.max(panelTop, headerBottom) + 2;
+        const bottom = Math.min(panelTop + panel.clientHeight, actionsTop) - 2;
+        const row = (option.closest('label') ?? option).getBoundingClientRect();
         const explanationBottom = explanation.getBoundingClientRect().bottom;
-        const shift = optionTop < top || explanationBottom - optionTop > bottom - top - 8
-            ? optionTop - top - 4 : Math.max(0, explanationBottom - bottom + 4);
+        const lastVisible = explanationBottom - row.top <= bottom - top ? explanationBottom : row.bottom;
+        const shift = row.top < top || lastVisible - row.top > bottom - top
+            ? row.top - top : Math.max(0, lastVisible - bottom);
         if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
     }, [createShelfDialogRef, isCreateShelfOpen, newShelfVisibility]);
     const createShelfTrigger = React.useRef<HTMLButtonElement>(null);

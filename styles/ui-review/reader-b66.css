@@ -29,3 +29,13 @@
     margin-top: 8px;
   }
 }
+
+/* Leave room for the privacy choice and its explanation under the pinned heading. */
+@media (max-height: 250px) {
+  .ww-library-v2 [role="dialog"][aria-labelledby="create-shelf-title"] > div:first-child {
+    padding-block: 4px;
+  }
+  .ww-library-v2 [role="dialog"][aria-labelledby="create-shelf-title"] > div:first-child .ww-page-eyebrow {
+    display: none;
+  }
+}
