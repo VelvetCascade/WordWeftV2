@@ -399,7 +399,20 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         setFilter('all');
         if (keyboard) requestAnimationFrame(() => {
             if (document.activeElement !== document.body) return;
-            storiesSection.current?.querySelector<HTMLAnchorElement>('.ww-studio-story-copy a[href]')?.focus();
+            const result = storiesSection.current?.querySelector<HTMLAnchorElement>('a[data-studio-story-title]');
+            if (!result) return;
+            result.focus({ preventScroll: true });
+            const viewport = window.visualViewport;
+            const viewportTop = viewport?.offsetTop ?? 0;
+            const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+            const header = document.querySelector('.v2-nav-wrap');
+            const dock = document.querySelector('.v2-bottom-nav');
+            const top = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop) + 8;
+            const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
+            const bounds = result.getBoundingClientRect();
+            const shift = bounds.top < top || bounds.height > bottom - top
+                ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+            if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
         });
     };
     const emptyStatusFilter = !storySearchQuery && filter !== 'all' && allBooks.length > 0;
