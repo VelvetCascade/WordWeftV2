@@ -11,7 +11,7 @@ import { useDialog } from '../hooks/useDialog';
 import { PlanningLoadState } from './PlanningLoadState';
 import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 
-interface NoteListProps { bookId: string; ownerId: string; chapterId?: string; chapterTitle?: string; compact?: boolean; initialScope?: 'story' | 'chapter'; onScopeChange?: (scope: 'story' | 'chapter') => void; }
+interface NoteListProps { bookId: string; ownerId: string; chapterId?: string; chapterTitle?: string; compact?: boolean; initialScope?: 'story' | 'chapter'; onScopeChange?: (scope: 'story' | 'chapter') => void; searchEntryId?: string; }
 const emptyNote = { title: '', content: '' };
 const NOTE_TITLE_LIMIT = 100;
 const NOTE_LIMIT = 10_000;
@@ -97,7 +97,11 @@ function focusVisibleNoteTarget(target: HTMLElement) {
     }
 }
 
-export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, chapterTitle, compact = false, initialScope, onScopeChange }) => {
+// A notebook search may contain private text. Keep it in tab memory only.
+const recentNotebookSearches = new Map<string, string>();
+const NOTE_SEARCH_ENTRY_LIMIT = 24;
+
+export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, chapterTitle, compact = false, initialScope, onScopeChange, searchEntryId }) => {
     const availableChapterId = chapterId && chapterId !== 'new' ? chapterId : undefined;
     const [scope, setScope] = useState<'story' | 'chapter'>(initialScope || (availableChapterId ? 'chapter' : 'story'));
     const scopedChapterId = scope === 'chapter' ? availableChapterId : undefined;
@@ -146,7 +150,18 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         receipt.focus({ preventScroll: true });
         receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [busyAction, success]);
-    const [query, setQuery] = useState('');
+    const searchKey = searchEntryId && JSON.stringify([ownerId, bookId, searchEntryId]);
+    const [query, updateQuery] = useState(() => searchKey ? recentNotebookSearches.get(searchKey) ?? '' : '');
+    const setQuery = (next: string) => {
+        updateQuery(next);
+        if (!searchKey) return;
+        recentNotebookSearches.delete(searchKey);
+        if (next) recentNotebookSearches.set(searchKey, next);
+        if (recentNotebookSearches.size > NOTE_SEARCH_ENTRY_LIMIT) {
+            const oldest = recentNotebookSearches.keys().next().value;
+            if (oldest !== undefined) recentNotebookSearches.delete(oldest);
+        }
+    };
     const [compositionDraft, setCompositionDraft] = useState<string | null>(null);
     const composingNotesSearch = useRef(false);
     const noteSearch = useRef<HTMLInputElement>(null);
@@ -209,7 +224,14 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         if (error && document.activeElement === expandedHeading.current) expandedSaveError.current?.focus();
     }, [busyAction, error, expanded]);
     const prefix = useId();
-    useEffect(() => { setEditing(null); setDeleteTarget(null); setDeleteError(''); setExpanded(false); setError(''); setSuccess(''); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); }, [bookId, chapterId, ownerId]);
+    const noteIdentity = JSON.stringify([bookId, chapterId, ownerId]);
+    const lastNoteIdentity = useRef(noteIdentity);
+    useEffect(() => {
+        if (lastNoteIdentity.current === noteIdentity) return;
+        lastNoteIdentity.current = noteIdentity;
+        setEditing(null); setDeleteTarget(null); setDeleteError(''); setExpanded(false); setError(''); setSuccess('');
+        composingNotesSearch.current = false; setCompositionDraft(null); updateQuery('');
+    }, [noteIdentity]);
     useEffect(() => { if (!availableChapterId) setScope('story'); }, [availableChapterId]);
     const changeScope = (next: 'story' | 'chapter') => { setScope(next); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); setSuccess(''); onScopeChange?.(next); };
     const closeEditor = () => { setEditing(null); setExpanded(false); setError(''); };

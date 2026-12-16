@@ -946,6 +946,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const readTab = (): Tab => { const value = new URLSearchParams(window.location.search).get('tab'); return value === 'characters' || value === 'scenes' || value === 'notes' || value === 'bible' ? value : 'chapters'; };
     const [activeTab, setActiveTab] = useState<Tab>(readTab);
+    const notebookEntry = readHistoryState().wordWeftEntryId;
+    const notebookEntryId = typeof notebookEntry === 'string' ? notebookEntry : undefined;
     useEffect(() => { const sync = () => setActiveTab(readTab()); window.addEventListener('wordweft:navigate', sync); window.addEventListener('popstate', sync); return () => { window.removeEventListener('wordweft:navigate', sync); window.removeEventListener('popstate', sync); }; }, [bookId]);
     const [deleteChapterTarget, setDeleteChapterTarget] = useState<{ id: string; title: string; readerHistory: 'live' | 'previous' | 'none' } | null>(null);
     const [deleteChapterError, setDeleteChapterError] = useState('');
@@ -1911,7 +1913,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 {activeTab === 'characters' && <CharacterList bookId={bookId} ownerId={currentUser.id} compact />}
                 {activeTab === 'scenes' && <SceneList key={bookId} bookId={bookId} ownerId={currentUser.id} chapters={book.chapters} compact />}
                 {activeTab === 'bible' && <StoryBible key={bookId} bookId={bookId} ownerId={currentUser.id} chapters={book.chapters} />}
-                {activeTab === 'notes' && <NoteList bookId={bookId} ownerId={currentUser.id} compact />}
+                {activeTab === 'notes' && <NoteList key={notebookEntryId} searchEntryId={notebookEntryId} bookId={bookId} ownerId={currentUser.id} compact />}
             </div>
 
             <EditBookModal
