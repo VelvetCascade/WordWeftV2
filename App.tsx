@@ -745,8 +745,10 @@ const App: React.FC = () => {
         return <FoundingWritersPage key={currentUser?.id || 'guest'} currentUser={currentUser} />;
       case 'admin-founding-writers':
         return <FoundingWriterAdminPage isAdmin={currentUser?.roles?.includes('ROLE_ADMIN') === true} />;
-      case 'admin-console':
-        return <AdminConsolePage isAdmin={currentUser?.roles?.includes('ROLE_ADMIN') === true} />;
+      case 'admin-console': {
+        const isAdmin = currentUser?.roles?.includes('ROLE_ADMIN') === true;
+        return <AdminConsolePage key={isAdmin ? currentUser?.id : 'no-admin'} isAdmin={isAdmin} />;
+      }
       case 'reset-password':
         return <ResetPasswordPage token={page.token} />;
       default:

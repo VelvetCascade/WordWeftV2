@@ -377,7 +377,18 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     if (pending.target === 'trigger' && !reviewId) reviewTriggers.current.get(pending.id)?.focus();
   }, [reviewId, section]);
   const [reviewError, setReviewError] = useState('');
-  const [reason, setReason] = useState('');
+  // Reasons can contain sensitive moderation context. Keep each draft in
+  // this viewer’s mounted console, not in shared browser storage or the URL.
+  const [reasonDrafts, setReasonDrafts] = useState(() => new Map<string, string>());
+  const reason = reviewId ? reasonDrafts.get(reviewId) ?? '' : '';
+  const setReportReason = (id: string, value: string) => {
+    setReasonDrafts(previous => {
+      const next = new Map(previous);
+      if (value) next.set(id, value);
+      else next.delete(id);
+      return next;
+    });
+  };
   const [reasonPasteBlocked, setReasonPasteBlocked] = useState(false);
   const [reasonPasteAttempt, setReasonPasteAttempt] = useState(0);
   const reasonPasteNotice = useRef<HTMLParagraphElement>(null);
@@ -496,14 +507,17 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   }, [isAdmin, section, page, filter, debouncedQuery, directoryKey, reload]);
 
   const review = async (id: string, status: 'RESOLVED' | 'DISMISSED', trigger: HTMLButtonElement, keyboard: boolean) => {
-    if (reason.trim().length < 10 || saving) return;
+    if (reviewId !== id || reason.trim().length < 10 || saving) return;
     if (!window.confirm(`Mark this report as ${status.toLowerCase()}? This action will be recorded.`)) return;
     activeReviewAction.current = trigger;
     setSaving(true); setActionMessage(''); setReviewError('');
     try {
-      await resolveAdminReport(id, status, reason.trim());
+      const recorded = await resolveAdminReport(id, status, reason.trim());
+      if (recorded?.id !== id || recorded.status !== status) {
+        throw new Error('WordWeft couldn’t confirm this decision. Your draft reason is still here.');
+      }
       if (keyboard && document.activeElement === trigger) reportReceiptOrigin.current = trigger;
-      setReason(''); setReviewId(null); setActionMessage('The report has been reviewed and recorded.');
+      setReportReason(id, ''); setReviewId(null); setActionMessage('The report has been reviewed and recorded.');
       setReload(value => value + 1);
     } catch (cause) {
       setReviewError(cause instanceof Error ? cause.message : 'Could not update report.');
@@ -626,7 +640,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                 {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
                   <textarea id="ac-reason" ref={reviewReasonField} dir="auto" className="text-start [unicode-bidi:plaintext]" disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
                     aria-describedby={['ac-reason-count', reasonPasteBlocked ? 'ac-reason-paste' : '', reviewError ? 'ac-review-error' : ''].filter(Boolean).join(' ')}
-                    onChange={event => { setReason(event.target.value); setReviewError(''); setReasonPasteBlocked(false); }}
+                    onChange={event => { setReportReason(report.id, event.target.value); setReviewError(''); setReasonPasteBlocked(false); }}
                     onKeyDown={event => {
                       if (!reasonPasteBlocked || event.key !== 'Escape' || event.defaultPrevented || event.altKey || event.ctrlKey
                         || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
@@ -654,7 +668,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   <button type="button" className="aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={saving ? "ac-review-progress" : reviewError ? "ac-review-error" : undefined} onClick={event => void review(report.id, 'DISMISSED', event.currentTarget, event.detail === 0)}><XCircle size={16} /> Dismiss</button>
                   <button type="button" disabled={saving} onClick={event => {
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'trigger' };
-                    setReviewId(null); setReason(''); setReasonPasteBlocked(false);
+                    setReviewId(null); setReportReason(report.id, ''); setReasonPasteBlocked(false);
                   }}>Cancel</button></div>
                   {reviewError && <p id="ac-review-error" dir="auto" className="ac-decision-error mt-3 [overflow-wrap:anywhere]" role="alert">{reviewError}</p>}
                   {saving && <p id="ac-review-progress" role="status">Recording this decision…</p>}</div>
@@ -663,7 +677,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                     else reviewTriggers.current.delete(report.id);
                   }} onClick={event => {
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'reason' };
-                    setReviewId(report.id); setReason(''); setReviewError(''); setReasonPasteBlocked(false);
+                    setReviewId(report.id); setReviewError(''); setReasonPasteBlocked(false);
                   }}><span className="min-w-0 [overflow-wrap:anywhere]">Review report</span><ArrowRight size={16} className="shrink-0" aria-hidden="true" /></button>}
               </> : decisionKnown ? <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{report.resolutionReason || 'Decision recorded.'}</span></div> : <p className="ac-muted">WordWeft couldn’t confirm a decision for this report.</p>}
             </article>; })}
