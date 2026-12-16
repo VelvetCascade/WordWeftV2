@@ -733,12 +733,12 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     }}>Go to Quick Share</button>
                                 </div>
                             </div>}
-                            {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                            {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card image couldn’t load. You can still read it as text. <button ref={cardRetryButton} type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
                                 preserveCardRetryFocus(event);
                                 setCardAttempt(value => value + 1);
                             }}>Try again</button></p>}
                             {/* Canvas Preview */}
-                            {authorBooksStatus === 'ready' && <><div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
+                            {authorBooksStatus === 'ready' && <><div hidden={cardStatus === 'error'} className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
                                 {cardStatus === 'loading' && <div role="status" className="absolute inset-0 z-10 flex items-center justify-center px-6 text-center text-sm font-semibold text-white">Preparing your portfolio card…</div>}
                                 <canvas
                                     ref={canvasRef}
@@ -750,7 +750,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 />
                             </div>
 
-                            <button
+                            {cardStatus !== 'error' && <button
                                 ref={cardDownloadButton}
                                 onClick={handleDownloadCanvas}
                                 aria-describedby={cardDownloadMessage ? `${tabId}-portfolio-download-result` : undefined}
@@ -758,10 +758,10 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                 className="mt-6 w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold max-[180px]:px-0 max-[180px]:text-[10px] [overflow-wrap:anywhere] text-white transition-colors hover:bg-primary disabled:opacity-50 flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 {cardStatus === 'loading' ? 'Preparing card…' : cardDownloadMessage === 'error' ? 'Retry card download' : 'Download Card'}
-                            </button>
+                            </button>}
                             {cardDownloadMessage === 'requested' && <p ref={cardDownloadNotice} id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
                             {cardDownloadMessage === 'error' && <p ref={cardDownloadNotice} id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
-                            {cardStatus === 'ready' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] max-[180px]:!px-[3px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
+                            {cardStatus !== 'loading' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] max-[180px]:!px-[3px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
                                 if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing
                                     || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 event.preventDefault();
