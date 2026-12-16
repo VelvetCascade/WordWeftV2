@@ -86,6 +86,7 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
             const attempt=refreshBibleAttempt.current;
             api.getBookById(bookId).then(book=>{
                 if(book?.id!==bookId||!Array.isArray(book.chapters))throw new Error('Chapter choices could not load.');
+                if(book.chapterRosterIncomplete)throw new Error('Some chapter choices couldn’t load.');
                 if(active){
                     setChapterRoster({bookId,chapters:book.chapters});
                     setBibleRoster({bookId,chapters:book.chapters,attempt});
