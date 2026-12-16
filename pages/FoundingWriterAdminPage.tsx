@@ -80,24 +80,27 @@ const ReviewCard: React.FC<{
     setStatus(local => local === previous.status ? latest.status : local);
     setNotes(local => local === previous.notes ? latest.notes : local);
   }, [application.status, application.adminNotes]);
-  const isDirty = status !== application.status || notes !== (application.adminNotes || '');
+  const [savedVersion, setSavedVersion] = useState<{ status: FoundingWriterApplicationStatus; notes: string } | null>(null);
+  const isDirty = status !== (savedVersion?.status ?? application.status) || notes !== (savedVersion?.notes ?? application.adminNotes ?? '');
   useEffect(() => {
     onDirty(application.id, isDirty);
     return () => onDirty(application.id, false);
   }, [application.id, isDirty, onDirty]);
   const [saving, setSaving] = useState(false);
+  const [needsSaveCheck, setNeedsSaveCheck] = useState(false);
   const savingReview = useRef(false);
   const [message, setMessage] = useState('');
   React.useLayoutEffect(() => {
-    if (!isDirty && !saving) {
+    if (!isDirty && !saving && !needsSaveCheck) {
       // A failure describes the draft we sent, not the confirmed values
       // after the reviewer has undone all of their edits.
       setMessage(current => current === 'Review saved.' ? current : '');
     }
-  }, [isDirty, saving]);
+  }, [isDirty, needsSaveCheck, saving]);
   const saveFeedback = useRef<HTMLParagraphElement>(null);
   const saveControl = useRef<HTMLButtonElement>(null);
   const saveStatusId = `${reviewNotesId}-save-status`;
+  const saveErrorId = `${reviewNotesId}-save-error`;
   const hasSaveStatus = saving || message === 'Review saved.';
   React.useLayoutEffect(() => {
     const button = saveControl.current;
@@ -109,10 +112,14 @@ const ReviewCard: React.FC<{
     const trigger = keyboardSaveTrigger.current;
     keyboardSaveTrigger.current = null;
     if (message === 'Review saved.' || document.activeElement !== trigger) return;
+    if (needsSaveCheck) {
+      revealPlanningFieldFeedback(trigger, saveErrorId);
+      return;
+    }
     const feedback = saveFeedback.current;
     feedback?.focus({ preventScroll: true });
     feedback?.scrollIntoView({ block: 'center', behavior: 'instant' });
-  }, [message, saving]);
+  }, [message, needsSaveCheck, saveErrorId, saving]);
   const clearSaveReceipt = () => setMessage(previous => previous === 'Review saved.' ? '' : previous);
   const [downloading, setDownloading] = useState(false);
   const downloadingFile = useRef(false);
@@ -133,23 +140,56 @@ const ReviewCard: React.FC<{
     finally { downloadingFile.current = false; setDownloading(false); }
   };
 
-  const save = async () => {
-    if (savingReview.current || !isDirty) return;
+  const saveOrCheck = async () => {
+    if (savingReview.current || (!isDirty && !needsSaveCheck)) return;
     savingReview.current = true;
     setSaving(true);
     setMessage('');
     try {
-      const updated = await updateFoundingWriterApplication(application.id, status, notes);
-      if (!updated || updated.id !== application.id || updated.status !== status || (updated.adminNotes || "").trim() !== notes.trim()) {
-        setMessage("WordWeft didn’t confirm this review. Your edits stay here so you can try again.");
-        return;
+      let updated: FoundingWriterApplication;
+      if (needsSaveCheck) {
+        // A review may have moved into a different status after the write.
+        // Read the existing review, rather than issuing the write again.
+        const rows = await getFoundingWriterApplications();
+        const matches = Array.isArray(rows) ? rows.filter(row => row?.id === application.id) : [];
+        const match = matches.length === 1 ? matches[0] : undefined;
+        if (!match || !Object.prototype.hasOwnProperty.call(statusLabels, match.status)
+            || !('adminNotes' in match) || (match.adminNotes !== null && typeof match.adminNotes !== 'string')) {
+          setMessage('WordWeft still couldn’t confirm what’s saved. Your edits are still here. Check the saved review again.');
+          return;
+        }
+        updated = match;
+        if (updated.status !== status || (updated.adminNotes || '').trim() !== notes.trim()) {
+          setSavedVersion({ status: updated.status, notes: updated.adminNotes || '' });
+          setMessage('The saved review differs from your edits. Compare the saved version below before choosing to save again.');
+          setNeedsSaveCheck(false);
+          return;
+        }
+      } else {
+        updated = await updateFoundingWriterApplication(application.id, status, notes);
+        if (!updated || updated.id !== application.id || updated.status !== status
+            || (updated.adminNotes != null && typeof updated.adminNotes !== 'string')
+            || (updated.adminNotes || '').trim() !== notes.trim()) {
+          setNeedsSaveCheck(true);
+          setMessage('WordWeft couldn’t confirm the save. Check the saved review before trying again.');
+          return;
+        }
       }
+      setNeedsSaveCheck(false);
+      setSavedVersion(null);
       onUpdated(updated);
       setStatus(updated.status);
       setNotes(updated.adminNotes || '');
       setMessage('Review saved.');
-    } catch {
-      setMessage('The review could not be saved. Please try again.');
+    } catch (error) {
+      if (needsSaveCheck) {
+        setMessage('WordWeft still couldn’t confirm what’s saved. Your edits are still here. Check the saved review again.');
+      } else if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408) {
+        setMessage('The review could not be saved. Please try again.');
+      } else {
+        setNeedsSaveCheck(true);
+        setMessage('WordWeft couldn’t confirm the save. Check the saved review before trying again.');
+      }
     } finally {
       savingReview.current = false;
       setSaving(false);
@@ -243,16 +283,21 @@ const ReviewCard: React.FC<{
               }} /></label>
           <p id={`${reviewNotesId}-count`} className="text-xs">{notes.length.toLocaleString()} of {reviewNotesLimit.toLocaleString()} characters</p>
           {notesPasteWarning && <p id={`${reviewNotesId}-paste`} role="status" className="text-sm text-danger dark:text-red-300">Nothing was pasted. Shorten the text or make room in your notes first.</p>}
-          <button ref={saveControl} className="fw-primary-button aria-disabled:cursor-not-allowed aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || !isDirty || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story${hasSaveStatus ? ` ${saveStatusId}` : !isDirty ? ` ${reviewNotesId}-unchanged` : ""}`} onClick={event => {
-          if (savingReview.current || !isDirty) return;
+          <button ref={saveControl} className="fw-primary-button aria-disabled:cursor-not-allowed aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || (!isDirty && !needsSaveCheck) || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story${hasSaveStatus ? ` ${saveStatusId}` : needsSaveCheck && message ? ` ${saveErrorId}` : !isDirty && !needsSaveCheck ? ` ${reviewNotesId}-unchanged` : ""}`} onClick={event => {
+          if (savingReview.current || (!isDirty && !needsSaveCheck)) return;
           keyboardSaveTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
-          void save();
-        }}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
+          void saveOrCheck();
+        }}>{saving ? needsSaveCheck ? 'Checking…' : 'Saving…' : needsSaveCheck ? 'Check saved review' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
         {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
-        {!isDirty && !hasSaveStatus && <p id={`${reviewNotesId}-unchanged`} className="mt-2 text-sm text-text-body dark:text-dark-text-body">No review changes to save.</p>}
-        {saving && <p id={saveStatusId} role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
-        {message && <p id={message === 'Review saved.' ? saveStatusId : undefined} ref={saveFeedback} tabIndex={message === 'Review saved.' ? undefined : -1} className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
+        {!isDirty && !needsSaveCheck && !hasSaveStatus && <p id={`${reviewNotesId}-unchanged`} className="mt-2 text-sm text-text-body dark:text-dark-text-body">No review changes to save.</p>}
+        {saving && <p id={saveStatusId} role="status" className="text-sm text-text-body dark:text-dark-text-body">{needsSaveCheck ? 'Checking the saved review without changing it.' : 'Saving this decision and its notes. You can edit them again if saving fails.'}</p>}
+        {message && <p id={message === 'Review saved.' ? saveStatusId : saveErrorId} ref={saveFeedback} tabIndex={message === 'Review saved.' ? undefined : -1} className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
+        {savedVersion && <div className="mt-2 rounded-md border border-current p-3 [overflow-wrap:anywhere]">
+          <p><strong>Saved decision:</strong> {statusLabels[savedVersion.status]}</p>
+          <p className="mb-1"><strong>Saved private notes:</strong></p>
+          <p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{savedVersion.notes || 'No notes saved.'}</p>
+        </div>}
       </div>
     </details>
   );

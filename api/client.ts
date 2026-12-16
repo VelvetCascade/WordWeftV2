@@ -698,7 +698,7 @@ export async function submitFoundingWriterApplication(
 
 export async function getFoundingWriterApplications(status?: FoundingWriterApplicationStatus): Promise<FoundingWriterApplication[]> {
     const query = status ? `?status=${encodeURIComponent(status)}` : '';
-    const response = await fetch(`${API_BASE_URL}/admin/founding-writer-applications${query}`, { headers: getHeaders() });
+    const response = await fetch(`${API_BASE_URL}/admin/founding-writer-applications${query}`, { headers: getHeaders(), cache: 'no-store' });
     return await handleResponse(response);
 }
 
