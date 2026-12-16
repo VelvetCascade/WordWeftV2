@@ -827,3 +827,11 @@
     flex: none;
   }
 }
+
+/* Let readers scroll through their interests when the header and footer
+   would otherwise cover every choice in a short window. */
+@media (max-height: 300px) {
+  .community-modal:has(.community-interest-options) .community-dialog-actions {
+    position: static;
+  }
+}
