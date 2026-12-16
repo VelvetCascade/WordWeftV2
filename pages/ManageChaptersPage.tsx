@@ -792,8 +792,8 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
     );
 };
 
-const chapterRowTitle = (chapter: Chapter, index: number) =>
-    (typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || `Chapter ${(index + 1).toLocaleString()}`;
+const chapterRowTitle = (chapter: Chapter, index: number, chapterNumbersUnconfirmed = false) =>
+    (typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || (chapterNumbersUnconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
 
 const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value }) => {
     const timestamp = typeof value === 'string' ? value.trim() : '';
@@ -842,17 +842,17 @@ const chapterReads = (count: unknown) => {
     return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
 };
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, chapterNumbersUnconfirmed?: boolean, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, chapterNumbersUnconfirmed = false, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
     typeof chapter.id !== 'string' || !chapter.id.trim() ? <div className="ww-manage-chapter-card rounded-lg border p-4">
-        <p className="text-xs text-text-body dark:text-dark-text-body">Chapter {(index + 1).toLocaleString()}</p>
-        <h4 dir="auto" className="font-semibold [overflow-wrap:anywhere]">{chapterRowTitle(chapter, index)}</h4>
+        <p className="text-xs text-text-body dark:text-dark-text-body">{chapterNumbersUnconfirmed ? 'Chapter number unavailable' : `Chapter ${(index + 1).toLocaleString()}`}</p>
+        <h4 dir="auto" className="font-semibold [overflow-wrap:anywhere]">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</h4>
         <p className="text-sm text-text-body dark:text-dark-text-body">Chapter address unavailable. This chapter can’t be opened or changed here.</p>
     </div> :
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
-            <span id={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center"><span className="sr-only">Chapter </span>{(index + 1).toLocaleString()}</span>
+            <span id={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} className="font-sans font-bold text-gray-400 dark:text-gray-500 w-6 text-center">{chapterNumbersUnconfirmed ? <><span className="sr-only">Chapter number unavailable</span><span aria-hidden="true">—</span></> : <><span className="sr-only">Chapter </span>{(index + 1).toLocaleString()}</>}</span>
             <div className="ww-manage-chapter-copy">
-                <a data-studio-chapter-link aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}><h4 tabIndex={-1} id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} aria-describedby={movedPosition ? `studio-chapter-moved-${encodeURIComponent(chapter.id)}` : undefined} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index)}</h4></a>
+                <a data-studio-chapter-link aria-describedby={`studio-chapter-number-${encodeURIComponent(chapter.id)}`} href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}><h4 tabIndex={-1} id={`studio-chapter-title-${encodeURIComponent(chapter.id)}`} aria-describedby={movedPosition ? `studio-chapter-moved-${encodeURIComponent(chapter.id)}` : undefined} dir="auto" className="text-left font-sans font-semibold text-text-rich dark:text-dark-text-rich">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</h4></a>
                 <div className="ww-manage-chapter-meta flex items-center gap-2 mt-1">
                     <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-sm flex-shrink-0 ${chapter.status === 'published' ? 'bg-green-100 text-green-800' : chapter.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600 dark:bg-dark-surface-alt dark:text-gray-400'}`}>
                         {chapter.status === 'draft' ? 'Private draft' : chapter.status === 'published' ? 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Status unavailable'}
@@ -862,15 +862,15 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                     {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
                     {chapter.hasUnpublishedChanges === true && <p className="min-w-0 text-xs font-semibold text-amber-700 max-[240px]:[overflow-wrap:anywhere]">Unpublished changes</p>}
                 </div>
-                {movedPosition && <p id={`studio-chapter-moved-${encodeURIComponent(chapter.id)}`} role="status" className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">“<bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>” moved to chapter {movedPosition.toLocaleString()}.</p>}
-                {duplicating && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Creating a private copy of <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
+                {movedPosition && <p id={`studio-chapter-moved-${encodeURIComponent(chapter.id)}`} role="status" className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">“<bdi dir="auto">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</bdi>” moved to chapter {movedPosition.toLocaleString()}.</p>}
+                {duplicating && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Creating a private copy of <bdi dir="auto">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</bdi>…</p>}
                 {checkingCopy && <p role="status" className="mt-2 text-sm">Checking the saved chapter list…</p>}
-                {moving && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Moving <bdi dir="auto">{chapterRowTitle(chapter, index)}</bdi>…</p>}
+                {moving && <p role="status" className="mt-2 text-sm [overflow-wrap:anywhere]">Moving <bdi dir="auto">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</bdi>…</p>}
                 {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionErrorTitle && <>Could not move <bdi dir="auto">{rowActionErrorTitle}</bdi>. </>}<bdi dir="auto" className="[overflow-wrap:anywhere]">{rowActionError}</bdi></p>}
             </div>
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
-        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index)}`}>
+        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}`}>
             <a
                 href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}
                 className="flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-body dark:text-dark-text-body"
@@ -1180,7 +1180,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const chapterQuery = normalizeChapterSearchText(chapterSearch);
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
     const chaptersMatchingSearch = (book?.chapters || []).filter((chapter, index) =>
-        normalizeChapterSearchText(chapterRowTitle(chapter, index)).includes(chapterQuery) || searchedChapterNumber === index + 1);
+        normalizeChapterSearchText(chapterRowTitle(chapter, index, !canVerifyChapterOrder)).includes(chapterQuery) || (canVerifyChapterOrder && searchedChapterNumber === index + 1));
     const chapterStatusUnavailable = (chapter: Chapter) => chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled';
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
@@ -1712,7 +1712,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 onClick={event => void retryChapterRoster(event)}>{checkingChapterRoster ? 'Checking chapter list…' : 'Retry chapter list'}</button>
                         </div>}
                         {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" maxLength={chapterSearchLimit} aria-describedby={[chapterSearch.trim() && visibleChapters.length && "studio-chapter-search-keys",
-                            chapterSearchPasteWarning && "studio-chapter-paste-limit"].filter(Boolean).join(" ") || undefined} placeholder="Title or chapter #" value={chapterSearchDraft ?? chapterSearch}
+                            chapterSearchPasteWarning && "studio-chapter-paste-limit"].filter(Boolean).join(" ") || undefined} placeholder={canVerifyChapterOrder ? 'Title or chapter #' : 'Chapter title'} value={chapterSearchDraft ?? chapterSearch}
                             onPaste={event => {
                                 const field = event.currentTarget;
                                 const raw = event.clipboardData.getData('text/plain');
@@ -1821,7 +1821,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     chapter={chapter}
                                     bookId={book.id}
                                     canSharePublicly={isBookPublished}
-                                    index={index}
+                                    index={index} chapterNumbersUnconfirmed={!canVerifyChapterOrder}
                                     previousChapterTitle={index > 0 ? chapterRowTitle(book.chapters[index - 1], index - 1) : undefined}
                                     nextChapterTitle={index + 1 < book.chapters.length ? chapterRowTitle(book.chapters[index + 1], index + 1) : undefined}
                                     isBusy={pendingAction !== null}
@@ -1857,7 +1857,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty ww-manage-empty-search"><h3 ref={chapterSearchEmptyHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">No chapters match.</h3>{chapterSearch.trim() && <p className="[overflow-wrap:anywhere]">Searched for <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</p>}<p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : 'Try another title, chapter number, or status.'}</p>{chapterSearch.trim() && <p id="studio-chapter-filter-recovery" className="text-sm">{canExpandChapterSearch
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty ww-manage-empty-search"><h3 ref={chapterSearchEmptyHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">No chapters match.</h3>{chapterSearch.trim() && <p className="[overflow-wrap:anywhere]">Searched for <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</p>}<p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : !canVerifyChapterOrder ? Number.isFinite(searchedChapterNumber) ? 'Chapter numbers couldn’t be confirmed. Search by title or reload the chapter list.' : 'Try another title or status.' : 'Try another title, chapter number, or status.'}</p>{chapterSearch.trim() && <p id="studio-chapter-filter-recovery" className="text-sm">{canExpandChapterSearch
                             ? 'Search all statuses keeps the same chapter query and removes the status filter.'
                             : 'Show all chapters clears the chapter search and removes the status filter.'}</p>}<button type="button" aria-describedby={chapterSearch.trim() ? "studio-chapter-filter-recovery" : undefined} onClick={event => {
                             changeChapterControls(canExpandChapterSearch ? chapterSearch : '', 'all');
