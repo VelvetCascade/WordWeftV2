@@ -32,8 +32,9 @@ const indexFindText = (value: string) => {
     let folded = '';
     for (const part of value.matchAll(/[\uFF61-\uFF9D][\uFF9E\uFF9F]?|\P{M}\p{M}*|\p{M}+/gu)) {
         const slice = part[0];
+        // Lowercase before stripping Latin marks so Turkish dotted İ does not become dotless ı.
         const normalized = (/^[\uFF61-\uFF9F]/u.test(slice) ? slice.normalize('NFKC')
-            : /^\p{Script=Latin}/u.test(slice) ? slice.normalize('NFKD').replace(/\p{M}/gu, '') : slice.normalize('NFC')).replace(/[\u00AD\u200B\uFE0E\uFE0F]/g, '');
+            : /^\p{Script=Latin}/u.test(slice) ? slice.toLocaleLowerCase().normalize('NFKD').replace(/\p{M}/gu, '') : slice.normalize('NFC')).replace(/[\u00AD\u200B\uFE0E\uFE0F]/g, '');
         // Fold before recording offsets because a supplementary digit takes
         // two UTF-16 units in the original passage and one in the search index.
         const searchable = normalizeDecimalDigits(normalized);
