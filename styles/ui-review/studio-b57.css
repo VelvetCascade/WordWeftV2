@@ -103,3 +103,18 @@
     justify-content: center;
   }
 }
+
+/* A second toolbar row can consume the entire crop canvas in short windows. */
+@media (max-width: 500px) and (max-height: 250px) {
+  .crop-modal-container .crop-modal-footer {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+
+  .crop-modal-container .crop-modal-footer > * {
+    flex-shrink: 0;
+  }
+}

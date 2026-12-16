@@ -132,8 +132,11 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
         const rect = container.getBoundingClientRect();
         const pad = 48;
-        const maxW = Math.max(rect.width - pad * 2, 80);
-        const maxH = Math.max(rect.height - pad * 2, 80);
+        // Keep the ordinary canvas padding, but don't apply its size floor
+        // when the visible canvas is smaller than that floor.
+        const fitInCanvas = (side: number) => Math.max(1, Math.min(Math.max(side - pad * 2, 80), Math.floor(side * 0.93)));
+        const maxW = fitInCanvas(rect.width);
+        const maxH = fitInCanvas(rect.height);
 
         // For 90°/270° the effective visual size has width/height swapped
         const isRotated90 = rot === 90 || rot === 270;
@@ -141,8 +144,8 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         const effectiveH = isRotated90 ? nw : nh;
 
         const scale = Math.min(maxW / effectiveW, maxH / effectiveH, 1);
-        const dw = Math.round(effectiveW * scale);
-        const dh = Math.round(effectiveH * scale);
+        const dw = Math.max(1, Math.round(effectiveW * scale));
+        const dh = Math.max(1, Math.round(effectiveH * scale));
 
         setDispW(dw);
         setDispH(dh);
