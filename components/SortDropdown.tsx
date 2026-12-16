@@ -42,6 +42,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
     const dropdownRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    const openFromEnd = useRef(false);
     const focusSortOption = (option?: HTMLElement | null) => {
         const menu = menuRef.current;
         if (!menu || !option) return;
@@ -96,7 +97,9 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
         };
         revealSortControl(trigger);
         placeMenu();
-        focusSortOption(menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? first);
+        const last = openFromEnd.current ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')).at(-1) : undefined;
+        openFromEnd.current = false;
+        focusSortOption(last ?? menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? first);
         const size = typeof ResizeObserver === 'function' ? new ResizeObserver(placeMenu) : null;
         size?.observe(trigger);
         if (first) size?.observe(first);
@@ -125,7 +128,11 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
         if (!isOpen && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
         event.preventDefault();
-        if (!isOpen) { setIsOpen(true); return; }
+        if (!isOpen) {
+            openFromEnd.current = event.key === 'ArrowUp';
+            setIsOpen(true);
+            return;
+        }
         const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') || []);
         const index = items.indexOf(document.activeElement as HTMLElement);
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
