@@ -84,6 +84,7 @@ const knownChapterProgress = (value: unknown) => {
 
 const MIN_READER_TEXT_SIZE = 12;
 const MAX_READER_TEXT_SIZE = 32;
+const READER_WIDE_TEXT_DEFAULT_QUERY = '(min-width: 721px)';
 const READER_WIDTH_FITS_VIEWPORT_QUERY = '(max-width: 620px)';
 const MAX_READER_QUOTE_LENGTH = 280;
 // The chapter-comment endpoint validates UTF-16 length for comments and replies.
@@ -792,7 +793,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         try {
             const stored = localStorage.getItem('ww_reader_preferences');
             const preferences = readReaderPreferences(stored, globalTheme);
-            if (!stored && window.matchMedia('(min-width: 721px)').matches) preferences.fontSize = 19;
+            if (!stored && window.matchMedia(READER_WIDE_TEXT_DEFAULT_QUERY).matches) preferences.fontSize = 19;
             const lampMode = readLampMode(stored ? JSON.parse(stored)?.lampMode : undefined);
             // A saved lamp setting always renders Night, even if an older preference omitted the theme.
             if (lampMode !== 'off') preferences.contentTheme = 'dark';
@@ -851,7 +852,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         };
     }, []);
     const [resumeAnnouncement, setResumeAnnouncement] = useState('');
-    const defaultReaderTextSize = () => window.matchMedia('(min-width: 721px)').matches ? 19 : readReaderPreferences(null, globalTheme).fontSize;
+    const [usesWideTextDefault, setUsesWideTextDefault] = useState(
+        () => typeof window !== 'undefined' && window.matchMedia(READER_WIDE_TEXT_DEFAULT_QUERY).matches,
+    );
+    useEffect(() => {
+        const viewport = window.matchMedia(READER_WIDE_TEXT_DEFAULT_QUERY);
+        const sync = () => setUsesWideTextDefault(viewport.matches);
+        sync();
+        viewport.addEventListener('change', sync);
+        return () => viewport.removeEventListener('change', sync);
+    }, []);
+    const defaultReaderTextSize = usesWideTextDefault ? 19 : readReaderPreferences(null, globalTheme).fontSize;
     const [fontSize, setFontSize] = useState(initialReaderPreferences.fontSize);
     const [singleKeyShortcuts, setSingleKeyShortcuts] = useState(() => {
         try { return localStorage.getItem('ww_reader_single_key_shortcuts') !== 'off'; }
@@ -3537,7 +3548,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         </div>
                         {fontSize <= MIN_READER_TEXT_SIZE && <p id="reader-min-text-size">Minimum text size</p>}
                         {fontSize >= MAX_READER_TEXT_SIZE && <p id="reader-max-text-size">Maximum text size</p>}
-                        <button type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" aria-disabled={fontSize === defaultReaderTextSize() || undefined} onClick={() => { const defaultSize = defaultReaderTextSize(); if (fontSize !== defaultSize) changeAppearance(() => setFontSize(defaultSize)); }}>Reset text size</button>
+                        <button type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" aria-disabled={fontSize === defaultReaderTextSize || undefined} onClick={() => { if (fontSize !== defaultReaderTextSize) changeAppearance(() => setFontSize(defaultReaderTextSize)); }}>Reset text size</button>
                         <p id="reader-text-size-range">Text size ranges from {MIN_READER_TEXT_SIZE.toLocaleString()} to {MAX_READER_TEXT_SIZE.toLocaleString()} pixels.</p>
                     </div>
                     <div className="reader-setting-group">
