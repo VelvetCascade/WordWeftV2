@@ -289,6 +289,7 @@ const LibraryBookCard: React.FC<{
     const href = showDetails ? `/book/${encodeURIComponent(book.id.trim())}` : libraryStoryHref(book, progressInfo);
     const open = () => showDetails ? navigatePath(href) : onOpen(book);
     const displayTitle = libraryStoryTitle(book.title);
+    const selectionAuthor = knownLibraryTitle(book.author?.name);
     const overallProgress = libraryDisplayProgress(book, progressInfo);
     const readingActionHint = React.useId();
     const rawStatus = normalizedReadingStatus(book.readingStatus);
@@ -297,7 +298,7 @@ const LibraryBookCard: React.FC<{
     const actionLabel = showDetails || !publishedCount ? 'Story details' : isCompleted ? displayStatus === 'Completed' ? 'Read again' : 'Revisit story' : hasStarted ? 'Continue reading' : 'Start reading';
     return (
         <article className={`ww-library-book-v2 ww-arrive ${hasStarted ? 'is-started' : 'is-saved'} ${isCompleted ? 'is-finished' : ''}`}>
-            {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={event => onSelect(book.id, event.currentTarget)} /><span className="sr-only">Select {displayTitle}</span></label>}
+            {selecting && <label className="ww-library-book-select"><input type="checkbox" checked={selected} disabled={selectionBusy} onChange={event => onSelect(book.id, event.currentTarget)} /><span className="sr-only">Select <bdi dir="auto">{displayTitle}</bdi>{selectionAuthor && <> by <bdi dir="auto">{selectionAuthor}</bdi></>}</span></label>}
             {storyUnavailable
                 ? <div className="ww-library-book-cover flex items-center justify-center" aria-hidden="true"><BookOpenIcon className="w-7 h-7" /></div>
                 : <a className="ww-library-book-cover" data-library-open-story={book.id} href={href} tabIndex={-1} aria-hidden="true" onClick={event => openLibraryStory(event, open)}><ResilientImage src={book.coverUrl} alt="" fallbackLabel={displayTitle} variant="cover" className="w-full h-full object-cover" /></a>}
