@@ -34,7 +34,9 @@ import { ReleaseChangesList } from '../components/ReleaseChangesList';
 import { ChapterDiff } from '../components/ChapterDiff';
 import { displayContentWarning } from '../components/ChapterDisclaimerModal';
 import { goBackOrReplace, replaceHash } from '../utils/navigation';
-import { navigatePath, lockNavigation, type BlockedHistoryDestination } from '../utils/navigation';
+import { navigatePath, isNavigationLocked, lockNavigation, type BlockedHistoryDestination } from '../utils/navigation';
+import { readHistoryState } from '../utils/historyEntryState';
+import { internalNavigationTrail } from '../utils/navigationHistory';
 import { AlertTriangle, ArrowRight, BookOpenText, Check, ChevronDown, Cloud, History, List, LockKeyhole, Maximize2, Minimize2, NotebookPen, Plus, Search, Settings2, UsersRound, X } from 'lucide-react';
 import { NoteList } from '../components/NoteList';
 import { useDialog } from '../hooks/useDialog';
@@ -923,13 +925,33 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         }
     };
 
+    const storyStudioPath = `/write/book/${encodeURIComponent(bookId)}/manage`;
+    const studioBackStarted = useRef(false);
+    const navigateEditorExit = (path: string) => {
+        if (path === storyStudioPath && !isNavigationLocked() && window.history.length > 1) {
+            const previous = internalNavigationTrail(readHistoryState().wordWeftReturnTrail).at(-1);
+            if (previous) {
+                const origin = new URL(previous.url, window.location.origin);
+                const tab = origin.searchParams.get('tab');
+                if (origin.origin === window.location.origin && origin.pathname === storyStudioPath && (!tab || tab === 'chapters')) {
+                    if (!studioBackStarted.current) {
+                        studioBackStarted.current = true;
+                        window.history.back();
+                    }
+                    return;
+                }
+            }
+        }
+        navigatePath(path);
+    };
+
     const leaveEditor = async (path: string) => {
         if (isSavingRef.current || isLoadingContent) return;
         if (saveState !== 'saved') {
             await handleSave('preserve', content, title);
             if (!saveSucceededRef.current) { requestExit(path); setExitError('The chapter was not saved online. Choose how to keep your changes before leaving.'); return; }
         }
-        navigatePath(path);
+        navigateEditorExit(path);
     };
 
     const handleLargePaste = (pastedText: string) => {
@@ -1127,8 +1149,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         releaseNavigationRef.current?.(); releaseNavigationRef.current = null;
         // A blocked browser traversal already moved the history index. Restore that
         // entry in place so the next Back cannot reopen the editor unintentionally.
-        navigatePath(pendingExit.path,
-            pendingExit.replaceEntryId !== undefined && pendingExit.replaceEntryId === window.history.state?.wordWeftEntryId);
+        if (pendingExit.replaceEntryId !== undefined) {
+            navigatePath(pendingExit.path, pendingExit.replaceEntryId === window.history.state?.wordWeftEntryId);
+        } else navigateEditorExit(pendingExit.path);
     };
     const manuscriptCopyTitle = (value: string) => value.trim() || (chapterNumberUnconfirmed ? 'Untitled chapter' : chapterNumberCaption);
     const formattedManuscript = (title: string, content: string) => {
@@ -1424,11 +1447,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         <>
         <div className={`ww-editor-shell ${isFocusMode ? 'is-focus-mode' : ''}`}>
             <header className="ww-editor-topbar">
-                <div className="ww-editor-context"><a href={saveState === 'saving' ? undefined : `/write/book/${encodeURIComponent(bookId)}/manage`} aria-label="Back to story studio" aria-disabled={saveState === 'saving' || undefined} onClick={event => {
+                <div className="ww-editor-context"><a href={saveState === 'saving' ? undefined : storyStudioPath} aria-label="Back to story studio" aria-disabled={saveState === 'saving' || undefined} onClick={event => {
                     if (saveState === 'saving') { event.preventDefault(); return; }
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
-                    void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/manage`);
+                    void leaveEditor(storyStudioPath);
                 }}><ArrowLeftIcon className="w-5 h-5" aria-hidden="true" /></a><div><strong><bdi dir="auto">{storyPresentationTitle}</bdi></strong><span>{chapterNumberCaption} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span><small className={`ww-editor-mobile-save ${saveState}`} aria-live="polite">{getSaveText()}</small></div></div>
                 <div className="ww-editor-actions"><div className={`ww-editor-save-state ${saveState}`} role="status" aria-live="polite"><Cloud size={17} />{getSaveText()}</div><button className="ww-editor-focus" onClick={() => setIsFocusMode(!isFocusMode)} title={isFocusMode ? 'Exit focus mode' : 'Focus mode'} aria-label="Focus mode" aria-pressed={isFocusMode}>{isFocusMode ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button className="ww-editor-preview" onClick={openPreview} disabled={isLoadingContent || !!contentLoadError}><EyeIcon className="w-4 h-4" /><span>Preview</span></button><button className="ww-editor-publish-button" aria-describedby={!canReviewVisibility ? 'unknown-chapter-visibility-hint' : publishNeedsText ? 'empty-chapter-publish-hint' : undefined} disabled={!canReviewVisibility || publishState === 'publishing' || saveState === 'saving' || isLoadingContent || !!contentLoadError || wordCount === 0} onClick={() => void openPublicationReview()}>{publishState === 'publishing' ? 'Publishing…' : chapter?.status === 'published' ? 'Publish updates' : 'Publish'}<ArrowRight size={18} /></button></div>
             </header>
