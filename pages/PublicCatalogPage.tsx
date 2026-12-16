@@ -151,7 +151,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftCatalogPaginationReturn: null });
             if (document.activeElement !== document.body && document.activeElement !== catalogHeading.current) return;
-            const links = catalog.current?.querySelectorAll<HTMLAnchorElement>('[data-catalog-pagination] a[href]');
+            const links = catalog.current?.querySelectorAll<HTMLAnchorElement>(saved.control === 'recovery-link'
+                ? '[data-catalog-recovery-link][href]' : '[data-catalog-pagination] a[href]');
             const destination = (saved.control === 'page-number'
                 ? catalog.current?.querySelector<HTMLInputElement>('[data-catalog-pagination] input[name="page"]')
                 : saved.control === 'page-submit'
@@ -252,6 +253,13 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             ...(byline ? { bylineHref: event.currentTarget.getAttribute('href') } : {}),
         } : null });
     };
+    const rememberEmptyRecoveryLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = event.currentTarget;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftCatalogPaginationReturn: entryId && event.detail === 0 && document.activeElement === link
+            ? { entryId, path, control: 'recovery-link', href: link.getAttribute('href') } : null });
+    };
     return <div className="wv-support">
         <div ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? <><bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
@@ -275,8 +283,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
-                    <a href={route.page > 1 ? route.path : '/category'} className="wv-button wv-button-primary">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
-                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} className="wv-button wv-catalog-genre-search mt-2"><span>Search for <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a>}
+                    <a href={route.page > 1 ? route.path : '/category'} data-catalog-recovery-link onClick={rememberEmptyRecoveryLink} className="wv-button wv-button-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
+                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(route.value)}`} data-catalog-recovery-link onClick={rememberEmptyRecoveryLink} className="wv-button wv-catalog-genre-search mt-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><span>Search for <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a>}
                 </section>}
             </>}
             {(route.page > 1 || canOpenNextPage || canCheckNextPage) && (
