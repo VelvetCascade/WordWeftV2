@@ -87,6 +87,13 @@ const ReviewCard: React.FC<{
   const [saving, setSaving] = useState(false);
   const savingReview = useRef(false);
   const [message, setMessage] = useState('');
+  React.useLayoutEffect(() => {
+    if (!isDirty && !saving) {
+      // A failure describes the draft we sent, not the confirmed values
+      // after the reviewer has undone all of their edits.
+      setMessage(current => current === 'Review saved.' ? current : '');
+    }
+  }, [isDirty, saving]);
   const saveFeedback = useRef<HTMLParagraphElement>(null);
   const saveControl = useRef<HTMLButtonElement>(null);
   const saveStatusId = `${reviewNotesId}-save-status`;
