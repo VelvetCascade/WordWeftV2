@@ -1089,6 +1089,12 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [scheduleCancelTarget, setScheduleCancelTarget] = useState<{ id: string; title: string } | null>(null);
     const [scheduleCancelError, setScheduleCancelError] = useState('');
     const [chapterStatusError, setChapterStatusError] = useState('');
+    const [chapterStatusChecks, setChapterStatusChecks] = useState<Set<string>>(() => new Set());
+    const [chapterStatusNotice, setChapterStatusNotice] = useState<{ scope: string; text: string } | null>(null);
+    const chapterStatusScope = JSON.stringify([currentUser.id, bookId]);
+    const activeChapterStatusScope = useRef(chapterStatusScope);
+    activeChapterStatusScope.current = chapterStatusScope;
+    const chapterStatusKey = (id: string) => JSON.stringify([currentUser.id, bookId, id]);
     const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number; laterReleaseLabels?: string[]; hasLaterSchedule?: boolean } | null>(null);
 
     useEffect(() => {
@@ -1262,30 +1268,56 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const wordTotalLabel = countedChapters.length === (book?.chapters.length ?? 0) ? chapterWords(totalWords)
         : countedChapters.length ? `${chapterWords(totalWords)} counted · Some word counts unavailable` : 'Word counts unavailable';
 
+    const checkingChapterStatus = !!chapterStatusTarget && chapterStatusChecks.has(chapterStatusKey(chapterStatusTarget.id));
     const performChapterPublishToggle = async (chapterId: string) => {
         const action = `chapter-status:${chapterId}`;
         if (!book || pendingAction) return;
         const index = book.chapters.findIndex(chapter => chapter.id === chapterId);
         if (index < 0) return;
-        const expectedStatus = book.chapters[index].status === 'published' ? 'draft' : 'published';
-        const affected = expectedStatus === 'draft'
-            ? book.chapters.slice(index).filter(chapter => chapter.status === 'published' || chapter.status === 'scheduled').map(chapter => chapter.id)
-            : [chapterId];
+        const affected = book.chapters.slice(index)
+            .filter(chapter => chapter.status === 'published' || chapter.status === 'scheduled').map(chapter => chapter.id);
+        const key = chapterStatusKey(chapterId);
+        const checking = chapterStatusChecks.has(key);
+        const requireCheck = () => {
+            setChapterStatusChecks(previous => new Set(previous).add(key));
+            setChapterStatusError(checking ? 'WordWeft still couldn’t check these chapters. No new unpublish request was sent.'
+                : 'WordWeft couldn’t confirm these chapters returned to draft. Check their status before trying again.');
+        };
         setPendingAction(action);
         setChapterStatusError('');
+        setChapterStatusNotice(null);
         try {
-            const updatedUser = await api.toggleChapterPublication(currentUser.id, bookId, chapterId);
-            const updatedStory = updatedUser?.id === currentUser.id && updatedUser.writtenBooks?.find(story => story.id === bookId);
-            if (!updatedStory || !affected.every(id => updatedStory.chapters?.some(chapter => chapter.id === id && chapter.status === expectedStatus))) {
-                throw new Error('WordWeft didn’t confirm the chapter status change. Check the chapter list before trying again.');
+            const updatedUser = checking ? await api.getMe() : await api.toggleChapterPublication(currentUser.id, bookId, chapterId);
+            if (activeChapterStatusScope.current !== chapterStatusScope) return;
+            const updatedStory = updatedUser?.id === currentUser.id && updatedUser?.writtenBooks?.find(story => story.id === bookId);
+            const matches = affected.map(id => updatedStory && updatedStory.chapters?.filter(chapter => chapter.id === id));
+            if (!updatedUser || !updatedStory || !matches.length || matches.some(items => !items || items.length !== 1
+                || !['draft', 'published', 'scheduled'].includes(items[0].status))) {
+                requireCheck();
+                return;
             }
+            const allDraft = matches.every(items => items && items[0].status === 'draft');
+            if (!checking && !allDraft) { requireCheck(); return; }
+            setChapterStatusChecks(previous => {
+                if (!previous.has(key)) return previous;
+                const next = new Set(previous);
+                next.delete(key);
+                return next;
+            });
+            if (checking) setChapterStatusNotice({ scope: chapterStatusScope, text: allDraft
+                ? 'Checked the chapter list and confirmed the affected chapters are private drafts.'
+                : 'Chapter status checked. Some release statuses haven’t returned to draft. Review the updated list before making another change.' });
             onUserUpdate(updatedUser);
             setErrorMsg(null);
             setChapterStatusTarget(null);
         } catch (error) {
-            setChapterStatusError(error instanceof Error && error.message ? error.message : 'The chapter status could not be changed.');
+            if (activeChapterStatusScope.current !== chapterStatusScope) return;
+            const refused = !checking && error instanceof api.ApiError && error.status >= 400 && error.status < 500
+                && ![404, 408, 409].includes(error.status);
+            if (refused) setChapterStatusError(error.message || 'The chapter could not be unpublished.');
+            else requireCheck();
         } finally {
-            setPendingAction(null);
+            if (activeChapterStatusScope.current === chapterStatusScope) setPendingAction(null);
         }
     };
 
@@ -1717,6 +1749,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 </div>
             </div>}
             {(importNotice || importImageNotice) && <div ref={importStatusRef} tabIndex={-1} className="ww-manage-import-notice focus-visible:outline focus-visible:outline-2" role="status">{importNotice}{importNotice && importImageNotice ? ' ' : ''}{importImageNotice}</div>}
+            {chapterStatusNotice?.scope === chapterStatusScope && <p className="ww-manage-import-notice" role="status">{chapterStatusNotice.text}</p>}
             {undoImport && <div className="ww-manage-import-notice">{undoImport.count.toLocaleString()} imported {undoImport.count === 1 ? 'chapter' : 'chapters'} in your latest batch. <button className="ww-studio-text-link" onClick={() => { setUndoImportError(''); setShowUndoImport(true); }} disabled={pendingAction !== null}>Undo chapter import</button><small>Available while all imported chapters are unchanged and private.</small></div>}
 
             <div className="ww-manage-workspace">
@@ -1992,15 +2025,15 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
             <ConfirmDialog
                 isOpen={!!chapterStatusTarget}
-                title={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story with this chapter?' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish this chapter?' : 'Unpublish this chapter and later chapters?'}
-                message={chapterStatusTarget?.mode === 'publish-story'
+                title={checkingChapterStatus ? 'Check chapter status' : chapterStatusTarget?.mode === 'publish-story' ? 'Publish story with this chapter?' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish this chapter?' : 'Unpublish this chapter and later chapters?'}
+                message={checkingChapterStatus ? 'Check the saved chapter list. This won’t publish or unpublish any chapters.' : chapterStatusTarget?.mode === 'publish-story'
                     ? `“${chapterStatusTarget?.title}” belongs to a private story. Publishing it will also publish the story and ${chapterStatusTarget?.laterCount ? `${chapterStatusTarget.laterCount} preceding ${chapterStatusTarget.laterCount === 1 ? 'chapter' : 'chapters'}` : 'make this its first public chapter'}.`
                     : chapterStatusTarget?.mode === 'unpublish-single'
                         ? `Readers will no longer be able to open “${chapterStatusTarget.title}”. Your writing stays saved as a private draft.`
                         : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount.toLocaleString()} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.${chapterStatusTarget?.laterReleaseLabels?.length ? ` Affected releases in your current chapter list: ${chapterStatusTarget.laterReleaseLabels.join('; ')}${chapterStatusTarget.laterCount > 3 ? `; and ${chapterStatusTarget.laterCount - 3} more` : ''}.` : ''}${chapterStatusTarget?.hasLaterSchedule ? ' Any affected scheduled releases will be cancelled.' : ''}`}
-                confirmLabel={chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish chapter' : 'Unpublish chapters'}
-                processingLabel="Updating chapters…"
-                tone={chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}
+                confirmLabel={checkingChapterStatus ? 'Check chapter status' : chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish chapter' : 'Unpublish chapters'}
+                processingLabel={checkingChapterStatus ? 'Checking chapters…' : 'Updating chapters…'}
+                tone={checkingChapterStatus ? 'primary' : chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}
                 isProcessing={!!chapterStatusTarget && pendingAction === `chapter-status:${chapterStatusTarget.id}`}
                 error={chapterStatusError}
                 onConfirm={() => {
