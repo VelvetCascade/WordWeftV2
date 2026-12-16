@@ -128,9 +128,11 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             const refreshed = await api.getAuthorById(authorId);
             if (shelfRefreshRequest.current !== request) return;
             if (!refreshed || refreshed.id !== authorId || !Array.isArray(refreshed.publicShelves)) throw new Error('Shelf list unavailable');
-            const replacement = refreshed.publicShelves.find(shelf => shelf.id === shelfId);
+            const matchingShelves = refreshed.publicShelves.filter(shelf => shelf.id === shelfId);
+            const noLongerPublic = matchingShelves.some(shelf => explicitlyPrivateShelf(shelf.visibility));
+            const replacement = noLongerPublic ? undefined : matchingShelves[0];
             if (!replacement) {
-                if (!refreshed.publicShelfListComplete) throw new Error('Shelf list incomplete');
+                if (!noLongerPublic && !refreshed.publicShelfListComplete) throw new Error('Shelf list incomplete');
                 const removed = author?.publicShelves?.find(shelf => shelf.id === shelfId);
                 if (document.activeElement === trigger) focusRemovedShelfFor.current = authorId;
                 setRemovedShelfNotice({ authorId, name: publicShelfLabel(removed?.name) });
@@ -585,9 +587,11 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return { totalViews, totalLikes, totalChapters, chapterCountIncomplete, totalWords, avgRating, totalReviews, reviewCountIncomplete, partialRating, genres };
     }, [listedBooks]);
 
+    const explicitlyPrivateShelfIds = new Set((author?.publicShelves ?? [])
+        .filter(shelf => explicitlyPrivateShelf(shelf.visibility)).map(shelf => shelf.id));
     const isSharedShelfLink = /^author-shelf-.+$/u.test(sharedShelfFragment) && sharedShelfFragment !== 'author-shelf-shortcuts';
     const sharedShelfMissing = Boolean(author && author.id === authorId && !isLoading && isSharedShelfLink
-        && !author.publicShelves?.some(shelf => !explicitlyPrivateShelf(shelf.visibility)
+        && !author.publicShelves?.some(shelf => !explicitlyPrivateShelfIds.has(shelf.id)
             && `author-shelf-${encodeURIComponent(shelf.id)}` === sharedShelfFragment));
     useEffect(() => {
         if (!author || author.id !== authorId || isLoading || activeTab !== 'published' || !isSharedShelfLink) return;
@@ -708,7 +712,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         : [];
     const shelvesById = new Map<string, NonNullable<Author['publicShelves']>[number]>();
     for (const shelf of author.publicShelves ?? []) {
-        if (!shelf?.id || !shelf.id.trim() || explicitlyPrivateShelf(shelf.visibility)) continue;
+        if (!shelf?.id || !shelf.id.trim() || explicitlyPrivateShelfIds.has(shelf.id)) continue;
         const existing = shelvesById.get(shelf.id);
         if (!existing || (existing.booksUnavailable && !shelf.booksUnavailable)) shelvesById.set(shelf.id, shelf);
     }
