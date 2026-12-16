@@ -472,7 +472,12 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       return { status: 200, headers, body: documentHtml(template, metadataFor(route), renderHome(groups), { noindex, persistNoindex: noindex }) };
     }
     if (route.kind === 'static') return { status: 200, headers: { ...headers, ...(!noindex ? { 'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' } : {}) }, body: documentHtml(template, metadataFor(route), staticBodies[route.path] || '', { noindex, persistNoindex: noindex }) };
-    if (route.kind === 'private') return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic('<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>'), { noindex: true, persistNoindex: noindex }) };
+    if (route.kind === 'private') {
+      const body = route.path === '/auth'
+        ? '<h1>Sign-in needs JavaScript</h1><p>Enable JavaScript in your browser to sign in, create an account, or request a password reset. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/read-online">Browse stories</a><a href="/contact">Get help</a></div>'
+        : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
+      return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic(body), { noindex: true, persistNoindex: noindex }) };
+    }
     let data;
     if (['book', 'chapter', 'legacy-chapter'].includes(route.kind)) {
       data = await fetchJson(`/book/${segment(route.id)}${route.kind === 'chapter' ? `?chapterId=${segment(route.chapterId)}` : ''}`);
