@@ -12,9 +12,10 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
   useEffect(() => {
     // Strict Mode repeats effect setup. Keep the consumed destination across
     // that replay so a restored position cannot become a new-page scroll.
+    // The Reader waits for the exact chapter before restoring its own history position.
+    if (reader) return;
     const position = scrollRef.current === undefined
       ? (scrollRef.current = consumeNavigationScroll()) : scrollRef.current;
-    if (reader) return;
     let settled = false;
     let interacted = false;
     let observer: MutationObserver | undefined;

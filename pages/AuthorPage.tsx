@@ -81,6 +81,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const shelfRefreshRequest = useRef<symbol | null>(null);
     const [removedShelfNotice, setRemovedShelfNotice] = useState<{ authorId: string; name: string } | null>(null);
     const removedShelfReceipt = useRef<HTMLParagraphElement>(null);
+    const missingSharedShelfHeading = useRef<HTMLHeadingElement>(null);
+    const [sharedShelfFragment, setSharedShelfFragment] = useState(() => typeof window === 'undefined' ? '' : window.location.hash.slice(1));
+    useEffect(() => {
+        const updateFragment = () => setSharedShelfFragment(window.location.hash.slice(1));
+        updateFragment();
+        window.addEventListener('hashchange', updateFragment);
+        return () => window.removeEventListener('hashchange', updateFragment);
+    }, [authorId]);
     const focusRemovedShelfFor = useRef<string | null>(null);
     const recoverShelfFocus = useRef<{ authorId: string; headingId: string; trigger: HTMLButtonElement } | null>(null);
     useLayoutEffect(() => {
@@ -574,19 +582,43 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return { totalViews, totalLikes, totalChapters, chapterCountIncomplete, totalWords, avgRating, totalReviews, reviewCountIncomplete, partialRating, genres };
     }, [listedBooks]);
 
+    const isSharedShelfLink = /^author-shelf-.+$/u.test(sharedShelfFragment) && sharedShelfFragment !== 'author-shelf-shortcuts';
+    const sharedShelfMissing = Boolean(author && author.id === authorId && !isLoading && isSharedShelfLink
+        && !author.publicShelves?.some(shelf => `author-shelf-${encodeURIComponent(shelf.id)}` === sharedShelfFragment));
     useEffect(() => {
-        if (!author || author.id !== authorId || isLoading || activeTab !== 'published') return;
-        const fragment = window.location.hash.slice(1);
-        if (!fragment.startsWith('author-shelf-') || fragment === 'author-shelf-shortcuts') return;
+        if (!author || author.id !== authorId || isLoading || activeTab !== 'published' || !isSharedShelfLink) return;
         const frame = requestAnimationFrame(() => {
-            const heading = document.getElementById(fragment);
-            if (!heading || !heading.closest('section[aria-label="Public shelves"]')) return;
+            if (window.location.hash.slice(1) !== sharedShelfFragment) return;
             if (isCurrentHistoryTraversal() || (document.activeElement !== document.body && document.activeElement !== authorResultHeading.current)) return;
-            heading.scrollIntoView({ block: 'start', behavior: 'instant' });
-            heading.focus({ preventScroll: true });
+            const shelf = document.getElementById(sharedShelfFragment);
+            if (shelf?.closest('section[aria-label="Public shelves"]')) {
+                shelf.scrollIntoView({ block: 'start', behavior: 'instant' });
+                shelf.focus({ preventScroll: true });
+                return;
+            }
+            const notice = missingSharedShelfHeading.current;
+            if (sharedShelfMissing && notice) {
+                const reveal = () => {
+                    if (!notice.isConnected || document.activeElement !== notice) return;
+                    const view = window.visualViewport;
+                    const offset = view?.offsetTop ?? 0;
+                    const top = Math.max(offset, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 4;
+                    const dock = document.querySelector('.v2-bottom-nav');
+                    const edge = offset + (view?.height ?? window.innerHeight);
+                    const bottom = Math.min(edge, dock?.getClientRects().length ? dock.getBoundingClientRect().top : edge) - 4;
+                    const box = notice.getBoundingClientRect();
+                    if (bottom > top && (box.top < top || box.bottom > bottom)) {
+                        const desired = top + Math.max(0, (bottom - top - box.height) / 2);
+                        window.scrollBy({ top: box.top - desired, behavior: 'instant' });
+                    }
+                };
+                notice.focus({ preventScroll: true });
+                reveal();
+                requestAnimationFrame(() => { reveal(); requestAnimationFrame(reveal); });
+            }
         });
         return () => cancelAnimationFrame(frame);
-    }, [author?.id, authorId, isLoading, activeTab]);
+    }, [author?.id, authorId, isLoading, activeTab, isSharedShelfLink, sharedShelfFragment, sharedShelfMissing]);
 
     // --- Loading skeleton ---
     if (isLoading) {
@@ -718,6 +750,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
     return (
         <div className="account-v2-author ww-author-page">
+            <div className="container mx-auto px-6 empty:hidden">
+                <ReturnNavigation onlyFromChapter />
+            </div>
             {/* ═══════════  Hero Header  ═══════════ */}
             <div className="ww-author-hero relative overflow-hidden">
                 <div className="ww-account-profile-banner"><img src="/design-v2/assets/met-45294.jpg" alt="" /></div>
@@ -919,6 +954,20 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 if (box.top < 75 || box.bottom > window.innerHeight - 66) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
             }}>
             {selectedTab === 'published' && removedShelfNotice?.authorId === authorId && <p ref={removedShelfReceipt} tabIndex={-1} role="status" className="container mx-auto rounded-sm px-6 text-sm text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">The shelf <bdi dir="auto">{removedShelfNotice.name}</bdi> is no longer listed on this public profile.</p>}
+            {selectedTab === 'published' && sharedShelfMissing && <div className="container mx-auto px-6 py-4">
+                <p className="text-sm text-text-body dark:text-dark-text-body">Public shelf link</p>
+                <h3 ref={missingSharedShelfHeading} tabIndex={-1} className="text-lg font-semibold focus-visible:outline focus-visible:outline-2">
+                    {author.publicShelfListComplete ? 'This shelf isn’t listed on this profile.' : 'This public shelf couldn’t be confirmed.'}
+                </h3>
+                {publicShelves.length > 0 && <a href="#author-public-shelves" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    requestAnimationFrame(() => {
+                        const target = document.getElementById('author-public-shelves');
+                        target?.focus({ preventScroll: true });
+                        target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    });
+                }}>Browse available shelves</a>}
+            </div>}
             {selectedTab === 'published' && publicShelves.length > 0 && <section className="container mx-auto px-6 py-8 max-[480px]:px-[16px]" aria-label="Public shelves"><h2 id="author-public-shelves" tabIndex={-1} className="font-sans text-2xl mb-4 scroll-mt-[136px] max-[480px]:text-[1.125rem] max-[480px]:leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Chosen public shelves</h2>{listedBooks.length > 0 && <a href="#author-published-stories" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     if (event.button === 0 && event.detail === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) requestAnimationFrame(() => publishedPageHeading.current?.focus({ preventScroll: true }));
                 }}>Skip to published stories</a>}{publicShelves.length > 1 && <nav id="author-shelf-shortcuts" aria-label="Jump to a public shelf" className="mb-4 flex flex-wrap gap-2">

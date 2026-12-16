@@ -26,7 +26,7 @@ import { ShareModal } from '../components/ShareModal';
 import { ChapterDisclaimerModal } from '../components/ChapterDisclaimerModal';
 import { ReportModal } from '../components/ReportModal';
 import parse, { attributesToProps, domToReact, htmlToDOM, type DOMNode } from 'html-react-parser';
-import { navigatePath, replaceReaderChapter, returnToStory } from '../utils/navigation';
+import { consumeNavigationScroll, isCurrentHistoryTraversal, navigatePath, replaceReaderChapter, returnToStory, routePath } from '../utils/navigation';
 import { readReaderPreferences } from '../utils/runtimeLifecycle';
 import { LAMP_FINE_POINTER_QUERY, LAMP_REDUCED_MOTION_QUERY, readLampMode, type LampReadingMode } from '../utils/lampReading';
 import { ReaderLamp } from '../components/ReaderLamp';
@@ -826,6 +826,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
+    const historyReadingPlace = useRef<{ x: number; y: number; path: string; handled: boolean } | null | undefined>(undefined);
+    useLayoutEffect(() => {
+        if (historyReadingPlace.current === undefined) {
+            const position = isCurrentHistoryTraversal() ? consumeNavigationScroll() : null;
+            historyReadingPlace.current = position ? { ...position, path: routePath(), handled: false } : null;
+        }
+        const preserveReaderMovement = () => {
+            const place = historyReadingPlace.current;
+            if (place) place.handled = true;
+        };
+        const interactions = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+        for (const event of interactions) window.addEventListener(event, preserveReaderMovement, { capture: true, passive: true });
+        return () => {
+            for (const event of interactions) window.removeEventListener(event, preserveReaderMovement, true);
+        };
+    }, []);
     const [resumeAnnouncement, setResumeAnnouncement] = useState('');
     const defaultReaderTextSize = () => window.matchMedia('(min-width: 721px)').matches ? 19 : readReaderPreferences(null, globalTheme).fontSize;
     const [fontSize, setFontSize] = useState(initialReaderPreferences.fontSize);
@@ -1644,6 +1660,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (chapter) setIsDisclaimerOpen(disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted');
     }, [chapter?.id, disclaimerRequired, disclaimerKey]);
 
+    useLayoutEffect(() => {
+        const place = historyReadingPlace.current;
+        if (!place || place.handled || place.path !== routePath() || isLoading || isChapterLoading
+            || !chapterContent?.chapterId || chapterContent.access === 'AUTH_REQUIRED' || isDisclaimerOpen
+            || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
+        const frame = requestAnimationFrame(() => {
+            if (place.handled || place.path !== routePath()) return;
+            place.handled = true;
+            window.scrollTo({ left: place.x, top: place.y, behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [chapterContent?.chapterId, chapterContent?.access, isLoading, isChapterLoading, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
+
     useEffect(() => {
         if (!chapter || chapterContent?.access !== 'FULL') return;
         let active = true;
@@ -1806,7 +1835,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const savedChapter = saved?.chapters?.[id];
                 const alreadyMoved = observation.revision > 0;
                 observation.progress = Math.max(observation.progress, savedChapter?.progress ?? 0);
-                if (restoreScroll && !alreadyMoved && resumedChapterId !== id) {
+                if (restoreScroll && !alreadyMoved && resumedChapterId !== id && historyReadingPlace.current?.path !== routePath()) {
                     observation.scrollPosition = (savedChapter?.progress ?? 0) >= 90 ? 0 : savedChapter?.scrollPosition ?? 0;
                     window.scrollTo({ top: observation.scrollPosition, behavior: 'instant' });
                 }

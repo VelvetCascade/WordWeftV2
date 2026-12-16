@@ -27,5 +27,7 @@ export function returnNavigationTarget(trail: NavigationTrailEntry[], current: s
     if (index < 0) return null;
     const target = trail[index];
     const path = pathOf(target.url).split('?')[0];
-    return { url: target.url, distance: trail.length - index, label: labels[path] || (path.startsWith('/book/') ? 'Back to the story' : 'Back') };
+    const chapter = /^\/(?:read\/)?book\/[^/]+\/chapter\/[^/]+\/?$/u.test(path);
+    return { url: target.url, distance: trail.length - index,
+        label: labels[path] || (chapter ? 'Back to the chapter' : path.startsWith('/book/') ? 'Back to the story' : 'Back') };
 }
