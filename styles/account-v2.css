@@ -26,6 +26,7 @@
 .account-v2-auth input::placeholder{color:var(--account-copy);opacity:1}
 .account-v2-settings input::placeholder{color:var(--account-copy);opacity:1}
 .account-v2-dialog input::placeholder,.account-v2-dialog textarea::placeholder{color:#9e9c96;opacity:1}
+.account-v2-dialog .ww-google-completion input::placeholder,.account-v2-dialog .ww-google-completion textarea::placeholder{color:var(--account-copy)}
 .account-v2-auth .ww-auth-card h1.ww-reset-confirmation:focus{outline:2px solid var(--account-teal);outline-offset:5px;border-radius:3px}
 .account-v2-auth input:focus,.account-v2-settings input:focus,.account-v2-settings textarea:focus{border-color:var(--account-teal)!important;outline:2px solid #28675e18;outline-offset:1px}
 .account-v2-auth input[type='checkbox'],.account-v2-settings input[type='checkbox']{color:var(--account-teal);accent-color:var(--account-teal)}
