@@ -50,7 +50,7 @@ export const notificationMonthLabel = (month: string) =>
     `${new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' })} · Day unavailable`;
 
 export function groupNotificationDays<T extends {createdAt: string}>(notifications: T[]): Array<{day: string; items: T[]}> {
-    const groups = new Map<string, T[]>();
+    const groups = new Map<number, {day: string; items: T[]}>();
     const byDate = notifications
         .map(notification => ({ notification, timestamp: notificationTimestamp(notification.createdAt) }))
         .sort((a, b) => {
@@ -60,10 +60,19 @@ export function groupNotificationDays<T extends {createdAt: string}>(notificatio
         });
     for (const { notification, timestamp } of byDate) {
         const month = notificationCalendarMonth(notification.createdAt);
-        const day = month ? notificationMonthLabel(month) : Number.isNaN(timestamp) ? 'Date unavailable' : new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', ...(notificationCalendarDay(notification.createdAt) || notificationFloatingDay(notification.createdAt) ? { timeZone: 'UTC' } : {}) });
-        groups.set(day, [...(groups.get(day) || []), notification]);
+        const fixedDay = notificationCalendarDay(notification.createdAt) || notificationFloatingDay(notification.createdAt);
+        const date = new Date(timestamp);
+        const day = month ? notificationMonthLabel(month) : Number.isNaN(timestamp) ? 'Date unavailable' : date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', ...(fixedDay ? { timeZone: 'UTC' } : {}) });
+        // Sort by the calendar day we display, not by the time assigned to a date-only notice.
+        const key = month ? Number(month.replace('-', '')) * 100
+            : Number.isNaN(timestamp) ? -Infinity
+            : fixedDay ? Number(fixedDay.replaceAll('-', ''))
+            : date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+        const existing = groups.get(key);
+        if (existing) existing.items.push(notification);
+        else groups.set(key, { day, items: [notification] });
     }
-    return [...groups].map(([day, items]) => ({day, items}));
+    return [...groups.entries()].sort(([left], [right]) => right - left).map(([, group]) => group);
 }
 export function notificationAction(rawType: unknown): string {
     const type = typeof rawType === 'string' ? rawType : '';
