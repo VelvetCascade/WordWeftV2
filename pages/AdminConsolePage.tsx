@@ -326,6 +326,17 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [directoryResultKey, setDirectoryResultKey] = useState<string | null>(null);
   const directoryKey = JSON.stringify([section, page, filter, debouncedQuery]);
   const searchChanging = query !== debouncedQuery || (!error && directoryResultKey !== directoryKey);
+  const reportsPastEnd = !!reports && isPastLastAdminPage(page, reports.size, reports.total);
+  const auditPastEnd = !!audit && isPastLastAdminPage(page, 30, audit.total);
+  const reportedQueueTotal = overviewCount(reports?.total);
+  const reportedAuditTotal = overviewCount(audit?.total);
+  const reportPageIncomplete = !!reports && !reports.items.length && !reportsPastEnd && (reportedQueueTotal ?? 0) > 0;
+  const auditPageIncomplete = !!audit && !audit.items.length && !auditPastEnd && (reportedAuditTotal ?? 0) > 0;
+  const moderationCountSummary = (total: number | null, size: number, count: number | undefined, singular: string, plural: string) => {
+    if (total === null || !total || count === undefined || !Number.isSafeInteger(size) || size <= 0) return undefined;
+    return count === Math.max(0, Math.min(size, total - page * size)) ? undefined
+      : `${number(count)} ${count === 1 ? singular : plural} shown · ${number(total)} total reported`;
+  };
   const [moderationPageKey, setModerationPageKey] = useState<string | null>(null);
   const moderationPageNotice = useRef<HTMLParagraphElement>(null);
   const moderationPageTrigger = useRef<HTMLButtonElement | null>(null);
@@ -656,9 +667,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   }}><span className="min-w-0 [overflow-wrap:anywhere]">Review report</span><ArrowRight size={16} className="shrink-0" aria-hidden="true" /></button>}
               </> : decisionKnown ? <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{report.resolutionReason || 'Decision recorded.'}</span></div> : <p className="ac-muted">WordWeft couldn’t confirm a decision for this report.</p>}
             </article>; })}
-              {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
+              {!reports?.items.length && <div className="ac-empty">
+                <p role="status">{reportPageIncomplete ? 'This page didn’t return any reports, but the queue isn’t empty.'
+                  : reportsPastEnd ? 'There are no reports on this page anymore.' : 'No reports in this queue.'}</p>
+                {reportPageIncomplete && <button type="button" className="ac-outline mt-2" onClick={retrySection}>Retry this page</button>}
+              </div>}
             </div>
-            {reports && <Pager page={page} total={reports.total} size={reports.size} onChange={goToModerationPage} />}
+            {reports && <Pager page={page} total={reports.total} size={reports.size} countSummary={moderationCountSummary(reportedQueueTotal, reports.size, reports.items.length, 'report', 'reports')} onChange={goToModerationPage} />}
           </>}
         </section>}
 
@@ -666,9 +681,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           {moderationPageSummary()}
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <><AdminTableScroll title="Moderation history"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
             {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td><AuditTime value={row.createdAt} /></td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td dir="auto" className="ac-audit-reason text-start">{typeof row.reason === 'string' && row.reason.trim() ? row.reason : 'Reason unavailable'}</td></tr>)}
-            {!audit?.items.length && <tr><td colSpan={5} className="ac-empty">No moderation actions recorded.</td></tr>}
+            {!audit?.items.length && <tr><td colSpan={5} className="ac-empty">
+              <p role="status">{auditPageIncomplete ? 'This page didn’t return any activity, but the log isn’t empty.'
+                : auditPastEnd ? 'There are no records on this page anymore.' : 'No moderation actions recorded.'}</p>
+              {auditPageIncomplete && <button type="button" className="ac-outline mt-2" onClick={retrySection}>Retry this page</button>}
+            </td></tr>}
           </tbody></table></AdminTableScroll>
-          {audit && <Pager page={page} total={audit.total} size={30} onChange={goToModerationPage} />}
+          {audit && <Pager page={page} total={audit.total} size={30} countSummary={moderationCountSummary(reportedAuditTotal, 30, audit.items.length, 'record', 'records')} onChange={goToModerationPage} />}
           </>}
         </section>}
 
