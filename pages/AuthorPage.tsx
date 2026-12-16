@@ -430,7 +430,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             if (!active) return;
             const readable = items.filter(book => book && typeof book.id === 'string' && book.id.trim());
             if (items.length && !readable.length) throw new Error('No published story records could be read.');
-            const incomplete = readable.length < items.length;
+            const incomplete = readable.length < items.length
+                || readable.some(book => book.publicationStatus !== 'published' && book.publicationStatus !== 'draft');
             setBookListIncomplete(incomplete);
             setPartialBooksStillIncomplete(preserveStories && incomplete);
             setAuthorBooks(previous => {
@@ -1109,10 +1110,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         )}
 
                         {!booksLoading && !booksLoadError && bookListIncomplete && <div className="mb-4 text-sm">
-                            <p id="author-incomplete-stories" role="status">{partialBooksLoading ? 'Checking for missing stories. Stories already loaded are still below.'
-                                : partialBooksFailed ? 'Couldn’t load the missing stories. The available stories are still below.'
-                                : partialBooksStillIncomplete ? 'Some published stories are still unavailable. Stories already loaded are shown below.'
-                                : 'Some published stories couldn’t be shown. The available stories are below.'}</p>
+                            <p id="author-incomplete-stories" role="status">{listedBooks.length === 0
+                                ? partialBooksLoading ? 'Checking for published stories…'
+                                    : partialBooksFailed || partialBooksStillIncomplete ? 'WordWeft still couldn’t confirm which stories are published.'
+                                    : 'WordWeft couldn’t confirm which stories are published.'
+                                : partialBooksLoading ? 'Checking for missing stories. Stories already loaded are still below.'
+                                    : partialBooksFailed ? 'Couldn’t load the missing stories. The available stories are still below.'
+                                    : partialBooksStillIncomplete ? 'Some published stories are still unavailable. Stories already loaded are shown below.'
+                                    : 'Some published stories couldn’t be shown. The available stories are below.'}</p>
                             <button type="button" ref={partialBooksRetryButton} className="min-h-11 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 aria-disabled:cursor-wait" aria-describedby="author-incomplete-stories" aria-disabled={partialBooksLoading || undefined} aria-busy={partialBooksLoading || undefined} onClick={event => {
                                 if (partialBooksLoading || partialBooksRetry.current) return;
                                 partialBooksRetry.current = { authorId, trigger: event.currentTarget };
