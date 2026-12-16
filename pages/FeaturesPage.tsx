@@ -277,13 +277,14 @@ export const FeaturesPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = 
     useEffect(() => { trackEvent('content', 'features_view'); }, []);
     useEffect(() => {
         const fragment = window.location.hash.slice(1);
-        if (!featureLinks.some(([id]) => id === fragment) || isCurrentHistoryTraversal()) return;
+        const navigationFragment = fragment === 'feature-section-navigation';
+        if ((!navigationFragment && !featureLinks.some(([id]) => id === fragment)) || isCurrentHistoryTraversal()) return;
         const frame = requestAnimationFrame(() => {
             if (window.location.hash !== `#${fragment}`) return;
             const active = document.activeElement;
             if (active !== document.body && active !== pageHeading.current) return;
             const section = document.getElementById(fragment);
-            const heading = document.getElementById(`feature-${fragment}-heading`);
+            const heading = navigationFragment ? section : document.getElementById(`feature-${fragment}-heading`);
             if (!section || !heading) return;
             const top = heading.getBoundingClientRect().top;
             if (top < 65 || top > window.innerHeight - 80) section.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -311,11 +312,15 @@ export const FeaturesPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = 
             <Feature id="mood" eyebrow="Atmosphere" title="Give a passage its own feeling." description="Writers can tag passages with an atmosphere. Readers can explore the page’s mood while the words remain the focus." bullets={['Six atmosphere choices', 'Writers choose where an atmosphere begins', 'Reduced motion preferences are respected']}>{staticOnly ? <StaticFeaturePreview label="Atmosphere examples">{atmospheres.map(mood => <details className="wv-faq" key={mood.id}><summary>{mood.name}</summary><h3>{mood.title}</h3><p>{mood.excerpt}</p></details>)}</StaticFeaturePreview> : <MoodDemo />}</Feature>
             <Feature id="search" eyebrow="Discovery" title="Find a story or its writer." description="Search by title or author, browse by genre, and use your library to keep the stories you want to return to." bullets={['Story and author search suggestions', 'Keyboard navigation and Ctrl+K search', 'Genres and a personal story library']}>{staticOnly ? <StaticFeaturePreview label="Discovery without JavaScript"><p>Open a genre or collection to find published stories.</p><a className="wv-demo-link" href="/category">Browse the catalogue <ArrowRight size={15} aria-hidden="true" /></a></StaticFeaturePreview> : <SearchDemo />}</Feature>
             <section className="wv-feature-end"><p className="wv-eyebrow">Start with a story</p><h2>Your next chapter is waiting.</h2><p>Find something to read, or begin a draft of your own.</p><div className="wv-actions"><a className="wv-button wv-button-primary" href="/write">Start writing <ArrowRight size={18} /></a><a className="wv-button" href="/category">Browse stories <ArrowRight size={18} /></a></div></section>
-            {staticOnly ? <a href="#feature-section-navigation" className="wv-button mt-4">Back to feature links</a> : <button type="button" className="wv-button mt-4" onClick={() => {
-                const nav = document.getElementById('feature-section-navigation');
-                nav?.focus({ preventScroll: true });
-                nav?.scrollIntoView({ block: 'start' });
-            }}>Back to feature links</button>}
+            <a href="#feature-section-navigation" className="wv-button mt-4" onClick={event => {
+                if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                requestAnimationFrame(() => {
+                    if (window.location.hash !== '#feature-section-navigation') return;
+                    const nav = document.getElementById('feature-section-navigation');
+                    nav?.focus({ preventScroll: true });
+                    nav?.scrollIntoView({ block: 'start', behavior: 'instant' });
+                });
+            }}>Back to feature links</a>
         </div><Footer />
     </div>;
 };
