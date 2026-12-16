@@ -1990,7 +1990,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeChapter?.status === 'published'
         ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || (chapterOrderUnconfirmed ? 'Untitled chapter' : `Chapter ${(resumeIndex + 1).toLocaleString()}`)
         : undefined;
-    const showContinueChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeIndex >= contentsPreviewLimit;
+    const canRevealSavedChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading
+        && !hasFinishedShownChapters && resumeIndex !== null && resumeChapter?.status === 'published';
+    const showContinueChapter = canRevealSavedChapter && resumeIndex !== null && resumeIndex >= contentsPreviewLimit;
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
     const canShareStory = book.publicationStatus === 'published';
     const reviewTotal = readStoryCounter(book.reviewsCount);
@@ -2033,7 +2035,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const unreleasedChapterMatches = chapterQuery ? matchingChapters.filter(({ chapter }) => chapter.status === 'draft' || chapter.status === 'scheduled').length : 0;
     const unknownChapterMatches = chapterQuery ? matchingChapters.filter(({ chapter }) => !['published', 'draft', 'scheduled'].includes(chapter.status)).length : 0;
     const hasAvailableChapterMatch = !!chapterQuery && matchingChapters.some(({ chapter }) => chapter.status === 'published');
-    const savedChapterHiddenBySearch = showContinueChapter && !!chapterQuery
+    const savedChapterHiddenBySearch = canRevealSavedChapter && !!chapterQuery
         && !matchingChapters.some(({ index }) => index === resumeIndex);
     const chapterFocusViewport = () => {
         const viewport = window.visualViewport;
@@ -2366,7 +2368,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                             progress={chapterProgress}
                                             signedIn={!!currentUser} readingPlaceStatus={readingPlaceStatus}
                                             current={hasStartedReading && !hasFinishedShownChapters && resumeIndex === i}
-                                            currentChapterLinkRef={showContinueChapter && resumeIndex === i ? currentChapterLinkRef : undefined}
+                                            currentChapterLinkRef={canRevealSavedChapter && resumeIndex === i ? currentChapterLinkRef : undefined}
                                             onRead={keyboard => handleReadChapterClick(i, keyboard, 'full')}
                                             onToggleLike={id => handleToggleChapterLike(id, 'chapters')} likeError={chapterLikeErrors[chapterLikeKey(chapter.id, 'chapters')]}
                                             isLikePending={pendingChapterLikes.has(chapterLikeRequestKey(chapter.id))} reactionNeedsCheck={needsChapterLikeCheck.has(chapterLikeRequestKey(chapter.id))}
