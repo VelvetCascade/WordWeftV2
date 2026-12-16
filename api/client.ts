@@ -391,7 +391,10 @@ export async function changePassword(userId: string, oldPassword_unused: string,
         headers: getHeaders(),
         body: JSON.stringify({ oldPassword: oldPassword_unused, newPassword: newPassword_unused })
     });
-    await handleResponse(response, { format: 'text' });
+    const receipt = await handleResponse(response, { format: 'text', allowEmpty: true });
+    if (typeof receipt !== 'string' || receipt.trim() !== 'Password updated successfully.') {
+        throw new ApiError('WordWeft couldn’t confirm the password change. Check whether the new password works in a separate session before trying again.', response.status, 'invalid_response');
+    }
     return (await getMe())!;
 }
 
