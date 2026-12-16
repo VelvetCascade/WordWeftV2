@@ -107,7 +107,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const genreSearchInput = useRef<HTMLInputElement>(null);
     const [genreAttempt, setGenreAttempt] = useState(0);
     const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'partial' | 'failed'>('loading');
-    const [ageRating, setAgeRating] = useState<AgeRating>(book.ageRating || 'ALL_AGES');
+    const savedAgeRating: AgeRating = book.ageRating || 'ALL_AGES';
+    const [ageRating, setAgeRating] = useState<AgeRating>(savedAgeRating);
+    const ageRatingChanged = ageRating !== savedAgeRating;
     const [contentWarnings, setContentWarnings] = useState<ContentWarning[]>(book.contentWarnings || []);
     const contentNoteLimit = 1000;
     const [notePasteWarning, setNotePasteWarning] = useState(0);
@@ -128,7 +130,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         return true;
     });
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category: categoryForSave, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
-    const initialDetails = { title: savedTitle, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: savedCategory, readingStatus: editableStoryStatus(book.readingStatus), genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: savedDisclosure };
+    const initialDetails = { title: savedTitle, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: savedCategory, readingStatus: editableStoryStatus(book.readingStatus), genres: book.genres || [], ageRating: savedAgeRating, contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: savedDisclosure };
     const isDirty = (needsCustomCategory && !customCategory.trim()) || JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
     const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setDiscardDestination('close'); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
@@ -177,7 +179,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setGenreSearch('');
             composingGenreSearch.current = false;
             setGenreSearchDraft(null);
-            setAgeRating(book.ageRating || 'ALL_AGES');
+            setAgeRating(savedAgeRating);
             setContentWarnings(book.contentWarnings || []);
             setCustomDisclaimer(book.customDisclaimer || '');
             setNotePasteWarning(0);
@@ -239,11 +241,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             customCategoryInput.current?.focus();
             return;
         }
-        if (RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
+        if (ageRatingChanged && RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
             setSaveError(`This story contains chapters requiring at least ${minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}. Choose that rating or higher.`);
             return;
         }
-        if ((ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth) {
+        if (ageRatingChanged && (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth) {
             setSaveError('Add your date of birth in Profile Settings before choosing an 18+ or 21+ rating.');
             return;
         }
@@ -260,7 +262,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                 category: categoryForSave,
                 ...(readingStatus ? { readingStatus } : {}),
                 genres,
-                ageRating,
+                ...(ageRatingChanged ? { ageRating } : {}),
                 contentWarnings,
                 customDisclaimer,
                 isAIGenerated
@@ -491,7 +493,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                     ⚠️ Chapters in this story contain content warnings requiring at least {minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}.
                                 </p>
                             )}
-                            {(ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth && (
+                            {ageRatingChanged && (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') && !currentUserDateOfBirth && (
                                 <p className="text-xs text-red-600 dark:text-red-400 mt-1 font-semibold">
                                     Date of birth is required before setting this rating. Add it in <a href="/edit-profile?section=preferences&focus=birthday" className="inline-flex min-h-11 items-center underline" onClick={event => {
                                         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
