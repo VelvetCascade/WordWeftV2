@@ -1289,6 +1289,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 viewerId={currentUser?.id}
                 onSignIn={onSignIn}
                 type={connectionModalType || 'followers'}
+                reportedTotal={connectionModalType === 'following' ? author.followingCount : author.followersCount}
                 onOwnUnfollow={currentUser?.id === author.id ? targetId => {
                     onFollowingChange?.(targetId, false, true);
                     setAuthor(current => current?.id === author.id && typeof current.followingCount === 'number'

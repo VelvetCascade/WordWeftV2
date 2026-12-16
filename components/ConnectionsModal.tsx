@@ -24,6 +24,7 @@ interface ConnectionsModalProps {
     title: string;
     subjectName?: string;
     userId: string;
+    reportedTotal?: number | null;
     type: 'followers' | 'following';
     viewerId?: string;
     onSignIn?: () => void;
@@ -32,7 +33,7 @@ interface ConnectionsModalProps {
     resumeVisit?: { targetId: string; query: string; keyboard: boolean };
 }
 
-export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, isOpen, onClose, title, subjectName, userId, type, viewerId, onOwnUnfollow, onOpenProfile, resumeVisit, onSignIn = () => { window.location.hash = '/auth'; } }) => {
+export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, isOpen, onClose, title, subjectName, userId, reportedTotal, type, viewerId, onOwnUnfollow, onOpenProfile, resumeVisit, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
     const backdropPress = useRef(false);
     const listScope = JSON.stringify([userId, type, viewerId ?? null]);
@@ -319,6 +320,9 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     }
     const connectionPosition = (user: Author) => duplicatePositions.get(user.id) ?? 0;
     const isOwnList = !!viewerId && viewerId === userId;
+    const connectionsUnconfirmed = loadedScope === listScope && !partialConnections && users.length === 0
+        && typeof reportedTotal === 'number' && Number.isSafeInteger(reportedTotal) && reportedTotal > 0;
+    const unconfirmedMessageId = `${connectionNamePrefix}-missing-list`;
     const emptyMessage = type === 'followers'
         ? (isOwnList ? 'No followers yet. Your people will find you.' : 'No followers to show for this profile.')
         : (isOwnList ? 'No writers followed yet. Explore a profile to get started.' : 'This profile has no followed writers to show.');
@@ -430,6 +434,17 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                             retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
                             setRetry(value => value + 1);
                         }}>Try again</button></div>
+                    ) : connectionsUnconfirmed ? (
+                        <div className="p-4 text-center text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                            <p id={unconfirmedMessageId} role="status">{type === 'followers'
+                                ? 'The profile shows a follower count, but no follower profiles loaded.'
+                                : 'The profile shows a following count, but no followed profiles loaded.'}</p>
+                            <button type="button" data-connection-retry-result aria-describedby={unconfirmedMessageId}
+                                className="mt-2 min-h-11 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                    retryFocus.current = event.detail === 0 ? { trigger: event.currentTarget, userId, type } : null;
+                                    setRetry(value => value + 1);
+                                }}>Retry connections</button>
+                        </div>
                     ) : visibleUsers.length === 0 ? (
                         <div data-connection-retry-result tabIndex={-1} role={normalizedQuery ? 'group' : undefined}
                             aria-labelledby={normalizedQuery ? `${connectionNamePrefix}-no-match` : undefined}

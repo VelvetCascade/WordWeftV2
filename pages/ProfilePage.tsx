@@ -356,7 +356,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                 </section>}
             </div>
 
-            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => { resumeOwnConnectionVisit.current = undefined; setConnectionModalType(null); }} resumeVisit={resumeOwnConnectionVisit.current} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} onOwnUnfollow={onOwnUnfollow} onOpenProfile={visit => {
+            <ConnectionsModal isOpen={!!connectionModalType} onClose={() => { resumeOwnConnectionVisit.current = undefined; setConnectionModalType(null); }} resumeVisit={resumeOwnConnectionVisit.current} title={connectionModalType === 'followers' ? 'Followers' : 'Following'} userId={user.id} viewerId={user.id} type={connectionModalType || 'followers'} reportedTotal={profileCount(connectionModalType === 'following' ? user.followingCount : user.followersCount)} onOwnUnfollow={onOwnUnfollow} onOpenProfile={visit => {
                 if (connectionModalType && window.location.pathname === '/profile') {
                     updateHistoryState({ wordWeftOwnConnections: { viewerId: user.id, list: connectionModalType, visit } });
                 }
