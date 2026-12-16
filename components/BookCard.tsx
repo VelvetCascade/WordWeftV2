@@ -54,8 +54,9 @@ export function StoryCardAuthor({ author, prefix = false, linkClassName }: { aut
 export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true, mobileGenreBelowCover = false }) => {
   const title = getStoryDisplayTitle(book);
   const primaryGenre = Array.isArray(book.genres)
-    ? book.genres.map(genre => typeof genre === 'string' ? decodeDisplayEntities(genre).trim() : '').find(Boolean)
+    ? book.genres.find(genre => typeof genre === 'string' && decodeDisplayEntities(genre).trim())
     : undefined;
+  const primaryGenreLabel = primaryGenre ? decodeDisplayEntities(primaryGenre).trim() : '';
   const views = readCardNumber(book.viewCount);
   const viewsKnown = views !== null && Number.isSafeInteger(views) && views >= 0;
   const statusKey = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
@@ -89,13 +90,13 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
           height={300}
         /></a>
         <div className="ww-book-cover-shade pointer-events-none" />
-        {primaryGenre && <a dir="auto" title={primaryGenre} className={`ww-book-genre !max-w-[calc(100%_-_3.5rem)] !whitespace-normal text-start [overflow-wrap:anywhere] [-webkit-line-clamp:3] [-webkit-box-orient:vertical] [display:-webkit-box] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${mobileGenreBelowCover ? "max-[600px]:!hidden" : ""}`} href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenre} stories`}>{primaryGenre}</a>}
+        {primaryGenre && <a dir="auto" title={primaryGenreLabel} className={`ww-book-genre !max-w-[calc(100%_-_3.5rem)] !whitespace-normal text-start [overflow-wrap:anywhere] [-webkit-line-clamp:3] [-webkit-box-orient:vertical] [display:-webkit-box] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${mobileGenreBelowCover ? "max-[600px]:!hidden" : ""}`} href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenreLabel} stories`}>{primaryGenreLabel}</a>}
         <div className="ww-book-age group-has-[.resilient-image-fallback-cover]:hidden"><AgeRatingBadge rating={book.ageRating} compact /></div>
         <span className="ww-book-open pointer-events-none">View story <span aria-hidden="true">→</span></span>
       </div>
 
       <div className="ww-book-info">
-        {mobileGenreBelowCover && primaryGenre && <a dir="auto" href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenre} stories`} className="hidden min-h-[44px] min-w-[44px] max-w-full items-center text-xs font-semibold text-[var(--ww-brand-strong)] underline underline-offset-2 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex"><bdi dir="auto" className="min-w-0">{primaryGenre}</bdi></a>}
+        {mobileGenreBelowCover && primaryGenre && <a dir="auto" href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenreLabel} stories`} className="hidden min-h-[44px] min-w-[44px] max-w-full items-center text-xs font-semibold text-[var(--ww-brand-strong)] underline underline-offset-2 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex"><bdi dir="auto" className="min-w-0">{primaryGenreLabel}</bdi></a>}
         <h3 id={titleId}><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{title}</bdi></a></h3>
         {book.ageRating !== undefined && book.ageRating !== 'ALL_AGES' && <div className="mt-1 hidden group-has-[.resilient-image-fallback-cover]:block">
           <AgeRatingBadge rating={book.ageRating} compact />
