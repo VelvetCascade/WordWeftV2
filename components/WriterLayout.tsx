@@ -27,20 +27,25 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
   useEffect(() => {
     const mobile = window.matchMedia(mobileStudioViewport);
     let lastDesktopLink: HTMLAnchorElement | null = null;
+    let lastMobileControl: HTMLElement | null = null;
     const remember = (event: Event) => {
       const target = event.target;
       const link = target instanceof Element ? target.closest<HTMLAnchorElement>('a[href]') : null;
+      const dockItem = target instanceof Element ? target.closest<HTMLElement>('a[href],button') : null;
       lastDesktopLink = link && desktopSidebar.current?.contains(link) ? link : null;
+      lastMobileControl = dockItem && mobileNav.current?.contains(dockItem) ? dockItem : null;
     };
-    const focusMobileEquivalent = () => {
-      const previous = lastDesktopLink;
+    const focusEquivalent = () => {
       const activeElement = document.activeElement;
-      if (!mobile.matches || !previous?.isConnected ||
-        (activeElement !== document.body && !desktopSidebar.current?.contains(activeElement))) return;
-      const nav = mobileNav.current;
-      const sameDestination = Array.from(nav?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
-        .find(link => link.getAttribute('href') === previous.getAttribute('href'));
-      const nextControl = sameDestination ?? nav?.querySelector<HTMLButtonElement>('button');
+      const destination = mobile.matches ? mobileNav.current : desktopSidebar.current;
+      const previous = mobile.matches ? lastDesktopLink : lastMobileControl;
+      const oldNav = mobile.matches ? desktopSidebar.current : mobileNav.current;
+      if (!previous?.isConnected || (activeElement !== document.body && !oldNav?.contains(activeElement))) return;
+      const previousHref = previous.getAttribute('href');
+      const sameDestination = previousHref
+        ? Array.from(destination?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []).find(link => link.getAttribute('href') === previousHref)
+        : undefined;
+      const nextControl = sameDestination ?? destination?.querySelector<HTMLElement>(mobile.matches ? 'button' : '[aria-current="page"]');
       if (!nextControl?.getClientRects().length) return;
       nextControl.focus({ preventScroll: true });
       const bounds = nextControl.getBoundingClientRect();
@@ -50,11 +55,11 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
     };
     document.addEventListener('focusin', remember);
     document.addEventListener('pointerdown', remember);
-    mobile.addEventListener('change', focusMobileEquivalent);
+    mobile.addEventListener('change', focusEquivalent);
     return () => {
       document.removeEventListener('focusin', remember);
       document.removeEventListener('pointerdown', remember);
-      mobile.removeEventListener('change', focusMobileEquivalent);
+      mobile.removeEventListener('change', focusEquivalent);
     };
   }, []);
 
