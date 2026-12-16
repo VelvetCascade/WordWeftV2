@@ -593,14 +593,34 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const sharedShelfMissing = Boolean(author && author.id === authorId && !isLoading && isSharedShelfLink
         && !author.publicShelves?.some(shelf => !explicitlyPrivateShelfIds.has(shelf.id)
             && `author-shelf-${encodeURIComponent(shelf.id)}` === sharedShelfFragment));
+    const lastShelfLocation = useRef({ authorId, fragment: sharedShelfFragment });
+    const shelfTabReturn = useRef<{ authorId: string; fragment: string } | null>(null);
+    useLayoutEffect(() => {
+        const previous = lastShelfLocation.current;
+        if (previous.authorId === authorId && previous.fragment === sharedShelfFragment) return;
+        lastShelfLocation.current = { authorId, fragment: sharedShelfFragment };
+        shelfTabReturn.current = null;
+        // A same-profile Back to a shelf should reopen the panel containing it.
+        // Changing tabs while already at a shelf URL is still allowed.
+        if (previous.authorId !== authorId || !isCurrentHistoryTraversal() || activeTab === 'published'
+            || !isSharedShelfLink || sharedShelfMissing || isLoading || author?.id !== authorId) return;
+        shelfTabReturn.current = { authorId, fragment: sharedShelfFragment };
+        setActiveTab('published');
+    }, [author?.id, authorId, isLoading, activeTab, isSharedShelfLink, sharedShelfFragment, sharedShelfMissing]);
     useEffect(() => {
         if (!author || author.id !== authorId || isLoading || activeTab !== 'published' || !isSharedShelfLink) return;
         const frame = requestAnimationFrame(() => {
             if (window.location.hash.slice(1) !== sharedShelfFragment) return;
-            if (isCurrentHistoryTraversal() || (document.activeElement !== document.body && document.activeElement !== authorResultHeading.current)) return;
+            const reopen = shelfTabReturn.current;
+            const reopeningShelf = reopen?.authorId === authorId && reopen.fragment === sharedShelfFragment;
+            if (reopeningShelf) shelfTabReturn.current = null;
+            const active = document.activeElement;
+            const authorTabFocused = active?.matches('[role="tab"][id^="author-tab-"]');
+            if ((!reopeningShelf && isCurrentHistoryTraversal())
+                || (active !== document.body && active !== authorResultHeading.current && !(reopeningShelf && authorTabFocused))) return;
             const shelf = document.getElementById(sharedShelfFragment);
             if (shelf?.closest('section[aria-label="Public shelves"]')) {
-                shelf.scrollIntoView({ block: 'start', behavior: 'instant' });
+                shelf.scrollIntoView({ block: reopeningShelf ? 'center' : 'start', behavior: 'instant' });
                 shelf.focus({ preventScroll: true });
                 return;
             }
