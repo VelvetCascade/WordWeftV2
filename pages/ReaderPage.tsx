@@ -46,7 +46,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { captureReaderTextAnchor, currentReaderTextTop, type ReaderTextAnchor } from '../utils/readerTextAnchor';
 import { ReaderTable, ReaderTablePassageActions } from '../components/ReaderTable';
-import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
+import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 type ContentTheme = 'light' | 'dark' | 'sepia';
@@ -3538,7 +3538,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${readerCommentIdentity(comment).name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 
-            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} preferFindFocus={preferPassageInputFocus && passageIndex === null} preferNoteFocus={preferPassageInputFocus && passageIndex !== null} onClose={() => { setIsPassageToolsOpen(false); setFailedCrossChapterPassage(null); }} recoveredBookmarkId={failedCrossChapterPassage} isPreview={chapterContent.access === 'PREVIEW'} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
+            {chapterContent.access !== 'AUTH_REQUIRED' && <ReaderPassageTools open={isPassageToolsOpen} preferFindFocus={preferPassageInputFocus && passageIndex === null} preferNoteFocus={preferPassageInputFocus && passageIndex !== null} onClose={() => { setIsPassageToolsOpen(false); setFailedCrossChapterPassage(null); }} recoveredBookmarkId={failedCrossChapterPassage} isPreview={chapterContent.access === 'PREVIEW'} bookId={book.id} chapterId={chapter.id} chapters={book.chapters} userId={currentUser?.id} paragraphIndex={passageIndex} findPassages={maskedPassages} matchesSavedPassage={bookmark =>
+                typeof bookmark.quote === 'string' && !!normalizePassage(bookmark.quote)
+                && normalizePassage(passageTexts[bookmark.paragraphIndex] ?? '') === normalizePassage(bookmark.quote)
+            } onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
                 const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published');
                 if (index < 0) { finish('This saved chapter is no longer released. Your saved excerpt stays here.'); return; }
                 if (index === currentChapterIndex) {
