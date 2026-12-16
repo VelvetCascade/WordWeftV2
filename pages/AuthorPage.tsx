@@ -710,6 +710,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const visibleCommunityInterests = Array.isArray(author.communityInterests)
         ? [...new Set(author.communityInterests)].filter(interest => Object.hasOwn(interestLabels, interest))
         : [];
+    const signedOutShelfPreview = currentUser?.id === author.id
+        && new URLSearchParams(window.location.search).get('preview') === 'shelves';
+    const publicShelfGuestView = !currentUser || signedOutShelfPreview;
     const shelvesById = new Map<string, NonNullable<Author['publicShelves']>[number]>();
     for (const shelf of author.publicShelves ?? []) {
         if (!shelf?.id || !shelf.id.trim() || explicitlyPrivateShelfIds.has(shelf.id)) continue;
@@ -720,10 +723,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         ...shelf,
         incompleteBooks: shelf.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()
             || book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
-        hasStoriesOutsideGuestView: !currentUser && shelf.books.some(book => book?.publicationStatus === 'published' && !isPublicBook(book)),
+        hasStoriesOutsideGuestView: publicShelfGuestView && shelf.books.some(book => book?.publicationStatus === 'published' && !isPublicBook(book)),
         books: [...new Map(shelf.books
             .filter(book => book && typeof book.id === 'string' && book.id.trim() && book.publicationStatus === 'published'
-                && (currentUser || isPublicBook(book)))
+                && (!publicShelfGuestView || isPublicBook(book)))
             .map(book => [book.id, book] as const)).values()],
     }));
     const publicShelfNames = publicShelves.map(shelf => publicShelfLabel(shelf.name));
@@ -761,6 +764,14 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             <div className="container mx-auto px-6 empty:hidden">
                 <ReturnNavigation onlyFromChapter />
             </div>
+            {signedOutShelfPreview && <section className="container mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3 text-sm text-text-body dark:text-dark-text-body" aria-label="Signed-out shelf preview">
+                <div><strong>Signed-out shelf preview</strong><p>{publicShelves.length
+                    ? 'These shelves show the stories visible to signed-out visitors. Your account is still signed in.'
+                    : 'You don’t currently have any public shelves to preview.'}</p></div>
+                <button type="button" onClick={() => navigatePath(authorPath(authorId), true)} className="min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+                    Exit shelf preview
+                </button>
+            </section>}
             {/* ═══════════  Hero Header  ═══════════ */}
             <div className="ww-author-hero relative overflow-hidden">
                 <div className="ww-account-profile-banner"><img src="/design-v2/assets/met-45294.jpg" alt="" /></div>
