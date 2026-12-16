@@ -2594,8 +2594,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             const likesLabel = released && Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
                                 ? ` · ${chap.likesCount.toLocaleString()} ${chap.likesCount === 1 ? 'like' : 'likes'}` : '';
                             const chapterWords = readWordCount(chap.wordCount);
-                            const timeLabel = released && chapterWords !== null && chapterWords > 0
-                                ? ` · ${Math.ceil(chapterWords / 230).toLocaleString()} min` : '';
+                            const currentPreview = previewOnly && index === currentChapterIndex && chapterContent?.chapterId === chap.id;
+                            const timeLabel = !released ? '' : currentPreview
+                                ? ` · ${displayedMinutes === null ? 'Preview time unavailable' : readingEstimateLabel}`
+                                : chapterWords !== null && chapterWords > 0
+                                    ? ` · ${Math.ceil(chapterWords / 230).toLocaleString()} min${previewOnly || needsSignIn ? ' for full chapter' : ''}`
+                                    : '';
 
                             const item = {
                                 className: `reader-toc-item ${index === currentChapterIndex ? 'reader-toc-item-active' : ''} ${completed ? 'reader-toc-item-completed' : ''} ${!released || needsSignIn ? 'reader-toc-item-locked' : ''}`,
