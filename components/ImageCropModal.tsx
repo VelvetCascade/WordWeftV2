@@ -335,77 +335,30 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     };
                 }
 
-                // ── Aspect-ratio-locked resize ────────────────────────────
+                const moveLeft = type.includes('w'), moveRight = type.includes('e');
+                const moveTop = type.includes('n'), moveBottom = type.includes('s');
+                const fixedX = moveLeft ? sc.x + sc.w : sc.x;
+                const fixedY = moveTop ? sc.y + sc.h : sc.y;
+                const horizontalRoom = moveLeft ? fixedX : iW - fixedX;
+                const verticalRoom = moveTop ? fixedY : iH - fixedY;
+
+                // Leave room to resize small canvases without forcing any part outside the image.
+                const boundedSize = (desired: number, imageSize: number, available: number) =>
+                    Math.min(available, Math.max(Math.min(MIN_CROP_PX, imageSize / 2), desired));
                 if (ar) {
-                    let nw = sc.w, nh = sc.h, nx = sc.x, ny = sc.y;
-
-                    if (type === 'se') {
-                        nw = sc.w + dx;
-                        nh = sc.h + dy;
-                        // Use whichever delta gives us larger crop
-                        const scaleW = nw / sc.w;
-                        const scaleH = nh / sc.h;
-                        const s = Math.max(scaleW, scaleH, 0);
-                        nw = sc.w * s; nh = sc.h * s;
-                        nx = sc.x; ny = sc.y;
-                    } else if (type === 'sw') {
-                        nw = sc.w - dx;
-                        nh = sc.h + dy;
-                        const s = Math.max(nw / sc.w, nh / sc.h, 0);
-                        nw = sc.w * s; nh = sc.h * s;
-                        nx = sc.x + sc.w - nw; ny = sc.y;
-                    } else if (type === 'ne') {
-                        nw = sc.w + dx;
-                        nh = sc.h - dy;
-                        const s = Math.max(nw / sc.w, nh / sc.h, 0);
-                        nw = sc.w * s; nh = sc.h * s;
-                        nx = sc.x; ny = sc.y + sc.h - nh;
-                    } else if (type === 'nw') {
-                        nw = sc.w - dx;
-                        nh = sc.h - dy;
-                        const s = Math.max(nw / sc.w, nh / sc.h, 0);
-                        nw = sc.w * s; nh = sc.h * s;
-                        nx = sc.x + sc.w - nw; ny = sc.y + sc.h - nh;
-                    }
-
-                    // Enforce minimum size
-                    if (nw < MIN_CROP_PX) { nw = MIN_CROP_PX; nh = nw / ar; }
-                    if (nh < MIN_CROP_PX / ar) { nh = MIN_CROP_PX / ar; nw = nh * ar; }
-
-                    // Clamp to image bounds
-                    nx = Math.max(0, nx);
-                    ny = Math.max(0, ny);
-                    if (nx + nw > iW) { nw = iW - nx; nh = nw / ar; }
-                    if (ny + nh > iH) { nh = iH - ny; nw = nh * ar; }
-                    nx = Math.max(0, nx);
-                    ny = Math.max(0, ny);
-
-                    return { x: nx, y: ny, w: Math.max(MIN_CROP_PX, nw), h: Math.max(MIN_CROP_PX / ar, nh) };
+                    const targetWidth = sc.w + (moveLeft ? -dx : dx);
+                    const targetHeight = sc.h + (moveTop ? -dy : dy);
+                    const desiredWidth = Math.max(targetWidth, targetHeight * ar);
+                    const w = boundedSize(desiredWidth, Math.min(iW, iH * ar), Math.min(horizontalRoom, verticalRoom * ar));
+                    const h = w / ar;
+                    return { x: moveLeft ? fixedX - w : fixedX, y: moveTop ? fixedY - h : fixedY, w, h };
                 }
 
-                // ── Free-form resize ─────────────────────────────────────
-                let { x, y, w, h } = sc;
-
-                if (type.includes('e')) w = Math.max(MIN_CROP_PX, sc.w + dx);
-                if (type.includes('w')) {
-                    w = Math.max(MIN_CROP_PX, sc.w - dx);
-                    x = sc.x + sc.w - w;
-                }
-                if (type.includes('s')) h = Math.max(MIN_CROP_PX, sc.h + dy);
-                if (type.includes('n')) {
-                    h = Math.max(MIN_CROP_PX, sc.h - dy);
-                    y = sc.y + sc.h - h;
-                }
-
-                // Clamp to image bounds
-                x = Math.max(0, x);
-                y = Math.max(0, y);
-                if (x + w > iW) w = iW - x;
-                if (y + h > iH) h = iH - y;
-                w = Math.max(MIN_CROP_PX, w);
-                h = Math.max(MIN_CROP_PX, h);
-
-                return { x, y, w, h };
+                const w = moveLeft || moveRight
+                    ? boundedSize(sc.w + (moveLeft ? -dx : dx), iW, horizontalRoom) : sc.w;
+                const h = moveTop || moveBottom
+                    ? boundedSize(sc.h + (moveTop ? -dy : dy), iH, verticalRoom) : sc.h;
+                return { x: moveLeft ? fixedX - w : fixedX, y: moveTop ? fixedY - h : fixedY, w, h };
             });
         };
 
