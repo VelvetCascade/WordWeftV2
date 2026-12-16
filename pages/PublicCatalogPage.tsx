@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ResilientImage } from '../components/ResilientImage';
 import { applyMetadata } from '../utils/pageMetadata';
-import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath, revealNavigationResultLabel } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories, catalogDisplayLabel } from '../seo/metadata.mjs';
 import { manuscriptPlainText } from '../utils/manuscriptText';
@@ -139,9 +139,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             }
             if (!target.isConnected || document.activeElement !== document.body) return;
             if (keyboard) target.focus({ preventScroll: true });
-            const title = target.querySelector('h2') ?? target;
-            const bounds = title.getBoundingClientRect();
-            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) title.scrollIntoView({ block: 'center', behavior: 'instant' });
+            revealNavigationResultLabel(target, target.querySelector('h2') ?? target, keyboard);
         });
         return () => cancelAnimationFrame(frame);
     }, [data, path]);

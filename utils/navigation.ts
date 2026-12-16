@@ -66,6 +66,17 @@ export const restoreLockedNavigation = (browserTraversal = false) => {
     return true;
 };
 
+/** Reveal the useful label below a tall cover after the app's generic focus adjustment. */
+export function revealNavigationResultLabel(target: HTMLElement, label: HTMLElement, keyboard: boolean) {
+    const reveal = () => {
+        if (!label.isConnected || (keyboard && document.activeElement !== target)) return;
+        const bounds = label.getBoundingClientRect();
+        if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) label.scrollIntoView({ block: 'center', behavior: 'instant' });
+    };
+    if (keyboard && label !== target) requestAnimationFrame(reveal);
+    else reveal();
+}
+
 export const isNavigationLocked = () => navigationLock !== null;
 export const routePath = () => window.location.pathname + window.location.search;
 export const navigatePath = (path: string, replace = false) => {
