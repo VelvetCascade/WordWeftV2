@@ -165,6 +165,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         };
     }, [analytics.summary]);
     const readerCount = isAnalyticsCount(summary.uniqueReaders) ? summary.uniqueReaders : null;
+    const averageCompletion = readerCount !== null && readerCount > 0 && isAnalyticsRate(summary.averageCompletion)
+        ? summary.averageCompletion : null;
     const completedCountDisagrees = readerCount !== null && isAnalyticsCount(summary.completedReaders) && summary.completedReaders > readerCount;
     const returningCountDisagrees = readerCount !== null && isAnalyticsCount(summary.returningReaders) && summary.returningReaders > readerCount;
     const completionNote = completedCountDisagrees ? 'Completed-reader count exceeds the reader total.' : readerCount === null ? 'Reader count unavailable.'
@@ -803,9 +805,11 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             <section className="ww-analytics-panel ww-engagement-panel">
                                 <div className="ww-analytics-panel-head"><div><span>Engagement</span><h2>Story response</h2></div></div>
                                 <div>
-                                    <strong>{readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.averageCompletion) ? displayCompletion(summary.averageCompletion, true) : 'Unavailable'}</strong>
+                                    <strong>{readerCount === 0 ? '—' : averageCompletion === null ? 'Unavailable' : displayCompletion(averageCompletion, true)}</strong>
                                     <span>average completion</span>
-                                    {readerCount === 0 && <small>No recorded readers yet.</small>}
+                                    {readerCount === 0 ? <small>No recorded readers yet.</small> : averageCompletion !== null && <small>
+                                        Based on saved reading progress.{averageCompletion === 0 ? ' A zero can also mean no progress has been saved yet.' : ''}
+                                    </small>}
                                 </div>
                                 <div><strong>{analyticsCountLabel(summary.likes)}</strong><span>{summary.likes === 1 ? 'chapter like' : 'chapter likes'}</span></div>
                                 <div><strong>{analyticsCountLabel(summary.comments)}</strong><span>{summary.comments === 1 ? 'chapter comment' : 'chapter comments'}</span></div>

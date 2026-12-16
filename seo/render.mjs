@@ -64,27 +64,29 @@ const chapterPreviewParagraphs = content => {
     || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'));
   const decodePreviewText = text => htmlToDOM(text.replaceAll('<', '&lt;')).map(part => part.type === 'text' ? part.data : '').join('');
   const tree = htmlToDOM(source, { decodeEntities: false });
-  const headingTargets = new Map();
-  const headingTargetByNode = new Map();
-  const collectHeadingTargets = node => {
+  const manuscriptTargets = new Map();
+  const manuscriptTargetByNode = new Map();
+  let headingSequence = 0, passageSequence = 0;
+  const collectManuscriptTargets = node => {
     if (node.type !== 'tag' || isInlineSpoiler(node)) return;
-    if (/^h[1-6]$/.test(node.name) && node.attribs.id) {
+    const heading = /^h[1-6]$/.test(node.name);
+    if ((heading || node.name === 'p') && node.attribs.id) {
       const authored = decodePreviewText(node.attribs.id).trim();
-      if (authored && !headingTargets.has(authored)) {
-        const target = `preview-heading-${headingTargets.size + 1}`;
-        headingTargets.set(authored, target);
-        headingTargetByNode.set(node, target);
+      if (authored && !manuscriptTargets.has(authored)) {
+        const target = heading ? `preview-heading-${++headingSequence}` : `preview-passage-${++passageSequence}`;
+        manuscriptTargets.set(authored, target);
+        manuscriptTargetByNode.set(node, target);
       }
     }
-    node.children.forEach(collectHeadingTargets);
+    node.children.forEach(collectManuscriptTargets);
   };
-  if (/<a\b/i.test(source)) tree.forEach(collectHeadingTargets);
+  if (/<a\b/i.test(source)) tree.forEach(collectManuscriptTargets);
   const previewLinkHref = rawValue => {
     const href = decodePreviewText(rawValue ?? '').trim();
     if (!/^(?:https?:\/\/|\/(?!\/)|#)/i.test(href) || /[\\\u0000-\u0020\u007f]/.test(href)) return '';
     if (href.startsWith('#')) {
       try {
-        const target = headingTargets.get(decodeURIComponent(href.slice(1)));
+        const target = manuscriptTargets.get(decodeURIComponent(href.slice(1)));
         return target ? '#' + target : '';
       } catch {
         return '';
@@ -224,7 +226,7 @@ const chapterPreviewParagraphs = content => {
       const label = plainText(node.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
       if (!label) return [];
       const heading = node.name === 'h1' ? 'h2' : node.name;
-      const anchor = headingTargetByNode.get(node);
+      const anchor = manuscriptTargetByNode.get(node);
       const focusTarget = anchor ? ` id="${anchor}" tabindex="-1"` : '';
       return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto"${focusTarget}>${h(label)}</${heading}>` }];
     }
@@ -241,11 +243,12 @@ const chapterPreviewParagraphs = content => {
     const chunks = node.children.flatMap(child => project(child, notes, linkLabel));
     if (node.name === 'p' && notes && chunks.every(chunk => typeof chunk === 'string')) {
       const direction = node.attribs.dir?.trim().toLowerCase();
-      if (direction === 'rtl' || direction === 'ltr') {
+      const anchor = manuscriptTargetByNode.get(node);
+      if (anchor || direction === 'rtl' || direction === 'ltr') {
         const html = paragraphs(chunks.join(''), { ...paragraphOptions, direction });
         if (html) {
           changed = true;
-          return [{ html }];
+          return [{ html: anchor ? html.replace('>', ` id="${anchor}" tabindex="-1">`) : html }];
         }
       }
     }
