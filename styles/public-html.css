@@ -287,3 +287,15 @@
   outline-offset: 3px;
   text-decoration: underline;
 }
+
+.seo-chapters .seo-chapter-access {
+  display: inline-block;
+  margin-inline-start: 0.35em;
+  max-inline-size: 100%;
+  padding: 0.15em 0.55em;
+  border: 1px solid var(--ww-line, currentColor);
+  border-radius: 0.4em;
+  background: var(--ww-paper);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
