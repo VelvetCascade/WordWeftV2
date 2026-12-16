@@ -60,6 +60,11 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const returnSuggestion = useRef<{ id: string; kind: 'book' | 'author'; query: string; fromLink?: boolean } | null>(null);
+  const forgetReturnedSuggestion = () => {
+    if (!returnSuggestion.current) return;
+    returnSuggestion.current = null;
+    updateHistoryState({ wordWeftHomeSearchReturn: undefined });
+  };
 
   const suggestionsRef = useRef<HTMLDivElement>(null);
 
@@ -92,6 +97,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        forgetReturnedSuggestion();
         setIsFocused(false);
       }
     };
@@ -171,6 +177,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     });
   };
   const updateQuery = (val: string) => {
+    if (returnSuggestion.current?.query !== val) forgetReturnedSuggestion();
     revealInlineSearchField();
     setMissingReturnQuery(null);
     setPasteTooLong(false);
@@ -269,9 +276,9 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   useEffect(() => {
     const saved = returnSuggestion.current;
     if (!saved) return;
-    if (saved.query === query && !hasCurrentResults && !searchError) return;
-    returnSuggestion.current = null;
-    updateHistoryState({ wordWeftHomeSearchReturn: undefined });
+    // A temporary error has not established that the prior suggestion is gone.
+    if (saved.query === query && (!hasCurrentResults || searchError)) return;
+    forgetReturnedSuggestion();
     if (saved.query !== query || !hasCurrentResults || document.activeElement !== inputRef.current) return;
     const index = saved.kind === 'book'
       ? books.findIndex(book => book.id === saved.id)
@@ -316,6 +323,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
         setPasteTooLong(false);
         return;
       }
+      forgetReturnedSuggestion();
       revealInlineSearchField();
       setIsFocused(false);
       setSelectedIndex(-1);
@@ -381,6 +389,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       event.preventDefault();
       if (event.repeat) return;
       inputRef.current?.focus({ preventScroll: true });
+      forgetReturnedSuggestion();
       revealInlineSearchField();
       setIsFocused(false);
       setSelectedIndex(-1);
