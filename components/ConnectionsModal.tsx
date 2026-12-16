@@ -34,6 +34,7 @@ interface ConnectionsModalProps {
 
 export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, isOpen, onClose, title, subjectName, userId, type, viewerId, onOwnUnfollow, onOpenProfile, resumeVisit, onSignIn = () => { window.location.hash = '/auth'; } }) => {
     const [users, setUsers] = useState<Author[]>([]);
+    const backdropPress = useRef(false);
     const listScope = JSON.stringify([userId, type, viewerId ?? null]);
     const [loadedScope, setLoadedScope] = useState<string | null>(null);
     const connectionNamePrefix = React.useId();
@@ -290,7 +291,20 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
         : (isOwnList ? 'No writers followed yet. Explore a profile to get started.' : 'This profile has no followed writers to show.');
 
     return (
-        <div className="account-v2-dialog fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={onClose}>
+        <div className="account-v2-dialog fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+            onPointerDown={event => { backdropPress.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget; }}
+            onPointerUp={event => {
+                // A drag across the edge must not discard the current name search.
+                if (event.target !== event.currentTarget || document.elementFromPoint(event.clientX, event.clientY) !== event.currentTarget) {
+                    backdropPress.current = false;
+                }
+            }}
+            onPointerCancel={() => { backdropPress.current = false; }}
+            onClick={event => {
+                const dismiss = backdropPress.current && event.target === event.currentTarget;
+                backdropPress.current = false;
+                if (dismiss) onClose();
+            }}>
             <div ref={dialogRef} id={dialogId} tabIndex={-1} className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl flex flex-col max-h-[80vh] overflow-hidden animate-in zoom-in-95 duration-200" role="dialog" aria-modal="true" aria-labelledby="connections-modal-title" aria-describedby={subjectName && !isOwnList ? "connections-modal-owner" : undefined} onClick={event => event.stopPropagation()}>
                 <div className="p-4 border-b border-gray-100 dark:border-dark-border flex justify-between items-center">
                     <div className="min-w-0"><h3 id="connections-modal-title" tabIndex={-1} data-dialog-focus className="font-sans font-bold text-lg text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h3></div>
