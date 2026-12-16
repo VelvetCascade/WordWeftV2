@@ -360,6 +360,35 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return searchTerms.every(term => fields.some(field => field.includes(term)));
     });
 
+    const liveKeyboardRow = useRef<{ id: string; at: number; scope: string; element: HTMLElement } | null>(null);
+    const liveFocusScope = JSON.stringify([viewerId, activeFilter, normalizedSearch]);
+    useEffect(() => {
+        const leaveRow = (event: FocusEvent) => {
+            const saved = liveKeyboardRow.current;
+            if (saved && event.target !== document.body && event.target instanceof Node && !saved.element.contains(event.target)) {
+                liveKeyboardRow.current = null;
+            }
+        };
+        const pointerIntent = () => { liveKeyboardRow.current = null; };
+        document.addEventListener('focusin', leaveRow);
+        document.addEventListener('pointerdown', pointerIntent, true);
+        return () => {
+            document.removeEventListener('focusin', leaveRow);
+            document.removeEventListener('pointerdown', pointerIntent, true);
+        };
+    }, []);
+    useLayoutEffect(() => {
+        const saved = liveKeyboardRow.current;
+        if (!saved || saved.element.isConnected) return;
+        liveKeyboardRow.current = null;
+        if (saved.scope !== liveFocusScope || document.activeElement !== document.body) return;
+        const updated = filtered.find(notice => notice.id === saved.id);
+        const at = notificationTimestamp(updated?.createdAt);
+        if (!updated || !Number.isFinite(at) || (Number.isFinite(saved.at) && at <= saved.at)) return;
+        const row = document.getElementById(`notification-${saved.id}`);
+        if (row?.matches('.ww-notification-row:is(button,a[href])')) row.focus({ preventScroll: true });
+    }, [notifications, liveFocusScope]);
+
     useEffect(() => {
         const previous = keyboardLoad.current;
         if (!previous || isLoading) return;
@@ -805,6 +834,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 onFocus={event => {
                                     const row = event.currentTarget;
                                     if (event.target !== row || !row.matches(':focus-visible')) return;
+                                    liveKeyboardRow.current = { id: n.id, at: notificationTimestamp(n.createdAt), scope: liveFocusScope, element: row };
                                     requestAnimationFrame(() => {
                                         if (document.activeElement !== row || !row.isConnected) return;
                                         const lead = row.querySelector('.ww-notification-copy > p');
