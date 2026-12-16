@@ -484,6 +484,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         { key: 'authors', label: 'Users', count: countsForQuery?.authors },
     ];
 
+    const showLoadMore = activeTab !== 'all' && (hasMore || canCheckForMore);
+    const pageResultNotice = newPageCount?.tab === activeTab ? <p id="search-page-result-count" role="status" className="wv-hint mt-3">{newPageCount.count === 0 ? `No new ${activeTab === 'books' ? 'books' : 'users'} appeared on that page. You can load the next page.`
+                            : <>{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</>}</p> : null;
+
     return (
         <div className="search-results-page">
             <div ref={resultsContainerRef} onClickCapture={rememberVisitedResult} className="container mx-auto px-4 md:px-6 py-8">
@@ -749,11 +753,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                 : finalCountMismatch ? 'WordWeft reported more matches than it could show. No more result pages are available.'
                                 : currentSection?.incompleteItems ? 'Some results couldn’t be shown. There are no more result pages to load.'
                                 : 'You’ve reached the end of these search results.'}</p>}
-                        {newPageCount?.tab === activeTab && <p id="search-page-result-count" role="status" className="wv-hint mt-3">{newPageCount.count === 0 ? `No new ${activeTab === 'books' ? 'books' : 'users'} appeared on that page. You can load the next page.`
-                            : <>{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</>}</p>}
+                        {!showLoadMore && pageResultNotice}
                         {/* Load More */}
-                        {activeTab !== 'all' && (hasMore || canCheckForMore) && (
+                        {showLoadMore && (
                             <div className="search-results-load-more flex-col items-center gap-2">
+                                {pageResultNotice}
                                 {searchError && loadingPage > 0 && <p id="search-more-results-error" role="alert" className="m-0 max-w-full text-center text-sm leading-tight text-text-body dark:text-dark-text-body">{(searchError === unconfirmedSearchPage || searchError === unconfirmedEmptySearchPage) ? searchError : 'Couldn’t load more results.'}</p>}
                                 <button ref={loadMoreButtonRef} onClick={handleLoadMore} aria-describedby={searchError && loadingPage > 0 ? "search-more-results-error" : newPageCount?.tab === activeTab && !isLoading && newPageCount.count === 0 ? "search-page-result-count" : undefined} aria-label={!isLoading && searchError ? `Retry loading more ${activeTab === 'books' ? 'books' : 'users'}` : undefined} aria-disabled={isLoading || undefined} aria-busy={isLoading} className="search-results-load-more-btn min-h-11 aria-disabled:cursor-wait aria-disabled:opacity-70">
                                     {isLoading ? `Loading more ${activeTab === 'books' ? 'books' : 'users'}…` : searchError
