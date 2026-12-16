@@ -1,4 +1,4 @@
-import { closeDisclosureAndRevealSummary, usePolicyContentsFocus } from '../utils/disclosureFocus';
+import { closeDisclosureAndRevealSummary, revealPolicyContentsLink, usePolicyContentsFocus } from '../utils/disclosureFocus';
 
 import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
@@ -51,6 +51,7 @@ const Section: React.FC<{ number: string; title: string; children: React.ReactNo
                     : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#privacy-${number}']`) ?? contents?.querySelector<HTMLElement>('.wv-policy-desktop a');
                 target?.focus({ preventScroll: true });
                 if (isMobile && event.detail === 0) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                else if (!isMobile && contents && target) revealPolicyContentsLink(contents, target);
             });
         }}>Back to contents</a>
     </section>

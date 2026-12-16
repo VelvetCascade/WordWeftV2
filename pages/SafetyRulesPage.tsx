@@ -1,4 +1,4 @@
-import { closeDisclosureAndRevealSummary, usePolicyContentsFocus } from '../utils/disclosureFocus';
+import { closeDisclosureAndRevealSummary, revealPolicyContentsLink, usePolicyContentsFocus } from '../utils/disclosureFocus';
 
 import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
@@ -21,6 +21,7 @@ const returnToRuleContents = (number: string, event: React.MouseEvent<HTMLAnchor
             : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#safety-${number}']`);
         target?.focus({ preventScroll: true });
         if (useMobile && keyboard) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        else if (!useMobile && contents && target) revealPolicyContentsLink(contents, target);
     });
 };
 

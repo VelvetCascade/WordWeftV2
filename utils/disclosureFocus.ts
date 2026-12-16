@@ -13,6 +13,17 @@ export function closeDisclosureAndRevealSummary(details: HTMLDetailsElement) {
 }
 
 
+// Desktop policy contents scroll independently of the policy page.
+export function revealPolicyContentsLink(contents: HTMLElement, link: HTMLElement) {
+    if (!contents.contains(link)) return;
+    const pane = contents.getBoundingClientRect();
+    const target = link.getBoundingClientRect();
+    const top = pane.top + contents.clientTop + 4;
+    const bottom = pane.top + contents.clientTop + contents.clientHeight - 4;
+    const shift = target.top < top ? target.top - top : Math.max(0, target.bottom - bottom);
+    if (shift) contents.scrollBy({ top: shift, behavior: 'instant' });
+}
+
 // The policy pages show separate versions of the same links on either side of the layout breakpoint.
 export function usePolicyContentsFocus(contentsId: string) {
     useEffect(() => {
