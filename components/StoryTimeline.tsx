@@ -89,7 +89,10 @@ export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, o
             <h4 dir="auto" className="text-start">{title}</h4><p className="ww-timeline-context">{scene.time || scene.setting
                 ? [scene.time, scene.setting].filter(Boolean).map((label, index) => <React.Fragment key={index}>{index > 0 && ' · '}<bdi dir="auto">{label}</bdi></React.Fragment>)
                 : 'Time and setting not set'}</p>
-            {scene.description && <p dir="auto" className="text-start [unicode-bidi:plaintext]">{scene.description}</p>}{scene.characterIds?.length > 0 && <p className="ww-bible-linked-cast">{scene.characterIds.map(id => characters.find(character => character.id === id)?.name || (castStatus === 'loading' ? 'Loading character name…' : castStatus === 'failed' ? 'Character name not loaded' : 'Character unavailable')).join(' · ')}</p>}
+            {scene.description && <p dir="auto" className="text-start [unicode-bidi:plaintext]">{scene.description}</p>}{scene.characterIds?.length > 0 && <p className="ww-bible-linked-cast">{scene.characterIds.map((id, index) => <React.Fragment key={`${id}:${index}`}>
+                {index > 0 && ' · '}<bdi dir="auto" className="[overflow-wrap:anywhere]">{characters.find(character => character.id === id)?.name
+                    || (castStatus === 'loading' ? 'Loading character name…' : castStatus === 'failed' ? 'Character name not loaded' : 'Character unavailable')}</bdi>
+            </React.Fragment>)}</p>}
             {order === 'chronology' && <small dir="auto">{scene.chapterId ? (linkedChapterLabels.get(scene.chapterId) ?? 'Linked chapter unavailable') : 'No chapter linked'}</small>}
             <button type="button" aria-label={`Edit ${kind}: ${title}`} disabled={busy} onClick={() => onEdit(scene)}>Edit {kind}</button>
         </article>;
