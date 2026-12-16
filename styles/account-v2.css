@@ -811,3 +811,12 @@
     min-block-size: 44px;
   }
 }
+
+/* The phone portrait rises into the eyebrow row. Give the label its own space. */
+@media (max-width: 767px) {
+  .account-v2-profile .ww-profile-hero-inner > .ww-page-eyebrow { margin-inline-start: 112px; }
+}
+@media (max-width: 240px) {
+  .account-v2-profile .ww-profile-hero-inner > .ww-page-eyebrow { margin-inline-start: 0; }
+  .account-v2-profile .ww-profile-avatar { margin-top: 0; }
+}
