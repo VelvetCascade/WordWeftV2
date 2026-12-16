@@ -166,7 +166,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [feedIncomplete, setFeedIncomplete] = useState(false);
     const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed' | 'no-additional-openings'>('idle');
     const partialRequest = useRef<symbol | null>(null);
-    const [tasteError, setTasteError] = useState('');
+    const [tasteFailure, setTasteFailure] = useState<{ message: string; rejectedFor?: string[] } | null>(null);
+    // A confirmed rejection belongs to the submitted draft, not later edits.
+    const tasteError = tasteFailure && (!tasteFailure.rejectedFor || sameTaste(tasteFailure.rejectedFor, taste)) ? tasteFailure.message : '';
     const [liked, setLiked] = useState<Set<string>>(new Set());
     const [likingOpeningKey, setLikingOpeningKey] = useState<string | null>(null);
     const pendingOpeningLikesRef = useRef(new Set<string>());
@@ -550,7 +552,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             return;
         }
         setSavingTaste(true);
-        setTasteError('');
+        setTasteFailure(null);
         try {
             const result = await api.saveReaderTaste(taste);
             const saved = displayOpeningGenres(result);
@@ -567,7 +569,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             clearHookFeedJourney();
             await loadFeed(seen, saved, null);
         } catch (saveError) {
-            setTasteError(saveError instanceof Error ? saveError.message : 'Could not save your genres.');
+            const rejected = saveError instanceof api.ApiError && saveError.status >= 400 && saveError.status < 500 && saveError.status !== 408;
+            setTasteFailure({
+                message: saveError instanceof Error ? saveError.message : 'Could not save your genres.',
+                ...(rejected ? { rejectedFor: taste } : {}),
+            });
         } finally {
             setSavingTaste(false);
         }
@@ -713,7 +719,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         setGenrePasteTooLong(false);
         setGenreComposition(null);
         composingGenre.current = false;
-        setTasteError('');
+        setTasteFailure(null);
         setEditingTaste(true);
     };
 
