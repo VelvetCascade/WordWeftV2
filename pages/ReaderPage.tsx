@@ -3146,7 +3146,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     signedIn={!!currentUser}
                     hasFullChapterActions={chapterContent.access === "FULL"}
                     paused={isFocusMode || preferencesPresent || contentsPresent || morePresent || isPassageToolsOpen}
-                    hasMentions={chapter?.content?.includes('href="/author/') || chapter?.content?.includes('mention')}
+                    getMentionAvailability={() => {
+                        const enabledMentions = moodContentRef.current?.querySelectorAll('button.reader-character-mention:enabled');
+                        if (enabledMentions && Array.from(enabledMentions).some(button => !button.closest('[inert], [hidden], [aria-hidden="true"]'))) return true;
+                        return characterSnapshot?.context === characterContext || characterLoadIssue?.context === characterContext ? false : null;
+                    }}
                     hasSpoilers={/<span\b[^>]*(?:\bdata-spoiler(?:\s|=|>)|\bclass\s*=\s*["'][^"']*\bspoiler-text\b)/i.test(chapterContent.content || '')}
                 />
             ) : null}

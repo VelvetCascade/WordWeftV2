@@ -101,7 +101,7 @@ function readDismissed(): Set<string> {
 }
 
 interface ReaderDiscoveryCoachProps {
-    hasMentions?: boolean;
+    getMentionAvailability?: () => boolean | null;
     hasSpoilers?: boolean;
     hasFullChapterActions?: boolean;
     signedIn?: boolean;
@@ -109,7 +109,7 @@ interface ReaderDiscoveryCoachProps {
 }
 
 export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
-    hasMentions = false,
+    getMentionAvailability,
     hasSpoilers = false,
     hasFullChapterActions = true,
     signedIn = false,
@@ -124,6 +124,8 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
     const expiredTips = useRef(new Set<string>());
     const pausedRef = useRef(paused);
     useEffect(() => { pausedRef.current = paused; }, [paused]);
+    const mentionAvailability = useRef(getMentionAvailability);
+    useEffect(() => { mentionAvailability.current = getMentionAvailability; }, [getMentionAvailability]);
     const dismissed = useRef<Set<string>>(new Set());
     const reduceMotion = useReducedMotion();
 
@@ -141,7 +143,6 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
             if (n.session !== session.current) return false;
             if (dismissed.current.has(n.id)) return false;
             if (!hasFullChapterActions && (n.id === 'paragraph-comment' || n.id === 'chapter-like')) return false;
-            if (n.requiresFeature === 'mentions' && !hasMentions) return false;
             if (n.requiresFeature === 'spoilers' && !hasSpoilers) return false;
             return true;
         });
@@ -151,8 +152,22 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
         // Schedule nudges sequentially
         const timers: number[] = [];
         sessionNudges.current.forEach((nudge, index) => {
+            let remainingFeatureChecks = 8;
             const showWhenSafe = () => {
                 if (expiredTips.current.has(nudge.id) || dismissed.current.has(nudge.id)) return;
+                if (nudge.requiresFeature === 'mentions') {
+                    const available = mentionAvailability.current?.();
+                    if (available === null && remainingFeatureChecks > 0) {
+                        // The scoped character guide can arrive after the chapter.
+                        remainingFeatureChecks -= 1;
+                        timers.push(window.setTimeout(showWhenSafe, 500));
+                        return;
+                    }
+                    if (available !== true) {
+                        expiredTips.current.add(nudge.id);
+                        return;
+                    }
+                }
                 if (pausedRef.current || !canOfferOptionalPrompt() || focusedTip.current || showingTip.current
                     || sessionNudges.current.slice(0, index).some(earlier => !dismissed.current.has(earlier.id) && !expiredTips.current.has(earlier.id))) {
                     timers.push(window.setTimeout(showWhenSafe, 500));
