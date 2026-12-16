@@ -33,7 +33,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     const availableChapter = locked ? alternative : undefined;
     const fullChapter = availableChapter?.access === 'FULL';
     const checkAlternative = availableChapter?.access === 'UNKNOWN';
-    const canReturnToStory = Boolean((locked || onRetryAccess) && storyHref);
+    const canReturnToStory = Boolean(storyHref);
     const loginButton = useRef<HTMLButtonElement>(null);
     const signupButton = useRef<HTMLButtonElement>(null);
     const chapterPath = () => window.location.pathname + window.location.search;
