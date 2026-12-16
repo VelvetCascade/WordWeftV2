@@ -1482,7 +1482,17 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 @media (orientation: landscape) and (min-width: 481px) and (max-height: 240px) {
   .wv-catalog-page-jump:has([data-catalog-jump-feedback]) {
     display: grid;
-    grid-template-columns: minmax(0, 6rem) max-content minmax(0, 1fr);
+    grid-template-columns: minmax(0, 10rem) max-content minmax(0, 1fr);
+  }
+
+  .wv-catalog-page-jump:has([data-catalog-jump-feedback]) > label {
+    display: flex;
+    align-items: center;
+  }
+
+  .wv-catalog-page-jump:has([data-catalog-jump-feedback]) > label > input {
+    min-width: 3rem;
+    width: min(5rem, 58%);
   }
 
   .wv-catalog-page-jump [data-catalog-jump-feedback] {
