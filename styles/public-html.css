@@ -304,3 +304,6 @@
   margin-block: 0.75rem 0;
   font-size: 0.875rem;
 }
+
+/* An incomplete chapter list has no reliable ordinal numbers. */
+.seo-landing ul.seo-chapters { list-style-type: disc; }
