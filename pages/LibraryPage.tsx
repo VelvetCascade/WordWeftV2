@@ -100,13 +100,14 @@ const isUnavailableSavedDraft = (book: LibraryBook, viewerId: string) =>
 // can have a real reading place before that aggregate reaches 1%.
 const hasSavedOffset = (row?: BookProgress['chapters'][string]) =>
     typeof row?.scrollPosition === 'number' && Number.isFinite(row.scrollPosition) && row.scrollPosition > 0;
+const startedReleasedLibraryChapter = (chapter: LibraryBook['chapters'][number], progress?: BookProgress) => {
+    if (chapter.status !== 'published' || !hasLibraryChapterId(chapter)) return false;
+    const row = progress?.chapters?.[chapter.id.trim()];
+    const percent = knownChapterProgress(row?.progress);
+    return (percent !== null && percent > 0) || (percent === 0 && hasSavedOffset(row));
+};
 const hasStartedReleasedChapter = (book: LibraryBook, progress?: BookProgress) =>
-    book.chapters.some(chapter => {
-        if (chapter.status !== 'published' || !hasLibraryChapterId(chapter)) return false;
-        const row = progress?.chapters?.[chapter.id.trim()];
-        const percent = knownChapterProgress(row?.progress);
-        return (percent !== null && percent > 0) || (percent === 0 && hasSavedOffset(row));
-    });
+    book.chapters.some(chapter => startedReleasedLibraryChapter(chapter, progress));
 const knownLibraryTimestamp = (value: unknown): number => {
     if (typeof value !== 'string' || !value.trim()) return NaN;
     const raw = value.trim();
@@ -139,7 +140,7 @@ function compareLibraryReleasesAfter(lastReadValue: unknown) {
     };
 }
 function countNewReleasedChapters(chapters: LibraryBook['chapters'], progress?: BookProgress): number {
-    if (!progress || !Object.values(progress.chapters ?? {}).some(row => (knownChapterProgress(row?.progress) ?? 0) > 0)) return 0;
+    if (!progress || !chapters.some(chapter => startedReleasedLibraryChapter(chapter, progress))) return 0;
     const compareRelease = compareLibraryReleasesAfter(progress.lastReadTimestamp);
     return new Set(chapters.filter(chapter => {
         if (chapter.status !== 'published' || !hasLibraryChapterId(chapter) || compareRelease(chapter.publishedAt) !== 'newer') return false;
