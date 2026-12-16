@@ -1036,7 +1036,6 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [readerLibraryRemoval, setReaderLibraryRemoval] = useState<{ bookId: string; userId: string } | null>(null);
     const [readerLibraryRemovalError, setReaderLibraryRemovalError] = useState('');
     const readerLibraryRemovalTrigger = useRef<HTMLButtonElement | null>(null);
-    const readerLibraryRemovalDialog = useRef<HTMLDivElement>(null);
     const dismissReaderLibraryRemoval = () => {
         setReaderLibraryRemoval(null);
         setReaderLibraryRemovalError('');
@@ -1573,7 +1572,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const bookmarkScope = JSON.stringify([currentUser?.id, bookId]);
     const activeBookmarkScope = useRef(bookmarkScope);
     activeBookmarkScope.current = bookmarkScope;
-    const [bookmarkVerification, setBookmarkVerification] = useState<{ scope: string; shelfIds: Set<string> } | null>(null);
+    const [bookmarkVerification, setBookmarkVerification] = useState<{ scope: string; shelfIds: Set<string>; removal?: boolean } | null>(null);
     const bookmarkNeedsCheck = bookmarkVerification?.scope === bookmarkScope;
     const [bookmarkReceipt, setBookmarkReceipt] = useState<{ scope: string; text: string } | null>(null);
     const isBookmarked = useMemo(
@@ -2392,7 +2391,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             return;
         }
         if (removalConfirmed && (readerLibraryRemoval?.bookId !== book.id || readerLibraryRemoval.userId !== currentUser.id)) return;
-        const recovery = previous ?? { scope: bookmarkScope, shelfIds: new Set(currentUser.library.map(shelf => shelf.id)) };
+        const recovery = previous ?? { scope: bookmarkScope, shelfIds: new Set(currentUser.library.map(shelf => shelf.id)), removal: removalConfirmed };
         setReaderActionError('');
         setReaderLibraryRemovalError('');
         setBookmarkReceipt(null);
@@ -2409,24 +2408,40 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 throw new Error('Unknown library status');
             }
             const saved = updatedUser.library.some(shelf => shelf.books.some(item => item.id === book.id));
+            if (removalConfirmed && !updatedUser.library.some(shelf => shelf.id === 'all')) {
+                throw new Error('Unknown library status');
+            }
             if (removalConfirmed && saved) {
-                throw new Error('WordWeft still shows this story in your library. Check before trying again.');
+                if (!previous) throw new Error('Removal was not confirmed');
+                latestLibraryRevision.current += 1;
+                onUserUpdate(updatedUser);
+                setBookmarkVerification(null);
+                setReaderLibraryRemovalError('This story is still in your Library. You can choose Remove from Library to try again.');
+                return;
             }
             const plausibleAbsence = previous && updatedUser.library.length > 0 &&
                 [...previous.shelfIds].every(id => updatedUser.library.some(shelf => shelf.id === id));
-            if (!saved && !removalConfirmed && !plausibleAbsence) throw new Error('Unknown library status');
+            if (!saved && (!removalConfirmed || previous) && !plausibleAbsence) throw new Error('Unknown library status');
             latestLibraryRevision.current += 1;
             onUserUpdate(updatedUser);
             setBookmarkVerification(null);
             if (previous) {
-                setBookmarkReceipt({ scope: bookmarkScope, text: saved ? 'This story is in your library.' : 'This story isn’t in your library. You can save it now.' });
+                setBookmarkReceipt({ scope: bookmarkScope, text: saved ? 'This story is in your library.'
+                    : previous.removal ? 'This story is no longer in your library.' : 'This story isn’t in your library. You can save it now.' });
             }
             if (removalConfirmed) dismissReaderLibraryRemoval();
         } catch (error) {
             if (activeBookmarkScope.current !== bookmarkScope) return;
             if (removalConfirmed) {
-                setReaderLibraryRemovalError(error instanceof Error ? error.message : 'Your library could not be updated.');
-                requestAnimationFrame(() => readerLibraryRemovalDialog.current?.querySelector<HTMLButtonElement>('[data-dialog-focus]')?.focus({ preventScroll: true }));
+                const refused = !previous && error instanceof api.ApiError && error.status >= 400 && error.status < 500 && ![404, 408].includes(error.status);
+                if (refused) {
+                    setReaderLibraryRemovalError('The story could not be removed from your Library.');
+                } else {
+                    setBookmarkVerification(recovery);
+                    setReaderLibraryRemovalError(previous
+                        ? 'WordWeft still couldn’t check your Library. No new removal was sent.'
+                        : 'WordWeft couldn’t confirm removal. Check your Library before sending another removal.');
+                }
             } else if (!previous && error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408) {
                 setReaderActionError('This story couldn’t be saved to your library. Try again.');
             } else {
@@ -3827,15 +3842,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 knownRevision={knownBibleRevision}
             />
 
-            <div ref={readerLibraryRemovalDialog}>
-                <ConfirmDialog isOpen={readerLibraryRemoval?.bookId === book.id && readerLibraryRemoval.userId === currentUser?.id}
-                    title="Remove this story from your Library?"
-                    message={`“${storyDisplayTitle}” will be removed from your Library and every shelf where you saved it.`}
-                    confirmLabel="Remove from Library" processingLabel="Removing…"
-                    isProcessing={readerAccountAction === 'bookmark'} error={readerLibraryRemovalError}
-                    onCancel={dismissReaderLibraryRemoval} onConfirm={() => void handleToggleBookmark(null, true)}
-                />
-            </div>
+            <ConfirmDialog isOpen={readerLibraryRemoval?.bookId === book.id && readerLibraryRemoval.userId === currentUser?.id}
+                title={bookmarkNeedsCheck ? "Check whether this story is still in your Library" : "Remove this story from your Library?"}
+                message={bookmarkNeedsCheck ? "Check your saved shelves for this story. This check will not remove anything."
+                    : `“${storyDisplayTitle}” will be removed from your Library and every shelf where you saved it.`}
+                confirmLabel={bookmarkNeedsCheck ? "Check library" : "Remove from Library"}
+                processingLabel={bookmarkNeedsCheck ? "Checking…" : "Removing…"}
+                isProcessing={readerAccountAction === 'bookmark'} error={readerLibraryRemovalError}
+                tone={bookmarkNeedsCheck ? "primary" : undefined}
+                onCancel={dismissReaderLibraryRemoval} onConfirm={() => void handleToggleBookmark(null, true)}
+            />
 
             <ShareModal 
                 dialogId="reader-share-dialog"
