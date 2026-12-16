@@ -142,14 +142,25 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const keyboardReadRow = useRef<string | null>(null);
     const keyboardRetry = useRef<HTMLButtonElement | null>(null);
     const previewHeading = useRef<HTMLHeadingElement>(null);
-    const keyboardLoad = useRef<{ trigger: HTMLButtonElement; lastId: string | null; previousIds: Set<string> } | null>(null);
+    const loadEarlierButton = useRef<HTMLButtonElement>(null);
+    const keyboardLoad = useRef<{ trigger: HTMLButtonElement; lastId: string | null; previousIds: Set<string>; pending?: HTMLButtonElement } | null>(null);
     useLayoutEffect(() => {
         const requested = keyboardLoad.current;
         if (!isOpen) { keyboardLoad.current = null; return; }
-        if (!requested || isLoading) return;
-        keyboardLoad.current = null;
+        if (!requested) return;
         const active = document.activeElement;
-        if (active !== requested.trigger && active !== document.body) return;
+        if (isLoading) {
+            // The failing Retry button is removed when the earlier-page request starts.
+            // Keep the keyboard on its loading replacement, not behind the dialog.
+            const pending = loadEarlierButton.current;
+            if (retryingFailedList === 'older' && pending && (active === requested.trigger || active === document.body)) {
+                requested.pending = pending;
+                pending.focus();
+            }
+            return;
+        }
+        keyboardLoad.current = null;
+        if (active !== requested.trigger && active !== requested.pending && active !== document.body) return;
         const panel = dialogRef.current;
         if (error) {
             panel?.querySelector<HTMLElement>('[data-notice-retry]')?.focus();
@@ -160,7 +171,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         const firstOlder = (lastIndex < 0 ? rows : rows.slice(lastIndex + 1))
             .find(row => !requested.previousIds.has(row.dataset.noticeRow ?? ''));
         (firstOlder ?? (hasMore ? requested.trigger : panel?.querySelector<HTMLElement>('.v2-notifications-footer')))?.focus();
-    }, [dialogRef, error, hasMore, isLoading, isOpen, notifications]);
+    }, [dialogRef, error, hasMore, isLoading, isOpen, notifications, retryingFailedList]);
     useLayoutEffect(() => {
         const trigger = keyboardRetry.current;
         if (!isOpen) { keyboardRetry.current = null; return; }
@@ -280,7 +291,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : listIncomplete ? 'Notifications couldn’t be shown.' : hasMore ? 'No notifications in this batch.' : hasKnownUnread ? 'Unread notifications aren’t shown here.' : presentedUnreadStatus !== 'known' ? 'No notifications are shown.' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : hasMore ? 'Older activity is still available.' : listIncomplete || hasKnownUnread || presentedUnreadStatus !== 'known' ? 'Open all notifications to check again.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
                         {olderNotice && <p className="v2-notifications-empty" role="status">{olderNotice}</p>}
                         {olderLoadError && retryAlert}
-                        {hasMore && (notifications.length > 0 || !isLoading) && !error && <button type="button" className="v2-notifications-load focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
+                        {hasMore && (notifications.length > 0 || !isLoading) && !error && <button type="button" ref={loadEarlierButton} className="v2-notifications-load focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {
                             if (isLoading) return;
                             const last = notifications[notifications.length - 1];
                             keyboardLoad.current = event.detail === 0 ? { trigger: event.currentTarget, lastId: last?.id ?? null, previousIds: new Set(notifications.map(item => item.id)) } : null;
