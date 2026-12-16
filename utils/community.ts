@@ -88,7 +88,16 @@ export function communityNotificationPostTarget(notification: Parameters<typeof 
   const postId = communityNotificationPostId(notification);
   if (!postId) return null;
   const isDiscussion = notification.type === 'COMMUNITY_COMMENT' || notification.type === 'COMMUNITY_REPLY';
-  return { name: 'community-post' as const, postId, commentFragment: isDiscussion ? '#community-conversation' : undefined };
+  let commentFragment = isDiscussion ? '#community-conversation' : undefined;
+  const commentId = notification.metadata?.commentId;
+  if (isDiscussion && typeof commentId === 'string' && commentId.trim()) {
+    try {
+      commentFragment = `#comment-${encodeURIComponent(commentId.trim())}`;
+    } catch {
+      // If an older notification has a malformed comment ID, the discussion still works.
+    }
+  }
+  return { name: 'community-post' as const, postId, commentFragment };
 }
 export function communityError(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 export function communityFeedMode(query: string): FeedMode {
