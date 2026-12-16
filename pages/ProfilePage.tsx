@@ -187,12 +187,18 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
 
     const [intent] = useState(() => readOptionalValue(`ww_userRole:${user.id}`));
     const hasPrivateDrafts = user.writtenBooks?.some(book => book?.publicationStatus === 'draft') ?? false;
-    const knownPublishedIds = useMemo(() => (user.writtenBooks ?? [])
-        .filter(book => book?.publicationStatus === 'published' && typeof book.id === 'string' && book.id.trim())
-        .map(book => book.id), [user.writtenBooks]);
-    const hasKnownPublishedWork = user.writtenBooks?.some(book => book?.publicationStatus === 'published') ?? false;
+    const isOutsideDiscovery = (book: Book) => (book as Book & { isDiscoverable?: unknown }).isDiscoverable === false;
+    const expectedPortfolioStories = useMemo(() => (user.writtenBooks ?? [])
+        .filter(book => book?.publicationStatus === 'published' && !isOutsideDiscovery(book)), [user.writtenBooks]);
+    const knownPublishedIds = useMemo(() => expectedPortfolioStories
+        .filter(book => typeof book.id === 'string' && book.id.trim())
+        .map(book => book.id), [expectedPortfolioStories]);
+    const hasKnownPublishedWork = expectedPortfolioStories.length > 0;
+    const hasPublishedOutsidePortfolio = user.writtenBooks?.some(book =>
+        book?.publicationStatus === 'published' && isOutsideDiscovery(book)) ?? false;
     const showKnownPortfolioRecovery = hasKnownPublishedWork && (portfolioLoading || !!profileLoadError);
-    const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || showKnownPortfolioRecovery || intent === 'writer' || intent === 'both';
+    const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || hasPublishedOutsidePortfolio
+        || showKnownPortfolioRecovery || intent === 'writer' || intent === 'both';
     const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC').map(shelf => {
         const uniqueStories = new Map<string, { sourceId: string; story: Book }>();
         for (const book of shelf.books) {
@@ -253,7 +259,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
             .then(books => {
                 if (!active) return;
                 const readable = [...new Map(books.filter(book => book && typeof book.id === 'string'
-                    && book.id.trim() && book.publicationStatus === 'published').map(book => [book.id, book] as const)).values()];
+                    && book.id.trim() && book.publicationStatus === 'published' && !isOutsideDiscovery(book)).map(book => [book.id, book] as const)).values()];
                 const statusConfirmed = new Set(books.filter(book => book && typeof book.id === 'string'
                     && (book.publicationStatus === 'published' || book.publicationStatus === 'draft')).map(book => book.id));
                 const incomplete = (hasKnownPublishedWork && knownPublishedIds.length === 0)
@@ -344,7 +350,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     </div>}
                     {portfolioLoading ? <p role="status" className="py-8 text-sm">Loading your published work…</p>
                     : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p id="your-profile-portfolio-error">{profileLoadError}</p><button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-error" className="min-h-11 font-bold underline" onClick={retryPortfolio}>Retry published work</button></div>
-                    : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} mobileGenreBelowCover onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
+                    : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} mobileGenreBelowCover onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : hasPublishedOutsidePortfolio ? <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>No published stories are shown here.</h3><p>Some of your published work is outside this view. You can find all of your work in Studio.</p><a className="ww-profile-action-link" href="/write?view=stories">Open writer studio</a></div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
                 </section>}
             </div>
 
