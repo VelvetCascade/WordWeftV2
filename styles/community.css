@@ -835,3 +835,44 @@
     position: static;
   }
 }
+
+/* Keep the attachable story and its title visible below the pinned composer heading. */
+@media (min-width: 240px) and (max-height: 240px) {
+  .community-modal:has(> .community-composer) {
+    max-height: calc(100dvh - 8px);
+    scroll-padding-block-start: 56px;
+  }
+
+  .community-modal:has(> .community-composer) .community-modal-header {
+    padding: 4px 12px;
+    gap: 8px;
+  }
+
+  .community-modal:has(> .community-composer) .community-modal-header h2 {
+    font-size: 18px;
+  }
+
+  .community-modal > .community-composer,
+  .community-composer .community-attachment-picker {
+    padding-inline: 10px;
+  }
+
+  .community-composer .community-attachment-results {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .community-composer .community-attachment-results > button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-block-size: 44px;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .community-composer .community-attachment-results .community-attachment-cover { display: none; }
+
+  .community-composer .community-attachment-results strong {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+}
