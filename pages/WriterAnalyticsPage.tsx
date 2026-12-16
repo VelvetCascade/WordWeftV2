@@ -268,7 +268,22 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         if (storyListState === 'loading') return;
         storyListFocusRecovery.current = null;
         if (document.activeElement !== storyPicker.current) return;
-        if (storyListState === 'failed' || storyListState === 'partial') storyListRetryButton.current?.focus();
+        if (storyListState === 'failed' || storyListState === 'partial') {
+            const retry = storyListRetryButton.current;
+            retry?.focus({ preventScroll: true });
+            if (!retry) return;
+            requestAnimationFrame(() => {
+                if (!retry.isConnected || document.activeElement !== retry) return;
+                const rect = retry.getBoundingClientRect();
+                const viewport = window.visualViewport;
+                const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 4;
+                const visibleBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+                const dock = document.querySelector('.v2-bottom-nav');
+                const bottom = (dock?.getClientRects().length ? Math.min(visibleBottom, dock.getBoundingClientRect().top) : visibleBottom) - 4;
+                const shift = rect.top < top ? rect.top - top : Math.max(0, rect.bottom - bottom);
+                if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+            });
+        }
     }, [selectedBookId, storyListState]);
 
     useEffect(() => {
