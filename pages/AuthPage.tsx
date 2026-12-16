@@ -20,7 +20,7 @@ import { flushHistoryState, readHistoryState } from '../utils/historyEntryState'
 let googleGsiInitialized = false;
 
 interface AuthPageProps {
-    onLogin: (user: User) => void;
+    onLogin: (user: User, options?: { newAccount?: boolean }) => void;
     initialView?: ReaderAuthView;
 }
 
@@ -206,6 +206,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return requestedView === 'login' || requestedView === 'signup' || requestedView === 'forgot' ? requestedView : initialView;
     });
     const [email, setEmail] = useState('');
+    const newAccountVerification = useRef<string | null>(null);
     const [password, setPassword] = useState('');
     const passwordInput = useRef<HTMLInputElement>(null);
     const [showPasswordRequirementsError, setShowPasswordRequirementsError] = useState(false);
@@ -700,13 +701,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 const result = await api.signup(username, email, password, birthday);
                 if (result.requiresOtp) {
                     trackEvent('auth', 'signup_success', 'otp_required');
+                    newAccountVerification.current = email.trim().toLowerCase();
                     setSuccessMsg(result.message);
                     verificationFocusTrigger.current = submitTrigger;
                     setView('otp');
                     startOtpResendCooldown();
                 } else if (result.user) {
                     trackEvent('auth', 'signup_success', 'direct');
-                    onLogin(result.user);
+                    onLogin(result.user, { newAccount: true });
                 }
             } else if (view === 'otp') {
                 if (otp.length !== 6) {
@@ -714,7 +716,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     throw new Error("Please enter a valid 6-digit code.");
                 }
                 const user = await api.verifyOtp(email, otp);
-                onLogin(user);
+                const newAccount = newAccountVerification.current === email.trim().toLowerCase();
+                newAccountVerification.current = null;
+                onLogin(user, { newAccount });
             } else if (view === 'forgot') {
                 if (resetCooldown > 0) return;
                 const rawReceipt = await api.forgotPassword(email);

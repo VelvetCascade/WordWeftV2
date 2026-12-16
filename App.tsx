@@ -165,6 +165,9 @@ const confirmedFollowingCount = (value: unknown) => {
   return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
 };
 
+const welcomeCompletedKey = (userId: string) => `ww_welcomeJourneyCompleted:${userId}`;
+const welcomePendingKey = (userId: string) => `ww_welcomeJourneyPending:${userId}`;
+
 const App: React.FC = () => {
   const [page, setPage] = useState<Page>({ name: 'home' });
   // Reader chapter changes replace the URL locally. Account updates must not
@@ -316,11 +319,15 @@ const App: React.FC = () => {
     void checkSession();
   }, []);
 
-  const handleLogin = (user: User) => {
+  const handleLogin = (user: User, options?: { newAccount?: boolean }) => {
     sessionEpoch.current++;
     sessionAuthenticated.current = true;
     setIsAuthenticated(true);
     setCurrentUser(user);
+    // Honor legacy completion for returning readers, not for a genuinely
+    // new account registered in a browser another person already used.
+    const hasCompletedJourney = Boolean(readOptionalValue(welcomeCompletedKey(user.id))
+      || (!options?.newAccount && readOptionalValue('ww_welcomeJourneyCompleted')));
 
     // Track login event
     analytics.trackEvent('auth', 'login_success', user.name, undefined, {
@@ -348,8 +355,8 @@ const App: React.FC = () => {
       } else {
         clearReaderAuthIntent();
       }
-      if (!readOptionalValue('ww_welcomeJourneyCompleted')) {
-        writeOptionalValue('ww_welcomeJourneyPending', 'true');
+      if (!hasCompletedJourney) {
+        writeOptionalValue(welcomePendingKey(user.id), 'true');
       }
       setIntendedPage(null);
       const passage = new URLSearchParams(window.location.search).get('returnParagraph');
@@ -362,7 +369,6 @@ const App: React.FC = () => {
     clearReaderAuthIntent();
 
     // Check if user should see the Welcome Journey
-    const hasCompletedJourney = readOptionalValue('ww_welcomeJourneyCompleted');
     if (!hasCompletedJourney) {
       setShowWelcomeJourney(true);
       // Keep the intended route until onboarding completes or is skipped.
@@ -398,6 +404,7 @@ const App: React.FC = () => {
       sessionAuthenticated.current = false;
       setIsAuthenticated(false);
       setCurrentUser(null);
+      setShowWelcomeJourney(false);
       window.location.hash = '/';
     } catch {
       setLogoutError('Sign-out didn’t finish. Try again.');
@@ -563,13 +570,18 @@ const App: React.FC = () => {
 
       if (
         sessionAuthenticated.current
+        && currentUser
         && targetPage.name !== 'reader'
         && targetPage.name !== 'auth'
-        && readOptionalValue('ww_welcomeJourneyPending') === 'true'
+        && (readOptionalValue(welcomePendingKey(currentUser.id)) === 'true'
+          || readOptionalValue('ww_welcomeJourneyPending') === 'true')
       ) {
+        removeOptionalValue(welcomePendingKey(currentUser.id));
         removeOptionalValue('ww_welcomeJourneyPending');
-        setIntendedPage(targetPage);
-        setShowWelcomeJourney(true);
+        if (!readOptionalValue(welcomeCompletedKey(currentUser.id))) {
+          setIntendedPage(targetPage);
+          setShowWelcomeJourney(true);
+        }
       }
 
       setPage(targetPage);
@@ -587,7 +599,7 @@ const App: React.FC = () => {
       window.removeEventListener('popstate', handleHashChange);
       window.removeEventListener('wordweft:navigate', handleHashChange);
     };
-  }, [isAuthenticated, isInitialAuthCheckDone]);
+  }, [isAuthenticated, isInitialAuthCheckDone, currentUser?.id]);
 
 
   const renderPage = () => {
@@ -848,7 +860,9 @@ const App: React.FC = () => {
         {/* Welcome Journey - Full-screen onboarding for new users */}
         {showWelcomeJourney && currentUser && (
           <WelcomeJourney
+            key={currentUser.id}
             userName={currentUser.name}
+            completionKey={welcomeCompletedKey(currentUser.id)}
             onComplete={(role) => {
               setShowWelcomeJourney(false);
               writeOptionalValue('ww_userRole', role);

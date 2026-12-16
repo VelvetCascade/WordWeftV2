@@ -8,6 +8,7 @@ import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage'
 
 interface WelcomeJourneyProps {
     userName: string;
+    completionKey?: string;
     onComplete: (role: 'reader' | 'writer' | 'both') => void;
 }
 
@@ -521,7 +522,7 @@ const ReaderCharacterDemo: React.FC = () => {
 };
 
 // ─── Main Journey Component ────────────────────────────────────
-export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComplete }) => {
+export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, completionKey = STORAGE_KEY, onComplete }) => {
     const [step, setStep] = useState(0);
     const [role, setRole] = useState<'reader' | 'writer' | 'both'>('both');
     const [isVisible, setIsVisible] = useState(true);
@@ -529,10 +530,10 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     const stepFocus = useRef<{ step: number; trigger: HTMLButtonElement } | null>(null);
 
     useEffect(() => {
-        if (readOptionalValue(STORAGE_KEY)) {
+        if (readOptionalValue(completionKey)) {
             setIsVisible(false);
         }
-    }, []);
+    }, [completionKey]);
 
 
     const [roleWasChosen, setRoleWasChosen] = useState(false);
@@ -545,7 +546,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, onComp
     };
 
     const handleComplete = () => {
-        writeOptionalValue(STORAGE_KEY, 'true');
+        writeOptionalValue(completionKey, 'true');
         writeOptionalValue('ww_userRole', role);
         setIsVisible(false);
         onComplete(role);
