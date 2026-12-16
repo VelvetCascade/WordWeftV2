@@ -2607,7 +2607,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             onClick={createShelfInline}>{isSavingShelves ? pendingInlineShelf ? 'Checking shelf…' : 'Creating…' : pendingInlineShelf ? 'Check shelf' : newShelfVisibility === 'PUBLIC' ? 'Create and select public shelf' : 'Create and select shelf'}</button></details>
                         {isSavingShelves && <p role="status" className="ww-shelf-help">Wait for this change to finish before editing your shelves.</p>}
                         {shelfError && <p id="story-shelf-save-error" role="alert" className="ww-shelf-error">{shelfError}</p>}{shelfStatus && <p role="status">{shelfStatus}</p>}
-                        {newlySelectedPublicShelves.length > 0 && <p role="status" className="ww-shelf-help mb-3 break-words">
+                        {newlySelectedPublicShelves.length > 0 && <p id="story-shelf-public-save-notice" role="status" className="ww-shelf-help mb-3 break-words">
                             Saving will show this story on your public profile in {newlySelectedPublicShelves.map((shelf, index) => <React.Fragment key={shelf.id}>{index > 0 && ", "}<bdi dir="auto" className="[overflow-wrap:anywhere]">“{shelf.name}”</bdi></React.Fragment>)}.
                         </p>}
                         {!isSavingShelves && !shelfSelectionChanged && <p id="story-shelf-save-hint" className="ww-shelf-help">Select or unselect a shelf to make a change.</p>}
@@ -2617,10 +2617,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 disabled={!isSavingShelves && !shelfSelectionChanged}
                                 aria-disabled={isSavingShelves || undefined}
                                 aria-busy={isSavingShelves || undefined}
-                                aria-describedby={shelfError ? "story-shelf-save-error" : !shelfSelectionChanged ? "story-shelf-save-hint" : undefined}
+                                aria-describedby={[
+                                    shelfError && "story-shelf-save-error",
+                                    newlySelectedPublicShelves.length > 0 && "story-shelf-public-save-notice",
+                                    !isSavingShelves && !shelfSelectionChanged && "story-shelf-save-hint",
+                                ].filter(Boolean).join(" ") || undefined}
                                 className="w-full py-3 font-bold text-white bg-accent hover:bg-primary disabled:opacity-60 aria-disabled:opacity-70 aria-disabled:cursor-wait rounded-xl transition-colors shadow-lg shadow-accent/20"
                             >
-                                {isSavingShelves ? 'Saving...' : 'Save Changes'}
+                                {isSavingShelves ? 'Saving...' : newlySelectedPublicShelves.length > 0 ? 'Save and show publicly' : 'Save Changes'}
                             </button>
                             <button
                                 onClick={() => openLibraryRemoval(true)}
