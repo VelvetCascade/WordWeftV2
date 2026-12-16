@@ -6,6 +6,7 @@ import { WordWeftLogo } from './icons/WordWeftLogo';
 import { useTheme } from '../contexts/ThemeContext';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import type { User } from '../types';
 
 interface NavbarProps {
@@ -15,6 +16,7 @@ interface NavbarProps {
 const route = () => window.location.pathname;
 export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLoggingOut, logoutError, notificationBell, onForYouClick, currentUser }) => {
   const [path, setPath] = useState(route);
+  const accountName = typeof currentUser?.name === 'string' ? decodeDisplayEntities(currentUser.name).trim() : '';
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuPresent = usePresence(menuOpen);
@@ -121,7 +123,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
           {!isAuthenticated && <a href="/auth" className="v2-signin inline-flex min-h-11 items-center">Sign in</a>}
           {!isAuthenticated && <a href="/category" className="v2-button v2-start">Start reading <ArrowRight size={17} /></a>}
           <button className={`v2-icon-button ${isAuthenticated ? 'v2-account-trigger' : ''}`} aria-label={isAuthenticated ? 'Open account and navigation' : 'More navigation'} aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-            {isAuthenticated ? <ResilientImage src={currentUser?.avatarUrl} alt="Your account" fallbackLabel={currentUser?.name || 'Reader'} className="v2-nav-avatar" /> : <Menu size={20} />}
+            {isAuthenticated ? <ResilientImage src={currentUser?.avatarUrl} alt="Your account" fallbackLabel={accountName || 'Reader'} className="v2-nav-avatar" /> : <Menu size={20} />}
           </button>
         </div>
       </nav>
@@ -131,7 +133,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
     </nav>
     {menuPresent && <div className="v2-menu-scrim ww-presence" data-state={menuOpen ? 'open' : 'closed'} inert={!menuOpen} aria-hidden={!menuOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
       <div className="v2-account-menu" ref={menuRef} onFocusCapture={revealMenuFocus} onClick={closeForCurrentDestination} role="dialog" aria-modal="true" aria-labelledby="navigation-title" tabIndex={-1}>
-        <div className="v2-menu-heading"><div className="min-w-0"><small>{isAuthenticated ? 'YOUR ACCOUNT' : 'FIND YOUR NEXT CHAPTER'}</small><h2 id="navigation-title" dir="auto" className="[overflow-wrap:anywhere]">{currentUser?.name || 'Explore WordWeft'}</h2></div><button className="v2-icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X size={20} /></button></div>
+        <div className="v2-menu-heading"><div className="min-w-0"><small>{isAuthenticated ? 'YOUR ACCOUNT' : 'FIND YOUR NEXT CHAPTER'}</small><h2 id="navigation-title" dir="auto" className="[overflow-wrap:anywhere]">{isAuthenticated ? accountName || 'Your account' : 'Explore WordWeft'}</h2></div><button className="v2-icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X size={20} /></button></div>
         {isAuthenticated && <div className="v2-menu-group">{account.map(item => <a key={item.href} href={item.href} aria-current={path === item.href ? 'page' : undefined}
           className={path === item.href ? 'font-semibold underline underline-offset-4' : undefined}><item.icon size={18} aria-hidden="true" />{item.label}</a>)}</div>}
         <div className="v2-menu-group">{more.map(item => {
