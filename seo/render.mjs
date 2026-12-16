@@ -16,7 +16,7 @@ const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|ol|ul|a|img|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
@@ -131,6 +131,16 @@ const chapterPreviewParagraphs = content => {
         changed = true;
         return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto">${h(label)}</a>`)];
       }
+    }
+    if (node.name === 'blockquote') {
+      changed = true;
+      const citation = Object.hasOwn(node.attribs, 'data-pullquote')
+        ? node.children.find(child => child.type === 'tag' && child.name === 'cite') : undefined;
+      const attribution = citation && plainText(citation.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
+      const body = renderChunks(node.children.filter(child => child !== citation).flatMap(part => project(part, notes)));
+      const quote = body ? `<blockquote class="seo-preview-quote" dir="auto">${body}</blockquote>` : '';
+      const html = attribution ? `<figure class="seo-preview-pullquote">${quote}<figcaption dir="auto"><cite>${h(attribution)}</cite></figcaption></figure>` : quote;
+      return html ? [{ html }] : [];
     }
     if (node.name === 'ol' || node.name === 'ul') {
       changed = true;
