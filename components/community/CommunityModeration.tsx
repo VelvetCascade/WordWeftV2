@@ -10,6 +10,13 @@ const reportTitle = (report: ModerationReport) => {
   const title = typeof report.targetTitle === 'string' ? decodeDisplayEntities(report.targetTitle).trim() : '';
   return title || 'Untitled reported item';
 };
+const reportTicket = (report: ModerationReport) =>
+  typeof report.ticketNumber === 'string' ? report.ticketNumber.trim() : '';
+const reportContext = (report: ModerationReport) => {
+  const value = report.description;
+  if (typeof value === 'string') return value.trim() ? value : 'No additional context supplied.';
+  return value == null ? 'No additional context supplied.' : 'Report context unavailable.';
+};
 function ReportDate({ value }: { value: unknown }) {
   const source = typeof value === 'string' ? value.trim() : '';
   if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(source)) {
@@ -64,7 +71,7 @@ export const CommunityModeration = () => {
   const reasonLabelId = useId();
   const decisionErrorId = useId();
   const reasonLimit = 1000;
-  const [receipt, setReceipt] = useState<{ ticket: string; resolution: 'DISMISS' | 'REMOVE'; keyboard: boolean } | null>(null);
+  const [receipt, setReceipt] = useState<{ ticket: string; title: string; resolution: 'DISMISS' | 'REMOVE'; keyboard: boolean } | null>(null);
   const receiptRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (!receipt?.keyboard) return;
@@ -85,13 +92,13 @@ export const CommunityModeration = () => {
   const resolve = async (event: React.FormEvent) => {
     event.preventDefault(); if (!selection || !reason.trim() || pending) return; setPending(true); setDecisionError('');
     const keyboard = (event.nativeEvent as SubmitEvent).submitter?.matches(':focus-visible') ?? false;
-    try { await api.resolveReport(selection.report.id, selection.resolution, reason.trim()); setReports(previous => previous.filter(report => report.id !== selection.report.id)); setReceipt({ ticket: selection.report.ticketNumber, resolution: selection.resolution, keyboard }); setSelection(null); } catch (err) { setDecisionError(communityError(err)); } finally { setPending(false); }
+    try { await api.resolveReport(selection.report.id, selection.resolution, reason.trim()); setReports(previous => previous.filter(report => report.id !== selection.report.id)); setReceipt({ ticket: reportTicket(selection.report), title: reportTitle(selection.report), resolution: selection.resolution, keyboard }); setSelection(null); } catch (err) { setDecisionError(communityError(err)); } finally { setPending(false); }
   };
   return <section className="community-moderation"><h2 ref={heading} tabIndex={-1}>Moderation desk</h2><p className="community-muted">Pending community reports · Reporter identities stay private.</p>
     {receipt && <p ref={receiptRef} role="status" tabIndex={-1} className="community-publish-audience focus-visible:outline focus-visible:outline-2">
-      {receipt.resolution === 'DISMISS' ? 'Report dismissed:' : 'Reported content removed:'} <bdi>{receipt.ticket}</bdi>
-    </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => <article className="community-report" key={report.id}><small><bdi>{report.ticketNumber}</bdi> · {typeof report.category === 'string' && report.category.trim() ? report.category.replaceAll('_', ' ') : 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : report.targetType === 'COMMUNITY_POST' ? 'Reported post' : 'Report type unavailable'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{reportTitle(report)}</h3><ReportDate value={report.createdAt} />
-    <p className="community-post-body text-start [unicode-bidi:plaintext] whitespace-pre-wrap">{report.description || 'No additional context supplied.'}</p><div className="community-dialog-actions">{typeof report.postId === 'string' && report.postId.trim()
+      {receipt.resolution === 'DISMISS' ? 'Report dismissed:' : 'Reported content removed:'} <bdi dir="auto">{receipt.ticket || receipt.title}</bdi>{!receipt.ticket && <> · Report ticket unavailable</>}
+    </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => <article className="community-report" key={report.id}><small className="[overflow-wrap:anywhere]"><bdi dir="auto">{reportTicket(report) || "Report ticket unavailable"}</bdi> · {typeof report.category === 'string' && report.category.trim() ? report.category.replaceAll('_', ' ') : 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : report.targetType === 'COMMUNITY_POST' ? 'Reported post' : 'Report type unavailable'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{reportTitle(report)}</h3><ReportDate value={report.createdAt} />
+    <p className="community-post-body text-start [unicode-bidi:plaintext] whitespace-pre-wrap [overflow-wrap:anywhere]">{reportContext(report)}</p><div className="community-dialog-actions">{typeof report.postId === 'string' && report.postId.trim()
       ? <a className="community-button" href={`/community/post/${encodeURIComponent(report.postId.trim())}${report.targetType === 'COMMUNITY_COMMENT' && typeof report.targetId === 'string' && report.targetId.trim() ? `#comment-${encodeURIComponent(report.targetId.trim())}` : ''}`}>View discussion</a>
       : <span className="community-muted">Discussion link unavailable</span>}<button className="community-button" onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'DISMISS' }); }}>Dismiss</button><button className="community-button" disabled={report.targetType !== 'COMMUNITY_POST' && report.targetType !== 'COMMUNITY_COMMENT'} onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'REMOVE' }); }}>Remove content</button></div></article>)}{partialQueue && !loading && !queueError && <div className="community-muted"><p role="status">Some reports couldn’t be shown. Refresh the queue to try again.</p><button type="button" className="community-button min-h-11" onClick={event => {
       recoverPartialFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
@@ -105,7 +112,7 @@ export const CommunityModeration = () => {
       {retrying ? 'Trying again…' : 'Try again'}
     </button>
   </div>}{selection && <CommunityModal title={selection.resolution === 'DISMISS' ? 'Dismiss report' : 'Remove reported content'} onClose={closeDecision} busy={pending}><form className="community-dialog-body" onSubmit={resolve}><p dir="auto" className="text-start [overflow-wrap:anywhere]">{reportTitle(selection.report)}</p>
-    <p className="community-muted [overflow-wrap:anywhere]">Report ticket: <bdi>{typeof selection.report.ticketNumber === 'string' && selection.report.ticketNumber.trim() ? selection.report.ticketNumber : 'Unavailable'}</bdi></p>
+    <p className="community-muted [overflow-wrap:anywhere]">Report ticket: <bdi dir="auto">{reportTicket(selection.report) || 'Unavailable'}</bdi></p>
     <p className="community-muted">{selection.resolution === 'DISMISS' ? 'Dismiss this report without removing the content.' : 'Remove the reported content and resolve this report.'}</p><label className="community-field"><span id={reasonLabelId}>Resolution reason</span><textarea dir="auto" aria-labelledby={reasonLabelId} required maxLength={reasonLimit} readOnly={pending}
       aria-describedby={pending ? `${reasonLimitId} community-resolution-pending` : reasonLimitId} value={reason}
       aria-keyshortcuts={reasonPasteWarning > 0 ? 'Escape' : undefined}
