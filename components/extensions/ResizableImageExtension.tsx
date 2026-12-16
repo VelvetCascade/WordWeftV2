@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import Image from '@tiptap/extension-image';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { Fragment } from '@tiptap/pm/model';
+import { NodeSelection } from '@tiptap/pm/state';
 import {
     imageOffsetForAlignment,
     imageLayoutStyle,
@@ -29,7 +31,7 @@ const resizeHandles: Array<{ direction: ImageResizeDirection; label: string }> =
     { direction: 'w', label: 'Resize from left' },
 ];
 
-const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, selected, editor }) => {
+const ResizableImageView: React.FC<NodeViewProps> = ({ node, getPos, updateAttributes, selected, editor }) => {
     const wrapperRef = useRef<HTMLElement | null>(null);
     const retryImageButton = useRef<HTMLButtonElement>(null);
     const keyboardImageRetry = useRef(false);
@@ -38,6 +40,7 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
     const imageAlt = typeof node.attrs.alt === 'string' ? node.attrs.alt : '';
     const imageUnavailable = !imageSource || failedImageSource === imageSource;
     const sizeHint = useId();
+    const moveHint = useId();
     const pointerResizing = useRef(false);
     const initialWidth = normalizeImageWidth(node.attrs.width);
     const initialAlignment = (['left', 'center', 'right'].includes(node.attrs.alignment)
@@ -100,6 +103,44 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
         const next = resizeImageLayout({ direction, startWidth, startOffset, startX: 0,
             startY: 0, currentX: dx, currentY: dy, editorWidth: 100, imageAspectRatio: 1 });
         if (next.width !== startWidth || next.offset !== startOffset) applyLayout(next.width, next.offset);
+    };
+
+    const moveWithKeyboard = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+        const direction = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+        if (!direction || !editor.isEditable || pointerResizing.current || event.altKey || event.ctrlKey
+            || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const position = getPos();
+        if (typeof position !== 'number') return;
+        const { state, view } = editor;
+        const location = state.doc.resolve(position);
+        const image = state.doc.nodeAt(position);
+        const index = location.index();
+        const otherIndex = index + direction;
+        if (!image || image.type !== node.type || otherIndex < 0 || otherIndex >= location.parent.childCount) return;
+        const other = location.parent.child(otherIndex);
+        const pair = Fragment.fromArray(direction === -1 ? [image, other] : [other, image]);
+        const firstIndex = Math.min(index, otherIndex);
+        if (!location.parent.canReplace(firstIndex, firstIndex + 2, pair)) return;
+        const start = direction === -1 ? position - other.nodeSize : position;
+        const transaction = state.tr.replaceWith(start, start + image.nodeSize + other.nodeSize, pair);
+        const nextPosition = direction === -1 ? start : start + other.nodeSize;
+        transaction.setSelection(NodeSelection.create(transaction.doc, nextPosition));
+        const previousGrip = event.currentTarget;
+        view.dispatch(transaction);
+        requestAnimationFrame(() => {
+            if (editor.isDestroyed) return;
+            const active = document.activeElement;
+            if (active !== previousGrip && active !== document.body && active !== view.dom) return;
+            const grip = view.dom.querySelector<HTMLButtonElement>('.rte-resizable-image.is-selected .rte-image-drag-handle');
+            if (!grip) return;
+            grip.focus({ preventScroll: true });
+            const rect = grip.getBoundingClientRect();
+            if (rect.top < 120 || rect.bottom > window.innerHeight - 70) {
+                grip.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+            }
+        });
     };
 
     const startResize = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -193,8 +234,11 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
                         type="button"
                         className="rte-image-drag-handle"
                         data-drag-handle
-                        title="Drag image between paragraphs"
+                        title="Drag, or use Up and Down to move the image"
                         aria-label="Move image between paragraphs"
+                        aria-keyshortcuts="ArrowUp ArrowDown"
+                        aria-describedby={moveHint}
+                        onKeyDown={moveWithKeyboard}
                     >
                         <span aria-hidden="true">⠿</span>
                     </button>
@@ -260,7 +304,7 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
                     />
                 ))}
             </div>
-            {editor.isEditable && <figcaption contentEditable={false}>Drag the grip to move between paragraphs · drag any handle to resize
+            {editor.isEditable && <figcaption contentEditable={false}><span id={moveHint}>Drag the grip, or focus it and use Up and Down, to move the image.</span> Drag any handle to resize.
                 {selected && <span id={sizeHint} className="block"><span aria-live="polite">Width: {previewWidth}%.</span> Use the arrow keys on a focused resize handle.</span>}
             </figcaption>}
         </NodeViewWrapper>
