@@ -12,3 +12,28 @@
   background: var(--studio-paper);
   box-shadow: 0 1px 0 var(--studio-line);
 }
+
+/* Keep keyboard manuscript search matches clear of the pinned Close bar. */
+@media (max-height: 240px) {
+  .ww-editor-shell .ww-editor-mobile-sheet[aria-label="Chapter navigation"] {
+    max-height: calc(100dvh - 8px);
+    padding: 10px;
+    scroll-padding-block-start: 48px;
+  }
+
+  .ww-editor-mobile-sheet[aria-label="Chapter navigation"] > .ww-editor-chapter-list {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ww-editor-mobile-sheet[aria-label="Chapter navigation"] .ww-editor-chapter-list > :is(a, button, .ww-editor-current-draft) {
+    min-block-size: 44px;
+    padding: 6px 8px;
+    gap: 8px;
+    line-height: 1.4;
+  }
+
+  .ww-editor-mobile-sheet[aria-label="Chapter navigation"] .ww-editor-chapter-list small {
+    margin-top: 1px;
+  }
+}
