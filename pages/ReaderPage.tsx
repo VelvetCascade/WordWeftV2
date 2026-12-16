@@ -2541,7 +2541,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             const completed = chap.status === 'published' && chapterProgress >= 90;
                             const released = chap.status === 'published';
                             const needsSignIn = index === currentChapterIndex ? chapterContent?.access === "AUTH_REQUIRED" : !currentUser && chap.accessLabel === "SIGN_IN";
-                            const previewOnly = index === currentChapterIndex ? chapterContent?.access === "PREVIEW" : !currentUser && chap.accessLabel === "PREVIEW";
+                            const previewOnly = index === currentChapterIndex ? chapterContent?.access === "PREVIEW" : chap.accessLabel === "PREVIEW";
                             const accessUnconfirmed = index !== currentChapterIndex && readerAccessUnconfirmed(chap.accessLabel);
                             const likesLabel = released && Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
                                 ? ` · ${chap.likesCount.toLocaleString()} ${chap.likesCount === 1 ? 'like' : 'likes'}` : '';
@@ -2894,7 +2894,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     } : undefined;
     const nextAccess = book.chapters[nextReleasedIndex]?.accessLabel;
     const nextChapterRequiresSignIn = !currentUser && nextAccess === 'SIGN_IN';
-    const nextChapterIsPreview = !currentUser && nextAccess === 'PREVIEW';
+    const nextChapterIsPreview = nextAccess === 'PREVIEW';
     const nextChapterAccessUnknown = readerAccessUnconfirmed(nextAccess);
     const isChapterReleaseUnknown = (item: Chapter) => item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published';
     const nextSequenceUnconfirmed = nextReleasedIndex >= 0 && (book.chapterRosterIncomplete ||
@@ -2905,7 +2905,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         || (unconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
     const nextChapterKind = nextSequenceUnconfirmed ? 'next listed chapter' : 'next chapter';
     const previousAccess = book.chapters[previousReleasedIndex]?.accessLabel;
-    const previousChapterIsPreview = !currentUser && previousAccess === 'PREVIEW';
+    const previousChapterIsPreview = previousAccess === 'PREVIEW';
     const previousChapterRequiresSignIn = !currentUser && previousAccess === 'SIGN_IN';
     const previousChapterAccessUnknown = readerAccessUnconfirmed(previousAccess);
     const previousDockLabel = previousReleasedIndex < 0 ? 'Previous chapter' :
@@ -3358,7 +3358,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     const released = item.status === 'published';
                     const current = index === currentChapterIndex ? 'page' : undefined;
                     const needsSignIn = index === currentChapterIndex ? chapterContent.access === 'AUTH_REQUIRED' : !currentUser && item.accessLabel === 'SIGN_IN';
-                    const previewOnly = index === currentChapterIndex ? chapterContent.access === 'PREVIEW' : !currentUser && item.accessLabel === 'PREVIEW';
+                    const previewOnly = index === currentChapterIndex ? chapterContent.access === 'PREVIEW' : item.accessLabel === 'PREVIEW';
                     const accessUnconfirmed = index !== currentChapterIndex && readerAccessUnconfirmed(item.accessLabel);
                     const row = <><span>{book.chapterRosterIncomplete ? 'LISTED CHAPTER' : `CHAPTER ${(index + 1).toLocaleString()}`}{!released ? (item.status === 'draft' || item.status === 'scheduled' ? ' · NOT RELEASED' : ' · RELEASE STATUS UNAVAILABLE') : needsSignIn ? ' · SIGN IN TO READ' : previewOnly ? ' · PREVIEW' : accessUnconfirmed ? ' · ACCESS UNCONFIRMED' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
                     const unavailable = <button key={item.id} type="button" disabled aria-current={current}>{row}</button>;
