@@ -49,6 +49,26 @@ export const AdminDecisionModal: React.FC<{
   const [saving, setSaving] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState('');
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const keyboardSubmitOrigin = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (saving || !error) return;
+    const origin = keyboardSubmitOrigin.current;
+    keyboardSubmitOrigin.current = null;
+    const warning = errorRef.current;
+    if (!origin || !warning || (document.activeElement !== origin && document.activeElement !== document.body)) return;
+    warning.focus({ preventScroll: true });
+    const pane = warning.closest<HTMLElement>('.ac-dialog');
+    if (!pane) return;
+    const frame = pane.getBoundingClientRect();
+    const header = pane.querySelector<HTMLElement>('.ac-dialog-header');
+    const pinnedBottom = header && getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : frame.top;
+    const top = Math.max(frame.top + pane.clientTop, pinnedBottom) + 4;
+    const bottom = frame.bottom - 4;
+    const box = warning.getBoundingClientRect();
+    const delta = box.top < top || box.height > bottom - top ? box.top - top : Math.max(0, box.bottom - bottom);
+    if (delta) pane.scrollBy({ top: delta, behavior: 'instant' });
+  }, [error, saving]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const discardOrigin = useRef<HTMLElement | null>(null);
@@ -134,10 +154,10 @@ export const AdminDecisionModal: React.FC<{
         <small id="ac-decision-note-help">This note goes in the admin moderation log. No email is sent.</small>
         {pasteWarning('note')}
         {saving && <small id="ac-decision-pending-draft" role="status">Applying this action with the reason and note shown. You can edit them if it fails.</small>}
-        {error && <p id="ac-decision-save-error" className="ac-decision-error" role="alert">{error}</p>}
+        {error && <p ref={errorRef} tabIndex={-1} id="ac-decision-save-error" className="ac-decision-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error}</p>}
         <div className="ac-dialog-actions">
           <button type="button" onClick={requestClose} disabled={saving}>Cancel</button>
-          <button type="submit" className={`${isRemoval ? 'ac-danger' : 'ac-primary'} aria-busy:cursor-wait aria-busy:opacity-50`}
+          <button type="submit" onClick={event => { if (!saving) keyboardSubmitOrigin.current = event.detail === 0 ? event.currentTarget : null; }} className={`${isRemoval ? 'ac-danger' : 'ac-primary'} aria-busy:cursor-wait aria-busy:opacity-50`}
             disabled={unconfirmed || reason.trim().length < 10} aria-disabled={saving || undefined} aria-busy={saving || undefined}
             aria-describedby={saving ? 'ac-decision-pending-draft' : error ? 'ac-decision-save-error' : undefined}>
             {saving ? 'Applying action…' : target.action === 'SUSPEND' ? 'Suspend member'
