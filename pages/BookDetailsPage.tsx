@@ -1225,7 +1225,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const [shelfStatus, setShelfStatus] = useState('');
     const [shelfSavedFor, setShelfSavedFor] = useState<{ bookId: string; viewerId: string } | null>(null);
     const customShelves = (currentUser?.library ?? [])
-        .filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id) && shelf.name !== 'My List')
+        .filter(shelf => !['all','reading','toread','completed','1'].includes(shelf.id))
         .map(shelf => ({ ...shelf, name: typeof shelf.name === 'string' && shelf.name.trim() ? shelf.name.trim() : 'Untitled shelf' }));
     const duplicateInlineShelfName = !pendingInlineShelf && !!shelfNameLength && customShelves.some(shelf =>
         shelf.name.trim().normalize('NFC').toLocaleLowerCase() === newShelfName.trim().normalize('NFC').toLocaleLowerCase());
@@ -1370,15 +1370,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const openManageShelvesModal = () => {
         if (!currentUser) return;
-        const currentCustomShelfIds = new Set<string>();
-        currentUser.library.forEach(shelf => {
-            if (shelf.id !== 'all' && shelf.id !== 'reading' && shelf.id !== 'toread' && shelf.id !== 'completed' && shelf.id !== '1' && shelf.name !== 'My List') {
-                if (shelf.books.some(b => b.id === bookId)) {
-                    currentCustomShelfIds.add(shelf.id);
-                }
-            }
-        });
-        setSelectedShelfIds(currentCustomShelfIds);
+        setSelectedShelfIds(new Set(savedShelfIds));
         setRevealedCreatedShelfId(null);
         setNewShelfName(pendingInlineShelf?.name ?? '');
         setNewShelfVisibility(pendingInlineShelf?.visibility ?? 'PRIVATE');

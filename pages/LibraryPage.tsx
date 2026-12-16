@@ -558,7 +558,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const distinctShelfIds = new Set<string>();
     const customShelves = (user.library ?? []).filter(shelf => {
         if (!shelf || typeof shelf.id !== 'string' || !shelf.id.trim() || distinctShelfIds.has(shelf.id)
-            || ['all','reading','toread','completed','1'].includes(shelf.id) || shelf.name === 'My List') return false;
+            || ['all','reading','toread','completed','1'].includes(shelf.id)) return false;
         distinctShelfIds.add(shelf.id);
         return true;
     }).map(shelf => ({ ...shelf, name: libraryShelfName(shelf.name) })).sort((a,b) => a.name.localeCompare(b.name));
@@ -813,7 +813,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return matureStoryAgeEligibility(user.dateOfBirth) === true;
     }, [user.allowMatureContent, user.dateOfBirth]);
     const shelvesWithHiddenStories = useMemo(() => new Set(matureContentAllowed ? [] : user.library
-        .filter(shelf => shelf.id !== '1' && shelf.name !== 'My List' && shelf.books.some(isMatureBook))
+        .filter(shelf => shelf.id !== '1' && shelf.books.some(isMatureBook))
         .map(shelf => shelf.id)), [matureContentAllowed, user.library]);
     const hasHiddenMatureStories = shelvesWithHiddenStories.size > 0;
 
@@ -831,7 +831,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 setAllProgress(normalizedProgress);
                 if (!viewChosen.current) {
                     const savedBooks = new Map(user.library
-                        .filter(shelf => shelf.id !== '1' && shelf.name !== 'My List')
+                        .filter(shelf => shelf.id !== '1')
                         .flatMap(shelf => shelf.books)
                         .filter(book => matureContentAllowed || !isMatureBook(book))
                         .map(book => [book.id, book]));
@@ -861,7 +861,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
 
     const shelves = useMemo<Shelf[]>(() => (user.library ?? [])
-        .filter(shelf => shelf.id !== '1' && shelf.name !== 'My List')
+        .filter(shelf => shelf.id !== '1')
         .map(shelf => ({
             ...shelf,
             name: libraryShelfName(shelf.name),
