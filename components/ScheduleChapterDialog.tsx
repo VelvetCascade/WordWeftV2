@@ -219,12 +219,15 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <small id="chapter-release-window">Choose a time at least {(2).toLocaleString()} minutes from now and within the next year.</small>
                 {repeated && <div className="my-3">
                     <label htmlFor="chapter-release-occurrence">Release time occurrence</label>
-                    <select id="chapter-release-occurrence" aria-describedby="chapter-release-repeated-time" className="min-h-11 w-full rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" value={selectedOccurrence} disabled={isSubmitting} onChange={event => {
+                    <select id="chapter-release-occurrence" aria-describedby={`chapter-release-repeated-time${selectedTime ? " chapter-release-selected" : ""}`} className="min-h-11 w-full rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" value={selectedOccurrence} disabled={isSubmitting} onChange={event => {
                         setOccurrence(event.currentTarget.value === 'second' ? 'second' : 'first');
                         setConfirmed(false);
                         setTimeError('');
                         setError('');
                         setErrorDetail('');
+                        const control = event.currentTarget;
+                        const pane = control.closest('form');
+                        if (pane) revealPlanningFieldFeedback(control, 'chapter-release-selected', { element: pane });
                     }}>
                         <option value="first">First occurrence ({scheduleOffsetLabel(repeated.first)})</option>
                         <option value="second">Second occurrence ({scheduleOffsetLabel(repeated.second)})</option>
