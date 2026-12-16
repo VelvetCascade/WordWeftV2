@@ -181,6 +181,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [capsLockPasswordField, setCapsLockPasswordField] = useState<'currentPassword' | 'newPassword' | 'confirmPassword' | null>(null);
   const [copiedEmailStatus, setCopiedEmailStatus] = useState<{ owner: string; outcome: "copied" | "selected" | "manual" } | null>(null);
   const accountEmailInput = useRef<HTMLTextAreaElement>(null);
+  const accountEmailCopy = useRef<HTMLButtonElement>(null);
   const copyAccountEmail = async (event: React.MouseEvent<HTMLButtonElement>) => {
     const email = typeof user.email === 'string' ? user.email.trim() : '';
     if (!email) return;
@@ -1089,9 +1090,21 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
               <label htmlFor="email" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Email</label>
-              <textarea id="email" ref={accountEmailInput} dir="ltr" rows={1} wrap="soft" value={typeof user.email === "string" ? user.email : ""} placeholder={user.email ? undefined : "Account email unavailable"} readOnly aria-describedby="settings-email-note" className="block w-full !min-h-11 !resize-none px-4 py-3 rounded-xl font-sans text-base border border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
+              <textarea id="email" ref={accountEmailInput} onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                    || copiedEmailStatus?.owner !== user.id || copiedEmailStatus.outcome !== 'selected') return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.repeat) return;
+                event.currentTarget.setSelectionRange(0, 0);
+                setCopiedEmailStatus(null);
+                const copy = accountEmailCopy.current;
+                copy?.focus({ preventScroll: true });
+                copy?.scrollIntoView({ block: 'center', behavior: 'instant' });
+              }} dir="ltr" rows={1} wrap="soft" value={typeof user.email === "string" ? user.email : ""} placeholder={user.email ? undefined : "Account email unavailable"} readOnly aria-describedby="settings-email-note" className="block w-full !min-h-11 !resize-none px-4 py-3 rounded-xl font-sans text-base border border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
               <p id="settings-email-note" className="mt-1.5 text-xs text-gray-500">{typeof user.email === "string" && user.email.trim() ? "You can copy this email, but you can’t change it here." : "Your sign-in email isn’t available here right now."}</p>
-              {typeof user.email === "string" && user.email.trim() && <button type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby={copiedEmailStatus?.owner === user.id ? "settings-email-copy-status" : undefined} onClick={event => void copyAccountEmail(event)}>Copy email</button>}
+              {typeof user.email === "string" && user.email.trim() && <button ref={accountEmailCopy} type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby={copiedEmailStatus?.owner === user.id ? "settings-email-copy-status" : undefined} onClick={event => void copyAccountEmail(event)}>Copy email</button>}
               {copiedEmailStatus?.owner === user.id && <p id="settings-email-copy-status" role="status" className="text-sm">{copiedEmailStatus.outcome === "copied" ? "Account email copied." : copiedEmailStatus.outcome === "selected" ? "Copy isn’t available here. The email is selected so you can copy it manually." : "Copy isn’t available here. You can copy the email from the field above."}</p>}
             </div>
             <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich max-[145px]:text-[15px]">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
