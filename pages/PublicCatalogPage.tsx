@@ -207,11 +207,13 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     const active = document.activeElement;
                     if (active instanceof HTMLAnchorElement && catalog.current?.contains(active)) {
                         const bookId = active.dataset.catalogStory ?? active.dataset.catalogAuthor;
-                        if (bookId && !books.some(book => book.id === bookId)) {
+                        const byline = active.hasAttribute('data-catalog-author');
+                        const refreshedBook = bookId ? books.find(book => book.id === bookId) : null;
+                        if (bookId && (!refreshedBook || (byline && !publicBookAuthor(refreshedBook)?.id))) {
                             const cards = [...catalog.current.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]')];
                             const index = cards.findIndex(link => link.dataset.catalogStory === bookId);
                             setReturnedStoryUnavailable({
-                                path, keyboard: true, byline: active.hasAttribute('data-catalog-author'),
+                                path, keyboard: true, byline,
                                 nearBookId: books[Math.min(Math.max(0, index), books.length - 1)]?.id ?? null,
                             });
                         }
