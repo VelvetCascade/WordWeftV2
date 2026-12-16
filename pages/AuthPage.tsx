@@ -278,10 +278,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const resetFocusTrigger = useRef<Element | null>(null);
     const resetRetryTrigger = useRef<HTMLElement | null>(null);
     const focusAuthEntry = useRef<'forgot' | 'login' | 'signup' | null>(null);
+    const revealAuthEntry = useRef<'login' | 'signup' | null>(null);
     useEffect(() => {
-        if (view !== focusAuthEntry.current) return;
-        focusAuthEntry.current = null;
-        confirmationHeading.current?.focus();
+        if (view === focusAuthEntry.current) {
+            focusAuthEntry.current = null;
+            confirmationHeading.current?.focus();
+            return;
+        }
+        if (view !== revealAuthEntry.current) return;
+        revealAuthEntry.current = null;
+        const frame = requestAnimationFrame(() => confirmationHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' }));
+        return () => cancelAnimationFrame(frame);
     }, [view]);
     const verificationFocusTrigger = useRef<Element | null>(null);
     const signInRetryTrigger = useRef<HTMLElement | null>(null);
@@ -1078,6 +1085,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 onClick={event => {
                                     const nextView = view === 'login' ? 'signup' : 'login';
                                     if (event.detail === 0) focusAuthEntry.current = nextView;
+                                    else revealAuthEntry.current = nextView;
                                     resetForm(nextView);
                                 }}
                                 className="font-semibold text-accent hover:underline ml-1"
