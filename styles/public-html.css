@@ -279,3 +279,11 @@
 /* Keep the target of the no-script preview shortcut clear of the top navigation. */
 .seo-landing #reader-sign-in-heading { scroll-margin-block-start: 6rem; }
 .seo-landing .seo-preview-sign-in-shortcut { margin-block: 0; }
+
+.seo-pagination .seo-locate-chapter { display: contents; }
+.seo-chapters a[id^="published-chapter-"] { scroll-margin-block-start: 4rem; }
+.seo-chapters a[id^="published-chapter-"]:target {
+  outline: 2px solid var(--ww-brand-strong, currentColor);
+  outline-offset: 3px;
+  text-decoration: underline;
+}
