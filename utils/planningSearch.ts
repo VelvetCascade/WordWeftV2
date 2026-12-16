@@ -58,5 +58,6 @@ export const normalizeNoteSearchText = normalizePlanningPhrase;
 export function filterPlanningNotes(notes: Note[], query: string, chapterId?: string) {
     const needle = normalizeNoteSearchText(query.trim());
     return notes.filter(note => (chapterId ? note.chapterId === chapterId : !note.chapterId)
-        && normalizeNoteSearchText([note.title, note.content].filter(value => typeof value === 'string').join(' ')).includes(needle));
+        && (!needle || [note.title, note.content].some(value =>
+            typeof value === 'string' && normalizeNoteSearchText(value).includes(needle))));
 }
