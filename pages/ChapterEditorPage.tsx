@@ -220,7 +220,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 );
             }
             // Older mentions carry their text inside the span instead of data-label.
-            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs.class === 'mention') {
+            if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && (domNode.attribs.class || '').split(/\s+/).includes('mention')) {
                 const character = characters.find(c => c.id === domNode.attribs['data-id']);
                 const label = domToReact(domNode.children, options);
                 if (!character) return unavailableMention(label);
