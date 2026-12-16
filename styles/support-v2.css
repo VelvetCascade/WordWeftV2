@@ -1503,3 +1503,13 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     overflow-wrap: anywhere;
   }
 }
+
+/* Leave the entire focused writing field visible between the navigation bars. */
+@media (orientation: landscape) and (max-height: 240px) {
+  .wv-feedback-form .wv-field textarea,
+  .wv-contact-form #contact-message {
+    min-block-size: 44px;
+    block-size: max(44px, calc(100dvh - 144px));
+    padding-block: 6px;
+  }
+}
