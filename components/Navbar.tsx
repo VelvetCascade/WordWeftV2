@@ -91,9 +91,17 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
       if (document.activeElement !== item || !panel.isConnected || panel.closest('[inert]')) return;
       const heading = panel.querySelector('.v2-menu-heading');
       if (!heading || getComputedStyle(heading).position !== 'sticky') return;
+      const viewport = window.visualViewport;
       const safeTop = heading.getBoundingClientRect().bottom + 4;
-      const top = item.getBoundingClientRect().top;
-      if (top < safeTop) panel.scrollTop -= safeTop - top;
+      const safeBottom = Math.min(panel.getBoundingClientRect().bottom,
+        (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight)) - 4;
+      if (safeBottom <= safeTop) return;
+      const bounds = item.getBoundingClientRect();
+      if (bounds.top < safeTop || bounds.height > safeBottom - safeTop) {
+        panel.scrollTop += bounds.top - safeTop;
+      } else if (bounds.bottom > safeBottom) {
+        panel.scrollTop += bounds.bottom - safeBottom;
+      }
     });
   };
   const closeForCurrentDestination = (event: React.MouseEvent<HTMLDivElement>) => {

@@ -119,3 +119,16 @@ html body .ww-page-eyebrow{font:500 11px/1.5 Rubik,sans-serif;letter-spacing:.15
     padding-inline: 3px;
   }
 }
+
+/* Leave room for a full focus target even when the keyboard menu is very short. */
+@media (max-width: 760px) and (max-height: 190px) {
+  .ww-app .v2-account-menu { padding-block: 8px; }
+  .ww-app .v2-account-menu .v2-menu-heading { align-items: center; padding-block: 0 4px; }
+  .ww-app .v2-account-menu .v2-menu-heading small { display: none; }
+  .ww-app .v2-account-menu .v2-menu-heading h2 {
+    margin-top: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
