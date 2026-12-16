@@ -725,6 +725,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     const quoteRetrySource = React.useRef<HTMLButtonElement>(null);
     const quoteRetryKeyboard = React.useRef(false);
     const imageExportAttempt = useRef(0);
+    const imageExportFeedback = useRef<HTMLParagraphElement>(null);
+    const imageExportOrigin = useRef<{ trigger: HTMLButtonElement; focused: Element | null; keyboard: boolean } | null>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const quoteCanvasRef = useRef<HTMLCanvasElement>(null);
     const shareLinkId = React.useId();
@@ -797,6 +799,19 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         if (origin.keyboard) warning.focus({ preventScroll: true });
         revealInSharePanel(warning, warning.parentElement);
     }, [nativeShareError, revealInSharePanel]);
+    React.useLayoutEffect(() => {
+        const receipt = imageExportFeedback.current;
+        const origin = imageExportOrigin.current;
+        const panel = sharePanelRef.current;
+        if (!isOpen || activeTab !== 'quote' || (!imageExportNotice && !imageExportError) || !receipt || !origin || !panel) return;
+        imageExportOrigin.current = null;
+        if (document.activeElement !== origin.trigger && document.activeElement !== origin.focused) return;
+        const bounds = receipt.getBoundingClientRect();
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        if (bounds.top >= top && bounds.bottom <= top + panel.clientHeight) return;
+        if (origin.keyboard) receipt.focus({ preventScroll: true });
+        revealInSharePanel(receipt);
+    }, [activeTab, imageExportError, imageExportNotice, isOpen, revealInSharePanel]);
     const chapterId = chapter?.status === 'published' ? chapter.id : '';
     const storyLink = storyShareUrl(book.id);
     const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
@@ -846,7 +861,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             const targetTab = (quickShareOnly || initialTab === 'story') ? 'quick' : initialTab;
             setActiveTab(targetTab);
         }
-        return () => { copyAttempt.current += 1; copyPendingRef.current = false; imageExportAttempt.current += 1; nativeShareAttempt.current += 1; nativeShareActive.current = false; };
+        return () => { copyAttempt.current += 1; copyPendingRef.current = false; imageExportAttempt.current += 1; imageExportOrigin.current = null; nativeShareAttempt.current += 1; nativeShareActive.current = false; };
     }, [isOpen, initialTab, quickShareOnly, publicUrl]);
 
     // Draw poster/quote card whenever relevant state changes
@@ -1238,8 +1253,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 />
                                 {quotePreview === 'error' && <p role="alert" className="absolute inset-x-4 bottom-4 rounded-lg border border-danger/30 bg-[var(--ww-paper-strong)] p-3 text-sm text-[var(--ww-ink)]">The quote card preview couldn’t load. <button type="button" className="min-h-11 font-semibold underline" ref={quoteRetrySource} onClick={event => { quoteRetryKeyboard.current = event.detail === 0; retryQuotePreview(value => value + 1); }}>Retry preview</button></p>}
                             </div>
-                            {imageExportNotice && <p role="status" className="mt-3 w-full rounded-lg border border-gray-200 dark:border-dark-border p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportNotice}</p>}
-                            {imageExportError && <p role="alert" className="mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
+                            {imageExportNotice && <p ref={imageExportFeedback} role="status" tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 mt-3 w-full rounded-lg border border-gray-200 dark:border-dark-border p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportNotice}</p>}
+                            {imageExportError && <p ref={imageExportFeedback} role="alert" tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 mt-3 w-full rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-text-body dark:text-dark-text-body">{imageExportError}</p>}
                             <button
                                 ref={quoteRetryTarget}
                                 onClick={() => { if (quotePreview === 'ready') void handleDownloadCanvas(quoteCanvasRef.current, 'quote'); }}
@@ -1255,7 +1270,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 className="mt-2 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm font-semibold text-text-body outline-offset-2 focus-visible:outline dark:border-dark-border dark:text-dark-text-body"
                                 disabled={quotePreview !== 'ready'}
                                 aria-disabled={isGenerating || undefined}
-                                onClick={() => { if (quotePreview === 'ready') void handleDownloadCanvas(quoteCanvasRef.current, 'quote', true); }}
+                                onClick={event => {
+                                    if (quotePreview !== 'ready' || isGenerating) return;
+                                    imageExportOrigin.current = { trigger: event.currentTarget, focused: document.activeElement, keyboard: event.detail === 0 };
+                                    void handleDownloadCanvas(quoteCanvasRef.current, 'quote', true);
+                                }}
                             >Share Quote Card…</button>}
                         </div>
                     )}
