@@ -401,7 +401,21 @@ export const ReaderPassageTools: React.FC<{
                 savedPassagesHeading.current?.scrollIntoView({ block: 'nearest' });
                 savedPassagesHeading.current?.focus({ preventScroll: true });
             }}>Jump to saved passages</button>}
-            <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2">
+            <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2" onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || (!(queryComposition ?? query).length && !queryPasteWarning)
+                    || composingQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.repeat) return;
+                if (queryPasteWarning) {
+                    setQueryPasteWarning(false);
+                    return;
+                }
+                resetQueryComposition();
+                updateQuery('');
+                if (document.activeElement !== findInputRef.current) findInputRef.current?.focus({ preventScroll: true });
+            }}>
                 <input ref={findInputRef} dir="auto" id="reader-find" data-dialog-focus={preferFindFocus && paragraphIndex === null && !recoveredBookmarkId || undefined} className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-describedby={['reader-find-chapter', isPreview && 'reader-find-preview-help', matches.length > 0 && 'reader-find-keyboard-help', queryPasteWarning && 'reader-find-paste-warning'].filter(Boolean).join(' ') || undefined} type="search" maxLength={FIND_QUERY_LIMIT} value={queryComposition ?? query}
                     onPaste={event => {
                         const raw = event.clipboardData.getData('text/plain');
@@ -434,19 +448,6 @@ export const ReaderPassageTools: React.FC<{
                         else updateQuery(event.currentTarget.value);
                     }}
                     onKeyDown={event => {
-                        if (event.key === 'Escape' && ((queryComposition ?? query).length > 0 || queryPasteWarning) && !composingQuery.current
-                            && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            if (event.repeat) return;
-                            if (queryPasteWarning) {
-                                setQueryPasteWarning(false);
-                                return;
-                            }
-                            resetQueryComposition();
-                            updateQuery('');
-                            return;
-                        }
                         if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         const first = findResultsRef.current?.querySelector('button');
                         const target = first ?? (event.key === 'Enter' && query.trim() ? emptyFindResult.current : null);
