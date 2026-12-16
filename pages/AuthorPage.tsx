@@ -560,7 +560,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             if (currentFollowScope.current !== followScope) return;
             // Revert on failure
             setAuthor(current => current?.id === prevAuthor.id ? prevAuthor : current);
-            const unconfirmed = !(error instanceof api.ApiError) || error.status >= 500 || error.status === 408;
+            // An unreadable successful HTTP reply can follow a committed
+            // change. Only an explicit rejection should let the reader retry.
+            const unconfirmed = !(error instanceof api.ApiError) || error.status < 400 || error.status >= 500 || error.status === 408;
             if (unconfirmed && keyboard) pendingFollowRecovery.current = followScope;
             setFollowNeedsCheck(unconfirmed);
             setFollowError(unconfirmed
