@@ -149,14 +149,20 @@ function revealFocusedReaderAction(event: React.FocusEvent<HTMLElement>) {
     requestAnimationFrame(() => {
         if (document.activeElement !== action) return;
         const reader = action.closest('.reader-experience');
-        const dock = reader?.querySelector('.reader-dock-visible')?.getBoundingClientRect();
-        if (!dock?.height) return;
+        if (!reader) return;
+        const header = reader.querySelector('.reader-header-visible')?.getBoundingClientRect();
+        const dock = reader.querySelector('.reader-dock-visible')?.getBoundingClientRect();
+        const viewportTop = window.visualViewport?.offsetTop ?? 0;
+        const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
         const box = action.getBoundingClientRect();
-        const safeBottom = dock.top - 8;
-        if (box.bottom <= safeBottom) return;
-        const safeTop = (reader?.querySelector('.reader-header-visible')?.getBoundingClientRect().bottom ?? 0) + 8;
-        const delta = box.height < safeBottom - safeTop ? box.bottom - safeBottom : box.top - safeTop;
-        window.scrollBy({ top: delta, behavior: 'instant' });
+        const usableTop = Math.max(viewportTop, header?.bottom ?? viewportTop);
+        const usableBottom = dock?.height ? Math.min(viewportBottom, dock.top) : viewportBottom;
+        const inset = Math.max(0, Math.min(8, (usableBottom - usableTop - box.height) / 2));
+        const safeTop = usableTop + inset;
+        const safeBottom = usableBottom - inset;
+        if (box.top >= safeTop && box.bottom <= safeBottom) return;
+        const delta = box.top < safeTop || box.height > safeBottom - safeTop ? box.top - safeTop : box.bottom - safeBottom;
+        if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
     });
 }
 
@@ -2942,6 +2948,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div
                         key={index}
                         id={`paragraph-${index}`}
+                        onFocusCapture={event => {
+                            if (!(event.target instanceof HTMLElement) || !event.target.matches('.reader-comment-button, .reader-passage-bookmark')
+                                || event.target.closest('.reader-comment-block') !== event.currentTarget) return;
+                            revealFocusedReaderAction(event);
+                        }}
                         className={`reader-comment-block group relative mb-6 rounded-lg transition-colors ${revealedCommentIndex === index ? 'is-comment-revealed' : ''} ${isCommentDrawerOpen && activeParagraphIndex === index ? 'is-thread-active' : ''}`}
                         onClick={event => {
                             // Nested authored blocks own their tap; don't let the enclosing passage overwrite it.
