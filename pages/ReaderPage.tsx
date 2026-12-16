@@ -2408,11 +2408,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const chapterNumber = chapterSearchNumber(query);
         const explicitOrdinal = /^(?:chapter\s+|#\s*)/u.test(query);
         const exactOrdinal = !book.chapterRosterIncomplete && chapterNumber >= 1 && chapterNumber <= book.chapters.length;
+        const missingExplicitOrdinal = explicitOrdinal && !book.chapterRosterIncomplete && !Number.isNaN(chapterNumber) && !exactOrdinal;
         const matches = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
             if (!query) return true;
             const title = normalize(contentsChapterTitle(chapter.title));
             const equivalentNumericTitle = !explicitOrdinal && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title)
                 && chapterSearchNumber(title) === chapterNumber;
+            if (missingExplicitOrdinal) return title === query;
             if (!exactOrdinal) return title.includes(query) || equivalentNumericTitle;
             // A number-like query can also be an exact authored title elsewhere in the story.
             return chapterNumber === index + 1 || title === query || equivalentNumericTitle;
@@ -2601,7 +2603,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <span id="reader-toc-search-shortcut" className="sr-only">{!query ? 'Press Down Arrow to focus the first available chapter.'
                             : hasAvailableChapter ? 'Press Enter or Down Arrow to focus the first available chapter in these results.'
                             : 'Press Enter or Down Arrow to go to the search result message.'}</span>
-                        {query && <p id="reader-toc-search-result" tabIndex={-1} role="status" className="rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>{book.chapterRosterIncomplete ? 'No matches in the chapters shown for' : 'No chapters match'} <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}${hiddenMatchCount > 0 ? ' shown' : ''}`}
+                        {query && <p id="reader-toc-search-result" tabIndex={-1} role="status" className="rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : missingExplicitOrdinal && Number.isSafeInteger(chapterNumber) ? `Chapter ${chapterNumber.toLocaleString()} isn’t in this list. Try searching by title.` : <>{book.chapterRosterIncomplete ? 'No matches in the chapters shown for' : 'No chapters match'} <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}${hiddenMatchCount > 0 ? ' shown' : ''}`}
                             {entries.length > 0 && hiddenMatchCount > 0 && ` · ${hiddenMatchCount.toLocaleString()} hidden by Released only`}
                             {unreleasedMatches > 0 && (entries.length === 1 ? ' · Not released yet' : ` · ${unreleasedMatches.toLocaleString()} not released yet`)}
                             {unknownReleaseMatches > 0 && (entries.length === 1 ? ' · Release status unavailable' : ` · ${unknownReleaseMatches.toLocaleString()} with release status unavailable`)}</p>}
