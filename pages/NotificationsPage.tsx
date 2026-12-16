@@ -145,7 +145,7 @@ const getTypeCategory = (rawType: unknown): string | null => {
     if (type.startsWith('COMMUNITY_')) return 'COMMUNITY';
     if (['NEW_FOLLOWER', 'NEW_COMMENT', 'COMMENT_REPLY'].includes(type)) return 'SOCIAL';
     if (['AUTHOR_NEW_CHAPTER', 'AUTHOR_NEW_STORY', 'BOOK_UPDATE'].includes(type)) return 'STORIES';
-    return type === 'SYSTEM_UPDATE' ? 'SYSTEM' : null;
+    return type === 'SYSTEM_UPDATE' || type === 'CONTENT_REPORT_NOTICE' ? 'SYSTEM' : null;
 };
 
 const getNotificationTarget = (n: AppNotification): Page | null => {
@@ -888,7 +888,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     <NotificationTimestamp value={n.createdAt} clock={dayClock} />
                                     {isUnread && <span className="mb-1 inline-block w-fit rounded-full border border-current px-2 py-0.5 text-xs font-semibold text-accent">Unread</span>}
                                     {readStatusUnavailable && <span className="ww-notification-time block">Read status unavailable</span>}
-                                    {target ? <span className="ww-notification-action">{target.name === 'book-details' ? 'Open story' : notificationAction(n.type)} →</span> : <>
+                                    {target ? <span className="ww-notification-action">{target.name === 'community-post' ? 'View thread' : target.name === 'book-details' ? 'Open story' : notificationAction(n.type)} →</span> : <>
                                         {notificationDestinationExpected(n.type) && <span className="ww-notification-time ww-notification-destination-unavailable block">Destination unavailable</span>}
                                         {isUnread && <span className="ww-notification-action">Mark as read</span>}
                                     </>}
