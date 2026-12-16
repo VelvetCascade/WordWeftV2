@@ -66,6 +66,9 @@ const hookReactionUnconfirmed = (error: unknown) =>
     !(error instanceof api.ApiError) || error.status === 408 || error.status >= 500 || error.status < 400;
 const hookReactionCheckMessage = 'WordWeft couldn’t confirm your reaction. Check it before trying again.';
 
+type HookReactionIssue = { message: string; needsCheck?: boolean };
+const hookReactionScope = (viewer: string | null, openingKey: string) => JSON.stringify([viewer, openingKey]);
+
 type OpeningExpansion = { entryId: string; viewerId: string | null; bookId: string; chapterId: string };
 
 const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; rememberExpansion: (value: boolean) => void }> = ({ text, restoredExpansion, rememberExpansion }) => {
@@ -172,7 +175,20 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [likingOpeningKey, setLikingOpeningKey] = useState<string | null>(null);
     const pendingOpeningLikesRef = useRef(new Set<string>());
     const [pendingOpeningLikes, setPendingOpeningLikes] = useState<Set<string>>(new Set());
-    const [reactionError, setReactionError] = useState<{ bookId: string; chapterId: string; message: string; needsCheck?: boolean } | null>(null);
+    // Late replies for skipped openings must not replace the visible opening’s
+    // recovery state or let an unconfirmed reaction be toggled a second time.
+    const [reactionErrors, setReactionErrors] = useState<Map<string, HookReactionIssue>>(() => new Map());
+    const updateReactionError = useCallback((scope: string, update: (issue?: HookReactionIssue) => HookReactionIssue | undefined) => {
+        setReactionErrors(previous => {
+            const current = previous.get(scope);
+            const issue = update(current);
+            if (current === issue) return previous;
+            const next = new Map(previous);
+            if (issue) next.set(scope, issue);
+            else next.delete(scope);
+            return next;
+        });
+    }, []);
     const [reactionReceipt, setReactionReceipt] = useState<{ openingKey: string; liked: boolean; removed?: boolean } | null>(null);
 
     const tasteDialog = useRef<HTMLDialogElement>(null);
@@ -211,7 +227,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const activeOpeningReactionKey = useRef(currentOpeningKey);
     activeOpeningReactionKey.current = currentOpeningKey;
     const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId.trim() : null;
-    const currentReactionError = current && reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId ? reactionError : null;
+    const currentReactionScope = hookReactionScope(viewerId, currentOpeningKey);
+    const currentReactionError = current ? reactionErrors.get(currentReactionScope) : undefined;
     const checkingReaction = currentReactionError?.needsCheck === true;
     const currentReactionReceipt = reactionReceipt?.openingKey === currentOpeningKey ? reactionReceipt : null;
     useLayoutEffect(() => {
@@ -385,12 +402,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     } catch (likeError) {
                         if (generation === feedGenerationRef.current) {
                             journeyRef.current = writeHookFeedJourney({ card: opening, taste: requestedTaste, pendingLike: false });
-                            setReactionError({
-                                bookId: opening.bookId,
-                                chapterId: opening.chapterId,
+                            updateReactionError(hookReactionScope(viewerId, hookOpeningKey(opening)), () => ({
                                 message: hookReactionUnconfirmed(likeError) ? hookReactionCheckMessage : (likeError as Error).message,
                                 needsCheck: hookReactionUnconfirmed(likeError),
-                            });
+                            }));
                         }
                     } finally {
                         if (generation === feedGenerationRef.current) setLikingOpeningKey(null);
@@ -402,7 +417,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         } finally {
             if (generation === feedGenerationRef.current) setLoading(false);
         }
-    }, [seen, selectedTaste, currentUser?.id, writeHookFeedJourney]);
+    }, [seen, selectedTaste, currentUser?.id, viewerId, writeHookFeedJourney, updateReactionError]);
 
     useEffect(() => {
         let active = true;
@@ -584,7 +599,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         if (!current || !currentUser || !checkingReaction || pendingOpeningLikesRef.current.has(currentOpeningKey)) return;
         const opening = current;
         const key = currentOpeningKey;
-        const isSameReaction = (issue: typeof reactionError) => issue?.bookId === opening.bookId && issue.chapterId === opening.chapterId;
+        const scope = currentReactionScope;
         pendingOpeningLikesRef.current.add(key);
         setPendingOpeningLikes(new Set(pendingOpeningLikesRef.current));
         try {
@@ -597,7 +612,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 chapter.isLiked ? next.add(key) : next.delete(key);
                 return next;
             });
-            setReactionError(previous => isSameReaction(previous) ? null : previous);
+            updateReactionError(scope, () => undefined);
             if (activeOpeningReactionKey.current === key) setReactionReceipt({ openingKey: key, liked: chapter.isLiked });
             const journey = readHookFeedJourney(viewerId);
             if (journey && hookOpeningKey(journey.card) === key) {
@@ -607,9 +622,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 });
             }
         } catch {
-            setReactionError(previous => isSameReaction(previous) && previous
+            updateReactionError(scope, previous => previous
                 ? { ...previous, message: 'WordWeft still couldn’t confirm your reaction. You can check again.' }
-                : previous);
+                : undefined);
         } finally {
             pendingOpeningLikesRef.current.delete(key);
             setPendingOpeningLikes(new Set(pendingOpeningLikesRef.current));
@@ -626,7 +641,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         if (checkingReaction) { await checkOpeningReaction(); return; }
         const wasLiked = liked.has(currentOpeningKey);
         const previousCount = current.likesCount;
-        setReactionError(null);
+        updateReactionError(currentReactionScope, () => undefined);
         setReactionReceipt(null);
         pendingOpeningLikesRef.current.add(currentOpeningKey);
         setPendingOpeningLikes(new Set(pendingOpeningLikesRef.current));
@@ -668,12 +683,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             setCards(previous => previous.map(card => hookOpeningKey(card) === currentOpeningKey
                 ? { ...card, likesCount: previousCount }
                 : card));
-            setReactionError({
-                bookId: current.bookId,
-                chapterId: current.chapterId,
+            updateReactionError(currentReactionScope, () => ({
                 message: hookReactionUnconfirmed(likeError) ? hookReactionCheckMessage : (likeError as Error).message,
                 needsCheck: hookReactionUnconfirmed(likeError),
-            });
+            }));
         } finally {
             pendingOpeningLikesRef.current.delete(currentOpeningKey);
             setPendingOpeningLikes(new Set(pendingOpeningLikesRef.current));
