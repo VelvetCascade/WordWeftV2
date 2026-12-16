@@ -1,3 +1,4 @@
+import { useReleaseClock } from '../hooks/useReleaseClock';
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { Bell, BookOpen, MessageCircle, CornerDownRight, UserPlus, Settings2, CheckCheck } from 'lucide-react';
 import '../styles/account-v2.css';
@@ -93,12 +94,12 @@ const getTimeAgo = (date: Date): string => {
     return preciseNotificationTime(date);
 };
 
-const readableNotificationDay = (label: string, value: string | undefined) => {
+const readableNotificationDay = (label: string, value: string | undefined, clock: number) => {
     if (notificationCalendarMonth(value) || notificationCalendarDay(value) || notificationFloatingDay(value)) return label;
     const date = new Date(notificationTimestamp(value));
     if (!Number.isFinite(date.getTime())) return label;
     const activeDay = date.toDateString();
-    const now = new Date();
+    const now = new Date(clock);
     if (activeDay === now.toDateString()) return `Today · ${label}`;
     now.setDate(now.getDate() - 1);
     return activeDay === now.toDateString() ? `Yesterday · ${label}` : label;
@@ -164,6 +165,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
     onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, listIncomplete, olderNotice, onLoadMore, isLoading, error, failedReadNoticeId, onRetry,
 }) => {
+    const nextLocalDay = new Date();
+    nextLocalDay.setHours(24, 0, 0, 0);
+    const dayClock = useReleaseClock(notifications.length ? nextLocalDay.getTime() : NaN);
     const viewerId = currentUser?.id;
     const retrySingleRead = error === 'That notification could not be marked as read. Try again.' ? failedReadNoticeId : null;
     const retryAllRead = error === 'Notifications could not be marked as read. Try again.';
@@ -758,7 +762,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             {!normalizedSearch && (allLoadedAndRead || categoryIsEmpty) && <button type="button" className="ww-notification-clear-search" onClick={revealAllActivity}>View all activity</button>}
                         </div>
                     ) : (
-                        groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={readableNotificationDay(group.day, group.items[0]?.createdAt)}><h2 className="ww-notification-day">{readableNotificationDay(group.day, group.items[0]?.createdAt)}</h2>{group.items.map(n => {
+                        groupNotificationDays(filtered).map(group => <section key={group.day} aria-label={readableNotificationDay(group.day, group.items[0]?.createdAt, dayClock)}><h2 className="ww-notification-day">{readableNotificationDay(group.day, group.items[0]?.createdAt, dayClock)}</h2>{group.items.map(n => {
                             const target = getNotificationTarget(n);
                             const copy = notificationDisplayCopy(n);
                             const { bookTitle } = copy;
