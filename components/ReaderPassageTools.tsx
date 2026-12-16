@@ -267,23 +267,21 @@ export const ReaderPassageTools: React.FC<{
     const indexedPassages = useMemo(() => findPassages.map(passage => indexFindText(passage.text)), [findPassages]);
     const matches = useMemo(() => {
         if (!normalizedQuery) return [];
-        const found = findPassages.map(({ text }, index) => {
+        return findPassages.flatMap(({ text, childRanges }, index) => {
             const passage = indexedPassages[index];
-            const match = passage.text.indexOf(normalizedQuery);
-            const last = match + normalizedQuery.length - 1;
-            return {
-                text, index,
-                offset: match < 0 ? -1 : passage.offsets?.[match] ?? match,
-                lastOffset: match < 0 ? -1 : passage.offsets?.[last] ?? last,
-            };
-        }).filter(block => block.offset >= 0);
-        const wrappers = new Set<number>();
-        for (const result of found) {
-            for (let parent = findPassages[result.index].parentIndex; parent >= 0; parent = findPassages[parent].parentIndex) {
-                if (findPassages[parent].text === result.text) wrappers.add(parent);
+            let rangeIndex = 0;
+            for (let match = passage.text.indexOf(normalizedQuery); match >= 0; match = passage.text.indexOf(normalizedQuery, match + 1)) {
+                const last = match + normalizedQuery.length - 1;
+                const offset = passage.offsets?.[match] ?? match;
+                const lastOffset = passage.offsets?.[last] ?? last;
+                // A quote or list can contain paragraphs that already have their own
+                // results. Keep wrapper matches only for its own text or across blocks.
+                while (childRanges?.[rangeIndex] && childRanges[rangeIndex][1] <= offset) rangeIndex++;
+                const child = childRanges?.[rangeIndex];
+                if (!child || offset < child[0] || lastOffset >= child[1]) return [{ text, index, offset, lastOffset }];
             }
-        }
-        return found.filter(result => !wrappers.has(result.index));
+            return [];
+        });
     }, [normalizedQuery, findPassages, indexedPassages]);
     const maxFindPage = Math.max(0, Math.ceil(matches.length / FIND_PAGE_SIZE) - 1);
     const activeFindPage = Math.min(findPage, maxFindPage);

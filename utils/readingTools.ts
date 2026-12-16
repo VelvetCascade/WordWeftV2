@@ -26,27 +26,55 @@ const passageSelector = 'p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre';
 const separatedTags = new Set('address article aside blockquote br dd div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main nav ol p pre section table tbody td tfoot th thead tr ul'.split(' '));
 // An internal delimiter cannot be produced by the HTML parser from author text.
 export const HIDDEN_SPOILER_MARKER = '\u0000';
-export type AuthoredPassage = { text: string; parentIndex: number };
+export type AuthoredPassage = { text: string; parentIndex: number; childRanges?: [number, number][] };
 export function authoredPassages(html: string, hideSpoilers = false): AuthoredPassage[] {
     const document = new DOMParser().parseFromString(html, 'text/html');
-    const text = (node: Node): string => {
-        if (node.nodeType === 3) return node.textContent ?? '';
-        if (node.nodeType !== 1) return '';
-        const element = node as Element;
-        const tag = element.tagName.toLowerCase();
-        if (hideSpoilers && tag === 'span' && (element.hasAttribute('data-spoiler') || element.classList.contains('spoiler-text'))) {
-            return ` ${HIDDEN_SPOILER_MARKER} `;
-        }
-        if (tag === 'script' || tag === 'style') return '';
-        const content = Array.from(node.childNodes).map(text).join('');
-        // Match the server's block/br word boundaries while preserving adjacent inline text.
-        return separatedTags.has(tag) ? ` ${content} ` : content;
-    };
     const blocks = Array.from(document.body.querySelectorAll(passageSelector));
     const indexes = new Map<Element, number>(blocks.map((block, index) => [block, index]));
     return blocks.map(block => {
+        const pieces: string[] = [];
+        const rawChildRanges: [number, number][] = [];
+        let length = 0;
+        const append = (chunk: string) => { pieces.push(chunk); length += chunk.length; };
+        const walk = (node: Node, insideChild: boolean) => {
+            if (node.nodeType === 3) { append(node.textContent ?? ''); return; }
+            if (node.nodeType !== 1) return;
+            const element = node as Element;
+            const tag = element.tagName.toLowerCase();
+            if (hideSpoilers && tag === 'span' && (element.hasAttribute('data-spoiler') || element.classList.contains('spoiler-text'))) {
+                append(` ${HIDDEN_SPOILER_MARKER} `); return;
+            }
+            if (tag === 'script' || tag === 'style') return;
+            const directPassage = element !== block && !insideChild && indexes.has(element);
+            const start = length;
+            const separate = separatedTags.has(tag);
+            if (separate) append(' ');
+            for (const child of node.childNodes) walk(child, insideChild || directPassage);
+            if (separate) append(' ');
+            if (directPassage) rawChildRanges.push([start, length]);
+        };
+        walk(block, false);
+        const raw = pieces.join('');
         const parent = block.parentElement?.closest(passageSelector);
-        return { text: normalizePassage(text(block)), parentIndex: parent ? indexes.get(parent) ?? -1 : -1 };
+        const passage: AuthoredPassage = { text: normalizePassage(raw), parentIndex: parent ? indexes.get(parent) ?? -1 : -1 };
+        if (rawChildRanges.length) {
+            // Each nested passage has a surrounding block separator. Track where its
+            // words land after whitespace collapses, without losing its DOM position.
+            const ranges: [number, number][] = [];
+            let nested = 0, normalizedOffset = 0;
+            for (const word of raw.matchAll(/\S+/gu)) {
+                const position = word.index ?? 0;
+                while (nested < rawChildRanges.length && rawChildRanges[nested][1] <= position) nested++;
+                if (nested < rawChildRanges.length && rawChildRanges[nested][0] <= position) {
+                    const end = normalizedOffset + word[0].length;
+                    if (ranges[nested]) ranges[nested][1] = end;
+                    else ranges[nested] = [normalizedOffset, end];
+                }
+                normalizedOffset += word[0].length + 1;
+            }
+            passage.childRanges = ranges.filter(Boolean);
+        }
+        return passage;
     });
 }
 export function authoredPassageTexts(html: string, hideSpoilers = false): string[] {
