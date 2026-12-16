@@ -315,6 +315,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [reports, setReports] = useState<AdminPage<AdminReport> | null>(null);
   const [reportResultKey, setReportResultKey] = useState<string | null>(null);
   const [audit, setAudit] = useState<AdminAuditPage | null>(null);
+  const [auditResultKey, setAuditResultKey] = useState<string | null>(null);
   const [decisionTarget, setDecisionTarget] = useState<AdminActionTarget | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -325,6 +326,33 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [directoryResultKey, setDirectoryResultKey] = useState<string | null>(null);
   const directoryKey = JSON.stringify([section, page, filter, debouncedQuery]);
   const searchChanging = query !== debouncedQuery || (!error && directoryResultKey !== directoryKey);
+  const [moderationPageKey, setModerationPageKey] = useState<string | null>(null);
+  const moderationPageNotice = useRef<HTMLParagraphElement>(null);
+  const moderationPageTrigger = useRef<HTMLButtonElement | null>(null);
+  const goToModerationPage = (nextPage: number, event: React.MouseEvent<HTMLButtonElement>) => {
+    moderationPageTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+    setModerationPageKey(JSON.stringify([section, nextPage, filter, debouncedQuery]));
+    setPage(nextPage);
+  };
+  useLayoutEffect(() => {
+    const previous = moderationPageTrigger.current;
+    moderationPageTrigger.current = null;
+    const notice = moderationPageNotice.current;
+    if (!previous || !notice || (document.activeElement !== previous && document.activeElement !== document.body)) return;
+    notice.focus({ preventScroll: true });
+    notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [moderationPageKey]);
+  const moderationPageSummary = () => {
+    if (moderationPageKey !== directoryKey) return null;
+    const fresh = (section === 'reports' ? reportResultKey : auditResultKey) === directoryKey;
+    const count = (section === 'reports' ? reports?.items : audit?.items)?.length ?? 0;
+    const numberLabel = number(page + 1);
+    return <p ref={moderationPageNotice} tabIndex={-1} role="status" aria-atomic="true"
+      className="ac-muted rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{error
+        ? `Page ${numberLabel} could not load.`
+        : loading || !fresh ? `Loading page ${numberLabel}…`
+        : `Page ${numberLabel} · ${number(count)} ${count === 1 ? 'record' : 'records'} shown`}</p>;
+  };
   const [reload, setReload] = useState(0);
   const [reviewId, setReviewId] = useState<string | null>(null);
   const reviewReasonField = useRef<HTMLTextAreaElement>(null);
@@ -450,7 +478,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
       if (section === 'stories') setStories(result as AdminPage<AdminStory>);
       if (section === 'members' || section === 'stories') setDirectoryResultKey(directoryKey);
       if (section === 'reports') { setReports(result as AdminPage<AdminReport>); setReportResultKey(directoryKey); }
-      if (section === 'audit') setAudit(result as AdminAuditPage);
+      if (section === 'audit') { setAudit(result as AdminAuditPage); setAuditResultKey(directoryKey); }
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load the data.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -564,6 +592,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           <div className="ac-filters"><label className="ac-select"><span>Status</span><select value={filter} onChange={event => { setFilter(event.target.value); setPage(0); setReviewId(null); }}>
             {[['PENDING','Pending'],['ALL','All'],['RESOLVED','Resolved'],['DISMISSED','Dismissed']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
           </select></label></div>
+          {moderationPageSummary()}
           {actionMessage && <p ref={reportReceipt} tabIndex={-1} className="ac-action-message focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{actionMessage}</p>}
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <>
             <div className="ac-reports">{reports?.items.map(report => {
@@ -629,16 +658,17 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
             </article>; })}
               {!reports?.items.length && <div className="ac-empty">No reports in this queue.</div>}
             </div>
-            {reports && <Pager page={page} total={reports.total} size={reports.size} onChange={setPage} />}
+            {reports && <Pager page={page} total={reports.total} size={reports.size} onChange={goToModerationPage} />}
           </>}
         </section>}
 
         {section === 'audit' && <section className="ac-panel ac-directory"><div className="ac-panel-heading"><div><span className="ac-kicker">Accountability</span><h2>Moderation history</h2><p>Staff actions recorded in the existing moderation audit collection. Decisions include the acting admin ID, time and reason.</p></div><span className="ac-count">{number(audit?.total)}</span></div>
+          {moderationPageSummary()}
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <><AdminTableScroll title="Moderation history"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
             {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td><AuditTime value={row.createdAt} /></td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td dir="auto" className="ac-audit-reason text-start">{typeof row.reason === 'string' && row.reason.trim() ? row.reason : 'Reason unavailable'}</td></tr>)}
             {!audit?.items.length && <tr><td colSpan={5} className="ac-empty">No moderation actions recorded.</td></tr>}
           </tbody></table></AdminTableScroll>
-          {audit && <Pager page={page} total={audit.total} size={30} onChange={setPage} />}
+          {audit && <Pager page={page} total={audit.total} size={30} onChange={goToModerationPage} />}
           </>}
         </section>}
 
