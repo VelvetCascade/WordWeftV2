@@ -18,7 +18,7 @@ import {
 import * as api from '../api/client';
 import { isCurrentHistoryTraversal, navigatePath, openReaderFromStory } from '../utils/navigation';
 import { plainText } from '../seo/metadata.mjs';
-import { completedChapterCount, isReadingFinished, knownChapterProgress, resumeChapterIndex } from '../utils/readingJourney';
+import { completedChapterCount, hasUnfinishedReadingPlace, isReadingFinished, knownChapterProgress, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { nextUnreadChapterIndex, readingTimestamp } from '../utils/readingTools';
 import { useDialog } from '../hooks/useDialog';
@@ -208,10 +208,8 @@ function libraryResumeChapterIndex(chapters: LibraryBook['chapters'], progress?:
     }
     // A chapter ID is stronger evidence than its old position. If it no longer
     // resolves, prefer a chapter the reader actually started.
-    const partial = identifiable.findIndex(chapter => {
-        const percent = knownChapterProgress(progress?.chapters?.[chapter.id]?.progress);
-        return chapter.status === 'published' && percent !== null && percent > 0 && percent < 90;
-    });
+    const partial = identifiable.findIndex(chapter =>
+        chapter.status === 'published' && hasUnfinishedReadingPlace(progress?.chapters?.[chapter.id]));
     const index = partial >= 0 ? partial : resumeChapterIndex(identifiable, { ...aligned, lastReadChapterIndex: -1 });
     return index === null ? null : rows[index].sourceIndex;
 }

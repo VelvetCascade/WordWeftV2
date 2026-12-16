@@ -5,6 +5,13 @@ export const CHAPTER_COMPLETION_PERCENT = 90;
 export const knownChapterProgress = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 
+export function hasUnfinishedReadingPlace(chapter?: BookProgress['chapters'][string]) {
+    const percent = knownChapterProgress(chapter?.progress);
+    const offset = chapter?.scrollPosition;
+    return percent !== null && percent < CHAPTER_COMPLETION_PERCENT &&
+        (percent > 0 || (typeof offset === 'number' && Number.isFinite(offset) && offset > 0));
+}
+
 export function completedChapterCount(chapters: ReadableChapter[], progress?: BookProgress | null) {
     return chapters.filter(chapter => chapter.status === 'published' && (knownChapterProgress(progress?.chapters?.[chapter.id]?.progress) ?? 0) >= CHAPTER_COMPLETION_PERCENT).length;
 }

@@ -29,7 +29,7 @@ import { goBackOrReplace, isCurrentHistoryTraversal, openReaderFromStory } from 
 import { applyBookMetadata } from '../utils/entityMetadata';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResilientImage } from '../components/ResilientImage';
-import { completedChapterCount, isReadingFinished, knownChapterProgress, resumeChapterIndex } from '../utils/readingJourney';
+import { completedChapterCount, hasUnfinishedReadingPlace, isReadingFinished, knownChapterProgress, resumeChapterIndex } from '../utils/readingJourney';
 import '../styles/reader-v2.css';
 import { useDialog } from '../hooks/useDialog';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
@@ -84,11 +84,8 @@ function storyResumeChapterIndex(chapters: Book['chapters'], progress?: BookProg
     if (!progress || !savedId || chapters.some(chapter => chapter.status === 'published' && chapter.id === savedId)) {
         return resumeChapterIndex(chapters, progress);
     }
-    const partialIndex = chapters.findIndex(chapter => {
-        const percent = progress.chapters?.[chapter.id]?.progress;
-        return chapter.status === 'published' && typeof percent === 'number' &&
-            Number.isFinite(percent) && percent > 0 && percent < 90;
-    });
+    const partialIndex = chapters.findIndex(chapter =>
+        chapter.status === 'published' && hasUnfinishedReadingPlace(progress.chapters?.[chapter.id]));
     return partialIndex >= 0 ? partialIndex : resumeChapterIndex(chapters, { ...progress, lastReadChapterIndex: -1 });
 }
 
@@ -2118,7 +2115,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const resumesSavedChapter = resumeIndex !== null && (lastSavedChapterId
         ? resumeChapter?.id === lastSavedChapterId
         : readingProgress?.lastReadChapterIndex === resumeIndex);
-    const resumeHasSavedOffset = resumesSavedChapter && !!resumeChapter && hasSavedStoryChapterOffset(resumeChapter, readingProgress);
+    const resumeHasSavedOffset = !!resumeChapter && hasSavedStoryChapterOffset(resumeChapter, readingProgress);
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeChapter?.status === 'published'
         ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || (chapterOrderUnconfirmed ? 'Untitled chapter' : `Chapter ${(resumeIndex + 1).toLocaleString()}`)
         : undefined;
