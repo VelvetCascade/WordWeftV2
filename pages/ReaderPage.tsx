@@ -190,6 +190,12 @@ const readerCommentTimestamp = (value: unknown) => {
 };
 
 function ReaderCommentDate({ value, className }: { value: unknown; className: string }) {
+    const { floatingRelease, releaseCalendarDate, releaseDayKey } = storyReleasePresentation(value);
+    if (floatingRelease && releaseCalendarDate && releaseDayKey) {
+        return <span className={className}><time dateTime={releaseDayKey}>{releaseCalendarDate.toLocaleDateString(undefined, {
+            year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+        })}</time> · Time zone unavailable</span>;
+    }
     const timestamp = readerCommentTimestamp(value);
     if (!Number.isFinite(timestamp)) return <span className={className}>Date unavailable</span>;
     const date = new Date(timestamp);
