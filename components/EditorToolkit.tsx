@@ -215,6 +215,9 @@ function openableEditorSection(summary: Element) {
 export function EditorNavigation({ editor }: { editor: Editor }) {
     const [panel, setPanel] = useState<'find' | 'outline' | null>(null);
     const [query, setQuery] = useState('');
+    const [composingQuery, setComposingQuery] = useState<string | null>(null);
+    const queryCompositionActive = useRef(false);
+    const applyQuery = (value: string) => { setQuery(value); setCurrent(0); setConfirmAll(false); setMessage(''); };
     const [replacement, setReplacement] = useState('');
     const [caseSensitive, setCaseSensitive] = useState(false);
     const [revision, setRevision] = useState(0);
@@ -233,6 +236,8 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     useLayoutEffect(() => {
         if (panel === 'find') return;
         focusConfirmation.current = false;
+        queryCompositionActive.current = false;
+        setComposingQuery(null);
         setConfirmAll(false);
     }, [panel]);
     useEffect(() => {
@@ -420,7 +425,19 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         }}>
             <header><strong>{panel === 'find' ? 'Find and replace' : 'Chapter outline'}</strong><button type="button" onClick={close} aria-label={`Close ${panel === 'find' ? 'find and replace' : 'outline'}`}><X size={18} /></button></header>
             {panel === 'find' ? <>
-                <div className="rte-find-row"><label htmlFor={`${id}-query`}>Find</label><input ref={input} id={`${id}-query`} dir="auto" className="text-start" value={query} onChange={event => { setQuery(event.target.value); setCurrent(0); setConfirmAll(false); setMessage(''); }} onKeyDown={event => { if (event.key === 'Enter' && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); navigate(event.shiftKey ? -1 : 1); } }} placeholder="Word or phrase" />
+                <div className="rte-find-row"><label htmlFor={`${id}-query`}>Find</label><input ref={input} id={`${id}-query`} dir="auto" className="text-start" value={composingQuery ?? query}
+                    onCompositionStart={event => { queryCompositionActive.current = true; setComposingQuery(event.currentTarget.value); }}
+                    onCompositionEnd={event => {
+                        if (!queryCompositionActive.current) return;
+                        queryCompositionActive.current = false;
+                        setComposingQuery(null);
+                        applyQuery(event.currentTarget.value);
+                    }}
+                    onChange={event => {
+                        if (queryCompositionActive.current) setComposingQuery(event.currentTarget.value);
+                        else applyQuery(event.currentTarget.value);
+                    }}
+                    onKeyDown={event => { if (event.key === 'Enter' && !queryCompositionActive.current && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); navigate(event.shiftKey ? -1 : 1); } }} placeholder="Word or phrase" />
                     <button type="button" onClick={() => navigate(-1)} disabled={!matches.length} aria-label="Previous match"><ChevronUp size={18} /></button><button type="button" onClick={() => navigate(1)} disabled={!matches.length} aria-label="Next match"><ChevronDown size={18} /></button>
                 </div>
                 <div className="rte-find-options"><span role="status" aria-live="polite">{query ? matches.length ? `${Math.min(current + 1, matches.length)} of ${matches.length} matches` : 'No matches' : 'Search this chapter'}</span><label><input type="checkbox" checked={caseSensitive} onChange={event => { setCaseSensitive(event.target.checked); setCurrent(0); setConfirmAll(false); }} /> Match case</label></div>
