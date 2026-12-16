@@ -13,7 +13,6 @@ import { ResilientImage } from '../components/ResilientImage';
 import '../styles/support-v2.css';
 import '../styles/discovery-controls.css';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
-import { manuscriptPlainText } from '../utils/manuscriptText';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 const SEEN_KEY = 'ww_hook_feed_seen';
@@ -250,9 +249,8 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const openingAuthor = hookDisplayText(current?.authorName) || null;
     const openingTitle = hookDisplayText(current?.title) || 'Untitled story';
     const openingChapterTitle = hookDisplayText(current?.chapterTitle) || 'Untitled chapter';
-    const rawOpeningExcerpt = typeof current?.excerpt === 'string' && current.excerpt.trim() ? current.excerpt : '';
-    const openingExcerpt = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawOpeningExcerpt)
-        ? manuscriptPlainText(rawOpeningExcerpt) : hookDisplayText(rawOpeningExcerpt);
+    // The feed already returns plain text; angle brackets can be part of the prose.
+    const openingExcerpt = hookDisplayText(current?.excerpt);
     const numericOpeningLikeCount = hookLikeCount(current?.likesCount);
     const openingLikeCount = numericOpeningLikeCount?.toLocaleString() ?? null;
     const rawMinutes: unknown = current?.readingMinutes;
