@@ -275,7 +275,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         setError('');
     };
     const inspect = async (revision: ChapterRevision, opener?: HTMLButtonElement) => {
-        if (busy) return;
+        if (busy || activeInspection.current) return;
         const request = Symbol();
         activeInspection.current = request;
         setBusy(revision.id); setError(''); setCompareErrorId(null);
@@ -351,6 +351,19 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const selectedReaderDetailsMissing = Boolean(comparison && comparison.contentWarnings == null);
     const comparisonReaderDetailsMissing = selectedReaderDetailsMissing || Boolean(compareTo !== 'draft' && !destinationLoading && destination && destination.contentWarnings == null);
     const compareDestinationVersion = revisions.find(revision => revision.id === compareTo);
+    const comparisonSelectBusyProps = {
+        'aria-disabled': !!busy || undefined,
+        onPointerDown: (event: React.PointerEvent<HTMLSelectElement>) => {
+            if (busy) event.preventDefault();
+        },
+        onKeyDown: (event: React.KeyboardEvent<HTMLSelectElement>) => {
+            if (!busy || event.ctrlKey || event.metaKey) return;
+            if (event.key.length === 1 || ['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', 'Enter'].includes(event.key)) {
+                event.preventDefault();
+            }
+        },
+        className: 'aria-disabled:cursor-wait aria-disabled:opacity-70',
+    };
     const changingCompareFrom = comparison && !restoreTarget && busy
         ? revisions.find(revision => revision.id === busy && revision.id !== comparison.id)
         : undefined;
@@ -374,8 +387,9 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 <small id="checkpoint-save-receipt" role="status" className="[overflow-wrap:anywhere]">{notice && <>Checkpoint saved: “<bdi dir="auto">{notice}</bdi>”. Your chapter and live release are unchanged.</>}</small>
                 {!comparison && !isLoading && !listError && revisions.length > 0 && <p role="status">{revisions.length.toLocaleString()} {revisions.length === 1 ? "recovery point" : "recovery points"}</p>}
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3 ref={comparisonHeading} dir="auto" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{displayRevisionLabel(comparison)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
-                    <label>Compare from<select aria-label="Compare from" disabled={!!busy} value={comparison.id} onChange={event => { const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option dir="auto" key={revision.id} value={revision.id}>{displayRevisionLabel(revision)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
-                    <label>Compare to<select ref={destinationSelect} aria-label="Compare to" disabled={!!busy} value={compareTo} onChange={event => {
+                    <label>Compare from<select aria-label="Compare from" {...comparisonSelectBusyProps} value={comparison.id} onChange={event => { if (busy) return; const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option dir="auto" key={revision.id} value={revision.id}>{displayRevisionLabel(revision)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
+                    <label>Compare to<select ref={destinationSelect} aria-label="Compare to" {...comparisonSelectBusyProps} value={compareTo} onChange={event => {
+                        if (busy) return;
                         destinationRetryOrigin.current = null;
                         setRetryingDestination(false);
                         setCompareTo(event.target.value);
