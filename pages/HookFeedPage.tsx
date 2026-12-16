@@ -259,8 +259,11 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const chapterWords = typeof rawChapterWords === 'string' && /^\d+$/u.test(rawChapterWords.trim()) ? Number(rawChapterWords) : rawChapterWords;
     const knownChapterWords = typeof chapterWords === 'number' && Number.isSafeInteger(chapterWords) && chapterWords > 0 ? chapterWords : null;
     const knownMinutes = typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0 ? minutes : null;
-    const openingReadingTime = knownMinutes !== null && knownMinutes >= 1 ? `${Math.round(knownMinutes).toLocaleString()} min chapter`
-        : knownMinutes !== null || knownChapterWords !== null && knownChapterWords < 230 ? 'Chapter takes under 1 min'
+    // The feed API rounds short chapters up to a minute. A confirmed
+    // word count can distinguish those from chapters that take a full minute.
+    const openingReadingTime = knownChapterWords !== null && knownChapterWords < 230 ? 'Chapter takes under 1 min'
+        : knownMinutes !== null && knownMinutes >= 1 ? `${Math.round(knownMinutes).toLocaleString()} min chapter`
+        : knownMinutes !== null ? 'Chapter takes under 1 min'
         : knownChapterWords !== null ? `About ${Math.ceil(knownChapterWords / 230).toLocaleString()} min chapter`
         : 'Reading time unavailable';
     const currentLikePending = !!current && (likingOpeningKey === currentOpeningKey || pendingOpeningLikes.has(currentOpeningKey));
