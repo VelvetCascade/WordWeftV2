@@ -227,7 +227,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const replyScope = JSON.stringify([currentUser.id, view, inboxBookId, inboxFilter]);
     const activeReplyScope = useRef(replyScope);
     useLayoutEffect(() => { activeReplyScope.current = replyScope; }, [replyScope]);
-    const successfulInboxRead = useRef<string | null>(null);
+    const successfulInboxRead = useRef<{ source: string; checkedAt: string } | null>(null);
     const [lastInboxVisit, setLastInboxVisit] = useState<string|null>(()=>readOptionalValue(`ww:writer-inbox:${currentUser.id}`));
     const { trackEvent } = useAnalytics();
     const allBooks = useMemo(() => {
@@ -494,6 +494,9 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     }, [view, currentUser.id, inboxControls.ownerId, inboxFilter, inboxBookId]);
     useEffect(() => {
         if (view === 'stories') return;
+        if (view === 'comments' && (uncheckedChapterCount > 0 || successfulInboxRead.current?.source !== commentsSourceKey)) {
+            successfulInboxRead.current = null;
+        }
         let active = true;
         const requestedAt = new Date().toISOString();
         setCommentsLoading(true);
@@ -517,12 +520,16 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 });
             });
             setResolvedConversationSource(commentsSourceKey);
-            if (view === 'comments' && !result.partialFailure) successfulInboxRead.current = requestedAt;
+            // An unchecked zero-count chapter can still contain comments.
+            // Don't mark that activity as seen until the whole inbox was checked.
+            if (view === 'comments' && !result.partialFailure && uncheckedChapterCount === 0) {
+                successfulInboxRead.current = { source: commentsSourceKey, checkedAt: requestedAt };
+            }
             if (result.partialFailure) setCommentsError('Some chapter comments could not load. Try again to fetch the rest.');
             setCommentsLoading(false);
         });
         return () => { active = false; };
-    }, [view, currentUser.id, commentsSourceKey, commentsRefresh, includeReportedEmpty, initialCommentsSourceKey]);
+    }, [view, currentUser.id, commentsSourceKey, commentsRefresh, includeReportedEmpty, initialCommentsSourceKey, uncheckedChapterCount]);
 
     useEffect(()=>{
         setReplyTarget(null); setInboxControls(inboxControlsState(currentUser.id)); setComments([]); setCommentsError('');
@@ -534,7 +541,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         successfulInboxRead.current = null;
         setLastInboxVisit(readOptionalValue(key));
         return () => {
-            if (successfulInboxRead.current) writeOptionalValue(key, successfulInboxRead.current);
+            if (successfulInboxRead.current) writeOptionalValue(key, successfulInboxRead.current.checkedAt);
             successfulInboxRead.current = null;
         };
     },[view,currentUser.id]);
