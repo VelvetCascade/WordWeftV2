@@ -1779,14 +1779,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         {/* W1: Post-publish chapter celebration modal */}
         {publishSuccessPresent && book && (
             <div className="ww-presence ww-editor-celebration-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" data-state={showPublishSuccess ? 'open' : 'closed'} inert={!showPublishSuccess} aria-hidden={!showPublishSuccess || undefined}>
-                <div ref={publishSuccessRef} role="dialog" aria-modal="true" aria-labelledby="chapter-published-title" tabIndex={-1} className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-8 text-center">
-                    <div className="w-16 h-16 mx-auto mb-4 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
+                <div ref={publishSuccessRef} role="dialog" aria-modal="true" aria-labelledby="chapter-published-title" tabIndex={-1} className="ww-editor-celebration bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-8 text-center">
+                    <div aria-hidden="true" className="ww-editor-celebration-icon w-16 h-16 mx-auto mb-4 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
                         <CheckCircleIcon className="w-10 h-10 text-green-600" />
                     </div>
-                    <h3 id="chapter-published-title" className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Chapter published</h3>
+                    <h3 id="chapter-published-title" tabIndex={-1} data-dialog-focus-if-clipped className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Chapter published</h3>
                     <p className="font-semibold text-text-body dark:text-dark-text-body mb-1">'{publishedChapterTitle}' is now live.</p>
-                    <p className="text-sm text-text-body dark:text-dark-text-body mb-6">Your chapter is ready for readers. Choose what comes next.</p>
-                    <div className="flex flex-col gap-3">
+                    <p className="ww-editor-celebration-summary text-sm text-text-body dark:text-dark-text-body mb-6">Your chapter is ready for readers. Choose what comes next.</p>
+                    <div className="ww-editor-celebration-actions flex flex-col gap-3">
                         <button data-dialog-focus className="ww-writer-success-primary" onClick={() => { setShowPublishSuccess(false); void leaveEditor(`/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(publishedChapterId || chapterId)}`); }}><BookOpenText size={18} />View live chapter</button><button className="ww-writer-success-secondary" onClick={() => { setShowPublishSuccess(false); void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/chapter/new/edit`); }}><Plus size={18} />Write next chapter</button><button className="ww-writer-success-secondary" onClick={() => setShowPublishSuccess(false)}>Continue editing</button>
                         <button
                             onClick={() => { setShowPublishSuccess(false); setIsChapterShareOpen(true); }}

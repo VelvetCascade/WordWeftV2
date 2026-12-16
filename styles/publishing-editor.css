@@ -276,3 +276,16 @@
     grid-column: 1;
   }
 }
+
+/* Keep the first confirmed-release action in view on short screens. The
+   dialog still scrolls to the remaining choices without scrolling the editor. */
+@media (max-height: 440px) {
+    .ww-editor-celebration {
+        padding: 14px 16px;
+        scroll-padding-block: 10px;
+    }
+    .ww-editor-celebration .ww-editor-celebration-icon { display: none; }
+    .ww-editor-celebration #chapter-published-title { margin-bottom: 4px; }
+    .ww-editor-celebration .ww-editor-celebration-summary { margin-bottom: 12px; }
+    .ww-editor-celebration .ww-editor-celebration-actions { gap: 8px; }
+}
