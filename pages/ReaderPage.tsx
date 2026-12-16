@@ -2243,6 +2243,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const knownOverall = overall !== null && !book.chapterRosterIncomplete;
         const finishedReleasedChapters = book.chapters.filter(chapter =>
             chapter.status === 'published' && (knownChapterProgress(readingProgress?.chapters?.[chapter.id]?.progress) ?? 0) >= 90).length;
+        const finishedCountIsPartial = book.chapterRosterIncomplete || book.chapters.some(chapter => {
+            const progress = readingProgress?.chapters?.[chapter.id];
+            return chapter.status === 'published' && progress != null && knownChapterProgress(progress.progress) === null;
+        });
         const searchable = book.chapters.length > 12;
         const canFilterUnreleased = searchable && book.chapters.some(chapter => chapter.status !== "published");
         const onlyReleased = canFilterUnreleased && releasedContentsBook === book.id;
@@ -2339,7 +2343,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div>
                             <span dir="auto" className="block text-start [overflow-wrap:anywhere]">{storyDisplayTitle}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p><span ref={contentsProgressLabel} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} finished`}</span> · {book.chapters.length > 12
+                            <p><span ref={contentsProgressLabel} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} ${finishedCountIsPartial ? 'confirmed finished' : 'finished'}`}</span> · {book.chapters.length > 12
                                 ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>{book.chapterRosterIncomplete ? "Jump to current chapter" : `Jump to chapter ${(currentChapterIndex + 1).toLocaleString()}`}</button>
                                 : book.chapterRosterIncomplete ? <>Current chapter</> : <>Chapter {(currentChapterIndex + 1).toLocaleString()} now</>}</p>
                             {(savedProgressUnavailable || (!!currentUser && progressLoadState === 'retrying')) && <button type="button" aria-disabled={progressLoadState === 'retrying' || undefined} aria-busy={progressLoadState === 'retrying' || undefined} className="min-h-11 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" onClick={event => {
@@ -2466,7 +2470,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             const recordedProgress = readingProgress?.chapters?.[chap.id]?.progress;
                             const validatedProgress = knownChapterProgress(recordedProgress);
                             const chapterProgress = validatedProgress ?? 0;
-                            const invalidProgress = recordedProgress != null && validatedProgress === null;
+                            const invalidProgress = readingProgress?.chapters?.[chap.id] != null && validatedProgress === null;
                             const completed = chap.status === 'published' && chapterProgress >= 90;
                             const released = chap.status === 'published';
                             const needsSignIn = index === currentChapterIndex ? chapterContent?.access === "AUTH_REQUIRED" : !currentUser && chap.accessLabel === "SIGN_IN";
