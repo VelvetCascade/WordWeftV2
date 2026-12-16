@@ -959,6 +959,13 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const [isImporting, setIsImporting] = useState(false);
     const importProgressDialog = useDialog(isImporting, () => {}, false);
     const importReturnHeading = useRef<HTMLHeadingElement>(null);
+    const closePublishCelebration = () => {
+        setShowPublishCelebration(false);
+        requestAnimationFrame(() => {
+            if (document.activeElement === document.body) importReturnHeading.current?.focus();
+        });
+    };
+    const publishCelebrationDialog = useDialog(showPublishCelebration, closePublishCelebration);
     const importHadProgress = useRef(false);
     const isImportingRef = useRef(false);
     const releaseImportNavigationLockRef = useRef<null | (() => void)>(null);
@@ -2055,24 +2062,27 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             {/* W2: Book publish celebration */}
             {showPublishCelebration && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-                    <div className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-8 text-center">
+                    <div ref={publishCelebrationDialog} role="dialog" aria-modal="true" aria-labelledby="studio-publish-success-title" aria-describedby="studio-publish-success-detail" tabIndex={-1} className="bg-white dark:bg-dark-surface w-full max-w-md rounded-2xl shadow-2xl p-8 text-center overflow-y-auto">
                         <div className="w-16 h-16 mx-auto mb-4 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
-                            <CheckCircleIcon className="w-10 h-10 text-green-600" />
+                            <CheckCircleIcon className="w-10 h-10 text-green-600" aria-hidden="true" />
                         </div>
-                        <h3 className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Your book is published!</h3>
-                        <p className="text-text-body dark:text-dark-text-body mb-6">
-                            '{book.title}' is now live. Let the world discover your story.
+                        <h3 id="studio-publish-success-title" className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Your book is published!</h3>
+                        <p id="studio-publish-success-detail" className="text-text-body dark:text-dark-text-body mb-6 [overflow-wrap:anywhere]">
+                            <bdi dir="auto">{book.title}</bdi> is now live. Let the world discover your story.
                         </p>
                         <div className="flex flex-col gap-3">
                             <button
+                                type="button"
                                 onClick={() => { setShowPublishCelebration(false); setBookShareOpen(true); }}
-                                className="w-full py-3 rounded-xl font-bold text-white bg-accent hover:bg-primary transition-colors flex items-center justify-center gap-2"
+                                className="w-full py-3 rounded-xl font-bold text-white bg-accent hover:bg-primary transition-colors flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 <ShareIcon className="w-5 h-5" /> Share Your Book
                             </button>
                             <button
-                                onClick={() => setShowPublishCelebration(false)}
-                                className="w-full py-2.5 rounded-xl font-semibold text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich transition-colors"
+                                type="button"
+                                data-dialog-focus
+                                onClick={closePublishCelebration}
+                                className="w-full py-2.5 rounded-xl font-semibold text-gray-500 dark:text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 Later
                             </button>
