@@ -130,7 +130,15 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   const publicProfileRef = useRef<HTMLInputElement>(null);
   const [publicProfileValid, setPublicProfileValid] = useState(true);
   React.useLayoutEffect(() => {
-    setPublicProfileValid(publicProfileRef.current?.validity.valid !== false);
+    const field = publicProfileRef.current;
+    if (!field) return;
+    const value = field.value.trim();
+    let webLink = !value;
+    if (/^https?:\/\//i.test(value)) {
+      try { webLink = Boolean(new URL(value).hostname); } catch { webLink = false; }
+    }
+    field.setCustomValidity(webLink ? '' : 'Use a full web link, like https://example.com, or leave blank.');
+    setPublicProfileValid(field.validity.valid);
   }, [form.instagramProfileUrl]);
   const [applicantEmailValid, setApplicantEmailValid] = useState(false);
   React.useLayoutEffect(() => {
@@ -437,20 +445,20 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                     <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input ref={publicProfileRef} type="url" maxLength={500} placeholder="https://"
                       aria-invalid={profileLinkInvalid || undefined} aria-describedby={profileLinkInvalid ? 'fw-public-profile-error' : undefined}
                       value={form.instagramProfileUrl}
-                      onBlur={event => setProfileLinkInvalid(event.currentTarget.validity.typeMismatch)}
+                      onBlur={event => setProfileLinkInvalid(!event.currentTarget.validity.valid)}
                       onFocus={event => {
                         if (profileLinkInvalid) revealFoundingFormFeedback(event.currentTarget, 'fw-public-profile-error');
                       }}
                       onInvalid={event => {
                         const field = event.currentTarget;
-                        setProfileLinkInvalid(field.validity.typeMismatch);
-                        if (field.validity.typeMismatch) revealFoundingFormFeedback(field, 'fw-public-profile-error');
+                        setProfileLinkInvalid(!field.validity.valid);
+                        if (!field.validity.valid) revealFoundingFormFeedback(field, 'fw-public-profile-error');
                       }}
                       onChange={event => {
                         setField('instagramProfileUrl', event.currentTarget.value);
-                        if (!event.currentTarget.validity.typeMismatch) setProfileLinkInvalid(false);
+                        setProfileLinkInvalid(false);
                       }} />
-                      {profileLinkInvalid && <span id="fw-public-profile-error" className="fw-form-error fw-field-error !py-1" role="status">Use a full link, like https://example.com, or leave blank.</span>}
+                      {profileLinkInvalid && <span id="fw-public-profile-error" className="fw-form-error fw-field-error !py-1" role="status">Use a full web link, like https://example.com, or leave blank.</span>}
                     </label>
                   </div>
                 </fieldset>
