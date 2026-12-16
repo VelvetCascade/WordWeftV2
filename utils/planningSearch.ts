@@ -45,11 +45,11 @@ export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: 
         if ((chapterId && (chapterId === 'unlinked' ? !!scene.chapterId : scene.chapterId !== chapterId))
             || (characterId && !scene.characterIds?.includes(characterId))) return false;
         const linked = scene.chapterId ? chapterIndex.get(scene.chapterId) : undefined;
+        // An explicit chapter number is exact, even when stored titles repeat the number.
+        if (Number.isFinite(ordinalOnly)) return linked?.index === ordinalOnly - 1;
         if (matches(query, [sceneDisplayTitle(scene.title), scene.description, scene.setting, scene.time,
             linked?.chapter.title, ...(scene.characterIds || []).map(id => characters.find(character => character.id === id)?.name)])) return true;
-        if (!linked) return false;
-        // A bare chapter-number search should not match a longer ordinal.
-        return Number.isFinite(ordinalOnly) ? linked.index + 1 === ordinalOnly : matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
+        return !!linked && matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
     });
 }
 // Search the words of a note regardless of how the author laid out its lines.
