@@ -200,13 +200,13 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
         books: [...new Map(shelf.books.filter(book => book && typeof book.id === 'string' && book.id.trim()
             && book.publicationStatus === 'published').map(book => [book.id, book] as const)).values()],
     }));
-    const genreLabels = new Map<string, string>();
+    const genreLabels = new Map<string, { value: string; label: string }>();
     if (Array.isArray(user.favoriteGenres)) for (const raw of user.favoriteGenres) {
         if (typeof raw !== 'string' || !raw.trim()) continue;
         const label = decodeDisplayEntities(raw).trim();
         if (!label) continue;
         const key = label.normalize('NFC').toLocaleLowerCase();
-        if (!genreLabels.has(key)) genreLabels.set(key, label);
+        if (!genreLabels.has(key)) genreLabels.set(key, { value: raw, label });
     }
     const favoriteGenres = [...genreLabels.values()];
     const website = profileWebsiteLink(user.website);
@@ -283,7 +283,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                         {twitterLink && <a href={twitterLink} target="_blank" rel="noreferrer" aria-label="Open X profile (new tab)" className="ww-profile-social"><TwitterIcon className="h-5 w-5" /></a>}
                                         {instagramLink && <a href={instagramLink} target="_blank" rel="noreferrer" aria-label="Open Instagram profile (new tab)" className="ww-profile-social"><InstagramIcon className="h-5 w-5" /></a>}
                                         {threadsLink && <a href={threadsLink} target="_blank" rel="noreferrer" aria-label="Open Threads profile (new tab)" className="ww-profile-social"><ThreadsIcon className="h-5 w-5" /></a>}
-                                        {!!favoriteGenres.length && <div ref={genreLinks} className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{favoriteGenres.map(genre => <a key={genre} data-profile-genre={genre} href={`/genre/${encodeURIComponent(genre)}`} onClick={event => openFavoriteGenre(event, genre)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:min-w-11 max-[640px]:items-center max-[640px]:justify-center rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-700 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre}</bdi></a>)}</div>}
+                                        {!!favoriteGenres.length && <div ref={genreLinks} className="ww-profile-genres flex min-w-0 max-w-full flex-wrap gap-2 border-l border-gray-200 pl-4 dark:border-dark-border">{favoriteGenres.map(genre => <a key={genre.label} data-profile-genre={genre.label} href={`/genre/${encodeURIComponent(genre.value)}`} onClick={event => openFavoriteGenre(event, genre.label)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:min-w-11 max-[640px]:items-center max-[640px]:justify-center rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold text-gray-700 hover:text-accent dark:bg-dark-surface-alt dark:text-gray-400"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{genre.label}</bdi></a>)}</div>}
                                     </div>
                                 </div>
 

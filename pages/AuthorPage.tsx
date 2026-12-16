@@ -641,9 +641,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const authorName = (typeof author.name === "string" && decodeDisplayEntities(author.name).trim()) || "Unnamed author";
     const joinDate = formatJoinDate(author.joinDate);
     const favoriteGenres = Array.isArray(author.favoriteGenres) ? author.favoriteGenres
-        .filter(genre => typeof genre === 'string' && genre.trim())
-        .map(genre => genre.trim().normalize('NFC'))
-        .filter((genre, index, genres) => genres.findIndex(other => other.toLowerCase() === genre.toLowerCase()) === index)
+        .flatMap(value => {
+            if (typeof value !== 'string') return [];
+            const label = decodeDisplayEntities(value).trim().normalize('NFC');
+            return label ? [{ value, label }] : [];
+        })
+        .filter((genre, index, genres) => genres.findIndex(other => other.label.toLocaleLowerCase() === genre.label.toLocaleLowerCase()) === index)
         : [];
     const hasFavoriteGenres = favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
@@ -1063,10 +1066,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     <BookOpenIcon className="w-5 h-5 text-accent" /> Favorite Genres
                                 </h2>
                                 <div className="flex flex-wrap gap-2.5">
-                                    {favoriteGenres.map(g => (
+                                    {favoriteGenres.map(genre => (
                                         <a
-                                            key={g} dir="auto"
-                                            href={`/genre/${encodeURIComponent(g)}`}
+                                            key={genre.label} dir="auto"
+                                            href={`/genre/${encodeURIComponent(genre.value)}`}
                                             onClick={event => {
                                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                                                 event.preventDefault();
@@ -1074,7 +1077,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                             }}
                                             className="inline-flex min-h-11 items-center min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] px-4 py-2 bg-accent/8 dark:bg-accent/15 text-accent font-sans font-semibold text-sm rounded-xl border border-accent/15 dark:border-accent/25"
                                         >
-                                            {g}
+                                            {genre.label}
                                         </a>
                                     ))}
                                 </div>
