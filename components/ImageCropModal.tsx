@@ -35,6 +35,15 @@ const HANDLE_HIT_RADIUS = 18;   // px — generous touch/mouse hit area
 const HANDLE_VIS_SIZE = 10;     // px — visual handle square size
 const MIN_CROP_PX = 40;         // px — minimum crop dimension
 
+// Drag math uses unscaled image coordinates; the displayed bounds include zoom.
+const cropPoint = (element: HTMLDivElement, clientX: number, clientY: number) => {
+    const rect = element.getBoundingClientRect();
+    return {
+        px: (clientX - rect.left) * element.offsetWidth / (rect.width || 1),
+        py: (clientY - rect.top) * element.offsetHeight / (rect.height || 1),
+    };
+};
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export const ImageCropModal: React.FC<ImageCropModalProps> = ({
@@ -296,12 +305,12 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     useEffect(() => {
         const getXY = (e: MouseEvent | TouchEvent): { px: number; py: number } => {
-            const rect = imgContainerRef.current?.getBoundingClientRect();
-            if (!rect) return { px: 0, py: 0 };
+            const container = imgContainerRef.current;
+            if (!container) return { px: 0, py: 0 };
             const touch = 'touches' in e ? (e.touches[0] || e.changedTouches[0]) : null;
             const cx = touch ? touch.clientX : (e as MouseEvent).clientX;
             const cy = touch ? touch.clientY : (e as MouseEvent).clientY;
-            return { px: cx - rect.left, py: cy - rect.top };
+            return cropPoint(container, cx, cy);
         };
 
         const onMove = (e: MouseEvent | TouchEvent) => {
@@ -449,9 +458,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         const cx = touch ? touch.clientX : (e as React.MouseEvent).clientX;
         const cy = touch ? touch.clientY : (e as React.MouseEvent).clientY;
 
-        const rect = imgContainerRef.current.getBoundingClientRect();
-        const px = cx - rect.left;
-        const py = cy - rect.top;
+        const { px, py } = cropPoint(imgContainerRef.current, cx, cy);
 
         const handle = getHandleAt(px, py);
         const c = cropRef.current;
@@ -471,9 +478,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
 
     const onMouseMove = useCallback((e: React.MouseEvent) => {
         if (!imgContainerRef.current || isDraggingRef.current) return;
-        const rect = imgContainerRef.current.getBoundingClientRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
+        const { px, py } = cropPoint(imgContainerRef.current, e.clientX, e.clientY);
 
         const handle = getHandleAt(px, py);
         if (handle) {
