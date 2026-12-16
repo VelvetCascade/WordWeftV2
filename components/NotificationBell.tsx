@@ -21,10 +21,10 @@ const getNotificationIcon = (rawType: unknown) => {
     return Bell;
 };
 
-const getTimeAgo = (date: Date): string => {
-    const recordedTime = futureNotificationTime(date);
+const getTimeAgo = (date: Date, now: number): string => {
+    const recordedTime = futureNotificationTime(date, now);
     if (recordedTime) return recordedTime;
-    const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+    const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60000));
     if (minutes < 1) return 'Just now';
     if (minutes < 60) return `${minutes.toLocaleString()}m ago`;
     const hours = Math.floor(minutes / 60);
@@ -33,7 +33,7 @@ const getTimeAgo = (date: Date): string => {
     return days < 7 ? `${days.toLocaleString()}d ago` : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
-const NoticeTime = ({ value }: { value: string }) => {
+const NoticeTime = ({ value, now }: { value: string; now: number }) => {
     const month = notificationCalendarMonth(value);
     if (month) return <time dateTime={month}>{notificationMonthLabel(month)}</time>;
     const timestamp = notificationTimestamp(value);
@@ -42,7 +42,7 @@ const NoticeTime = ({ value }: { value: string }) => {
     const floatingDay = notificationFloatingDay(value);
     const calendarDay = notificationCalendarDay(value) ?? floatingDay;
     if (calendarDay) return <time dateTime={calendarDay}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}{floatingDay && ' · Time zone unavailable'}</time>;
-    const relative = getTimeAgo(date);
+    const relative = getTimeAgo(date, now);
     const exact = date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
     return <time dateTime={date.toISOString()} title={exact}><span aria-hidden="true">{relative}</span><span className="sr-only">{relative}. Recorded at {exact}.</span></time>;
 };
@@ -118,6 +118,18 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     useEffect(() => { if (!isLoading) setRetryingFailedList(null); }, [isLoading]);
     const [blockedLink, setBlockedLink] = useState('');
     const [isOpen, setIsOpen] = useState(false);
+    const [noticeNow, setNoticeNow] = useState(Date.now);
+    useEffect(() => {
+        if (!isOpen) return;
+        const refreshClock = () => setNoticeNow(Date.now());
+        refreshClock();
+        const timer = window.setInterval(refreshClock, 30_000);
+        window.addEventListener('focus', refreshClock);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener('focus', refreshClock);
+        };
+    }, [isOpen]);
     const [keepMarkAllResult, setKeepMarkAllResult] = useState(false);
     const visibleUnreadCount = notifications.filter(notification => notification.read === false).length;
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
@@ -261,7 +273,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 }
                             } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" aria-hidden="true" fallbackLabel={copy.actor || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
-                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} />{unread && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{readUnknown && <small className="v2-notification-date-unavailable">Read status unavailable</small>}{unread && !target && <small className="mt-1 block font-semibold underline underline-offset-2">Mark as read</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
+                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} now={noticeNow} />{unread && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{readUnknown && <small className="v2-notification-date-unavailable">Read status unavailable</small>}{unread && !target && <small className="mt-1 block font-semibold underline underline-offset-2">Mark as read</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
                                 {unread && <span className="v2-notification-unread" aria-hidden="true" />}
                             </Row>;
                         })}
