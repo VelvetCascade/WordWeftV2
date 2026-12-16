@@ -170,6 +170,12 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [unpublishTarget, setUnpublishTarget] = useState<Book | null>(null);
     const [pendingBookId, setPendingBookId] = useState<string | null>(null);
     const [unpublishError, setUnpublishError] = useState('');
+    const [unpublishNeedsCheck, setUnpublishNeedsCheck] = useState<Set<string>>(() => new Set());
+    const unpublishOwner = useRef<string | null>(currentUser.id);
+    useLayoutEffect(() => {
+        unpublishOwner.current = currentUser.id;
+        return () => { unpublishOwner.current = null; };
+    }, [currentUser.id]);
     const [unpublishReceipt, setUnpublishReceipt] = useState<Book | null>(null);
     const storiesSection = useRef<HTMLElement>(null);
     const noStorySearchResults = useRef<HTMLHeadingElement>(null);
@@ -610,30 +616,62 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     }, [unpublishTarget, view, filter, visibleBooks, storySearchQuery, currentUser.id]);
 
     const unpublishRequests = useRef(new Set<string>());
+    const unpublishTargetNeedsCheck = !!unpublishTarget && unpublishNeedsCheck.has(JSON.stringify([currentUser.id, unpublishTarget.id]));
     const handleUnpublish = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!unpublishTarget || pendingBookId) return;
-        const targetKey = JSON.stringify([currentUser.id, unpublishTarget.id]);
+        const requestOwner = currentUser.id;
+        const storyId = unpublishTarget.id;
+        const targetKey = JSON.stringify([requestOwner, storyId]);
         if (unpublishRequests.current.has(targetKey)) return;
+        const checking = unpublishNeedsCheck.has(targetKey);
+        const requireCheck = () => {
+            setUnpublishNeedsCheck(previous => new Set(previous).add(targetKey));
+            setUnpublishError(checking
+                ? 'WordWeft still couldn’t confirm this story’s status. Check again before retrying.'
+                : 'WordWeft didn’t confirm that this story returned to draft. Check its status before retrying.');
+        };
+        const clearCheck = () => setUnpublishNeedsCheck(previous => {
+            if (!previous.has(targetKey)) return previous;
+            const next = new Set(previous);
+            next.delete(targetKey);
+            return next;
+        });
         unpublishRequests.current.add(targetKey);
-        setPendingBookId(unpublishTarget.id);
+        setPendingBookId(storyId);
         setUnpublishError('');
         setUnpublishReceipt(null);
         const index = filter === 'published' && event.detail === 0 && document.activeElement === event.currentTarget
-            ? visibleBooks.findIndex(book => book.id === unpublishTarget.id) : -1;
-        const focus = index < 0 ? null : { owner: currentUser.id, storyId: unpublishTarget.id, index, query: storySearchQuery, button: event.currentTarget };
+            ? visibleBooks.findIndex(book => book.id === storyId) : -1;
+        const focus = index < 0 ? null : { owner: requestOwner, storyId, index, query: storySearchQuery, button: event.currentTarget };
         try {
-            const updatedUser = await api.unpublishBook(currentUser.id, unpublishTarget.id);
-            const changedStory = updatedUser?.id === currentUser.id && updatedUser.writtenBooks?.find(item => item.id === unpublishTarget.id);
-            if (!changedStory || changedStory.publicationStatus !== 'draft') {
-                throw new Error('WordWeft didn’t confirm that this story returned to draft. Check its status before retrying.');
+            const updatedUser = checking ? await api.getMe() : await api.unpublishBook(requestOwner, storyId);
+            if (unpublishOwner.current !== requestOwner) return;
+            const matching = updatedUser?.id === requestOwner && Array.isArray(updatedUser.writtenBooks)
+                ? updatedUser.writtenBooks.filter(item => item.id === storyId) : [];
+            const changedStory = matching.length === 1 ? matching[0] : null;
+            if (checking && changedStory?.publicationStatus === 'published') {
+                clearCheck();
+                setUnpublishError('This story is still listed as published. You can choose Unpublish story again.');
+                return;
             }
+            if (!updatedUser || !changedStory || changedStory.publicationStatus !== 'draft') {
+                requireCheck();
+                return;
+            }
+            clearCheck();
             unpublishFocus.current = focus;
             setUnpublishReceipt(changedStory);
             onUserUpdate(updatedUser);
             setUnpublishTarget(null);
+        } catch (failure) {
+            if (unpublishOwner.current !== requestOwner) return;
+            if (checking || !(failure instanceof api.ApiError) || failure.status < 400
+                || failure.status >= 500 || failure.status === 408 || failure.status === 409) requireCheck();
+            else setUnpublishError(failure.message || 'The story could not be unpublished.');
+        } finally {
+            unpublishRequests.current.delete(targetKey);
+            if (unpublishOwner.current === requestOwner) setPendingBookId(null);
         }
-        catch (failure) { setUnpublishError(failure instanceof Error ? failure.message : 'The story could not be unpublished.'); }
-        finally { unpublishRequests.current.delete(targetKey); setPendingBookId(null); }
     };
     const renderStory = (book: Book) => {
         const storyTitle = studioStoryTitle(book.title);
@@ -866,7 +904,12 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 }}>{inboxBookId && filterWriterComments(comments, currentUser.id, 'all', inboxBookId, lastInboxVisit, repliesByThread).length > 0 ? 'Show all comments for this story' : 'Show all comments'}</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
             </section>}
             {shareBook && <ShareModal isOpen onClose={() => setShareBook(null)} book={shareBook} shareTextOverride={`Read my story '${studioStoryTitle(shareBook.title)}' on WordWeft.`} />}
-            <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={<>“<bdi dir="auto">{unpublishTarget ? studioStoryTitle(unpublishTarget.title) : 'This story'}</bdi>” will be removed from public reading and return to your drafts. The manuscript stays saved, and you can publish it again. {storyUnpublishScheduleNotice(unpublishTarget?.chapters)}</>} confirmLabel="Unpublish story" processingLabel="Unpublishing…" isProcessing={!!pendingBookId} tone="warning" error={unpublishError} onCancel={() => { setUnpublishTarget(null); setUnpublishError(''); }} onConfirm={handleUnpublish} />
+            <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={unpublishTargetNeedsCheck
+                ? <>Check whether “<bdi dir="auto">{unpublishTarget ? studioStoryTitle(unpublishTarget.title) : 'this story'}</bdi>” is already back in drafts. Checking won’t resend the unpublish request.</>
+                : <>“<bdi dir="auto">{unpublishTarget ? studioStoryTitle(unpublishTarget.title) : 'This story'}</bdi>” will be removed from public reading and return to your drafts. The manuscript stays saved, and you can publish it again. {storyUnpublishScheduleNotice(unpublishTarget?.chapters)}</>}
+                confirmLabel={unpublishTargetNeedsCheck ? 'Check story status' : 'Unpublish story'}
+                processingLabel={unpublishTargetNeedsCheck ? 'Checking story status…' : 'Unpublishing…'} isProcessing={!!pendingBookId}
+                tone={unpublishTargetNeedsCheck ? 'primary' : 'warning'} error={unpublishError} onCancel={() => { setUnpublishTarget(null); setUnpublishError(''); }} onConfirm={handleUnpublish} />
         </div>
     );
 };
