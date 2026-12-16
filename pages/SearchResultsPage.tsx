@@ -21,6 +21,13 @@ import { formatAuthorBio } from '../utils/authorBio';
 
 type SearchTab = 'all' | 'books' | 'authors';
 type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 'all'> };
+function previewWithReturnedResult<T extends { id: string }>(items: T[], limit: number, returnedId?: string) {
+    const preview = items.slice(0, limit);
+    if (!returnedId || preview.some(item => item.id === returnedId)) return preview;
+    const returned = items.find(item => item.id === returnedId);
+    return returned ? [...preview, returned] : preview;
+}
+
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
 const SEARCH_QUERY_LIMIT = 200;
@@ -89,6 +96,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const journeyPathRef = React.useRef(window.location.href);
     const loadedScopes = React.useRef<{ viewerId: string | null; query: string; pages: Partial<Record<'books' | 'authors', number>> }>({ viewerId, query: searchQuery.trim(), pages: {} });
     const [results, setResults] = useState<SearchPageResult>({});
+    const [returnedPreviewResult, setReturnedPreviewResult] = useState<{ kind: 'story' | 'profile'; id: string } | null>(null);
     const displayedResults = React.useRef(results);
     displayedResults.current = results;
     const [resultCounts, setResultCounts] = useState<{ query: string; books?: number; authors?: number }>({ query: '' });
@@ -324,11 +332,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         && currentSection.total > currentSection.items.length;
     const finalCountMismatch = !!currentSection && !hasMore && !isResultEndUnconfirmed && currentPage > 0
         && Number.isSafeInteger(currentSection.total) && currentSection.total > currentSection.items.length;
-    const bookPreviewHasMore = hasMoreBooks || bookResults.length > BOOK_PREVIEW_LIMIT || totalBooks > bookResults.length;
-    const authorPreviewHasMore = hasMoreAuthors || authorResults.length > USER_PREVIEW_LIMIT || totalAuthors > authorResults.length;
-    const bookPreviewTotal = Number.isSafeInteger(totalBooks) && totalBooks >= Math.max(bookResults.length, Math.min(bookResults.length, BOOK_PREVIEW_LIMIT) + 1)
+    const bookPreview = previewWithReturnedResult(bookResults, BOOK_PREVIEW_LIMIT, returnedPreviewResult?.kind === 'story' ? returnedPreviewResult.id : undefined);
+    const authorPreview = previewWithReturnedResult(authorResults, USER_PREVIEW_LIMIT, returnedPreviewResult?.kind === 'profile' ? returnedPreviewResult.id : undefined);
+    const bookPreviewHasMore = hasMoreBooks || bookResults.length > bookPreview.length || totalBooks > bookResults.length;
+    const authorPreviewHasMore = hasMoreAuthors || authorResults.length > authorPreview.length || totalAuthors > authorResults.length;
+    const bookPreviewTotal = Number.isSafeInteger(totalBooks) && totalBooks >= Math.max(bookResults.length, bookPreview.length + 1)
         ? ` ${totalBooks.toLocaleString()}` : '';
-    const authorPreviewTotal = Number.isSafeInteger(totalAuthors) && totalAuthors >= Math.max(authorResults.length, Math.min(authorResults.length, USER_PREVIEW_LIMIT) + 1)
+    const authorPreviewTotal = Number.isSafeInteger(totalAuthors) && totalAuthors >= Math.max(authorResults.length, authorPreview.length + 1)
         ? ` ${totalAuthors.toLocaleString()}` : '';
 
     useEffect(() => {
@@ -428,7 +438,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
         }
     };
-    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<{ kind: 'story' | 'profile'; keyboard: boolean } | null>(null);
+    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<{ kind: 'story' | 'profile'; keyboard: boolean; unconfirmed: boolean } | null>(null);
     const missingSearchResultNotice = React.useRef<HTMLParagraphElement>(null);
     useLayoutEffect(() => {
         const notice = missingSearchResultNotice.current;
@@ -437,6 +447,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) notice.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [returnedResultUnavailable]);
     useEffect(() => { setReturnedResultUnavailable(null); }, [query, inputValue, activeTab, viewerId]);
+    useEffect(() => { setReturnedPreviewResult(null); }, [query, activeTab, viewerId]);
     const rememberVisitedResult = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result], a[data-search-author-result]') : null;
@@ -455,17 +466,29 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             destination.viewerId !== viewerId) return;
         const isStory = typeof destination.bookId === 'string';
         // On Back, wait for this result group before deciding that a card is gone.
-        if (isStory ? !results.books : !results.authors) return;
+        const section = isStory ? results.books : results.authors;
+        if (!section) return;
         const id = isStory ? destination.bookId : destination.authorId;
         if (typeof id !== 'string' || !id) return;
         const attribute = isStory ? 'data-search-book-result' : 'data-search-author-result';
         const target = resultsContainerRef.current?.querySelector<HTMLAnchorElement>(`a[${attribute}="${CSS.escape(id)}"]`);
+        const kind = isStory ? 'story' : 'profile';
+        if (!target && activeTab === 'all' && section.items.some(item => item.id === id)
+            && (returnedPreviewResult?.id !== id || returnedPreviewResult.kind !== kind)) {
+            // The returned result may have shifted below the limited All preview.
+            setReturnedPreviewResult({ kind, id });
+            return;
+        }
         const nextFocus = target ?? resultsContainerRef.current?.querySelector<HTMLInputElement>('.search-results-bar input');
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftSearchReturn: null });
             const keyboard = destination.keyboard !== false;
             if (!target) {
-                setReturnedResultUnavailable({ kind: isStory ? 'story' : 'profile', keyboard });
+                setReturnedResultUnavailable({
+                    kind, keyboard,
+                    unconfirmed: Boolean(section.incompleteItems) || !Number.isSafeInteger(section.totalPages)
+                        || section.page + 1 < section.totalPages || section.total > section.items.length,
+                });
                 if (!keyboard) return;
             }
             if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
@@ -475,7 +498,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) label.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
-    }, [results, activeTab, isLoading, searchError, viewerId]);
+    }, [results, activeTab, isLoading, searchError, viewerId, returnedPreviewResult]);
 
     const otherLabel = activeTab === 'books' ? (otherMatches === 1 ? 'user' : 'users') : (otherMatches === 1 ? 'book' : 'books');
     const tabs: { key: SearchTab; label: string; count?: number }[] = [
@@ -596,7 +619,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             : 'The search field is clear. Choose Search to clear these results.'}
                 </p>}
                 {!submittedQueryTooLong && !canRunSearch(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
-                {returnedResultUnavailable && <p ref={missingSearchResultNotice} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">That {returnedResultUnavailable.kind} is no longer in these results. Your search is still here.</p>}
+                {returnedResultUnavailable && <p ref={missingSearchResultNotice} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">{returnedResultUnavailable.unconfirmed
+                    ? <>WordWeft couldn’t confirm that {returnedResultUnavailable.kind} in the results it loaded.</>
+                    : <>That {returnedResultUnavailable.kind} is no longer in these results.</>} Your search is still here.</p>}
                 {/* Result types apply only to a valid submitted search. */}
                 {canRunSearch(query) && <div className="search-results-tabs" role="group" aria-label="Search result types" onKeyDown={event => {
                     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
@@ -690,7 +715,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                         )}
                                 </div>
                                 <div className="search-results-book-grid">
-                                    {(activeTab === 'all' ? bookResults.slice(0, BOOK_PREVIEW_LIMIT) : bookResults).map((book, i) => (
+                                    {(activeTab === 'all' ? bookPreview : bookResults).map((book, i) => (
                                         <BookResultCard key={book.id} book={book} index={i} query={query} />
                                     ))}
                                 </div>
@@ -709,7 +734,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                         )}
                                 </div>
                                 <div className="search-results-author-grid">
-                                    {(activeTab === 'all' ? authorResults.slice(0, USER_PREVIEW_LIMIT) : authorResults).map((author, i) => (
+                                    {(activeTab === 'all' ? authorPreview : authorResults).map((author, i) => (
                                         <AuthorResultCard key={author.id} author={author} index={i} query={query} />
                                     ))}
                                 </div>
