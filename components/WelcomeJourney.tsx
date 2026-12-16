@@ -527,6 +527,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
     const [role, setRole] = useState<'reader' | 'writer' | 'both'>('both');
     const [isVisible, setIsVisible] = useState(true);
     const journeyContent = useRef<HTMLDivElement>(null);
+    const [staticScreenScrolls, setStaticScreenScrolls] = useState(false);
     const stepFocus = useRef<{ step: number; trigger: HTMLButtonElement } | null>(null);
 
     useEffect(() => {
@@ -556,6 +557,34 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
     useLayoutEffect(() => {
         if (journeyContent.current) journeyContent.current.scrollTop = 0;
     }, [step]);
+    useLayoutEffect(() => {
+        const pane = journeyContent.current;
+        if (!isVisible || !pane || (step !== 0 && step !== 4)) {
+            setStaticScreenScrolls(false);
+            return;
+        }
+        // The welcome and ready screens have no controls inside their text.
+        // Add a keyboard scroll stop only when that text is clipped.
+        const measure = () => setStaticScreenScrolls(pane.scrollHeight > pane.clientHeight + 1);
+        const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+        const watchScreen = () => {
+            size?.disconnect();
+            size?.observe(pane);
+            if (pane.firstElementChild) size?.observe(pane.firstElementChild);
+            measure();
+        };
+        const screen = new MutationObserver(watchScreen);
+        screen.observe(pane, { childList: true });
+        window.visualViewport?.addEventListener('resize', measure);
+        window.addEventListener('resize', measure);
+        watchScreen();
+        return () => {
+            size?.disconnect();
+            screen.disconnect();
+            window.visualViewport?.removeEventListener('resize', measure);
+            window.removeEventListener('resize', measure);
+        };
+    }, [step, isVisible]);
     useEffect(() => {
         const content = journeyContent.current;
         const pending = stepFocus.current;
@@ -604,7 +633,11 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
         <MotionConfig reducedMotion="user"><div className="account-v2-welcome wj-overlay">
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Welcome to WordWeft" className="wj-container">
                 {/* Content */}
-                <div ref={journeyContent} className="wj-content">
+                <div ref={journeyContent}
+                    className="wj-content focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]"
+                    role={staticScreenScrolls ? 'region' : undefined}
+                    aria-label={staticScreenScrolls ? 'Welcome tour content' : undefined}
+                    tabIndex={staticScreenScrolls ? 0 : undefined}>
                     <AnimatePresence mode="wait">
                         {step === 0 && <WelcomeScreen key="welcome" userName={userName} />}
                         {step === 1 && <RoleSelection key="role" selectedRole={roleWasChosen ? role : undefined} onSelect={handleRoleSelect} />}
