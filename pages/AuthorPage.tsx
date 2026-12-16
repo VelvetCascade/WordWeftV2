@@ -551,9 +551,9 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             }
             const rawCount: unknown = confirmed.followersCount;
             const count = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
-            if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
-                setAuthor(current => current?.id === author.id ? { ...current, followersCount: count } : current);
-            }
+            // Acknowledging this reader’s choice doesn’t confirm the author’s new total.
+            const confirmedCount = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+            setAuthor(current => current?.id === author.id ? { ...current, followersCount: confirmedCount } : current);
             setFollowReceipt(isNowFollowing ? 'followed' : 'unfollowed');
             onFollowingChange?.(author.id, isNowFollowing, prevAuthor.isFollowing);
         } catch (error) {
