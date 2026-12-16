@@ -64,6 +64,8 @@ const BOOK_CATEGORIES = [
 
 const FINISH_STORY_GENRE_COMPOSITION = 'Finish typing the genre search before saving.';
 const STORY_DETAILS_NAVIGATION_LOCK = 'Save or discard your story detail changes before leaving.';
+const editableStoryStatus = (value: unknown): StoryStatus | '' =>
+    value === 'Ongoing' || value === 'Hiatus' || value === 'Completed' ? value : '';
 
 const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book; currentUserDateOfBirth?: string; onUpdate: (updates: Partial<Book>) => Promise<void> }> = ({ isOpen, onClose, book, currentUserDateOfBirth, onUpdate }) => {
     const savedTitle = typeof book.title === 'string' ? book.title : '';
@@ -92,8 +94,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const customCategoryInput = useRef<HTMLInputElement>(null);
     const needsCustomCategory = category === 'Other' && savedCategory !== 'Other';
     const categoryForSave = category === 'Other' ? customCategory.trim() || (savedCategory === 'Other' ? 'Other' : '') : category;
-    const [readingStatus, setReadingStatus] = useState<StoryStatus>(book.readingStatus || 'Ongoing');
-    const readingStatusKnown = readingStatus === 'Ongoing' || readingStatus === 'Hiatus' || readingStatus === 'Completed';
+    const [readingStatus, setReadingStatus] = useState<StoryStatus | ''>(() => editableStoryStatus(book.readingStatus));
+    const readingStatusKnown = readingStatus !== '';
     const rawDisclosure: unknown = book.isAIGenerated;
     const savedDisclosure = rawDisclosure === true || rawDisclosure === 'true';
     const [isAIGenerated, setIsAIGenerated] = useState(savedDisclosure);
@@ -126,7 +128,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         return true;
     });
     const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category: categoryForSave, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
-    const initialDetails = { title: savedTitle, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: savedCategory, readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: savedDisclosure };
+    const initialDetails = { title: savedTitle, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: savedCategory, readingStatus: editableStoryStatus(book.readingStatus), genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: savedDisclosure };
     const isDirty = (needsCustomCategory && !customCategory.trim()) || JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
     const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setDiscardDestination('close'); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
@@ -169,7 +171,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setCategory(savedCustomCategory ? 'Other' : savedCategory);
             setCustomCategory(savedCustomCategory);
             setCustomCategoryError(false);
-            setReadingStatus(book.readingStatus || 'Ongoing');
+            setReadingStatus(editableStoryStatus(book.readingStatus));
             setGenres(book.genres || []);
             setAllGenres([]);
             setGenreSearch('');
@@ -256,7 +258,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                 coverUrl,
                 coverFileId,
                 category: categoryForSave,
-                readingStatus,
+                ...(readingStatus ? { readingStatus } : {}),
                 genres,
                 ageRating,
                 contentWarnings,
@@ -404,7 +406,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         </div>
                         <div>
                             <label htmlFor="story-details-status" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Story status</label>
-                            <select id="story-details-status" aria-describedby="story-details-status-help" value={readingStatus} onChange={e => setReadingStatus(e.target.value as StoryStatus)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
+                            <select id="story-details-status" aria-describedby="story-details-status-help" value={readingStatus} onChange={e => setReadingStatus(editableStoryStatus(e.target.value))} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
                                 {!readingStatusKnown && <option value={readingStatus}>Current status unavailable</option>}
                                 <option value="Ongoing">Ongoing</option>
                                 <option value="Hiatus">On hiatus</option>
@@ -1428,7 +1430,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         if (typeof updates.title === 'string' && updatedBook.title?.trim() !== updates.title.trim()) {
             throw new Error('WordWeft didn’t confirm the new story title. Your edits are still here.');
         }
-        if (updates.readingStatus && updates.readingStatus !== (book?.readingStatus || 'Ongoing') && updatedBook.readingStatus !== updates.readingStatus) {
+        if (updates.readingStatus && updates.readingStatus !== book?.readingStatus && updatedBook.readingStatus !== updates.readingStatus) {
             throw new Error('WordWeft didn’t confirm the new reading status. Your edits are still here.');
         }
         onUserUpdate(updatedUser);
