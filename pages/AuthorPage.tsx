@@ -220,6 +220,31 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     });
     const [focusedTab, setFocusedTab] = useState<typeof activeTab | null>(null);
     const [stackAuthorTabs, setStackAuthorTabs] = useState(false);
+    const authorTablist = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const list = authorTablist.current;
+        const tab = document.activeElement;
+        if (!list || !(tab instanceof HTMLButtonElement) || !list.contains(tab) || !tab.matches('[role="tab"]:focus-visible')) return;
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement !== tab || !tab.isConnected) return;
+            const viewport = window.visualViewport;
+            const viewportTop = viewport?.offsetTop ?? 0;
+            const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+            const header = document.querySelector('.v2-nav-wrap');
+            const dock = document.querySelector('.v2-bottom-nav');
+            const top = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop) + 8;
+            const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
+            const bounds = tab.getBoundingClientRect();
+            const y = bounds.top < top ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+            if (y) window.scrollBy({ top: y, behavior: 'instant' });
+            if (list.scrollWidth > list.clientWidth) {
+                const frame = list.getBoundingClientRect();
+                const x = bounds.left < frame.left ? bounds.left - frame.left : Math.max(0, bounds.right - frame.right);
+                if (x) list.scrollBy({ left: x, behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [activeTab, focusedTab, stackAuthorTabs, authorBooks, booksLoading]);
     useEffect(() => {
         const layout = window.matchMedia('(max-width: 210px)');
         const syncLayout = () => setStackAuthorTabs(layout.matches);
@@ -776,7 +801,6 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
             : (focused + direction + tabs.length) % tabs.length;
         tabs[next].focus({ preventScroll: true });
-        if (stackAuthorTabs) tabs[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
     const isOwnProfile = currentUser?.id === author.id;
 
@@ -967,7 +991,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             {/* Author portfolio tabs */}
             <div className="ww-author-tabs sticky top-[72px] z-30 bg-white/90 dark:bg-dark-surface/90 backdrop-blur-md border-b border-gray-100 dark:border-dark-border">
                 <div className="container mx-auto px-6">
-                    <div className="flex items-center gap-1" role="tablist" aria-label="Author profile" aria-orientation={stackAuthorTabs ? "vertical" : undefined} onKeyDown={navigateAuthorTabs}
+                    <div ref={authorTablist} className="flex items-center gap-1" role="tablist" aria-label="Author profile" aria-orientation={stackAuthorTabs ? "vertical" : undefined} onKeyDown={navigateAuthorTabs}
                         onBlur={event => {
                             if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
                         }}>
