@@ -11,6 +11,13 @@ export function normalizeDecimalDigits(value: string): string {
 }
 
 export function chapterSearchNumber(query: string): number {
-    const chapterNumberQuery = /^(?:chapter\s+|#\s*)?(\p{Decimal_Number}+|\p{Decimal_Number}{1,3}(?:,\p{Decimal_Number}{3})+|\p{Decimal_Number}{1,2}(?:,\p{Decimal_Number}{2})+,\p{Decimal_Number}{3})$/u.exec(query);
-    return chapterNumberQuery ? Number(normalizeDecimalDigits(chapterNumberQuery[1].replaceAll(',', ''))) : NaN;
+    const digits = normalizeDecimalDigits(query.replace(/^(?:chapter\s+|#\s*)/u, ''));
+    const plain = /^\d+$/u.test(digits);
+    const commaGrouped = /^(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})$/u.test(digits);
+    // Accept matching thousands separators copied from Arabic or French labels.
+    // Keep grouping strict so a decimal or a mixed separator isn't read as an ordinal.
+    const localizedGrouped = /^\d{1,3}([\u066C\u00A0\u202F])\d{3}(?:\1\d{3})*$/u.test(digits);
+    return plain || commaGrouped || localizedGrouped
+        ? Number(digits.replace(/[,\u066C\u00A0\u202F]/gu, ''))
+        : NaN;
 }
