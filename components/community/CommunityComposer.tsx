@@ -112,6 +112,24 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const attachedChapter = chapterAttachment?.chapters.find(chapter => chapter?.id === draft.chapterId);
   const attachedChapterMissing = !!chapterAttachment && !!draft.chapterId && !attachedChapter;
   const chapterAttachmentBlocked = !editing && (checkingSavedChapter || savedChapterCheckFailed || attachedChapterMissing);
+  const chapterChoice = useRef<HTMLSelectElement>(null);
+  const chapterCheckStatus = useRef<HTMLParagraphElement>(null);
+  const chapterCheckRetry = useRef<HTMLButtonElement>(null);
+  const pendingChapterRetryFocus = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const trigger = pendingChapterRetryFocus.current;
+    if (!trigger) return;
+    const active = document.activeElement;
+    if (active !== document.body && active !== trigger && active !== chapterCheckStatus.current) {
+      pendingChapterRetryFocus.current = null;
+      return;
+    }
+    if (!checkingSavedChapter) pendingChapterRetryFocus.current = null;
+    const target = checkingSavedChapter ? chapterCheckStatus.current
+      : savedChapterCheckFailed ? chapterCheckRetry.current : chapterChoice.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  }, [checkingSavedChapter, savedChapterCheckFailed]);
 
   const [query, setLookupQuery] = useState('');
   const [attachmentComposition, setAttachmentComposition] = useState<string | null>(null);
@@ -595,7 +613,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
         {draft.attachment && <div className="community-attached-summary"><span><strong ref={attachedStoryHeading} dir="auto" tabIndex={-1} className="rounded-sm text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{readableAttachmentTitle(draft.attachment.title)}</strong><small>Attached to this post</small>{attachedStoryContext && <small className="block [overflow-wrap:anywhere]">{attachmentContextLabel(attachedStoryContext)}</small>}</span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
         {chapterAttachment && <>
-          <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : undefined}
+          <label className="community-field">Chapter (optional)<select ref={chapterChoice} value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : undefined}
             aria-invalid={attachedChapterMissing && !checkingSavedChapter && !savedChapterCheckFailed || undefined}
             onChange={event => patch({ attachment: chapterAttachment, chapterId: event.target.value || undefined })}>
             <option value="">Whole story</option>
@@ -605,10 +623,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             ))}
           </select></label>
           {chapterAttachmentBlocked
-            ? <div><p id={chapterCheckNotice} role="status" className="community-muted">{checkingSavedChapter ? 'Checking the chapter saved in this draft…'
+            ? <div><p id={chapterCheckNotice} ref={chapterCheckStatus} tabIndex={-1} role="status" className="community-muted rounded-sm focus-visible:outline focus-visible:outline-2">{checkingSavedChapter ? 'Checking the chapter saved in this draft…'
               : savedChapterCheckFailed ? 'WordWeft couldn’t check the chapter saved in this draft.'
               : 'The chapter saved in this draft is no longer available. Choose another chapter or attach the whole story.'}</p>
-              {savedChapterCheckFailed && <button type="button" className="community-button min-h-11" onClick={() => setChapterCheckAttempt(value => value + 1)}>Retry chapter check</button>}
+              {savedChapterCheckFailed && <button ref={chapterCheckRetry} type="button" className="community-button min-h-11" onClick={event => {
+                if (event.detail === 0 && document.activeElement === event.currentTarget) pendingChapterRetryFocus.current = event.currentTarget;
+                setChapterCheckAttempt(value => value + 1);
+              }}>Retry chapter check</button>}
             </div>
             : attachedChapter && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{readAttachmentChapterLabel(attachedChapter)}</bdi></small>}
         </>}
