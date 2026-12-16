@@ -322,8 +322,15 @@ export function renderPublicBody(route, data) {
         : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
     return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(publicAuthorProfileName(data.author))}</bdi></h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
   }
-  const book = data, chapters = publicChapters(book).filter(item => typeof item.id === 'string' && item.id.trim());
-  const incompleteChapterList = book.chapters.some(row => !row
+  const book = data;
+  const published = publicChapters(book).filter(item => typeof item.id === 'string' && item.id.trim());
+  const seenChapterIds = new Set();
+  const chapters = published.filter(chapter => {
+    if (seenChapterIds.has(chapter.id)) return false;
+    seenChapterIds.add(chapter.id);
+    return true;
+  });
+  const incompleteChapterList = chapters.length !== published.length || book.chapters.some(row => !row
     || typeof row.id !== 'string' || !row.id.trim()
     || !['published', 'draft', 'scheduled'].includes(row.status));
   const listedTitle = (item, position) => incompleteChapterList &&
