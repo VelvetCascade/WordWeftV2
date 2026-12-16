@@ -46,7 +46,7 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
     };
     const describedBy = [props['aria-describedby'], scrollable ? hintId : null].filter(Boolean).join(' ') || undefined;
     return <>
-        {scrollable && <p id={hintId} className="reader-table-scroll-hint">Scroll sideways to see the rest of the code.</p>}
+        {scrollable && <p id={hintId} className="reader-table-scroll-hint">Scroll sideways to see the rest of the code. With the code focused, Home and End jump to either edge.</p>}
         {scrollable && !wrapped && <div ref={jumpControls} className="flex flex-wrap gap-x-3" role="group" aria-label="Jump within code">
             {[false, true].map(end => <button key={String(end)} type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" aria-controls={blockId} onClick={goToCodeEdge(end)}>{end ? 'End of code lines' : 'Start of code lines'}</button>)}
         </div>}
@@ -73,7 +73,16 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
             {wrapped && <span className="mr-1 font-bold" aria-hidden="true">✓</span>}Wrap long code lines
         </button>}
         {wrapped && <p id={wrapNoteId} className="reader-table-scroll-hint [@media(max-height:420px)]:sr-only">Wrapped for reading only. The original line breaks are unchanged.</p>}
-        <pre {...props} dir={props.dir ?? 'ltr'} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex ?? -1} aria-describedby={describedBy}
+        <pre {...props} dir={props.dir ?? 'ltr'} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex ?? -1} aria-describedby={describedBy} onKeyDown={event => {
+            props.onKeyDown?.(event);
+            if (!scrollable || wrapped || event.defaultPrevented || event.target !== event.currentTarget || event.nativeEvent.isComposing
+                || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                || (event.key !== 'Home' && event.key !== 'End')) return;
+            event.preventDefault();
+            const block = event.currentTarget;
+            const direction = getComputedStyle(block).direction === 'rtl' ? -1 : 1;
+            block.scrollTo({ left: event.key === 'End' ? block.scrollWidth * direction : 0, behavior: 'instant' });
+        }}
             style={wrapped ? { ...style, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } : style}
             className={`${className || ''} ${wrapped ? '[@media(max-height:420px)]:!mt-0 [@media(max-height:420px)]:!pt-[10px]' : ''} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--reader-accent)]`}>
             {children}
