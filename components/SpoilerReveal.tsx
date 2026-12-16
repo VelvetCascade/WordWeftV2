@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * Interactive spoiler reveal component for preview & reader views.
@@ -9,10 +9,45 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
     const [revealed, setRevealed] = useState(false);
     const spoilerTextId = useId();
 
-    const toggle = () => setRevealed(current => !current);
+    const spoiler = useRef<HTMLSpanElement>(null);
+    const hideButton = useRef<HTMLButtonElement>(null);
+    const restoreFocus = useRef(false);
+
+    const change = (next: boolean, moveFocus = false) => {
+        restoreFocus.current = moveFocus;
+        setRevealed(next);
+    };
+
+    useLayoutEffect(() => {
+        const control = hideButton.current;
+        if (!revealed || !control) return;
+        const viewport = window.visualViewport;
+        const fitControl = () => {
+            control.style.translate = '';
+            const bounds = control.getBoundingClientRect();
+            const left = (viewport?.offsetLeft ?? 0) + 8;
+            const right = left + (viewport?.width ?? window.innerWidth) - 16;
+            const shift = bounds.left < left ? left - bounds.left : Math.min(0, right - bounds.right);
+            if (shift) control.style.translate = `${shift}px 0`;
+        };
+        fitControl();
+        window.addEventListener('resize', fitControl);
+        viewport?.addEventListener('resize', fitControl);
+        return () => {
+            window.removeEventListener('resize', fitControl);
+            viewport?.removeEventListener('resize', fitControl);
+        };
+    }, [revealed]);
+
+    useLayoutEffect(() => {
+        if (!restoreFocus.current) return;
+        restoreFocus.current = false;
+        (revealed ? hideButton.current : spoiler.current)?.focus({ preventScroll: true });
+    }, [revealed]);
 
     return (
         <span
+            ref={spoiler}
             className={`spoiler-text${revealed ? ' revealed' : ''}`}
             data-revealed={revealed ? 'true' : 'false'}
             onClick={(e) => {
@@ -22,30 +57,31 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
                 if (selection && !selection.isCollapsed &&
                     (e.currentTarget.contains(selection.anchorNode) || e.currentTarget.contains(selection.focusNode))) return;
                 e.stopPropagation();
-                toggle();
+                change(!revealed, document.activeElement === e.currentTarget);
             }}
-            role="button"
-            tabIndex={0}
+            role={revealed ? undefined : 'button'}
+            tabIndex={revealed ? undefined : 0}
             onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
                 if (revealed && e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
-                    e.currentTarget.focus({ preventScroll: true });
-                    setRevealed(false);
+                    change(false, true);
                     return;
                 }
-                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                if (!revealed && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                     e.preventDefault();
                     e.stopPropagation();
-                    toggle();
+                    change(true, true);
                 }
             }}
-            aria-pressed={revealed}
-            aria-label={revealed ? 'Hide spoiler' : 'Reveal spoiler'}
-            aria-describedby={revealed ? spoilerTextId : undefined}
+            aria-pressed={revealed ? undefined : false}
+            aria-label={revealed ? undefined : 'Reveal spoiler'}
             title={revealed ? 'Hide spoiler' : 'Reveal spoiler'}
         >
+            {revealed && <button ref={hideButton} type="button" className="spoiler-hide-control" aria-label="Hide spoiler" aria-pressed="true" aria-controls={spoilerTextId}
+                onClick={event => { event.stopPropagation(); change(false, event.detail === 0 || document.activeElement === event.currentTarget); }}>
+            </button>}
             <span id={spoilerTextId} inert={!revealed || undefined} aria-hidden={!revealed || undefined}>{children}</span>
 
         </span>

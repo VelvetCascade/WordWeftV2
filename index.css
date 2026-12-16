@@ -1095,6 +1095,39 @@ ul.seo-preview-list { list-style:disc; }
     outline-offset: 3px;
 }
 
+/* When revealed, keep the separate Hide action out of the manuscript flow. */
+.ww-prose .spoiler-hide-control {
+    position: absolute;
+    z-index: 5;
+    inset-inline-start: 0;
+    bottom: calc(100% + 4px);
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    white-space: nowrap;
+    border: 1px solid var(--reader-line, #8D6E63);
+    border-radius: 5px;
+    padding: 4px 7px;
+    background: var(--reader-panel-solid, #fff);
+    color: var(--reader-ink, #3E2723);
+    font: 600 11px/1.3 Rubik, sans-serif;
+    opacity: 0;
+    pointer-events: none;
+}
+.ww-prose .spoiler-hide-control::before { content: attr(aria-label); }
+.dark .ww-prose .spoiler-hide-control {
+    background: var(--reader-panel-solid, #241F1C);
+    color: var(--reader-ink, #FFF4EC);
+}
+.ww-prose .spoiler-hide-control:focus-visible,
+.ww-prose .spoiler-text:hover > .spoiler-hide-control {
+    opacity: 1;
+    pointer-events: auto;
+}
+.ww-prose .spoiler-hide-control:focus-visible {
+    outline: 2px solid var(--reader-accent, #8D6E63);
+    outline-offset: 2px;
+}
+
 /* Revealed state */
 .ww-prose .spoiler-text.revealed,
 .ww-prose .spoiler-text[data-revealed='true'] {
