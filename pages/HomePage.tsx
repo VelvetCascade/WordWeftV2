@@ -125,8 +125,24 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       };
       const keepAvailable = <T extends { id: string }>(earlier: T[], incoming: T[], incomplete?: boolean) =>
         distinct(preserveSuggestions && incomplete ? [...incoming, ...earlier] : incoming).slice(0, Math.max(12, earlier.length, incoming.length));
-      setBooks(earlier => keepAvailable(earlier, result.books, result.booksIncomplete));
-      setAuthors(earlier => keepAvailable(earlier, result.authors, result.authorsIncomplete));
+      const displayLabel = (value: unknown) => typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
+      const readableBooks = result.books.map(book => {
+        const genres = new Map<string, string>();
+        for (const rawGenre of book.genres ?? []) {
+          const label = displayLabel(rawGenre);
+          const key = label.normalize('NFC').toLocaleLowerCase();
+          if (key && !genres.has(key)) genres.set(key, label);
+        }
+        return {
+          ...book,
+          title: getStoryDisplayTitle(book),
+          author: book.author ? { ...book.author, name: displayLabel(book.author.name) } : undefined,
+          genres: [...genres.values()],
+        };
+      });
+      const readableAuthors = result.authors.map(author => ({ ...author, name: displayLabel(author.name) || 'Unnamed author' }));
+      setBooks(earlier => keepAvailable(earlier, readableBooks, result.booksIncomplete));
+      setAuthors(earlier => keepAvailable(earlier, readableAuthors, result.authorsIncomplete));
       setSelectedIndex(-1);
       setSelectedByKeyboard(false);
       setIncompleteSuggestions(!!result.incompleteResults);
