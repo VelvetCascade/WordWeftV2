@@ -133,7 +133,7 @@
 }
 
 /* Put the title, share tabs and Close on one row in short landscape windows. */
-@media (orientation: landscape) and (min-width: 481px) and (max-height: 230px) {
+@media (orientation: landscape) and (min-width: 280px) and (max-height: 230px) {
     html .ww-author-share-dialog {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) 44px;
@@ -167,4 +167,11 @@
         grid-area: 2 / 1 / 2 / -1;
         border-block-start: 1px solid var(--ww-line);
     }
+}
+
+/* Preserve the social targets on narrow landscape phones as well as desktop. */
+@media (orientation: landscape) and (min-width: 280px) and (max-width: 480px) and (max-height: 230px) {
+    .ww-author-share-dialog > .ww-author-share-heading > h3 { font-size: 14px; }
+    .ww-author-share-dialog > .ww-author-share-heading > h3 > svg { display: none; }
+    .ww-author-share-dialog > .ww-author-share-tabs > button { font-size: 12px; }
 }
