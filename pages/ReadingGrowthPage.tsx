@@ -321,7 +321,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             if (keyboardTrigger && document.activeElement === keyboardTrigger) {
                 openingFocus.current = { eventId, trigger: keyboardTrigger };
             }
-            setEvents(previous => previous.map(event => event.id === eventId ? { ...event, stories } : event));
+            const confirmedClosure = found?.timing === 'ended' && eventTimingAt(found, Date.now()) === 'ended';
+            setEvents(previous => previous.map(event => event.id === eventId
+                ? { ...event, stories, ...(confirmedClosure ? { timing: 'ended' as const } : {}) }
+                : event));
             setStoryRefreshStatus(previous => ({ ...previous, [eventId]: undefined }));
         } catch {
             if (storyRefreshes.current.get(eventId) === request) {
