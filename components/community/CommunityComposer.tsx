@@ -67,7 +67,7 @@ const readAttachmentChapterLabel = (chapter: AttachmentChoice['chapters'][number
 };
 
 
-interface Props { circles: Circle[]; directoryState?: 'loading' | 'ready' | 'error'; onRetryDirectory?: () => void; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost, keyboard: boolean) => void }
+interface Props { circles: Circle[]; directoryState?: 'loading' | 'ready' | 'partial' | 'error'; onRetryDirectory?: () => void; initialCircleId?: string; initialType?: PostType; bookId?: string; chapterId?: string; editing?: CommunityPost; onClose: () => void; onSaved: (post: CommunityPost, keyboard: boolean) => void }
 export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = 'ready', onRetryDirectory, initialCircleId, initialType = 'UPDATE', bookId, chapterId, editing, onClose, onSaved }) => {
   const { user } = useCommunitySession();
   const initialDraft: PostDraft = { ...composerDefaults(circles, editing?.circle.id || initialCircleId, editing?.type || initialType), title: editing?.title || '', body: editing?.body || '', contentWarnings: editing?.contentWarnings || [], pollOptions: ['', ''], chapterId };
@@ -227,10 +227,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     && linkedChoice.type === draft.type && draft.attachment.bookId !== bookId ? linkedChoice.choice : null;
   const restoredDestination = !editing && recovery.restored && !!draft.circleId && draft.circleId === restoredCircleId.current;
   const draftCircleUnavailable = restoredDestination && directoryState === 'ready' && !selectedCircle;
-  const draftCircleUnverified = restoredDestination && directoryState !== 'ready';
-  const draftCircleBlocked = draftCircleUnavailable || draftCircleUnverified;
+  const draftCircleUnverified = restoredDestination && (directoryState === 'loading' || directoryState === 'error');
+  const draftCircleUnconfirmed = restoredDestination && directoryState === 'partial' && !selectedCircle;
+  const draftCircleBlocked = draftCircleUnavailable || draftCircleUnverified || draftCircleUnconfirmed;
   const draftCircleNoticeId = useId();
-  const draftCirclePlaceholder = draftCircleUnavailable ? 'Previous circle unavailable' : directoryState === 'loading' ? 'Checking your draft’s circle…' : 'Couldn’t check your draft’s circle';
+  const draftCirclePlaceholder = draftCircleUnavailable ? 'Previous circle unavailable'
+    : draftCircleUnconfirmed ? 'Previous circle not confirmed'
+    : directoryState === 'loading' ? 'Checking your draft’s circle…' : 'Couldn’t check your draft’s circle';
   const circlePicker = useRef<HTMLSelectElement>(null);
   const circleCheckStatus = useRef<HTMLDivElement>(null);
   const circleRetryButton = useRef<HTMLButtonElement>(null);
@@ -238,7 +241,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   useLayoutEffect(() => {
     const pendingRetry = pendingCircleRetryFocus.current;
     if (!pendingRetry) return;
-    if (directoryState === 'error' && !pendingRetry.waiting && pendingRetry.trigger.isConnected) return;
+    if ((directoryState === 'error' || directoryState === 'partial') && !pendingRetry.waiting && pendingRetry.trigger.isConnected) return;
     const active = document.activeElement;
     if (active !== document.body && active !== pendingRetry.trigger && active !== circleCheckStatus.current) {
       pendingCircleRetryFocus.current = null;
@@ -247,7 +250,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     if (directoryState === 'loading') pendingRetry.waiting = true;
     else pendingCircleRetryFocus.current = null;
     const target = directoryState === 'loading' ? circleCheckStatus.current
-      : directoryState === 'error' ? circleRetryButton.current : circlePicker.current;
+      : circleRetryButton.current ?? circlePicker.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   }, [directoryState]);
@@ -384,9 +387,10 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       </div>}
       {draftCircleBlocked && <div ref={circleCheckStatus} tabIndex={-1} className="community-publish-audience" role="status" id={draftCircleNoticeId}>
         <p>{draftCircleUnavailable ? 'Your draft’s previous circle is no longer available. Choose an available circle to continue. Your draft is still here.'
+          : draftCircleUnconfirmed ? 'We couldn’t confirm your draft’s previous circle from the choices we received. Retry or choose a circle shown here. Your draft is still here.'
           : directoryState === 'loading' ? 'Checking where this draft can be posted. Your draft is still here.'
           : 'Couldn’t check where this draft can be posted. Your draft is still here.'}</p>
-        {draftCircleUnverified && directoryState === 'error' && onRetryDirectory && <button ref={circleRetryButton} type="button" className="community-button" onClick={event => {
+        {(draftCircleUnconfirmed || draftCircleUnverified && directoryState === 'error') && onRetryDirectory && <button ref={circleRetryButton} type="button" className="community-button" onClick={event => {
           if (event.detail === 0 && document.activeElement === event.currentTarget) {
             pendingCircleRetryFocus.current = { trigger: event.currentTarget, waiting: false };
           }

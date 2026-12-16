@@ -147,14 +147,15 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   useEffect(() => { setMembershipErrors({}); setJoining([]); }, [viewerId]);
   const circle = circles.find(item => item.slug === circleSlug);
   const circleUnconfirmed = !!circleSlug && !circle && partialDirectoryStatus !== 'none';
-  const retryDirectoryFromFeed = (event: React.MouseEvent<HTMLButtonElement>, partial = false) => {
+  const retryCircleDirectory = (partial: boolean, trigger: HTMLButtonElement | null) => {
     if (loadingCircles || partialDirectoryStatus === 'checking') return;
-    const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
     setFeedDirectoryRetry({ path: communityJourneyPath(), viewerId, trigger, partial });
     if (partial) setPartialDirectoryStatus('checking');
     else setLoadingCircles(true);
     setRetry(value => value + 1);
   };
+  const retryDirectoryFromFeed = (event: React.MouseEvent<HTMLButtonElement>, partial = false) =>
+    retryCircleDirectory(partial, event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null);
   useLayoutEffect(() => {
     if (!feedDirectoryRetry || loadingCircles || partialDirectoryStatus === 'checking') return;
     setFeedDirectoryRetry(null);
@@ -424,7 +425,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         {!circle && suggestedCircles.map(item => <div key={item.id} className="community-suggested-circle"><div><a id={`suggested-circle-name-${encodeURIComponent(item.id)}`} href={`/community/circle/${encodeURIComponent(item.slug)}`} dir="auto">{item.name}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{membershipErrors[item.id]}</p>}{membershipNotices[membershipKey(item.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(item.id)]}</p>}</div><button className="community-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-busy={joining.includes(item.id) || undefined} aria-disabled={joining.includes(item.id) || undefined} aria-describedby={`suggested-circle-name-${encodeURIComponent(item.id)}${membershipErrors[item.id] ? ` suggested-circle-error-${item.id}` : ""}`} aria-pressed={needsMembershipCheck(item.id) ? undefined : item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? needsMembershipCheck(item.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(item.id) ? 'Check circle membership' : item.joined ? 'Leave circle' : user ? 'Join' : 'Sign in to join'}</button></div>)}
       </aside>
     </div>
-    {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => {
+    {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles || partialDirectoryStatus === 'checking' ? 'loading' : error ? 'error' : partialDirectoryStatus !== 'none' ? 'partial' : 'ready'} onRetryDirectory={() => retryCircleDirectory(partialDirectoryStatus !== 'none', null)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => {
       const confirmedName = typeof post.circle?.name === 'string' ? post.circle.name.trim() : '';
       const knownCircle = circles.find(item => item.id === post.circle?.id);
       focusPublishedReceipt.current = keyboard;
