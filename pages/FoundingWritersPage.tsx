@@ -305,8 +305,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
       setSubmitted(true);
       requestAnimationFrame(() => {
         if (confirmationTrigger && document.activeElement !== confirmationTrigger && document.activeElement !== document.body) return;
-        scrollToForm();
-        if (confirmationTrigger) receiptHeading.current?.focus({ preventScroll: true });
+        const receipt = receiptHeading.current;
+        if (confirmationTrigger && receipt) {
+          receipt.focus({ preventScroll: true });
+          receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
+        } else scrollToForm();
       });
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : 'We couldn\'t submit your application right now. Please try again shortly.';
