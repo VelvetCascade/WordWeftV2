@@ -272,10 +272,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
     useEffect(() => {
         if (window.location.href !== journeyPathRef.current) return;
-        // Loading more does not replace the pages the reader can already open.
-        const page = isLoading && loadingPage === 0 ? restorePageRef.current : currentPage;
+        // A pending or failed first page cannot disprove an unconsumed Back target.
+        // Loading more still preserves the pages the reader can already open.
+        const preserveBackTarget = loadingPage === 0 && (isLoading || (Boolean(searchError) && restorePageRef.current > 0));
+        const page = preserveBackTarget ? restorePageRef.current : currentPage;
         updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page, input: inputValue } });
-    }, [activeTab, currentPage, inputValue, isLoading, loadingPage, viewerId]);
+    }, [activeTab, currentPage, inputValue, isLoading, loadingPage, searchError, viewerId]);
 
     const composingSearch = React.useRef(false);
     const composingSearchEnter = React.useRef(false);
