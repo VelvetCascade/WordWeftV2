@@ -284,12 +284,21 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     const handleRotate = (dir: 'cw' | 'ccw') => {
         const next = ((rotation + (dir === 'cw' ? 90 : -90)) % 360 + 360) % 360;
         let keep: CropArea | undefined;
-        // A square or unlocked crop can rotate with the selected part of the image.
-        if ((!aspectRatio || aspectRatio === 1) && dispW > 0 && dispH > 0) {
+        if (dispW > 0 && dispH > 0) {
             const { x, y, w, h } = cropRef.current;
             keep = dir === 'cw'
                 ? { x: 1 - (y + h) / dispH, y: x / dispW, w: h / dispH, h: w / dispW }
                 : { x: y / dispH, y: 1 - (x + w) / dispW, w: h / dispH, h: w / dispW };
+            if (aspectRatio && aspectRatio !== 1) {
+                // A locked portrait frame cannot rotate with the image. Keep the
+                // same focal point and fraction of the largest frame that fits,
+                // rather than recentering or shrinking it on every quarter-turn.
+                const fraction = Math.min(1, w / Math.min(dispW, dispH * aspectRatio));
+                const width = fraction * Math.min(dispH, dispW * aspectRatio);
+                const nextW = width / dispH;
+                const nextH = width / aspectRatio / dispW;
+                keep = { x: keep.x + (keep.w - nextW) / 2, y: keep.y + (keep.h - nextH) / 2, w: nextW, h: nextH };
+            }
         }
         setRotation(next);
         if (natW && natH) computeLayout(natW, natH, next, keep);
