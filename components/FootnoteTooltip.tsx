@@ -11,6 +11,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
     const bodyId = useId();
     const scrollHintId = useId();
     const [canScroll, setCanScroll] = useState(false);
+    const [scrollHeaderWithNote, setScrollHeaderWithNote] = useState(false);
     const popupHeaderRef = useRef<HTMLSpanElement>(null);
     const popupBodyRef = useRef<HTMLSpanElement>(null);
     const displayIndex = index.toLocaleString();
@@ -137,7 +138,11 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         if (!isOpen || !popup || !header || !body) return;
         const measure = () => {
             // Exclude the hint itself so adding it cannot create a false overflow.
-            setCanScroll(popup.clientHeight > 0 && header.offsetHeight + body.offsetHeight > popup.clientHeight + 1);
+            const overflowing = popup.clientHeight > 0 && header.offsetHeight + body.offsetHeight > popup.clientHeight + 1;
+            setCanScroll(overflowing);
+            const line = Number.parseFloat(getComputedStyle(body).lineHeight) || body.offsetHeight;
+            // If the pinned header would cover even a full line, let it scroll with the note.
+            setScrollHeaderWithNote(overflowing && popup.clientHeight - header.offsetHeight < line + 8);
         };
         measure();
         const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
@@ -150,6 +155,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
     const toggle = (fromKeyboard: boolean) => {
         focusNoteOnOpen.current = fromKeyboard && !isOpen;
         setCanScroll(false);
+        setScrollHeaderWithNote(false);
         setPosition(null);
         setIsOpen(open => !open);
     };
@@ -167,7 +173,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                 <span ref={popupRef} id={popupId} tabIndex={-1} onBlur={event => { delete event.currentTarget.dataset.keyboardEntry; }} role="note" aria-label={`Footnote ${displayIndex}`} aria-describedby={canScroll ? `${scrollHintId} ${bodyId}` : bodyId} className="footnote-popup"
                     style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' }}
                     onClick={event => event.stopPropagation()}>
-                    <span ref={popupHeaderRef} className="footnote-popup-header">
+                    <span ref={popupHeaderRef} className="footnote-popup-header" style={scrollHeaderWithNote ? { position: 'static' } : undefined}>
                         <span className="footnote-popup-badge">Note {displayIndex}</span>
                         <button type="button" className="footnote-popup-close" onClick={() => { setIsOpen(false); markerRef.current?.querySelector<HTMLElement>('.footnote-marker')?.focus({ preventScroll: true }); }} aria-label="Close footnote">×</button>
                     </span>
