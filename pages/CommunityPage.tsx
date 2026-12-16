@@ -63,7 +63,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const formatPicker = useRef<HTMLSelectElement>(null);
   const journeyPathRef = useRef(communityJourneyPath());
   const [composer, setComposer] = useState(false);
-  const [publishedPostId, setPublishedPostId] = useState<string | null>(null);
+  const [publishedPost, setPublishedPost] = useState<{ id: string; circleName?: string } | null>(null);
   const publishOpener = useRef<HTMLElement | null>(null);
   const exploreCircles = useRef<HTMLElement>(null);
   const communityTitle = useRef<HTMLHeadingElement>(null);
@@ -75,7 +75,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const publishedReceipt = useRef<HTMLParagraphElement>(null);
   const focusPublishedReceipt = useRef(false);
   useEffect(() => {
-    if (!publishedPostId || !focusPublishedReceipt.current) return;
+    if (!publishedPost || !focusPublishedReceipt.current) return;
     focusPublishedReceipt.current = false;
     const frame = requestAnimationFrame(() => {
       if (document.activeElement === document.body || document.activeElement === publishOpener.current) {
@@ -83,7 +83,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [publishedPostId]);
+  }, [publishedPost]);
   const [settings, setSettings] = useState(false);
   const [interestsSavedFor, setInterestsSavedFor] = useState<string | null>(null);
   const viewerId = user?.id;
@@ -405,8 +405,8 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
             navigateFeed(item.mode);
           }}>{item.label}</a>)}</nav>
           {canComposeInContext && <button className="community-compose-invitation" onClick={compose}><span className="community-compose-avatar">{user ? <ResilientImage src={user.avatarUrl} alt="" fallbackLabel={user.name} className="community-avatar-image" /> : <Feather size={22} />}</span><span><strong>What are you reading or writing?</strong><small>Share an update, ask a question, or recommend a story.</small></span><span className="community-compose-post">Post <Plus size={18} /></span></button>}
-          {publishedPostId && <div className="community-welcome-note mb-4" role="status">
-            <p ref={publishedReceipt} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your post was published.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPostId)}`}>View published post</a>
+          {publishedPost && <div className="community-welcome-note mb-4" role="status">
+            <p ref={publishedReceipt} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your post was published{publishedPost.circleName && <> in <bdi dir="auto" className="[overflow-wrap:anywhere]">{publishedPost.circleName}</bdi></>}.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPost.id)}`}>View published post</a>
           </div>}
           <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError || retryingInterests ? 'community-interests-load-error' : undefined} onClick={() => { if (!meLoading && requireAuth()) { if (readableSavedInterests(me)) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
           {(meError || retryingInterests) && <div className="community-error">
@@ -424,7 +424,14 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         {!circle && suggestedCircles.map(item => <div key={item.id} className="community-suggested-circle"><div><a id={`suggested-circle-name-${encodeURIComponent(item.id)}`} href={`/community/circle/${encodeURIComponent(item.slug)}`} dir="auto">{item.name}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{membershipErrors[item.id]}</p>}{membershipNotices[membershipKey(item.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(item.id)]}</p>}</div><button className="community-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-busy={joining.includes(item.id) || undefined} aria-disabled={joining.includes(item.id) || undefined} aria-describedby={`suggested-circle-name-${encodeURIComponent(item.id)}${membershipErrors[item.id] ? ` suggested-circle-error-${item.id}` : ""}`} aria-pressed={needsMembershipCheck(item.id) ? undefined : item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? needsMembershipCheck(item.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(item.id) ? 'Check circle membership' : item.joined ? 'Leave circle' : user ? 'Join' : 'Sign in to join'}</button></div>)}
       </aside>
     </div>
-    {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => { focusPublishedReceipt.current = keyboard; setPublishedPostId(post.id); setRefreshKey(value => value + 1); changeDesk(false); }} />}
+    {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles ? 'loading' : error ? 'error' : 'ready'} onRetryDirectory={() => setRetry(value => value + 1)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => {
+      const confirmedName = typeof post.circle?.name === 'string' ? post.circle.name.trim() : '';
+      const knownCircle = circles.find(item => item.id === post.circle?.id);
+      focusPublishedReceipt.current = keyboard;
+      setPublishedPost({ id: post.id, circleName: confirmedName || knownCircle?.name?.trim() });
+      setRefreshKey(value => value + 1);
+      changeDesk(false);
+    }} />}
     {settings && me && readableSavedInterests(me) && <CommunitySettings me={me} onSaved={value => { setMe(value); setInterestsSavedFor(viewerId || null); }} onClose={() => setSettings(false)} />}
   </div>;
 };
