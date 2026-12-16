@@ -552,7 +552,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                           className="hero-search-item-avatar"
                         />
                         <div className="hero-search-item-info">
-                          <div dir="auto" className="hero-search-item-title">{author.name}</div>
+                          <div dir="auto" className="hero-search-item-title !whitespace-normal [overflow-wrap:anywhere]">{author.name}</div>
                           {bio && <div className="hero-search-item-meta">
                             <span dir="auto" className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{bio}</span>
                           </div>}
