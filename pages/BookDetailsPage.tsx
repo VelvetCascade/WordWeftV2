@@ -1308,6 +1308,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     reviewDeleteScope.current = bookAccessKey;
     const [reviewDeleteNotice, setReviewDeleteNotice] = useState<{ scope: string; text: string } | null>(null);
     const [libraryRemovalError, setLibraryRemovalError] = useState<string | null>(null);
+    const [libraryRemovalCheckScope, setLibraryRemovalCheckScope] = useState<string | null>(null);
+    const pendingLibraryRemovalCheck = libraryRemovalCheckScope === bookAccessKey;
     const [confirmation, setConfirmation] = useState<'library' | 'review' | null>(null);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
     const libraryAddInFlight = useRef(false);
@@ -1425,24 +1427,45 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
     const handleRemoveFromLibrary = async () => {
         if (!currentUser || !book || pendingAction) return;
+        const checking = pendingLibraryRemovalCheck;
+        const unconfirmed = () => {
+            setLibraryRemovalCheckScope(bookAccessKey);
+            setLibraryRemovalError(checking ? 'WordWeft still couldn’t confirm what’s on your shelves. Check again before removing.'
+                : 'WordWeft couldn’t confirm removal. Check your library before sending another removal.');
+        };
         setPendingAction('remove-library');
         setLibraryRemovalError(null);
         try {
-            const updatedUser = await api.removeBookFromLibrary(currentUser.id, book.id);
-            if (updatedUser.id !== currentUser.id) {
-                throw new Error('WordWeft couldn’t confirm which library was updated.');
+            const updatedUser = checking ? await api.getMe() : await api.removeBookFromLibrary(currentUser.id, book.id);
+            if (libraryAddScope.current !== bookAccessKey) return;
+            if (!updatedUser || updatedUser.id !== currentUser.id || !Array.isArray(updatedUser.library)
+                || !updatedUser.library.some(shelf => shelf.id === 'all')) {
+                unconfirmed();
+                return;
             }
-            if (updatedUser.library.some(shelf => shelf.books.some(item => item.id === book.id))) {
-                throw new Error('WordWeft still shows this story in your library. Check before trying again.');
+            const stillOnShelf = updatedUser.library.some(shelf => shelf.books.some(item => item.id === book.id));
+            if (stillOnShelf) {
+                if (checking) {
+                    setLibraryRemovalCheckScope(null);
+                    onUserUpdate(updatedUser);
+                    setLibraryRemovalError('This story is still on your shelves. You can choose Remove story to try again.');
+                } else unconfirmed();
+                return;
             }
+            setLibraryRemovalCheckScope(null);
             onUserUpdate(updatedUser);
             setShowLibraryNudge(false);
             setIsManageShelvesModalOpen(false);
             setConfirmation(null);
+            if (checking) setLibraryAddReceipt({ scope: bookAccessKey, text: 'This story is no longer on your library shelves.' });
         } catch (error) {
-            setLibraryRemovalError(error instanceof Error ? error.message : 'The story could not be removed from your library.');
+            if (libraryAddScope.current !== bookAccessKey) return;
+            const refused = !checking && error instanceof api.ApiError && error.status >= 400
+                && error.status < 500 && ![404, 408].includes(error.status);
+            if (refused) setLibraryRemovalError(error.message || 'The story could not be removed from your library.');
+            else unconfirmed();
         } finally {
-            setPendingAction(null);
+            setPendingAction(previous => previous === 'remove-library' ? null : previous);
         }
     };
 
@@ -2718,14 +2741,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             <ReportModal isOpen={isReportModalOpen} onClose={() => setIsReportModalOpen(false)} targetType="BOOK" targetId={book.id} targetTitle={storyDisplayTitle} />
             <ConfirmDialog
                 isOpen={confirmation !== null}
-                title={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Check whether your review is still online' : 'Delete your review?' : 'Remove from library?'}
+                title={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Check whether your review is still online' : 'Delete your review?' : pendingLibraryRemovalCheck ? 'Check whether this story is still in your library' : 'Remove from library?'}
                 message={confirmation === 'review'
                     ? pendingReviewDeleteCheck ? 'Check what’s on the story now. This check will not delete anything.' : 'Your rating and review text will be permanently removed.'
-                    : `“${storyDisplayTitle}” will be removed from every shelf. Your reading progress will remain available if you add it again.`}
+                    : pendingLibraryRemovalCheck ? 'Check your saved shelves. This check will not remove anything.' : `“${storyDisplayTitle}” will be removed from every shelf. Your reading progress will remain available if you add it again.`}
                 error={(confirmation === 'review' ? deleteReviewError : libraryRemovalError) ?? undefined}
-                confirmLabel={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Check review' : 'Delete review' : 'Remove story'}
-                tone={confirmation === 'review' && pendingReviewDeleteCheck ? 'primary' : 'danger'}
-                processingLabel={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Checking…' : 'Deleting…' : 'Removing…'}
+                confirmLabel={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Check review' : 'Delete review' : pendingLibraryRemovalCheck ? 'Check library' : 'Remove story'}
+                tone={(confirmation === 'review' ? pendingReviewDeleteCheck : pendingLibraryRemovalCheck) ? 'primary' : 'danger'}
+                processingLabel={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Checking…' : 'Deleting…' : pendingLibraryRemovalCheck ? 'Checking…' : 'Removing…'}
                 isProcessing={pendingAction === 'delete-review' || pendingAction === 'remove-library'}
                 onCancel={() => {
                     if (confirmation === 'library') removalStartedFromShelves.current = false;
