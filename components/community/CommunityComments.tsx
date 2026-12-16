@@ -381,17 +381,18 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       const readable = page.items.filter(comment => readableComment(comment, post.id));
       if (readable.length !== page.items.length) setIncompleteComments(true);
       const newIds = readable.filter(comment => !known.has(comment.id)).map(comment => comment.id);
-      const repeatedCursor = page.nextCursor === cursor;
-      if (!newIds.length && repeatedCursor) {
+      const nextCursor = typeof page.nextCursor === 'string' && page.nextCursor.trim() ? page.nextCursor : null;
+      const cycled = nextCursor !== null && (nextCursor === cursor || loadedCursors.current.has(nextCursor));
+      if (!newIds.length && cycled) {
+        // Preserve the requested cursor so Retry can check this page again.
         throw new Error('The next page didn’t load. The comments already here haven’t changed.');
       }
       if (keyboardTrigger) pagedFocus.current = { trigger: keyboardTrigger, ids: newIds, failed: false };
       loadedCursors.current.add(cursor);
-      const cycled = typeof page.nextCursor === 'string' && loadedCursors.current.has(page.nextCursor);
       setComments(previous => mergeById(previous, readable));
-      setCursor(!cycled && typeof page.nextCursor === 'string' && page.nextCursor.trim() ? page.nextCursor : null);
+      setCursor(cycled ? null : nextCursor);
       if (cycled) setCommentPageNotice('WordWeft couldn’t confirm another page. The comments loaded so far are still here.');
-      if (!newIds.length && !(typeof page.nextCursor === 'string' && page.nextCursor.trim())) setCommentPageNotice('No additional readable comments on the last page.');
+      if (!newIds.length && !nextCursor) setCommentPageNotice('No additional readable comments on the last page.');
       setError('');
     } catch (err) {
       if (current === generation.current) {
