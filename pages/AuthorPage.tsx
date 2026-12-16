@@ -1256,6 +1256,13 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 viewerId={currentUser?.id}
                 onSignIn={onSignIn}
                 type={connectionModalType || 'followers'}
+                onOwnUnfollow={currentUser?.id === author.id ? targetId => {
+                    onFollowingChange?.(targetId, false, true);
+                    setAuthor(current => current?.id === author.id && typeof current.followingCount === 'number'
+                        && Number.isSafeInteger(current.followingCount) && current.followingCount > 0
+                        ? { ...current, followingCount: current.followingCount - 1 }
+                        : current);
+                } : undefined}
                 onOpenProfile={visit => {
                     if (connectionModalType && window.location.pathname === authorPath(authorId)) {
                         updateHistoryState({ wordWeftPublicAuthorConnections: { authorId, viewerId: currentUser?.id ?? null, list: connectionModalType, visit } });
