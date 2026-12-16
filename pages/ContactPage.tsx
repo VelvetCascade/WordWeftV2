@@ -349,7 +349,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         if (event.target.name === 'name') setNameError('');
         if (event.target.name === 'subject') setSubjectError('');
         if (event.target.name === 'message') setMessageError('');
-        if (receiptKey && (receipt === 'failed' || receipt === 'unconfirmed')) updateContactReceipt(receiptKey);
+        // Editing prepares a correction, but cannot confirm an earlier delivery.
+        if (receiptKey && receipt === 'failed') updateContactReceipt(receiptKey);
         setError(null);
     };
     const handleSubmit = async (event: React.FormEvent) => {
