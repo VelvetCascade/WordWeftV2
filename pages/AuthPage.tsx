@@ -756,11 +756,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             } else if (view === 'forgot') {
                 if (resetCooldown > 0) return;
                 const rawReceipt = await api.forgotPassword(email);
-                let receipt: unknown;
-                try { receipt = JSON.parse(rawReceipt); } catch { /* Older responses are plain text. */ }
-                if (receipt && typeof receipt === 'object' && 'success' in receipt && (receipt.success === false || receipt.success === 'false')) {
-                    throw new Error('WordWeft couldn’t confirm the reset request. Try requesting the link again.');
+                const acceptedText = 'If an account exists with that email, a password reset link has been sent.';
+                let receipt: unknown = typeof rawReceipt === 'string' ? rawReceipt.trim() : rawReceipt;
+                if (typeof receipt === 'string' && receipt !== acceptedText) {
+                    try { receipt = JSON.parse(receipt); } catch { /* Only a recognized receipt starts the countdown. */ }
                 }
+                const response = receipt && typeof receipt === 'object' ? receipt as { success?: unknown; status?: unknown } : null;
+                const status = typeof response?.status === 'string' ? response.status.trim().toLowerCase() : '';
+                const accepted = receipt === acceptedText
+                    || ((response?.success === true || response?.success === 'true') && !/^(?:error|failed|failure)$/.test(status));
+                if (!accepted) throw new Error('WordWeft couldn’t confirm the reset request. Try requesting the link again.');
                 resetFocusTrigger.current = resetTrigger;
                 setResetRequestedEmail(email);
                 resetResendAt.current = Date.now() + 60_000;
