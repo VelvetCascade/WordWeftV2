@@ -441,3 +441,15 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
   }
   .v2-artwork-credits > p a { justify-content: center; }
 }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .v2-feature-info > a.v2-feature-author {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+}
