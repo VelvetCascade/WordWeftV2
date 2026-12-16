@@ -75,7 +75,7 @@ const editorChapterName = (value: unknown, index: number, unconfirmed: boolean) 
 const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`;
 
 const chapterReadingTimeSuffix = (wordCount: number) =>
-    wordCount > 0 ? ` · ${Math.ceil(wordCount / 230).toLocaleString()} min read` : '';
+    wordCount > 0 ? ` · ${wordCount < 230 ? 'Under 1 min' : `${Math.ceil(wordCount / 230).toLocaleString()} min`} read` : '';
 
 // The editor saves empty paragraphs as markup; a zero word count also covers
 // real content such as a standalone image or scene break.
