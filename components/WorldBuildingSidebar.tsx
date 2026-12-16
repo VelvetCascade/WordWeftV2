@@ -55,6 +55,13 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     const [chapterNotes,setChapterNotes]=useState(false);
     const [refresh,setRefresh]=useState(0);
     const [query,setQuery]=useState('');
+    const [compositionDraft,setCompositionDraft]=useState<string|null>(null);
+    const composingGuideSearch=React.useRef(false);
+    const clearGuideSearch=React.useCallback(()=>{
+        composingGuideSearch.current=false;
+        setCompositionDraft(null);
+        setQuery('');
+    },[]);
     const [sceneListIncomplete,setSceneListIncomplete]=useState(false);
     const [characterListIncomplete,setCharacterListIncomplete]=useState(false);
     const [noteListIncomplete,setNoteListIncomplete]=useState(false);
@@ -116,7 +123,7 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
         });
         return()=>{active=false;};
     },[isOpen,activeTab,bookId,chapterId,managing,refresh,sceneCastRetry]);
-    useEffect(()=>{setManaging(false);setChapterNotes(!!chapterId&&chapterId!=='new');setCharacters([]);setScenes([]);setSceneListIncomplete(false);setCharacterListIncomplete(false);setNoteListIncomplete(false);setNotes([]);setQuery('');setSceneChapter('');setSceneCharacter('');},[bookId,chapterId]);
+    useEffect(()=>{setManaging(false);setChapterNotes(!!chapterId&&chapterId!=='new');setCharacters([]);setScenes([]);setSceneListIncomplete(false);setCharacterListIncomplete(false);setNoteListIncomplete(false);setNotes([]);clearGuideSearch();setSceneChapter('');setSceneCharacter('');},[bookId,chapterId,clearGuideSearch]);
     const visibleCharacters=filterPlanningCharacters(characters,query);
     const sceneChapterLabels = new Map(sceneChapters.map((chapter, index) => [chapter.id, planningSceneChapterLabel(chapter, index)]));
     const guideScenes = React.useMemo(() => scenes.map(scene => ({
@@ -131,7 +138,7 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     if(!isOpen)return null;
     return <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Story guide" tabIndex={-1} className={`ww-editor-world-guide fixed inset-y-0 right-0 w-full max-w-[560px] bg-white dark:bg-dark-surface border-l dark:border-dark-border shadow-2xl z-40 flex flex-col ${managing?'ww-guide-manage':''}`}>
         <div className="p-4 border-b dark:border-dark-border flex justify-between items-center bg-gray-50 dark:bg-dark-surface-alt"><h3 className="font-bold">Story guide</h3><button onClick={onClose} aria-label="Close story guide" className="p-3"><X size={20}/></button></div>
-        <nav aria-label="Story guide sections" className="flex border-b dark:border-dark-border">{(['characters','bible','scenes','notes'] as Tab[]).map(tab=><button key={tab} aria-pressed={activeTab===tab} onClick={()=>{if(tab==='bible'&&activeTab!=='bible')refreshBibleAttempt.current++;setActiveTab(tab);setQuery('');}} className={`flex-1 py-3 text-sm font-medium capitalize ${activeTab===tab?'text-primary border-b-2 border-primary bg-primary/5':'text-text-muted'}`}>{tab==='bible'?'Story Bible':tab}</button>)}</nav>
+        <nav aria-label="Story guide sections" className="flex border-b dark:border-dark-border">{(['characters','bible','scenes','notes'] as Tab[]).map(tab=><button key={tab} aria-pressed={activeTab===tab} onClick={()=>{if(tab==='bible'&&activeTab!=='bible')refreshBibleAttempt.current++;setActiveTab(tab);clearGuideSearch();}} className={`flex-1 py-3 text-sm font-medium capitalize ${activeTab===tab?'text-primary border-b-2 border-primary bg-primary/5':'text-text-muted'}`}>{tab==='bible'?'Story Bible':tab}</button>)}</nav>
         <div className="flex-1 overflow-y-auto p-4">
             {activeTab!=='bible'&&!managing&&error&&<div className="ww-studio-alert" role="alert">{error}<button onClick={()=>setRefresh(value=>value+1)}>Try again</button></div>}
             {activeTab==='notes'&&<p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private notes · only visible to you</p>}
@@ -141,8 +148,11 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
                 {activeTab==='notes'&&<NoteList key={`notes:${bookId}`} bookId={bookId} ownerId={ownerId} chapterId={chapterId} chapterTitle={chapterTitle} initialScope={chapterNotes?'chapter':'story'} onScopeChange={scope=>setChapterNotes(scope==='chapter')} compact/>}
 
             </>:<>
-                {activeTab==='notes'&&<div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={!chapterNotes} onClick={()=>{setChapterNotes(false);setQuery('');}}>Story-wide notes</button>{chapterId&&chapterId!=='new'&&<button aria-pressed={chapterNotes} onClick={()=>{setChapterNotes(true);setQuery('');}}>This chapter</button>}</div>}
-                <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search {activeTab}<input id={`${prefix}-search`} type="search" dir="auto" className="text-start" value={query} placeholder={activeTab==='characters'?'Name, alias, or detail':activeTab==='scenes'?'Scene, chapter, or character':'Title or content'} onChange={event=>setQuery(event.target.value)}/></label>{activeTab==='scenes'&&<><label htmlFor={`${prefix}-chapter`}>Chapter<select id={`${prefix}-chapter`} value={sceneChapter} onChange={event=>setSceneChapter(event.target.value)}><option value="">All chapters</option><option value="unlinked">Unlinked scenes</option>{sceneChapters.map(ch=><option key={ch.id} value={ch.id}>{sceneChapterLabels.get(ch.id)}</option>)}</select></label><label htmlFor={`${prefix}-character`}>Character<select id={`${prefix}-character`} disabled={sceneCastState!=='ready'&&!characters.length} value={sceneCharacter} onChange={event=>setSceneCharacter(event.target.value)}><option value="">All characters</option>{characters.map(char=><option key={char.id} value={char.id}>{char.name}</option>)}</select></label></>}</div>
+                {activeTab==='notes'&&<div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={!chapterNotes} onClick={()=>{setChapterNotes(false);clearGuideSearch();}}>Story-wide notes</button>{chapterId&&chapterId!=='new'&&<button aria-pressed={chapterNotes} onClick={()=>{setChapterNotes(true);clearGuideSearch();}}>This chapter</button>}</div>}
+                <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search {activeTab}<input id={`${prefix}-search`} type="search" dir="auto" className="text-start" value={compositionDraft??query} placeholder={activeTab==='characters'?'Name, alias, or detail':activeTab==='scenes'?'Scene, chapter, or character':'Title or content'}
+                    onCompositionStart={event=>{composingGuideSearch.current=true;setCompositionDraft(event.currentTarget.value);}}
+                    onCompositionEnd={event=>{if(!composingGuideSearch.current)return;composingGuideSearch.current=false;setCompositionDraft(null);setQuery(event.currentTarget.value);}}
+                    onChange={event=>{if(composingGuideSearch.current)setCompositionDraft(event.currentTarget.value);else setQuery(event.currentTarget.value);}}/></label>{activeTab==='scenes'&&<><label htmlFor={`${prefix}-chapter`}>Chapter<select id={`${prefix}-chapter`} value={sceneChapter} onChange={event=>setSceneChapter(event.target.value)}><option value="">All chapters</option><option value="unlinked">Unlinked scenes</option>{sceneChapters.map(ch=><option key={ch.id} value={ch.id}>{sceneChapterLabels.get(ch.id)}</option>)}</select></label><label htmlFor={`${prefix}-character`}>Character<select id={`${prefix}-character`} disabled={sceneCastState!=='ready'&&!characters.length} value={sceneCharacter} onChange={event=>setSceneCharacter(event.target.value)}><option value="">All characters</option>{characters.map(char=><option key={char.id} value={char.id}>{char.name}</option>)}</select></label></>}</div>
                 {activeTab==='scenes'&&sceneCastState==='error'&&<div className="ww-studio-alert" role="alert"><p>Character choices could not load. Scene plans are still available.</p><button onClick={()=>setSceneCastRetry(value=>value+1)}>Retry character choices</button></div>}
                 {activeTab==='characters'&&!loading&&!error&&characterListIncomplete&&<p className="ww-planning-help" role="status">{characters.length?'Some characters couldn’t be shown. Available characters are still here.':'The character list couldn’t be confirmed.'}</p>}
                 {activeTab==='notes'&&!loading&&!error&&noteListIncomplete&&<p className="ww-planning-help" role="status">{notes.length?'Some notes couldn’t be shown. Available notes are still here.':'The note list couldn’t be confirmed.'}</p>}
