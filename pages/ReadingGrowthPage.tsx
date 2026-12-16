@@ -492,7 +492,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         message.focus({ preventScroll: true });
         const box = message.getBoundingClientRect();
         if (box.top < 72 || box.bottom > window.innerHeight - 64) message.scrollIntoView({ block: 'center', behavior: 'instant' });
-    }, [eventClock, ownerId]);
+    }, [eventClock, ownerId, events]);
     useEffect(() => {
         if (loadingEvents || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
@@ -800,14 +800,28 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             }
             const stories = updated?.id === event.id ? knownEventStories(updated) : null;
             if (!updated || !stories) { markUnconfirmed(); return; }
-            if (!stories.some(story => story.bookId === bookId)) {
-                if (!checking) { markUnconfirmed(); return; }
+            const containsSubmission = stories.some(story => story.bookId === bookId);
+            if (!checking && !containsSubmission) { markUnconfirmed(); return; }
+            const checkedAt = Date.now();
+            const checkedTiming = eventTimingAt(updated, checkedAt);
+            if (checking && !containsSubmission && checkedTiming === 'ended'
+                && keyboardTrigger && document.activeElement === keyboardTrigger) {
+                closingEventFocus.current = { id: event.id, ownerId: requestOwner, origin: keyboardTrigger };
+            }
+            // A read-only status check can confirm a deadline change as well as the roster.
+            setEvents(previous => previous.map(item => item.id === event.id ? { ...item, ...updated, stories } : item));
+            setEventClock(checkedAt);
+            if (!containsSubmission) {
                 keyboardSubmission.current.delete(event.id);
                 setSubmissionNeedsCheck(previous => ({ ...previous, [event.id]: false }));
-                setSubmissionErrors(previous => ({ ...previous, [event.id]: 'Your story isn’t listed in this event. You can submit again if the event is still open.' }));
+                const message = checkedTiming === 'ended'
+                    ? 'Your story isn’t listed in this event. Submissions have closed, so you can’t retry.'
+                    : checkedTiming === 'active'
+                        ? 'Your story isn’t listed in this event. You can submit again while the event is open.'
+                        : 'Your story isn’t listed in this event. Submissions aren’t confirmed open.';
+                setSubmissionErrors(previous => ({ ...previous, [event.id]: message }));
                 return;
             }
-            setEvents(previous => previous.map(item => item.id === event.id ? { ...item, ...(checking ? { stories } : updated) } : item));
             setSelectedStories(previous => ({ ...previous, [event.id]: '' }));
             setSubmissionNeedsCheck(previous => ({ ...previous, [event.id]: false }));
             setSubmissionReceipts(previous => ({ ...previous, [event.id]: { bookId, title: displayEventStoryTitle(selectedBook.title) } }));
