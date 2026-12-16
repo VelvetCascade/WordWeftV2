@@ -792,6 +792,19 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
     );
 };
 
+const confirmedNewPrivateDrafts = (chapters: Chapter[] | undefined, prior: ReadonlySet<string>): Chapter[] | null => {
+    if (!Array.isArray(chapters)) return null;
+    const byId = new Map<string, Chapter>();
+    for (const chapter of chapters) {
+        const id = typeof chapter?.id === 'string' ? chapter.id.trim() : '';
+        if (!id || byId.has(id)) return null;
+        byId.set(id, chapter);
+    }
+    if ([...prior].some(id => !byId.has(id))) return null;
+    const added = [...byId.entries()].filter(([id]) => !prior.has(id)).map(([, chapter]) => chapter);
+    return added.every(chapter => chapter.status === 'draft' && !chapter.publishedAt) ? added : null;
+};
+
 const chapterRowTitle = (chapter: Chapter, index: number, chapterNumbersUnconfirmed = false) =>
     (typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || (chapterNumbersUnconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
 
@@ -1521,7 +1534,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         setImportNotice('');
         setImportImageNotice('');
         let uploadStarted = false;
-        const priorChapterIds = new Set(book?.chapters.map(chapter => chapter.id));
+        const priorChapterIds = new Set(book?.chapters.map(chapter => typeof chapter?.id === 'string' ? chapter.id.trim() : ''));
+        const requestScope = importFailureScope;
         try {
             validateManuscriptFile(file.name, file.size);
             setImportFileName(file.name);
@@ -1535,9 +1549,16 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 setImportPhase(phase);
                 setImportPercent(percent);
             });
+            if (currentImportFailureScope.current !== requestScope) return;
             const savedBook = result.user?.writtenBooks?.find(story => story.id === bookId);
-            if (result.user?.id !== currentUser.id || !savedBook || !Number.isSafeInteger(result.importedChapters) || result.importedChapters < 1
-                || !Array.isArray(savedBook.chapters) || savedBook.chapters.length < (book?.chapters.length ?? 0) + result.importedChapters) {
+            const added = confirmedNewPrivateDrafts(savedBook?.chapters, priorChapterIds);
+            const addedIds = new Set(added?.map(chapter => chapter.id.trim()));
+            const declared = Array.isArray(result.chapterIds) ? result.chapterIds.map(id => typeof id === 'string' ? id.trim() : '') : [];
+            const declaredIdsMatch = result.chapterIds == null || (Array.isArray(result.chapterIds)
+                && declared.length === addedIds.size && new Set(declared).size === declared.length
+                && declared.every(id => addedIds.has(id)));
+            if (result.user?.id !== currentUser.id || !added || !Number.isSafeInteger(result.importedChapters) || result.importedChapters < 1
+                || added.length !== result.importedChapters || !declaredIdsMatch) {
                 throw new Error('WordWeft couldn’t confirm the new private draft chapters. Check the chapter list before trying again.');
             }
             onUserUpdate(result.user);
@@ -1555,9 +1576,10 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 }
             }
         } catch (error) {
+            if (currentImportFailureScope.current !== requestScope) return;
             const refused = error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
             setFailedImport({
-                scope: importFailureScope, file,
+                scope: requestScope, file,
                 reason: error instanceof Error && error.message ? error.message : 'WordWeft could not confirm the manuscript import.',
                 priorChapterIds: uploadStarted && !refused ? priorChapterIds : undefined,
             });
@@ -1580,14 +1602,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             const snapshot = await api.getMe();
             if (currentImportFailureScope.current !== recovery.scope) return;
             const saved = snapshot?.writtenBooks?.find(story => story.id === bookId)?.chapters;
-            if (!snapshot || snapshot.id !== currentUser.id || !Array.isArray(saved)
-                || saved.some(chapter => typeof chapter?.id !== 'string' || !chapter.id.trim())
-                || new Set(saved.map(chapter => chapter.id)).size !== saved.length
-                || ![...recovery.priorChapterIds].every(id => saved.some(chapter => chapter.id === id))) {
-                throw new Error('Unchecked chapter list');
-            }
-            const added = saved.filter(chapter => !recovery.priorChapterIds!.has(chapter.id));
-            if (added.some(chapter => chapter.status !== 'draft' || chapter.publishedAt)) throw new Error('Unexpected chapter changes');
+            const added = confirmedNewPrivateDrafts(saved, recovery.priorChapterIds);
+            if (!snapshot || snapshot.id !== currentUser.id || !added) throw new Error('Unchecked chapter list');
             onUserUpdate(snapshot);
             if (added.length === 0) {
                 setFailedImport({ ...recovery, priorChapterIds: undefined, reason: 'No new chapters were found in the saved list. Review the file to try again.' });
