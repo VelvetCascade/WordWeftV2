@@ -803,3 +803,27 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep the format filter and settings together below the feed heading. */
+@media (min-width: 191px) and (max-width: 280px) {
+  .community-page .community-feed-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .community-page .community-feed-heading > div {
+    min-inline-size: 0;
+    flex-wrap: wrap;
+  }
+  .community-page .community-feed-heading label {
+    flex: 1 1 90px;
+    min-inline-size: 0;
+  }
+  .community-page .community-feed-heading select {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .community-page .community-feed-heading .community-icon-button {
+    flex: none;
+  }
+}
