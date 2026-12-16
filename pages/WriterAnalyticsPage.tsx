@@ -357,8 +357,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         else if (earlier && (earlier.readers !== point.readers || earlier.views !== point.views)) confirmedByDate.set(point.date, null);
     }
     const confirmedDays = [...confirmedByDate.values()].flatMap(day => day ? [day] : []);
+    // The daily endpoint includes an explicit zero for quiet days. An absent
+    // date in a partial response is not evidence that nobody read that day.
     const trendPartial = confirmedDays.length > 0
-        && (readableDays.length < inScope.length || confirmedDays.length < confirmedByDate.size);
+        && (confirmedDays.length < trendDates.size || readableDays.length < inScope.length || confirmedDays.length < confirmedByDate.size);
     const allTrendRowsOutsidePeriod = !!trendRecords?.length && inScope.length === 0;
     const trendAvailable = trendRecords !== null && (trendRecords.length === 0 || confirmedDays.length > 0);
     const trend = trendPartial
