@@ -76,9 +76,11 @@ const SpoilerDemo = () => {
     const spoilerText = useRef<HTMLSpanElement>(null);
     const spoilerButton = useRef<HTMLButtonElement>(null);
     useLayoutEffect(() => {
-        if (!revealed || !spoilerText.current || !spoilerButton.current) return;
-        const text = spoilerText.current.getBoundingClientRect();
-        const control = spoilerButton.current.getBoundingClientRect();
+        const button = spoilerButton.current;
+        if (!button || (revealed ? !spoilerText.current : document.activeElement !== button)) return;
+        const control = button.getBoundingClientRect();
+        // Hiding the revealed lines can move the still-focused control behind the header.
+        const text = revealed ? spoilerText.current?.getBoundingClientRect() ?? control : control;
         const viewportTop = window.visualViewport?.offsetTop ?? 0;
         const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
         const header = document.querySelector('.v2-nav-wrap');
