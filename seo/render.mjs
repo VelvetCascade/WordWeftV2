@@ -394,7 +394,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path : chapterListPath || '';
     const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath ? 'View published chapters' : 'Try again';
     const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${actionLabel}</a></p>` : '';
-    const previousPage = firstPageLink && route.kind === 'catalog' && route.page > 2 ? route.page - 1 : null;
+    const previousPage = firstPageLink && ['catalog', 'author'].includes(route.kind) && route.page > 2 ? route.page - 1 : null;
     const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + '?page=' + previousPage)}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
     const recoveryLinks = status === 404
@@ -468,7 +468,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       } else {
         if (route.page > 1 && !data.books.length) {
           if (!data.author) return error(404, 'Author page unavailable', 'This author page is unavailable.');
-          return error(404, 'No stories on this page', 'Go to the first page to see this author’s published stories.', { backToFirstPage: true });
+          return error(404, 'No stories on this page', route.page > 2 ? 'Try the previous page or return to the first page of this author’s stories.' : 'Go to the first page to see this author’s published stories.', { backToFirstPage: true });
         }
         const books = catalogStoryRows(data.books);
         const incompleteStories = hasIncompleteCatalogStories(data.books);
