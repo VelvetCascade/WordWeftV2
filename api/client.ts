@@ -385,7 +385,7 @@ export async function updateUserProfile(userId: string, updatedData: Partial<Use
     return updated;
 }
 
-export async function changePassword(userId: string, oldPassword_unused: string, newPassword_unused: string): Promise<User> {
+export async function changePassword(userId: string, oldPassword_unused: string, newPassword_unused: string): Promise<User | null> {
     const response = await fetch(`${API_BASE_URL}/users/me/password`, {
         method: 'PUT',
         headers: getHeaders(),
@@ -395,7 +395,9 @@ export async function changePassword(userId: string, oldPassword_unused: string,
     if (typeof receipt !== 'string' || receipt.trim() !== 'Password updated successfully.') {
         throw new ApiError('WordWeft couldn’t confirm the password change. Check whether the new password works in a separate session before trying again.', response.status, 'invalid_response');
     }
-    return (await getMe())!;
+    // The acknowledgement is authoritative. A later profile read is optional
+    // and cannot turn a completed password change into a failed one.
+    return await getMe().catch(() => null);
 }
 
 export async function markWritingDemoSeen(): Promise<User> {

@@ -486,7 +486,7 @@ const App: React.FC = () => {
   const handleChangePassword = async (oldPassword_unused: string, newPassword_unused: string) => {
     if (!currentUser) throw new Error("Not logged in");
     const updatedUser = await api.changePassword(currentUser.id, oldPassword_unused, newPassword_unused);
-    handleAccountUpdate(updatedUser);
+    if (updatedUser) handleAccountUpdate(updatedUser);
   };
 
 
