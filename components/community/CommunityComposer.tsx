@@ -227,6 +227,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const changeFormat = (type: PostType, circleId = draft.circleId) => {
     if (draftCircleUnverified) return;
     if (type !== draft.type) { setLinkedChoice(null); setPollPasteWarningIndex(null); }
+    if (draft.type === 'POLL' && type !== 'POLL') {
+      setErrors(previous => {
+        if (!previous.pollOptions) return previous;
+        const remaining = { ...previous };
+        delete remaining.pollOptions;
+        return remaining;
+      });
+    }
     const attachment = draft.attachment;
     const incompatible = attachment && (
       (type === 'RELEASE' && !attachment.owned) || (type === 'RECOMMENDATION' && attachment.owned)
