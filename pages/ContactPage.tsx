@@ -488,9 +488,16 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         first.focus();
                     }}
                     onChange={event => { setHelpPasteBlocked(false); if (composingHelp.current) setQueryComposition(event.currentTarget.value); else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query; else setQuery(event.currentTarget.value); }} placeholder="Search help topics" className="[&::-webkit-search-cancel-button]:hidden" />{(queryComposition ?? query) && <button type="button" aria-label="Clear help search" onKeyDown={event => {
-                    if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-                        || event.nativeEvent.isComposing || composingHelp.current) return;
+                    if (event.defaultPrevented || event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                        || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingHelp.current) return;
                     event.preventDefault();
+                    event.stopPropagation();
+                    if (event.repeat) return;
+                    if (helpPasteBlocked) {
+                        setHelpPasteBlocked(false);
+                        helpSearch.current?.focus();
+                        return;
+                    }
                     composingHelp.current = false;
                     setQueryComposition(null);
                     setQuery('');
