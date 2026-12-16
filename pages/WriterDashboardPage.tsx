@@ -185,6 +185,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [resolvedConversationSource, setResolvedConversationSource] = useState<string | null>(null);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
+    const [checkReportedEmptyFor, setCheckReportedEmptyFor] = useState<string | null>(null);
     // Each opening owns its own composer, even when reopening the same thread.
     const [replyTarget, setReplyTarget] = useState<{ id: string } | null>(null);
     const inboxSection = useRef<HTMLElement>(null);
@@ -243,8 +244,13 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const published = allBooks.filter(book => book.publicationStatus === 'published');
     const inboxStory = published.find(book => book.id === inboxBookId);
     const inboxStoryTitle = inboxStory ? studioStoryTitle(inboxStory.title) : null;
-    const commentTargets = writerCommentTargets(allBooks);
+    const allCommentTargets = useMemo(() => writerCommentTargets(allBooks, true), [allBooks]);
+    const initialCommentTargets = useMemo(() => allCommentTargets.filter(target => target.commentCount !== 0), [allCommentTargets]);
+    const includeReportedEmpty = checkReportedEmptyFor === currentUser.id;
+    const uncheckedChapterCount = includeReportedEmpty ? 0 : allCommentTargets.length - initialCommentTargets.length;
+    const commentTargets = includeReportedEmpty ? allCommentTargets : initialCommentTargets;
     const commentsSourceKey = JSON.stringify([currentUser.id, commentTargets]);
+    const initialCommentsSourceKey = JSON.stringify([currentUser.id, initialCommentTargets]);
     const drafts = allBooks.filter(book => book.publicationStatus === 'draft');
     const unknownPublication = allBooks.length - drafts.length - published.length;
     const reportedViews = published.map(book => studioOverviewCount(book.viewCount)).filter((count): count is number => count !== null);
@@ -484,7 +490,8 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         setCommentsLoading(true);
         setCommentsError('');
         const incompleteChapters = new Set<string>();
-        const keepEarlier = resolvedConversationSource === commentsSourceKey;
+        const keepEarlier = resolvedConversationSource === commentsSourceKey
+            || (includeReportedEmpty && resolvedConversationSource === initialCommentsSourceKey);
         loadWriterComments(commentTargets, api.getChapterComments, () => active, (bookId, chapterId) => {
             incompleteChapters.add(JSON.stringify([bookId, chapterId]));
         }).then(result => {
@@ -506,7 +513,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             setCommentsLoading(false);
         });
         return () => { active = false; };
-    }, [view, currentUser.id, commentsSourceKey, commentsRefresh]);
+    }, [view, currentUser.id, commentsSourceKey, commentsRefresh, includeReportedEmpty, initialCommentsSourceKey]);
 
     useEffect(()=>{
         setReplyTarget(null); setInboxControls(inboxControlsState(currentUser.id)); setComments([]); setCommentsError('');
@@ -599,6 +606,14 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         if (destination === request.trigger) revealPlanningFieldFeedback(destination, 'writer-inbox-request-error');
         else destination?.focus();
     }, [commentsLoading, commentsError, replyScope, view]);
+    const checkReportedEmptyChapters = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (commentsLoading || !uncheckedChapterCount) return;
+        const trigger = event.currentTarget;
+        inboxRetryFocus.current = event.detail === 0 && document.activeElement === trigger ? { scope: replyScope, trigger } : null;
+        setInboxRetrySource(JSON.stringify([currentUser.id, allCommentTargets]));
+        setCommentsLoading(true);
+        setCheckReportedEmptyFor(currentUser.id);
+    };
     const keepChosenInboxFocus = () => { positionedThread.current = inboxThreadKey; setReturnedThreadUnavailable(false); };
     useEffect(() => { setMovedReply(null); }, [replyScope]);
 
@@ -845,8 +860,12 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 }}>{(['all','new','unanswered','replied'] as WriterInboxFilter[]).map(value=>{
                     const count = filterWriterComments(comments,currentUser.id,value,inboxBookId,lastInboxVisit,repliesByThread).length;
                     const formattedInboxCount = count.toLocaleString();
-                    const badge = commentsLoading ? '…' : commentsError ? count ? `${formattedInboxCount}+` : '—' : formattedInboxCount;
-                    const description = commentsLoading ? 'Loading conversations' : commentsError ? count ?  `At least ${formattedInboxCount} ${count === 1 ? 'conversation' : 'conversations'} loaded` : 'Count unavailable' : `${formattedInboxCount} ${count === 1 ? 'conversation' : 'conversations'}`;
+                    const incompleteCount = Boolean(commentsError) || uncheckedChapterCount > 0;
+                    const badge = commentsLoading ? '…' : incompleteCount ? count ? `${formattedInboxCount}+` : '—' : formattedInboxCount;
+                    const description = commentsLoading ? 'Loading conversations' : incompleteCount
+                        ? count ? `At least ${formattedInboxCount} ${count === 1 ? 'conversation' : 'conversations'} loaded`
+                            : commentsError ? 'Count unavailable' : 'Some chapters haven’t been checked'
+                        : `${formattedInboxCount} ${count === 1 ? 'conversation' : 'conversations'}`;
                     return <button key={value} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2" data-writer-inbox-filter={value} aria-label={inboxLabels[value]} aria-describedby={`writer-inbox-count-${value}${value === "new" || value === "replied" ? " writer-inbox-filter-help" : ""}`} aria-pressed={inboxFilter===value} onClick={()=>{keepChosenInboxFocus();setInboxFilter(value);}}>{inboxLabels[value]} <small id={`writer-inbox-count-${value}`}><span aria-hidden="true">{badge}</span><span className="sr-only">{description}</span></small></button>;
                 })}</nav></div>
                 {returnedThreadUnavailable && <p role="status" className="mb-2 text-sm">That discussion is no longer shown here. Your inbox filters are still applied.</p>}
@@ -864,6 +883,10 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     setCommentsRefresh(value => value + 1);
                 }}>{retryingInbox ? 'Retrying conversations…' : 'Try again'}</button></div>}
                 {commentsLoading&&!retryingInbox&&<p role="status">Loading reader conversations…</p>}
+                {!commentsLoading && !commentsError && uncheckedChapterCount > 0 && <div className="ww-studio-alert mb-4">
+                    <p id="writer-inbox-unchecked-chapters">{uncheckedChapterCount.toLocaleString()} published {uncheckedChapterCount === 1 ? 'chapter reports' : 'chapters report'} zero comments and {uncheckedChapterCount === 1 ? 'hasn’t' : 'haven’t'} been checked.</p>
+                    <button type="button" aria-describedby="writer-inbox-unchecked-chapters" onClick={checkReportedEmptyChapters}>Check for reader comments</button>
+                </div>}
                 {inboxThread && !commentsLoading && resolvedConversationSource === commentsSourceKey && !linkedThread && <p ref={missingInboxThreadNotice} tabIndex={-1} className="mb-3 rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{commentsError ? 'This conversation isn’t in the results loaded so far.' : 'This conversation is no longer available in your inbox. You can still browse your other conversations.'}</p>}
                 {movedReply?.scope === replyScope && inboxFilter === 'unanswered' && <div className="mb-4 rounded-lg border p-4">
                     <p role="status">Reply posted. This conversation moved to Replied.</p>
@@ -896,7 +919,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     activeFilter?.focus({ preventScroll: true });
                     activeFilter?.scrollIntoView({ block: 'center' });
                 }}>Back to inbox filters <ArrowRight size={16} aria-hidden="true" /></button>}
-                {!commentsLoading && !commentsError && !inboxComments.length && <div className="ww-studio-empty"><MessageCircle size={34}/><h2 className="font-sans tracking-[-0.015em]">{comments.length?'No comments match these filters.':'No reader comments yet.'}</h2><p>{comments.length?'Try All comments or choose another story.':'Publish and share a chapter to invite a conversation.'}</p>{comments.length?<button type="button" className="ww-studio-text-link" onClick={event => {
+                {!commentsLoading && !commentsError && !inboxComments.length && <div className="ww-studio-empty"><MessageCircle size={34}/><h2 className="font-sans tracking-[-0.015em]">{comments.length ? 'No comments match these filters.' : uncheckedChapterCount ? 'No reader comments found yet.' : 'No reader comments yet.'}</h2><p>{comments.length ? 'Try All comments or choose another story.' : uncheckedChapterCount ? 'Check the remaining chapters before ruling out new comments.' : 'Publish and share a chapter to invite a conversation.'}</p>{comments.length?<button type="button" className="ww-studio-text-link" onClick={event => {
                     keepChosenInboxFocus();
                     if (event.detail === 0 && document.activeElement === event.currentTarget) inboxSection.current?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter="all"]')?.focus();
                     const hasCommentsInStory = !!inboxBookId && filterWriterComments(comments, currentUser.id, 'all', inboxBookId, lastInboxVisit, repliesByThread).length > 0;

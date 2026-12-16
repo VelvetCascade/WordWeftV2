@@ -7,6 +7,8 @@ import { ReturnNavigation } from '../components/ReturnNavigation';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import '../styles/support-v2.css';
 
+const originSummaryId = 'about-origin-summary';
+
 export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = false }) => {
     const { trackEvent } = useAnalytics();
     const [originOpen] = useState(() => readHistoryState()?.wordWeftAboutOriginOpen === true);
@@ -48,9 +50,9 @@ export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = fal
                 }} onToggle={event => {
                     if (window.location.pathname === '/about') updateHistoryState({ wordWeftAboutOriginOpen: event.currentTarget.open });
                 }}>
-                    <summary id={staticOnly ? "about-origin-summary" : undefined} className={staticOnly ? "scroll-mt-24" : undefined}>Why we started WordWeft <ChevronDown size={18} aria-hidden="true" /></summary>
+                    <summary id={originSummaryId} className="scroll-mt-24">Why we started WordWeft <ChevronDown size={18} aria-hidden="true" /></summary>
                     <div><p>We started WordWeft after seeing writers spend years building an audience on platforms where a change in policy or discovery rules could make that audience difficult to reach.</p><p>We want writers to have clear publishing tools, understandable policies and a direct way to build relationships with readers. We also want readers to have a calm place to find stories they enjoy.</p><p>WordWeft is built for readers and writers around the world. We are building it carefully, listening to the people using it and being open about what is available now and what is planned for later.</p>{staticOnly
-                    ? <a href="#about-origin-summary" className="wv-button">Back to the story heading</a>
+                    ? <a href={`#${originSummaryId}`} className="wv-button">Back to the story heading</a>
                     : <button type="button" className="wv-button" onClick={event => {
                         const disclosure = event.currentTarget.closest('details');
                         if (!disclosure) return;

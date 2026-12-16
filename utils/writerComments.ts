@@ -9,12 +9,12 @@ export interface ChapterCommentTarget {
     commentCount: number | null;
 }
 
-export function writerCommentTargets(books: readonly Book[]): ChapterCommentTarget[] {
+export function writerCommentTargets(books: readonly Book[], includeReportedEmpty = false): ChapterCommentTarget[] {
     const label = (value: unknown, fallback: string) =>
         typeof value === 'string' && value.trim() ? value : fallback;
     const knownCount = (count: unknown) => typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
     return books.filter(book => book.publicationStatus === 'published').flatMap(book =>
-        book.chapters.flatMap((chapter, index) => chapter.status === 'published' && knownCount(chapter.commentCount) !== 0 ? [{
+        book.chapters.flatMap((chapter, index) => chapter.status === 'published' && (includeReportedEmpty || knownCount(chapter.commentCount) !== 0) ? [{
             bookId: book.id,
             bookTitle: label(book.title, 'Untitled story'),
             chapterId: chapter.id,

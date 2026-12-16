@@ -47,7 +47,9 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
           && new URLSearchParams(window.location.search).get('tab') === 'chapters';
         const chapterHeading = chapterFragment
           ? ref.current?.querySelector<HTMLElement>('#published-chapters[tabindex="-1"]') : null;
-        const targetHeading = policyHeading ?? chapterHeading;
+        const aboutHeading = pathname === '/about' && hash === '#about-origin-summary'
+          ? ref.current?.querySelector<HTMLElement>('summary#about-origin-summary') : null;
+        const targetHeading = policyHeading ?? chapterHeading ?? aboutHeading;
         if (targetHeading) {
           // A fresh tab can process the fragment before the lazy page mounts.
           settled = true;
