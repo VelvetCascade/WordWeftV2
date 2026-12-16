@@ -396,9 +396,12 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   };
   const currentFilter = useRef(filter);
   currentFilter.current = filter;
-  const movedReviewRef = useRef<HTMLDivElement>(null);
+  const movedReviewRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (movedReview && document.activeElement === document.body) movedReviewRef.current?.focus();
+    const receipt = movedReviewRef.current;
+    if (!movedReview || !receipt || document.activeElement !== document.body) return;
+    receipt.focus({ preventScroll: true });
+    receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
   }, [movedReview]);
   const onUpdated = (updated: FoundingWriterApplication) => {
     if (currentFilter.current !== filter) return;
@@ -463,8 +466,9 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         <nav className="fw-admin-filters" aria-label="Filter applications by status">
           {(['ALL', 'PENDING', 'ACCEPTED', 'REJECTED'] as const).map(value => <button type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => chooseFilter(value)} key={value}>{value === 'ALL' ? 'All applications' : statusLabels[value]}</button>)}
         </nav>
-        {movedReview && <div ref={movedReviewRef} tabIndex={-1} className="fw-admin-message mb-4 rounded-lg">
-          <p role="status" className="[overflow-wrap:anywhere]">Review saved. “<bdi dir="auto">{movedReview.storyTitle}</bdi>” is now {statusLabels[movedReview.status].toLowerCase()}.</p>
+        {movedReview && <div className="fw-admin-message mb-4 rounded-lg">
+          <p ref={movedReviewRef} tabIndex={-1} role="status" className="rounded-sm font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review saved. Application is now {statusLabels[movedReview.status].toLowerCase()}.</p>
+          <p className="[overflow-wrap:anywhere]">Story: <bdi dir="auto">{movedReview.storyTitle}</bdi></p>
           <button type="button" className="fw-secondary-button" onClick={event => {
             if (event.detail === 0 && document.activeElement === event.currentTarget && dirtyReviews.current.size === 0) {
               keyboardReviewResults.current = movedReview.status;
