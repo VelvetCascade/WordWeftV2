@@ -35,8 +35,8 @@ function scheduleOffsetLabel(instant: Date): string {
     }
 }
 
-/** Find the offset used by the existing Date conversion if the local hour repeats. */
-function repeatedLocalTimeOffset(localValue: string): string | null {
+/** Find both actual instants when the browser's local clock repeats an hour. */
+function repeatedLocalTimeInstants(localValue: string): { first: Date; second: Date } | null {
     const first = new Date(localValue);
     if (!localValue || !Number.isFinite(first.getTime()) || localScheduleInputValue(first) !== localValue.slice(0, 16)) return null;
 
@@ -47,7 +47,7 @@ function repeatedLocalTimeOffset(localValue: string): string | null {
     const second = new Date(first.getTime() + offsetChange * 60 * 1000);
     if (localScheduleInputValue(second) !== localValue.slice(0, 16)) return null;
 
-    return scheduleOffsetLabel(first) || null;
+    return { first, second };
 }
 
 export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
@@ -60,6 +60,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     onClose,
 }) => {
     const [localValue, setLocalValue] = useState(() => initialScheduleInput(initialScheduledAt, isRescheduling));
+    const [occurrence, setOccurrence] = useState<'first' | 'second' | null>(null);
     const [error, setError] = useState('');
     const [errorDetail, setErrorDetail] = useState('');
     const [timeError, setTimeError] = useState('');
@@ -82,6 +83,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     useEffect(() => {
         if (isOpen) {
             setLocalValue(initialScheduleInput(initialScheduledAt, isRescheduling));
+            setOccurrence(null);
             setError('');
             setErrorDetail('');
             setTimeError('');
@@ -107,11 +109,15 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     const currentRelease = Number.isFinite(nextReleaseTime) ? new Date(nextReleaseTime) : null;
     const rawReleaseMonth = isRescheduling && typeof initialScheduledAt === 'string' ? initialScheduledAt.trim() : '';
     const currentReleaseMonth = /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(rawReleaseMonth) ? rawReleaseMonth : null;
-    const unchangedReleaseTime = !!currentRelease && localValue === localScheduleInputValue(currentRelease);
-    const repeatedOffset = unchangedReleaseTime ? null : repeatedLocalTimeOffset(localValue);
-    // A repeated wall-clock hour has two instants. Preserve the saved
-    // instant until the writer actually chooses a new date or time.
-    const selectedInstant = unchangedReleaseTime ? currentRelease : localValue ? new Date(localValue) : null;
+    const sameWallTime = !!currentRelease && localValue === localScheduleInputValue(currentRelease);
+    const repeated = repeatedLocalTimeInstants(localValue);
+    const savedOccurrence = sameWallTime && repeated && currentRelease.getTimezoneOffset() === repeated.second.getTimezoneOffset()
+        ? 'second' : 'first';
+    const selectedOccurrence = occurrence ?? savedOccurrence;
+    const unchangedReleaseTime = sameWallTime && (!repeated || selectedOccurrence === savedOccurrence);
+    // Keep the exact saved instant unless the wall time or its occurrence changes.
+    const selectedInstant = unchangedReleaseTime ? currentRelease
+        : repeated?.[selectedOccurrence] ?? (localValue ? new Date(localValue) : null);
     const normalizesToDifferentTime = !!selectedInstant && Number.isFinite(selectedInstant.getTime())
         && localScheduleInputValue(selectedInstant) !== localValue.slice(0, 16);
     const nonexistentTime = normalizesToDifferentTime && /^[1-9]\d{3}-/u.test(localValue);
@@ -119,14 +125,18 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     const selectedTime = selectedInstant && Number.isFinite(selectedInstant.getTime()) && !normalizesToDifferentTime
         ? { label: new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' }).format(selectedInstant), iso: selectedInstant.toISOString(), offset: scheduleOffsetLabel(selectedInstant) }
         : null;
+    const validatedReleaseTime = () => {
+        if (normalizesToDifferentTime) throw new Error(nonexistentTimeMessage);
+        return toUtcSchedule(selectedInstant && Number.isFinite(selectedInstant.getTime()) ? selectedInstant.toISOString() : '');
+    };
     let timeWindowHint = '';
     if (selectedInstant && !nonexistentTime && !unchangedReleaseTime && !timeError) {
-        try { toUtcSchedule(localValue); }
+        try { validatedReleaseTime(); }
         catch (reason) { timeWindowHint = reason instanceof Error ? reason.message : 'Choose a time within the release window.'; }
     }
     const timeFeedbackId = timeWindowHint ? 'chapter-release-window-hint'
         : nonexistentTime && !timeError ? 'chapter-release-nonexistent-time'
-        : repeatedOffset ? 'chapter-release-repeated-time' : null;
+        : repeated ? 'chapter-release-repeated-time' : null;
     React.useLayoutEffect(() => {
         const field = timeInput.current;
         const pane = field?.closest('form');
@@ -147,10 +157,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         if (isSubmitting || unchangedReleaseTime || (releaseSummary && (!confirmed || releaseSummary.blockedReason))) return;
         let scheduledAt: string;
         try {
-            scheduledAt = toUtcSchedule(localValue);
-            if (localScheduleInputValue(new Date(scheduledAt)) !== localValue.slice(0, 16)) {
-                throw new Error(nonexistentTimeMessage);
-            }
+            scheduledAt = validatedReleaseTime();
         } catch (failure) {
             setTimeError(failure instanceof Error ? failure.message : 'Choose a valid release time.');
             timeInput.current?.focus();
@@ -191,11 +198,12 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     aria-invalid={!!timeError || nonexistentTime || undefined}
                     type="datetime-local"
                     value={localValue}
-                    aria-describedby={`chapter-release-zone chapter-release-window${selectedTime ? ' chapter-release-selected' : ''}${repeatedOffset ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : timeWindowHint ? ' chapter-release-window-hint' : nonexistentTime ? ' chapter-release-nonexistent-time' : ''}`}
+                    aria-describedby={`chapter-release-zone chapter-release-window${selectedTime ? ' chapter-release-selected' : ''}${repeated ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : timeWindowHint ? ' chapter-release-window-hint' : nonexistentTime ? ' chapter-release-nonexistent-time' : ''}`}
                     onChange={event => {
                         const field = event.currentTarget;
                         const next = field.value;
                         if (next !== localValue) {
+                            setOccurrence(null);
                             setConfirmed(false);
                             setError('');
                             setErrorDetail('');
@@ -209,11 +217,24 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 {timeError && <div ref={timeErrorNotice} id="chapter-release-time-error" className="ww-schedule-error" role="alert">{timeError}</div>}
                 <small id="chapter-release-zone">Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
                 <small id="chapter-release-window">Choose a time at least {(2).toLocaleString()} minutes from now and within the next year.</small>
+                {repeated && <div className="my-3">
+                    <label htmlFor="chapter-release-occurrence">Release time occurrence</label>
+                    <select id="chapter-release-occurrence" aria-describedby="chapter-release-repeated-time" className="min-h-11 w-full rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" value={selectedOccurrence} disabled={isSubmitting} onChange={event => {
+                        setOccurrence(event.currentTarget.value === 'second' ? 'second' : 'first');
+                        setConfirmed(false);
+                        setTimeError('');
+                        setError('');
+                        setErrorDetail('');
+                    }}>
+                        <option value="first">First occurrence ({scheduleOffsetLabel(repeated.first)})</option>
+                        <option value="second">Second occurrence ({scheduleOffsetLabel(repeated.second)})</option>
+                    </select>
+                    <small className="mt-1 block" id="chapter-release-repeated-time">This local time occurs twice when the clocks go back. Choose the occurrence you want.</small>
+                </div>}
                 {selectedTime && <p id="chapter-release-selected" className="text-sm">Selected local time: <time dateTime={selectedTime.iso}>{selectedTime.label}</time>{selectedTime.offset && ` (${selectedTime.offset})`}</p>}
                 {timeWindowHint && <small id="chapter-release-window-hint" role="status">{timeWindowHint}</small>}
                 {nonexistentTime && !timeError && <small id="chapter-release-nonexistent-time" role="status">{nonexistentTimeMessage}</small>}
-                {repeatedOffset && <small id="chapter-release-repeated-time" role="status">This time occurs twice when the clocks go back. WordWeft uses the first occurrence ({repeatedOffset}).</small>}
-                {unchangedReleaseTime && <small id="chapter-release-unchanged">Choose a different date or time to update this schedule.</small>}
+                {unchangedReleaseTime && <small id="chapter-release-unchanged">{repeated ? 'Choose a different occurrence, date, or time to update this schedule.' : 'Choose a different date or time to update this schedule.'}</small>}
                 {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" aria-describedby="chapter-schedule-public-scope" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
 
                 {releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime && <small id="chapter-release-confirm-hint">Confirm the release details above to enable scheduling.</small>}
