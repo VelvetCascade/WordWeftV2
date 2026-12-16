@@ -970,6 +970,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const focusModeReturnRef = useRef<HTMLElement | null>(null);
     const exitFocusModeRef = useRef<HTMLButtonElement>(null);
     const moreActionsTriggerRef = useRef<HTMLButtonElement>(null);
+    const appearanceTriggerRef = useRef<HTMLButtonElement>(null);
     const enterFocusMode = (event: React.MouseEvent<HTMLButtonElement>, returnTarget = event.currentTarget) => {
         if (event.detail === 0) focusModeReturnRef.current = returnTarget;
         setIsFocusMode(true);
@@ -1247,7 +1248,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
         };
     }, [bookId, chapterContent, isChapterLoading, captureAppearanceAnchor, restoreAppearanceAnchor]);
-    const moreDialogRef = useDialog(isReaderMoreOpen, () => setIsReaderMoreOpen(false));
+    const closeReaderActions = () => {
+        setIsReaderMoreOpen(false);
+        requestAnimationFrame(() => {
+            // On desktop the compact trigger is still mounted, but hidden.
+            // Don’t disturb a control that already received focus.
+            if (moreActionsTriggerRef.current?.getClientRects().length) return;
+            const active = document.activeElement;
+            if (active !== document.body && !active?.closest('#reader-more-actions-dialog')) return;
+            const appearance = appearanceTriggerRef.current;
+            if (appearance?.getClientRects().length) appearance.focus({ preventScroll: true });
+        });
+    };
+    const moreDialogRef = useDialog(isReaderMoreOpen, closeReaderActions);
     const contentsTriggerRef = useRef<HTMLElement | null>(null);
     const contentsListPlace = useRef(0);
     const unfilteredContentsPlace = useRef<{ chapterId?: string; offset: number; scrollTop: number } | null>(null);
@@ -3218,7 +3231,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <button onClick={event => void handleToggleBookmark(event.currentTarget)} aria-disabled={readerAccountActionPending || undefined} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-70 ${isBookmarked ? 'reader-action-active' : ''}`} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : bookmarkNeedsCheck ? 'Check library bookmark' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
                             {isBookmarked ? <BookmarkIconSolid className="w-5 h-5 text-accent" /> : <BookmarkIcon className="w-5 h-5" />}
                         </button>
-                        <button onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined}><span className="reader-aa">Aa</span></button>
+                        <button ref={appearanceTriggerRef} onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined}><span className="reader-aa">Aa</span></button>
                         <button onClick={enterFocusMode} aria-label="Enter focus mode"><EyeIcon className="w-5 h-5" /></button>
                         <button onClick={openChapterShare} aria-label="Share chapter" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "reader-share-dialog" : undefined}><ShareIcon className="w-5 h-5" /></button>
                         {(!currentUser?.id || currentUser.id !== writerId) && <button onClick={handleReportChapter} aria-label={currentUser ? 'Report chapter' : 'Sign in to report chapter'} className="reader-report-button"><Flag className="w-4 h-4" /></button>}
@@ -3228,7 +3241,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 </div>
             </header>
 
-            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setIsReaderMoreOpen(false); }}><div className="reader-more-panel" id="reader-more-actions-dialog" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={() => setIsReaderMoreOpen(false)}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(moreActionsTriggerRef.current); }} disabled={readerAccountActionPending} aria-busy={!!bookmarkPendingLabel}><BookmarkIcon className="w-5 h-5" />{bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save to library' : bookmarkNeedsCheck ? 'Check library bookmark' : isBookmarked ? 'Remove from library' : 'Save to library')}</button><button aria-haspopup="dialog" onClick={event => { setIsReaderMoreOpen(false); openPassageFind(event); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button aria-haspopup="dialog" onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button>{(!currentUser?.id || currentUser.id !== writerId) && <button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button>}</div></div>}
+            {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) closeReaderActions(); }}><div className="reader-more-panel" id="reader-more-actions-dialog" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={closeReaderActions}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(moreActionsTriggerRef.current); }} disabled={readerAccountActionPending} aria-busy={!!bookmarkPendingLabel}><BookmarkIcon className="w-5 h-5" />{bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save to library' : bookmarkNeedsCheck ? 'Check library bookmark' : isBookmarked ? 'Remove from library' : 'Save to library')}</button><button aria-haspopup="dialog" onClick={event => { setIsReaderMoreOpen(false); openPassageFind(event); }}><Search className="w-5 h-5" aria-hidden="true" />Passages & find</button><button aria-haspopup="dialog" onClick={() => { setIsReaderMoreOpen(false); openChapterShare(); }}><ShareIcon className="w-5 h-5" />Share chapter</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button>{(!currentUser?.id || currentUser.id !== writerId) && <button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter(); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button>}</div></div>}
 
             {isFocusMode && (
                 <button ref={exitFocusModeRef} className="reader-focus-exit" aria-keyshortcuts={singleKeyShortcuts ? 'F' : undefined} onClick={() => setIsFocusMode(false)}>
