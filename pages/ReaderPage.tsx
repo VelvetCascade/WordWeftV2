@@ -3440,7 +3440,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         alternative={alternateChapter && alternateChapterIndex >= 0 ? {
                             href: readerChapterPath(book.id, alternateChapter.id),
                             access: alternateChapter.accessLabel === 'FULL' ? 'FULL' : alternateChapter.accessLabel === 'PREVIEW' ? 'PREVIEW' : 'UNKNOWN',
-                            title: knownChapterTitle(alternateChapter.title) || `Chapter ${(alternateChapterIndex + 1).toLocaleString()}`,
+                            title: chapterDestinationTitle(alternateChapterIndex, Boolean(book.chapterRosterIncomplete)),
                             onOpen: keyboard => goToChapter(alternateChapterIndex, keyboard),
                         } : undefined}
                     />
