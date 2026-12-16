@@ -9,7 +9,7 @@ import {
 
 export type AdminActionTarget = {
   kind: 'USER' | 'BOOK'; id: string; label: string;
-  action: AdminModerationDecision['action']; reportId?: string;
+  action: AdminModerationDecision['action']; reportId?: string; authorName?: string;
 };
 
 const inputLimits = { reason: 1000, note: 2000 } as const;
@@ -92,13 +92,18 @@ export const AdminDecisionModal: React.FC<{
   return <><div className="ac-dialog-backdrop" inert={confirmDiscard || undefined} onMouseDown={event => {
     if (event.target === event.currentTarget) requestClose();
   }}>
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ac-decision-heading" className="ac-dialog">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ac-decision-heading" aria-describedby={target.kind === 'BOOK' ? 'ac-decision-target' : undefined} className="ac-dialog">
       <header className="ac-dialog-header"><div><span className="ac-kicker">ADMINISTRATOR ACTION</span>
         <h2 id="ac-decision-heading" tabIndex={-1} data-dialog-focus-if-clipped>{target.action === 'SUSPEND' ? 'Suspend member' :
           target.action === 'REINSTATE' ? 'Reinstate member' :
           target.action === 'REMOVE' ? 'Remove story from public view' : 'Restore story visibility'}</h2>
       </div><button type="button" className="ac-dialog-close" aria-label="Close dialog" onClick={requestClose} disabled={saving}><X size={19} /></button></header>
-      <p className="ac-dialog-target">{target.kind === 'BOOK' ? 'Story' : 'Account'}: <strong><bdi dir="auto">{target.label}</bdi></strong></p>
+      <p id="ac-decision-target" className="ac-dialog-target [overflow-wrap:anywhere]">{target.kind === 'BOOK' ? 'Story' : 'Account'}: <strong><bdi dir="auto">{target.label}</bdi></strong>
+        {target.kind === 'BOOK' && <>
+          {' '}<span className="block font-normal">{target.authorName ? <>Author: <bdi dir="auto">{target.authorName}</bdi></> : 'Author unavailable'}</span>
+          {' '}<span className="block font-normal">Story ID: <bdi dir="ltr">{target.id}</bdi></span>
+        </>}
+      </p>
       <div className="ac-dialog-explainer">
         {isRemoval ? <AlertTriangle size={21} /> : <CheckCircle2 size={21} />}
         <p>{target.action === 'SUSPEND' ? 'This person will be signed out and unable to log in. Their books and content are not deleted.'
