@@ -1899,7 +1899,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         ? manuscriptPlainText(rawContentNote) : decodeLegacyStoryText(rawContentNote);
     const storyWarningLabels = [...new Set((book.contentWarnings ?? []).map(displayContentWarning))];
     const tagKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
-    const shownTagKeys = new Set(book.genres.map(tagKey));
+    const displayStoryGenres = book.genres.flatMap(value => {
+        const label = decodeLegacyStoryText(value).trim();
+        return label ? [{ value, label }] : [];
+    }).filter((genre, index, genres) =>
+        genres.findIndex(other => tagKey(other.label) === tagKey(genre.label)) === index);
+    const shownTagKeys = new Set(displayStoryGenres.flatMap(genre => [tagKey(genre.value), tagKey(genre.label)]));
     const displayTags = (Array.isArray(book.tags) ? book.tags : [book.tags])
         .filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
         .map(tag => tag.trim().replace(/^#+\s*/, ''))
@@ -1986,8 +1991,6 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const formattedRating = typeof rating === 'number' && Number.isFinite(rating) && rating >= 1 && rating <= 5
         ? rating < 5 && rating >= 4.995 ? `Almost ${(5).toLocaleString()}` : rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 }) : null;
     const formatMetric = (value: unknown) => readStoryCounter(value)?.toLocaleString() ?? 'Unavailable';
-    const displayStoryGenres = book.genres.map(genre => genre.trim()).filter((genre, index, genres) =>
-        genres.findIndex(other => other.trim().normalize('NFC').toLowerCase() === genre.trim().normalize('NFC').toLowerCase()) === index);
     const readingStatusKey = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
     const readingStatusLabel = readingStatusKey === 'ongoing' ? 'Ongoing' : readingStatusKey === 'hiatus' ? 'Hiatus' : readingStatusKey === 'completed' ? 'Completed' : 'Status unavailable';
     const storyAuthor = book.author;
@@ -2103,12 +2106,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             </div>
 
             <div className="container mx-auto px-4 sm:px-6 py-12">
-                <nav className="ww-story-breadcrumb max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center max-[640px]:[&_a]:min-w-[44px] max-[640px]:[&_a]:justify-center" aria-label="Breadcrumb"><a href="/category">Read</a><span aria-hidden="true">›</span>{displayStoryGenres[0] && <><a dir="auto" href={`/genre/${encodeURIComponent(displayStoryGenres[0])}`}>{displayStoryGenres[0]}</a><span aria-hidden="true">›</span></>}<span dir="auto" aria-current="page">{storyDisplayTitle}</span></nav>
+                <nav className="ww-story-breadcrumb max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center max-[640px]:[&_a]:min-w-[44px] max-[640px]:[&_a]:justify-center" aria-label="Breadcrumb"><a href="/category">Read</a><span aria-hidden="true">›</span>{displayStoryGenres[0] && <><a dir="auto" href={`/genre/${encodeURIComponent(displayStoryGenres[0].value)}`}>{displayStoryGenres[0].label}</a><span aria-hidden="true">›</span></>}<span dir="auto" aria-current="page">{storyDisplayTitle}</span></nav>
                 <section className="ww-story-hero-v2">
                     <div className="ww-story-art-column">
                         <ResilientImage src={book.coverUrl} alt="" aria-hidden="true" fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
                         <div className="ww-story-art-caption"><span className="ww-page-eyebrow">The story at a glance</span></div>
-                        <div className="ww-story-genre-tags max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated === true && <AIBadge />}{displayStoryGenres.map(genre => <a dir="auto" key={genre} href={`/genre/${encodeURIComponent(genre)}`}>{genre}</a>)}<span>{readingStatusLabel}</span></div>
+                        <div className="ww-story-genre-tags max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated === true && <AIBadge />}{displayStoryGenres.map(genre => <a dir="auto" key={genre.value} href={`/genre/${encodeURIComponent(genre.value)}`}>{genre.label}</a>)}<span>{readingStatusLabel}</span></div>
                     </div>
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
