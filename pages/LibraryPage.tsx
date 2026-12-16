@@ -1222,6 +1222,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     && error.status < 500 && ![404, 408].includes(error.status);
                 if (refused) setLibraryActionError(error.message || 'The story could not be removed.');
                 else removalUnconfirmed();
+            } else if (error instanceof api.ApiError && error.code === 'invalid_response') {
+                setLibraryActionError('WordWeft couldn’t confirm the reset. Close this and reopen your library to check your reading place before restarting again.');
             } else setLibraryActionError('Reading progress could not be restarted. You can try again.');
         } finally {
             setLibraryActionBusy(false);

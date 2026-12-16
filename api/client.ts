@@ -996,7 +996,12 @@ export async function clearReadingProgress(userId: string, bookId: string): Prom
         if (headers.Authorization !== getHeaders().Authorization) throw new ApiError('Your account changed. Reopen the library in your current account.', 409, 'session_changed');
         const response = await fetch(`${API_BASE_URL}/reading/progress/${bookId}`, { method: 'DELETE', headers });
         if (headers.Authorization !== getHeaders().Authorization) throw new ApiError('Your account changed. Reopen the library in your current account.', 409, 'session_changed');
-        await handleResponse(response, { allowEmpty: true, allowNull: true });
+        const receipt = await handleResponse(response, { allowEmpty: true, allowNull: true });
+        // This endpoint acknowledges with an empty body (or a null receipt).
+        // An unrelated successful response must not erase the displayed reading place.
+        if (receipt !== null) {
+            throw new ApiError('The response did not confirm the reading progress reset.', response.status, 'invalid_response');
+        }
         state.version++;
         state.server = null;
         state.pending.clear();
