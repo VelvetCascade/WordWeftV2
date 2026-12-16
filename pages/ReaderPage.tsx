@@ -2080,7 +2080,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [isTocVisible, currentUser?.id, bookId]);
 
 
-    const keyboardChapterTarget = useRef<string | null>(null);
+    const [contentsEntryChapter] = useState(() => {
+        const target = readHistoryState().wordWeftContentsEntry;
+        return !isCurrentHistoryTraversal() && target?.path === routePath() && target?.chapterId === chapterId ? chapterId ?? null : null;
+    });
+    const keyboardChapterTarget = useRef<string | null>(contentsEntryChapter);
+    useLayoutEffect(() => {
+        if (contentsEntryChapter) updateHistoryState({ wordWeftContentsEntry: undefined });
+    }, [contentsEntryChapter]);
     const keyboardAccessCheckChapter = useRef<string | null>(null);
     const accessCheckButton = useRef<HTMLButtonElement>(null);
     const chapterHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -2103,6 +2110,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         keyboardChapterTarget.current = focusHeading ? book.chapters[index].id : null;
         setCurrentChapterIndex(index);
         replaceReaderChapter(book.id, index, book.chapters[index].id);
+    };
+
+    const openChapterFromContents = (index: number, keyboard: boolean) => {
+        const destination = book?.chapters[index];
+        if (!book || !destination || destination.status !== 'published' || index === currentChapterIndex) return;
+        saveProgress();
+        trackEvent('reading', 'chapter_navigate', index > currentChapterIndex ? 'next' : 'prev', undefined, { bookId: book.id, fromChapter: currentChapterIndex, toChapter: index });
+        const path = readerChapterPath(book.id, destination.id);
+        // An explicit Contents link behaves like a link; consecutive Next/Previous
+        // reading still shares one history entry rather than filling the Back stack.
+        navigatePath(path, false, () => {
+            if (keyboard) updateHistoryState({ wordWeftContentsEntry: { path, chapterId: destination.id } });
+        });
     };
 
     const handleAuthenticate = (authView: ReaderAuthView, discussionCommentId?: string) => {
@@ -2673,7 +2693,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 <a {...item} href={readerChapterPath(book.id, chap.id)} onClick={event => {
                                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                                     event.preventDefault();
-                                    goToChapter(index, event.detail === 0);
+                                    openChapterFromContents(index, event.detail === 0);
                                     setIsTocVisible(false);
                                 }}>{label}</a>
                             ) : <button {...item} type="button" disabled>{label}</button>}</li>;
@@ -3481,7 +3501,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     return released ? <a key={item.id} data-contents-chapter-id={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {
                         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                         event.preventDefault();
-                        goToChapter(index, event.detail === 0);
+                        openChapterFromContents(index, event.detail === 0);
                     }}>{row}</a> : unavailable;
                 })}</nav>
                 <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollPercent} of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" aria-valuetext={`${displayScrollPercent} of this chapter`} /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
