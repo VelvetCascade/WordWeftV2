@@ -16,7 +16,7 @@ const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  if (!/<(?:span|details|pre|table|ol|ul|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
@@ -72,6 +72,10 @@ const chapterPreviewParagraphs = content => {
     if (['thead', 'tbody', 'tfoot', 'tr'].includes(tag)) return `<${tag}>${node.children.map(child => tableMarkup(child, notes)).join('')}</${tag}>`;
     return '';
   };
+  const authoredOrdinal = (raw, name) => {
+    const text = raw?.trim() ?? '';
+    return /^-?\d{1,6}$/.test(text) ? ` ${name}="${Number(text)}"` : '';
+  };
   const project = (node, notes) => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
     if (node.type !== 'tag') return [];
@@ -97,6 +101,18 @@ const chapterPreviewParagraphs = content => {
         noteLinks.set(token, `<sup><a id="preview-note-ref-${id}" href="#preview-footnote-${id}" aria-label="Footnote ${number}">${number}</a></sup>`);
         return [token];
       }
+    }
+    if (node.name === 'ol' || node.name === 'ul') {
+      changed = true;
+      const tag = node.name;
+      const items = node.children.filter(child => child.type === 'tag' && child.name === 'li').map(child => {
+        const value = tag === 'ol' ? authoredOrdinal(child.attribs.value, 'value') : '';
+        return `<li${value} dir="auto">${renderChunks(child.children.flatMap(part => project(part, notes)))}</li>`;
+      }).join('');
+      if (!items) return [];
+      const start = tag === 'ol' ? authoredOrdinal(node.attribs.start, 'start') : '';
+      const reversed = tag === 'ol' && Object.hasOwn(node.attribs, 'reversed') ? ' reversed' : '';
+      return [{ html: `<${tag} class="seo-preview-list"${start}${reversed}>${items}</${tag}>` }];
     }
     if (node.name === 'table') {
       changed = true;
