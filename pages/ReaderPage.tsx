@@ -1932,13 +1932,23 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [bookId, chapter?.id, currentUser?.id, chapterContent?.access, isChapterLoading, resumedChapterId, calculateProgress]);
 
     useEffect(() => {
+        const access = chapterContent?.access;
+        if (!quietControls || !chapter || isChapterLoading || (access !== 'FULL' && access !== 'PREVIEW')) return;
+        lastScrollY.current = window.scrollY;
+        const updateQuietControls = () => {
+            const scrollY = window.scrollY;
+            const focusedControl = keyboardNavigationRef.current && document.activeElement?.closest('.reader-dock,.reader-header,.reader-tools-panel');
+            setIsToolbarVisible(!!focusedControl || !(scrollY > lastScrollY.current && scrollY > 100));
+            lastScrollY.current = scrollY;
+        };
+        window.addEventListener('scroll', updateQuietControls, { passive: true });
+        return () => window.removeEventListener('scroll', updateQuietControls);
+    }, [chapter?.id, chapterContent?.access, isChapterLoading, quietControls]);
+
+    useEffect(() => {
         if (!chapter || chapterContent?.access !== 'FULL' || isChapterLoading) return;
         const handleScroll = () => {
             observeProgress();
-            const scrollY = window.scrollY;
-            const focusedControl = keyboardNavigationRef.current && document.activeElement?.closest('.reader-dock,.reader-header,.reader-tools-panel');
-            setIsToolbarVisible(!quietControls || !!focusedControl || !(scrollY > lastScrollY.current && scrollY > 100));
-            lastScrollY.current = scrollY;
             if (saveProgressTimeoutRef.current === null) {
                 saveProgressTimeoutRef.current = window.setTimeout(() => {
                     saveProgressTimeoutRef.current = null;
@@ -1962,7 +1972,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             // The DOM may already show a different chapter; flush the observed chapter, never measure it here.
             saveProgress(false);
         };
-    }, [chapter?.id, chapterContent?.access, currentUser?.id, isChapterLoading, saveProgress, observeProgress, quietControls]);
+    }, [chapter?.id, chapterContent?.access, currentUser?.id, isChapterLoading, saveProgress, observeProgress]);
 
     useEffect(() => {
         const handleReaderShortcuts = (event: KeyboardEvent) => {
