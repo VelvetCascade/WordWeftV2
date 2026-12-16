@@ -153,14 +153,16 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
             if (domNode.type === 'tag' && domNode.name === 'table') {
                 return <ReaderTable {...attributesToProps(domNode.attribs)}>{domToReact(domNode.children, options)}</ReaderTable>;
             }
-            if (domNode.type === 'tag' && domNode.name === 'p') {
+            let inferProseDirection = false;
+            if (domNode.type === 'tag' && /^(p|h[1-6])$/.test(domNode.name)) {
                 // Match Reader: infer direction only where the draft has not set it.
                 let directedAncestor = domNode;
                 while (directedAncestor && !directedAncestor.attribs?.dir &&
                     !/(?:^|;)\s*direction\s*:/i.test(directedAncestor.attribs?.style ?? '')) {
                     directedAncestor = directedAncestor.parent;
                 }
-                if (!directedAncestor) {
+                inferProseDirection = !directedAncestor;
+                if (domNode.name === 'p' && inferProseDirection) {
                     return <p {...attributesToProps(domNode.attribs)} dir="auto">{domToReact(domNode.children, options)}</p>;
                 }
             }
@@ -269,7 +271,10 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
             // Use the live reader's paragraph rhythm and drop cap, preserving
             // manuscript formatting without exposing paragraph comment actions.
             if (domNode.type === 'tag' && ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'pre'].includes(domNode.name)) {
-                return <div className="reader-comment-block mb-6">{React.createElement(domNode.name, attributesToProps(domNode.attribs), domToReact(domNode.children, options))}</div>;
+                return <div className="reader-comment-block mb-6">{React.createElement(domNode.name, {
+                    ...attributesToProps(domNode.attribs),
+                    ...(inferProseDirection ? { dir: 'auto' } : {}),
+                }, domToReact(domNode.children, options))}</div>;
             }
         }
     };
