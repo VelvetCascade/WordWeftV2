@@ -172,7 +172,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const pendingOpeningLikesRef = useRef(new Set<string>());
     const [pendingOpeningLikes, setPendingOpeningLikes] = useState<Set<string>>(new Set());
     const [reactionError, setReactionError] = useState<{ bookId: string; chapterId: string; message: string; needsCheck?: boolean } | null>(null);
-    const [reactionReceipt, setReactionReceipt] = useState<{ openingKey: string; liked: boolean } | null>(null);
+    const [reactionReceipt, setReactionReceipt] = useState<{ openingKey: string; liked: boolean; removed?: boolean } | null>(null);
 
     const tasteDialog = useRef<HTMLDialogElement>(null);
     const tasteSearch = useRef<HTMLInputElement>(null);
@@ -207,13 +207,17 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
 
     const current = cards[index];
     const currentOpeningKey = current ? hookOpeningKey(current) : '';
+    const activeOpeningReactionKey = useRef(currentOpeningKey);
+    activeOpeningReactionKey.current = currentOpeningKey;
     const openingAuthorId = typeof current?.authorId === 'string' && current.authorId.trim() ? current.authorId.trim() : null;
     const currentReactionError = current && reactionError?.bookId === current.bookId && reactionError.chapterId === current.chapterId ? reactionError : null;
     const checkingReaction = currentReactionError?.needsCheck === true;
+    const currentReactionReceipt = reactionReceipt?.openingKey === currentOpeningKey ? reactionReceipt : null;
     useLayoutEffect(() => {
         const trigger = openingReactionButton.current;
-        if (currentReactionError && trigger) revealPlanningFieldFeedback(trigger, 'hook-opening-reaction-error');
-    }, [currentReactionError]);
+        if (trigger && currentReactionError) revealPlanningFieldFeedback(trigger, 'hook-opening-reaction-error');
+        else if (trigger && currentReactionReceipt) revealPlanningFieldFeedback(trigger, 'hook-opening-reaction-receipt');
+    }, [currentReactionError, currentReactionReceipt]);
     const saveOpeningReturn = useCallback((target?: 'card' | 'link' | 'author') => {
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftHookReturn: target && current && entryId
@@ -587,7 +591,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 return next;
             });
             setReactionError(previous => isSameReaction(previous) ? null : previous);
-            setReactionReceipt({ openingKey: key, liked: chapter.isLiked });
+            if (activeOpeningReactionKey.current === key) setReactionReceipt({ openingKey: key, liked: chapter.isLiked });
             const journey = readHookFeedJourney(viewerId);
             if (journey && hookOpeningKey(journey.card) === key) {
                 journeyRef.current = writeHookFeedJourney({
@@ -637,6 +641,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
             }
             setCards(previous => previous.map(card => hookOpeningKey(card) === currentOpeningKey ? { ...card, likesCount: chapter.likesCount, liked: chapter.isLiked } : card));
             setLiked(previous => { const next = new Set(previous); chapter.isLiked ? next.add(currentOpeningKey) : next.delete(currentOpeningKey); return next; });
+            if (activeOpeningReactionKey.current === currentOpeningKey) {
+                setReactionReceipt({ openingKey: currentOpeningKey, liked: chapter.isLiked, removed: !chapter.isLiked });
+            }
             const currentJourney = readHookFeedJourney(viewerId);
             if (currentJourney && hookOpeningKey(currentJourney.card) === currentOpeningKey) {
                 journeyRef.current = writeHookFeedJourney({
@@ -862,7 +869,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                             : <div className="wv-hook-excerpt-wrap"><p className="wv-hint">Opening preview unavailable</p></div>}
                         <div className="wv-hook-bottom"><div className="wv-hook-tags"><div>{previewOpeningGenres.map(genre => <span key={genre}><bdi dir="auto">{genre}</bdi></span>)}</div><button ref={openingReactionButton} type="button" aria-disabled={currentLikePending || undefined} aria-busy={currentLikePending} aria-describedby={currentReactionError ? "hook-opening-reaction-error" : undefined} onClick={() => void toggleLike()} className={`wv-hook-like ${liked.has(currentOpeningKey) ? 'is-liked' : ''}`} aria-pressed={currentUser && !checkingReaction ? liked.has(currentOpeningKey) : undefined} aria-label={!currentUser ? 'Sign in to like this opening' : checkingReaction ? 'Check this opening’s reaction' : liked.has(currentOpeningKey) ? 'Unlike this opening' : 'Like this opening'} aria-description={checkingReaction ? undefined : openingLikeCount === null ? 'Like total unavailable' : `${openingLikeCount} ${numericOpeningLikeCount === 1 ? 'like' : 'likes'}`}><Heart size={17} fill={liked.has(currentOpeningKey) ? 'currentColor' : 'none'} /> {currentUser ? checkingReaction ? currentLikePending ? 'Checking…' : 'Check reaction' : openingLikeCount ?? (liked.has(currentOpeningKey) ? 'Liked' : 'Like') : 'Sign in to like'}{currentLikePending && !checkingReaction && <span>Saving…</span>}</button></div>
                             {currentReactionError && <p id="hook-opening-reaction-error" className="wv-error wv-hook-reaction-error [overflow-wrap:anywhere]" role="alert" dir="auto">{currentReactionError.message}</p>}
-                            {reactionReceipt?.openingKey === currentOpeningKey && <p role="status" className="wv-hint">{reactionReceipt.liked ? 'Your like is saved.' : 'This opening isn’t liked.'}</p>}
+                            <p id="hook-opening-reaction-receipt" role="status" aria-atomic="true" className={currentReactionReceipt ? 'wv-hint' : 'm-0'}>{currentReactionReceipt ? currentReactionReceipt.liked ? 'Your like is saved.' : currentReactionReceipt.removed ? 'Your like was removed.' : 'This opening isn’t liked.' : null}</p>
                             <div className="wv-hook-actions"><button type="button" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) restoreOpeningFocus.current = event.currentTarget;
                                 advance();
