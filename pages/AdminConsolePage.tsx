@@ -29,6 +29,7 @@ const adminNumberFormat = new Intl.NumberFormat();
 const number = (value: number | null | undefined) => adminNumberFormat.format(value ?? 0);
 const isKnownCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const storyCount = (value: unknown) => isKnownCount(value) ? number(value) : 'Unavailable';
+const reportTicketLabel = (report?: AdminReport) => typeof report?.ticketNumber === 'string' ? report.ticketNumber.trim() : '';
 const calendarOnlyDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 const recordedDate = (value: unknown) => {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -508,7 +509,8 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
 
   const review = async (id: string, status: 'RESOLVED' | 'DISMISSED', trigger: HTMLButtonElement, keyboard: boolean) => {
     if (reviewId !== id || reason.trim().length < 10 || saving) return;
-    if (!window.confirm(`Mark this report as ${status.toLowerCase()}? This action will be recorded.`)) return;
+    const ticket = reportTicketLabel(reports?.items.find(report => report.id === id));
+    if (!window.confirm(`Mark ${ticket ? `report ${ticket}` : 'this report'} as ${status.toLowerCase()}? This action will be recorded.`)) return;
     activeReviewAction.current = trigger;
     setSaving(true); setActionMessage(''); setReviewError('');
     try {
@@ -638,6 +640,8 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               const title = typeof report.targetTitle === 'string' ? decodeDisplayEntities(report.targetTitle).trim() : '';
               const reportedName = typeof report.reportedUsername === 'string' ? decodeDisplayEntities(report.reportedUsername).trim() : '';
               const reporterName = typeof report.reporterUsername === 'string' ? decodeDisplayEntities(report.reporterUsername).trim() : '';
+              const ticket = reportTicketLabel(report);
+              const reviewContextId = `ac-review-context-${encodeURIComponent(report.id)}`;
               const decisionKnown = report.status === 'RESOLVED' || report.status === 'DISMISSED';
               const statusKnown = report.status === 'PENDING' || decisionKnown;
               return <article key={report.id} className="ac-report">
@@ -651,9 +655,9 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                   label: report.targetType === 'USER' ? reportedName || title || report.targetId : title || report.targetId,
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
                 })}>{report.targetType === 'BOOK' ? 'Remove reported story' : 'Suspend reported account'} <ArrowRight size={15} /></button>}
-                {reviewId === report.id ? <div className="ac-review-form"><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
+                {reviewId === report.id ? <div className="ac-review-form"><p id={reviewContextId} className="mb-2 text-sm font-semibold [overflow-wrap:anywhere]">{ticket ? <>Reviewing report <bdi dir="auto">{ticket}</bdi></> : 'Reviewing this report'}{title && <> · <bdi dir="auto">{title}</bdi></>}</p><label htmlFor="ac-reason">Decision reason (required, minimum 10 characters)</label>
                   <textarea id="ac-reason" ref={reviewReasonField} dir="auto" className="text-start [unicode-bidi:plaintext]" disabled={saving} maxLength={REPORT_REASON_MAX} value={reason}
-                    aria-describedby={['ac-reason-count', reasonPasteBlocked ? 'ac-reason-paste' : '', reviewError ? 'ac-review-error' : ''].filter(Boolean).join(' ')}
+                    aria-describedby={[reviewContextId, 'ac-reason-count', reasonPasteBlocked ? 'ac-reason-paste' : '', reviewError ? 'ac-review-error' : ''].filter(Boolean).join(' ')}
                     onChange={event => { setReportReason(report.id, event.target.value); setReviewError(''); setReasonPasteBlocked(false); }}
                     onKeyDown={event => {
                       if (!reasonPasteBlocked || event.key !== 'Escape' || event.defaultPrevented || event.altKey || event.ctrlKey
@@ -678,8 +682,8 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                       reviewReasonField.current?.focus({ preventScroll: true });
                     }}>Dismiss paste warning</button>
                   </p>}
-                  <div><button type="button" className="ac-primary aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={saving ? "ac-review-progress" : reviewError ? "ac-review-error" : undefined} onClick={event => void review(report.id, 'RESOLVED', event.currentTarget, event.detail === 0)}><CheckCircle2 size={16} /> Resolve</button>
-                  <button type="button" className="aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={saving ? "ac-review-progress" : reviewError ? "ac-review-error" : undefined} onClick={event => void review(report.id, 'DISMISSED', event.currentTarget, event.detail === 0)}><XCircle size={16} /> Dismiss</button>
+                  <div><button type="button" className="ac-primary aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={[reviewContextId, saving ? "ac-review-progress" : reviewError ? "ac-review-error" : ""].filter(Boolean).join(" ")} onClick={event => void review(report.id, 'RESOLVED', event.currentTarget, event.detail === 0)}><CheckCircle2 size={16} /> Resolve</button>
+                  <button type="button" className="aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={[reviewContextId, saving ? "ac-review-progress" : reviewError ? "ac-review-error" : ""].filter(Boolean).join(" ")} onClick={event => void review(report.id, 'DISMISSED', event.currentTarget, event.detail === 0)}><XCircle size={16} /> Dismiss</button>
                   <button type="button" disabled={saving} onClick={event => {
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'trigger' };
                     setReviewId(null); setReportReason(report.id, ''); setReasonPasteBlocked(false);
