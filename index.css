@@ -887,6 +887,7 @@ ul.seo-preview-list { list-style:disc; }
 .rte-resizable-image figcaption { margin-top: 8px; color: #8c7a72; font: 600 .68rem/1.35 'Rubik', sans-serif; text-align: center; }
 .dark .rte-image-controls { border-color: #54433c; background: #2a211d; }
 .dark .rte-image-controls button { color: #d9c9c1; }
+.dark .rte-image-controls button:is(.active, :hover) { color: #fff; }
 .rte-content img[data-width] { display: block; max-width: 100%; height: auto; }
 .rte-content img[data-align="left"] { margin-left: 0; margin-right: auto; }
 .rte-content img[data-align="center"] { margin-left: auto; margin-right: auto; }
