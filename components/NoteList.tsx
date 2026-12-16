@@ -79,6 +79,24 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
         {!open && <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{matchExcerpt ?? excerpt + '…'}</p>}
     </>;
 }
+function focusVisibleNoteTarget(target: HTMLElement) {
+    target.focus({ preventScroll: true });
+    const rect = target.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    const sheet = target.closest<HTMLElement>('.ww-editor-mobile-sheet');
+    const pinned = sheet?.querySelector(':scope > header');
+    if (sheet && pinned) {
+        const bounds = sheet.getBoundingClientRect();
+        const top = Math.max(bounds.top, pinned.getBoundingClientRect().bottom) + 4;
+        const bottom = Math.min(bounds.bottom, height) - 4;
+        const shift = rect.top < top || rect.height > bottom - top
+            ? rect.top - top : Math.max(0, rect.bottom - bottom);
+        if (shift) sheet.scrollBy({ top: shift, behavior: 'instant' });
+    } else if (rect.top < 96 || rect.bottom > height - 68) {
+        target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+}
+
 export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, chapterTitle, compact = false, initialScope, onScopeChange }) => {
     const availableChapterId = chapterId && chapterId !== 'new' ? chapterId : undefined;
     const [scope, setScope] = useState<'story' | 'chapter'>(initialScope || (availableChapterId ? 'chapter' : 'story'));
@@ -99,10 +117,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         if (document.activeElement !== document.body) return;
         const target = opener?.isConnected ? opener : addNoteButton.current;
         if (!target) return;
-        target.focus({ preventScroll: true });
-        const bounds = target.getBoundingClientRect();
-        const height = window.visualViewport?.height ?? window.innerHeight;
-        if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        focusVisibleNoteTarget(target);
     }, [editing]);
     const openNoteEditor = (target: Note | 'new', opener: HTMLButtonElement) => {
         noteEditorOpener.current = opener;
@@ -307,10 +322,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                 const target = noteSearchResults.current?.querySelector<HTMLElement>('[data-note-result-title]') ?? noNoteSearchMatches.current;
                 if (!target) return;
                 event.preventDefault();
-                target.focus({ preventScroll: true });
-                const rect = target.getBoundingClientRect();
-                const height = window.visualViewport?.height ?? window.innerHeight;
-                if (rect.top < 96 || rect.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+                focusVisibleNoteTarget(target);
             }} /></label>{compositionDraft === null && query && visibleNotes.length > 0 && <button type="button" aria-label="Clear notes search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-4" onClick={() => {
             setQuery('');
             noteSearch.current?.focus();
