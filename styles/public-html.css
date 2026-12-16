@@ -299,3 +299,8 @@
   font-size: 0.85em;
   line-height: 1.4;
 }
+
+.seo-book-header .seo-story-preview-note {
+  margin-block: 0.75rem 0;
+  font-size: 0.875rem;
+}

@@ -348,10 +348,12 @@ export function renderPublicBody(route, data) {
   const storyGuidance = storyWarning || storyDisclaimer
     ? `<aside class="seo-content-notes" aria-label="Story guidance">${storyWarning}${storyDisclaimer ? `<div>${storyDisclaimer}</div>` : ''}</aside>`
     : '';
-  const openPreview = chapters[0]?.access === 'PREVIEW' ? undefined : chapters.find(chapter => chapter.access === 'PREVIEW');
-  const startReading = chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}">${incompleteChapterList
-    ? chapters[0].access === 'PREVIEW' ? 'Preview first listed chapter' : 'Open first listed chapter (sign-in required)'
-    : chapters[0].access === 'PREVIEW' ? 'Start reading →' : 'First chapter: sign in required'}</a>` : '';
+  const startsWithPreview = chapters[0]?.access === 'PREVIEW';
+  const openPreview = startsWithPreview ? undefined : chapters.find(chapter => chapter.access === 'PREVIEW');
+  const previewNote = startsWithPreview ? '<p id="seo-story-preview-note" class="seo-story-preview-note">Start with the opening preview. Sign in to keep reading.</p>' : '';
+  const startReading = chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}"${startsWithPreview ? ' aria-describedby="seo-story-preview-note"' : ''}>${incompleteChapterList
+    ? startsWithPreview ? 'Preview first listed chapter' : 'Open first listed chapter (sign-in required)'
+    : startsWithPreview ? 'Start reading →' : 'First chapter: sign in required'}</a>` : '';
   const jumpToChapters = chapters.length > 1
     ? '<noscript><a class="seo-chapter-jump" href="#published-chapters">Jump to published chapters</a></noscript>'
     : '';
@@ -373,7 +375,7 @@ export function renderPublicBody(route, data) {
   const chapterListNotice = incompleteChapterList
     ? '<p>Some chapters couldn’t be confirmed. This list shows the published chapters WordWeft could verify.</p>' : '';
   const categoryLabel = catalogDisplayLabel(book.category).trim() || 'Published on WordWeft';
-  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p><p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div>${summary}${storyGuidance}${readingActions}</div></header>${about}${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => `<li><a id="${h(publishedChapterAnchor(ch.id))}" href="${chapterPath(book.id, ch.id)}" aria-describedby="chapter-access-${h(segment(ch.id))}"><bdi dir="auto">${h(listedTitle(ch, index))}</bdi></a> <span id="chapter-access-${h(segment(ch.id))}" class="seo-chapter-access">${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</${chapterList}></section>`);
+  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p><p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}</p><div class="seo-tags">${links(book.genres, 'genre')}</div>${summary}${storyGuidance}${readingActions}${previewNote}</div></header>${about}${book.tags?.length ? `<section class="seo-tags"><h2>Story tags</h2>${links(book.tags, 'tag')}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => `<li><a id="${h(publishedChapterAnchor(ch.id))}" href="${chapterPath(book.id, ch.id)}" aria-describedby="chapter-access-${h(segment(ch.id))}"><bdi dir="auto">${h(listedTitle(ch, index))}</bdi></a> <span id="chapter-access-${h(segment(ch.id))}" class="seo-chapter-access">${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></li>`).join('')}</${chapterList}></section>`);
 }
 
 export function documentHtml(template, meta, body, { noindex = false, persistNoindex = false } = {}) {
