@@ -155,6 +155,22 @@
   .ww-reading-preview-stage { padding: 6px 12px; }
 }
 
+/* At large text sizes the settings can be taller than a short preview.
+   Keep a readable canvas and scroll the sheet instead of clipping the draft. */
+@media (max-height: 480px) {
+  .ww-reading-preview-controls {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 8px;
+  }
+  .ww-reading-preview-stage {
+    min-block-size: min(9rem, 55dvh);
+  }
+  .ww-reading-preview-canvas.reader-experience.reader-v2 {
+    overscroll-behavior-y: auto;
+  }
+}
+
 /* Wide, short windows also need room for the chapter, not just the toolbar. */
 @media (min-width: 721px) and (max-height: 360px) {
   .ww-reading-preview-controls { height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); }
