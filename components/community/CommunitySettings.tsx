@@ -37,17 +37,37 @@ export const CommunitySettings: React.FC<{ me: CommunityMe; onSaved: (me: Commun
   const [discard, setDiscard] = useState(false);
   const cancelButton = React.useRef<HTMLButtonElement>(null);
   const keepButton = React.useRef<HTMLButtonElement>(null);
+  const discardOrigin = React.useRef<HTMLElement | null>(null);
   const wasDiscarding = React.useRef(false);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (discard) keepButton.current?.focus();
-    else if (wasDiscarding.current) cancelButton.current?.focus();
+    else if (wasDiscarding.current) {
+      const origin = discardOrigin.current;
+      discardOrigin.current = null;
+      const target = origin?.isConnected && !origin.matches(':disabled') ? origin : cancelButton.current;
+      target?.focus({ preventScroll: true });
+      const pane = target?.closest<HTMLElement>('.community-modal');
+      if (target && pane && !target.closest('.community-modal-header, .community-dialog-actions')) {
+        const bounds = (target.closest('label') ?? target).getBoundingClientRect();
+        const frame = pane.getBoundingClientRect();
+        const top = Math.max(frame.top, pane.querySelector('header')?.getBoundingClientRect().bottom ?? frame.top) + 8;
+        const bottom = Math.min(frame.bottom, pane.querySelector('.community-dialog-actions')?.getBoundingClientRect().top ?? frame.bottom) - 8;
+        if (bottom > top && (bounds.top < top || bounds.bottom > bottom)) {
+          pane.scrollBy({ top: (bounds.top + bounds.bottom - top - bottom) / 2, behavior: 'instant' });
+        }
+      }
+    }
     wasDiscarding.current = discard;
   }, [discard]);
   const requestClose = () => {
     if (pending) return;
     if (discard) setDiscard(false);
-    else if (hasChanges) setDiscard(true);
-    else onClose();
+    else if (hasChanges) {
+      const active = document.activeElement;
+      const pane = cancelButton.current?.closest('.community-modal');
+      discardOrigin.current = active instanceof HTMLElement && pane?.contains(active) ? active : null;
+      setDiscard(true);
+    } else onClose();
   };
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (pending || !hasChanges) return;
