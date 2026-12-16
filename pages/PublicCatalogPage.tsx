@@ -284,7 +284,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         const keyboardButton = keyboardPageJumpButton.current;
                         keyboardPageJumpButton.current = null;
                         const value = new FormData(event.currentTarget).get('page');
-                        const separator = new Intl.NumberFormat().formatToParts(1000).find(part => part.type === 'group')?.value;
+                        // Some locales begin grouping only at five digits.
+                        const separator = new Intl.NumberFormat().formatToParts(100000).find(part => part.type === 'group')?.value;
                         const pageText = typeof value === 'string' ? value.trim() : '';
                         const normalizedPage = separator && separator !== ',' ? pageText.replaceAll(separator, ',') : pageText;
                         const wantedPage = /^[\p{Decimal_Number},]{1,12}$/u.test(normalizedPage) ? chapterSearchNumber(normalizedPage) : NaN;
