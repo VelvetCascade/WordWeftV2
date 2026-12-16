@@ -683,7 +683,13 @@ const CommentDrawer: React.FC<{
                     <button ref={discussionCloseButton} className="shrink-0" onClick={onClose} aria-label="Close discussion"><XMarkIcon className="w-6 h-6" /></button>
                 </div>
 
-                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : item === 'all' ? allScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{commentsConfirmed ? ` (${discussionComments(visibleComments, item, item === 'passage' ? originParagraphIndex : null).length.toLocaleString()})` : ''}</button>)}</nav>
+                <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => {
+                    const paragraph = item === 'passage' ? originParagraphIndex : null;
+                    const count = commentsConfirmed ? discussionComments(visibleComments, item, paragraph).length : null;
+                    const isPartial = count !== null && visibleComments !== comments && discussionComments(comments, item, paragraph).length > count;
+                    const label = count === null ? '' : isPartial ? count ? `${count.toLocaleString()} shown` : 'Count unavailable' : count.toLocaleString();
+                    return <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : item === 'all' ? allScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{label && ` (${label})`}</button>;
+                })}</nav>
                 <div ref={discussionResultsRef} tabIndex={topLevelComments.length ? 0 : -1} role="region" aria-label="Discussion comments" className="flex-1 overflow-y-auto p-4 custom-scrollbar focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent">
                     {paragraphText && (
                         <div dir="auto" className="reader-passage-context mb-6 rounded-lg border-s-4 p-3 text-start text-sm italic [overflow-wrap:anywhere]">
@@ -1450,7 +1456,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const visibleComments = useMemo(() => structurallyVisibleReaderComments(comments), [comments]);
     const previewDiscussionRoots = useMemo(() => visibleComments.filter(comment => !comment.parentId), [visibleComments]);
     const discussionCount = visibleComments.length > 0 || confirmedCommentsScope === commentsScope ? visibleComments.length : null;
-    const formattedDiscussionCount = discussionCount?.toLocaleString();
+    const discussionCountLabel = discussionCount === null ? null : visibleComments !== comments
+        ? discussionCount ? `${discussionCount.toLocaleString()} shown` : 'Count unavailable'
+        : `${discussionCount.toLocaleString()} ${discussionCount === 1 ? 'comment' : 'comments'}`;
+    const discussionHeadingCount = visibleComments !== comments ? discussionCountLabel : discussionCount?.toLocaleString();
     const discussionLoading = commentsLoading || (!commentsError && confirmedCommentsScope !== commentsScope);
     const retryInlineDiscussion = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (event.detail === 0) {
@@ -3321,7 +3330,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <span>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}</span>{!checkingChapterLike && typeof chapter.likesCount === "number" && Number.isSafeInteger(chapter.likesCount) && chapter.likesCount >= 0 && <small>{chapter.likesCount.toLocaleString()}</small>}
                         </button>
                         <button onClick={openChapterShare} aria-haspopup="dialog" aria-controls={isShareModalOpen ? "reader-share-dialog" : undefined}><ShareIcon className="w-5 h-5" /><span>Share</span></button>
-                        <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" aria-hidden="true" /><span>Discuss</span>{discussionCount !== null && <small>{formattedDiscussionCount} {discussionCount === 1 ? 'comment' : 'comments'}</small>}</button>
+                        <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" aria-hidden="true" /><span>Discuss</span>{discussionCountLabel && <small>{discussionCountLabel}</small>}</button>
                     </div>
                     <p className="reader-copyright">{writerName ? <>Story by <bdi dir="auto" className="[overflow-wrap:anywhere]">{writerName}</bdi>.</> : 'Author unavailable.'}</p>
                     <a href={discussLink(book.id, chapter.id, Boolean(writerId && currentUser?.id === writerId))} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline max-[720px]:min-h-11 max-[720px]:underline max-[720px]:underline-offset-4"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
@@ -3338,7 +3347,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     saveProgress();
                 }}>Retry saving your place</button>}{readingMinutes !== null && <span>{Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100))).toLocaleString()} min left in this chapter</span>}</div>}
             </div>
-            {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCount !== null && `${formattedDiscussionCount} ${discussionCount === 1 ? 'comment' : 'comments'} · `}All discussions</button></aside>}
+            {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCountLabel && `${discussionCountLabel} · `}All discussions</button></aside>}
             <aside className="reader-outline-rail" aria-label="Story chapters">
                 <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>
                     {book.chapterRosterIncomplete && <p id="reader-outline-incomplete" className="mt-2 text-xs [overflow-wrap:anywhere]">Some chapters couldn’t be loaded. Numbers are unconfirmed.</p>}
@@ -3388,7 +3397,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
                 <div className="reader-discussion-head flex items-center justify-between mb-8" onFocusCapture={revealFocusedReaderAction}>
                     <h2 ref={inlineDiscussionHeading} tabIndex={-1} className="font-sans text-2xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-                        Chapter Discussion {discussionCount !== null && <span className="text-base font-normal text-gray-500">({formattedDiscussionCount})</span>}
+                        Chapter Discussion {discussionHeadingCount && <span className="text-base font-normal text-gray-500">({discussionHeadingCount})</span>}
                     </h2>
                     <button
                         onClick={() => openCommentDrawer(null, 'chapter')}
