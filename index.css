@@ -6375,10 +6375,8 @@ body[data-active-mood="serene"] .ww-prose {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;
-    color: #A1887F;
+    color: var(--ww-muted);
 }
-
-.dark .crop-preview-heading { color: rgba(255,255,255,0.35); }
 
 .crop-preview-frame {
     overflow: hidden;
@@ -6401,16 +6399,14 @@ body[data-active-mood="serene"] .ww-prose {
     font-family: 'Rubik', sans-serif;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #8D6E63;
+    color: var(--ww-muted);
     text-align: center;
 }
-
-.dark .crop-preview-context-label { color: #A1887F; }
 
 .crop-dimension-chip {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.65rem;
-    color: #A1887F;
+    color: var(--ww-muted);
     background: rgba(141, 110, 99, 0.1);
     padding: 3px 10px;
     border-radius: 20px;
@@ -6418,7 +6414,6 @@ body[data-active-mood="serene"] .ww-prose {
 
 .dark .crop-dimension-chip {
     background: rgba(255,255,255,0.05);
-    color: rgba(255,255,255,0.3);
 }
 
 /* Tips */
@@ -6439,7 +6434,7 @@ body[data-active-mood="serene"] .ww-prose {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.09em;
-    color: #A1887F;
+    color: var(--ww-muted);
     margin-bottom: 2px;
 }
 
@@ -6449,10 +6444,8 @@ body[data-active-mood="serene"] .ww-prose {
     gap: 7px;
     font-family: 'Rubik', sans-serif;
     font-size: 0.7rem;
-    color: #A1887F;
+    color: var(--ww-muted);
 }
-
-.dark .crop-tip-item { color: rgba(255,255,255,0.28); }
 
 /* â”€â”€ Footer toolbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .crop-modal-footer {
