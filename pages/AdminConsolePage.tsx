@@ -597,7 +597,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                 <td>{date(user.joinedAt)}</td><td><Badge text={user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Unverified' : 'Verification unavailable'} /></td>
                 <td>{storyCount(user.publishedStories)}</td><td><Badge text={suspended === null ? 'Status unavailable' : suspended ? 'Suspended' : 'Active'} /></td>
                 <td>{isAdmin ? <span className="ac-muted">Protected admin</span> : !roles || suspended === null ? <span className="ac-muted">Action unavailable</span>
-                  : <button className="ac-table-action" type="button" aria-label={`${suspended ? 'Reinstate' : 'Suspend'} ${memberLabel}`} onClick={() => setDecisionTarget({ kind: 'USER', id: user.id, label: memberLabel, action: suspended ? 'REINSTATE' : 'SUSPEND' })}>
+                  : <button className="ac-table-action" type="button" aria-label={`${suspended ? 'Reinstate' : 'Suspend'} ${memberLabel}`} onClick={() => setDecisionTarget({ kind: 'USER', id: user.id, label: memberLabel, memberEmail, action: suspended ? 'REINSTATE' : 'SUSPEND' })}>
                     {suspended ? 'Reinstate' : 'Suspend'}</button>}</td></tr>;
             })}
             {!users?.items.length && <tr><td colSpan={7} className="ac-empty">No members match your search.</td></tr>}

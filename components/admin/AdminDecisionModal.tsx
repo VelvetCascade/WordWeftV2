@@ -9,7 +9,7 @@ import {
 
 export type AdminActionTarget = {
   kind: 'USER' | 'BOOK'; id: string; label: string;
-  action: AdminModerationDecision['action']; reportId?: string; authorName?: string;
+  action: AdminModerationDecision['action']; reportId?: string; authorName?: string; memberEmail?: string;
 };
 
 const inputLimits = { reason: 1000, note: 2000 } as const;
@@ -92,7 +92,7 @@ export const AdminDecisionModal: React.FC<{
   return <><div className="ac-dialog-backdrop" inert={confirmDiscard || undefined} onMouseDown={event => {
     if (event.target === event.currentTarget) requestClose();
   }}>
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ac-decision-heading" aria-describedby={target.kind === 'BOOK' ? 'ac-decision-target' : undefined} className="ac-dialog">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ac-decision-heading" aria-describedby="ac-decision-target" className="ac-dialog">
       <header className="ac-dialog-header"><div><span className="ac-kicker">ADMINISTRATOR ACTION</span>
         <h2 id="ac-decision-heading" tabIndex={-1} data-dialog-focus-if-clipped>{target.action === 'SUSPEND' ? 'Suspend member' :
           target.action === 'REINSTATE' ? 'Reinstate member' :
@@ -102,6 +102,10 @@ export const AdminDecisionModal: React.FC<{
         {target.kind === 'BOOK' && <>
           {' '}<span className="block font-normal">{target.authorName ? <>Author: <bdi dir="auto">{target.authorName}</bdi></> : 'Author unavailable'}</span>
           {' '}<span className="block font-normal">Story ID: <bdi dir="ltr">{target.id}</bdi></span>
+        </>}
+        {target.kind === 'USER' && <>
+          {target.memberEmail && target.memberEmail !== target.label && <>{' '}<span className="block font-normal">Email: <bdi dir="ltr">{target.memberEmail}</bdi></span></>}
+          {' '}<span className="block font-normal">Account ID: <bdi dir="ltr">{target.id}</bdi></span>
         </>}
       </p>
       <div className="ac-dialog-explainer">
