@@ -1513,3 +1513,7 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
     padding-block: 6px;
   }
 }
+
+@media (max-height:340px) {
+  .wv-hooks .wv-hook-reaction-error { padding:4px 10px; font-size:13px; line-height:1.35; }
+}
