@@ -45,6 +45,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     const [partialLoading, setPartialLoading] = useState(false);
     const [partialFailed, setPartialFailed] = useState(false);
     const partialRetry = useRef<{ scope: string; trigger: HTMLButtonElement; keyboard: boolean } | null>(null);
+    const partialRetryResult = useRef<typeof partialRetry.current>(null);
     const [followErrors, setFollowErrors] = useState<Record<string, string>>({});
     const [followChecks, setFollowChecks] = useState<Record<string, { wasFollowing: boolean }>>({});
     const followCheckKey = (targetId: string) => JSON.stringify([viewerId, targetId]);
@@ -132,12 +133,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     });
                 });
                 setLoadedScope(listScope);
-                if (preserveUsers && readable.length === data.length && document.activeElement === retryingPartial?.trigger) {
-                    const target = connectionInput.current ?? dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]');
-                    target?.focus({ preventScroll: true });
-                    if (retryingPartial.keyboard) requestAnimationFrame(() => {
-                        if (target && document.activeElement === target) target.scrollIntoView({ block: 'center', behavior: 'instant' });
-                    });
+                if (preserveUsers && !incomplete && document.activeElement === retryingPartial.trigger) {
+                    partialRetryResult.current = retryingPartial;
                 }
             }).catch(failure => {
                 if (!active) return;
@@ -154,6 +151,16 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     }, [isOpen, listScope, retry]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    useLayoutEffect(() => {
+        const pending = partialRetryResult.current;
+        if (!pending) return;
+        partialRetryResult.current = null;
+        if (!isOpen || pending.scope !== listScope || partialConnections) return;
+        if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
+        const target = connectionInput.current ?? dialogRef.current?.querySelector<HTMLElement>('[data-connection-retry-result]');
+        target?.focus({ preventScroll: true });
+        if (pending.keyboard) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [dialogRef, isOpen, listScope, partialConnections, users]);
     const returnedConnectionNotice = useRef<HTMLParagraphElement>(null);
     const returnedConnectionMissing = !!resumeVisit && !showLoading && !error && loadedScope === listScope &&
         !users.some(user => user.id === resumeVisit.targetId);
