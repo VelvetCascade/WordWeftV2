@@ -1441,8 +1441,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
     const suppliedWordCount = readWordCount(chapterContent?.fullWordCount) ?? readWordCount(chapter?.wordCount);
     const suppliedPreviewWordCount = readWordCount(chapterContent?.previewWordCount);
-    const needsWordCountEstimate = chapterContent?.access === 'PREVIEW' ? suppliedPreviewWordCount === null
-        : chapterContent?.access === 'FULL' && suppliedWordCount === null;
+    const suppliedVisibleWordCount = chapterContent?.access === 'PREVIEW' ? suppliedPreviewWordCount : suppliedWordCount;
+    // A reported zero might be a genuinely wordless chapter or an old missing count.
+    const needsWordCountEstimate = (chapterContent?.access === 'PREVIEW' || chapterContent?.access === 'FULL')
+        && (suppliedVisibleWordCount === null || suppliedVisibleWordCount === 0);
     const estimatedWordCount = useMemo(() => {
         if (!needsWordCountEstimate || !chapterContent || chapterContent.obfuscated || !chapterContent.content) return null;
         // Inline formatting can split a word across tags without creating
@@ -1459,7 +1461,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
         return count;
     }, [chapterContent, needsWordCountEstimate]);
-    const wordCount = suppliedWordCount ?? (chapterContent?.access === 'FULL' ? estimatedWordCount : null);
+    const fullCountEstimated = chapterContent?.access === 'FULL' && estimatedWordCount !== null &&
+        (suppliedWordCount === null || (suppliedWordCount === 0 && estimatedWordCount > 0));
+    const wordCount = fullCountEstimated ? estimatedWordCount : suppliedWordCount;
     const chapterDisplayTitle = knownChapterTitle(chapter?.title)
         || (chapter && chapterContent?.chapterId === chapter.id ? knownChapterTitle(chapterContent.chapterTitle) : '')
         || (chapter ? `Chapter ${(currentChapterIndex + 1).toLocaleString()}` : '');
@@ -3210,8 +3214,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const isPreview = chapterContent.access === 'PREVIEW';
-    const previewWords = suppliedPreviewWordCount ?? (isPreview ? estimatedWordCount : null);
-    const previewCountEstimated = isPreview && suppliedPreviewWordCount === null && estimatedWordCount !== null;
+    const previewCountEstimated = isPreview && estimatedWordCount !== null &&
+        (suppliedPreviewWordCount === null || (suppliedPreviewWordCount === 0 && estimatedWordCount > 0));
+    const previewWords = previewCountEstimated ? estimatedWordCount : suppliedPreviewWordCount;
     const estimateMinutes = (count: number | null) => count === null || count === 0 ? null : Math.ceil(count / 230);
     const readingMinutes = estimateMinutes(wordCount);
     const displayedMinutes = isPreview ? estimateMinutes(previewWords) : readingMinutes;
@@ -3223,7 +3228,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             : previewCountEstimated ? `About ${wordsLabel(previewWords)} in preview`
             : wordCount !== null && wordCount >= previewWords ? `${previewWords.toLocaleString()} of ${wordsLabel(wordCount)}`
                 : `${wordsLabel(previewWords)} in preview`
-        : wordCount === null ? 'Word count unavailable' : estimatedWordCount !== null ? `About ${wordsLabel(wordCount)}` : wordsLabel(wordCount);
+        : wordCount === null ? 'Word count unavailable' : fullCountEstimated ? `About ${wordsLabel(wordCount)}` : wordsLabel(wordCount);
     const cipherFontFamily = chapterContent?.obfuscated && chapterContent.obfuscationSeed
         ? ensureCipherFontLoaded(chapterContent.obfuscationSeed, readerFont)
         : '';
