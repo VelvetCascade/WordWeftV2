@@ -141,7 +141,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const settingsSaveButton = useRef<HTMLButtonElement>(null);
   const settingsSaveReceipt = useRef<HTMLParagraphElement>(null);
   const revealSettingsSaveReceipt = useRef(false);
-  const [visibilityError, setVisibilityError] = useState('');
+  const [visibilityFailure, setVisibilityFailure] = useState<{ viewerId: string; requested: boolean; message: string } | null>(null);
+  const visibilityError = visibilityFailure?.viewerId === user.id ? visibilityFailure.message : '';
   const [visibilitySaved, setVisibilitySaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
@@ -307,7 +308,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     visibilityEdited.current = true;
     setVisibilityChoice(value);
     setPublicReadingStats(value);
-    setVisibilityError('');
+    setVisibilityFailure(null);
     setVisibilitySaved(false);
   };
   const savedDraft = useMemo(() => {
@@ -542,6 +543,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       if (currentVisibilityViewer.current !== viewerId) return;
       if (refreshed?.id !== viewerId || typeof refreshed.publicReadingStats !== 'boolean') throw new Error('Visibility unavailable.');
       const saved = refreshed.publicReadingStats;
+      setVisibilityFailure(previous => previous?.viewerId === viewerId && previous.requested === saved ? null : previous);
       setCheckedVisibility(saved);
       if (!visibilityEdited.current) setPublicReadingStats(saved);
       setLastSavedState(previous => {
@@ -564,7 +566,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (!canSaveVisibility || isSaving || visibilityCheckInFlight.current) return;
     const visibility = publicReadingStats;
     setVisibilityCheckMessage('');
-    setVisibilityError('');
+    setVisibilityFailure(null);
     setVisibilitySaved(false);
     setIsSaving(true);
     try {
@@ -578,7 +580,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       });
       setVisibilitySaved(true);
     } catch (error) {
-      setVisibilityError(error instanceof Error ? error.message : 'Profile visibility could not be saved.');
+      setVisibilityFailure({ viewerId: user.id, requested: visibility,
+        message: error instanceof Error ? error.message : 'Profile visibility could not be saved.' });
     } finally {
       setIsSaving(false);
     }
