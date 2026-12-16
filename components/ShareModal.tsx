@@ -14,7 +14,7 @@ interface ShareModalProps {
     dialogId?: string;
     isOpen: boolean;
     onClose: () => void;
-    book: Book;
+    book: Book & { chapterRosterIncomplete?: boolean };
     chapter?: Book['chapters'][0];
     url?: string;
     initialTab?: 'quick' | 'story' | 'quote';
@@ -817,7 +817,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             return `"${excerpt}${quoteCharacters.length > 200 ? '...' : ''}" — ${storyTitle} by ${authorName} #WordWeft #BookQuotes`;
         }
         if (chapter) {
-            const chapterIndex = Array.isArray(book.chapters) ? book.chapters.findIndex(item => item?.id === chapter.id) : -1;
+            const chapterIndex = !book.chapterRosterIncomplete && Array.isArray(book.chapters)
+                ? book.chapters.findIndex(item => item?.id === chapter.id) : -1;
             return chapterIndex < 0 ? `Reading '${chapterTitle}' from '${storyTitle}'. #WordWeft`
                 : `Reading Chapter ${(chapterIndex + 1).toLocaleString()}: '${chapterTitle}' from '${storyTitle}'. #WordWeft`;
         }
