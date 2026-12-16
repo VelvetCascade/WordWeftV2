@@ -6,3 +6,31 @@
   border-color: var(--reader-line) !important;
   backdrop-filter: none !important;
 }
+
+/* Leave a whole saved-passage target below the sticky header in short windows. */
+@media (min-width: 240px) and (max-height: 240px) {
+  html .reader-experience.reader-v2 .reader-tools-panel {
+    --passage-panel-gutter: 12px;
+    max-height: calc(100dvh - 8px);
+    padding-block: 8px 12px;
+    scroll-padding-block-start: 52px;
+  }
+
+  html .reader-experience.reader-v2 .reader-tools-panel > header {
+    margin-block: -8px 8px;
+    padding-block: 0;
+  }
+
+  .reader-experience.reader-v2 .reader-tools-panel > header .ww-page-eyebrow { display: none; }
+
+  .reader-experience.reader-v2 .reader-tools-panel > header #passage-tools-title {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.16;
+  }
+
+  .reader-experience.reader-v2 .reader-tools-panel > header > button {
+    flex: 0 0 44px;
+    min-inline-size: 44px;
+  }
+}
