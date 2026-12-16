@@ -2344,7 +2344,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const equivalentNumericTitle = !explicitOrdinal && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title)
                 && chapterSearchNumber(title) === chapterNumber;
             if (!exactOrdinal) return title.includes(query) || equivalentNumericTitle;
-            return chapterNumber === index + 1 || (!explicitOrdinal && (title === query || equivalentNumericTitle));
+            // A number-like query can also be an exact authored title elsewhere in the story.
+            return chapterNumber === index + 1 || title === query || equivalentNumericTitle;
         });
         const entries = onlyReleased ? matches.filter(({ chapter, index }) =>
             chapter.status === 'published' || (showCurrentException && index === currentChapterIndex)) : matches;
