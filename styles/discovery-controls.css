@@ -417,3 +417,30 @@ html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
     flex: none;
   }
 }
+
+/* A two-row pinned form can cover the selected suggestion in a short phone window. */
+@media (min-width: 280px) and (max-width: 480px) and (max-height: 240px) {
+  .ww-app .search-overlay-input-wrapper {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 6px !important;
+  }
+
+  .ww-app .search-overlay-input-wrapper > .search-overlay-icon { display: none; }
+
+  .ww-app .search-overlay-input-wrapper > .search-overlay-input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .ww-app .search-overlay-input-wrapper > button {
+    flex-shrink: 0;
+    min-inline-size: 44px;
+  }
+
+  .ww-app .search-overlay-container > .search-overlay-results {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+}
