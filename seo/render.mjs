@@ -419,7 +419,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const noindex = preview || (!!host && host !== new URL(SITE_ORIGIN).host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1'));
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) };
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
-  const error = (status, title, message, { backToFirstPage = false, chapterListPath = null, searchCollection = false } = {}) => {
+  const error = (status, title, message, { backToFirstPage = false, chapterListPath = null, searchCollection = false, retryLabel = 'Try again' } = {}) => {
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
     // Change the query on retries so browsers make a request rather than only following the same fragment.
@@ -427,8 +427,8 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
       : route.page > 1 ? `?page=${route.page}` : '';
     const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path : chapterListPath || '';
-    const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath ? 'View published chapters' : 'Try again';
-    const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${actionLabel}</a></p>` : '';
+    const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath ? 'View published chapters' : retryLabel;
+    const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${h(actionLabel)}</a></p>` : '';
     const previousPage = firstPageLink && ['catalog', 'author'].includes(route.kind) && route.page > 2 ? route.page - 1 : null;
     const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + '?page=' + previousPage)}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
@@ -540,7 +540,13 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data), { noindex, persistNoindex: noindex }) };
   } catch (failure) {
     if (failure?.status === 404 || failure?.status === 403) return error(404, 'Page unavailable', 'This content is not publicly available.');
-    // An upstream outage is not a missing/deleted story. Preserve the URL with a retryable status.
+    // An upstream outage does not establish that the requested content is gone.
+    if (route.kind === 'catalog') return error(503, 'This collection couldn’t be loaded', 'Try loading the same page again in a moment.', {
+      retryLabel: 'Retry this collection',
+    });
+    if (route.kind === 'author') return error(503, 'This author profile couldn’t be loaded', 'Try loading the same author page again in a moment.', {
+      retryLabel: 'Retry this author profile',
+    });
     return error(503, 'WordWeft is temporarily unavailable', 'Please try again shortly. Your story may still be available.');
   }
 }
