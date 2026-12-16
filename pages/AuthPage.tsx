@@ -207,6 +207,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     });
     const [email, setEmail] = useState('');
     const newAccountVerification = useRef<string | null>(null);
+    const duplicateSignupEmail = useRef<{ address: string; message: string } | null>(null);
+    const updateAuthEmail = (value: string) => {
+        setEmail(value);
+        const rejection = duplicateSignupEmail.current;
+        if (view === 'signup' && rejection && value.trim().toLowerCase() !== rejection.address) {
+            duplicateSignupEmail.current = null;
+            setError(current => current === rejection.message ? null : current);
+        } else if (view === 'login' || view === 'forgot') {
+            setError(null);
+        }
+    };
     const [password, setPassword] = useState('');
     const passwordInput = useRef<HTMLInputElement>(null);
     const [showPasswordRequirementsError, setShowPasswordRequirementsError] = useState(false);
@@ -648,6 +659,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         const resetTrigger = view === 'forgot' ? submitTrigger : null;
         keyboardSubmit.current = false;
         setOtpCodeRejected(false);
+        duplicateSignupEmail.current = null;
         setError(null);
         setSuccessMsg(null);
         if (view === 'signup' && !validatePassword(password)) {
@@ -734,6 +746,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             }
         } catch (err: any) {
              const errorMsg = getFriendlyError(err);
+             if (view === 'signup' && err instanceof api.ApiError && [400, 409].includes(err.status)
+                 && /^An account with this email already exists\b/i.test(errorMsg)) {
+                 duplicateSignupEmail.current = { address: email.trim().toLowerCase(), message: errorMsg };
+             }
              setError(errorMsg);
              if (view === 'otp' && err instanceof api.ApiError && [400, 401, 422].includes(err.status)) setOtpCodeRejected(true);
              trackEvent('auth', view === 'login' ? 'login_fail' : view === 'signup' ? 'signup_fail' : 'auth_error', errorMsg);
@@ -845,6 +861,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setView(newView);
         // This visit still has the confirmed reset request. Only its matching
         // email shows the receipt, and the existing cooldown expires on its own.
+        duplicateSignupEmail.current = null;
         setError(null);
         setSuccessMsg(null);
         const switchingAccountForm = (view === 'login' && newView === 'signup') || (view === 'signup' && newView === 'login');
@@ -948,7 +965,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {view !== 'otp' && (
-                            <InputField id="email" label="Email Address" extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} onChange={(e) => { setEmail(e.target.value); if ((view === "login" || view === "forgot") && error) setError(null); }} />
+                            <InputField id="email" label="Email Address" extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} onChange={e => updateAuthEmail(e.target.value)} />
                         )}
 
                         {view === 'otp' && (

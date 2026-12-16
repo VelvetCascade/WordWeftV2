@@ -1922,7 +1922,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 onUpdate={handleBookUpdate}
             />
 
-            {releaseTarget && <ReleaseImpactDialog includePublishedUpdates={reviewStoryUpdates} bookId={bookId} chapterId={releaseTarget} bookTitle={book.title} onBack={reviewStoryUpdates ? () => {
+            {releaseTarget && <ReleaseImpactDialog includePublishedUpdates={reviewStoryUpdates} bookId={bookId} chapterId={releaseTarget} bookTitle={workspaceStoryTitle} onBack={reviewStoryUpdates ? () => {
                 setResumeReleaseSelection(reviewedChapterIds.current);
                 setReleaseTarget(null);
                 setShowPublishStoryDialog(true);
