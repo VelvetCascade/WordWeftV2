@@ -222,7 +222,12 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const joinedAt = new Date(/^\d+$/.test(profileJoinDate) ? '' : profileJoinDate);
     // A saved month or day is a calendar value, not midnight in the viewer's time zone.
     const joinedDateIsCalendarDate = /^\d{4}-\d{2}(?:-\d{2})?$/.test(profileJoinDate);
-    const joinedDateLabel = profileJoinDate && Number.isFinite(joinedAt.getTime())
+    const joinedTimestamp = joinedAt.getTime();
+    const today = new Date();
+    const latestJoin = joinedDateIsCalendarDate
+        ? Date.parse(today.toISOString().slice(0, 10))
+        : today.getTime() + 60_000;
+    const joinedDateLabel = profileJoinDate && Number.isFinite(joinedTimestamp) && joinedTimestamp <= latestJoin
         ? joinedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
         : null;
     const joinedMonth = !joinedDateLabel ? null : joinedDateIsCalendarDate ? profileJoinDate.slice(0, 7)
