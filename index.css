@@ -72,7 +72,7 @@
 .seo-preview-table th { background:var(--ww-brand-soft); font-weight:700; }
 .seo-preview-table caption { padding-block-end:.375rem; text-align:start; font-weight:700; }
 .seo-preview-table :is(caption,th,td) p { margin:0; line-height:1.5; }
-.seo-manuscript sup a,.seo-preview-footnotes a { color:var(--ww-brand-strong); text-decoration:underline; text-underline-offset:.15em; }
+.seo-manuscript sup a,.seo-preview-footnotes a,.seo-preview-inline-link { color:var(--ww-brand-strong); text-decoration:underline; text-underline-offset:.15em; }
 .seo-preview-footnotes a { display:inline-flex; align-items:center; min-height:44px; }
 .seo-manuscript sup a,.seo-preview-footnotes li { scroll-margin-block-start:1rem; }
 .seo-preview-footnotes { margin-block:1.25rem; padding:.875rem; border-block-start:1px solid var(--ww-line); }

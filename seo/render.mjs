@@ -16,18 +16,26 @@ const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|ol|ul|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  if (!/<(?:span|details|pre|table|ol|ul|a|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
   let noteOrdinal = 0;
   let tokenSequence = 0;
-  const noteToken = /\uE000wwnote\d+\uE001/g;
-  const literalNoteTokens = new Set(source.match(noteToken) ?? []);
-  const noteLinks = new Map();
+  const inlineToken = /\uE000wwinline\d+\uE001/g;
+  const literalInlineTokens = new Set(source.match(inlineToken) ?? []);
+  const inlineLinks = new Map();
+  const registerInlineLink = html => {
+    let token;
+    do {
+      token = `\uE000wwinline${++tokenSequence}\uE001`;
+    } while (literalInlineTokens.has(token));
+    inlineLinks.set(token, html);
+    return token;
+  };
   const paragraphOptions = {
     preserveLines: true,
-    formatText: value => h(value).replace(noteToken, token => noteLinks.get(token) ?? token),
+    formatText: value => h(value).replace(inlineToken, token => inlineLinks.get(token) ?? token),
   };
   const renderNotes = notes => !notes.length ? '' : `<section class="seo-preview-footnotes" aria-label="Footnotes"><h2>Footnotes</h2><ol>${notes.map(({ id, number, note }) =>
     `<li id="preview-footnote-${id}" value="${number}" tabindex="-1"><p dir="auto">${h(note)}</p><a href="#preview-note-ref-${id}">Back to footnote ${number}</a></li>`).join('')}</ol></section>`;
@@ -45,6 +53,17 @@ const chapterPreviewParagraphs = content => {
   const isInlineSpoiler = node => node.name === 'span' && (Object.hasOwn(node.attribs, 'data-spoiler')
     || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'));
   const decodePreviewText = text => htmlToDOM(text.replaceAll('<', '&lt;')).map(part => part.type === 'text' ? part.data : '').join('');
+  const previewLinkHref = rawValue => {
+    const href = decodePreviewText(rawValue ?? '').trim();
+    if (!/^(?:https?:\/\/|\/(?!\/)|#)/i.test(href) || /[\\\u0000-\u0020\u007f]/.test(href)) return '';
+    try {
+      const url = new URL(href, SITE_ORIGIN);
+      return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? href : '';
+    } catch {
+      return '';
+    }
+  };
+  const containsSpoiler = node => node.type === 'tag' && (isInlineSpoiler(node) || node.children.some(containsSpoiler));
   const codeText = node => {
     if (node.type === 'text') {
       // Decode authored code entities without flattening whitespace or interpreting code as markup.
@@ -93,13 +112,16 @@ const chapterPreviewParagraphs = content => {
           const marker = value?.trim() ?? '';
           return /^\d+$/.test(marker) ? Number(marker) : NaN;
         }).find(value => Number.isSafeInteger(value) && value > 0) ?? id;
-        let token;
-        do {
-          token = `\uE000wwnote${++tokenSequence}\uE001`;
-        } while (literalNoteTokens.has(token));
         notes.push({ id, number, note });
-        noteLinks.set(token, `<sup><a id="preview-note-ref-${id}" href="#preview-footnote-${id}" aria-label="Footnote ${number}">${number}</a></sup>`);
-        return [token];
+        return [registerInlineLink(`<sup><a id="preview-note-ref-${id}" href="#preview-footnote-${id}" aria-label="Footnote ${number}">${number}</a></sup>`)];
+      }
+    }
+    if (notes && node.name === 'a' && !node.children.some(containsSpoiler)) {
+      const href = previewLinkHref(node.attribs.href);
+      const label = href && plainText(node.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
+      if (label) {
+        changed = true;
+        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto">${h(label)}</a>`)];
       }
     }
     if (node.name === 'ol' || node.name === 'ul') {
