@@ -73,6 +73,34 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     };
     const [view,setView]=useState<'list'|'timeline'>(()=>new URLSearchParams(location.search).get('view')==='timeline'?'timeline':'list');
     const bible=usePlanningCollection<StoryBibleEntry>(bookId,useCallback(()=>view==='timeline'?api.getStoryBibleEntries(bookId):Promise.resolve([]),[bookId,ownerId,view]));
+    const { revealEntries, revealListIncomplete } = React.useMemo(() => {
+        if (view !== 'timeline') return { revealEntries: [], revealListIncomplete: false };
+        if (!Array.isArray(bible.data)) return { revealEntries: [], revealListIncomplete: true };
+        const seen = new Set<string>();
+        let incomplete = false;
+        const entries = bible.data.flatMap(entry => {
+            if (!entry || typeof entry.id !== 'string' || !entry.id.trim() || entry.bookId !== bookId ||
+                !['PUBLIC', 'PRIVATE'].includes(entry.visibility) ||
+                (entry.revealChapterId != null && typeof entry.revealChapterId !== 'string') ||
+                (entry.characterIds != null && (!Array.isArray(entry.characterIds) || !entry.characterIds.every(id => typeof id === 'string')))) {
+                incomplete = true;
+                return [];
+            }
+            if (seen.has(entry.id)) return [];
+            seen.add(entry.id);
+            return [{
+                ...entry,
+                title: typeof entry.title === 'string' ? entry.title : '',
+                detail: typeof entry.detail === 'string' ? entry.detail : '',
+                characterIds: entry.characterIds ?? [],
+            }];
+        });
+        return { revealEntries: entries, revealListIncomplete: incomplete };
+    }, [bible.data, bookId, view]);
+    const revealLoadError = bible.loadError || (revealListIncomplete && !bible.loading
+        ? revealEntries.length ? 'Some Story Bible reveals couldn’t load. The rest of your timeline is still here.'
+            : 'Story Bible reveals couldn’t load. Your scenes and chapter map are still here.'
+        : '');
     const [newKind,setNewKind]=useState<'SCENE'|'EVENT'>('SCENE');
     const [newChapter,setNewChapter]=useState('');
     const actionLock=useRef(false);
@@ -217,12 +245,12 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const filteredChapterIds = query.trim() || chapterFilter || characterFilter
         ? new Set([
             ...scenes.flatMap(scene => scene.chapterId ? [scene.chapterId] : []),
-            ...(bible.loadError ? [] : bible.data.flatMap(entry => entry.revealChapterId ? [entry.revealChapterId] : [])),
+            ...(bible.loadError ? [] : revealEntries.flatMap(entry => entry.revealChapterId ? [entry.revealChapterId] : [])),
         ])
         : undefined;
     const revealQuery = normalizePlanningSearchText(query.trim());
-    const visibleReveals = bible.loadError?[]:bible.data.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&normalizePlanningSearchText(`${entry.title} ${entry.detail}`).includes(revealQuery));
-    const revealOnlyFilters = view === 'timeline' && !scenes.length && !bible.loadError && bible.data.length > 0;
+    const visibleReveals = bible.loadError?[]:revealEntries.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&normalizePlanningSearchText(`${entry.title} ${entry.detail}`).includes(revealQuery));
+    const revealOnlyFilters = view === 'timeline' && !scenes.length && !bible.loadError && revealEntries.length > 0;
     const chapterChoices = chapters.map((chapter, index) => ({ id: chapter.id, label: planningSceneChapterLabel(chapter, index) }));
     const chapterLabels = new Map(chapterChoices.map(({ id, label }) => [id, label]));
     const activeChapterUnavailable = Boolean(chapterFilter && !chapterLabels.has(chapterFilter) && (chapterFilter !== 'unlinked' || revealOnlyFilters));
@@ -308,7 +336,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         {!!scenes.length && planningFilters}
         {canJumpToSceneMatch && <p id={`${prefix}-search-keys`} className="ww-planning-help">{visibleScenes.length ? 'Press Enter in search to go to the first matching scene.' : 'Press Enter in search to go to the results message.'}</p>}
         {!loading&&!loadError&&!!scenes.length&&!visibleScenes.length&&<p ref={sceneSearchEmpty} tabIndex={-1} className="ww-planning-no-results focus-visible:outline focus-visible:outline-2" role="status">No scenes match these filters. {view === 'timeline' && visibleReveals.length > 0 && 'Matching Story Bible entries are in Chapter map. '}<button type="button" onClick={clearPlanningFilters}>Clear filters</button></p>}
-        {view==='timeline'&&!loading&&!loadError&&<><PlanningLoadState loading={bible.loading} error={bible.loadError} retry={bible.retry} label="Story Bible reveals"/>{!editing && <PlanningLoadState loading={characterData.loading} error={characterLoadError} retry={characterData.retry} label="character names"/>}<StoryTimeline hasPositionedMoments={scenes.some(scene => storyChronologyPosition(scene.chronologyOrder) !== null)} castStatus={characterData.loading ? 'loading' : characterLoadError ? 'failed' : undefined} filteredChapterIds={filteredChapterIds} chapterMapControls={revealOnlyFilters ? <>{planningFilters}{revealOnlyFilters && !visibleReveals.length && <p className="ww-planning-no-results" role="status">No reveals match these filters. <button type="button" onClick={clearPlanningFilters}>Clear filters</button></p>}</> : undefined} scenes={visibleScenes} chapters={chapters} characters={characters} entries={visibleReveals} onEdit={openExisting} onAdd={chapterId=>openNew(chapterId)} busy={!!editing||!!busyAction}/></>}
+        {view==='timeline'&&!loading&&!loadError&&<><PlanningLoadState loading={bible.loading} error={revealLoadError} retry={bible.retry} label="Story Bible reveals"/>{!editing && <PlanningLoadState loading={characterData.loading} error={characterLoadError} retry={characterData.retry} label="character names"/>}<StoryTimeline hasPositionedMoments={scenes.some(scene => storyChronologyPosition(scene.chronologyOrder) !== null)} castStatus={characterData.loading ? 'loading' : characterLoadError ? 'failed' : undefined} filteredChapterIds={filteredChapterIds} chapterMapControls={revealOnlyFilters ? <>{planningFilters}{revealOnlyFilters && !visibleReveals.length && <p className="ww-planning-no-results" role="status">No reveals match these filters. <button type="button" onClick={clearPlanningFilters}>Clear filters</button></p>}</> : undefined} scenes={visibleScenes} chapters={chapters} characters={characters} entries={visibleReveals} onEdit={openExisting} onAdd={chapterId=>openNew(chapterId)} busy={!!editing||!!busyAction}/></>}
         {view==='list' && !editing && (characterListIncomplete || visibleScenes.some(scene => scene.characterIds?.length > 0)) &&
             <PlanningLoadState loading={characterData.loading} error={characterLoadError} retry={characterData.retry} label="character list" />}
         {view==='list'&&<div ref={sceneSearchResults} className="ww-story-tool-list ww-scene-list-cards space-y-4">{visibleScenes.map(scene=><article key={scene.id} className="p-4 bg-card-bg dark:bg-dark-card-bg rounded-2xl border border-border dark:border-dark-border"><h4 id={`${prefix}-card-${encodeURIComponent(scene.id)}`} dir="auto" data-scene-search-match tabIndex={-1} className="font-bold text-lg text-start focus-visible:outline focus-visible:outline-2">{sceneDisplayTitle(scene.title) || (scene.kind === 'EVENT' ? 'Untitled event' : 'Untitled scene')}</h4><div className="ww-planning-badges"><span>Private {scene.kind==='EVENT'?'event':'scene'}</span><span>{scene.chapterId ? (chapterLabels.get(scene.chapterId) ?? 'Chapter unavailable') : 'No chapter linked'}</span></div><p className="text-sm text-text-muted dark:text-dark-text-muted">{[scene.setting,scene.time].filter(Boolean).map((value, index) => <React.Fragment key={index}>{index > 0 && ' · '}<bdi dir="auto">{value}</bdi></React.Fragment>)}</p><p dir="auto" className="mt-3 text-sm whitespace-pre-wrap text-start [unicode-bidi:plaintext]">{scene.description}</p>{scene.characterIds?.length>0&&<p className="ww-scene-linked-cast mt-3 text-xs [overflow-wrap:anywhere]"><strong>Characters:</strong>{scene.characterIds.map((id,index)=><React.Fragment key={`${id}:${index}`}>{index === 0 ? ' ' : ' · '}<bdi dir="auto">{linkedCharacterName(id)}</bdi></React.Fragment>)}</p>}<div className="ww-planning-card-actions"><button aria-describedby={`${prefix}-card-${encodeURIComponent(scene.id)}`} disabled={!!editing||!!busyAction} onClick={()=>openExisting(scene)}>Edit</button><button aria-describedby={`${prefix}-card-${encodeURIComponent(scene.id)}`} disabled={scene.id===editingSceneId||!!busyAction} onClick={()=>setDeleteTarget(scene)}>Delete</button></div>{scene.id===editingSceneId&&<p className="ww-planning-help">Finish or cancel this edit before deleting this {scene.kind==='EVENT'?'event':'scene'}.</p>}</article>)}</div>}
