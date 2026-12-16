@@ -394,25 +394,27 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const matchesUnderOtherStatus = storySearchQuery && filter !== 'all' && visibleBooks.length === 0 ? matchingStoryTitles.length : 0;
     const emptyStorySearchHeading = matchesUnderOtherStatus > 0 ? 'No matches in this status.'
         : storyRecordsIncomplete ? 'No matches in the stories loaded.' : 'No matching stories.';
+    const focusStorySearchResult = (target: HTMLElement) => {
+        target.focus({ preventScroll: true });
+        const viewport = window.visualViewport;
+        const viewportTop = viewport?.offsetTop ?? 0;
+        const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+        const header = document.querySelector('.v2-nav-wrap');
+        const dock = document.querySelector('.v2-bottom-nav');
+        const top = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop) + 8;
+        const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
+        const bounds = target.getBoundingClientRect();
+        const shift = bounds.top < top || bounds.height > bottom - top
+            ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    };
     const showAllStoryStatuses = (event: React.MouseEvent<HTMLButtonElement>) => {
         const keyboard = event.detail === 0;
         setFilter('all');
         if (keyboard) requestAnimationFrame(() => {
             if (document.activeElement !== document.body) return;
             const result = storiesSection.current?.querySelector<HTMLAnchorElement>('a[data-studio-story-title]');
-            if (!result) return;
-            result.focus({ preventScroll: true });
-            const viewport = window.visualViewport;
-            const viewportTop = viewport?.offsetTop ?? 0;
-            const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
-            const header = document.querySelector('.v2-nav-wrap');
-            const dock = document.querySelector('.v2-bottom-nav');
-            const top = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop) + 8;
-            const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
-            const bounds = result.getBoundingClientRect();
-            const shift = bounds.top < top || bounds.height > bottom - top
-                ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
-            if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+            if (result) focusStorySearchResult(result);
         });
     };
     const emptyStatusFilter = !storySearchQuery && filter !== 'all' && allBooks.length > 0;
@@ -831,7 +833,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                         : noStorySearchResults.current;
                     if (!target) return;
                     event.preventDefault();
-                    target.focus();
+                    focusStorySearchResult(target);
                 }}
                 onPaste={event => {
                     const field = event.currentTarget;
