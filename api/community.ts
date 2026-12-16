@@ -1,5 +1,9 @@
 import type { AttachmentChoice, AuthorSummary, Badge, Circle, CommunityComment, CommunityMe, CommunityPost, CreatePostInput, CursorPage, FeedQuery, Interest, ModerationReport, PostModerationAction } from '../types/community';
 
+export class CommunityRequestError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
 const BASE = `${(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')}/community`;
 async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const token = localStorage.getItem('wordweft_jwt');
@@ -7,7 +11,7 @@ async function request<T>(path: string, method = 'GET', body?: unknown, signal?:
   if (!response.ok) {
     const fallback = response.status === 429 ? 'You’re posting a little quickly. Please wait and try again.' : response.status === 401 ? 'Please sign in to continue.' : 'Could not complete that action. Please try again.';
     const error = await response.json().catch(() => null);
-    throw new Error(typeof error?.message === 'string' ? error.message : fallback);
+    throw new CommunityRequestError(response.status, typeof error?.message === 'string' ? error.message : fallback);
   }
   return response.status === 204 ? undefined as T : response.json();
 }

@@ -77,6 +77,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       && Object.keys(POST_LABELS).includes(draft.type) && typeof draft.title === 'string'
       && Array.isArray(draft.contentWarnings) && draft.contentWarnings.every(item => typeof item === 'string')
       && Array.isArray(draft.pollOptions) && draft.pollOptions.every(item => typeof item === 'string')
+      && (draft.unconfirmedPublishCircleId === undefined || typeof draft.unconfirmedPublishCircleId === 'string')
       && (!draft.attachment || (typeof draft.attachment.bookId === 'string' && Array.isArray(draft.attachment.chapters)));
   };
   const recovery = useRecoverableForm(user?.id || 'guest', editing ? `community-edit:${editing.id}` : 'community-post', initialDraft, validDraft);
@@ -224,6 +225,19 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const didChooseInitialAttachment = useRef(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const publishButton = useRef<HTMLButtonElement>(null);
+  const unconfirmedNotice = useRef<HTMLDivElement>(null);
+  const unconfirmedNoticeId = useId();
+  const focusPublicationNotice = useRef(false);
+  const unconfirmedCircleId = !editing ? draft.unconfirmedPublishCircleId : undefined;
+  const unconfirmedCircle = circles.find(circle => circle.id === unconfirmedCircleId);
+  useLayoutEffect(() => {
+    if (!unconfirmedCircleId || pending || !focusPublicationNotice.current) return;
+    focusPublicationNotice.current = false;
+    if (document.activeElement !== document.body && document.activeElement !== publishButton.current) return;
+    unconfirmedNotice.current?.focus({ preventScroll: true });
+    unconfirmedNotice.current?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  }, [unconfirmedCircleId, pending]);
   const [formatHelp, setFormatHelp] = useState<PostType | null>(null);
   const formatHelpText = useRef<HTMLParagraphElement>(null);
   const pendingFormatFocus = useRef<{ type: PostType; trigger: HTMLElement } | null>(null);
@@ -381,7 +395,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     return () => { controller.abort(); window.clearTimeout(timeout); };
   }, [query, draft.type, bookId, editing, lookupAttempt, lookupOverLimit]);
   const submit = async (event: React.FormEvent) => {
-    event.preventDefault(); if (pending || draftCircleBlocked || chapterAttachmentBlocked) return;
+    event.preventDefault(); if (pending || draftCircleBlocked || chapterAttachmentBlocked || unconfirmedCircleId) return;
     const keyboard = (event.nativeEvent as SubmitEvent).submitter?.matches(':focus-visible') ?? false;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
     if (!editing && !allowed.includes(draft.type)) validation.type = 'Choose a format supported by this circle.';
@@ -400,7 +414,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           : 'WordWeft didn’t confirm this post. Your draft is still here. Check the circle before trying again.');
       }
       recovery.clear(); onSaved(post, keyboard); onClose();
-    } catch (err) { setError(communityError(err)); } finally { setPending(false); }
+    } catch (err) {
+      const definitiveRejection = err instanceof api.CommunityRequestError && err.status >= 400 && err.status < 500 && err.status !== 408;
+      if (!editing && !definitiveRejection) {
+        focusPublicationNotice.current = keyboard;
+        patch({ unconfirmedPublishCircleId: draft.circleId });
+      } else setError(communityError(err));
+    } finally { setPending(false); }
   };
   return <CommunityModal title={editing ? 'Edit your post' : 'Create a post'} onClose={onClose} busy={pending}>
     <form ref={formRef} className="community-composer" onSubmit={submit} aria-busy={pending}>
@@ -637,7 +657,20 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       </fieldset>}
       {editing && <p className="community-muted">The circle, format, attached story, and poll options cannot change after publishing.</p>}
       <fieldset className="community-warning-options"><legend>Content guidance</legend><p>A content warning hides the post and its attachment until a reader chooses to reveal them.</p><div>{Object.entries(WARNING_LABELS).map(([warning, label]) => <label key={warning}><input type="checkbox" checked={draft.contentWarnings?.includes(warning)} onChange={event => patch({ contentWarnings: event.target.checked ? [...draft.contentWarnings!, warning] : draft.contentWarnings?.filter(item => item !== warning) })} />{label}</label>)}</div></fieldset>
-      {error && <p className="community-error [overflow-wrap:anywhere]" role="alert"><strong>{editing ? "Changes weren’t confirmed." : "Publication wasn’t confirmed."}</strong><span dir="auto" className="mt-1 block text-start">{error}</span></p>}
+      {unconfirmedCircleId ? <div ref={unconfirmedNotice} id={unconfirmedNoticeId} tabIndex={-1} className="community-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" role="alert">
+        <strong>Publication wasn’t confirmed.</strong>
+        <p>Your draft is still here. Check whether the post appeared before trying to publish again.</p>
+        <a className="community-button inline-flex min-h-11 items-center" href={unconfirmedCircle ? `/community/circle/${encodeURIComponent(unconfirmedCircle.slug)}` : '/community'} target="_blank" rel="noopener noreferrer">Open {unconfirmedCircle ? <bdi dir="auto">{unconfirmedCircle.name}</bdi> : 'Community'} (new tab)</a>
+        <button type="button" className="community-button" onClick={event => {
+          const keyboard = event.detail === 0;
+          patch({ unconfirmedPublishCircleId: undefined });
+          if (keyboard) requestAnimationFrame(() => {
+            if (document.activeElement !== document.body) return;
+            publishButton.current?.focus({ preventScroll: true });
+            publishButton.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+          });
+        }}>Allow another publish attempt</button>
+      </div> : error && <p className="community-error [overflow-wrap:anywhere]" role="alert"><strong>{editing ? "Changes weren’t confirmed." : "Publication wasn’t confirmed."}</strong><span dir="auto" className="mt-1 block text-start">{error}</span></p>}
       <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
       {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>{editing ? 'Changes weren’t saved. Your original post wasn’t changed.' : 'Not published.'} {Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
       <p id={audienceId} className="community-publish-audience">{selectedCircle && !draftCircleBlocked
@@ -645,11 +678,11 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           : <>Publishing to <bdi dir="auto">{selectedCircle.name}</bdi> · Visible to the community</>
         : editing ? 'The original circle is unavailable.' : 'Choose where your conversation belongs before publishing.'}</p>
       </fieldset>
-      <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" onClick={event => {
-        if (pending) { event.preventDefault(); return; }
+      <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button ref={publishButton} type="submit" onClick={event => {
+        if (pending || unconfirmedCircleId) { event.preventDefault(); return; }
         const active = document.activeElement;
         if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form) event.preventDefault();
-      }} className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={pending || undefined} aria-busy={pending || undefined} aria-describedby={[audienceId, chapterAttachmentBlocked ? chapterCheckNotice : undefined].filter(Boolean).join(' ')} disabled={bodyOverLimit > 0 || draftCircleBlocked || chapterAttachmentBlocked}>{pending ? editing ? 'Saving changes…' : 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
+      }} className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={pending || !!unconfirmedCircleId || undefined} aria-busy={pending || undefined} aria-describedby={[audienceId, chapterAttachmentBlocked ? chapterCheckNotice : undefined, unconfirmedCircleId ? unconfirmedNoticeId : undefined].filter(Boolean).join(' ')} disabled={bodyOverLimit > 0 || draftCircleBlocked || chapterAttachmentBlocked}>{pending ? editing ? 'Saving changes…' : 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
     </form>
   </CommunityModal>;
 };
