@@ -66,10 +66,6 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         window.addEventListener('popstate',sync);window.addEventListener('wordweft:navigate',sync);
         return()=>{window.removeEventListener('popstate',sync);window.removeEventListener('wordweft:navigate',sync);};
     },[]);
-    const changeView=(next:'list'|'timeline')=>{
-        setView(next);
-        if(location.pathname.endsWith('/manage')){const params=new URLSearchParams(location.search);next==='timeline'?params.set('view','timeline'):params.delete('view');navigatePath(`${location.pathname}?${params}`);}
-    };
     const firstSceneTrigger = useRef<HTMLButtonElement>(null);
     const editingTrigger = useRef<{ element: HTMLElement; firstScene: boolean } | null>(null);
     const rememberEditingTrigger = () => {
@@ -94,6 +90,17 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const [sceneFilters, setSceneFilters] = useState(() => restoreSceneFilters(bookId, ownerId));
     const filtersMatchOwner = sceneFilters.bookId === bookId && sceneFilters.ownerId === ownerId;
     const { query, chapterFilter, characterFilter } = filtersMatchOwner ? sceneFilters : emptySceneFilters(bookId, ownerId);
+    const changeView = (next: 'list' | 'timeline') => {
+        if (next === view) return;
+        if (!isSceneManagementEntry(bookId)) { setView(next); return; }
+        const params = new URLSearchParams(location.search);
+        if (next === 'timeline') params.set('view', 'timeline');
+        else params.delete('view');
+        const preservedFilters = { bookId, ownerId, query, chapterFilter, characterFilter };
+        navigatePath(`${location.pathname}?${params}`, false, () => {
+            updateHistoryState({ wordWeftSceneFilters: preservedFilters });
+        });
+    };
     const setFilter = (patch: Partial<Pick<SceneFilters, 'query' | 'chapterFilter' | 'characterFilter'>>) => setSceneFilters(previous => ({
         ...(previous.bookId === bookId && previous.ownerId === ownerId ? previous : emptySceneFilters(bookId, ownerId)),
         ...patch,

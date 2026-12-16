@@ -79,7 +79,7 @@ export function revealNavigationResultLabel(target: HTMLElement, label: HTMLElem
 
 export const isNavigationLocked = () => navigationLock !== null;
 export const routePath = () => window.location.pathname + window.location.search;
-export const navigatePath = (path: string, replace = false) => {
+export const navigatePath = (path: string, replace = false, prepareDestination?: () => void) => {
     if (isNavigationLocked()) {
         restoreLockedNavigation();
         return;
@@ -95,6 +95,8 @@ export const navigatePath = (path: string, replace = false) => {
     traversedEntry = null;
     const state = replace ? readHistoryState() : nextEntryState({ url: currentUrl(), state: readHistoryState() });
     window.history[replace ? 'replaceState' : 'pushState'](state, '', next);
+    // Destination controls must be ready before route listeners mount the new view.
+    prepareDestination?.();
     rememberEntry();
     window.dispatchEvent(new Event('wordweft:navigate'));
 };
