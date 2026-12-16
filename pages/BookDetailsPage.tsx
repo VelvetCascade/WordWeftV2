@@ -1967,13 +1967,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         : releasedChapterCount === 0 ? (hasUnknownReleaseStatus || chapterRosterIncomplete) ? 'No releases confirmed' : 'No released chapters yet'
         : `${chapterRosterIncomplete || hasUnknownReleaseStatus ? 'At least ' : ''}${releasedChapterCount.toLocaleString()} released ${releasedChapterCount === 1 ? 'chapter' : 'chapters'}`;
     const noPublishedChapters = resumeIndex === null && !chapterRosterIncomplete && !hasUnknownReleaseStatus;
-    const laterOpeningChapter = resumeIndex !== null && resumeIndex > 0 ? `chapter ${(resumeIndex + 1).toLocaleString()}` : null;
+    const chapterOrderUnconfirmed = chapterRosterIncomplete || (resumeIndex !== null
+        && book.chapters.slice(0, resumeIndex).some(chapter => !['published', 'draft', 'scheduled'].includes(chapter.status)));
+    const laterOpeningChapter = !chapterOrderUnconfirmed && resumeIndex !== null && resumeIndex > 0
+        ? `chapter ${(resumeIndex + 1).toLocaleString()}` : null;
     const mainButtonText = resumeIndex === null
         ? chapterRosterIncomplete ? (book.chapters.length === 0 ? 'Chapters unavailable' : 'Chapter availability unconfirmed') : hasUnknownReleaseStatus ? 'Release status unavailable' : 'No chapters published'
         : checkingReadingPlace ? 'Checking reading place…'
         : isFinished ? 'Read again'
         : completionUnconfirmed ? 'Read available chapters'
         : hasStartedReading ? 'Continue reading'
+        : chapterOrderUnconfirmed ? openingNeedsSignIn ? 'Sign in to read the first listed chapter'
+            : openingAccessUnknown ? 'Check access to the first listed chapter'
+            : !currentUser && openingChapter?.accessLabel === 'PREVIEW' ? 'Read first listed chapter preview' : 'Read first listed chapter'
         : openingNeedsSignIn ? laterOpeningChapter ? `Sign in to read ${laterOpeningChapter}` : 'Sign in to read from the beginning'
         : openingAccessUnknown ? `Check access to ${laterOpeningChapter ?? 'the first chapter'}`
         : !currentUser && openingChapter?.accessLabel === 'PREVIEW' ? `Read ${laterOpeningChapter ?? 'first chapter'} preview`
@@ -1982,7 +1988,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         : 'Read from beginning';
     const resumeChapter = resumeIndex === null ? undefined : book.chapters[resumeIndex];
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeChapter?.status === 'published'
-        ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || (chapterRosterIncomplete ? 'Untitled chapter' : `Chapter ${(resumeIndex + 1).toLocaleString()}`)
+        ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || (chapterOrderUnconfirmed ? 'Untitled chapter' : `Chapter ${(resumeIndex + 1).toLocaleString()}`)
         : undefined;
     const showContinueChapter = !!currentUser && readingPlaceStatus === 'ready' && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeIndex >= contentsPreviewLimit;
     const storyIsPrivateDraft = book.publicationStatus === 'draft';
@@ -2149,7 +2155,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         {storySummary && <StorySynopsis summary={storySummary} />}
                         {displayTags.length > 0 && <div className="ww-story-tag-list">{displayTags.map(tag => <a key={tag.value} href={`/tag/${encodeURIComponent(tag.value)}`}><bdi dir="auto">#{tag.label}</bdi></a>)}</div>}
-                        {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{storyProgressLabel}</strong></div>{hasStoryProgressPercent && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={storyProgressPercent} aria-valuetext={storyProgressLabel}><span style={{ width: `${storyProgressPercent}%` }} /></div>}<p>{completedChapterCount(book.chapters, readingProgress).toLocaleString()} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : completionUnconfirmed ? ' · Full chapter list unconfirmed' : resumeIndex !== null ? ` · Continue with chapter ${(resumeIndex + 1).toLocaleString()}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p>{resumeChapterName && <p id="story-resume-chapter" className="[overflow-wrap:anywhere]">Saved chapter: <bdi dir="auto">{resumeChapterName}</bdi></p>}</div>}
+                        {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{storyProgressLabel}</strong></div>{hasStoryProgressPercent && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={storyProgressPercent} aria-valuetext={storyProgressLabel}><span style={{ width: `${storyProgressPercent}%` }} /></div>}<p>{completedChapterCount(book.chapters, readingProgress).toLocaleString()} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : completionUnconfirmed ? ' · Full chapter list unconfirmed' : resumeIndex !== null && !chapterOrderUnconfirmed ? ` · Continue with chapter ${(resumeIndex + 1).toLocaleString()}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p>{resumeChapterName && <p id="story-resume-chapter" className="[overflow-wrap:anywhere]">Saved chapter: <bdi dir="auto">{resumeChapterName}</bdi>{chapterOrderUnconfirmed && ' · Chapter number unavailable'}</p>}</div>}
 
                         <dl className="ww-story-stats-v2">
                             <div><dt>Reader rating</dt><dd>
@@ -2200,9 +2206,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
                         handleReadChapterClick(resumeIndex, event.detail === 0, 'rail-opening');
-                    }}>Open first released chapter ({(resumeIndex + 1).toLocaleString()})<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></a>}
-                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" aria-describedby={resumeChapterName && chapterRosterIncomplete ? 'story-resume-chapter' : undefined} onClick={showSavedChapterInContents}>
-                        {chapterRosterIncomplete ? 'Show saved chapter in contents' : `Show chapter ${(resumeIndex + 1).toLocaleString()} in contents`}<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>{chapterRosterIncomplete ? 'The chapter list couldn’t be read.' : 'No published chapters yet.'}</p>}</aside>
+                    }}>{chapterOrderUnconfirmed ? 'Open first listed released chapter' : `Open first released chapter (${(resumeIndex + 1).toLocaleString()})`}<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></a>}
+                    {showContinueChapter && resumeIndex !== null && <button type="button" className="ww-story-view-contents" aria-describedby={resumeChapterName && chapterOrderUnconfirmed ? 'story-resume-chapter' : undefined} onClick={showSavedChapterInContents}>
+                        {chapterOrderUnconfirmed ? 'Show saved chapter in contents' : `Show chapter ${(resumeIndex + 1).toLocaleString()} in contents`}<ArrowLeftIcon className="w-4 h-4 rotate-180" aria-hidden="true" /></button>}</> : <p>{chapterRosterIncomplete ? 'The chapter list couldn’t be read.' : 'No published chapters yet.'}</p>}</aside>
                 </section>
 
                 {/* Tab Navigation */}
@@ -2341,7 +2347,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                 {(hasAvailableChapterMatch || chapterQuery) && <p id="story-chapter-search-keyboard-help" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{hasAvailableChapterMatch
                                     ? 'Press Enter or Down Arrow to focus the first available chapter.'
                                     : 'Press Enter or Down Arrow to go to the search result message.'}</p>}
-                                {savedChapterHiddenBySearch && resumeIndex !== null && <button type="button" className="mt-2 min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-dark-border" onClick={showSavedChapterInContents}>Show saved chapter {(resumeIndex + 1).toLocaleString()}</button>}
+                                {savedChapterHiddenBySearch && resumeIndex !== null && <button type="button" className="mt-2 min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-dark-border" onClick={showSavedChapterInContents}>{chapterOrderUnconfirmed ? 'Show saved chapter' : `Show saved chapter ${(resumeIndex + 1).toLocaleString()}`}</button>}
                             </div>}
                             <div ref={fullChapterListRef} className="ww-story-full-contents" onKeyDown={moveChapterLinkFocus}>
                                 {chapterRosterIncomplete && book.chapters.length === 0 && <div className="ww-section-retry"><p role="status" id="story-chapter-list-unreadable">The chapter list couldn’t be read. Try loading the story again.</p><button type="button" className="v2-button secondary min-h-11" aria-describedby="story-chapter-list-unreadable" ref={chapterListRetry} onClick={event => retryStory(event, 'chapters')}>Retry chapter list</button></div>}
