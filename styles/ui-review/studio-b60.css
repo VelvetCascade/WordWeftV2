@@ -1,5 +1,6 @@
 /* Keep the lesson readable even on the narrower landscape phone sizes. */
-@media (orientation: landscape) and (min-width: 480px) and (max-width: 680px) and (max-height: 420px) {
+@media (orientation: landscape) and (min-width: 360px) and (max-width: 479px) and (max-height: 250px),
+       (orientation: landscape) and (min-width: 480px) and (max-width: 680px) and (max-height: 420px) {
   .ww-writing-tour .ww-writing-tour-body {
     display: grid;
     grid-template-columns: clamp(140px, 29vw, 172px) minmax(0, 1fr);
@@ -32,5 +33,26 @@
 
   .ww-writing-tour .ww-writing-tour-topic-icon {
     display: none;
+  }
+}
+
+/* On the shortest split screens, give the lesson the space used by the eyebrow and heading margins. */
+@media (orientation: landscape) and (min-width: 360px) and (max-width: 479px) and (max-height: 250px) {
+  .ww-writing-tour .ww-writing-tour-header > div > span {
+    display: none;
+  }
+
+  html .ww-writing-tour .ww-writing-tour-header h2 {
+    margin-block: 0;
+    font-size: 19px;
+  }
+
+  .ww-writing-tour .ww-writing-tour-content {
+    padding-block: 6px;
+  }
+
+  html .ww-writing-tour .ww-writing-tour-content h3 {
+    font-size: 18px;
+    margin-block-end: 6px;
   }
 }
