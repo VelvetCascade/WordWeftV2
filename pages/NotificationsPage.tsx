@@ -30,6 +30,7 @@ interface NotificationsPageProps {
     loadMoreError: boolean;
     listIncomplete?: boolean;
     olderNotice?: string;
+    olderAddedIds: ReadonlySet<string>;
     onLoadMore: () => void;
     isLoading: boolean;
     error: string;
@@ -176,7 +177,7 @@ const getNotificationTarget = (n: AppNotification): Page | null => {
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
-    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, listIncomplete, olderNotice, onLoadMore, isLoading, error, failedReadNoticeId, onRetry,
+    onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, listIncomplete, olderNotice, olderAddedIds, onLoadMore, isLoading, error, failedReadNoticeId, onRetry,
 }) => {
     const now = Date.now();
     const nextLocalDay = new Date(now);
@@ -365,7 +366,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         keyboardLoad.current = null;
         if (previous.filter !== activeFilter || previous.query !== searchQuery) return;
         if (document.activeElement !== document.body && document.activeElement !== previous.trigger) return;
-        const firstNew = filtered.find(notice => !previous.previousIds.has(notice.id));
+        const firstNew = filtered.find(notice => previous.refresh
+            ? !previous.previousIds.has(notice.id) : olderAddedIds.has(notice.id));
         const row = firstNew ? document.getElementById(`notification-${firstNew.id}`) : null;
         if (row) {
             row.focus();
@@ -391,7 +393,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const empty = previous.refresh && !filtered.length ? notificationsMain.current?.querySelector<HTMLElement>('#notification-empty-result') : null;
         const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
         (empty || selectedFilter)?.focus();
-    }, [activeFilter, error, filtered, hasMore, isLoading, listIncomplete, loadMoreError, olderNotice, searchQuery]);
+    }, [activeFilter, error, filtered, hasMore, isLoading, listIncomplete, loadMoreError, olderNotice, olderAddedIds, searchQuery]);
 
     const visibleUnreadCount = notifications.filter(notification => notification.read === false).length;
     const hasUnknownReadStatus = notifications.some(notification => notification.read !== true && notification.read !== false);

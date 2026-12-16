@@ -726,6 +726,7 @@ const App: React.FC = () => {
           loadMoreError={notif.loadMoreError}
           listIncomplete={notif.listIncomplete}
           olderNotice={notif.olderNotice}
+          olderAddedIds={notif.olderAddedIds}
           onLoadMore={notif.loadMore}
           isLoading={notif.isLoading}
           error={notif.error}

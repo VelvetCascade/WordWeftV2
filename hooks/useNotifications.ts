@@ -20,6 +20,7 @@ interface UseNotificationsReturn {
     loadMoreError: boolean;
     listIncomplete: boolean;
     olderNotice: string;
+    olderAddedIds: ReadonlySet<string>;
     toastNotification: AppNotification | null;
     loadMore: () => void;
     markAsRead: (id: string) => void;
@@ -39,6 +40,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     const [loadMoreError, setLoadMoreError] = useState(false);
     const [listIncomplete, setListIncomplete] = useState(false);
     const [olderNotice, setOlderNotice] = useState('');
+    const [olderAddedIds, setOlderAddedIds] = useState<ReadonlySet<string>>(() => new Set());
     const [hasMore, setHasMore] = useState(true);
     const [page, setPage] = useState(0);
     const [toastNotification, setToastNotification] = useState<AppNotification | null>(null);
@@ -112,6 +114,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         setError('');
         setLoadMoreError(false);
         setOlderNotice('');
+        setOlderAddedIds(new Set());
         try {
             const streamVersionAtRequest = streamVersion.current;
             const data = await api.getNotifications(pageNum, 20);
@@ -132,6 +135,10 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             setListIncomplete(previous => incomplete || (append && previous));
             if (append) {
                 const alreadyVisible = new Set(notificationsRef.current.map(notice => notice.id));
+                const appendedIds = new Set(readableBatch
+                    .filter(notice => !alreadyVisible.has(notice.id) && !streamedNotices.current.has(notice.id))
+                    .map(notice => notice.id));
+                setOlderAddedIds(appendedIds);
                 if (readableBatch.length && readableBatch.every(notice => alreadyVisible.has(notice.id))) {
                     setOlderNotice(hasNext ? 'That page repeated notices already shown. You can keep loading older activity.' : 'No new notices were added. You’ve reached the end of the list.');
                 }
@@ -175,6 +182,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         setLoadMoreError(false);
         setListIncomplete(false);
         setOlderNotice('');
+        setOlderAddedIds(new Set());
         setNotifications([]); notificationsRef.current = []; setUnreadCount(0); setUnreadCountStatus('loading'); setPage(0); setHasMore(true); setToastNotification(null); setError('');
         if (isLoggedIn) {
             fetchUnreadCount();
@@ -350,6 +358,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         loadMoreError: belongsToAccount && loadMoreError,
         listIncomplete: stateOwnerRef.current === identity && listIncomplete,
         olderNotice: stateOwnerRef.current === identity ? olderNotice : '',
+        olderAddedIds: belongsToAccount ? olderAddedIds : new Set(),
         toastNotification: belongsToAccount ? toastNotification : null,
         loadMore,
         markAsRead,
