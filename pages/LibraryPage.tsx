@@ -510,12 +510,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [shelfPasteTooLong, setShelfPasteTooLong] = useState(false);
     const shelfSearchLimit = 200;
     const shelfQueryComposing = React.useRef(false);
-    const resetShelfSearch = () => {
+    const resetShelfSearch = React.useCallback(() => {
         setShelfPasteTooLong(false);
         shelfQueryComposing.current = false;
         setShelfQueryDraft(null);
         setShelfQuery('');
-    };
+    }, []);
     useEffect(() => {
         if (window.location.pathname !== '/library') return;
         updateHistoryState({ wordWeftLibrary: { userId: user.id, shelfId: activeShelfId, view: activeView, query, sort, shelfQuery, visibleCount: visibleBookCount } });
@@ -908,7 +908,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             setActiveShelfId('all');
         } else if (activeShelfId !== 'all') setShowUnavailableShelf(false);
     }, [activeShelfId, shelfStillAvailable]);
-    const normalizedShelfQuery = normalizeLibrarySearch(shelfQuery.trim());
+    const shelfSearchAvailable = customShelves.length > 6;
+    useEffect(() => {
+        if (!shelfSearchAvailable) resetShelfSearch();
+    }, [shelfSearchAvailable, resetShelfSearch]);
+    const normalizedShelfQuery = shelfSearchAvailable ? normalizeLibrarySearch(shelfQuery.trim()) : '';
     const shelfNameMatches = (shelf: Shelf) => normalizeLibrarySearch(shelf.name).includes(normalizedShelfQuery);
     const shelfMatchCount = normalizedShelfQuery ? navigationShelves.filter(shelf => shelf.id !== 'all' && shelfNameMatches(shelf)).length : 0;
     const hasNoShelfMatches = Boolean(normalizedShelfQuery) && shelfMatchCount === 0;
@@ -1480,7 +1484,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         ? sort === 'progress' ? 'Showing Recently added while we load reading progress.' : 'Sorting by reading progress will be available when it loads.'
                         : sort === 'progress' ? 'Reading progress is unavailable. Showing Recently added until progress loads.' : 'Sorting by reading progress is currently unavailable.'}
                 </p>}
-                {customShelves.length > 6 && <>
+                {shelfSearchAvailable && <>
                     <div className="flex flex-wrap items-end gap-2">
                         <label className="ww-library-shelf-search min-w-0 max-[420px]:flex-1">Find a shelf<input ref={shelfSearchRef} type="search" dir="auto" value={shelfQueryDraft ?? shelfQuery}
                             maxLength={shelfSearchLimit} aria-describedby={[shelfPasteTooLong && "library-shelf-search-limit", shelfMatchCount > 0 && "library-shelf-search-shortcut"].filter(Boolean).join(" ") || undefined}
