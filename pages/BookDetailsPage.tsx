@@ -1906,13 +1906,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         genres.findIndex(other => tagKey(other.label) === tagKey(genre.label)) === index);
     const shownTagKeys = new Set(displayStoryGenres.flatMap(genre => [tagKey(genre.value), tagKey(genre.label)]));
     const displayTags = (Array.isArray(book.tags) ? book.tags : [book.tags])
-        .filter((tag): tag is string => typeof tag === 'string' && Boolean(tag.trim()))
-        .map(tag => tag.trim().replace(/^#+\s*/, ''))
-        .filter(tag => {
-            if (!tag) return false;
-            const key = tagKey(tag);
-            if (shownTagKeys.has(key)) return false;
-            shownTagKeys.add(key);
+        .flatMap(value => {
+            if (typeof value !== 'string') return [];
+            const label = decodeLegacyStoryText(value).trim().replace(/^#+\s*/, '');
+            return label ? [{ value, label }] : [];
+        })
+        .filter(({ value, label }) => {
+            const keys = [tagKey(label), tagKey(value.trim().replace(/^#+\s*/, ''))];
+            if (keys.some(key => shownTagKeys.has(key))) return false;
+            keys.forEach(key => shownTagKeys.add(key));
             return true;
         });
     const savedChapterId = typeof readingProgress?.lastReadChapterId === 'string' ? readingProgress.lastReadChapterId.trim() : '';
@@ -2146,7 +2148,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {!canShareStory && !storyIsPrivateDraft && <p className="ww-shelf-status">Sharing is unavailable until this story’s publication is confirmed.</p>}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         {storySummary && <StorySynopsis summary={storySummary} />}
-                        {displayTags.length > 0 && <div className="ww-story-tag-list">{displayTags.map(tag => <a key={tag} href={`/tag/${encodeURIComponent(tag)}`}><bdi dir="auto">#{tag}</bdi></a>)}</div>}
+                        {displayTags.length > 0 && <div className="ww-story-tag-list">{displayTags.map(tag => <a key={tag.value} href={`/tag/${encodeURIComponent(tag.value)}`}><bdi dir="auto">#{tag.label}</bdi></a>)}</div>}
                         {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{storyProgressLabel}</strong></div>{hasStoryProgressPercent && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={storyProgressPercent} aria-valuetext={storyProgressLabel}><span style={{ width: `${storyProgressPercent}%` }} /></div>}<p>{completedChapterCount(book.chapters, readingProgress).toLocaleString()} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : completionUnconfirmed ? ' · Full chapter list unconfirmed' : resumeIndex !== null ? ` · Continue with chapter ${(resumeIndex + 1).toLocaleString()}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p>{resumeChapterName && <p id="story-resume-chapter" className="[overflow-wrap:anywhere]">Saved chapter: <bdi dir="auto">{resumeChapterName}</bdi></p>}</div>}
 
                         <dl className="ww-story-stats-v2">
