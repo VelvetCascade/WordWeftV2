@@ -88,6 +88,14 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
         if (dialogRef.current) dialogRef.current.scrollTop = 0;
         successHeadingRef.current?.focus({ preventScroll: true });
     }, [dialogRef, isOpen, ticket]);
+    React.useLayoutEffect(() => {
+        const reference = ticketRef.current;
+        if (isOpen && copyStatus && reference && document.activeElement === reference) {
+            // The clipboard fallback selects text; in a short receipt that
+            // text must also be visible to the reader doing the manual copy.
+            reference.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        }
+    }, [copyStatus, isOpen]);
 
     useEffect(() => { if (isOpen) { setCategory(''); setDescription(''); setPasteWarning(''); setError(''); setTicket(''); setReceiptUnconfirmed(false); setCopyStatus(''); setCopyingReference(false); copyingReferenceToken.current = null; setConfirmDiscard(false); returnToDraft.current = false; } }, [isOpen, targetId]);
     if (!isOpen) return null;
@@ -163,11 +171,11 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                     <p>Our moderation queue now has your report. Keep this reference in case you need to follow up.</p>
                     <p className="[overflow-wrap:anywhere]">Reported {targetLabel ? <><bdi dir="auto">{targetLabel}</bdi>: </> : 'item: '}<bdi dir="auto">{targetTitle}</bdi></p>
                     <strong ref={ticketRef} tabIndex={-1} className="max-w-full min-w-0 select-text [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{ticket}</strong>
+                    <p role="status">{copyStatus}</p>
                     <div className="report-actions flex-wrap justify-center gap-2">
                         <button type="button" aria-busy={copyingReference || undefined} aria-disabled={copyingReference || undefined} onClick={event => void copyTicket(event.currentTarget)}>Copy reference</button>
                         <button type="button" className="primary" onClick={onClose}>Done</button>
                     </div>
-                    <p role="status">{copyStatus}</p>
                 </div> : <form onSubmit={submit}>
                     <p className="report-eyebrow">Private report</p><h2 id="report-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Tell us what’s wrong.</h2>
                     <p className="report-target [overflow-wrap:anywhere]">Reporting: <strong>{targetLabel && `${targetLabel}: `}<bdi dir="auto">{targetTitle}</bdi></strong></p>
