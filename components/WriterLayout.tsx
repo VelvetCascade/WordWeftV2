@@ -93,12 +93,20 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
   }, []);
 
   useEffect(() => {
-    if (!isCurrentHistoryTraversal() || !window.matchMedia(mobileStudioViewport).matches) return;
+    if (!isCurrentHistoryTraversal()) return;
     const state = readHistoryState();
     const saved = state.wordWeftStudioMoreReturn;
     if (!saved || saved.entryId !== state.wordWeftEntryId || saved.path !== route) return;
     const frame = requestAnimationFrame(() => {
-      const button = mobileNav.current?.querySelector<HTMLButtonElement>('button');
+      const mobile = window.matchMedia(mobileStudioViewport).matches;
+      // A link opened from the phone menu can have a visible sidebar
+      // equivalent by the time the writer uses browser Back.
+      const matchingLink = !mobile && typeof saved.destinationHref === 'string'
+        ? Array.from(desktopSidebar.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+          .find(link => link.getAttribute('href') === saved.destinationHref)
+        : null;
+      const button = mobile ? mobileNav.current?.querySelector<HTMLButtonElement>('button')
+        : matchingLink ?? desktopSidebar.current?.querySelector<HTMLElement>('[aria-current="page"]');
       if (!button?.getClientRects().length || route !== currentRoute()) return;
       updateHistoryState({ wordWeftStudioMoreReturn: null });
       const activeElement = document.activeElement;
@@ -171,7 +179,7 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftStudioMoreReturn: entryId && event.detail === 0 && document.activeElement === event.currentTarget
-          ? { entryId, path: currentRoute() } : null });
+          ? { entryId, path: currentRoute(), destinationHref: event.currentTarget.getAttribute('href') } : null });
         flushHistoryState();
         setMoreOpen(false);
       }}><item.icon size={20} /><span>{item.label}{active === item.id && currentMarker}</span></a>)}</nav></div></div>}
