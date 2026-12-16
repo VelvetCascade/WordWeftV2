@@ -903,11 +903,25 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
         seenGenres.add(key);
         return [label];
     }).slice(0, 3);
+    const matchingTags: string[] = [];
+    if (![title, authorName, excerpt, ...displayGenres].some(label => searchMatchRanges(label, query).length)) {
+        const seen = new Set<string>();
+        for (const tag of Array.isArray(book.tags) ? book.tags : []) {
+            if (typeof tag !== 'string') continue;
+            const label = decodeSearchText(tag).trim().replace(/^#s*/, '').normalize('NFC');
+            const key = label.toLowerCase();
+            if (seen.has(key) || !searchMatchRanges(label, query).length) continue;
+            seen.add(key);
+            matchingTags.push(label);
+            if (matchingTags.length === 2) break;
+        }
+    }
     const storyStatus = typeof book.readingStatus === "string" ? book.readingStatus.trim().toLowerCase() : "";
     const statusLabel = storyStatus === "completed" ? "Completed" : storyStatus === "hiatus" ? "Hiatus" : storyStatus === "ongoing" ? "Ongoing" : "";
     const metadataId = React.useId();
     const hasRating = Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5;
-    const descriptionIds = [hasRating ? `${metadataId}-rating` : '', statusLabel ? `${metadataId}-status` : ''].filter(Boolean).join(' ');
+    const descriptionIds = [hasRating ? `${metadataId}-rating` : '', statusLabel ? `${metadataId}-status` : '',
+        matchingTags.length ? `${metadataId}-matching-tags` : ''].filter(Boolean).join(' ');
     return <a
         href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
@@ -956,6 +970,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                     ))}
                 </div>
             )}
+            {matchingTags.length > 0 && <p id={`${metadataId}-matching-tags`} className="search-book-card-summary [overflow-wrap:anywhere]">{matchingTags.length === 1 ? 'Matching tag: ' : 'Matching tags: '}{matchingTags.map((tag, index) => <React.Fragment key={tag}>{index > 0 && ', '}<bdi dir="auto">{highlightBookSearchMatch(tag, query)}</bdi></React.Fragment>)}</p>}
             {excerpt && <p dir="auto" className="search-book-card-summary text-start">{highlightBookSearchMatch(excerpt, query)}</p>}
         </div>
     </a>;
