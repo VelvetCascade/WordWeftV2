@@ -44,6 +44,7 @@
 .ww-note-editor-heading button { min-height:44px; padding:8px 12px; border:1px solid var(--ww-line-strong,#c6bbb0); border-radius:10px; font-size:.8rem; }
 .ww-planning-field .ww-note-content { min-height:220px; }
 .ww-note-card-content,.ww-story-tool article { overflow-wrap:anywhere; }
+.ww-note-card-content { unicode-bidi: plaintext; }
 .ww-note-editor-expanded { position:fixed; inset:32px; max-width:980px; margin:auto; z-index:70; overflow:auto; overscroll-behavior:contain; padding:18px; background:var(--ww-paper,#fffdf9); color:inherit; border:1px solid var(--ww-line-strong,#c6bbb0); border-radius:20px; box-shadow:0 0 0 100vmax #17120dcc,0 24px 70px #17120d55; }
 .dark .ww-note-editor-expanded { background:var(--ww-paper,#211d1b); }
 .ww-note-editor-expanded .ww-planning-form { border:0; margin:0; padding:12px; }
