@@ -18,6 +18,7 @@ interface AuthorShareModalProps {
     author: User | { id: string; name: string; avatarUrl: string; bio?: string; stats?: any; publicReadingStats?: boolean; };
     authorBooks: Book[];
     authorBooksIncomplete?: boolean;
+    authorBooksPartialRetry?: 'checking' | 'failed' | 'incomplete';
     onRetryAuthorBooks?: () => void;
     authorBooksStatus?: 'loading' | 'ready' | 'error';
     url?: string;
@@ -376,6 +377,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     authorBooks,
     authorBooksStatus = 'ready',
     authorBooksIncomplete = false,
+    authorBooksPartialRetry,
     onRetryAuthorBooks,
     url,
 }) => {
@@ -459,14 +461,14 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     const cardDownloadButton = useRef<HTMLButtonElement>(null);
     useLayoutEffect(() => {
         if (!isOpen || activeTab !== 'card') { retryCardFocus.current = false; return; }
-        if (!retryCardFocus.current || authorBooksStatus === 'loading'
+        if (!retryCardFocus.current || authorBooksStatus === 'loading' || authorBooksPartialRetry === 'checking'
             || (authorBooksStatus === 'ready' && cardStatus === 'loading')) return;
         retryCardFocus.current = false;
         if (document.activeElement !== cardIntroRef.current) return;
         const next = authorBooksStatus === 'error' || (cardStatus === 'ready' && authorBooksIncomplete) ? bookListRetryButton.current
             : cardStatus === 'error' ? cardRetryButton.current : cardDownloadButton.current;
         next?.focus();
-    }, [activeTab, authorBooksIncomplete, authorBooksStatus, cardStatus, isOpen]);
+    }, [activeTab, authorBooksIncomplete, authorBooksStatus, authorBooksPartialRetry, cardStatus, isOpen]);
     const preserveCardRetryFocus = (event: React.MouseEvent<HTMLButtonElement>) => {
         retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
         if (!retryCardFocus.current) return;
@@ -477,8 +479,9 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         });
     };
     const retryAuthorBooks = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (authorBooksPartialRetry === 'checking') return;
         preserveCardRetryFocus(event);
-        setCardStatus('loading');
+        if (!authorBooksIncomplete) setCardStatus('loading');
         onRetryAuthorBooks?.();
     };
 
@@ -708,8 +711,17 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     : 'Download a portfolio card featuring stories readers can find without signing in.'}
                             </p>
 
+                            {authorBooksStatus === 'ready' && authorBooksIncomplete && <p id={`${tabId}-portfolio-partial-status`} role="status" className="mb-2 text-center text-sm">
+                                {authorBooksPartialRetry === 'checking' ? 'Checking for missing stories…'
+                                    : authorBooksPartialRetry === 'failed' ? 'Couldn’t load the missing stories. The card still shows the stories WordWeft checked.'
+                                    : authorBooksPartialRetry === 'incomplete' ? 'Some stories are still unavailable. You can still use the card.' : ''}
+                            </p>}
                             {authorBooksStatus === 'ready' && authorBooksIncomplete && onRetryAuthorBooks &&
-                                <button type="button" ref={bookListRetryButton} aria-describedby={`${tabId}-portfolio-story-note`} className="min-h-11 mb-3 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={retryAuthorBooks}>Retry stories</button>}
+                                <button type="button" ref={bookListRetryButton}
+                                    aria-describedby={`${tabId}-portfolio-story-note ${tabId}-portfolio-partial-status`}
+                                    aria-disabled={authorBooksPartialRetry === 'checking' || undefined} aria-busy={authorBooksPartialRetry === 'checking' || undefined}
+                                    className="min-h-11 mb-3 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 aria-disabled:cursor-wait"
+                                    onClick={retryAuthorBooks}>{authorBooksPartialRetry === 'checking' ? 'Checking stories…' : 'Retry stories'}</button>}
                             {authorBooksStatus === 'loading' && <p role="status" className="mb-3 text-sm">Waiting for published stories before building the card…</p>}
                             {authorBooksStatus === 'error' && <div className="mb-3 w-full text-sm">
                                 <p role="alert" id={`${tabId}-portfolio-stories-error`}>Published stories couldn’t be loaded. You can still share the profile link.</p>

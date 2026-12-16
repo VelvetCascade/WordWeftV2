@@ -160,7 +160,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const [partialBooksLoading, setPartialBooksLoading] = useState(false);
     const [partialBooksFailed, setPartialBooksFailed] = useState(false);
     const [partialBooksStillIncomplete, setPartialBooksStillIncomplete] = useState(false);
-    const partialBooksRetry = useRef<{ authorId: string; trigger: HTMLButtonElement } | null>(null);
+    const partialBooksRetry = useRef<{ authorId: string; trigger?: HTMLButtonElement } | null>(null);
     const partialBooksRetryButton = useRef<HTMLButtonElement>(null);
     useLayoutEffect(() => {
         const button = partialBooksRetryButton.current;
@@ -1282,7 +1282,12 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                     author={authorName === author.name ? author : { ...author, name: authorName }}
                     authorBooks={listedBooks}
                     authorBooksIncomplete={bookListIncomplete}
-                    onRetryAuthorBooks={() => setBooksLoadAttempt(value => value + 1)}
+                    authorBooksPartialRetry={partialBooksLoading ? 'checking' : partialBooksFailed ? 'failed' : partialBooksStillIncomplete ? 'incomplete' : undefined}
+                    onRetryAuthorBooks={() => {
+                        if (booksLoading || partialBooksLoading || partialBooksRetry.current) return;
+                        if (bookListIncomplete) partialBooksRetry.current = { authorId };
+                        setBooksLoadAttempt(value => value + 1);
+                    }}
                     authorBooksStatus={booksLoading ? "loading" : booksLoadError ? "error" : "ready"}
                 />
             )}
