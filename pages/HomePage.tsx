@@ -28,6 +28,7 @@ import '../styles/discovery-v2.css';
 const HOME_SEARCH_LIMIT = 200;
 
 const genreInitials = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const rankedGenreDisplayName = (name: string) => (decodeDisplayEntities(name).trim() || name).normalize('NFC');
 const firstGenreSymbol = (name: string) => genreInitials?.segment(name)[Symbol.iterator]().next().value?.segment ?? Array.from(name)[0] ?? '';
 
 interface HeroSearchProps {
@@ -830,7 +831,9 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
           continue;
         }
         const name = item.name.trim().normalize('NFC');
-        const key = name.toLowerCase();
+        const readableName = rankedGenreDisplayName(name);
+        // Older results may carry an entity-escaped alias for the same tile.
+        const key = readableName.toLowerCase();
         const prior = ranked.get(key);
         const count = (raw: unknown) => {
           const n = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
@@ -838,8 +841,12 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         };
         const bookCount = count(item.bookCount);
         const readCount = count(item.readCount);
-        if (!prior || (!Number.isSafeInteger(prior.bookCount) && Number.isSafeInteger(bookCount))) {
-          ranked.set(key, { name: prior?.name ?? name, bookCount, readCount });
+        const validCount = Number.isSafeInteger(bookCount);
+        const priorValidCount = Number.isSafeInteger(prior?.bookCount);
+        const preferPlainName = prior && name === readableName && rankedGenreDisplayName(prior.name) !== prior.name;
+        if (!prior || (!priorValidCount && validCount) || (preferPlainName && (validCount || !priorValidCount))) {
+          // Keep the first ranking position and one API-backed route/count, not a sum.
+          ranked.set(key, { name, bookCount, readCount });
         }
       }
       if (incomplete && !ranked.size) {
@@ -999,7 +1006,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     window.addEventListener('resize', update);
     return () => { watcher?.disconnect(); window.removeEventListener('resize', update); };
   }, [selectedShelf, genreBooks]);
-  const featuredGenres = rankedGenres.slice(0, 8).map(genre => ({ ...genre, readableName: decodeDisplayEntities(genre.name).trim() || genre.name }));
+  const featuredGenres = rankedGenres.slice(0, 8).map(genre => ({ ...genre, readableName: rankedGenreDisplayName(genre.name) }));
   const loadedOrder = SORT_OPTIONS.find(option => option.value === loadedSortMode)?.label;
   const requestedOrder = SORT_OPTIONS.find(option => option.value === sortMode)?.label;
   const featuredArtwork = Array.from(new Map(featuredGenres.flatMap(genre => {
