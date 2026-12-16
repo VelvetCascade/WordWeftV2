@@ -5,7 +5,7 @@ import { communityError, mergeById, POST_LABELS } from '../../utils/community';
 import { CommunityEmpty, CommunityError, CommunityLoading, useCommunitySession } from './CommunityShared';
 import { CommunityPostCard } from './CommunityPostCard';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
-import { isCurrentHistoryTraversal } from '../../utils/navigation';
+import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../../utils/navigation';
 
 const MAX_RESTORED_COMMUNITY_PAGES = 12;
 const postKeyFromHref = (href: string) => /^\/community\/post\/([^/?#]+)(?:[?#]|$)/.exec(href)?.[1];
@@ -86,9 +86,17 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     pendingUnsaveFocus.current = null;
     if (request.generation !== generation.current || query.mode !== 'saved' ||
       (document.activeElement !== request.trigger && document.activeElement !== document.body)) return;
-    const buttons = feed.current?.querySelectorAll<HTMLButtonElement>('.community-save');
-    const next = buttons?.length ? buttons[Math.min(request.index, buttons.length - 1)] : null;
-    (next || feed.current?.querySelector<HTMLElement>('[data-saved-empty] button, [data-saved-empty], .community-load-more'))?.focus();
+    const region = feed.current;
+    if (!region) return;
+    const buttons = region.querySelectorAll<HTMLButtonElement>('.community-save');
+    const next = buttons.length ? buttons[Math.min(request.index, buttons.length - 1)] : null;
+    const target = next
+      ?? region.querySelector<HTMLElement>(':scope > .community-error button, :scope > .community-load-more')
+      ?? region.querySelector<HTMLElement>('[data-saved-empty] button')
+      ?? region.querySelector<HTMLElement>('[data-saved-empty]')
+      ?? region;
+    target.focus({ preventScroll: true });
+    revealNavigationResultLabel(target, target, true);
   }, [posts, query.mode]);
   const restricted = query.mode && query.mode !== 'discover' && !user;
   const { mode, circle, authorId, type } = query;
