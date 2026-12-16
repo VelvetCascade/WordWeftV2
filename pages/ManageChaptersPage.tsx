@@ -723,7 +723,7 @@ const ImportCharacterReviewDialog: React.FC<{
                     {retryNotice ? 'Choose which remaining names to retry. Your imported chapters are already saved.' : 'We also found names that may be characters. Choose any you want to add to the story bible.'}
                 </p>
                 {embeddedImages > 0 && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">{importedImageSummary(embeddedImages, uploadedImages)}</p>}
-                {retryNotice && <p role="alert" className="ww-studio-alert mt-3">{retryNotice}</p>}
+                {retryNotice && <p id="import-review-retry" role="alert" className="ww-studio-alert mt-3">{retryNotice}</p>}
                 <div className="ww-import-review-candidates my-5 max-h-64 space-y-2 overflow-y-auto">
                     {candidates.map(name => (
                         <label key={name} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 dark:border-dark-border">
@@ -734,7 +734,7 @@ const ImportCharacterReviewDialog: React.FC<{
                 </div>
                 <div className="flex justify-end gap-3">
                     <button type="button" onClick={onClose} disabled={isSaving} className="rounded-lg px-4 py-2 text-sm font-bold text-gray-600">Not now</button>
-                    <button type="button" onClick={() => onCreate(selected)} disabled={isSaving || selected.length === 0} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{isSaving ? 'Adding…' : `Add ${selected.length || ''} ${selected.length === 1 ? 'character' : 'characters'}`.trim()}</button>
+                    <button type="button" onClick={() => { if (!isSaving) onCreate(selected); }} disabled={selected.length === 0} aria-disabled={isSaving || undefined} aria-describedby={retryNotice ? "import-review-retry" : undefined} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50 aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:focus-visible:outline-white">{isSaving ? 'Adding…' : `Add ${selected.length || ''} ${selected.length === 1 ? 'character' : 'characters'}`.trim()}</button>
                 </div>
             </section>
         </div>
