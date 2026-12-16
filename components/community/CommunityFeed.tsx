@@ -9,6 +9,20 @@ import { isCurrentHistoryTraversal } from '../../utils/navigation';
 
 const MAX_RESTORED_COMMUNITY_PAGES = 12;
 const postKeyFromHref = (href: string) => /^\/community\/post\/([^/?#]+)(?:[?#]|$)/.exec(href)?.[1];
+const findReturnedPostLink = (element: HTMLDivElement | null, opened: { href: string; title: boolean; menu?: boolean }) => {
+  const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
+  const link = opened.menu === true ? undefined : Array.from(element?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
+    .find(candidate => candidate.getAttribute('href') === opened.href);
+  const postKey = postKeyFromHref(opened.href);
+  const card = !link && postKey
+    ? Array.from(element?.querySelectorAll<HTMLElement>('[data-community-post-key]') ?? [])
+      .find(candidate => candidate.dataset.communityPostKey === postKey)
+    : null;
+  const menuButton = opened.menu === true ? card?.querySelector<HTMLButtonElement>('.community-post-menu > button[aria-expanded]') : null;
+  // A warning can hide the original link after Back; return to its gate without revealing the post.
+  const warningButton = card?.querySelector<HTMLButtonElement>('.community-warning-gate button[aria-expanded="false"]');
+  return link ?? menuButton ?? warningButton;
+};
 const readableFeedCursor = (cursor: unknown): string | null => typeof cursor === 'string' && cursor.trim() ? cursor : null;
 const readableFeedItems = (items: CommunityPost[], canContinue = false) => {
   if (!Array.isArray(items)) throw new Error('The conversations in this feed could not be read.');
@@ -48,17 +62,6 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       retry.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   }, [error, loadingMore]);
-  useLayoutEffect(() => {
-    if (loading || initialRetryGeneration.current === null) return;
-    const requestedGeneration = initialRetryGeneration.current;
-    initialRetryGeneration.current = null;
-    const element = feed.current;
-    if (requestedGeneration !== generation.current || !element || document.activeElement !== element) return;
-    const target = error
-      ? element.querySelector<HTMLElement>(':scope > .community-error > button')
-      : element.querySelector<HTMLElement>(':scope > .community-post .community-post-title a, :scope > .community-post .community-warning-gate button, :scope > .community-post .community-post-actions a');
-    (target || emptyHeading.current)?.focus();
-  }, [loading, error, posts]);
   const renderedPosts = useRef(posts);
   const [emptyEnd, setEmptyEnd] = useState(false);
   const [addedConversations, setAddedConversations] = useState<number | null>(null);
@@ -98,6 +101,31 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     : !authorId && /^\/community(?:\/circle\/[^/]+)?$/.test(window.location.pathname)
       ? JSON.stringify([entryPath, viewerId, mode, circle ?? null, type ?? null])
       : null;
+  useLayoutEffect(() => {
+    if (loading || initialRetryGeneration.current === null) return;
+    const requestedGeneration = initialRetryGeneration.current;
+    initialRetryGeneration.current = null;
+    const element = feed.current;
+    if (requestedGeneration !== generation.current || !element || document.activeElement !== element) return;
+    const state = readHistoryState();
+    const opened = state.wordWeftCommunityPostReturn;
+    if (!error && journeyKey && isCurrentHistoryTraversal() && opened?.entryId && opened.entryId === state.wordWeftEntryId
+      && opened.journeyKey === journeyKey && typeof opened.href === 'string' && typeof opened.title === 'boolean') {
+      const returnLink = findReturnedPostLink(element, opened);
+      if (returnLink) {
+        returnLink.focus({ preventScroll: true });
+        const box = returnLink.getBoundingClientRect();
+        if (box.top < 72 || box.bottom > window.innerHeight - 64) {
+          returnLink.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+        return;
+      }
+    }
+    const target = error
+      ? element.querySelector<HTMLElement>(':scope > .community-error > button')
+      : element.querySelector<HTMLElement>(':scope > .community-post .community-post-title a, :scope > .community-post .community-warning-gate button, :scope > .community-post .community-post-actions a');
+    (target || emptyHeading.current)?.focus();
+  }, [loading, error, posts, journeyKey]);
   const [returnedPostNotice, setReturnedPostNotice] = useState<{ journey: string; postKey: string; keyboard: boolean } | null>(null);
   const returnedPostNoticeRef = useRef<HTMLParagraphElement>(null);
   const showReturnedPostNotice = !loading && returnedPostNotice && returnedPostNotice.journey === journeyKey &&
@@ -135,18 +163,8 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       updateHistoryState({ wordWeftCommunityPostReturn: undefined });
       const active = document.activeElement;
       if (active !== document.body && active?.id !== 'main-content') return;
-      const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
-      const link = opened.menu === true ? undefined : Array.from(feed.current?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
-        .find(candidate => candidate.getAttribute('href') === opened.href);
       const postKey = postKeyFromHref(opened.href);
-      const card = !link && postKey
-        ? Array.from(feed.current?.querySelectorAll<HTMLElement>('[data-community-post-key]') ?? [])
-          .find(candidate => candidate.dataset.communityPostKey === postKey)
-        : null;
-      const menuButton = opened.menu === true ? card?.querySelector<HTMLButtonElement>('.community-post-menu > button[aria-expanded]') : null;
-      // A warning can hide the original link after Back; return to its gate without revealing the post.
-      const warningButton = card?.querySelector<HTMLButtonElement>('.community-warning-gate button[aria-expanded="false"]');
-      const target = link ?? menuButton ?? warningButton;
+      const target = findReturnedPostLink(feed.current, opened);
       if (!target) {
         if (postKey && !posts.some(post => encodeURIComponent(post.id) === postKey)) {
           setReturnedPostNotice({ journey: journeyKey, postKey, keyboard: opened.keyboard !== false });
@@ -220,7 +238,8 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         if (!controller.signal.aborted) setError(communityError(failure));
       } finally {
         if (!controller.signal.aborted) {
-          restoration.current = null;
+          // No page could be replayed. A retry of this view still needs its saved depth.
+          if (!journeyKey || saved?.key !== journeyKey || count > 0) restoration.current = null;
           loadedPages.current = count;
           setPosts(items);
           const repeated = next !== null && seenCursors.has(next);
