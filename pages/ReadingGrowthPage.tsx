@@ -222,6 +222,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const [challengeError, setChallengeError] = useState(false);
     const [challengeIncomplete, setChallengeIncomplete] = useState(false);
     const [eventError, setEventError] = useState(false);
+    const eventStoryRetryEntry = useRef<string | null>(null);
     const [eventIncomplete, setEventIncomplete] = useState(false);
     const [challengeReload, setChallengeReload] = useState(0);
     const [partialChallengesStatus, setPartialChallengesStatus] = useState<'idle' | 'pending' | 'failed' | 'still-incomplete'>('idle');
@@ -478,7 +479,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (!missingReturnedStory) return;
         const notice = returnedStoryNotice.current;
         const active = document.activeElement;
-        if (!notice || (active !== document.body && !active?.matches('.wv-reading-growth h1'))) return;
+        if (!notice || (active !== document.body && active !== eventHeading.current && !active?.matches('.wv-reading-growth h1'))) return;
         if (missingReturnedStory.keyboard) notice.focus({ preventScroll: true });
         const bounds = notice.getBoundingClientRect();
         if (bounds.top < 72 || bounds.bottom > window.innerHeight - 64) {
@@ -498,13 +499,16 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (box.top < 72 || box.bottom > window.innerHeight - 64) message.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [eventClock, ownerId, events]);
     useEffect(() => {
-        if (loadingEvents || !isCurrentHistoryTraversal()) return;
+        if (loadingEvents || eventError || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftEventStoryReturn;
         if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId ||
             typeof saved.eventId !== 'string' || typeof saved.bookId !== 'string') return;
         const frame = requestAnimationFrame(() => {
-            if (document.activeElement !== document.body && !document.activeElement?.matches('.wv-reading-growth h1')) {
+            const active = document.activeElement;
+            const retryHeading = eventStoryRetryEntry.current === saved.entryId && active === eventHeading.current;
+            if (!retryHeading && active !== document.body && !active?.matches('.wv-reading-growth h1')) {
+                eventStoryRetryEntry.current = null;
                 updateHistoryState({ wordWeftEventStoryReturn: null });
                 return;
             }
@@ -520,6 +524,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     return;
                 }
             }
+            eventStoryRetryEntry.current = null;
             updateHistoryState({ wordWeftEventStoryReturn: null });
             const keyboard = saved.keyboard !== false;
             if (!story && heading) {
@@ -536,7 +541,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             }
         });
         return () => cancelAnimationFrame(frame);
-    }, [loadingEvents, events, expandedEventStoryLists]);
+    }, [loadingEvents, eventError, events, expandedEventStoryLists]);
 
     useLayoutEffect(() => {
         const requested = openingFocus.current;
@@ -575,6 +580,10 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         eventRetry.current = null;
         if (requested.ownerId !== ownerId ||
             (document.activeElement !== requested.trigger && document.activeElement !== eventHeading.current && document.activeElement !== document.body)) return;
+        const state = readHistoryState();
+        if (!eventError && isCurrentHistoryTraversal() && eventStoryRetryEntry.current
+            && eventStoryRetryEntry.current === state.wordWeftEntryId
+            && state.wordWeftEventStoryReturn?.entryId === state.wordWeftEntryId) return;
         let requestedId = '';
         if (!eventError && requested.fragment === window.location.hash) {
             try { requestedId = decodeURIComponent(requested.fragment.slice(1)); } catch { /* Ignore a malformed link. */ }
@@ -930,6 +939,9 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                     </div>}
                     {loadingEvents ? <div className="wv-event-loading" role="status">Loading genre events…</div> : eventError ? <div className="wv-error" role="alert"><p id="event-directory-error">Genre events could not be loaded.</p><button type="button" className="wv-button" aria-describedby="event-directory-error" data-event-recovery-target onClick={click => {
                         const keyboard = click.detail === 0;
+                        const state = readHistoryState();
+                        eventStoryRetryEntry.current = isCurrentHistoryTraversal() && state.wordWeftEntryId
+                            && state.wordWeftEventStoryReturn?.entryId === state.wordWeftEntryId ? state.wordWeftEntryId : null;
                         eventRetry.current = { ownerId, trigger: click.currentTarget, keyboard, fragment: window.location.hash };
                         if (keyboard) revealRefreshedHeading(eventHeading.current, click.currentTarget);
                         setEventReload(value => value + 1); }}>Retry genre events</button></div> : events.length === 0 ? <div className="wv-empty wv-events-empty"><CalendarDays size={30} aria-hidden="true" /><h3 tabIndex={-1} data-event-recovery-target className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No genre events are open here yet.</h3><p>Check back for new prompts and story collections.</p><a href="/category" className="wv-button">Explore stories <ArrowRight size={17} /></a></div> : <div className="wv-event-list">{events.map((event, eventIndex) => {
