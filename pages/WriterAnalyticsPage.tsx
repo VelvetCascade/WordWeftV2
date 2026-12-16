@@ -364,7 +364,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const trendPartial = confirmedDays.length > 0
         && (confirmedDays.length < trendDates.size || readableDays.length < inScope.length || confirmedDays.length < confirmedByDate.size);
     const allTrendRowsOutsidePeriod = !!trendRecords?.length && inScope.length === 0;
-    const trendAvailable = trendRecords !== null && (trendRecords.length === 0 || confirmedDays.length > 0);
+    // An empty response provides no dated counts, including no confirmed zero.
+    const trendAvailable = confirmedDays.length > 0;
     const trend = trendPartial
         ? [...new Map(confirmedDays.map(day => [day.date, day])).values()].sort((a, b) => a.date.localeCompare(b.date))
         : trendAvailable ? normalizeDailyTrend(confirmedDays, 14, trendNow) : [];
