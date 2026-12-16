@@ -65,6 +65,14 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
     const diff = useMemo(() => chapterDiff(before?.content || '', after.content), [before?.content, after.content]);
     const metadata = useMemo(() => chapterMetadataChanges(before || { title: '', content: '' }, after).filter(change => compareReaderDetails || change.label === 'Title'), [before, after, compareReaderDetails]);
     const groups = useMemo(() => diffGroups(diff.rows), [diff.rows]);
+    const formattingLineCount = useMemo(() => {
+        if (!diff.added || diff.added !== diff.deleted || diff.simplified) return 0;
+        const oldLines = diff.rows.filter(row => row.kind !== 'add');
+        const newLines = diff.rows.filter(row => row.kind !== 'delete');
+        // Compare the entire wording in order, so a moved sentence is not mistaken for formatting.
+        if (oldLines.length !== newLines.length || oldLines.some((row, index) => row.line.text !== newLines[index].line.text)) return 0;
+        return oldLines.filter((row, index) => row.line.signature !== newLines[index].line.signature).length;
+    }, [diff]);
     const manuscriptRef = useRef<HTMLDivElement>(null);
     const highlights = useMemo(() => {
         const result = new Map<DiffRow, ReturnType<typeof changedWords>['before']>();
@@ -87,14 +95,14 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
     const renderRows = (rows: DiffRow[], focusRow?: number) => rows.map((row, index) => <div tabIndex={index === focusRow || row.kind !== "equal" ? -1 : undefined} className={`ww-diff-row ww-diff-${row.kind}`} key={`${row.before || '-'}:${row.after || '-'}:${index}`}>
         <span className="ww-diff-number">{row.before ? <><span className="sr-only">{beforeLabel} line {lineNumber.format(row.before)}</span><span aria-hidden="true">{lineNumber.format(row.before)}</span></> : null}</span>
         <span className="ww-diff-number">{row.after ? <><span className="sr-only">{afterLabel} line {lineNumber.format(row.after)}</span><span aria-hidden="true">{lineNumber.format(row.after)}</span></> : null}</span>
-        <span className="ww-diff-sign"><span className="sr-only">{row.kind === 'add' ? 'Added: ' : row.kind === 'delete' ? 'Deleted: ' : 'Unchanged: '}</span><span aria-hidden="true">{row.kind === 'add' ? '+' : row.kind === 'delete' ? '−' : ' '}</span></span>
+        <span className="ww-diff-sign"><span className="sr-only">{row.kind === 'add' ? (formattingLineCount ? 'New formatting: ' : 'Added: ') : row.kind === 'delete' ? (formattingLineCount ? 'Previous formatting: ' : 'Deleted: ') : 'Unchanged: '}</span><span aria-hidden="true">{row.kind === 'add' ? '+' : row.kind === 'delete' ? '−' : ' '}</span></span>
         <div className="ww-diff-prose">{row.line.annotations.length > 0 && <small>{row.line.annotations.join(' · ')}</small>}
             <span dir={row.line.direction ?? 'auto'} className={`block text-start${!row.line.direction || row.line.direction === 'auto' ? ' [unicode-bidi:plaintext]' : ''}`}>{highlights.has(row) ? highlights.get(row)!.map((part, i) => part.changed ? <mark key={i}>{part.text}</mark> : part.text) : row.line.text.trim() ? row.line.text : <em>Empty paragraph</em>}</span>
         </div>
     </div>);
     return <section className="ww-chapter-diff" aria-label="Chapter differences">
-        <header className="ww-diff-heading"><div><strong>{beforeLabel}</strong><span aria-hidden="true"> → </span><strong>{afterLabel}</strong></div><div className="ww-diff-counts"><span className="ww-diff-added">+{diff.added.toLocaleString()} added</span><span className="ww-diff-deleted">−{diff.deleted.toLocaleString()} deleted</span></div></header>
-        <p className="ww-diff-help">Paragraphs and story elements are numbered as lines. Formatting changes appear beside the passage.</p>
+        <header className="ww-diff-heading"><div><strong>{beforeLabel}</strong><span aria-hidden="true"> → </span><strong>{afterLabel}</strong></div><div className="ww-diff-counts">{formattingLineCount ? <span>Formatting changed on {formattingLineCount.toLocaleString()} {formattingLineCount === 1 ? "line" : "lines"}</span> : <><span className="ww-diff-added">+{diff.added.toLocaleString()} added</span><span className="ww-diff-deleted">−{diff.deleted.toLocaleString()} deleted</span></>}</div></header>
+        <p className="ww-diff-help">{formattingLineCount ? "The manuscript wording is unchanged." : "Paragraphs and story elements are numbered as lines."} Formatting changes appear beside the passage.</p>
         {metadata.length > 0 && <details className="ww-diff-details" open={!diff.added && !diff.deleted} onKeyDown={event => {
             if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
             event.preventDefault();
