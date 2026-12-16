@@ -824,6 +824,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     };
     const [storyErrorRetryKey, setStoryErrorRetryKey] = useState<string | null>(null);
     const retryingStoryError = isLoading && storyErrorRetryKey === bookAccessKey;
+    const [unavailableStoryRetryKey, setUnavailableStoryRetryKey] = useState<string | null>(null);
+    const checkedUnavailableStory = unavailableStoryRetryKey === bookAccessKey;
+    const retryingUnavailableStory = isLoading && checkedUnavailableStory;
     const pendingKeyboardStoryRetry = useRef<{ accessKey: string; origin: 'story' | 'chapters'; trigger: HTMLButtonElement } | null>(null);
     const storyLoadRetry = useRef<HTMLButtonElement>(null);
     const chapterListRetry = useRef<HTMLButtonElement>(null);
@@ -834,6 +837,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         pendingKeyboardStoryRetry.current = event.detail === 0 && document.activeElement === trigger
             ? { accessKey: bookAccessKey, origin, trigger } : null;
         if (origin === 'story' && loadError) setStoryErrorRetryKey(bookAccessKey);
+        else if (origin === 'story' && !book) setUnavailableStoryRetryKey(bookAccessKey);
         setIsLoading(true);
         setLoadAttempt(value => value + 1);
     };
@@ -844,6 +848,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             setStoryErrorRetryKey(null);
         }
     }, [bookAccessKey, retryingStoryError, storyErrorRetryKey]);
+    useLayoutEffect(() => {
+        if (!unavailableStoryRetryKey) return;
+        if (unavailableStoryRetryKey !== bookAccessKey || book || (!isLoading && loadError)) {
+            setUnavailableStoryRetryKey(null);
+        } else if (storyLoadRetry.current) {
+            revealPlanningFieldFeedback(storyLoadRetry.current, 'story-unavailable-recheck-status');
+        }
+    }, [book, bookAccessKey, isLoading, loadError, unavailableStoryRetryKey]);
     useEffect(() => {
         const pending = pendingKeyboardStoryRetry.current;
         if (!pending) return;
@@ -851,7 +863,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         if (isLoading || loadedBookAccessKey !== bookAccessKey) return;
         pendingKeyboardStoryRetry.current = null;
         if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
-        const target = loadError ? storyLoadRetry.current : pending.origin === 'chapters' && book
+        const target = loadError || !book ? storyLoadRetry.current : pending.origin === 'chapters'
             ? chapterListRetry.current ?? chapterListHeadingRef.current ?? storyLoadHeading.current
             : storyLoadHeading.current;
         target?.focus({ preventScroll: true });
@@ -1995,7 +2007,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     };
 
-    if (!retryingStoryError && (isLoading || loadedBookAccessKey !== bookAccessKey)) {
+    if (!retryingStoryError && !retryingUnavailableStory && (isLoading || loadedBookAccessKey !== bookAccessKey)) {
         return <StoryPlaceholder />;
     }
 
@@ -2017,7 +2029,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }
 
     if (!book) {
-        return <section className="v2-load-state ww-error-recovery"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This story is unavailable</h1><p>It may have been removed or made private. Your other stories are still waiting for you.</p><div className="v2-hero-actions"><a href="/category" className="v2-button">Browse stories</a><button className="v2-button secondary" onClick={retryStory}>Check again</button></div></section>;
+        return <section className="v2-load-state ww-error-recovery"><ReturnNavigation fallbackPath="/category" fallbackLabel="Back to stories" /><h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This story is unavailable</h1><p id="story-unavailable-recheck-status" role="status">{retryingUnavailableStory ? 'Checking whether this story is available.' : checkedUnavailableStory ? 'Checked again. This story is still unavailable.' : 'It may have been removed or made private. Your other stories are still waiting for you.'}</p><div className="v2-hero-actions"><a href="/category" className="v2-button">Browse stories</a><button ref={storyLoadRetry} type="button" aria-disabled={retryingUnavailableStory || undefined} aria-busy={retryingUnavailableStory || undefined} aria-describedby="story-unavailable-recheck-status" className="v2-button secondary aria-disabled:cursor-wait" onClick={retryStory}>{retryingUnavailableStory ? 'Checking story…' : 'Check again'}</button></div></section>;
     }
 
     const storyDisplayTitle = decodeLegacyStoryText(publicBookTitle(book));
