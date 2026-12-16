@@ -301,6 +301,21 @@ export const ReaderPassageTools: React.FC<{
     };
 
     if (!open) return null;
+    const changePrivateNote = (value: string) => {
+        draftVersion.current.version += 1;
+        setNote(value);
+        setError('');
+        // Undoing an edit back to a confirmed saved value must not leave a
+        // draft that hides a later change made on another device.
+        const saved = (existing?.note ?? '').replace(/\r\n?/g, '\n');
+        if (!busy && !bookmarkWriteBlocked && value === saved) {
+            unsavedNotes.delete(draftKey);
+            setStatus('');
+        } else {
+            unsavedNotes.set(draftKey, value);
+            setStatus('Unsaved note retained in this tab');
+        }
+    };
     const save = async () => {
         if (paragraphIndex === null || busy || bookmarkWriteBlocked) return;
         if (!userId) { onSignIn(); return; }
@@ -476,7 +491,7 @@ export const ReaderPassageTools: React.FC<{
                     </button>;
                 })}</div>
             </>}
-            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {(paragraphIndex + 1).toLocaleString()}</h3><p className="[overflow-wrap:anywhere]">In chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p><blockquote dir="auto" className="text-start [overflow-wrap:anywhere]">{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea ref={privateNoteRef} className="scroll-mt-[36px]" dir="auto" id="reader-private-note" data-dialog-focus={preferNoteFocus || undefined} aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => { draftVersion.current.version += 1; setNote(event.target.value); setError(""); unsavedNotes.set(draftKey, event.target.value); setStatus('Unsaved note retained in this tab'); }} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab until you reload or close it. Save online before leaving.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}{conflictingNote && <div className="reader-saved-passage-error">
+            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {(paragraphIndex + 1).toLocaleString()}</h3><p className="[overflow-wrap:anywhere]">In chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p><blockquote dir="auto" className="text-start [overflow-wrap:anywhere]">{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea ref={privateNoteRef} className="scroll-mt-[36px]" dir="auto" id="reader-private-note" data-dialog-focus={preferNoteFocus || undefined} aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => changePrivateNote(event.target.value)} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab until you reload or close it. Save online before leaving.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}{conflictingNote && <div className="reader-saved-passage-error">
                     <p id="reader-note-conflict" role="status">{hasSavedExcerpt(conflictingNote.quote)
                         ? 'A saved note belongs to a different passage at this position. Saving here could replace that note.'
                         : 'The earlier passage excerpt is unavailable. Saving here could replace its private note.'}</p>
