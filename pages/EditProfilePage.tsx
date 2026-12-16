@@ -156,7 +156,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [allGenres, setAllGenres] = useState<string[]>([]);
   const [genreLoad, setGenreLoad] = useState<'loading' | 'ready' | 'partial' | 'error'>('loading');
   const checkingMoreGenres = genreLoad === 'loading' && allGenres.length > 0;
-  const genreChoicesReady = genreLoad === 'ready' || genreLoad === 'partial' || checkingMoreGenres;
+  const failedMoreGenres = genreLoad === 'error' && allGenres.length > 0;
+  const genreChoicesReady = genreLoad === 'ready' || genreLoad === 'partial' || checkingMoreGenres || failedMoreGenres;
   const [genreLoadAttempt, setGenreLoadAttempt] = useState(0);
   const [genreSearch, setGenreSearch] = useState(savedSettings?.genreSearch ?? '');
   const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
@@ -363,10 +364,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     api.getGenres().then(genres => {
       if (!active) return;
       const readable = genres.filter((genre): genre is string => typeof genre === 'string' && genre.trim().length > 0);
-      const usablePartial = readable.length > 0 && readable.length < genres.length;
-      // A partial retry can add choices but does not confirm that earlier choices were removed.
-      setAllGenres(previous => usablePartial && genreLoadAttempt > 0 ? [...new Set([...previous, ...readable])] : readable);
-      setGenreLoad(readable.length === genres.length ? 'ready' : readable.length ? 'partial' : 'error');
+      const incomplete = readable.length < genres.length;
+      // An incomplete reply does not confirm that earlier choices were removed.
+      setAllGenres(previous => incomplete ? [...new Set([...previous, ...readable])] : readable);
+      setGenreLoad(!incomplete ? 'ready' : readable.length ? 'partial' : 'error');
     }).catch(() => { if (active) setGenreLoad('error'); });
     return () => { active = false; };
   }, [genreLoadAttempt]);
@@ -991,7 +992,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type="search"
                   ref={genreSearchInput}
                   aria-label="Search favorite genres"
-                  aria-describedby={checkingMoreGenres ? "settings-genre-retry-progress" : undefined}
+                  aria-describedby={checkingMoreGenres ? "settings-genre-retry-progress" : failedMoreGenres ? "settings-genre-retry-error" : undefined}
                   dir="auto"
                   placeholder="Search genres..."
                   value={genreSearchDraft ?? genreSearch}
@@ -1053,7 +1054,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   </button>
                 ))}
                 {genreLoad === 'loading' && <p id="settings-genre-retry-progress" role="status" className="text-sm py-2">{checkingMoreGenres ? 'Checking for more genres. You can keep searching the genres shown.' : 'Loading genres…'}</p>}
-                {(genreLoad === 'error' || genreLoad === 'partial') && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p role="alert" className="text-danger">{genreLoad === 'partial' ? 'Some genres are unavailable. You can keep using the choices shown here.' : 'Genres could not be loaded.'}</p><button type="button" className="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" ref={genreRetryButton} onClick={event => {
+                {(genreLoad === 'error' || genreLoad === 'partial') && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p id={failedMoreGenres ? "settings-genre-retry-error" : undefined} role="alert" className="text-danger">{genreLoad === 'partial' ? 'Some genres are unavailable. You can keep using the choices shown here.' : failedMoreGenres ? 'More genres could not be loaded. You can keep using the choices shown here.' : 'Genres could not be loaded.'}</p><button type="button" className="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" ref={genreRetryButton} onClick={event => {
                   if (event.detail === 0 && document.activeElement === event.currentTarget) {
                     pendingGenreFocus.current = true;
                     genreHeading.current?.focus({ preventScroll: true });
