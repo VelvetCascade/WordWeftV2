@@ -616,7 +616,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   <label>Leave this field empty<input type="text" name="website_ref_hp" tabIndex={-1} autoComplete="new-password" value={form.website_ref_hp || ''} onChange={event => setField('website_ref_hp', event.target.value)} /></label>
                 </div>
 
-                <FormDraftNotice {...recovery} discardDetails={chapterFile ? <>This also detaches <bdi dir="auto">{chapterFile.name}</bdi> from the form. The file on your device won’t be deleted.</> : undefined} useStored={() => {
+                <FormDraftNotice {...recovery} discardDetails={chapterFile ? <>This also detaches <bdi dir="auto">{chapterFile.name}</bdi> from the form. The file on your device won’t be deleted.</> : undefined}
+                  switchDraftDetails={chapterFile ? <>Switching to the other tab’s draft will detach <bdi dir="auto">{chapterFile.name}</bdi>. If that file belongs with the other draft, choose it again after switching.</> : undefined} useStored={() => {
                   recovery.useStored();
                   // The other tab's draft contains answers, never its local manuscript.
                   setChapterFile(null);
