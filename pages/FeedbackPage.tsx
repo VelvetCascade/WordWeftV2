@@ -38,12 +38,31 @@ const Group: React.FC<{ number: number; title: string; subtitle?: string; childr
 
 const ideaKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
 
+const revealFeedbackFocus = (target: HTMLElement) => {
+    const viewport = window.visualViewport;
+    const offset = viewport?.offsetTop ?? 0;
+    const end = offset + (viewport?.height ?? window.innerHeight);
+    const nav = document.querySelector('.v2-nav-wrap');
+    const dock = document.querySelector('.v2-bottom-nav');
+    const top = Math.max(offset, nav?.getClientRects().length ? nav.getBoundingClientRect().bottom : offset);
+    const bottom = Math.min(end, dock?.getClientRects().length ? dock.getBoundingClientRect().top : end);
+    const bounds = target.getBoundingClientRect();
+    if (bounds.top < top || bounds.bottom > bottom) {
+        const visibleTop = top + Math.max(0, (bottom - top - bounds.height) / 2);
+        window.scrollBy({ top: bounds.top - visibleTop, behavior: 'instant' });
+    }
+};
+
 const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; input: string; setInput: (value: string) => void; missingIdea: boolean }> = ({ tags, onChange, input, setInput, missingIdea }) => {
     const [alreadyAdded, setAlreadyAdded] = useState(false);
     const [ideaUpdate, setIdeaUpdate] = useState<{ action: "added" | "removed"; name: string } | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const revealInputAfterAdd = useRef(false);
+    const revealAfterRemove = useRef<HTMLElement | null>(null);
     useLayoutEffect(() => {
+        const removeTarget = revealAfterRemove.current;
+        revealAfterRemove.current = null;
+        if (removeTarget?.isConnected && document.activeElement === removeTarget) revealFeedbackFocus(removeTarget);
         if (!revealInputAfterAdd.current) return;
         revealInputAfterAdd.current = false;
         const field = inputRef.current;
@@ -59,7 +78,9 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
     const remove = (tag: string, index: number, event: React.MouseEvent<HTMLButtonElement>) => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
             const neighbor = tags[index + 1] ?? tags[index - 1];
-            (neighbor ? removeButtons.current.get(neighbor) ?? inputRef.current : inputRef.current)?.focus();
+            const target = neighbor ? removeButtons.current.get(neighbor) ?? inputRef.current : inputRef.current;
+            target?.focus({ preventScroll: true });
+            revealAfterRemove.current = target;
         }
         onChange(tags.filter(item => item !== tag));
         setIdeaUpdate({ action: "removed", name: tag });
@@ -174,18 +195,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
         const heading = confirmationHeading.current;
         if (!heading) return;
         heading.focus({ preventScroll: true });
-        const viewport = window.visualViewport;
-        const offset = viewport?.offsetTop ?? 0;
-        const end = offset + (viewport?.height ?? window.innerHeight);
-        const nav = document.querySelector('.v2-nav-wrap');
-        const dock = document.querySelector('.v2-bottom-nav');
-        const top = Math.max(offset, nav?.getClientRects().length ? nav.getBoundingClientRect().bottom : offset);
-        const bottom = Math.min(end, dock?.getClientRects().length ? dock.getBoundingClientRect().top : end);
-        const bounds = heading.getBoundingClientRect();
-        if (bounds.top < top || bounds.bottom > bottom) {
-            const visibleTop = top + Math.max(0, (bottom - top - bounds.height) / 2);
-            window.scrollBy({ top: bounds.top - visibleTop, behavior: 'instant' });
-        }
+        revealFeedbackFocus(heading);
     }, [submitted, draftOwner, receiptKey]);
     const [incidentId] = useState(latestSupportIncident);
     const [incidentChoice, setIncidentChoice] = useState<{ owner: string | null; id: string } | null>(() =>
