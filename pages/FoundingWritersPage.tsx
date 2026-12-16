@@ -531,11 +531,24 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         const error = !file ? '' : file.size === 0 ? 'This chapter file is empty. Choose a file with your chapters.'
                           : file.size > 5 * 1024 * 1024 ? 'This chapter file is over 5 MB. Choose a smaller file.'
                             : !/\.(pdf|docx|txt)$/i.test(file.name) ? 'Choose a PDF, DOCX or TXT file.' : '';
-                        const errorMessage = error && chapterFile ? `${error} Your previous file is still selected.` : error;
-                        setChapterFileError(errorMessage);
                         if (error) {
                           const field = event.currentTarget;
                           field.value = '';
+                          let restoredPicker = false;
+                          if (chapterFile) {
+                            try {
+                              const priorSelection = new DataTransfer();
+                              priorSelection.items.add(chapterFile);
+                              field.files = priorSelection.files;
+                              restoredPicker = field.files?.length === 1 && field.files[0].name === chapterFile.name;
+                            } catch {
+                              // Some browsers only accept a file from their native picker.
+                            }
+                          }
+                          const errorMessage = chapterFile
+                            ? `${error} ${restoredPicker ? 'Your previous file is still selected.' : 'Your prior file is still attached to this form and is listed below.'}`
+                            : error;
+                          setChapterFileError(errorMessage);
                           requestAnimationFrame(() => {
                             if (!field.isConnected || (document.activeElement !== field && document.activeElement !== document.body)) return;
                             const notice = document.getElementById('fw-upload-error');
@@ -553,6 +566,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                           });
                           return;
                         }
+                        setChapterFileError('');
                         setChapterFile(file);
                         changeChapterConfirmation(null);
                         if (file) revealFoundingFormFeedback(event.currentTarget, 'fw-upload-help', true);
