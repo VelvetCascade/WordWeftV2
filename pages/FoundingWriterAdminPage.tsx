@@ -126,7 +126,7 @@ const ReviewCard: React.FC<{
   };
 
   const save = async () => {
-    if (savingReview.current) return;
+    if (savingReview.current || !isDirty) return;
     savingReview.current = true;
     setSaving(true);
     setMessage('');
@@ -235,13 +235,14 @@ const ReviewCard: React.FC<{
               }} /></label>
           <p id={`${reviewNotesId}-count`} className="text-xs">{notes.length.toLocaleString()} of {reviewNotesLimit.toLocaleString()} characters</p>
           {notesPasteWarning && <p id={`${reviewNotesId}-paste`} role="status" className="text-sm text-danger dark:text-red-300">Nothing was pasted. Shorten the text or make room in your notes first.</p>}
-          <button ref={saveControl} className="fw-primary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story${hasSaveStatus ? ` ${saveStatusId}` : ""}`} onClick={event => {
-          if (savingReview.current) return;
+          <button ref={saveControl} className="fw-primary-button aria-disabled:cursor-not-allowed aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={saving || !isDirty || undefined} aria-busy={saving || undefined} aria-describedby={`${reviewNotesId}-story${hasSaveStatus ? ` ${saveStatusId}` : !isDirty ? ` ${reviewNotesId}-unchanged` : ""}`} onClick={event => {
+          if (savingReview.current || !isDirty) return;
           keyboardSaveTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
           void save();
         }}>{saving ? 'Saving…' : 'Save review'} {!saving && <Check size={17} />}</button>
         </div>
         {isDirty && !saving && <p className="mt-2 text-sm text-text-body dark:text-dark-text-body">Unsaved review changes</p>}
+        {!isDirty && !hasSaveStatus && <p id={`${reviewNotesId}-unchanged`} className="mt-2 text-sm text-text-body dark:text-dark-text-body">No review changes to save.</p>}
         {saving && <p id={saveStatusId} role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving this decision and its notes. You can edit them again if saving fails.</p>}
         {message && <p id={message === 'Review saved.' ? saveStatusId : undefined} ref={saveFeedback} tabIndex={message === 'Review saved.' ? undefined : -1} className={message === 'Review saved.' ? 'fw-admin-save-success' : 'fw-form-error rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'} role={message === "Review saved." ? "status" : "alert"}>{message}</p>}
       </div>
