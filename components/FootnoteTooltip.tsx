@@ -23,7 +23,9 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         const reader = marker.closest('.reader-experience.reader-v2');
         const inScrollingTable = !!marker.closest('table[data-reader-scroll-table]');
         const dialog = marker.closest('[role="dialog"][aria-modal="true"]');
-        if (inScrollingTable) popup.style.position = 'fixed';
+        const readerViewportNote = !!reader && !dialog;
+        const strategy = inScrollingTable || readerViewportNote ? 'fixed' : 'absolute';
+        if (strategy === 'fixed') popup.style.position = 'fixed';
         const dock = reader?.querySelector<HTMLElement>('.reader-dock');
         const header = reader?.querySelector<HTMLElement>('.reader-header');
         let disposed = false;
@@ -40,19 +42,25 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
                 : 0;
             const padding = { top: Math.max(12, roomAbove), right: 12, bottom: Math.max(12, roomBelow), left: 12 };
             const markerBounds = marker.getBoundingClientRect();
+            const view = window.visualViewport;
+            const viewport = { x: view?.offsetLeft ?? 0, y: view?.offsetTop ?? 0,
+                width: view?.width ?? window.innerWidth, height: view?.height ?? window.innerHeight };
             const preferredGap = 10;
-            const aboveMarker = markerBounds.top - padding.top - preferredGap;
-            const belowMarker = window.innerHeight - padding.bottom - markerBounds.bottom - preferredGap;
+            const aboveMarker = markerBounds.top - viewport.y - padding.top - preferredGap;
+            const belowMarker = viewport.y + viewport.height - padding.bottom - markerBounds.bottom - preferredGap;
             // When neither side has room for the header and a few lines, let
             // the note extend past its marker without covering Reader controls.
             const allowMarkerOverlap = Math.max(aboveMarker, belowMarker) < 124;
             // A scrollable table clips its cells, not the note floating above them.
-            const collision = inScrollingTable ? { padding, boundary: dialog ?? [] } : { padding };
+            const collision = inScrollingTable ? { padding, boundary: dialog ?? [] }
+                : readerViewportNote ? { padding, rootBoundary: viewport } : { padding };
             void computePosition(marker, popup, {
                 placement: 'bottom',
-                strategy: inScrollingTable ? 'fixed' : 'absolute',
+                strategy,
                 middleware: [offset(preferredGap), flip(collision), shift({ ...collision, crossAxis: allowMarkerOverlap }), size({ ...collision, apply({ availableWidth, availableHeight, elements }) {
-                    Object.assign(elements.floating.style, { maxWidth: `${Math.max(0, availableWidth)}px`, maxHeight: `${Math.max(0, availableHeight)}px` });
+                    const width = readerViewportNote ? Math.min(availableWidth, viewport.width - padding.left - padding.right) : availableWidth;
+                    const height = readerViewportNote ? Math.min(availableHeight, viewport.height - padding.top - padding.bottom) : availableHeight;
+                    Object.assign(elements.floating.style, { maxWidth: `${Math.max(0, width)}px`, maxHeight: `${Math.max(0, height)}px` });
                 } }), hide({ padding: inScrollingTable ? 0 : padding })],
             }).then(({ x, y, middlewareData }) => {
                 if (disposed) return;
