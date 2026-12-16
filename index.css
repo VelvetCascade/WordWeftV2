@@ -10823,7 +10823,7 @@ body {
 .ww-create-field textarea:focus,
 .ww-create-field select:focus { background: var(--ww-paper); border-color: var(--ww-brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ww-brand) 10%, transparent); }
 .ww-create-field input::placeholder,
-.ww-create-field textarea::placeholder { color: color-mix(in srgb, var(--ww-muted) 70%, transparent); }
+.ww-create-field textarea::placeholder { color: var(--ww-muted); opacity: 1; }
 .ww-create-genres { max-height: 188px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 7px; margin-top: 12px; overflow: auto; }
 .ww-create-genres button { min-height: 34px; display: inline-flex; align-items: center; gap: 5px; padding: 0 11px; color: var(--ww-copy); background: var(--ww-canvas); border: 1px solid transparent; border-radius: 9px; font-family: 'Rubik', sans-serif; font-size: 0.63rem; font-weight: 650; }
 .ww-create-genres button:hover { border-color: var(--ww-line-strong); }
