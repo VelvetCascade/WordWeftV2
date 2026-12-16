@@ -558,9 +558,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const calculateAge = (birthDateString: string) => {
         const birthDate = new Date(birthDateString);
         const today = new Date();
-        let age = today.getFullYear() - birthDate.getFullYear();
-        const m = today.getMonth() - birthDate.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        // The selector supplies a calendar date, so retain its UTC components
+        // rather than shifting the birthday to the previous local date.
+        let age = today.getFullYear() - birthDate.getUTCFullYear();
+        const m = today.getMonth() - birthDate.getUTCMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birthDate.getUTCDate())) {
             age--;
         }
         return age;
