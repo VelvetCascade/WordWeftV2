@@ -2076,11 +2076,21 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (el) {
             const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
             const bounds = el.getBoundingClientRect();
-            const height = window.visualViewport?.height ?? window.innerHeight;
+            const viewport = window.visualViewport;
+            const height = viewport?.height ?? window.innerHeight;
             const headerBottom = document.querySelector('.reader-header-visible')?.getBoundingClientRect().bottom ?? 0;
             const start = Math.max(92, headerBottom + 18);
+            // In a short window, align within the reading area, not the full window.
+            if (height <= 300) {
+                const viewportTop = viewport?.offsetTop ?? 0;
+                const viewportBottom = viewportTop + height;
+                const dockTop = document.querySelector('.reader-dock-visible')?.getBoundingClientRect().top ?? viewportBottom;
+                const opening = Math.max(viewportTop, headerBottom) + 8;
+                const room = Math.min(viewportBottom, dockTop) - 8 - opening;
+                const destination = opening + Math.max(0, (room - bounds.height) / 2);
+                window.scrollBy({ top: bounds.top - destination, behavior });
             // Center compact passages, but begin at the first line of longer ones.
-            if (bounds.height > Math.max(120, height - start - 80)) {
+            } else if (bounds.height > Math.max(120, height - start - 80)) {
                 window.scrollBy({ top: bounds.top - start, behavior });
             } else {
                 el.scrollIntoView({ behavior, block: 'center' });
