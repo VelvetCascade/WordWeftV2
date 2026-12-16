@@ -733,7 +733,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     }}>Go to Quick Share</button>
                                 </div>
                             </div>}
-                            {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="font-semibold underline" onClick={event => {
+                            {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card preview could not load. <button ref={cardRetryButton} type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
                                 preserveCardRetryFocus(event);
                                 setCardAttempt(value => value + 1);
                             }}>Try again</button></p>}
