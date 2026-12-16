@@ -1170,10 +1170,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     } | null>(null);
     const reviewNeedsCheck = unconfirmedReview?.bookId === bookId && unconfirmedReview.userId === currentUser?.id
         ? unconfirmedReview : null;
+    const [reviewConflict, setReviewConflict] = useState<{ bookId: string; userId: string } | null>(null);
+    const keepReviewDraft = reviewConflict?.bookId === bookId && reviewConflict.userId === currentUser?.id;
     // Share nudge state
     const [showLibraryNudge, setShowLibraryNudge, libraryNudgeInteraction] = useSharePrompt(bookAccessKey, 6000);
     const [showReviewShareNudge, setShowReviewShareNudge, reviewNudgeInteraction] = useSharePrompt(bookAccessKey, 10000);
-    const [deletedReviewReceipt, setDeletedReviewReceipt] = useState<{bookId: string; reviewerId: string} | null>(null);
+    const [deletedReviewReceipt, setDeletedReviewReceipt] = useState<{bookId: string; reviewerId: string; checked?: boolean} | null>(null);
     const [updatedReviewReceipt, setUpdatedReviewReceipt] = useState<{ bookId: string; reviewerId: string; reviewId: string } | null>(null);
 
     const currentUserReview = useMemo(() => {
@@ -1300,6 +1302,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
     };
     const [deleteReviewError, setDeleteReviewError] = useState<string | null>(null);
+    const [reviewDeleteCheck, setReviewDeleteCheck] = useState<{ scope: string; id: string; rating: Review['rating']; comment: string } | null>(null);
+    const pendingReviewDeleteCheck = reviewDeleteCheck?.scope === bookAccessKey ? reviewDeleteCheck : null;
+    const reviewDeleteScope = useRef(bookAccessKey);
+    reviewDeleteScope.current = bookAccessKey;
+    const [reviewDeleteNotice, setReviewDeleteNotice] = useState<{ scope: string; text: string } | null>(null);
     const [libraryRemovalError, setLibraryRemovalError] = useState<string | null>(null);
     const [confirmation, setConfirmation] = useState<'library' | 'review' | null>(null);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -1547,7 +1554,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     }, [currentUser?.id, bookId]);
 
     useEffect(() => {
-        if (reviewNeedsCheck) return;
+        if (reviewNeedsCheck || keepReviewDraft) return;
         if (currentUserReview) {
             setUserRating(editableReviewRating);
             setUserComment(currentUserReview.comment);
@@ -1669,6 +1676,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setHoverRating(0);
         setUserComment(currentUserReview?.comment ?? '');
         setReviewError(null);
+        setReviewConflict(null);
         reviewDialogRef.current?.querySelector<HTMLTextAreaElement>('#story-review-content')?.focus();
     };
 
@@ -1707,7 +1715,15 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             if (!confirmed) {
                 if (checking && Array.isArray(updatedReviews) && reviews.length === updatedReviews.length) {
                     setUnconfirmedReview(null);
-                    setReviewError('WordWeft didn’t find this version on the story. Your draft is still here.');
+                    const online = reviews.find(review => review.userId === attempt.userId && review.bookId === bookId);
+                    if (online && reviews.every(review => reviewBelongsToStory(review, bookId))) {
+                        setReviewConflict({ bookId, userId: attempt.userId });
+                        applyConfirmedReviewList(reviews);
+                        setIsEditingReview(true);
+                        setReviewError('A different review is already on this story. Your draft is still here.');
+                    } else {
+                        setReviewError('WordWeft didn’t find this version on the story. Your draft is still here.');
+                    }
                     return;
                 }
                 throw new Error('Review result unknown');
@@ -1717,6 +1733,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             }
             if (!checking) trackEvent('social', 'write_review', book?.title, attempt.rating, { bookId, reviewLength: attempt.comment.length });
             setUnconfirmedReview(null);
+            setReviewConflict(null);
             applyConfirmedReviewList(reviews);
             setDeletedReviewReceipt(null);
             setIsEditingReview(false);
@@ -1739,26 +1756,52 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const handleDeleteReview = async () => {
         if (!currentUser || !currentUserReview || pendingAction) return;
+        const check = pendingReviewDeleteCheck;
+        const attempt = check ?? { scope: bookAccessKey, id: currentUserReview.id, rating: currentUserReview.rating, comment: currentUserReview.comment };
         setPendingAction('delete-review');
         setDeleteReviewError(null);
+        setReviewDeleteNotice(null);
         try {
-            const updatedReviews = await api.deleteReview(currentUser.id, bookId);
-            const confirmed = Array.isArray(updatedReviews) && updatedReviews.every(review =>
-                typeof review?.id === 'string' && typeof review.userId === 'string'
-                && review.id !== currentUserReview.id && review.userId !== currentUser.id);
-            if (!confirmed) {
-                throw new Error('WordWeft didn’t confirm the deletion. Your review may still be visible. Check before trying again.');
+            const updatedReviews = check ? await api.getBookReviews(bookId, true) : await api.deleteReview(currentUser.id, bookId);
+            if (reviewDeleteScope.current !== bookAccessKey) return;
+            if (!Array.isArray(updatedReviews) || !updatedReviews.every(review =>
+                typeof review?.id === 'string' && !!review.id.trim() && typeof review.userId === 'string' && reviewBelongsToStory(review, bookId))) {
+                throw new Error('The list of reviews wasn’t confirmed.');
             }
+            const online = updatedReviews.find(review => review.userId === currentUser.id || review.id === attempt.id);
+            if (online) {
+                if (!check || online.userId !== currentUser.id) throw new Error('The review may still be online.');
+                setReviewDeleteCheck(null);
+                applyConfirmedReviewList(updatedReviews);
+                const sameVersion = online.id === attempt.id && readReviewRating(online.rating) === readReviewRating(attempt.rating)
+                    && online.comment === attempt.comment;
+                if (sameVersion) setDeleteReviewError('Your review is still on the story. You can choose Delete review to try again.');
+                else {
+                    setReviewDeleteNotice({ scope: bookAccessKey, text: 'A different version of your review is on the story. It was not removed after checking.' });
+                    setConfirmation(null);
+                }
+                return;
+            }
+            setReviewDeleteCheck(null);
             applyConfirmedReviewList(updatedReviews);
+            setReviewConflict(null);
             setShowReviewShareNudge(false);
-            setDeletedReviewReceipt({ bookId, reviewerId: currentUser.id });
+            setDeletedReviewReceipt({ bookId, reviewerId: currentUser.id, checked: !!check });
             setUserRating(0);
             setUserComment('');
             setConfirmation(null);
         } catch (error) {
-            setDeleteReviewError(error instanceof Error ? error.message : 'Your review could not be deleted.');
+            if (reviewDeleteScope.current !== bookAccessKey) return;
+            const explicitlyRefused = !check && error instanceof api.ApiError
+                && error.status >= 400 && error.status < 500 && ![404, 408].includes(error.status);
+            if (explicitlyRefused) setDeleteReviewError(error.message || 'Your review could not be deleted.');
+            else {
+                setReviewDeleteCheck(attempt);
+                setDeleteReviewError(check ? 'WordWeft still couldn’t confirm whether your review is on the story. Check again before deleting.'
+                    : 'WordWeft couldn’t confirm the deletion. Check the story before deleting again.');
+            }
         } finally {
-            setPendingAction(null);
+            setPendingAction(previous => previous === 'delete-review' ? null : previous);
         }
     };
 
@@ -2402,7 +2445,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <section className="animate-fade-in">
                             <h3 ref={reviewRecoveryHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Community Reviews</h3>
                             {storyIsPrivateDraft ? <p>Public reviews aren’t available while this story is a private draft.</p> : <>
-                            {deletedReviewReceipt?.bookId === bookId && deletedReviewReceipt.reviewerId === currentUser?.id && !currentUserReview && <p role="status" className="mb-4 font-medium">Your review was deleted.</p>}
+                            {deletedReviewReceipt?.bookId === bookId && deletedReviewReceipt.reviewerId === currentUser?.id && !currentUserReview && <p role="status" className="mb-4 font-medium">{deletedReviewReceipt.checked ? 'Your review is no longer on this story.' : 'Your review was deleted.'}</p>}
+                            {reviewDeleteNotice?.scope === bookAccessKey && <p role="status" className="mb-4 font-medium">{reviewDeleteNotice.text}</p>}
                             {reviewsLoading && <p ref={reviewRetryProgress} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Loading reviews…</p>}
                             {reviewsError && <div className="ww-section-retry" role="alert"><p id="story-reviews-load-error" dir="auto" className="[overflow-wrap:anywhere]">{reviewsError}</p><button type="button" ref={reviewRetryButton} className="v2-button secondary" aria-describedby="story-reviews-load-error" onClick={event => {
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) {
@@ -2508,7 +2552,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             stickyEnd: window.matchMedia('(min-height: 341px) and (max-height: 620px)').matches ? '.ww-review-compose-actions' : undefined,
         });
     }
-}} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ` · Remove ${(reviewCharacterCount - reviewCharacterLimit).toLocaleString()} ${reviewCharacterCount - reviewCharacterLimit === 1 ? 'character' : 'characters'} to post.` : ''}</p>{pendingAction === 'save-review' && <p role="status">{reviewNeedsCheck ? 'Checking the story for this review…' : 'Saving this rating and review.'}</p>}{reviewError && <p id="story-review-save-error" dir="auto" className="ww-review-compose-error [overflow-wrap:anywhere]" role="alert">{reviewError}</p>}{reviewHasUnsavedChanges && !reviewNeedsCheck && pendingAction !== 'save-review' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">Closing keeps these edits on this page. <button type="button" className="min-h-[44px] min-w-[44px] font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={discardReviewEdits}>Discard changes</button></p>}{pendingAction !== "save-review" && (!userRating || !submittedReviewText) && <p id="story-review-submit-help" className="text-sm text-text-body dark:text-dark-text-body">{!userRating && !submittedReviewText ? "Choose a rating and write a review before posting." : !userRating ? "Choose a rating before posting." : "Write a review before posting."}</p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>{reviewHasUnsavedChanges ? 'Keep draft' : 'Cancel'}</button><button type="submit" aria-describedby={[reviewError && "story-review-save-error", pendingAction !== "save-review" && (!userRating || !submittedReviewText) && "story-review-submit-help", reviewOverLimit && "story-review-count"].filter(Boolean).join(" ") || undefined} onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!reviewNeedsCheck && (!userRating || !submittedReviewText || reviewOverLimit)} aria-disabled={pendingAction === 'save-review' || undefined} aria-busy={pendingAction === 'save-review' || undefined}>{pendingAction === 'save-review' ? reviewNeedsCheck ? 'Checking…' : 'Saving…' : reviewNeedsCheck ? 'Check review' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
+}} placeholder="What stayed with you?" rows={6} required data-dialog-focus /><p id="story-review-count" role={reviewOverLimit ? 'status' : undefined}>{reviewCharacterCount.toLocaleString()} of {reviewCharacterLimit.toLocaleString()} characters{reviewOverLimit ? ` · Remove ${(reviewCharacterCount - reviewCharacterLimit).toLocaleString()} ${reviewCharacterCount - reviewCharacterLimit === 1 ? 'character' : 'characters'} to post.` : ''}</p>{pendingAction === 'save-review' && <p role="status">{reviewNeedsCheck ? 'Checking the story for this review…' : 'Saving this rating and review.'}</p>}{reviewError && <p id="story-review-save-error" dir="auto" className="ww-review-compose-error [overflow-wrap:anywhere]" role="alert">{reviewError}</p>}{keepReviewDraft && currentUserReview && <aside aria-label="Saved review" className="mt-3 rounded-md border border-current px-3 py-2 text-sm text-text-body dark:text-dark-text-body">
+    <p className="font-semibold">Currently on the story</p>
+    <ReviewRating rating={currentUserReview.rating} />
+    <p dir="auto" className="whitespace-pre-wrap text-start [overflow-wrap:anywhere]">{reviewBodyText(currentUserReview.comment)}</p>
+    <p className="mt-2">Update review replaces this saved version with your draft.</p>
+</aside>}{reviewHasUnsavedChanges && !reviewNeedsCheck && pendingAction !== 'save-review' && <p className="mt-3 text-sm text-text-body dark:text-dark-text-body">Closing keeps these edits on this page. <button type="button" className="min-h-[44px] min-w-[44px] font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={discardReviewEdits}>Discard changes</button></p>}{pendingAction !== "save-review" && (!userRating || !submittedReviewText) && <p id="story-review-submit-help" className="text-sm text-text-body dark:text-dark-text-body">{!userRating && !submittedReviewText ? "Choose a rating and write a review before posting." : !userRating ? "Choose a rating before posting." : "Write a review before posting."}</p>}<div className="ww-review-compose-actions"><button type="button" disabled={pendingAction === 'save-review'} onClick={() => setIsReviewComposeOpen(false)}>{reviewHasUnsavedChanges ? 'Keep draft' : 'Cancel'}</button><button type="submit" aria-describedby={[reviewError && "story-review-save-error", pendingAction !== "save-review" && (!userRating || !submittedReviewText) && "story-review-submit-help", reviewOverLimit && "story-review-count"].filter(Boolean).join(" ") || undefined} onClick={event => { keyboardReviewSubmission.current = event.detail === 0; }} disabled={!reviewNeedsCheck && (!userRating || !submittedReviewText || reviewOverLimit)} aria-disabled={pendingAction === 'save-review' || undefined} aria-busy={pendingAction === 'save-review' || undefined}>{pendingAction === 'save-review' ? reviewNeedsCheck ? 'Checking…' : 'Saving…' : reviewNeedsCheck ? 'Check review' : currentUserReview ? 'Update review' : 'Post review'}</button></div></form></div></div>}
 
             {/* Manage Shelves Modal */}
             {isManageShelvesModalOpen && (
@@ -2665,13 +2714,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             <ReportModal isOpen={isReportModalOpen} onClose={() => setIsReportModalOpen(false)} targetType="BOOK" targetId={book.id} targetTitle={storyDisplayTitle} />
             <ConfirmDialog
                 isOpen={confirmation !== null}
-                title={confirmation === 'review' ? 'Delete your review?' : 'Remove from library?'}
+                title={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Check whether your review is still online' : 'Delete your review?' : 'Remove from library?'}
                 message={confirmation === 'review'
-                    ? 'Your rating and review text will be permanently removed.'
+                    ? pendingReviewDeleteCheck ? 'Check what’s on the story now. This check will not delete anything.' : 'Your rating and review text will be permanently removed.'
                     : `“${storyDisplayTitle}” will be removed from every shelf. Your reading progress will remain available if you add it again.`}
                 error={(confirmation === 'review' ? deleteReviewError : libraryRemovalError) ?? undefined}
-                confirmLabel={confirmation === 'review' ? 'Delete review' : 'Remove story'}
-                processingLabel={confirmation === 'review' ? 'Deleting…' : 'Removing…'}
+                confirmLabel={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Check review' : 'Delete review' : 'Remove story'}
+                tone={confirmation === 'review' && pendingReviewDeleteCheck ? 'primary' : 'danger'}
+                processingLabel={confirmation === 'review' ? pendingReviewDeleteCheck ? 'Checking…' : 'Deleting…' : 'Removing…'}
                 isProcessing={pendingAction === 'delete-review' || pendingAction === 'remove-library'}
                 onCancel={() => {
                     if (confirmation === 'library') removalStartedFromShelves.current = false;
