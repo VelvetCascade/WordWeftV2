@@ -180,8 +180,9 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const unpublishReceiptStatus = useRef<HTMLParagraphElement>(null);
     const unpublishReceiptTitleId = React.useId();
     const storiesSection = useRef<HTMLElement>(null);
+    const overviewStoriesSection = useRef<HTMLElement>(null);
     const noStorySearchResults = useRef<HTMLHeadingElement>(null);
-    const unpublishFocus = useRef<{ owner: string; storyId: string; index: number; query: string; button: HTMLButtonElement } | null>(null);
+    const unpublishFocus = useRef<{ owner: string; storyId: string; index: number; view: StudioView; query: string; filter: StoryStatusFilter; button: HTMLButtonElement } | null>(null);
     const [comments, setComments] = useState<ReaderComment[]>([]);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [resolvedConversationSource, setResolvedConversationSource] = useState<string | null>(null);
@@ -654,13 +655,16 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         const request = unpublishFocus.current;
         if (!request || unpublishTarget) return;
         unpublishFocus.current = null;
-        if (view !== 'stories' || readView() !== 'stories' || filter !== 'published' || currentUser.id !== request.owner
-            || request.query !== storySearchQuery || visibleBooks.some(book => book.id === request.storyId)) return;
-        if (document.activeElement !== document.body && document.activeElement !== request.button) return;
-        const list = storiesSection.current;
+        if (view !== request.view || readView() !== request.view || currentUser.id !== request.owner
+            || (view === 'stories' && (filter !== request.filter || request.query !== storySearchQuery))) return;
+        const list = view === 'overview' ? overviewStoriesSection.current : storiesSection.current;
+        const originalMenu = list?.querySelector(`[data-studio-story-row="${CSS.escape(request.storyId)}"] summary`);
+        const active = document.activeElement;
+        if (active !== document.body && active !== request.button && active !== originalMenu) return;
         const titles = list?.querySelectorAll<HTMLAnchorElement>('.ww-studio-story-copy > a');
-        const target = titles?.length ? titles[Math.min(request.index, titles.length - 1)]
-            : unpublishReceiptStatus.current ?? list?.querySelector<HTMLButtonElement>('[data-story-status="published"]');
+        const storyRemainsVisible = view === 'overview' || visibleBooks.some(book => book.id === request.storyId);
+        const target = !storyRemainsVisible && titles?.length ? titles[Math.min(request.index, titles.length - 1)]
+            : unpublishReceiptStatus.current ?? list?.querySelector<HTMLButtonElement>(`[data-story-status="${request.filter}"]`);
         if (target) focusStorySearchResult(target);
     }, [unpublishTarget, view, filter, visibleBooks, storySearchQuery, currentUser.id]);
 
@@ -689,9 +693,9 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         setPendingBookId(storyId);
         setUnpublishError('');
         setUnpublishReceipt(null);
-        const index = filter === 'published' && event.detail === 0 && document.activeElement === event.currentTarget
-            ? visibleBooks.findIndex(book => book.id === storyId) : -1;
-        const focus = index < 0 ? null : { owner: requestOwner, storyId, index, query: storySearchQuery, button: event.currentTarget };
+        const index = view !== 'comments' && event.detail === 0 && document.activeElement === event.currentTarget
+            ? (view === 'overview' ? allBooks : visibleBooks).findIndex(book => book.id === storyId) : -1;
+        const focus = index < 0 ? null : { owner: requestOwner, storyId, index, view, query: storySearchQuery, filter, button: event.currentTarget };
         try {
             const updatedUser = checking ? await api.getMe() : await api.unpublishBook(requestOwner, storyId);
             if (unpublishOwner.current !== requestOwner) return;
@@ -797,7 +801,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     </section>
                 ) : <section className="ww-studio-resume ww-studio-resume-empty"><div className="ww-studio-empty-icon"><NotebookPen size={30} strokeWidth={1.5} /></div><div><span className="ww-studio-eyebrow">Your next story starts here</span><h2>A place for your unfinished ideas.</h2><p>Create a private draft. Take it one chapter at a time.</p></div><a href="/write/book/create" className="ww-studio-primary">Start a story <ArrowRight size={19} /></a></section>}
                 <section className="ww-studio-metrics" aria-label="Writing overview"><article><BookOpen size={20} /><span>{incompleteViews && canShowTotalViews ? 'Known story views' : 'Story views'}</span><strong>{canShowTotalViews ? totalViews.toLocaleString() : 'Unavailable'}</strong><small>{incompleteViews ? 'Some story totals unavailable' : 'All-time story opens'} · {publishedChapterCountLabel}</small></article><article><Users size={20} /><span>Followers</span><strong>{followerCountLabel}</strong><small>Your writing community</small></article><article><MessageCircle size={20} /><span>Reader conversations</span><strong>{overviewConversationCount}</strong>{commentsError && !totalComments && <small>Count unavailable</small>}<a className="max-[760px]:min-h-[44px] focus-visible:outline focus-visible:outline-2" href="/write?view=comments">Open reader conversations <ArrowRight size={14} aria-hidden="true" /></a></article></section>
-                <div className="ww-studio-overview-grid"><section className="ww-studio-stories"><header><h2>Your stories</h2><a className="inline-flex items-center max-[760px]:min-h-[44px] focus-visible:outline focus-visible:outline-2" href="/write?view=stories">View all stories <ArrowRight size={18} aria-hidden="true" /></a></header>{allBooks.length && storyRecordsIncomplete ? <p role="status" className="mb-3 text-sm text-[var(--studio-muted)]">Some stories couldn’t be shown. The stories that loaded are still here.</p> : null}{allBooks.length ? allBooks.slice(0, 4).map(renderStory) : storyRecordsIncomplete ? <div className="ww-studio-empty"><BookOpen size={30} aria-hidden="true" /><h3>Story list unavailable</h3><p>Reload Writer Studio to check for your existing stories.</p></div> : <div className="ww-studio-empty"><BookOpen size={30} /><h3>Your first story is waiting.</h3><p>Add a title, a little context, and the opening chapter.</p><a href="/write/book/create" className="ww-studio-text-link">Create your first story <ArrowRight size={17} /></a></div>}</section><aside className="ww-studio-conversation min-w-0"><span className="ww-studio-eyebrow">Reader conversation</span><h3 ref={overviewConversationHeadingRef} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-live="polite">{overviewConversationHeading}</h3>{!overviewConversationsLoading && (totalComments > 0 || !commentsError) && <p>{totalComments ? `${conversationStats.conversations.toLocaleString()} reader ${conversationStats.conversations === 1 ? 'thread' : 'threads'} · ${conversationStats.readerMessages.toLocaleString()} reader ${conversationStats.readerMessages === 1 ? 'message' : 'messages'}${commentsError ? ' loaded so far' : ''}. Your own replies are excluded.` : 'When readers respond to a published chapter, their comments will be here.'}</p>}<a href="/write?view=comments" className="ww-studio-text-link">Open comments <ArrowRight size={18} /></a>{commentsError && <p role="alert"><span id="studio-overview-comments-error" dir="auto" className="[overflow-wrap:anywhere]">{commentsError}</span><button type="button" ref={overviewRetryButton} aria-describedby="studio-overview-comments-error" className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                <div className="ww-studio-overview-grid"><section ref={overviewStoriesSection} className="ww-studio-stories"><header><h2>Your stories</h2><a className="inline-flex items-center max-[760px]:min-h-[44px] focus-visible:outline focus-visible:outline-2" href="/write?view=stories">View all stories <ArrowRight size={18} aria-hidden="true" /></a></header>{allBooks.length && storyRecordsIncomplete ? <p role="status" className="mb-3 text-sm text-[var(--studio-muted)]">Some stories couldn’t be shown. The stories that loaded are still here.</p> : null}{allBooks.length ? allBooks.slice(0, 4).map(renderStory) : storyRecordsIncomplete ? <div className="ww-studio-empty"><BookOpen size={30} aria-hidden="true" /><h3>Story list unavailable</h3><p>Reload Writer Studio to check for your existing stories.</p></div> : <div className="ww-studio-empty"><BookOpen size={30} /><h3>Your first story is waiting.</h3><p>Add a title, a little context, and the opening chapter.</p><a href="/write/book/create" className="ww-studio-text-link">Create your first story <ArrowRight size={17} /></a></div>}</section><aside className="ww-studio-conversation min-w-0"><span className="ww-studio-eyebrow">Reader conversation</span><h3 ref={overviewConversationHeadingRef} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-live="polite">{overviewConversationHeading}</h3>{!overviewConversationsLoading && (totalComments > 0 || !commentsError) && <p>{totalComments ? `${conversationStats.conversations.toLocaleString()} reader ${conversationStats.conversations === 1 ? 'thread' : 'threads'} · ${conversationStats.readerMessages.toLocaleString()} reader ${conversationStats.readerMessages === 1 ? 'message' : 'messages'}${commentsError ? ' loaded so far' : ''}. Your own replies are excluded.` : 'When readers respond to a published chapter, their comments will be here.'}</p>}<a href="/write?view=comments" className="ww-studio-text-link">Open comments <ArrowRight size={18} /></a>{commentsError && <p role="alert"><span id="studio-overview-comments-error" dir="auto" className="[overflow-wrap:anywhere]">{commentsError}</span><button type="button" ref={overviewRetryButton} aria-describedby="studio-overview-comments-error" className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                     if (event.detail === 0 && event.currentTarget === document.activeElement) {
                         overviewRetryFocus.current = commentsSourceKey;
                         overviewConversationHeadingRef.current?.focus({ preventScroll: true });
