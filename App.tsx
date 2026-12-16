@@ -146,8 +146,13 @@ function revealFocusFromNavigation(event: React.FocusEvent<HTMLElement>) {
     const overlaps = (chrome: DOMRect | null) => chrome && box.left < chrome.right && box.right > chrome.left
       && box.top < chrome.bottom && box.bottom > chrome.top;
     if (!overlaps(header) && !overlaps(dock)) return;
-    const top = (header?.bottom ?? 0) + 8;
-    const bottom = (dock?.top ?? innerHeight) - 8;
+    const viewportTop = window.visualViewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (window.visualViewport?.height ?? innerHeight);
+    const visibleTop = Math.max(viewportTop, header?.bottom ?? viewportTop);
+    const visibleBottom = Math.min(viewportBottom, dock?.top ?? viewportBottom);
+    const inset = Math.max(0, Math.min(8, (visibleBottom - visibleTop - box.height) / 2));
+    const top = visibleTop + inset;
+    const bottom = visibleBottom - inset;
     if (bottom <= top) return;
     const delta = box.height > bottom - top || box.top < top ? box.top - top
       : box.bottom > bottom ? box.bottom - bottom : 0;
