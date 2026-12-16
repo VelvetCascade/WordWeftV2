@@ -186,21 +186,22 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         }
     };
     const target = destination();
+    const chapterDiscussion = notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY';
+    const discussionCommentId = chapterDiscussion ? notificationEntityId(notification.metadata?.commentId) : undefined;
     const href = target?.name === 'author' ? `/author/${encodeURIComponent(target.authorId)}`
         : target?.name === 'community-post' ? `/community/post/${encodeURIComponent(target.postId)}${target.commentFragment || ''}`
         : target?.name === 'book-details' ? `/book/${encodeURIComponent(target.bookId)}`
         : target?.name === 'reader' && target.chapterId ? (() => {
             const chapter = `/book/${encodeURIComponent(target.bookId)}/chapter/${encodeURIComponent(target.chapterId)}`;
-            if (notification.type !== 'NEW_COMMENT' && notification.type !== 'COMMENT_REPLY') return chapter;
+            if (!chapterDiscussion) return chapter;
             const params = new URLSearchParams({ discussion: 'all' });
-            const commentId = notificationEntityId(notification.metadata?.commentId);
-            if (commentId) params.set('comment', commentId);
+            if (discussionCommentId) params.set('comment', discussionCommentId);
             return `${chapter}?${params}`;
         })() : undefined;
     const destinationLabel = target?.name === 'author' ? 'Open profile'
         : target?.name === 'community-post' ? (target.commentFragment ? 'Open comment' : 'Open discussion')
         : target?.name === 'book-details' ? 'Open story'
-        : target?.name === 'reader' ? (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY' ? 'Open comment' : 'Open chapter')
+        : target?.name === 'reader' ? (chapterDiscussion ? discussionCommentId ? 'Open comment' : 'Open discussion' : 'Open chapter')
         : 'Open';
     const Body = href ? 'a' : 'div';
 
