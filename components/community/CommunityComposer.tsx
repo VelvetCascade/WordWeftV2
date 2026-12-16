@@ -219,16 +219,16 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const [linkedChoice, setLinkedChoice] = useState<{ choice: AttachmentChoice; type: PostType } | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState('');
   const attachedStoryHeading = useRef<HTMLElement>(null);
-  const pendingLinkedStoryFocus = useRef<{ bookId: string; trigger: HTMLButtonElement } | null>(null);
+  const recoveredContextFocus = useRef<{ target: 'story' | 'circle'; id: string; trigger: HTMLButtonElement } | null>(null);
   useLayoutEffect(() => {
-    const pending = pendingLinkedStoryFocus.current;
-    if (!pending || draft.attachment?.bookId !== pending.bookId) return;
-    pendingLinkedStoryFocus.current = null;
+    const pending = recoveredContextFocus.current;
+    if (!pending || (pending.target === 'story' ? draft.attachment?.bookId : draft.circleId) !== pending.id) return;
+    recoveredContextFocus.current = null;
     if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
-    const heading = attachedStoryHeading.current;
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-  }, [draft.attachment?.bookId]);
+    const target = pending.target === 'story' ? attachedStoryHeading.current : circlePicker.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  }, [draft.attachment?.bookId, draft.circleId]);
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
   const contextCircle = circles.find(circle => circle.id === initialCircleId);
   const restoredInDifferentCircle = !editing && recovery.restored && selectedCircle && contextCircle
@@ -390,7 +390,10 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       <p className="community-form-intro">{draft.type === 'RELEASE' ? 'Share a published story or chapter with your readers.' : draft.type === 'POLL' ? 'Ask a question and give the community a few ways to answer.' : draft.type === 'WORKSHOP' ? 'Share an excerpt and explain the feedback you’re looking for.' : draft.type === 'RECOMMENDATION' ? 'Give another writer’s story a place in the conversation.' : 'Share a moment from your reading or writing life.'}</p>
       {restoredInDifferentCircle && !draftCircleUnverified && <div role="status" className="community-publish-audience">
         <p>This draft is set to {selectedCircle.name}. You opened the composer from {contextCircle.name}.</p>
-        <button type="button" className="community-button" onClick={() => {
+        <button type="button" className="community-button" onClick={event => {
+          if (event.detail === 0 && document.activeElement === event.currentTarget) {
+            recoveredContextFocus.current = { target: 'circle', id: contextCircle.id, trigger: event.currentTarget };
+          }
           const type = contextCircle.allowedPostTypes.includes(draft.type) ? draft.type : contextCircle.allowedPostTypes[0] || 'UPDATE';
           changeFormat(type, contextCircle.id);
           setFormatHelp(null);
@@ -583,7 +586,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           <p>This draft still attaches “<bdi dir="auto">{readableAttachmentTitle(draft.attachment?.title)}</bdi>”. You opened it from “<bdi dir="auto">{readableAttachmentTitle(differingLinkedChoice.title)}</bdi>”.</p>
           <button type="button" className="community-button" onClick={event => {
             if (event.detail === 0 && document.activeElement === event.currentTarget) {
-              pendingLinkedStoryFocus.current = { bookId: differingLinkedChoice.bookId, trigger: event.currentTarget };
+              recoveredContextFocus.current = { target: 'story', id: differingLinkedChoice.bookId, trigger: event.currentTarget };
             }
             patch({ attachment: differingLinkedChoice, chapterId: differingLinkedChoice.chapters.some(chapter => chapter.id === chapterId) ? chapterId : undefined });
             setLinkedChoice(null);
