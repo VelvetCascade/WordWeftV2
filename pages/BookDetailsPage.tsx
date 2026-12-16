@@ -1750,6 +1750,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 throw new Error('WordWeft didn’t confirm the deletion. Your review may still be visible. Check before trying again.');
             }
             applyConfirmedReviewList(updatedReviews);
+            setShowReviewShareNudge(false);
             setDeletedReviewReceipt({ bookId, reviewerId: currentUser.id });
             setUserRating(0);
             setUserComment('');
