@@ -1,3 +1,4 @@
+import { normalizeDecimalDigits } from '../utils/chapterSearchNumber';
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { matureStoryAgeEligibility } from '../utils/profilePresentation';
 import { manuscriptPlainText } from '../utils/manuscriptText';
@@ -51,7 +52,7 @@ const savedSynopsis = (book: Pick<LibraryBook, 'summary' | 'description'>) =>
 const normalizedReadingStatus = (status: unknown) => typeof status === 'string' ? status.trim().toLowerCase() : '';
 
 // Fold width variants for Japanese input without changing the displayed title.
-const normalizeLibrarySearch = (value: string) => value
+const normalizeLibrarySearch = (value: string) => normalizeDecimalDigits(value)
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
     .replace(/[\u2010-\u2013\u2212]/gu, '-')
     .replace(/[\u2018\u2019]/gu, "'")
