@@ -376,11 +376,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         : '';
     const funnelRecords = Array.isArray(analytics.chapterFunnel) ? analytics.chapterFunnel : null;
     const scopedFunnel = funnelRecords?.filter(row => !selectedBookId || !row || typeof row.bookId !== 'string'
-        || !row.bookId.trim() || row.bookId === selectedBookId) ?? [];
+        || !row.bookId.trim() || row.bookId.trim() === selectedBookId) ?? [];
     const readableFunnel = scopedFunnel.filter(row => row
         && typeof row.bookId === 'string' && row.bookId.trim()
         && typeof row.chapterId === 'string' && row.chapterId.trim()).map(row => ({
             ...row,
+            bookId: row.bookId.trim(),
+            chapterId: row.chapterId.trim(),
             chapterNumber: readAnalyticsNumber(row.chapterNumber, true) ?? row.chapterNumber,
             reachedReaders: readAnalyticsNumber(row.reachedReaders, true) ?? row.reachedReaders,
             views: readAnalyticsNumber(row.views, true) ?? row.views,
