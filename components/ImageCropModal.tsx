@@ -111,6 +111,17 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     const dialogRef = useDialog(true, cancelCrop);
     const cropRef = useRef(crop);
     cropRef.current = crop;
+    const [cropKeyboardStatus, setCropKeyboardStatus] = useState('');
+    const announceKeyboardCrop = useRef(false);
+    useEffect(() => {
+        if (!announceKeyboardCrop.current || dispW <= 0 || dispH <= 0) {
+            setCropKeyboardStatus('');
+            return;
+        }
+        announceKeyboardCrop.current = false;
+        const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
+        setCropKeyboardStatus(`Crop centre: ${percent.format((crop.x + crop.w / 2) / dispW)} across, ${percent.format((crop.y + crop.h / 2) / dispH)} down. Frame width: ${percent.format(crop.w / dispW)} of the image.`);
+    }, [crop, dispW, dispH]);
     const aspectRatioRef = useRef(aspectRatio);
     aspectRatioRef.current = aspectRatio;
     const dispWRef = useRef(dispW);
@@ -252,6 +263,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.key === 'PageUp' || event.key === 'PageDown') {
             event.preventDefault();
+            announceKeyboardCrop.current = true;
             const delta = (event.key === 'PageUp' ? 1 : -1) * (event.shiftKey ? 32 : 12);
             setCrop(previous => {
                 if (previous.w <= 0 || previous.h <= 0 || dispW <= 0 || dispH <= 0) return previous;
@@ -272,6 +284,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         const dy = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
         if (!dx && !dy) return;
         event.preventDefault();
+        announceKeyboardCrop.current = true;
         setCrop(previous => ({
             ...previous,
             x: Math.max(0, Math.min(previous.x + dx, dispW - previous.w)),
@@ -893,6 +906,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                 </div>
 
                 {/* ── Footer toolbar ────────────────────────────────────── */}
+                <p role="status" aria-atomic="true" data-crop-keyboard-status className="sr-only">{cropKeyboardStatus}</p>
                 {loaded && <div className="crop-modal-footer" role="group" aria-label="Crop tools" inert={isExporting}>
 
                     {/* Rotate */}
