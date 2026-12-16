@@ -110,7 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
     const currentDestination = window.location.pathname + window.location.search + window.location.hash;
     if (link?.getAttribute('href') === currentDestination) setMenuOpen(false);
   };
-  const primary = [{ label: 'Read', href: '/category', icon: Compass, active: ['/', '/home', '/category', '/search', '/hooks'].includes(path) || path.startsWith('/genre') || path.startsWith('/book') || path.startsWith('/author') },
+  const primary = [{ label: 'Read', href: '/category', icon: Compass, active: ['/', '/home', '/category', '/search', '/hooks'].includes(path) || path.startsWith('/genre') || path.startsWith('/tag/') || path.startsWith('/book') || path.startsWith('/author') },
     { label: 'Write', href: '/write', icon: PenLine, active: path.startsWith('/write') },
     { label: 'Community', href: '/community', icon: MessageCircle, active: path.startsWith('/community') }];
   const account = [{ label: 'Your profile', href: '/profile', icon: UserRound },
