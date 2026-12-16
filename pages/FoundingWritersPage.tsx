@@ -637,7 +637,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setStoryTitlePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setBlankField(null);
-                }} onDiscard={() => { recovery.discard(); setChapterFile(null); setConfirmedFile(null); setChapterFileError(''); if (chapterFileInput.current) chapterFileInput.current.value = ''; setReviewing(false); setPlannedChapterCountError(false); setStoryTitlePasteBlocked(false); setProfileLinkInvalid(false); setBlankField(null); }} guest={!currentUser} />
+                }} onDiscard={() => {
+                  recovery.discard();
+                  setChapterFile(null);
+                  changeChapterConfirmation(null);
+                  setChapterFileError('');
+                  if (chapterFileInput.current) chapterFileInput.current.value = '';
+                  setPlannedChapterCountError(false);
+                  setStoryTitlePasteBlocked(false);
+                  setProfileLinkInvalid(false);
+                  setBlankField(null);
+                }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review">
                   <h3 id="fw-review-heading" ref={reviewHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Review your application</h3>
                   <dl><dt>Writer</dt><dd><bdi dir="auto">{form.fullName}</bdi>{form.penName && <> · <bdi dir="auto">{form.penName}</bdi></>}</dd><dt>Reply email</dt><dd>{form.email}</dd>
