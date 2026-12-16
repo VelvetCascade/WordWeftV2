@@ -492,18 +492,19 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         followStatusRequest.current = followScope;
         setIsFollowStatusChecking(true);
         try {
-            const following = await api.getUserFollowing(currentUser.id);
+            const [following, profile] = await Promise.all([
+                api.getUserFollowing(currentUser.id),
+                api.getAuthorById(author.id, true).catch(() => null),
+            ]);
             if (currentFollowScope.current !== followScope) return;
             if (!Array.isArray(following) || following.some(profile => !profile || typeof profile.id !== 'string' || !profile.id.trim())) {
                 throw new Error('Could not confirm the Following list.');
             }
             const confirmed = following.some(profile => profile.id.trim() === author.id);
-            setAuthor(current => current?.id === author.id ? {
-                ...current,
-                isFollowing: confirmed,
-                followersCount: current.followersCount === undefined || current.isFollowing === confirmed
-                    ? current.followersCount : Math.max(0, current.followersCount + (confirmed ? 1 : -1)),
-            } : current);
+            // The list confirms this reader's choice, not how many other
+            // people currently follow the author.
+            const followersCount = profile?.id === author.id && profile.isFollowing === confirmed ? profile.followersCount : undefined;
+            setAuthor(current => current?.id === author.id ? { ...current, isFollowing: confirmed, followersCount } : current);
             setFollowReceipt(confirmed ? 'confirmed-following' : 'confirmed-not-following');
             setFollowNeedsCheck(false);
             setFollowError('');

@@ -549,8 +549,8 @@ export async function getBookById(id: string): Promise<(Book & { chapterRosterIn
     };
 }
 
-export async function getAuthorById(id: string): Promise<Author | null> {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/users/${id}/profile`, { headers: getHeaders() });
+export async function getAuthorById(id: string, fresh = false): Promise<Author | null> {
+    const response = await fetchWithTimeout(`${API_BASE_URL}/users/${id}/profile`, { headers: getHeaders(), ...(fresh ? { cache: 'no-store' } : {}) });
     if (response.status === 404) return null;
     const data = await handleResponse(response);
     if (!data) return null;
