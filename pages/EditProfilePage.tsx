@@ -276,6 +276,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
+    setConfirmPasswordChecked(false);
     setPasswordFieldError(null);
     setShowCurrentPassword(false);
     setShowNewPassword(false);
@@ -677,6 +678,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setConfirmPasswordChecked(false);
     } catch (err: any) {
       setPasswordError(err.message || "Failed to update password.");
     } finally {
