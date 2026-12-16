@@ -105,6 +105,13 @@ export function manuscriptLines(html: string): ManuscriptLine[] {
             if (node.name === 'ol') next.push(`Numbered list${node.attribs.start ? ` · starts at ${node.attribs.start}` : ''}`);
             if (node.name === 'table') next.push('Table');
             if (node.name === 'th') next.push('Table heading');
+            // The editor stores resized columns on each cell, even when the overall table width is unchanged.
+            if (node.name === 'td' || node.name === 'th') {
+                const widths = node.attribs.colwidth?.split(',').map(width => /^\d+$/u.test(width.trim()) ? Number(width) : NaN);
+                if (widths?.every(Number.isSafeInteger) && widths.some(width => width > 0)) {
+                    next.push(`Column ${widths.length === 1 ? 'width' : 'widths'}: ${widths.map(width => width > 0 ? `${width.toLocaleString()} px` : 'automatic').join(', ')}`);
+                }
+            }
             if (node.attribs.colspan || node.attribs.rowspan) next.push(`Cell: ${node.attribs.colspan || 1} columns × ${node.attribs.rowspan || 1} rows`);
             if (!textBlocks.has(node.name) && node.attribs.style) next.push(`Style: ${node.attribs.style}`);
             const nestedBlocks = node.children.some(child => 'name' in child && (textBlocks.has(child.name) || ['ul', 'ol'].includes(child.name)));
