@@ -11,6 +11,7 @@ import {
     type ImageResizeDirection,
 } from '../../utils/editorImageLayout';
 
+const alignmentChoices = ['left', 'center', 'right'] as const;
 const alignmentLabel: Record<EditorImageAlignment, string> = {
     left: 'Align left',
     center: 'Align center',
@@ -56,6 +57,10 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
     const alignment = (['left', 'center', 'right'].includes(node.attrs.alignment)
         ? node.attrs.alignment
         : 'center') as EditorImageAlignment;
+    // At full width all three offsets are zero, but the chosen alignment
+    // still controls how the image will be anchored at a narrower width.
+    const activeAlignment = previewWidth === 100 ? alignment : alignmentChoices.find(item =>
+        Math.abs(previewOffset - imageOffsetForAlignment(previewWidth, item)) < 0.01);
 
     useEffect(() => {
         const width = normalizeImageWidth(node.attrs.width);
@@ -183,7 +188,7 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
             style={imageLayoutStyle(previewWidth, alignment, previewOffset)}
         >
             {editor.isEditable && (
-                <div className="rte-image-controls" contentEditable={false}>
+                <div className="rte-image-controls" contentEditable={false} role="group" aria-label="Image layout">
                     <button
                         type="button"
                         className="rte-image-drag-handle"
@@ -193,11 +198,12 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
                     >
                         <span aria-hidden="true">⠿</span>
                     </button>
-                    {(['left', 'center', 'right'] as EditorImageAlignment[]).map(item => (
+                    {alignmentChoices.map(item => (
                         <button
                             type="button"
                             key={item}
-                            className={Math.abs(previewOffset - imageOffsetForAlignment(previewWidth, item)) < 0.5 ? 'active' : ''}
+                            className={activeAlignment === item ? 'active' : ''}
+                            aria-pressed={activeAlignment === item}
                             onClick={() => applyLayout(previewWidth, imageOffsetForAlignment(previewWidth, item), item)}
                             title={alignmentLabel[item]}
                             aria-label={alignmentLabel[item]}
@@ -210,6 +216,7 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, updateAttributes, s
                             type="button"
                             key={size}
                             className={previewWidth === size ? 'active' : ''}
+                            aria-pressed={previewWidth === size}
                             onClick={() => applyLayout(size, imageOffsetForAlignment(size, alignment))}
                         >
                             {size}%
