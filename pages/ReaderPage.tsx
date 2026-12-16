@@ -2837,9 +2837,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const chapterDestinationTitle = (index: number, unconfirmed: boolean) => knownChapterTitle(book.chapters[index]?.title)
         || (unconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
     const nextChapterKind = nextSequenceUnconfirmed ? 'next listed chapter' : 'next chapter';
-    const previousAccess = currentUser ? undefined : book.chapters[previousReleasedIndex]?.accessLabel;
+    const previousAccess = book.chapters[previousReleasedIndex]?.accessLabel;
+    const previousChapterIsPreview = !currentUser && previousAccess === 'PREVIEW';
+    const previousChapterRequiresSignIn = !currentUser && previousAccess === 'SIGN_IN';
+    const previousChapterAccessUnknown = readerAccessUnconfirmed(previousAccess);
     const previousDockLabel = previousReleasedIndex < 0 ? 'Previous chapter' :
-        `Previous ${previousSequenceUnconfirmed ? 'listed ' : ''}chapter${previousAccess === 'PREVIEW' ? ' preview' : ''}: ${chapterDestinationTitle(previousReleasedIndex, previousSequenceUnconfirmed)}${previousAccess === 'SIGN_IN' ? ' (sign-in required)' : ''}`;
+        `Previous ${previousSequenceUnconfirmed ? 'listed ' : ''}chapter${previousChapterIsPreview ? ' preview' : ''}: ${chapterDestinationTitle(previousReleasedIndex, previousSequenceUnconfirmed)}${previousChapterRequiresSignIn ? ' (sign-in required)' : previousChapterAccessUnknown ? ' (access unconfirmed)' : ''}`;
     const nextDockLabel = nextReleasedIndex < 0 ? 'Next chapter' : `Next ${nextSequenceUnconfirmed ? 'listed ' : ''}chapter${nextChapterIsPreview ? ' preview' : ''}: ${chapterDestinationTitle(nextReleasedIndex, nextSequenceUnconfirmed)}${nextChapterRequiresSignIn ? ' (sign-in required)' : nextChapterAccessUnknown ? ' (access unconfirmed)' : ''}`;
     const upcomingReleaseLabel = Number.isFinite(nextReleaseTime) && nextReleaseTime > releaseClock
         ? { iso: new Date(nextReleaseTime).toISOString(), display: new Date(nextReleaseTime).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset' }) }
