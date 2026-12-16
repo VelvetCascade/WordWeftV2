@@ -92,6 +92,14 @@ function storyResumeChapterIndex(chapters: Book['chapters'], progress?: BookProg
     return partialIndex >= 0 ? partialIndex : resumeChapterIndex(chapters, { ...progress, lastReadChapterIndex: -1 });
 }
 
+function hasSavedStoryChapterOffset(chapter: Book['chapters'][number], progress?: BookProgress | null) {
+    if (chapter.status !== 'published') return false;
+    const saved = progress?.chapters?.[chapter.id];
+    // The chapter can report zero percent while still retaining an exact scroll position.
+    const offset = saved?.scrollPosition;
+    return knownChapterProgress(saved?.progress) === 0 && typeof offset === 'number' && Number.isFinite(offset) && offset > 0;
+}
+
 function storyChapterDisplayProgress(chapter: Book['chapters'][number], progress: BookProgress | null): number | null {
     const chapters = progress?.chapters;
     if (chapter.status !== 'published' || !chapters || !Object.prototype.hasOwnProperty.call(chapters, chapter.id)) return 0;
@@ -1997,7 +2005,10 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const hasSavedLaterChapter = firstReleasedChapterIndex >= 0 && savedReleasedChapterIndex > firstReleasedChapterIndex;
     const hasStartedReading = Boolean(
         readingProgress && (hasSavedLaterChapter
-        || book.chapters.some(chapter => chapter.status === 'published' && (knownChapterProgress(readingProgress.chapters?.[chapter.id]?.progress) ?? 0) > 0)),
+        || book.chapters.some(chapter => chapter.status === 'published' && (
+            (knownChapterProgress(readingProgress.chapters?.[chapter.id]?.progress) ?? 0) > 0
+            || hasSavedStoryChapterOffset(chapter, readingProgress)
+        ))),
     );
     const hasUnknownReleaseStatus = book.chapters.some(chapter => !['published', 'draft', 'scheduled'].includes(chapter.status));
     const hasFinishedShownChapters = isReadingFinished(book.chapters, readingProgress);
@@ -2064,6 +2075,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const resumesSavedChapter = resumeIndex !== null && (lastSavedChapterId
         ? resumeChapter?.id === lastSavedChapterId
         : readingProgress?.lastReadChapterIndex === resumeIndex);
+    const resumeHasSavedOffset = resumesSavedChapter && !!resumeChapter && hasSavedStoryChapterOffset(resumeChapter, readingProgress);
     const resumeChapterName = !checkingReadingPlace && hasStartedReading && !hasFinishedShownChapters && resumeIndex !== null && resumeChapter?.status === 'published'
         ? (typeof resumeChapter.title === 'string' && resumeChapter.title.trim()) || (chapterOrderUnconfirmed ? 'Untitled chapter' : `Chapter ${(resumeIndex + 1).toLocaleString()}`)
         : undefined;
@@ -2238,7 +2250,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
                         {storySummary && <StorySynopsis summary={storySummary} />}
                         {displayTags.length > 0 && <div className="ww-story-tag-list">{displayTags.map(tag => <a key={tag.value} href={`/tag/${encodeURIComponent(tag.value)}`}><bdi dir="auto">#{tag.label}</bdi></a>)}</div>}
-                        {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{storyProgressLabel}</strong></div>{hasStoryProgressPercent && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={storyProgressPercent} aria-valuetext={storyProgressLabel}><span style={{ width: `${storyProgressPercent}%` }} /></div>}<p>{completedChapterCount(book.chapters, readingProgress).toLocaleString()} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : completionUnconfirmed ? ' · Full chapter list unconfirmed' : resumeIndex !== null && !chapterOrderUnconfirmed ? ` · Continue with chapter ${(resumeIndex + 1).toLocaleString()}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p>{resumeChapterName && <p id="story-resume-chapter" className="[overflow-wrap:anywhere]">{resumesSavedChapter ? 'Saved chapter: ' : 'Continue with: '}<bdi dir="auto">{resumeChapterName}</bdi>{chapterOrderUnconfirmed && ' · Chapter number unavailable'}</p>}</div>}
+                        {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{storyProgressLabel}</strong></div>{hasStoryProgressPercent && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={storyProgressPercent} aria-valuetext={storyProgressLabel}><span style={{ width: `${storyProgressPercent}%` }} /></div>}<p>{completedChapterCount(book.chapters, readingProgress).toLocaleString()} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : completionUnconfirmed ? ' · Full chapter list unconfirmed' : resumeIndex !== null && !chapterOrderUnconfirmed ? ` · Continue with chapter ${(resumeIndex + 1).toLocaleString()}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p>{resumeChapterName && <p id="story-resume-chapter" className="[overflow-wrap:anywhere]">{resumesSavedChapter ? 'Saved chapter: ' : 'Continue with: '}<bdi dir="auto">{resumeChapterName}</bdi>{chapterOrderUnconfirmed && ' · Chapter number unavailable'}</p>}{resumeHasSavedOffset && resumeChapterName && <p>Saved place in this chapter.</p>}</div>}
 
                         <dl className="ww-story-stats-v2">
                             <div><dt>Reader rating</dt><dd>
