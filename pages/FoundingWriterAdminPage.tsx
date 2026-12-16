@@ -116,7 +116,7 @@ const ReviewCard: React.FC<{
     }
   }, [downloadError]);
   const download = async () => {
-    if (!application.chapterFileName || downloadingFile.current) return;
+    if (application.fileUploaded !== true || downloadingFile.current) return;
     downloadingFile.current = true;
     setDownloading(true);
     setDownloadError('');
@@ -180,7 +180,7 @@ const ReviewCard: React.FC<{
       </summary>
       <div className="fw-admin-body">
         <dl className="fw-admin-details">
-          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.chapterFileName && application.fileUploaded === true ? <><p id={`${reviewNotesId}-file`}><bdi dir="auto">{application.chapterFileName}</bdi> · {chapterFileSizeLabel(application.chapterFileSize)}</p><button ref={downloadButton} className="fw-secondary-button scroll-mt-[96px] aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} aria-describedby={`${reviewNotesId}-file`} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button>{downloadError && <p className="fw-form-error" role="alert">{downloadError}</p>}<p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName
+          <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.fileUploaded === true ? <><p id={`${reviewNotesId}-file`}><bdi dir="auto">{application.chapterFileName?.trim() || 'Chapter file name unavailable'}</bdi> · {chapterFileSizeLabel(application.chapterFileSize)}</p><button ref={downloadButton} className="fw-secondary-button scroll-mt-[96px] aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} aria-describedby={`${reviewNotesId}-file`} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button>{downloadError && <p className="fw-form-error" role="alert">{downloadError}</p>}<p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName
             ? application.fileUploaded === false ? 'Chapter file upload is pending.' : 'Chapter file upload status unavailable.'
             : 'No chapter file — submitted using the previous application form.'}</dd></div>
           <div className="fw-admin-detail"><dt>Applicant</dt><dd>{application.fullName}</dd></div>
