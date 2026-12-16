@@ -314,7 +314,7 @@ const warningRow = (label, values) => {
     const label = value.trim();
     return Object.hasOwn(contentWarningLabels, label) ? contentWarningLabels[label] : plainText(label.replaceAll('<', '&lt;'));
   }).filter(Boolean))];
-  return warnings.length ? `<div><strong>${label}</strong> <bdi dir="auto">${h(warnings.join(', '))}</bdi></div>` : '';
+  return warnings.length ? `<div><strong>${label}</strong> ${warnings.map(warning => `<bdi dir="auto">${h(warning)}</bdi>`).join(', ')}</div>` : '';
 };
 const readerAuthorNotes = (storyNote, chapterNote) => {
   const story = paragraphs(typeof storyNote === 'string' ? storyNote : '', { preserveLines: true });
