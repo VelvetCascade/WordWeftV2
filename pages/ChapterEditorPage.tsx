@@ -82,8 +82,13 @@ const chapterReadingTimeSuffix = (wordCount: number) =>
 const isBlankPreviewNode = (node: DOMNode): boolean => {
     if (node.type === 'text') return !node.data.trim();
     if (node.type === 'comment') return true;
-    return node.type === 'tag' && (node.name === 'p' || node.name === 'br') &&
-        Object.keys(node.attribs).length === 0 && node.children.every(child => isBlankPreviewNode(child as DOMNode));
+    if (node.type !== 'tag' || (node.name !== 'p' && node.name !== 'br')) return false;
+    // A direction or alignment on an empty paragraph is not manuscript
+    // content. Keep other attributes such as fragment IDs intact.
+    const attributesOnlyAlignText = Object.entries(node.attribs).every(([key, value]) =>
+        key === 'dir' || key === 'align' || (key === 'style' && value.split(';').every(declaration =>
+            !declaration.trim() || /^(?:text-align|direction)\s*:/i.test(declaration.trim()))));
+    return attributesOnlyAlignText && node.children.every(child => isBlankPreviewNode(child as DOMNode));
 };
 
 const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number | null; wordCount: number; approximateWordCount?: boolean; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; storyNote?: string; chapterNote?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, approximateWordCount, characters, passageIndex, notice, onCharacterClick }) => {
