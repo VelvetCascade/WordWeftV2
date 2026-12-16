@@ -34,8 +34,14 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
       // against the real content instead, so replacing it cannot shift Back.
       if (ref.current?.querySelector('[data-route-loading="true"]')) return;
       if (position) {
-        if (document.documentElement.scrollHeight - window.innerHeight < position.y) return;
-        window.scrollTo(position.x, position.y); settled = true; observer?.disconnect();
+        const lastScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        // Static pages already have all their content once the heading renders.
+        // A taller window can make the old position unreachable; return to the
+        // nearest position instead of waiting for content that won't arrive.
+        const staticPageReady = /^\/(?:about|privacy|safety|terms)\/?$/.test(window.location.pathname)
+          && !!ref.current?.querySelector('h1');
+        if (lastScrollY < position.y && !staticPageReady) return;
+        window.scrollTo(position.x, Math.min(position.y, lastScrollY)); settled = true; observer?.disconnect();
       } else {
         const { pathname, hash } = window.location;
         const policyFragment = (pathname === '/safety' && /^#safety-(?:[1-9]|1[0-6])$/.test(hash))
