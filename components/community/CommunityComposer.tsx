@@ -9,8 +9,11 @@ import { FormDraftNotice } from '../FormDraftNotice';
 import { useCommunitySession } from './CommunityShared';
 import { CommunityModal } from './CommunityShared';
 import { ResilientImage } from '../ResilientImage';
+import { decodeDisplayEntities } from '../../utils/storyDisplayTitle';
 
 const POST_TITLE_LIMIT = 140;
+const readableAttachmentText = (value: unknown) => typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
+const readableAttachmentTitle = (value: unknown) => readableAttachmentText(value) || 'Untitled story';
 
 function pasteSingleLineWithinLimit(event: React.ClipboardEvent<HTMLInputElement>, limit: number, update: (value: string) => void) {
   const field = event.currentTarget;
@@ -27,7 +30,7 @@ function pasteSingleLineWithinLimit(event: React.ClipboardEvent<HTMLInputElement
   return excess;
 }
 const readAttachmentChapterLabel = (chapter: AttachmentChoice['chapters'][number]) => {
-  const title = typeof chapter.title === 'string' ? chapter.title.trim() : '';
+  const title = readableAttachmentText(chapter.title);
   const ordinal = Number.isSafeInteger(chapter.index) && chapter.index >= 0 ? `Chapter ${(chapter.index + 1).toLocaleString()}` : '';
   return ordinal && title && title.toLocaleLowerCase() !== ordinal.toLocaleLowerCase()
     ? `${ordinal} · ${title}` : title || ordinal || 'Untitled chapter';
@@ -488,7 +491,10 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           {new Intl.NumberFormat().format(choices.length)} {choices.length === 1 ? 'matching story' : 'matching stories'}
         </p>}
         {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
-          {choices.map((item, index) => <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => {
+          {choices.map((item, index) => {
+            const visibleTitle = readableAttachmentTitle(item.title);
+            const visibleAuthor = readableAttachmentText(item.authorName);
+            return <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => {
             didChooseInitialAttachment.current = true;
             setAttachmentNotice('');
             setLinkedChoice(null);
@@ -496,21 +502,22 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
               && item.chapters.some(chapter => chapter.id === draft.chapterId) ? draft.chapterId : undefined;
             patch({ attachment: item, chapterId: sameStoryChapter });
           }}>
-            <ResilientImage src={item.coverUrl} alt="" aria-hidden="true" fallbackLabel={item.title} variant="cover" className="community-attachment-cover" />
-            <span><strong dir="auto" className="text-start">{item.title}</strong><small>{item.authorName ? <>by <bdi dir="auto">{item.authorName}</bdi></> : 'Author unavailable'}</small></span>
+            <ResilientImage src={item.coverUrl} alt="" aria-hidden="true" fallbackLabel={visibleTitle} variant="cover" className="community-attachment-cover" />
+            <span><strong dir="auto" className="text-start">{visibleTitle}</strong><small>{visibleAuthor ? <>by <bdi dir="auto">{visibleAuthor}</bdi></> : 'Author unavailable'}</small></span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
-          </button>)}
+          </button>;
+          })}
         </div>}
         {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={lookupEmpty} tabIndex={-1}>No eligible published stories found.</p>}
         {differingLinkedChoice && <div className="community-publish-audience" role="status">
-          <p>This draft still attaches “{draft.attachment?.title}”. You opened it from “{differingLinkedChoice.title}”.</p>
+          <p>This draft still attaches “<bdi dir="auto">{readableAttachmentTitle(draft.attachment?.title)}</bdi>”. You opened it from “<bdi dir="auto">{readableAttachmentTitle(differingLinkedChoice.title)}</bdi>”.</p>
           <button type="button" className="community-button" onClick={() => {
             patch({ attachment: differingLinkedChoice, chapterId: differingLinkedChoice.chapters.some(chapter => chapter.id === chapterId) ? chapterId : undefined });
             setLinkedChoice(null);
-          }}>Use {differingLinkedChoice.title} instead</button>
+          }}>Use <bdi dir="auto">{readableAttachmentTitle(differingLinkedChoice.title)}</bdi> instead</button>
         </div>}
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{draft.attachment.title}</strong><small>Attached to this post</small></span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{readableAttachmentTitle(draft.attachment.title)}</strong><small>Attached to this post</small></span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
         {chapterAttachment && <>
           <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : undefined}
             aria-invalid={attachedChapterMissing && !checkingSavedChapter && !savedChapterCheckFailed || undefined}
