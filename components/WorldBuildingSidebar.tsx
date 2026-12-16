@@ -9,6 +9,7 @@ import { CharacterList } from './CharacterList';
 import { SceneList } from './SceneList';
 import { NoteList } from './NoteList';
 import { StoryBible } from './StoryBible';
+import { PlanningLoadState } from './PlanningLoadState';
 import '../styles/planning.css';
 import { filterPlanningCharacters, filterPlanningScenes, filterPlanningNotes, planningSceneChapterLabel } from '../utils/planningSearch';
 
@@ -142,7 +143,11 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
         <div className="flex-1 overflow-y-auto p-4">
             {activeTab!=='bible'&&!managing&&error&&<div className="ww-studio-alert" role="alert">{error}<button onClick={()=>setRefresh(value=>value+1)}>Try again</button></div>}
             {activeTab==='notes'&&<p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private notes · only visible to you</p>}
-            {activeTab==='bible'&&ownerId?<><p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private entries and reader reveals · you control visibility</p>{loading&&<p role="status">{bibleChapters?'Checking for chapter updates…':'Loading chapter choices…'}</p>}{error&&<div role="alert" className="ww-studio-alert"><p>{error}</p>{bibleChapters&&<p>Using the chapter choices already loaded in this editor. Retry to enable saving or deleting entries.</p>}<button type="button" onClick={()=>{refreshBibleAttempt.current++;setRefresh(value=>value+1);}}>{bibleChapters?'Retry chapter choices':'Try again'}</button></div>}{bibleChapters&&<StoryBible key={bookId} bookId={bookId} ownerId={ownerId} chapters={bibleChapters} canPersist={!!freshBibleChapters&&!loading&&!error}/>}</>:managing&&ownerId?<>
+            {activeTab==='bible'&&ownerId?<><p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private entries and reader reveals · you control visibility</p><PlanningLoadState loading={loading} error={error} label="chapter choices"
+                    retryLabel={bibleChapters ? 'Retry chapter choices' : 'Try again'}
+                    retry={() => { refreshBibleAttempt.current++; setRefresh(value => value + 1); }}/>
+                {error&&bibleChapters&&<p className="ww-planning-help">Using the chapter choices already loaded in this editor. Retry to enable saving or deleting entries.</p>}
+                {bibleChapters&&<StoryBible key={bookId} bookId={bookId} ownerId={ownerId} chapters={bibleChapters} canPersist={!!freshBibleChapters&&!loading&&!error}/>}</>:managing&&ownerId?<>
                 {activeTab==='characters'&&<CharacterList key={`characters:${bookId}`} bookId={bookId} ownerId={ownerId} compact/>}
                 {activeTab==='scenes'&&<SceneList key={`scenes:${bookId}`} bookId={bookId} ownerId={ownerId} chapters={originalSceneChapters} compact/>}
                 {activeTab==='notes'&&<NoteList key={`notes:${bookId}`} bookId={bookId} ownerId={ownerId} chapterId={chapterId} chapterTitle={chapterTitle} initialScope={chapterNotes?'chapter':'story'} onScopeChange={scope=>setChapterNotes(scope==='chapter')} compact/>}

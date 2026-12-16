@@ -1,6 +1,6 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
-export const PlanningLoadState: React.FC<{ loading: boolean; error: string; label: string; retry: () => void }> = ({ loading, error, label, retry }) => {
+export const PlanningLoadState: React.FC<{ loading: boolean; error: string; label: string; retry: () => void; retryLabel?: string }> = ({ loading, error, label, retry, retryLabel = 'Try again' }) => {
     const errorId = useId();
     const status = useRef<HTMLParagraphElement>(null);
     const retryButton = useRef<HTMLButtonElement>(null);
@@ -59,7 +59,7 @@ export const PlanningLoadState: React.FC<{ loading: boolean; error: string; labe
                     attempt.current = { keyboard: event.detail === 0, started: false, previousError: error };
                     setPhase('retrying');
                     retry();
-                }}>{retrying ? 'Trying again…' : 'Try again'}</button>
+                }}>{retrying ? 'Trying again…' : retryLabel}</button>
         </div>}
     </>;
 };
