@@ -1148,6 +1148,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const lastScrollY = useRef(0);
     const keyboardNavigationRef = useRef(false);
+    const quietKeyboardReveal = useRef(false);
     const contentRef = useRef<HTMLDivElement>(null);
     const moodContentRef = useRef<HTMLDivElement>(null);
     const saveProgressTimeoutRef = useRef<number | null>(null);
@@ -1938,11 +1939,21 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const updateQuietControls = () => {
             const scrollY = window.scrollY;
             const focusedControl = keyboardNavigationRef.current && document.activeElement?.closest('.reader-dock,.reader-header,.reader-tools-panel');
-            setIsToolbarVisible(!!focusedControl || !(scrollY > lastScrollY.current && scrollY > 100));
+            setIsToolbarVisible(quietKeyboardReveal.current || !!focusedControl || !(scrollY > lastScrollY.current && scrollY > 100));
             lastScrollY.current = scrollY;
         };
+        // A page-down key reveals the toolbar and then scrolls. Keep the
+        // reveal until scrolling returns to the wheel or touch.
+        const clearKeyboardReveal = () => { quietKeyboardReveal.current = false; };
         window.addEventListener('scroll', updateQuietControls, { passive: true });
-        return () => window.removeEventListener('scroll', updateQuietControls);
+        window.addEventListener('wheel', clearKeyboardReveal, { passive: true });
+        window.addEventListener('touchstart', clearKeyboardReveal, { passive: true });
+        return () => {
+            window.removeEventListener('scroll', updateQuietControls);
+            window.removeEventListener('wheel', clearKeyboardReveal);
+            window.removeEventListener('touchstart', clearKeyboardReveal);
+            clearKeyboardReveal();
+        };
     }, [chapter?.id, chapterContent?.access, isChapterLoading, quietControls]);
 
     useEffect(() => {
@@ -1978,6 +1989,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const handleReaderShortcuts = (event: KeyboardEvent) => {
             if (event.key === 'Escape' && (event.repeat || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)) return;
             keyboardNavigationRef.current = true;
+            quietKeyboardReveal.current = true;
             const target = event.target as HTMLElement;
             if ((event.key === 'Enter' || event.key === ' ') && target.closest('.reader-reveal-controls')
                 && !event.ctrlKey && !event.metaKey && !event.altKey) return;
@@ -3168,7 +3180,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     footnoteOrdinal = 0;
 
     return (
-        <div onPointerDownCapture={() => { keyboardNavigationRef.current = false; }} className={`reader-experience reader-v2 transition-colors duration-300 min-h-screen flex flex-col ${contentThemeClasses[lampMode === 'off' ? contentTheme : 'dark']} ${lampMode !== 'off' ? 'reader-lamp' : ''} ${isFocusMode ? 'reader-focus-mode' : ''} ${quietControls && !isToolbarVisible ? 'reader-quiet-hidden' : ''}`}>
+        <div onPointerDownCapture={() => { keyboardNavigationRef.current = false; quietKeyboardReveal.current = false; }} className={`reader-experience reader-v2 transition-colors duration-300 min-h-screen flex flex-col ${contentThemeClasses[lampMode === 'off' ? contentTheme : 'dark']} ${lampMode !== 'off' ? 'reader-lamp' : ''} ${isFocusMode ? 'reader-focus-mode' : ''} ${quietControls && !isToolbarVisible ? 'reader-quiet-hidden' : ''}`}>
             <div className="sr-only" role="status" aria-live="polite">{resumeAnnouncement}</div>
             {/* Contextual Reader Onboarding */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? (

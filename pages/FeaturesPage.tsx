@@ -20,10 +20,20 @@ const atmospheres = [
 
 const MoodDemo = () => {
     const demoArea = useRef<HTMLDivElement>(null);
-    const [active, setActive] = useState(0);
+    const [active, setActive] = useState(() => {
+        const saved = readHistoryState().wordWeftFeaturesAtmosphere;
+        return Math.max(0, atmospheres.findIndex(mood => mood.id === saved));
+    });
     const [playing, setPlaying] = useState(false);
     const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const preset = atmospheres[active];
+    const chooseAtmosphere = (index: number) => {
+        setActive(index);
+        setPlaying(false);
+        if (window.location.pathname === '/features') {
+            updateHistoryState({ wordWeftFeaturesAtmosphere: atmospheres[index].id });
+        }
+    };
     useEffect(() => {
         const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
         const update = () => {
@@ -56,7 +66,7 @@ const MoodDemo = () => {
         <div className="wv-demo-topline"><span>Reading demonstration</span>{reducedMotion ? <span>Autoplay off for reduced motion</span> : <button type="button" className="wv-demo-control" aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15} /> : <Play size={15} />}{playing ? 'Pause' : 'Play'}</button>}</div>
         <article className="wv-demo-prose"><h3>{preset.title}</h3><p>{preset.excerpt}</p></article>
         <p className="wv-demo-hint" role="status" aria-live={playing ? "off" : "polite"} aria-atomic="true">Atmosphere: {preset.name}</p>
-        <div className="wv-demo-choices" role="group" aria-label="Choose an atmosphere">{atmospheres.map((mood, index) => <button type="button" key={mood.id} aria-pressed={index === active} onClick={() => { setActive(index); setPlaying(false); }}>{mood.name}</button>)}</div>
+        <div className="wv-demo-choices" role="group" aria-label="Choose an atmosphere">{atmospheres.map((mood, index) => <button type="button" key={mood.id} aria-pressed={index === active} onClick={() => chooseAtmosphere(index)}>{mood.name}</button>)}</div>
     </div>;
 };
 
