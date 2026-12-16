@@ -1308,8 +1308,8 @@ export async function deleteReview(userId: string, bookId: string): Promise<Revi
 
 // --- Comments API ---
 
-export async function getChapterComments(bookId: string, chapterId: string): Promise<Comment[]> {
-    const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/comments`);
+export async function getChapterComments(bookId: string, chapterId: string, fresh = false): Promise<Comment[]> {
+    const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/comments`, fresh ? { cache: 'no-store' } : undefined);
     return await handleResponse(response, { requireArray: true });
 }
 
