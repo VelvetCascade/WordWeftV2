@@ -3,7 +3,7 @@ import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { ReaderTable } from '../components/ReaderTable';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
-import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
+import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { ChapterIllustration, ResilientImage } from '../components/ResilientImage';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import type { User, Character, ContentWarning, Chapter } from '../types';
@@ -1255,7 +1255,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         <p>Check that you’re using the right account, or choose another manuscript from your stories.</p>
         <a href="/write?view=stories" className="ww-studio-primary">Back to your stories</a>
     </section>;
-    const storyPresentationTitle = typeof book.title === 'string' && book.title.trim() ? book.title.trim() : 'Untitled story';
+    const storyPresentationTitle = getStoryDisplayTitle(book);
 
     const releaseNeedsBirthDate = !!publicationImpact &&
         ['MATURE_18', 'ADULT_21'].includes(publicationImpact.resultingAgeRating) && !currentUser.dateOfBirth;

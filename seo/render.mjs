@@ -340,7 +340,7 @@ export function renderPublicBody(route, data) {
       : data.books.length
         ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry missing stories</a>` : '') + bookCards(data.books)
         : '<p>No published stories yet.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(publicAuthorProfileName(data.author))}</bdi></h1>${paragraphs(data.author.bio)}</header><h2>Published stories</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(publicAuthorProfileName(data.author))}</bdi></h1>${paragraphs(data.author.bio, { preserveLines: true })}</header><h2>Published stories</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
   }
   const book = data;
   const published = publicChapters(book).filter(item => typeof item.id === 'string' && item.id.trim());
