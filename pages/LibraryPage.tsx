@@ -120,24 +120,29 @@ const knownLibraryTimestamp = (value: unknown): number => {
     return Number.isFinite(parsed) && parsed <= Date.now() + 60_000 ? parsed : NaN;
 };
 const knownLibraryReadTime = knownLibraryTimestamp;
-function countNewReleasedChapters(chapters: LibraryBook['chapters'], progress?: BookProgress): number {
-    if (!progress || !Object.values(progress.chapters ?? {}).some(row => (knownChapterProgress(row?.progress) ?? 0) > 0)) return 0;
-    const lastReadText = typeof progress.lastReadTimestamp === 'string' ? progress.lastReadTimestamp.trim() : '';
+function compareLibraryReleasesAfter(lastReadValue: unknown) {
+    const lastReadText = typeof lastReadValue === 'string' ? lastReadValue.trim() : '';
     const lastRead = knownLibraryReadTime(lastReadText);
-    if (!Number.isFinite(lastRead)) return 0;
     const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
     const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|T| )/;
-    return new Set(chapters.filter(chapter => {
-        if (chapter.status !== 'published' || !hasLibraryChapterId(chapter)) return false;
-        const releaseText = typeof chapter.publishedAt === 'string' ? chapter.publishedAt.trim() : '';
+    return (publishedAt: unknown): 'newer' | 'not-newer' | 'unknown' => {
+        const releaseText = typeof publishedAt === 'string' ? publishedAt.trim() : '';
         const releasedAt = knownLibraryTimestamp(releaseText);
-        if (!Number.isFinite(releasedAt)) return false;
+        if (!Number.isFinite(lastRead) || !Number.isFinite(releasedAt)) return 'unknown';
         if (dateOnly.test(lastReadText) || dateOnly.test(releaseText)) {
             // A calendar date doesn’t establish which event happened first on that day.
             const readDay = calendarDay.exec(lastReadText)?.[0];
             const releaseDay = calendarDay.exec(releaseText)?.[0];
-            if (!readDay || !releaseDay || releaseDay <= readDay) return false;
-        } else if (releasedAt <= lastRead) return false;
+            return readDay && releaseDay && releaseDay > readDay ? 'newer' : 'not-newer';
+        }
+        return releasedAt > lastRead ? 'newer' : 'not-newer';
+    };
+}
+function countNewReleasedChapters(chapters: LibraryBook['chapters'], progress?: BookProgress): number {
+    if (!progress || !Object.values(progress.chapters ?? {}).some(row => (knownChapterProgress(row?.progress) ?? 0) > 0)) return 0;
+    const compareRelease = compareLibraryReleasesAfter(progress.lastReadTimestamp);
+    return new Set(chapters.filter(chapter => {
+        if (chapter.status !== 'published' || !hasLibraryChapterId(chapter) || compareRelease(chapter.publishedAt) !== 'newer') return false;
         // A recorded 0% is still unread; an unreadable progress value is not a confirmed zero.
         const saved = progress.chapters?.[chapter.id];
         return !saved || knownChapterProgress(saved.progress) === 0;
@@ -1308,10 +1313,15 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             const progress = allProgress[book.id];
             if (confirmedStoryIds.has(book.id) || isUnavailableSavedDraft(book, user.id) || !progress || !hasStartedReleasedChapter(book, progress)) return false;
             if (libraryChapterListUnconfirmed(book.chapters)) return true;
-            const unread = book.chapters.filter(chapter => chapter.status === 'published' && hasLibraryChapterId(chapter)
-                && (knownChapterProgress(progress.chapters?.[chapter.id]?.progress) ?? 0) === 0);
-            return unread.length > 0 && (!Number.isFinite(knownLibraryReadTime(progress.lastReadTimestamp))
-                || unread.some(chapter => !Number.isFinite(knownLibraryTimestamp(chapter.publishedAt))));
+            const compareRelease = compareLibraryReleasesAfter(progress.lastReadTimestamp);
+            return book.chapters.some(chapter => {
+                if (chapter.status !== 'published' || !hasLibraryChapterId(chapter)) return false;
+                const saved = progress.chapters?.[chapter.id];
+                const chapterProgress = knownChapterProgress(saved?.progress);
+                if (chapterProgress !== null && chapterProgress > 0) return false;
+                const releaseTiming = compareRelease(chapter.publishedAt);
+                return releaseTiming === 'unknown' || (releaseTiming === 'newer' && !!saved && chapterProgress === null);
+            });
         });
     }, [activeShelf, allProgress, booksByView.updates, user.id]);
     const shelfStatusEmptyState = activeShelf.books.length > 0
