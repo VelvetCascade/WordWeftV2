@@ -3,10 +3,17 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AppNotification } from '../types';
 import * as api from '../api/client';
 import { createReconnectController } from '../utils/runtimeLifecycle';
+import { notificationTimestamp } from '../utils/notificationPresentation';
 
 const normalizeReadFlag = (notice: AppNotification): AppNotification => {
     const value: unknown = notice?.read;
     return value === 'true' || value === 'false' ? { ...notice, read: value === 'true' } : notice;
+};
+
+const isNewerNotice = (incoming: AppNotification, current: AppNotification) => {
+    const nextTime = notificationTimestamp(incoming.createdAt);
+    const currentTime = notificationTimestamp(current.createdAt);
+    return Number.isFinite(nextTime) && (!Number.isFinite(currentTime) || nextTime > currentTime);
 };
 
 interface UseNotificationsReturn {
@@ -53,6 +60,10 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
     notificationsRef.current = notifications;
     const pendingRead = useRef(new Set<string>());
     const pendingAllRead = useRef(false);
+    const newerDuringRead = useRef(new Set<string>());
+    const newerDuringAllRead = useRef(new Set<string>());
+    const readMutationVersions = useRef(new Map<string, number>());
+    const allReadMutationRevision = useRef(0);
     const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
 
     const identity = `${isLoggedIn}:${ownerId}`;
@@ -152,13 +163,20 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                     return [...prev, ...older];
                 });
             } else {
-                const returned = new Set(readableBatch.map(notification => notification.id));
+                const returned = new Map(readableBatch.map(notification => [notification.id, notification]));
                 const newer = [...streamedNotices.current.values()]
-                    .filter(item => item.version > streamVersionAtRequest && !returned.has(item.notice.id))
+                    .filter(({ notice, version }) => {
+                        const fetched = returned.get(notice.id);
+                        return version > streamVersionAtRequest && (!fetched || isNewerNotice(notice, fetched));
+                    })
                     .reverse();
+                const updatedIds = new Set(newer.map(({ notice }) => notice.id));
                 setNotifications(previous => [
-                    ...newer.map(({ notice }) => previous.find(item => item.id === notice.id) ?? notice),
-                    ...readableBatch,
+                    ...newer.map(({ notice }) => {
+                        const displayed = previous.find(item => item.id === notice.id);
+                        return displayed && !isNewerNotice(notice, displayed) ? displayed : notice;
+                    }),
+                    ...readableBatch.filter(notice => !updatedIds.has(notice.id)),
                 ]);
             }
             setHasMore(hasNext);
@@ -179,6 +197,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         unreadPollInFlight.current = null; recheckCountAfterRead.current = false;
         streamedNotices.current.clear(); streamVersion.current = 0;
         notificationsRequestRef.current = false; readStateDuringRequest.current = null; pendingRead.current.clear(); pendingAllRead.current = false; setIsMarkingAllRead(false);
+        newerDuringRead.current.clear(); newerDuringAllRead.current.clear(); readMutationVersions.current.clear();
         setLoadMoreError(false);
         setListIncomplete(false);
         setOlderNotice('');
@@ -213,17 +232,35 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                     const notification = normalizeReadFlag(JSON.parse(event.data) as AppNotification);
                     if (typeof notification?.id !== 'string' || !notification.id.trim()) return;
                     const seen = streamedNotices.current;
-                    if (seen.has(notification.id) || notificationsRef.current.some(item => item.id === notification.id)) return;
+                    const current = notificationsRef.current.find(item => item.id === notification.id) ?? seen.get(notification.id)?.notice;
+                    // The server can reuse an ID when newer activity updates an existing notice.
+                    // An equal or older timestamp is a replay, not another unread item.
+                    if (current && !isNewerNotice(notification, current)) return;
+                    if (current) {
+                        readStateDuringRequest.current?.delete(notification.id);
+                        if (pendingRead.current.has(notification.id)) newerDuringRead.current.add(notification.id);
+                        if (pendingAllRead.current) newerDuringAllRead.current.add(notification.id);
+                    }
+                    seen.delete(notification.id);
                     seen.set(notification.id, { notice: notification, version: ++streamVersion.current });
                     if (seen.size > 500) {
                         const oldest = seen.keys().next().value;
                         if (oldest !== undefined) seen.delete(oldest);
                     }
-                    setNotifications(prev => [notification, ...prev]);
-                    if (notification.read === false) {
-                        setUnreadCount(prev => prev + 1);
-                        setToastNotification(notification);
+                    const replaceNotice = (list: AppNotification[]) => [notification, ...list.filter(item => item.id !== notification.id)];
+                    notificationsRef.current = replaceNotice(notificationsRef.current);
+                    setNotifications(replaceNotice);
+                    if ((current && typeof current.read !== 'boolean') || typeof notification.read !== 'boolean') {
+                        if (current) void fetchUnreadCount();
+                    } else {
+                        const delta = Number(notification.read === false) - Number(current?.read === false);
+                        if (delta) {
+                            if (current) invalidatePollForRead();
+                            setUnreadCount(prev => Math.max(0, prev + delta));
+                            if (current) flushDeferredUnreadCount();
+                        }
                     }
+                    if (notification.read === false) setToastNotification(notification);
                 } catch (e) {
                     // Silently fail
                 }
@@ -262,7 +299,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 eventSourceRef.current = null;
             }
         };
-    }, [isLoggedIn, ownerId]);
+    }, [isLoggedIn, ownerId, fetchUnreadCount, flushDeferredUnreadCount, invalidatePollForRead]);
 
     // Periodic unread count poll as fallback (every 60s)
     useEffect(() => {
@@ -277,10 +314,49 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         }
     }, [isLoading, hasMore, page, fetchNotifications]);
 
+    // A successful ID-based read can race a newer revision either way on
+    // the server. Check only those rows, without resetting loaded pages.
+    const reconcileChangedReadNotices = useCallback(async (ids: ReadonlySet<string>, generation: number) => {
+        const allRevision = allReadMutationRevision.current;
+        const versions = new Map([...ids].map(id => [id, readMutationVersions.current.get(id)]));
+        try {
+            const data = await api.getNotifications(0, 20);
+            if (generation !== generationRef.current || allRevision !== allReadMutationRevision.current || !Array.isArray(data?.notifications)) return;
+            const verified = new Map(data.notifications
+                .filter(notice => notice && typeof notice.id === 'string' && ids.has(notice.id))
+                .map(raw => normalizeReadFlag(raw))
+                .filter(notice => typeof notice.read === 'boolean' && Number.isFinite(notificationTimestamp(notice.createdAt)))
+                .map(notice => [notice.id, notice]));
+            const updateReadFlags = (items: AppNotification[]) => items.map(notice => {
+                const result = verified.get(notice.id);
+                if (!result || allRevision !== allReadMutationRevision.current
+                    || versions.get(notice.id) !== readMutationVersions.current.get(notice.id)
+                    || isNewerNotice(notice, result)) return notice;
+                return isNewerNotice(result, notice) ? result
+                    : notice.read === result.read ? notice : { ...notice, read: result.read };
+            });
+            const updated = updateReadFlags(notificationsRef.current);
+            if (readStateDuringRequest.current) {
+                updated.forEach(notice => {
+                    const result = verified.get(notice.id);
+                    if (result && !isNewerNotice(notice, result)) readStateDuringRequest.current?.set(notice.id, notice.read);
+                });
+            }
+            notificationsRef.current = updated;
+            setNotifications(updateReadFlags);
+        } catch {
+            // If verification fails, retain the last live row rather than assume it was read.
+        } finally {
+            if (generation === generationRef.current) void fetchUnreadCount();
+        }
+    }, [fetchUnreadCount]);
+
     const markAsRead = useCallback(async (id: string) => {
-        if (pendingAllRead.current || pendingRead.current.has(id) || !notificationsRef.current.some(n => n.id === id && n.read === false)) return;
+        const original = notificationsRef.current.find(n => n.id === id && n.read === false);
+        if (pendingAllRead.current || pendingRead.current.has(id) || !original) return;
         const generation = generationRef.current;
         pendingRead.current.add(id);
+        readMutationVersions.current.set(id, (readMutationVersions.current.get(id) ?? 0) + 1);
         invalidatePollForRead();
         readStateDuringRequest.current?.set(id, true);
         setFailedReadNoticeId(null);
@@ -288,10 +364,16 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         notificationsRef.current = notificationsRef.current.map(n => n.id === id ? { ...n, read: true } : n);
         setNotifications(notificationsRef.current);
         setUnreadCount(prev => Math.max(0, prev - 1));
+        let readSucceeded = false;
         try {
             await api.markNotificationRead(id);
+            readSucceeded = true;
         } catch (e) {
             if (generation !== generationRef.current) return;
+            if (notificationsRef.current.some(notice => notice.id === id && isNewerNotice(notice, original))) {
+                await fetchUnreadCount(true);
+                return;
+            }
             readStateDuringRequest.current?.set(id, false);
             setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: false } : n));
             setFailedReadNoticeId(id);
@@ -301,39 +383,55 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         } finally {
             if (generation === generationRef.current) {
                 pendingRead.current.delete(id);
-                flushDeferredUnreadCount();
+                const changed = newerDuringRead.current.delete(id);
+                if (changed && readSucceeded) void reconcileChangedReadNotices(new Set([id]), generation);
+                else flushDeferredUnreadCount();
             }
         }
-    }, [fetchUnreadCount, flushDeferredUnreadCount, invalidatePollForRead]);
+    }, [fetchUnreadCount, flushDeferredUnreadCount, invalidatePollForRead, reconcileChangedReadNotices]);
 
     const markAllAsRead = useCallback(async () => {
         if (pendingAllRead.current || pendingRead.current.size) return;
         const generation = generationRef.current;
         pendingAllRead.current = true;
+        newerDuringAllRead.current.clear();
+        allReadMutationRevision.current += 1;
         invalidatePollForRead();
         setIsMarkingAllRead(true);
         setError(previous => previous === 'Notifications could not be marked as read. Try again.' ? '' : previous);
-        const previousReadStatus = new Map(notificationsRef.current.map(n => [n.id, n.read]));
+        const previousReadStatus = new Map(notificationsRef.current.map(n => [n.id, n]));
         previousReadStatus.forEach((_, id) => readStateDuringRequest.current?.set(id, true));
         notificationsRef.current = notificationsRef.current.map(n => ({ ...n, read: true }));
         setNotifications(notificationsRef.current);
         setUnreadCount(0);
+        let readSucceeded = false;
         try {
             await api.markAllNotificationsRead();
+            readSucceeded = true;
         } catch (e) {
             if (generation !== generationRef.current) return;
-            previousReadStatus.forEach((read, id) => readStateDuringRequest.current?.set(id, read));
-            setNotifications(prev => prev.map(n => previousReadStatus.has(n.id) ? { ...n, read: previousReadStatus.get(n.id)! } : n));
+            previousReadStatus.forEach((before, id) => {
+                if (!notificationsRef.current.some(n => n.id === id && isNewerNotice(n, before))) {
+                    readStateDuringRequest.current?.set(id, before.read);
+                }
+            });
+            setNotifications(prev => prev.map(n => {
+                const before = previousReadStatus.get(n.id);
+                return before && !isNewerNotice(n, before) ? { ...n, read: before.read } : n;
+            }));
             await fetchUnreadCount(true);
             if (generation === generationRef.current) setError('Notifications could not be marked as read. Try again.');
         } finally {
             if (generation === generationRef.current) {
                 pendingAllRead.current = false;
                 setIsMarkingAllRead(false);
-                flushDeferredUnreadCount();
+                const changed = new Set(newerDuringAllRead.current);
+                newerDuringAllRead.current.clear();
+                if (changed.size && readSucceeded) void reconcileChangedReadNotices(changed, generation);
+                else flushDeferredUnreadCount();
             }
         }
-    }, [fetchUnreadCount, flushDeferredUnreadCount, invalidatePollForRead]);
+    }, [fetchUnreadCount, flushDeferredUnreadCount, invalidatePollForRead, reconcileChangedReadNotices]);
 
     const dismissToast = useCallback(() => {
         setToastNotification(null);
