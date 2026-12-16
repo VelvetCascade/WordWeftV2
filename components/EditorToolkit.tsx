@@ -381,25 +381,31 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
         editor.commands.focus();
     };
-    const replace = (all: boolean, keyboardTrigger?: HTMLButtonElement) => {
+    const revealReplacementReceipt = (focusFrom?: HTMLElement | null) => {
+        requestAnimationFrame(() => {
+            const tools = region.current;
+            const notice = replacementMessage.current;
+            if (!tools || !notice || !tools.contains(notice)) return;
+            if (focusFrom && document.activeElement !== focusFrom) return;
+            if (focusFrom) notice.focus({ preventScroll: true });
+            const clipped = notice.getBoundingClientRect().bottom - tools.getBoundingClientRect().bottom + 8;
+            if (clipped > 0) tools.scrollBy({ top: clipped, behavior: 'instant' });
+        });
+    };
+    const replace = (all: boolean, keyboardTrigger?: HTMLButtonElement, receiptOrigin?: HTMLElement | null) => {
         const activeMatch = matches[Math.min(current, matches.length - 1)];
         const selected = all ? replaceableMatches : activeMatch && replaceableMatches.includes(activeMatch) ? [activeMatch] : [];
         if (!selected.length) {
             setConfirmAll(false);
             setMessage('No text changed. The replacement is already an exact match.');
-            requestAnimationFrame(() => {
-                const tools = region.current;
-                const notice = replacementMessage.current;
-                if (!tools || !notice || !tools.contains(notice)) return;
-                const clipped = notice.getBoundingClientRect().bottom - tools.getBoundingClientRect().bottom + 8;
-                if (clipped > 0) tools.scrollBy({ top: clipped, behavior: 'instant' });
-            });
+            revealReplacementReceipt();
             return;
         }
         if (keyboardTrigger) singleReplaceTrigger.current = keyboardTrigger;
         editor.view.dispatch(replaceEditorMatches(editor.state, selected, replacement));
         setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced. Undo restores your words.`);
         setConfirmAll(false);
+        if (receiptOrigin !== undefined) revealReplacementReceipt(receiptOrigin);
     };
     return <div className="rte-navigation" onKeyDown={event => {
         if (panel !== 'outline' || event.key !== 'Tab' || event.defaultPrevented) return;
@@ -446,8 +452,12 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
                     {canOpenFindSection && <button type="button" className="mt-2 min-h-11" onClick={openFindMatchSection}>Open matching section</button>}
                 </div>}
                 <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} dir="auto" className="text-start" value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={event => replace(false, event.detail === 0 ? event.currentTarget : undefined)}>Replace</button><button type="button" disabled={!matches.length} ref={replaceAllButton} onClick={event => { if (replaceableMatches.length) { setMessage(''); focusConfirmation.current = event.detail === 0; setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
-                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? <> with “<bdi dir="auto">{replacement}</bdi>”</> : ' with empty text'}?</span><button type="button" ref={confirmCancelButton} onClick={event => cancelReplaceAll(event.detail === 0)}>Cancel</button><button type="button" onClick={event => { if (event.detail === 0) input.current?.focus(); replace(true); }}>Confirm replace all</button></div>}
-                {message && <p ref={replacementMessage} role="status">{message}</p>}
+                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? <> with “<bdi dir="auto">{replacement}</bdi>”</> : ' with empty text'}?</span><button type="button" ref={confirmCancelButton} onClick={event => cancelReplaceAll(event.detail === 0)}>Cancel</button><button type="button" onClick={event => {
+                    const origin = event.detail === 0 ? input.current : null;
+                    origin?.focus();
+                    replace(true, undefined, origin);
+                }}>Confirm replace all</button></div>}
+                {message && <p ref={replacementMessage} role="status" tabIndex={-1} className="focus-visible:outline focus-visible:outline-2">{message}</p>}
             </> : <>{outline.length ? <ol className="rte-outline-list">{outline.map(item => <li key={item.position}><button type="button" style={{ paddingLeft: item.kind === 'heading' ? `${Math.max(0, (item.level || 1) - 1) * 12 + 10}px` : '10px' }} onClick={event => jumpToOutlineEntry(item, event.detail === 0)}><span dir="auto" className="text-start">{item.kind === 'scene' ? '— ' : ''}{item.label}</span><small>{item.kind === 'heading' ? `H${item.level}` : 'Scene break'}</small></button></li>)}</ol> : <p>Add headings or scene breaks to navigate your chapter here.</p>}{outlineNotice && <p role="status">{outlineNotice}</p>}</>}
         </div>}
     </div>;
