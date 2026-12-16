@@ -1,5 +1,6 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { manuscriptPlainText } from '../utils/manuscriptText';
+import { normalizeDecimalDigits } from '../utils/chapterSearchNumber';
 import { HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, type AuthoredPassage } from '../utils/readingTools';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -25,12 +26,6 @@ const savedPassageExcerpt = (quote: unknown) => hasSavedExcerpt(quote)
 
 const renderHiddenSpoilers = (text: string) => text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]');
 // Fold Latin accents for matching while retaining UTF-16 positions in the manuscript.
-const decimalDigitStarts = [0x660, 0x6f0, 0x966, 0x9e6, 0xff10];
-const foldSearchDigit = (character: string): string => {
-    const code = character.charCodeAt(0);
-    const start = decimalDigitStarts.find(base => code >= base && code <= base + 9);
-    return start === undefined ? character : String(code - start);
-};
 const indexFindText = (value: string) => {
     if (!/[^\x00-\x7f]/.test(value)) return { text: value.toLocaleLowerCase(), offsets: null };
     const offsets: number[] = [];
@@ -39,12 +34,15 @@ const indexFindText = (value: string) => {
         const slice = part[0];
         const normalized = (/^[\uFF61-\uFF9F]/u.test(slice) ? slice.normalize('NFKC')
             : /^\p{Script=Latin}/u.test(slice) ? slice.normalize('NFKD').replace(/\p{M}/gu, '') : slice.normalize('NFC')).replace(/[\u00AD\u200B\uFE0E\uFE0F]/g, '');
-        folded += normalized;
-        const length = normalized.toLocaleLowerCase().length;
+        // Fold before recording offsets because a supplementary digit takes
+        // two UTF-16 units in the original passage and one in the search index.
+        const searchable = normalizeDecimalDigits(normalized);
+        folded += searchable;
+        const length = searchable.toLocaleLowerCase().length;
         for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);
     }
     // Most keyboards enter straight quotes; keep the authored punctuation in the displayed passage.
-    return { text: folded.toLocaleLowerCase().replace(/[٠-٩۰-۹०-९০-৯０-９]/gu, foldSearchDigit).replace(/[\uFF01-\uFF5E]/g, character => String.fromCharCode(character.charCodeAt(0) - 0xFEE0)).replace(/ς/g, "σ").replace(/[‐‑]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
+    return { text: folded.toLocaleLowerCase().replace(/[\uFF01-\uFF5E]/g, character => String.fromCharCode(character.charCodeAt(0) - 0xFEE0)).replace(/ς/g, "σ").replace(/[‐‑]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"'), offsets };
 };
 const findExcerptSegments = typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
