@@ -1796,13 +1796,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             const sharedChapter = publishedChapterId
                 ? book.chapters.find(c => c.id === publishedChapterId)
                 : book.chapters.find(c => c.title === publishedChapterTitle);
+            const sharedTitle = decodeDisplayEntities(publishedChapterTitle).trim() || 'Untitled chapter';
             return (
                 <ShareModal
                     isOpen={isChapterShareOpen}
                     onClose={() => setIsChapterShareOpen(false)}
                     book={book}
                     chapter={sharedChapter}
-                    shareTextOverride={`I just published a new chapter: '${publishedChapterTitle}' in ${book.title}. Read it on WordWeft!`}
+                    shareTextOverride={`I just published a new chapter: '${sharedTitle}' in ${storyPresentationTitle}. Read it on WordWeft!`}
                 />
             );
         })()}
