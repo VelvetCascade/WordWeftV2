@@ -887,14 +887,17 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         if (shelf.stories.size) shelves.set(key, shelf);
       }
       const refreshed: Array<[string, Book[]]> = [...shelves.values()].map(shelf => [shelf.name, [...shelf.stories.values()]]);
+      const emptied = new Set(result.emptyShelves.map(name => name.trim().normalize('NFC').toLocaleLowerCase()));
       setGenreShelfData(previous => {
         if (!result.incomplete || previous.viewer !== viewerId) return { viewer: viewerId, books: Object.fromEntries(refreshed) };
         // A partial reply can't prove a shelf vanished. Retain only previously
         // visible all-ages stories, not titles that need fresh access checks.
         const retained = new Map<string, readonly [string, Book[]]>();
         for (const [name, books] of Object.entries(previous.books)) {
+          const key = name.trim().normalize('NFC').toLocaleLowerCase();
+          if (emptied.has(key)) continue;
           const publicBooks = books.filter(book => book.ageRating === 'ALL_AGES' && !book.isMature);
-          if (publicBooks.length) retained.set(name.trim().normalize('NFC').toLocaleLowerCase(), [name, publicBooks]);
+          if (publicBooks.length) retained.set(key, [name, publicBooks]);
         }
         for (const [name, books] of refreshed) {
           const key = name.toLocaleLowerCase();

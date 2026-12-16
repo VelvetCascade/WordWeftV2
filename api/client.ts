@@ -495,14 +495,16 @@ export async function getBooks(filters: {
     return data;
 }
 
-export async function getHomeGenres(): Promise<{ shelves: Record<string, Book[]>; incomplete: boolean }> {
+export async function getHomeGenres(): Promise<{ shelves: Record<string, Book[]>; emptyShelves: string[]; incomplete: boolean }> {
     const response = await fetch(`${API_BASE_URL}/books/home-genres`, { headers: getHeaders() });
     const data = await handleResponse(response);
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Genre shelves could not be loaded.');
     let incomplete = false;
     const valid: Array<[string, Book[]]> = [];
+    const emptyShelves: string[] = [];
     for (const [name, value] of Object.entries(data)) {
         if (!name.trim() || !Array.isArray(value)) { incomplete = true; continue; }
+        if (value.length === 0) emptyShelves.push(name);
         const books: Book[] = [];
         for (const item of value) {
             if (!item || typeof item.id !== 'string' || !item.id.trim()) { incomplete = true; continue; }
@@ -511,8 +513,8 @@ export async function getHomeGenres(): Promise<{ shelves: Record<string, Book[]>
         }
         valid.push([name, books]);
     }
-    if (incomplete && !valid.some(([, books]) => books.length)) throw new Error('Genre shelves could not be loaded.');
-    return { shelves: Object.fromEntries(valid), incomplete };
+    if (incomplete && !emptyShelves.length && !valid.some(([, books]) => books.length)) throw new Error('Genre shelves could not be loaded.');
+    return { shelves: Object.fromEntries(valid), emptyShelves, incomplete };
 }
 
 export async function getBooksByGenre(genre: string, filters: {
