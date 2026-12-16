@@ -327,6 +327,13 @@ const ReviewAuthorName: React.FC<{ user?: Review['user'] | null; fallback: strin
 
 class ReviewReplyNotConfirmed extends Error {}
 
+const reviewBelongsToStory = (review: Review, bookId: string) => {
+    const source: unknown = review.bookId;
+    // Older rows from the story endpoint can omit this field, but an explicit
+    // different story must never supply this page's reviews or edit actions.
+    return source == null || (typeof source === 'string' && (!source.trim() || source.trim() === bookId));
+};
+
 const distinctStoryReviews = (reviews: Review[]) => {
     const seen = new Set<string>();
     return reviews.filter(review => {
@@ -1171,8 +1178,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
     const currentUserReview = useMemo(() => {
         if (!currentUser) return null;
-        return allReviews.find(r => r.userId === currentUser.id);
-    }, [allReviews, currentUser]);
+        return allReviews.find(r => r.userId === currentUser.id && reviewBelongsToStory(r, bookId));
+    }, [allReviews, currentUser, bookId]);
 
     const storedReviewRating = readReviewRating(currentUserReview?.rating);
     const editableReviewRating = storedReviewRating !== null && Number.isInteger(storedReviewRating) ? storedReviewRating : 0;
@@ -1492,7 +1499,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         api.getBookReviews(bookId).then(result => {
             if (!active) return;
             if (!Array.isArray(result)) throw new Error('Reviews could not be loaded.');
-            const readable = result.filter(review => review && typeof review.id === 'string' && review.id.trim() && typeof review.comment === 'string');
+            const readable = result.filter(review => review && typeof review.id === 'string' && review.id.trim()
+                && typeof review.comment === 'string' && reviewBelongsToStory(review, bookId));
             if (result.length > 0 && readable.length === 0) throw new Error('Reviews could not be loaded.');
             const incomplete = readable.length < result.length;
             setAllReviews(previous => distinctStoryReviews(keepReadable && incomplete ? [...readable, ...previous] : readable));
@@ -2443,7 +2451,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
 
                             {/* Other Reviews */}
                             <div className="space-y-6" aria-busy={reviewsLoading || undefined}>
-                                {allReviews.filter(review => review.userId !== currentUser?.id).map(review => (
+                                {allReviews.filter(review => review.userId !== currentUser?.id && reviewBelongsToStory(review, bookId)).map(review => (
                                     <ReviewItem
                                         key={`${storyViewerId ?? 'guest'}:${review.id}`}
                                         review={review}
