@@ -74,6 +74,23 @@ export function parseRoute(input) {
 const breadcrumbs = items => ({ '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE_ORIGIN + path })) });
 const website = { '@type': 'WebSite', '@id': `${SITE_ORIGIN}/#website`, name: SITE_NAME, alternateName: 'WordWeft Studio', url: SITE_ORIGIN + '/' };
 
+// Browser tabs and Back history should distinguish the account screens
+// without revealing names, searches, drafts, or notification contents.
+const privatePanelTitles = new Map([
+    ['admin', 'Administration'], ['auth', 'Sign In or Create an Account'],
+    ['challenges', 'Reading Challenges'], ['community', 'Community'],
+    ['edit-profile', 'Account Settings'], ['events', 'Genre Events'],
+    ['feedback', 'Feedback'], ['hooks', 'Hook Feed'], ['library', 'Library'],
+    ['notifications', 'Notifications'], ['profile', 'Your Profile'],
+    ['reset-password', 'Reset Password'], ['search', 'Search Stories & Authors'],
+    ['write', 'Writing Studio'],
+]);
+function privatePanelTitle(path) {
+    const section = path.split('/')[1];
+    const title = privatePanelTitles.get(section);
+    return title ? `${title} | WordWeft` : 'Your WordWeft';
+}
+
 export function metadataFor(route, data = null) {
   // These two routes intentionally display the same public feature showcase.
   if (route.kind === 'static' && route.path === '/features') return metadataFor({ kind: 'static', path: '/' });
@@ -136,7 +153,7 @@ export function metadataFor(route, data = null) {
     graph = [{ '@type': 'CollectionPage', name: title, url: SITE_ORIGIN + path, mainEntity: { '@type': 'ItemList', itemListElement: (data?.books || []).map((book, i) => ({ '@type': 'ListItem', position: (route.page - 1) * 24 + i + 1, url: SITE_ORIGIN + bookPath(book.id), name: publicBookTitle(book) })) } }, breadcrumbs([['Home', '/'], [catalogDisplayLabel(route.value) || 'Stories', route.path]])];
   } else {
     index = false;
-    title = route.kind === 'missing' ? 'Page Not Found | WordWeft' : route.path.startsWith('/search') ? 'Search Stories & Authors | WordWeft' : route.path.startsWith('/write') ? 'Writing Studio | WordWeft' : 'Your WordWeft';
+    title = route.kind === 'missing' ? 'Page Not Found | WordWeft' : privatePanelTitle(route.path);
     description = route.kind === 'missing' ? 'This page is unavailable. Explore published stories and writing tools on WordWeft.' : 'Sign in or explore WordWeft’s reading and writing community.';
   }
   if (['catalog', 'author'].includes(route.kind) && route.page > 1) { title = title.replace(' | WordWeft', ` — Page ${route.page} | WordWeft`); }
