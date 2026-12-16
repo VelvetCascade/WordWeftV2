@@ -103,7 +103,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     </a>
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap gap-2 mb-2">
-        {listCardGenreNames(book.genres).map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} dir="auto" className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[760px]:inline-flex max-[760px]:min-h-11 max-[760px]:min-w-11 max-[760px]:items-center max-[760px]:justify-center">{browseGenreLabel(g)}</a>)}
+        {listCardGenreNames(book.genres).map(g => <a key={g} href={`/genre/${encodeURIComponent(g)}`} dir="auto" className="min-w-0 max-w-full [overflow-wrap:anywhere] text-xs font-sans font-medium bg-accent/10 text-accent px-2 py-1 rounded-full hover:bg-accent/20 dark:bg-[var(--ww-brand-soft)] dark:text-[var(--ww-brand)] dark:hover:bg-[var(--ww-brand-soft)] dark:hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[760px]:inline-flex max-[760px]:min-h-11 max-[760px]:min-w-11 max-[760px]:items-center max-[760px]:justify-center">{browseGenreLabel(g)}</a>)}
       </div>
       <h3 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich"><a data-catalog-open={book.id} href={`/book/${encodeURIComponent(book.id)}`} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi dir="auto">{getStoryDisplayTitle(book)}</bdi></a></h3>
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[760px]:inline-flex max-[760px]:min-h-11 max-[760px]:min-w-11 max-[760px]:max-w-full max-[760px]:items-center max-[760px]:underline" /></p>
@@ -119,7 +119,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
         </>}
       </div>
       <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].map(value => typeof value === "string" ? plainText(value) : "").find(Boolean) || "No synopsis available."}</p>
-      <a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true" className="font-sans font-semibold text-sm text-accent hover:underline">Open story <span aria-hidden="true">→</span></a>
+      <a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true" className="font-sans font-semibold text-sm text-accent dark:text-[var(--ww-brand)] hover:underline">Open story <span aria-hidden="true">→</span></a>
     </div>
   </div>
   );
