@@ -2602,7 +2602,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         const jump = pendingPassageRef.current;
         const pending = jump?.bookmark;
-        if (!pending || jump?.userId !== currentUser?.id || pending.bookId !== bookId || pending.chapterId !== chapterContent?.chapterId || isChapterLoading || chapterContent.access !== 'FULL') return;
+        if (!pending || jump?.userId !== currentUser?.id || pending.bookId !== bookId || pending.chapterId !== chapterContent?.chapterId || isChapterLoading || chapterContent.access !== 'FULL'
+            || isDisclaimerOpen || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
         const timer = window.setTimeout(() => {
             pendingPassageRef.current = null;
             // If the reader has moved to another control, leave their focus and scroll alone.
@@ -2617,7 +2618,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             scrollToParagraph(index); setResumeAnnouncement(`Returned to saved passage ${index + 1}.`);
         }, 180);
         return () => window.clearTimeout(timer);
-    }, [bookId, currentUser?.id, chapterContent?.chapterId, chapterContent?.access, isChapterLoading]);
+    }, [bookId, currentUser?.id, chapterContent?.chapterId, chapterContent?.access, isChapterLoading, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
 
     useEffect(() => {
         if (!keyboardChapterTarget.current || isChapterLoading || isLoading || keyboardChapterTarget.current !== chapterContent?.chapterId) return;
