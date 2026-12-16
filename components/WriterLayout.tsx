@@ -19,6 +19,7 @@ const mobileStudioViewport = '(max-width: 760px)'; // Keep in sync with the Stud
 export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUser }) => {
   const [route, setRoute] = useState(currentRoute);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreBackdropPress = useRef(false);
   const moreDialogRef = useDialog(moreOpen, () => setMoreOpen(false));
   const desktopSidebar = useRef<HTMLElement>(null);
   const mobileNav = useRef<HTMLElement>(null);
@@ -153,7 +154,15 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
         <button type="button" className={activeOverflow ? "active" : undefined} aria-description={activeOverflow ? `Current section: ${activeOverflow.label}` : undefined} onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="ww-studio-more"><Menu size={20} strokeWidth={1.6} /><span>More{activeOverflow && currentMarker}</span></button>
       </nav>
       <main id="main-content" tabIndex={-1} className="ww-writer-main">{children}</main>
-      {moreOpen && <div className="ww-studio-more-backdrop" onClick={event => event.target === event.currentTarget && setMoreOpen(false)}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header><nav className="ww-studio-more-links" aria-label="More Studio links">{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: writingHelpPath }, { id: 'reading', label: 'Back to reading', icon: ArrowLeft, path: '/' }].map(item => <a className={`ww-studio-link${active === item.id ? ' active' : ''}`} aria-current={active === item.id ? 'page' : undefined} key={item.id} href={item.path} onClick={event => {
+      {moreOpen && <div className="ww-studio-more-backdrop"
+        onPointerDown={event => { moreBackdropPress.current = event.button === 0 && event.target === event.currentTarget; }}
+        onPointerCancel={() => { moreBackdropPress.current = false; }}
+        onClick={event => {
+          // Releasing a drag outside the menu is not a deliberate backdrop click.
+          const dismiss = moreBackdropPress.current && event.target === event.currentTarget;
+          moreBackdropPress.current = false;
+          if (dismiss) setMoreOpen(false);
+        }}><div ref={moreDialogRef} tabIndex={-1} id="ww-studio-more" className="ww-studio-more" role="dialog" aria-modal="true" aria-label="More studio destinations"><header><strong>Your studio</strong><button aria-label="Close menu" onClick={() => setMoreOpen(false)}><X size={20} /></button></header><nav className="ww-studio-more-links" aria-label="More Studio links">{[...destinations.slice(3), { id: 'settings', label: 'Settings', icon: Settings, path: '/edit-profile' }, { id: 'help', label: 'Writing help', icon: CircleHelp, path: writingHelpPath }, { id: 'reading', label: 'Back to reading', icon: ArrowLeft, path: '/' }].map(item => <a className={`ww-studio-link${active === item.id ? ' active' : ''}`} aria-current={active === item.id ? 'page' : undefined} key={item.id} href={item.path} onClick={event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftStudioMoreReturn: entryId && event.detail === 0 && document.activeElement === event.currentTarget
