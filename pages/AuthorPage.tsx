@@ -72,6 +72,9 @@ const formatJoinDate = (dateStr?: string) => {
     return { label: date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' }), month: date.toISOString().slice(0, 7) };
 };
 
+const explicitlyPrivateShelf = (visibility: unknown) =>
+    typeof visibility === 'string' && visibility.trim().toUpperCase() === 'PRIVATE';
+
 // ── Main Component ──
 
 export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null; onFollowingChange?: (targetId: string, following: boolean, priorConfirmed?: boolean) => void; onSignIn?: () => void }> = ({ authorId, currentUser = null, onFollowingChange, onSignIn = () => { window.location.hash = '/auth'; } }) => {
@@ -584,7 +587,8 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
 
     const isSharedShelfLink = /^author-shelf-.+$/u.test(sharedShelfFragment) && sharedShelfFragment !== 'author-shelf-shortcuts';
     const sharedShelfMissing = Boolean(author && author.id === authorId && !isLoading && isSharedShelfLink
-        && !author.publicShelves?.some(shelf => `author-shelf-${encodeURIComponent(shelf.id)}` === sharedShelfFragment));
+        && !author.publicShelves?.some(shelf => !explicitlyPrivateShelf(shelf.visibility)
+            && `author-shelf-${encodeURIComponent(shelf.id)}` === sharedShelfFragment));
     useEffect(() => {
         if (!author || author.id !== authorId || isLoading || activeTab !== 'published' || !isSharedShelfLink) return;
         const frame = requestAnimationFrame(() => {
@@ -704,7 +708,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         : [];
     const shelvesById = new Map<string, NonNullable<Author['publicShelves']>[number]>();
     for (const shelf of author.publicShelves ?? []) {
-        if (!shelf?.id || !shelf.id.trim()) continue;
+        if (!shelf?.id || !shelf.id.trim() || explicitlyPrivateShelf(shelf.visibility)) continue;
         const existing = shelvesById.get(shelf.id);
         if (!existing || (existing.booksUnavailable && !shelf.booksUnavailable)) shelvesById.set(shelf.id, shelf);
     }
