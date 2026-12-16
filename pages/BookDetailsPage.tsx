@@ -616,14 +616,25 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
     )
 }
 
-function StorySynopsis({ summary }: { summary: string }) {
+function StorySynopsis({ summary, bookId, viewerId }: { summary: string; bookId: string; viewerId: string | null }) {
     const paragraph = useRef<HTMLParagraphElement>(null);
     const synopsisToggle = useRef<HTMLButtonElement>(null);
     const returnFromSynopsis = useRef(false);
     const synopsisId = React.useId();
     const collapseTrigger = useRef<HTMLButtonElement | null>(null);
     const moveToExpandedSynopsis = useRef(false);
-    const [expanded, setExpanded] = useState(false);
+    const [expanded, setExpanded] = useState(() => {
+        if (!isCurrentHistoryTraversal()) return false;
+        const state = readHistoryState();
+        const saved = state.wordWeftStorySynopsis;
+        return !!state.wordWeftEntryId && saved?.entryId === state.wordWeftEntryId
+            && saved?.bookId === bookId && saved?.viewerId === viewerId;
+    });
+    const chooseExpansion = (value: boolean) => {
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (entryId) updateHistoryState({ wordWeftStorySynopsis: value ? { entryId, bookId, viewerId } : undefined });
+        setExpanded(value);
+    };
     const [hasHiddenLines, setHasHiddenLines] = useState(false);
     // Short text remains fully visible at all sizes as before.
     const canClamp = summary.length > 240;
@@ -691,14 +702,14 @@ function StorySynopsis({ summary }: { summary: string }) {
         event.preventDefault();
         event.stopPropagation();
         returnFromSynopsis.current = true;
-        setExpanded(false);
+        chooseExpansion(false);
     }}>
         <h2 id="story-synopsis-heading" className="mb-2 text-sm font-semibold text-text-rich dark:text-dark-text-rich">Synopsis</h2>
         <p id={synopsisId} dir="auto" ref={paragraph} tabIndex={-1} className="scroll-mt-24 whitespace-pre-line [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{summary}</p>
         {hasHiddenLines && <button ref={synopsisToggle} type="button" aria-controls={synopsisId} aria-expanded={expanded} onClick={event => {
             if (expanded) collapseTrigger.current = event.currentTarget;
             else moveToExpandedSynopsis.current = event.detail === 0 && document.activeElement === event.currentTarget;
-            setExpanded(value => !value);
+            chooseExpansion(!expanded);
         }}>{expanded ? 'Show less' : 'Read full synopsis'}</button>}
     </section>;
 }
@@ -990,6 +1001,30 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const storyTabs = ['Chapters', 'Characters', 'Story Bible', 'Reviews'] as const;
     const storyTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
     const storyViewerId = currentUser?.id ?? null;
+    const primaryAuthorLink = useRef<HTMLAnchorElement>(null);
+    const rememberPrimaryAuthor = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        const href = event.currentTarget.getAttribute('href');
+        updateHistoryState({ wordWeftStoryAuthorReturn: entryId && href && event.detail === 0 && document.activeElement === event.currentTarget
+            ? { entryId, bookId, viewerId: storyViewerId, href } : undefined });
+    };
+    useEffect(() => {
+        if (!isCurrentHistoryTraversal() || isLoading || loadedBookAccessKey !== bookAccessKey) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftStoryAuthorReturn;
+        if (!saved || saved.entryId !== state.wordWeftEntryId || saved.bookId !== bookId || saved.viewerId !== storyViewerId) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftStoryAuthorReturn: undefined });
+            const target = primaryAuthorLink.current;
+            if (!target?.isConnected || target.getAttribute('href') !== saved.href
+                || (document.activeElement !== document.body && document.activeElement !== storyLoadHeading.current)) return;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [book, bookAccessKey, bookId, isLoading, loadedBookAccessKey, storyViewerId]);
     const initialStoryTab = (): typeof storyTabs[number] => {
         if (requestedGuideTab) return requestedGuideTab;
         const saved = readHistoryState().wordWeftStoryTab;
@@ -2219,7 +2254,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>
                         <h1 ref={storyLoadHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><bdi>{storyDisplayTitle}</bdi></h1>
-                        {storyAuthor?.id && storyAuthorName ? <a className="ww-story-author-v2 max-w-full" href={`/author/${encodeURIComponent(storyAuthor.id)}`}><ResilientImage src={storyAuthor.avatarUrl} alt="" aria-hidden="true" fallbackLabel={storyAuthorName} className="w-11 h-11 shrink-0 rounded-full" /><span className="min-w-0 [overflow-wrap:anywhere]"><strong><bdi>{storyAuthorName}</bdi></strong><small>Writer</small></span></a>
+                        {storyAuthor?.id && storyAuthorName ? <a ref={primaryAuthorLink} className="ww-story-author-v2 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={`/author/${encodeURIComponent(storyAuthor.id)}`} onClick={rememberPrimaryAuthor}><ResilientImage src={storyAuthor.avatarUrl} alt="" aria-hidden="true" fallbackLabel={storyAuthorName} className="w-11 h-11 shrink-0 rounded-full" /><span className="min-w-0 [overflow-wrap:anywhere]"><strong><bdi>{storyAuthorName}</bdi></strong><small>Writer</small></span></a>
                             : <div className="ww-story-author-v2 max-w-full"><span className="min-w-0 [overflow-wrap:anywhere]"><strong><bdi>{storyAuthorName || 'Author unavailable'}</bdi></strong></span></div>}
                         <div className="ww-story-actions-v2">{noPublishedChapters ? <p role="status" className="ww-story-read-action is-availability">{mainButtonText}</p> : readActionHref ? <a ref={node => { readingPlaceAction.current = node; }} className={`ww-story-read-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${hasStartedReading ? 'is-resume' : ''}`} aria-describedby={resumeChapterName ? "story-resume-chapter" : undefined} href={readActionHref} onClick={event => {
                             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -2248,7 +2283,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         )}
                         {!canShareStory && !storyIsPrivateDraft && <p className="ww-shelf-status">Sharing is unavailable until this story’s publication is confirmed.</p>}
                         {shelfStatus && !isManageShelvesModalOpen && <p role="status" className="ww-shelf-status">{shelfStatus}</p>}
-                        {storySummary && <StorySynopsis summary={storySummary} />}
+                        {storySummary && <StorySynopsis key={bookAccessKey} summary={storySummary} bookId={bookId} viewerId={storyViewerId} />}
                         {displayTags.length > 0 && <div className="ww-story-tag-list">{displayTags.map(tag => <a key={tag.value} href={`/tag/${encodeURIComponent(tag.value)}`}><bdi dir="auto">#{tag.label}</bdi></a>)}</div>}
                         {hasStartedReading && <div className="ww-saved-reading-progress"><div><span>Your reading progress</span><strong>{storyProgressLabel}</strong></div>{hasStoryProgressPercent && <div className="ww-reading-progress-track" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={storyProgressPercent} aria-valuetext={storyProgressLabel}><span style={{ width: `${storyProgressPercent}%` }} /></div>}<p>{completedChapterCount(book.chapters, readingProgress).toLocaleString()} {completedChapterCount(book.chapters, readingProgress) === 1 ? 'chapter' : 'chapters'} finished{isFinished ? ' · All released chapters read' : completionUnconfirmed ? ' · Full chapter list unconfirmed' : resumeIndex !== null && !chapterOrderUnconfirmed ? ` · Continue with chapter ${(resumeIndex + 1).toLocaleString()}` : ''}{readingProgress.syncError ? ' · Your reading place hasn’t synced yet.' : readingProgress.pendingSync ? ' · Syncing your reading place…' : ''}</p>{resumeChapterName && <p id="story-resume-chapter" className="[overflow-wrap:anywhere]">{resumesSavedChapter ? 'Saved chapter: ' : 'Continue with: '}<bdi dir="auto">{resumeChapterName}</bdi>{chapterOrderUnconfirmed && ' · Chapter number unavailable'}</p>}{resumeHasSavedOffset && resumeChapterName && <p>Saved place in this chapter.</p>}</div>}
 
