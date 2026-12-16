@@ -15,6 +15,36 @@ const POST_TITLE_LIMIT = 140;
 const readableAttachmentText = (value: unknown) => typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
 const readableAttachmentTitle = (value: unknown) => readableAttachmentText(value) || 'Untitled story';
 
+type AttachmentContext = { opening: string } | { ordinal: number };
+const attachmentContextKey = (value: string) => value.toLowerCase().normalize('NFC').replace(/\s+/gu, ' ').trim();
+function attachmentContexts(choices: AttachmentChoice[]) {
+  const groups = new Map<string, { bookId: string; opening: string }[]>();
+  for (const choice of choices) {
+    const key = JSON.stringify([attachmentContextKey(readableAttachmentTitle(choice.title)), attachmentContextKey(readableAttachmentText(choice.authorName))]);
+    const group = groups.get(key) ?? [];
+    const first = choice.chapters.reduce<AttachmentChoice['chapters'][number] | undefined>((current, chapter) => {
+      return Number.isSafeInteger(chapter.index) && chapter.index >= 0 && (!current || chapter.index < current.index) ? chapter : current;
+    }, undefined);
+    group.push({ bookId: choice.bookId, opening: readableAttachmentText(first?.title) });
+    groups.set(key, group);
+  }
+  const contexts = new Map<string, AttachmentContext>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const canonical = group.slice().sort((a, b) => a.bookId < b.bookId ? -1 : a.bookId === b.bookId ? 0 : 1);
+    for (const [index, choice] of canonical.entries()) {
+      const chapter = attachmentContextKey(choice.opening);
+      const uniqueOpening = !!chapter && canonical.filter(other => attachmentContextKey(other.opening) === chapter).length === 1;
+      contexts.set(choice.bookId, uniqueOpening ? { opening: choice.opening } : { ordinal: index + 1 });
+    }
+  }
+  return contexts;
+}
+const attachmentContextLabel = (context: AttachmentContext) => 'opening' in context
+  ? <>First listed chapter: <bdi dir="auto">{context.opening}</bdi></>
+  : <>Matching story {context.ordinal.toLocaleString()}</>;
+
+
 function pasteSingleLineWithinLimit(event: React.ClipboardEvent<HTMLInputElement>, limit: number, update: (value: string) => void) {
   const field = event.currentTarget;
   const raw = event.clipboardData.getData('text/plain');
@@ -89,6 +119,11 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const lookupLimit = 100;
   const lookupOverLimit = Math.max(query.length - lookupLimit, 0);
   const [choices, setChoices] = useState<AttachmentChoice[]>([]);
+  const storyContexts = React.useMemo(() => attachmentContexts(choices), [choices]);
+  const [pickedStoryContext, setPickedStoryContext] = useState<{ bookId: string; detail: AttachmentContext } | null>(null);
+  const attachedBook = draft.attachment?.bookId;
+  const attachedStoryContext = attachedBook ? storyContexts.get(attachedBook)
+    ?? (pickedStoryContext?.bookId === attachedBook ? pickedStoryContext.detail : null) : null;
   const [attachmentOption, setAttachmentOption] = useState(0);
   const attachmentSearch = useRef<HTMLInputElement>(null);
   const attachmentErrorId = useId();
@@ -502,16 +537,18 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           {choices.map((item, index) => {
             const visibleTitle = readableAttachmentTitle(item.title);
             const visibleAuthor = readableAttachmentText(item.authorName);
+            const context = storyContexts.get(item.bookId);
             return <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => {
             didChooseInitialAttachment.current = true;
             setAttachmentNotice('');
             setLinkedChoice(null);
+            setPickedStoryContext(context ? { bookId: item.bookId, detail: context } : null);
             const sameStoryChapter = draft.attachment?.bookId === item.bookId
               && item.chapters.some(chapter => chapter.id === draft.chapterId) ? draft.chapterId : undefined;
             patch({ attachment: item, chapterId: sameStoryChapter });
           }}>
             <ResilientImage src={item.coverUrl} alt="" aria-hidden="true" fallbackLabel={visibleTitle} variant="cover" className="community-attachment-cover" />
-            <span><strong dir="auto" className="text-start">{visibleTitle}</strong><small>{visibleAuthor ? <>by <bdi dir="auto">{visibleAuthor}</bdi></> : 'Author unavailable'}</small></span>
+            <span><strong dir="auto" className="text-start">{visibleTitle}</strong><small>{visibleAuthor ? <>by <bdi dir="auto">{visibleAuthor}</bdi></> : 'Author unavailable'}</small>{context && <small className="block [overflow-wrap:anywhere]">{attachmentContextLabel(context)}</small>}</span>
             <i>{draft.attachment?.bookId === item.bookId ? 'Attached' : 'Attach'}</i>
           </button>;
           })}
@@ -525,7 +562,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           }}>Use <bdi dir="auto">{readableAttachmentTitle(differingLinkedChoice.title)}</bdi> instead</button>
         </div>}
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{readableAttachmentTitle(draft.attachment.title)}</strong><small>Attached to this post</small></span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{readableAttachmentTitle(draft.attachment.title)}</strong><small>Attached to this post</small>{attachedStoryContext && <small className="block [overflow-wrap:anywhere]">{attachmentContextLabel(attachedStoryContext)}</small>}</span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
         {chapterAttachment && <>
           <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : undefined}
             aria-invalid={attachedChapterMissing && !checkingSavedChapter && !savedChapterCheckFailed || undefined}
