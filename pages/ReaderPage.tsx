@@ -1485,7 +1485,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const wordCount = fullCountEstimated ? estimatedWordCount : suppliedWordCount;
     const chapterDisplayTitle = knownChapterTitle(chapter?.title)
         || (chapter && chapterContent?.chapterId === chapter.id ? knownChapterTitle(chapterContent.chapterTitle) : '')
-        || (chapter ? `Chapter ${(currentChapterIndex + 1).toLocaleString()}` : '');
+        || (chapter ? (book?.chapterRosterIncomplete ? 'Untitled chapter' : `Chapter ${(currentChapterIndex + 1).toLocaleString()}`) : '');
     const outlineChapterList = useRef<HTMLElement>(null);
     const outlineJumpButton = useRef<HTMLButtonElement>(null);
     const [outlineOverflows, setOutlineOverflows] = useState(false);
