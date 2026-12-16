@@ -12,6 +12,7 @@ import { ModernBirthdaySelector } from '../components/ModernBirthdaySelector';
 import { LegalTermsContent, TERMS_EFFECTIVE_DATE } from '../components/LegalTermsContent';
 import type { ReaderAuthView } from '../utils/readerAuthIntent';
 import { goBackOrReplace } from '../utils/navigation';
+import { flushHistoryState, readHistoryState } from '../utils/historyEntryState';
 
 
 // Module-level flag: Google GIS must only be initialized ONCE per page session.
@@ -202,7 +203,7 @@ const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string
 export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'login' }) => {
     const [view, setView] = useState<'login' | 'signup' | 'forgot' | 'otp'>(() => {
         const requestedView = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('view');
-        return requestedView === 'signup' || requestedView === 'forgot' ? requestedView : initialView;
+        return requestedView === 'login' || requestedView === 'signup' || requestedView === 'forgot' ? requestedView : initialView;
     });
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -816,6 +817,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     });
 
     const resetForm = (newView: 'login' | 'signup' | 'forgot') => {
+        // Persist only the public screen, not any form values or verification codes.
+        const url = new URL(window.location.href);
+        if (url.pathname === '/auth' && url.searchParams.get('view') !== newView && flushHistoryState()) {
+            url.searchParams.set('view', newView);
+            try {
+                // This is the same form visit: do not remount it or add a Back step.
+                window.history.replaceState(readHistoryState(), '', url);
+            } catch (error) {
+                if (!(error instanceof DOMException) || error.name !== 'SecurityError') throw error;
+            }
+        }
         setShowPasswordRequirementsError(false);
         setShowPasswordMismatch(false);
         setView(newView);
