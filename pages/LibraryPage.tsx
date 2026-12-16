@@ -1589,7 +1589,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         ? <a href={libraryStoryHref(restartedBook)} aria-describedby={restartOpeningUnconfirmed ? "library-restart-opening-unconfirmed" : undefined}
                             onClick={event => openLibraryStory(event, () => openReaderFromStory(restartedBook.id, restartChapterIndex, restartedBook.chapters[restartChapterIndex]?.id))}>
                             {restartOpeningUnconfirmed ? <>Open first listed chapter{restartChapterTitle && <>: <bdi dir="auto">{restartChapterTitle}</bdi></>}</>
-                                : <>Start from beginning · Chapter {(restartChapterIndex + 1).toLocaleString()}</>}
+                                : <>Start from beginning · Chapter {libraryChapterOrdinal(restartedBook.chapters, restartChapterIndex).toLocaleString()}</>}
                         </a>
                         : <a href={`/book/${encodeURIComponent(restartedBook.id)}`}>Story details</a>}
                     {restartOpeningUnconfirmed && <a href={`/book/${encodeURIComponent(restartedBook.id)}?tab=chapters#published-chapters`}>Check chapter list</a>}
