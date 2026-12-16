@@ -97,6 +97,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
             setBooks(distinctSuggestions(result.books || []).map(book => ({
                 ...book,
                 title: getStoryDisplayTitle(book),
+                // These are display-only chips; keep labels readable before limiting their count.
+                genres: Array.isArray(book.genres)
+                    ? [...new Set(book.genres.map(readableSuggestionName).filter(Boolean))]
+                    : [],
                 author: book.author && typeof book.author === 'object'
                     ? { ...book.author, name: readableSuggestionName(book.author.name) } : undefined,
             })));
@@ -368,7 +372,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             {book.genres && book.genres.length > 0 && (
                                                 <div className="search-overlay-genres">
                                                     {book.genres.slice(0, 3).map((g) => (
-                                                        <span key={g} className="search-overlay-genre-pill max-w-full !whitespace-normal [overflow-wrap:anywhere]">{g}</span>
+                                                        <span key={g} dir="auto" className="search-overlay-genre-pill max-w-full !whitespace-normal [overflow-wrap:anywhere]">{g}</span>
                                                     ))}
                                                 </div>
                                             )}
