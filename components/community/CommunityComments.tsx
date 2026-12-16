@@ -107,11 +107,15 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; replyAuthor?: s
       if (!isMatchingPost(result)) throw new Error('Unconfirmed comment');
       onAdded(result);
       clearSentDraft(submittedText);
-    } catch {
+    } catch (error) {
       if (activeFormScope.current === formScope) {
-        updateCommentRecovery(attempt);
-        setError(recovery ? 'WordWeft still couldn’t confirm this comment. You can keep checking without posting.'
-          : 'WordWeft couldn’t confirm this comment. Your draft is still here. Check the discussion before posting again.');
+        if (!recovery && api.isDefinitiveCommunityRejection(error)) {
+          setError(communityError(error));
+        } else {
+          updateCommentRecovery(attempt);
+          setError(recovery ? 'WordWeft still couldn’t confirm this comment. You can keep checking without posting.'
+            : 'WordWeft couldn’t confirm this comment. Your draft is still here. Check the discussion before posting again.');
+        }
         revealResult(postingErrorId);
       }
     } finally { pendingSubmit.current = false; setPending(false); onPendingChange?.(false); }

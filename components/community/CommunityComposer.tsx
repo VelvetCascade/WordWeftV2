@@ -415,7 +415,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       }
       recovery.clear(); onSaved(post, keyboard); onClose();
     } catch (err) {
-      const definitiveRejection = err instanceof api.CommunityRequestError && err.status >= 400 && err.status < 500 && err.status !== 408;
+      const definitiveRejection = api.isDefinitiveCommunityRejection(err);
       if (!editing && !definitiveRejection) {
         focusPublicationNotice.current = keyboard;
         patch({ unconfirmedPublishCircleId: draft.circleId });

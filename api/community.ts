@@ -3,6 +3,8 @@ import type { AttachmentChoice, AuthorSummary, Badge, Circle, CommunityComment, 
 export class CommunityRequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
+export const isDefinitiveCommunityRejection = (error: unknown) =>
+  error instanceof CommunityRequestError && error.status >= 400 && error.status < 500 && error.status !== 408;
 
 const BASE = `${(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')}/community`;
 async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
