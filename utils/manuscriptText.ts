@@ -18,8 +18,8 @@ function readableText(html: string, includeSceneBreaks: boolean): string {
 }
 
 /** Preserve prose boundaries when copying or exporting a manuscript as text. */
-export function manuscriptPlainText(html: string): string {
-    return readableText(html, true);
+export function manuscriptPlainText(html: string, includeSceneBreaks = true): string {
+    return readableText(html, includeSceneBreaks);
 }
 
 /** Count prose, not inline tags, annotation attributes, or scene-break decoration. */

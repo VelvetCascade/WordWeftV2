@@ -44,6 +44,7 @@ import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
+import { manuscriptPlainText } from '../utils/manuscriptText';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { captureReaderTextAnchor, currentReaderTextTop, readerTextOffset, readerTextTopAtOffset, type ReaderTextAnchor } from '../utils/readerTextAnchor';
 import { ReaderTable, ReaderTablePassageActions } from '../components/ReaderTable';
@@ -1439,11 +1440,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         : chapterContent?.access === 'FULL' && suppliedWordCount === null;
     const estimatedWordCount = useMemo(() => {
         if (!needsWordCountEstimate || !chapterContent || chapterContent.obfuscated || !chapterContent.content) return null;
-        const rawText = chapterContent.content.replace(/<[^>]*>/g, ' ');
-        // Decode text in a detached element; do not insert the chapter HTML into the page.
-        const decoder = document.createElement('textarea');
-        decoder.innerHTML = rawText;
-        const plainChapterText = decoder.value.trim();
+        // Inline formatting can split a word across tags without creating
+        // a word boundary in the prose the reader actually sees.
+        const plainChapterText = manuscriptPlainText(chapterContent.content, false);
         if (!plainChapterText) return null;
         if (typeof Intl.Segmenter !== 'function') {
             return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(plainChapterText)
