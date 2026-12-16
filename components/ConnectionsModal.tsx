@@ -273,6 +273,32 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     const searchableName = (value: string) => value.trim().replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize("NFKC")).toLocaleLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
     const normalizedQuery = searchableName(connectionQuery);
     const visibleUsers = normalizedQuery ? users.filter(user => searchableName(user.name ?? "").includes(normalizedQuery)) : users;
+    const returnedOutsideSearch = resumeVisit && normalizedQuery && connectionQuery === resumeVisit.query
+        && !connectionComposition && !showLoading && !error && loadedScope === listScope
+        && !visibleUsers.some(user => user.id === resumeVisit.targetId)
+        ? users.find(user => user.id === resumeVisit.targetId) : undefined;
+    const showReturnedConnection = (targetId: string, event: React.MouseEvent<HTMLButtonElement>) => {
+        const trigger = event.currentTarget;
+        const keyboard = event.detail === 0 && document.activeElement === trigger;
+        const origin = activeList.current;
+        composingConnectionQuery.current = false;
+        setConnectionComposition(null);
+        setConnectionQuery('');
+        setNamePasteWarning(false);
+        requestAnimationFrame(() => {
+            const current = activeList.current;
+            if (!current.isOpen || current.userId !== origin.userId || current.type !== origin.type || current.viewerId !== origin.viewerId) return;
+            const href = `/author/${encodeURIComponent(targetId)}`;
+            const link = Array.from(dialogRef.current?.querySelectorAll<HTMLAnchorElement>('a.ww-connection-profile') ?? [])
+                .find(item => item.getAttribute('href') === href);
+            if (!link) return;
+            if (keyboard) {
+                if (document.activeElement !== document.body && document.activeElement !== trigger) return;
+                link.focus({ preventScroll: true });
+            }
+            link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        });
+    };
     const sameNameConnections = new Map<string, string[]>();
     for (const user of users) {
         const name = searchableName(user.name ?? '');
@@ -382,6 +408,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     {returnedConnectionMissing && <p ref={returnedConnectionNotice} tabIndex={-1} role="status" className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">
                         {partialConnections ? 'The profile isn’t among the connections loaded so far.' : 'That profile is no longer in this connections list.'}
                     </p>}
+                    {returnedOutsideSearch && <div className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
+                        <p ref={returnedConnectionNotice} tabIndex={-1} role="status" className="rounded-sm focus-visible:outline focus-visible:outline-2">
+                            The profile you visited is still in this list as <bdi dir="auto">{returnedOutsideSearch.name}</bdi>, but it no longer matches this search.
+                        </p>
+                        <button type="button" className="min-h-11 rounded-sm px-2 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                            onClick={event => showReturnedConnection(returnedOutsideSearch.id, event)}>Show <bdi dir="auto">{returnedOutsideSearch.name}</bdi></button>
+                    </div>}
                     {notice && <p ref={noticeRef} role="status" tabIndex={-1} className="mx-3 my-2 rounded-lg bg-accent/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{notice.action === 'followed' ? 'Following' : notice.action === 'unchanged-following' ? 'Still following' : notice.action === 'unchanged-not-following' ? 'Not following' : 'Unfollowed'} <bdi dir="auto">{notice.name}</bdi>.{notice.action === 'removed' && ' They are no longer in your Following list.'}</p>}
                     {showLoading ? (
                         <div ref={retryLoadingStatus} tabIndex={-1} className="p-8 text-center text-gray-500 dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="status">Loading connections…</div>
