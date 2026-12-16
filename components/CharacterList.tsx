@@ -88,6 +88,21 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [deleteTarget,setDeleteTarget]=useState<PlanningCharacter|null>(null);
     const [busyAction,setBusyAction]=useState<string|null>(null);
     const [deleteError,setDeleteError]=useState('');
+    const characterHeadings=useRef(new Map<string,HTMLHeadingElement>());
+    const deleteFocus=useRef<{ neighbors: string[]; button: HTMLButtonElement }|null>(null);
+    useEffect(()=>{
+        if(deleteTarget||!deleteFocus.current)return;
+        const pending=deleteFocus.current;
+        deleteFocus.current=null;
+        const frame=requestAnimationFrame(()=>{
+            if(document.activeElement!==document.body&&document.activeElement!==pending.button)return;
+            const target=pending.neighbors.map(id=>characterHeadings.current.get(id)).find(node=>node?.isConnected)
+                ?? firstCharacterRef.current ?? characterSearchRef.current ?? addCharacterRef.current;
+            target?.focus({preventScroll:true});
+            target?.scrollIntoView({block:'center',behavior:'instant'});
+        });
+        return()=>cancelAnimationFrame(frame);
+    },[deleteTarget]);
     const editingCharacterId=editing && editing!=='new' ? editing.id : null;
     const [saveError,setSaveError]=useState('');
     const [success,setSuccess]=useState('');
@@ -129,9 +144,20 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
             clear();setEditing(null);setSuccess('Character saved online.');notifyPlanningUpdated(bookId);
         }catch(failure){setSaveError(failure instanceof Error?failure.message:'The character could not be saved. Your draft is kept here.');}finally{setBusyAction(null);}
     };
-    const remove=async()=>{
-        if(!deleteTarget||deleteTarget.id===editingCharacterId||busyAction)return;setBusyAction('delete');setDeleteError('');
-        try{await api.deleteCharacter(deleteTarget.id);setCharacters(current=>Array.isArray(current)?current.filter(char=>char?.id!==deleteTarget.id):[]);setDeleteTarget(null);notifyPlanningUpdated(bookId);}catch(failure){setDeleteError(failure instanceof Error&&failure.message?failure.message:'The character could not be deleted.');}finally{setBusyAction(null);}
+    const remove=async(event:React.MouseEvent<HTMLButtonElement>)=>{
+        if(!deleteTarget||deleteTarget.id===editingCharacterId||busyAction)return;
+        const button=event.currentTarget;
+        const byKeyboard=event.detail===0&&document.activeElement===button;
+        const index=visibleCharacters.findIndex(character=>character.id===deleteTarget.id);
+        const neighbors=index<0?[]:[visibleCharacters[index+1]?.id,visibleCharacters[index-1]?.id].filter((id): id is string=>!!id);
+        setBusyAction('delete');setDeleteError('');
+        try{
+            await api.deleteCharacter(deleteTarget.id);
+            if(byKeyboard)deleteFocus.current={neighbors,button};
+            setCharacters(current=>Array.isArray(current)?current.filter(char=>char?.id!==deleteTarget.id):[]);
+            setDeleteTarget(null);notifyPlanningUpdated(bookId);
+        }catch(failure){setDeleteError(failure instanceof Error&&failure.message?failure.message:'The character could not be deleted.');}
+        finally{setBusyAction(null);}
     };
     const initial=editing&&editing!=='new'?{name:editing.name||'',role:editing.role||'',aliases:(editing.aliases||[]).join(', '),description:editing.description||'',goal:editing.goal||'',imageUrl:editing.imageUrl||'',imageFileId:editing.imageFileId||'',descriptionVisibility:editing.descriptionVisibility||'PUBLIC',goalVisibility:editing.goalVisibility||'PRIVATE',spoilerDetails:editing.spoilerDetails||'',spoilerChapterId:editing.spoilerChapterId||''}:emptyCharacter;
     const publicCharacter=(char:PlanningCharacter):PlanningCharacter=>({...char,description:char.descriptionVisibility==='PRIVATE'?'':char.description,goal:char.goalVisibility==='PUBLIC'?char.goal:'',spoilerDetails:char.spoilerDetails,aliases:[]});
@@ -230,7 +256,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
             onChange={event=>{if(composingQuery.current)setQueryComposing(event.currentTarget.value);else setQuery(event.currentTarget.value);}}/></label>{query.trim()&&queryComposing===null&&<button type="button" aria-label="Clear character search" className="min-h-11 self-end px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={()=>{setQuery('');characterSearchRef.current?.focus();}}>Clear search</button>}{!readOnly&&<label htmlFor={`${prefix}-filter`}>Field visibility<select id={`${prefix}-filter`} value={visibility} onChange={event=>setVisibility(event.target.value)}><option value="all">All characters</option><option value="public">Has public details</option><option value="private">Has private details</option></select></label>}</div>}
         {query.trim()&&queryComposing===null&&visibleCharacters.length>0&&<p id={`${prefix}-search-help`} className="ww-planning-help">Press Enter to go to the first matching character.</p>}
         {!loading&&!loadError&&!!characters.length&&!visibleCharacters.length&&<p ref={noCharacterMatches} tabIndex={-1} className="ww-planning-no-results rounded-sm focus-visible:outline focus-visible:outline-2" role="status">No characters match your search. <button type="button" onClick={event=>{composingQuery.current=false;setQueryComposing(null);setQuery('');setVisibility('all');if(event.detail===0)characterSearchRef.current?.focus();}}>Clear filters</button></p>}
-        <div className="ww-story-tool-grid ww-planning-action-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{visibleCharacters.map((char,index)=><article key={char.id} className="ww-arrive-quiet p-4 bg-card-bg dark:bg-dark-card-bg border border-border dark:border-dark-border rounded-2xl shadow-sm"><div className="flex flex-wrap items-start gap-x-4 gap-y-2"><CharacterAvatar name={char.name} imageUrl={char.imageUrl} size="md" className="ww-planning-card-avatar"/><div className="min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere]"><h4 ref={index===0?firstCharacterMatch:undefined} tabIndex={index===0?-1:undefined} dir="auto" className="text-start font-bold text-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{char.name}</h4><p dir="auto" className="text-start text-sm text-primary font-medium dark:text-[var(--studio-blue,var(--ww-ink))]">{char.role}</p></div></div>{char.aliases?.length>0&&<p className="ww-planning-aliases">Also known as {char.aliases.map((alias, aliasIndex) => <React.Fragment key={aliasIndex}>{aliasIndex > 0 && ', '}<bdi dir="auto">{alias}</bdi></React.Fragment>)}</p>}{!readOnly&&<div className="ww-planning-badges"><span>Background · {char.descriptionVisibility==='PRIVATE'?'Private':'Public'}</span><span>Goal · {char.goalVisibility==='PUBLIC'?'Public':'Private'}</span>{char.spoilerDetails&&<span>Spoiler · {spoilerTiming(char)}</span>}</div>}<p className="mt-3 text-sm whitespace-pre-wrap line-clamp-3">{char.description}</p>{!readOnly&&char.goal&&<p className="mt-2 text-xs"><strong>Goal:</strong> {char.goal}</p>}<div className="ww-planning-card-actions"><button onClick={()=>setSelectedCharacter(publicCharacter(char))}>{readOnly?'View character':'Public preview'}</button>{!readOnly&&ownerId&&<><button disabled={!!editing||!!busyAction} onClick={event=>{editOrigin.current=event.currentTarget;setEditing(char);setSuccess('');}}>Edit</button><button disabled={char.id===editingCharacterId||!!busyAction} onClick={()=>{if(char.id===editingCharacterId)return;setDeleteError('');setDeleteTarget(char);}}>Delete</button></>}</div>{char.id===editingCharacterId&&<p className="ww-planning-help">Finish or cancel this edit before deleting this character.</p>}</article>)}</div>
+        <div className="ww-story-tool-grid ww-planning-action-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{visibleCharacters.map((char,index)=><article key={char.id} className="ww-arrive-quiet p-4 bg-card-bg dark:bg-dark-card-bg border border-border dark:border-dark-border rounded-2xl shadow-sm"><div className="flex flex-wrap items-start gap-x-4 gap-y-2"><CharacterAvatar name={char.name} imageUrl={char.imageUrl} size="md" className="ww-planning-card-avatar"/><div className="min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere]"><h4 ref={node=>{if(node)characterHeadings.current.set(char.id,node);else characterHeadings.current.delete(char.id);if(index===0)firstCharacterMatch.current=node;}} tabIndex={-1} dir="auto" className="text-start font-bold text-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{char.name}</h4><p dir="auto" className="text-start text-sm text-primary font-medium dark:text-[var(--studio-blue,var(--ww-ink))]">{char.role}</p></div></div>{char.aliases?.length>0&&<p className="ww-planning-aliases">Also known as {char.aliases.map((alias, aliasIndex) => <React.Fragment key={aliasIndex}>{aliasIndex > 0 && ', '}<bdi dir="auto">{alias}</bdi></React.Fragment>)}</p>}{!readOnly&&<div className="ww-planning-badges"><span>Background · {char.descriptionVisibility==='PRIVATE'?'Private':'Public'}</span><span>Goal · {char.goalVisibility==='PUBLIC'?'Public':'Private'}</span>{char.spoilerDetails&&<span>Spoiler · {spoilerTiming(char)}</span>}</div>}<p className="mt-3 text-sm whitespace-pre-wrap line-clamp-3">{char.description}</p>{!readOnly&&char.goal&&<p className="mt-2 text-xs"><strong>Goal:</strong> {char.goal}</p>}<div className="ww-planning-card-actions"><button onClick={()=>setSelectedCharacter(publicCharacter(char))}>{readOnly?'View character':'Public preview'}</button>{!readOnly&&ownerId&&<><button disabled={!!editing||!!busyAction} onClick={event=>{editOrigin.current=event.currentTarget;setEditing(char);setSuccess('');}}>Edit</button><button disabled={char.id===editingCharacterId||!!busyAction} onClick={()=>{if(char.id===editingCharacterId)return;setDeleteError('');setDeleteTarget(char);}}>Delete</button></>}</div>{char.id===editingCharacterId&&<p className="ww-planning-help">Finish or cancel this edit before deleting this character.</p>}</article>)}</div>
         <Preview character={selectedCharacter} isOpen={!!selectedCharacter} onClose={()=>setSelectedCharacter(null)} chapters={chapters} characters={characters}/>
         <ConfirmDialog isOpen={!!deleteTarget} title="Delete character?" message={`“${deleteTarget?.name||'This character'}” will be permanently removed from this story.`} confirmLabel="Delete character" processingLabel="Deleting…" isProcessing={busyAction==='delete'} error={deleteError} onCancel={()=>{setDeleteTarget(null);setDeleteError('');}} onConfirm={remove}/>
     </div>;
