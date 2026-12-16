@@ -52,8 +52,11 @@ export function parseRoute(input) {
   try {
     const url = new URL(input, SITE_ORIGIN);
     const path = url.pathname.replace(/\/+$/, '') || '/';
-    const parts = path.split('/').slice(1).map(decodeURIComponent);
-    if (parts.some(p => /[\\/\u0000-\u001f]/.test(p))) return { kind: 'missing', path };
+    const rawParts = path.split('/').slice(1);
+    const parts = rawParts.map(decodeURIComponent);
+    // A tag is a data value, not a route segment after decoding.
+    const singleTag = rawParts.length === 2 && rawParts[0] === 'tag';
+    if (parts.some((p, index) => /[\\\u0000-\u001f]/.test(p) || (p.includes('/') && !(singleTag && index === 1)))) return { kind: 'missing', path };
     const rawPage = url.searchParams.get('page') || '1';
     const page = /^[1-9]\d{0,5}$/.test(rawPage) && Number(rawPage) <= 100000 ? Number(rawPage) : 0;
     if (staticPages[path]) return { kind: 'static', path };
