@@ -4,7 +4,7 @@ import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDispl
 import { useReleaseClock } from '../hooks/useReleaseClock';
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import { applyMetadata } from '../utils/pageMetadata';
-import { metadataFor, parseRoute, chapterPath } from '../seo/metadata.mjs';
+import { metadataFor, parseRoute, chapterPath, publicChapters } from '../seo/metadata.mjs';
 import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
 import { Flag, MoreHorizontal, Search } from 'lucide-react';
 import type { User, Book, BookProgress, Chapter, ChapterContentResult, Comment, Character, PassageBookmark  } from '../types';
@@ -1540,7 +1540,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             });
             setBook({ ...fetchedBook, chapters });
             setBookEntryFailure(null);
-            const originalChapter = fetchedBook.chapters[chapterIndex];
+            // Legacy numbered reader links use the released list, just like the public redirect.
+            const originalChapter = chapterId ? undefined : publicChapters(fetchedBook)[chapterIndex];
             const targetId = chapterId ?? originalChapter?.id;
             const resolvedIndex = targetId ? chapters.findIndex(ch => ch.id === targetId) : chapters.indexOf(originalChapter);
             setCurrentChapterIndex(resolvedIndex);

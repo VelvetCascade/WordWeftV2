@@ -472,11 +472,8 @@ const App: React.FC = () => {
       } else if (hash.startsWith('author/')) {
         const authorId = publicRoute.id;
         targetPage = authorId ? { name: 'author', authorId } : { name: 'home' };
-      } else if (hash.startsWith('read/book/')) {
-        const parts = hash.split('?')[0].split('/');
-        const bookId = parts[2];
-        const chapterIndex = parseInt(parts[4], 10) || 0;
-        targetPage = bookId ? { name: 'reader', bookId, chapterIndex: chapterIndex } : { name: 'home' };
+      } else if (publicRoute.kind === 'legacy-chapter') {
+        targetPage = { name: 'reader', bookId: publicRoute.id, chapterIndex: publicRoute.index };
       } else if (hash.startsWith('write/book/create')) {
         targetPage = { name: 'writer-create-book' };
       } else if (hash.startsWith('write/book/')) {
