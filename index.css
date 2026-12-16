@@ -85,6 +85,7 @@ ul.seo-preview-list { list-style:disc; }
 .seo-preview-list .seo-preview-list { margin-block:.25rem 0; }
 .seo-preview-list > li { margin-block:.375rem; }
 .seo-preview-list > li > p { margin-block-end:.375rem; }
+.seo-manuscript .seo-preview-illustration { padding:.5rem .75rem; border-inline-start:3px solid var(--ww-line); color:var(--ww-ink); background:var(--ww-paper); }
 .seo-landing .reader-sign-in-gate > p:has(> a) { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
 .seo-landing .reader-sign-in-gate > p > a { display:inline-flex; min-height:44px; min-width:44px; align-items:center; justify-content:center; padding:.35rem .65rem; border:1px solid var(--ww-line); border-radius:.5rem; color:var(--ww-brand-strong); font-weight:700; }
 .seo-landing .reader-sign-in-gate > p > a:first-child { background:var(--ww-brand-strong); color:var(--ww-on-brand); border-color:var(--ww-brand-strong); }

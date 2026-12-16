@@ -16,7 +16,7 @@ const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|ol|ul|a|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  if (!/<(?:span|details|pre|table|ol|ul|a|img|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
@@ -115,6 +115,14 @@ const chapterPreviewParagraphs = content => {
         notes.push({ id, number, note });
         return [registerInlineLink(`<sup><a id="preview-note-ref-${id}" href="#preview-footnote-${id}" aria-label="Footnote ${number}">${number}</a></sup>`)];
       }
+    }
+    if (node.name === 'img') {
+      const description = decodePreviewText(node.attribs.alt ?? '').trim();
+      if (description) {
+        changed = true;
+        return [{ html: `<p class="seo-preview-illustration"><strong>Illustration:</strong> <bdi dir="auto">${h(description)}</bdi></p>` }];
+      }
+      return [];
     }
     if (notes && node.name === 'a' && !node.children.some(containsSpoiler)) {
       const href = previewLinkHref(node.attribs.href);
