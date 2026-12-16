@@ -266,8 +266,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       setPollPasteWarningIndex(null);
       setErrors(previous => {
         const leavingPoll = draft.type === 'POLL';
-        if (!previous.attachment && !(leavingPoll && previous.pollOptions)) return previous;
+        const titleError = previous.title ? validatePost({ ...draft, type, circleId }).title : undefined;
+        if (!previous.attachment && !(leavingPoll && previous.pollOptions) && titleError === previous.title) return previous;
         const remaining = { ...previous };
+        // A required empty title can become valid, but an entered title
+        // still has to meet the display length regardless of the format.
+        if (titleError) remaining.title = titleError;
+        else delete remaining.title;
         // A different format has different attachment requirements. Do not
         // show the old format's error beside a now-optional story picker.
         delete remaining.attachment;
