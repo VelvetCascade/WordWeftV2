@@ -537,7 +537,21 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     <aside className="ac-sidebar" aria-label="Admin console navigation">
       <a className="ac-brand" href="/" aria-label="WordWeft public home"><span className="ac-brand-mark">W</span><span>WordWeft<small>Administration</small></span></a>
       <div className="ac-sidebar-label">WORKSPACE</div>
-      <nav className="ac-sidebar-links" aria-label="Admin sections">
+      <nav className="ac-sidebar-links" aria-label="Admin sections" onFocus={event => {
+        const row = event.currentTarget;
+        const target = event.target;
+        if (!(target instanceof HTMLElement) || !target.matches(':focus-visible') || row.scrollWidth <= row.clientWidth) return;
+        requestAnimationFrame(() => {
+          if (document.activeElement !== target || !row.isConnected) return;
+          // Native Tab can stop when only the first sliver of a section button is visible.
+          const clip = row.getBoundingClientRect();
+          const button = target.getBoundingClientRect();
+          const inset = 4;
+          const offset = button.left < clip.left + inset ? button.left - clip.left - inset
+            : button.right > clip.right - inset ? button.right - clip.right + inset : 0;
+          if (offset) row.scrollBy({ left: offset, behavior: 'instant' });
+        });
+      }}>
         {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={event => navigate(item.key, event.detail === 0 ? event.currentTarget : undefined)} aria-current={section === item.key ? 'page' : undefined}>
           <item.icon size={18} /> {item.label} {item.key === 'reports' && pendingReportsCount !== null && pendingReportsCount > 0 && <span className="ac-nav-count">{number(pendingReportsCount)}</span>}
         </button>)}
