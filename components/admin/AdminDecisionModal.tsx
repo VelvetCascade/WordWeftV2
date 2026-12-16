@@ -66,6 +66,10 @@ export const AdminDecisionModal: React.FC<{
   };
   const dialogRef = useDialog(true, requestClose, !saving);
   const isRemoval = target.action === 'REMOVE' || target.action === 'SUSPEND';
+  const markUnconfirmed = () => {
+    setUnconfirmed(true);
+    setError('WordWeft couldn’t verify this action. Your draft is still here. Check the current status before making another decision.');
+  };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving || confirmDiscard || unconfirmed || reason.trim().length < 10) return;
@@ -80,13 +84,14 @@ export const AdminDecisionModal: React.FC<{
         : moderateAdminStory(target.id, payload));
       if (result?.targetType !== target.kind || result.targetId !== target.id || result.action !== target.action ||
         result.state !== expectedDecisionState[target.action] || typeof result.auditRecorded !== 'boolean') {
-        setUnconfirmed(true);
-        setError('WordWeft couldn’t verify this action. Your draft is still here. Check the current status before making another decision.');
+        markUnconfirmed();
         return;
       }
       onComplete(result);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The action could not be saved.');
+      // A dropped connection or unreadable response does not tell us whether the action was applied.
+      if (cause instanceof TypeError || cause instanceof SyntaxError) markUnconfirmed();
+      else setError(cause instanceof Error ? cause.message : 'The action could not be saved.');
     } finally { setSaving(false); }
   };
   return <><div className="ac-dialog-backdrop" inert={confirmDiscard || undefined} onMouseDown={event => {
@@ -146,7 +151,9 @@ export const AdminDecisionModal: React.FC<{
   <div className="ac-draft-discard-layer"><ConfirmDialog
     isOpen={confirmDiscard}
     title="Discard this moderation draft?"
-    message="Closing removes the reason and any internal note you typed here. No moderation action will be applied."
+    message={unconfirmed
+      ? 'Closing removes the reason and any internal note you typed here. WordWeft hasn’t confirmed whether the action was applied.'
+      : 'Closing removes the reason and any internal note you typed here. No moderation action will be applied.'}
     cancelLabel="Keep editing"
     confirmLabel="Discard draft"
     tone="warning"
