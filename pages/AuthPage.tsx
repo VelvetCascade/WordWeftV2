@@ -248,6 +248,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         });
     };
     const [otp, setOtp] = useState('');
+    const [verificationCompletedElsewhere, setVerificationCompletedElsewhere] = useState(false);
     const [otpCodeRejected, setOtpCodeRejected] = useState(false);
     const otpInput = useRef<HTMLInputElement>(null);
     const otpRequestReceipt = useRef<HTMLParagraphElement>(null);
@@ -286,6 +287,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return () => cancelAnimationFrame(frame);
     }, [isLoading]);
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (view !== 'otp' || !verificationCompletedElsewhere || isLoading || resendingOtp) return;
+        const heading = confirmationHeading.current;
+        if (!heading) return;
+        if (document.activeElement === document.body) heading.focus();
+        else heading.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }, [view, verificationCompletedElsewhere, isLoading, resendingOtp]);
     const keyboardSubmit = useRef(false);
     const resetFocusTrigger = useRef<Element | null>(null);
     const resetRetryTrigger = useRef<HTMLElement | null>(null);
@@ -651,9 +659,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return cleaned;
     };
 
+    const acceptCompletedVerification = (err: unknown, message: string) => {
+        if (!(err instanceof api.ApiError) || err.status !== 400 || message !== 'Email is already verified.') return false;
+        newAccountVerification.current = null;
+        otpRetry.current = null;
+        setOtp('');
+        setOtpCodeRejected(false);
+        setError(null);
+        setSuccessMsg(null);
+        setPassword('');
+        setConfirmPassword('');
+        setVerificationCompletedElsewhere(true);
+        return true;
+    };
+
     const handleAuthAction = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (isLoading || (view === 'otp' && resendingOtp)) return;
+        if (isLoading || (view === 'otp' && (resendingOtp || verificationCompletedElsewhere))) return;
         const submitTrigger = keyboardSubmit.current ? document.activeElement : null;
         setResendOtpError(false);
         const resetTrigger = view === 'forgot' ? submitTrigger : null;
@@ -746,6 +768,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             }
         } catch (err: any) {
              const errorMsg = getFriendlyError(err);
+             if (view === 'otp' && acceptCompletedVerification(err, errorMsg)) return;
              if (view === 'signup' && err instanceof api.ApiError && [400, 409].includes(err.status)
                  && /^An account with this email already exists\b/i.test(errorMsg)) {
                  duplicateSignupEmail.current = { address: email.trim().toLowerCase(), message: errorMsg };
@@ -773,7 +796,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const [resendOtpError, setResendOtpError] = useState(false);
     const handleResendOtp = async (focusTrigger: HTMLButtonElement | null) => {
-        if (otpResendCooldown > 0 || resendingOtp || isLoading) return;
+        if (otpResendCooldown > 0 || resendingOtp || isLoading || verificationCompletedElsewhere) return;
         const oldCode = otp;
         setResendOtpError(false);
         setResendingOtp(true);
@@ -806,7 +829,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
            }
            startOtpResendCooldown();
         } catch (err: any) {
-           setError(getFriendlyError(err));
+           const errorMsg = getFriendlyError(err);
+           if (acceptCompletedVerification(err, errorMsg)) return;
+           setError(errorMsg);
            setResendOtpError(true);
            if (focusTrigger && document.activeElement === focusTrigger) requestAnimationFrame(() => {
                const notice = authFormErrorNotice.current;
@@ -866,7 +891,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setSuccessMsg(null);
         const switchingAccountForm = (view === 'login' && newView === 'signup') || (view === 'signup' && newView === 'login');
         if (!switchingAccountForm && !(view === 'login' && newView === 'forgot') && !((view === 'otp' || view === 'forgot') && newView === 'login')) setEmail('');
-        if (view === 'otp') { setOtp(''); setOtpCodeRejected(false); }
+        if (view === 'otp') { setOtp(''); setOtpCodeRejected(false); setVerificationCompletedElsewhere(false); }
         setPassword('');
         setConfirmPassword('');
         setShowPassword(false);
@@ -920,13 +945,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         {view === 'login' && 'Welcome back'}
                         {view === 'signup' && 'Create an account'}
                         {view === 'forgot' && (resetRequested ? 'Check your inbox' : 'Reset your password')}
-                        {view === 'otp' && 'Check your inbox'}
+                        {view === 'otp' && (verificationCompletedElsewhere ? 'Email already verified' : 'Check your inbox')}
                     </h1>
                     <p className="text-center text-text-body dark:text-dark-text-body mb-8">
                         {view === 'login' && "Pick up where you left off."}
                         {view === 'signup' && "Create a free account to keep reading, save your place and follow writers."}
                         {view === 'forgot' && (resetRequested ? 'Use the link in your email to choose a new password.' : 'Enter your email to receive a reset link.')}
-                        {view === 'otp' && "Enter the 6-digit code sent to your email to verify your account."}
+                        {view === 'otp' && (verificationCompletedElsewhere ? 'You don’t need another code. Sign in to continue.' : 'Enter the 6-digit code sent to your email to verify your account.')}
                     </p>
 
                     {(view === 'login' || view === 'signup') && (
@@ -949,7 +974,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         </>
                     )}
 
-                    <form onSubmit={handleAuthAction} className={isLoading ? 'opacity-60' : ''} aria-busy={isLoading}>
+                    {view === 'otp' && verificationCompletedElsewhere ? (
+                        <button type="button" className="w-full min-h-12 rounded-xl bg-accent px-4 py-2 font-sans font-semibold text-white hover:bg-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                            if (event.detail === 0) focusAuthEntry.current = 'login';
+                            else revealAuthEntry.current = 'login';
+                            resetForm('login');
+                        }}>Continue to sign in</button>
+                    ) : <form onSubmit={handleAuthAction} className={isLoading ? 'opacity-60' : ''} aria-busy={isLoading}>
                         <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
                             <>
@@ -1090,12 +1121,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             )}
                         </button>
                         </fieldset>
-                    </form>
+                    </form>}
                     {view === 'forgot' && resetRequested && <button type="button" disabled={isLoading} onClick={event => {
                         if (event.detail === 0) focusAuthEntry.current = 'login';
                         resetForm('login');
                     }} className="mt-4 inline-flex !min-h-[44px] items-center rounded text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">Return to sign in</button>}
-                     {view === 'otp' && <p id="otp-email-destination" className="ww-account-private-note">Check <bdi dir="ltr">{email}</bdi> for the code. Your email stays private.</p>}
+                     {view === 'otp' && <p id="otp-email-destination" className="ww-account-private-note">{verificationCompletedElsewhere ? <><bdi dir="ltr">{email}</bdi> is verified.</> : <>Check <bdi dir="ltr">{email}</bdi> for the code. Your email stays private.</>}</p>}
 
                     {(view === 'login' || view === 'signup') && (
                         <p className="ww-auth-switch text-center text-sm text-text-body dark:text-dark-text-body mt-8">
