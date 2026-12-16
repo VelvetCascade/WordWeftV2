@@ -2604,8 +2604,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const pending = jump?.bookmark;
         if (!pending || jump?.userId !== currentUser?.id || pending.bookId !== bookId || pending.chapterId !== chapterContent?.chapterId || isChapterLoading || chapterContent.access !== 'FULL') return;
         const timer = window.setTimeout(() => {
-            const index = resolvePassageIndex(getParagraphs(), pending.paragraphIndex, pending.quote);
             pendingPassageRef.current = null;
+            // If the reader has moved to another control, leave their focus and scroll alone.
+            const active = document.activeElement;
+            if (active !== document.body && active !== chapterHeadingRef.current) return;
+            const index = resolvePassageIndex(getParagraphs(), pending.paragraphIndex, pending.quote);
             if (index === null) {
                 setFailedCrossChapterPassage(pending.id);
                 setIsPassageToolsOpen(true);
