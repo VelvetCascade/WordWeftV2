@@ -272,8 +272,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
     useEffect(() => {
         if (window.location.href !== journeyPathRef.current) return;
-        updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page: isLoading ? restorePageRef.current : currentPage, input: inputValue } });
-    }, [activeTab, currentPage, inputValue, isLoading, viewerId]);
+        // Loading more does not replace the pages the reader can already open.
+        const page = isLoading && loadingPage === 0 ? restorePageRef.current : currentPage;
+        updateHistoryState({ wordWeftSearch: { path: window.location.href, viewerId, tab: activeTab, page, input: inputValue } });
+    }, [activeTab, currentPage, inputValue, isLoading, loadingPage, viewerId]);
 
     const composingSearch = React.useRef(false);
     const composingSearchEnter = React.useRef(false);
@@ -350,7 +352,11 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const selector = pending.tab === 'books' ? '.search-book-card' : '.search-author-card';
         const cards = resultsContainerRef.current?.querySelectorAll<HTMLElement>(selector);
         const firstNewCard = cards?.[pending.nextIndex];
-        if (firstNewCard) { firstNewCard.focus(); return; }
+        if (firstNewCard) {
+            firstNewCard.focus({ preventScroll: true });
+            revealNavigationResultLabel(firstNewCard, firstNewCard.querySelector('h3') ?? firstNewCard, true);
+            return;
+        }
         if (emptyFinalPage && searchEndNotice.current) { searchEndNotice.current.focus(); return; }
         if (button) {
             button.focus({ preventScroll: true });
