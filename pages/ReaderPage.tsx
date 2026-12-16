@@ -1263,6 +1263,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
     const moreDialogRef = useDialog(isReaderMoreOpen, closeReaderActions);
     const contentsTriggerRef = useRef<HTMLElement | null>(null);
+    const contentsBackdropPress = useRef(false);
     const contentsListPlace = useRef(0);
     const unfilteredContentsPlace = useRef<{ chapterId?: string; offset: number; scrollTop: number } | null>(null);
     const restoringUnfilteredContents = useRef(false);
@@ -1278,6 +1279,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [contentsReturnedFromBible, setContentsReturnedFromBible] = useState(false);
     const openContents = (event: React.MouseEvent<HTMLButtonElement>) => {
         contentsTriggerRef.current = event.currentTarget;
+        contentsBackdropPress.current = false;
         setRevealedContentsChapter(null);
         unfilteredContentsPlace.current = null;
         restoringUnfilteredContents.current = false;
@@ -2466,7 +2468,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <div
                 className="reader-toc-overlay reader-toc-overlay-open ww-presence fixed inset-0 z-40"
                 data-state={isTocVisible ? 'open' : 'closed'} inert={!isTocVisible} aria-hidden={!isTocVisible || undefined}
-                onClick={closeContents}
+                onPointerDown={event => { contentsBackdropPress.current = event.target === event.currentTarget; }}
+                onPointerCancel={() => { contentsBackdropPress.current = false; }}
+                onClick={event => {
+                    const directBackdropPress = contentsBackdropPress.current;
+                    contentsBackdropPress.current = false;
+                    if (event.target === event.currentTarget && directBackdropPress) closeContents();
+                }}
             >
                 <div
                     className="reader-toc-panel"
