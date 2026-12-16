@@ -430,6 +430,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const draftIsTooLong = draftTerm.length > SEARCH_QUERY_LIMIT;
     const draftIsTooShort = Boolean(draftTerm) && !meetsMinimumSearchLength(draftTerm);
     const draftDiffers = meetsMinimumSearchLength(submittedTerm) && draftTerm !== submittedTerm;
+    const clearedDraft = draftDiffers && !draftTerm;
     const showingSubmittedResults = !emptyResults && (loadingPage > 0 || (!isLoading && !searchError));
     const otherMatches = activeTab === 'books' ? totalAuthors : activeTab === 'authors' ? totalBooks : 0;
     const emptyLabel = activeTab === 'books' || (activeTab === 'all' && results.unavailable === 'authors') ? 'books'
@@ -523,7 +524,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             <div ref={resultsContainerRef} onClickCapture={rememberVisitedResult} className="container mx-auto px-4 md:px-6 py-8">
                 <div className="v2-search-heading"><p className="ww-page-eyebrow">Follow your curiosity</p><h1>Find your next story.</h1><p>Search story titles, genres, tags, summaries and descriptions, or people’s usernames and bios.</p></div>
                 {/* Search Bar */}
-                <form onSubmit={handleSearch} className="search-results-bar" role="search" aria-label="Search WordWeft">
+                <form onSubmit={handleSearch} className={`search-results-bar${clearedDraft ? " flex-wrap" : ""}`} role="search" aria-label="Search WordWeft">
                     <svg className="search-results-bar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.35-4.35" />
@@ -611,19 +612,25 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             window.clearTimeout(composingSearchTimer.current);
                             setInputValue('');
                             setSearchPasteWarning(false);
-                            resultsSearchInput.current?.focus();
+                            const field = resultsSearchInput.current;
+                            if (field) {
+                                field.focus();
+                                revealPlanningFieldFeedback(field, 'search-draft-hint');
+                            }
                         }}><X size={18} aria-hidden="true" /></button>}
                     </div>
                     <button type="submit" className="search-results-bar-btn">Search</button>
+                    {clearedDraft && <p id="search-draft-hint" className="wv-hint col-span-full basis-full !text-sm !leading-4 [overflow-wrap:anywhere]" role="status">
+                        {showingSubmittedResults ? 'Still showing' : 'Last search:'} <strong><bdi dir="auto" className="inline-block max-w-[18ch] truncate align-bottom">“{submittedTerm}”</bdi></strong>. {showingSubmittedResults ? 'Choose Search to clear results.' : 'Choose Search to reset.'}
+                    </p>}
                 </form>
 
                 {draftIsTooLong && <p id="search-length-warning" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">This search is too long. Shorten it to {SEARCH_QUERY_LIMIT.toLocaleString()} characters or fewer before searching.</p>}
                 {searchPasteWarning && <p id="search-paste-warning" className="wv-hint mb-4" role="status">Nothing was pasted. Search text can be up to {SEARCH_QUERY_LIMIT.toLocaleString()} characters.</p>}
-                {(draftDiffers || draftIsTooShort) && <p id="search-draft-hint" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
+                {!clearedDraft && (draftDiffers || draftIsTooShort) && <p id="search-draft-hint" className="wv-hint mb-4 [overflow-wrap:anywhere]" role="status">
                     {draftDiffers && <>{showingSubmittedResults ? 'Showing results for' : 'Last submitted search:'} <strong><bdi dir="auto">“{submittedTerm}”</bdi></strong>.{' '}</>}
                     {draftIsTooShort ? 'Enter at least two characters to run a new search.'
-                        : draftTerm ? 'Choose Search to run the text you’ve entered, or press Escape to restore your last search.'
-                            : 'The search field is clear. Choose Search to clear these results.'}
+                        : 'Choose Search to run the text you’ve entered, or press Escape to restore your last search.'}
                 </p>}
                 {!submittedQueryTooLong && !canRunSearch(query) && <section className="v2-search-start" role="status"><Search size={28} /><h2>Every good story starts somewhere.</h2><p>Enter at least two characters to find stories and people. Or explore a shelf to see where it takes you.</p><a className="v2-button secondary" href="/category">Browse stories <ArrowRight size={16} /></a></section>}
                 {returnedResultUnavailable && <p ref={missingSearchResultNotice} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">{returnedResultUnavailable.unconfirmed
