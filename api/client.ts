@@ -1880,5 +1880,5 @@ export async function saveStoryBibleEntry(entry: Omit<StoryBibleEntry, 'id'>, id
 }
 export async function deleteStoryBibleEntry(id: string): Promise<void> {
     const response = await fetch(`${API_BASE_URL}/story-bible/${encodeURIComponent(id)}`, { method: 'DELETE', headers: getHeaders() });
-    await handleResponse(response);
+    await handleResponse(response, { allowEmpty: response.status === 204 });
 }
