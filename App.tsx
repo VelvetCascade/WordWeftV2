@@ -107,7 +107,7 @@ const protectedRoutes: Page['name'][] = ['writer-dashboard', 'writer-create-book
 
 function signInDestinationFromHistory(value: unknown): Page | null {
   if (!value || typeof value !== 'object') return null;
-  const { name, bookId, chapterId, tab } = value as Record<string, unknown>;
+  const { name, bookId, chapterId, tab, authorId, returnContext, eventId, returnToChallenges } = value as Record<string, unknown>;
   switch (name) {
     case 'writer-dashboard': case 'writer-create-book': case 'writer-analytics': case 'writer-settings':
     case 'profile': case 'library': case 'edit-profile': case 'notifications':
@@ -116,6 +116,17 @@ function signInDestinationFromHistory(value: unknown): Page | null {
     case 'book-details':
       if (typeof bookId !== 'string' || !bookId.trim()) return null;
       return { name, bookId, tab: tab === 'reviews' || tab === 'characters' || tab === 'story-bible' ? tab : undefined };
+    case 'author': {
+      if (typeof authorId !== 'string' || !authorId.trim()) return null;
+      const context = returnContext && typeof returnContext === 'object' ? returnContext as Record<string, unknown> : {};
+      const pageNumber = typeof context.pageNumber === 'number' && Number.isSafeInteger(context.pageNumber)
+        && context.pageNumber > 0 && context.pageNumber <= 100000 ? context.pageNumber : 1;
+      const tab = context.tab === 'published' || context.tab === 'about' || context.tab === 'posts' ? context.tab : undefined;
+      return { name, authorId, returnContext: { tab, pageNumber } };
+    }
+    case 'reading-growth':
+      if (typeof eventId === 'string' && eventId.trim() && eventId.length <= 160) return { name, eventId };
+      return returnToChallenges === true ? { name, returnToChallenges: true } : null;
     case 'writer-manage-book':
       return typeof bookId === 'string' && bookId ? { name, bookId } : null;
     case 'writer-edit-chapter':
@@ -282,10 +293,9 @@ const App: React.FC = () => {
         if (!target.returnContext) { window.location.hash = `/author/${target.authorId}`; break; }
         const base = `/author/${encodeURIComponent(target.authorId)}`;
         const { pageNumber, tab } = target.returnContext;
-        navigatePath(base + (pageNumber > 1 ? `?page=${pageNumber}` : ''));
-        if (tab && window.location.pathname === base) {
-          updateHistoryState({ wordWeftAuthor: { authorId: target.authorId, tab } });
-        }
+        navigatePath(base + (pageNumber > 1 ? `?page=${pageNumber}` : ''), false, () => {
+          if (tab) updateHistoryState({ wordWeftAuthor: { authorId: target.authorId, tab } });
+        });
         break;
       }
       case 'community': window.location.hash = `/community${target.circleSlug ? `/circle/${encodeURIComponent(target.circleSlug)}` : ''}${target.query ? `?${target.query}` : ''}`; break;
@@ -309,8 +319,9 @@ const App: React.FC = () => {
       case 'hook-feed': window.location.hash = '/hooks'; break;
       case 'reading-growth':
         if (!target.eventId && !target.returnToChallenges) { window.location.hash = '/events'; break; }
-        navigatePath('/events');
-        if (window.location.pathname === '/events') updateHistoryState({ wordWeftEventSignIn: target.eventId, wordWeftChallengeSignIn: target.returnToChallenges });
+        navigatePath('/events', false, () => {
+          updateHistoryState({ wordWeftEventSignIn: target.eventId, wordWeftChallengeSignIn: target.returnToChallenges });
+        });
         break;
       default: window.location.hash = '/'; break;
     }
@@ -709,8 +720,8 @@ const App: React.FC = () => {
       case 'hook-feed':
         return <HookFeedPage currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'reading-growth':
-        return <ReadingGrowthPage currentUser={currentUser} onSignIn={() => { setIntendedPage({ name: 'reading-growth', returnToChallenges: true }); window.location.hash = '/auth'; }}
-          onSignInToEvent={eventId => { setIntendedPage({ name: 'reading-growth', eventId }); window.location.hash = '/auth'; }} />;
+        return <ReadingGrowthPage currentUser={currentUser} onSignIn={() => openScopedSignIn({ name: 'reading-growth', returnToChallenges: true })}
+          onSignInToEvent={eventId => openScopedSignIn({ name: 'reading-growth', eventId })} />;
       case 'profile':
         return <ProfilePage user={currentUser!} onOwnUnfollow={targetId => handleFollowingChange(targetId, false, true)} />;
       case 'library':
@@ -735,8 +746,7 @@ const App: React.FC = () => {
           const tab = entry?.authorId === page.authorId && (entry.tab === 'published' || entry.tab === 'about' || entry.tab === 'posts') ? entry.tab : undefined;
           const currentRoute = parseRoute(window.location.pathname + window.location.search);
           const pageNumber = currentRoute.kind === 'author' && currentRoute.id === page.authorId ? currentRoute.page || 1 : 1;
-          setIntendedPage({ ...page, returnContext: { tab, pageNumber } });
-          navigatePath('/auth');
+          openScopedSignIn({ ...page, returnContext: { tab, pageNumber } });
         }} />;
       case 'community':
         return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
