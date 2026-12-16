@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useState, useContext, useEffect, useMemo, useCallback } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -6,45 +6,74 @@ interface ThemeContextType {
   theme: Theme;
   themeSaveIssue: boolean;
   toggleTheme: () => void;
+  followsDevice: boolean;
+  useDeviceAppearance: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setTheme] = useState<Theme>(() => {
+  const [{ theme, source }, setAppearance] = useState<{ theme: Theme; source: 'device' | 'saved' | 'chosen' }>(() => {
     try {
       const savedTheme = localStorage.getItem('theme');
-      if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
+      if (savedTheme === 'light' || savedTheme === 'dark') return { theme: savedTheme, source: 'saved' };
     } catch {
       // The device preference is still available when browser storage is blocked.
     }
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return { theme: window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', source: 'device' };
   });
 
   const [themeSaveIssue, setThemeSaveIssue] = useState(false);
-  const explicitThemeChoice = useRef(false);
 
   useEffect(() => {
-    const chosen = explicitThemeChoice.current;
-    explicitThemeChoice.current = false;
+    if (source !== 'device' || !window.matchMedia) return;
+    const device = window.matchMedia('(prefers-color-scheme: dark)');
+    const followDevice = () => {
+      const next = device.matches ? 'dark' : 'light';
+      setAppearance(current => current.source === 'device' && current.theme !== next
+        ? { theme: next, source: 'device' } : current);
+    };
+    followDevice();
+    if (typeof device.addEventListener === 'function') {
+      device.addEventListener('change', followDevice);
+      return () => device.removeEventListener('change', followDevice);
+    }
+    device.addListener?.(followDevice);
+    return () => device.removeListener?.(followDevice);
+  }, [source]);
+
+  useEffect(() => {
     const root = window.document.documentElement;
     root.classList.remove(theme === 'light' ? 'dark' : 'light');
     root.classList.add(theme);
-     try {
-        localStorage.setItem('theme', theme);
-        if (chosen) setThemeSaveIssue(false);
-    } catch (error) {
-        if (chosen) setThemeSaveIssue(true);
-        console.warn('Could not save theme to localStorage');
+    if (source !== 'chosen') return;
+    try {
+      localStorage.setItem('theme', theme);
+      setThemeSaveIssue(false);
+    } catch {
+      setThemeSaveIssue(true);
+      console.warn('Could not save theme to localStorage');
     }
-  }, [theme]);
+  }, [theme, source]);
 
-  const toggleTheme = () => {
-    explicitThemeChoice.current = true;
-    setTheme((prevTheme) => (prevTheme === 'light' ? 'dark' : 'light'));
-  };
+  const toggleTheme = useCallback(() => {
+    setAppearance(previous => ({ theme: previous.theme === 'light' ? 'dark' : 'light', source: 'chosen' }));
+  }, []);
 
-  const value = useMemo(() => ({ theme, toggleTheme, themeSaveIssue }), [theme, themeSaveIssue]);
+  const followsDevice = source === 'device';
+  const useDeviceAppearance = useCallback(() => {
+    const next = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    setAppearance({ theme: next, source: 'device' });
+    try {
+      localStorage.removeItem('theme');
+      setThemeSaveIssue(false);
+    } catch {
+      setThemeSaveIssue(true);
+      console.warn('Could not clear the saved appearance');
+    }
+  }, []);
+  const value = useMemo(() => ({ theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance }),
+    [theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance]);
 
   return (
     <ThemeContext.Provider value={value}>
