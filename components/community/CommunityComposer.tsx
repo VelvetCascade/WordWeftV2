@@ -261,12 +261,17 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   };
   const changeFormat = (type: PostType, circleId = draft.circleId) => {
     if (draftCircleUnverified) return;
-    if (type !== draft.type) { setLinkedChoice(null); setPollPasteWarningIndex(null); }
-    if (draft.type === 'POLL' && type !== 'POLL') {
+    if (type !== draft.type) {
+      setLinkedChoice(null);
+      setPollPasteWarningIndex(null);
       setErrors(previous => {
-        if (!previous.pollOptions) return previous;
+        const leavingPoll = draft.type === 'POLL';
+        if (!previous.attachment && !(leavingPoll && previous.pollOptions)) return previous;
         const remaining = { ...previous };
-        delete remaining.pollOptions;
+        // A different format has different attachment requirements. Do not
+        // show the old format's error beside a now-optional story picker.
+        delete remaining.attachment;
+        if (leavingPoll) delete remaining.pollOptions;
         return remaining;
       });
     }
