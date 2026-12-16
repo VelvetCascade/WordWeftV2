@@ -218,6 +218,17 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   }, [draft.type, draft.circleId]);
   const [linkedChoice, setLinkedChoice] = useState<{ choice: AttachmentChoice; type: PostType } | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState('');
+  const attachedStoryHeading = useRef<HTMLElement>(null);
+  const pendingLinkedStoryFocus = useRef<{ bookId: string; trigger: HTMLButtonElement } | null>(null);
+  useLayoutEffect(() => {
+    const pending = pendingLinkedStoryFocus.current;
+    if (!pending || draft.attachment?.bookId !== pending.bookId) return;
+    pendingLinkedStoryFocus.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== pending.trigger) return;
+    const heading = attachedStoryHeading.current;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  }, [draft.attachment?.bookId]);
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
   const contextCircle = circles.find(circle => circle.id === initialCircleId);
   const restoredInDifferentCircle = !editing && recovery.restored && selectedCircle && contextCircle
@@ -570,13 +581,16 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {!lookupOverLimit && !lookupLoading && !choices.length && !lookupError && <p className="community-muted rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={lookupEmpty} tabIndex={-1}>No eligible published stories found.</p>}
         {differingLinkedChoice && <div className="community-publish-audience" role="status">
           <p>This draft still attaches “<bdi dir="auto">{readableAttachmentTitle(draft.attachment?.title)}</bdi>”. You opened it from “<bdi dir="auto">{readableAttachmentTitle(differingLinkedChoice.title)}</bdi>”.</p>
-          <button type="button" className="community-button" onClick={() => {
+          <button type="button" className="community-button" onClick={event => {
+            if (event.detail === 0 && document.activeElement === event.currentTarget) {
+              pendingLinkedStoryFocus.current = { bookId: differingLinkedChoice.bookId, trigger: event.currentTarget };
+            }
             patch({ attachment: differingLinkedChoice, chapterId: differingLinkedChoice.chapters.some(chapter => chapter.id === chapterId) ? chapterId : undefined });
             setLinkedChoice(null);
           }}>Use <bdi dir="auto">{readableAttachmentTitle(differingLinkedChoice.title)}</bdi> instead</button>
         </div>}
         {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
-        {draft.attachment && <div className="community-attached-summary"><span><strong dir="auto" className="text-start">{readableAttachmentTitle(draft.attachment.title)}</strong><small>Attached to this post</small>{attachedStoryContext && <small className="block [overflow-wrap:anywhere]">{attachmentContextLabel(attachedStoryContext)}</small>}</span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
+        {draft.attachment && <div className="community-attached-summary"><span><strong ref={attachedStoryHeading} dir="auto" tabIndex={-1} className="rounded-sm text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{readableAttachmentTitle(draft.attachment.title)}</strong><small>Attached to this post</small>{attachedStoryContext && <small className="block [overflow-wrap:anywhere]">{attachmentContextLabel(attachedStoryContext)}</small>}</span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
         {chapterAttachment && <>
           <label className="community-field">Chapter (optional)<select value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : undefined}
             aria-invalid={attachedChapterMissing && !checkingSavedChapter && !savedChapterCheckFailed || undefined}
