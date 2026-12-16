@@ -663,7 +663,28 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
 
     const firstName = typeof currentUser.name === 'string' ? currentUser.name.trim().split(/\s+/u)[0] : '';
     return (
-        <div className="ww-writer-dashboard" data-view={view}>
+        <div className="ww-writer-dashboard" data-view={view} onFocusCapture={event => {
+            const target = event.target;
+            if (view !== 'overview' || !(target instanceof HTMLElement)
+                || !target.matches('a[href]:focus-visible, button:focus-visible') || target.closest('[role="dialog"]')) return;
+            requestAnimationFrame(() => {
+                if (document.activeElement !== target || !target.isConnected) return;
+                const viewportTop = window.visualViewport?.offsetTop ?? 0;
+                const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
+                const nav = document.querySelector('.v2-nav-wrap');
+                const dock = document.querySelector('.v2-bottom-nav');
+                const top = Math.max(viewportTop, nav?.getBoundingClientRect().bottom ?? viewportTop);
+                const bottom = dock?.getClientRects().length ? Math.min(viewportBottom, dock.getBoundingClientRect().top) : viewportBottom;
+                const box = target.getBoundingClientRect();
+                const inset = Math.max(0, Math.min(6, (bottom - top - box.height) / 2));
+                const space = bottom - top - inset * 2;
+                if (space <= 0) return;
+                const targetTop = box.height <= space
+                    ? Math.min(Math.max(box.top, top + inset), bottom - inset - box.height) : top + inset;
+                const shift = box.top - targetTop;
+                if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+            });
+        }}>
             <header className="ww-studio-pagehead">
                 <span className="ww-studio-eyebrow">{view === 'comments' ? 'Reader conversation' : 'Your writing'}</span>
                 <div><div><h1 ref={view === 'comments' ? inboxHeading : view === 'overview' ? studioOverviewHeading : undefined} tabIndex={view === 'comments' ? -1 : undefined} className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-4">{view === 'stories' ? 'My stories' : view === 'comments' ? 'Reader comments' : 'Writer studio'}</h1><p className="[overflow-wrap:anywhere]">{view === 'overview' ? <>Welcome back{firstName ? <>, <bdi dir="auto">{firstName}</bdi></> : null}. Pick up your draft, or start something new.</> : view === 'stories' ? 'Every world you’re building, in one place.' : 'Read what stayed with your readers, and keep the conversation going.'}</p></div>{view !== 'comments' && <a href="/write/book/create" className="ww-studio-primary">New story <Plus size={18} /></a>}</div>
