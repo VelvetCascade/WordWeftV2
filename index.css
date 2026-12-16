@@ -64,6 +64,7 @@
 .seo-manuscript summary:focus-visible { outline:2px solid var(--ww-brand-strong); outline-offset:2px; }
 .seo-manuscript .seo-manuscript-heading { margin:1.5em 0 .5em; color:var(--ww-ink); font-size:1.2em; line-height:1.3; font-weight:700; letter-spacing:normal; text-wrap:wrap; }
 .seo-manuscript h3.seo-manuscript-heading,.seo-manuscript h4.seo-manuscript-heading,.seo-manuscript h5.seo-manuscript-heading,.seo-manuscript h6.seo-manuscript-heading { font-size:1.05em; }
+.seo-manuscript .seo-preview-inline-code { padding: .08em .24em; border: 1px solid var(--ww-line); border-radius: .3rem; background: var(--ww-paper-soft); color: var(--ww-ink); font-family: ui-monospace, monospace; font-size: .9em; white-space: break-spaces; overflow-wrap: anywhere; }
 .seo-manuscript pre { margin:0 0 1.25rem; max-inline-size:100%; overflow-wrap:anywhere; white-space:pre-wrap; padding:.75rem 1rem; border:1px solid var(--ww-line); border-radius:.625rem; background:var(--ww-paper); color:var(--ww-ink); font-size:.9em; line-height:1.6; }
 .seo-preview-table { margin:0 0 1.25rem; overflow:auto; max-inline-size:100%; }
 .seo-preview-table:focus-visible { outline:2px solid var(--ww-brand-strong); outline-offset:2px; }

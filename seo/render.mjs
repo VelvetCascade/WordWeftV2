@@ -16,7 +16,7 @@ const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del)\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code)\b/i.test(source)) return paragraphs(source, { preserveLines: true });
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
@@ -152,6 +152,12 @@ const chapterPreviewParagraphs = content => {
         return [{ html: `<p class="seo-preview-illustration"><strong>Illustration:</strong> <bdi dir="auto">${h(description)}</bdi></p>` }];
       }
       return [];
+    }
+    if (node.name === 'code' && (notes || linkLabel)) {
+      const code = node.children.map(codeText).join('');
+      if (!code.trim()) return [];
+      changed = true;
+      return [registerInlineLink(`<code class="seo-preview-inline-code" dir="ltr">${h(code)}</code>`)];
     }
     const emphasisTag = emphasisTags.get(node.name);
     if (emphasisTag && (notes || linkLabel)) {
