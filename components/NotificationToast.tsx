@@ -61,7 +61,14 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 if (reader) readerObserver.observe(reader, { attributes: true, attributeFilter: ['class'] });
             }
             const editingManuscript = document.activeElement?.closest('.ww-editor-paper [contenteditable="true"]') != null;
-            setPausedForCurrentView(hasActiveModal() || reader?.classList.contains('reader-focus-mode') === true || editingManuscript);
+            const feedback = document.querySelector<HTMLElement>('.ww-feedback-toast')?.getBoundingClientRect();
+            const notice = toast.current?.getBoundingClientRect();
+            // Let an existing feedback prompt finish if a live notice would
+            // cover its controls. The notice remains unread and can show next.
+            const overlapsFeedback = !!feedback && !!notice
+                && feedback.left < notice.right && feedback.right > notice.left
+                && feedback.top < notice.bottom && feedback.bottom > notice.top;
+            setPausedForCurrentView(hasActiveModal() || reader?.classList.contains('reader-focus-mode') === true || editingManuscript || overlapsFeedback);
         };
         const updateAfterFocus = () => queueMicrotask(() => { if (!disposed) update(); });
         const readerObserver = new MutationObserver(update);
@@ -72,6 +79,9 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
         });
         document.addEventListener('focusin', update);
         document.addEventListener('focusout', updateAfterFocus);
+        window.addEventListener('resize', update);
+        const toastSize = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+        if (toast.current) toastSize?.observe(toast.current);
         update();
         return () => {
             disposed = true;
@@ -79,6 +89,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
             readerObserver.disconnect();
             document.removeEventListener('focusin', update);
             document.removeEventListener('focusout', updateAfterFocus);
+            window.removeEventListener('resize', update);
+            toastSize?.disconnect();
         };
     }, [notification]);
 

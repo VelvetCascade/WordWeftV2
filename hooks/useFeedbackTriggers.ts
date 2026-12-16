@@ -7,7 +7,8 @@ import { readOptionalSessionValue, writeOptionalSessionValue } from '../utils/op
 import { canOfferOptionalPrompt } from '../utils/onboarding';
 import * as api from '../api/client';
 
-const canOfferFeedback = () => canOfferOptionalPrompt() && !document.querySelector('[data-blocks-feedback]');
+const canOfferFeedback = () => canOfferOptionalPrompt()
+    && !document.querySelector('[data-blocks-feedback], .ww-notification-toast[data-visible="true"]:not([inert])');
 
 const TOAST_CONFIGS: Record<string, { message: string; buttons: { label: string; value: number }[] }> = {
     FIRST_EXPERIENCE: {
