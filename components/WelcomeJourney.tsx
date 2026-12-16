@@ -337,14 +337,17 @@ const WriterMoodDemo: React.FC = () => {
                 <span className="wj-mood-name">{moods[active].name}</span>
                 <p className="wj-mood-text">The golden light filtered through ancient windows...</p>
             </div>
-            <div className="wj-mood-pills">
+            <div className="wj-mood-pills" role="group" aria-label="Preview mood">
                 {moods.map((m, i) => (
                     <button
                         key={m.name}
+                        type="button"
+                        aria-pressed={i === active}
                         className={`wj-mood-pill ${i === active ? 'wj-mood-pill-active' : ''}`}
                         onClick={() => setActive(i)}
                     >
-                        {m.emoji} {m.name}
+                        <span aria-hidden="true">{m.emoji}</span> {m.name}
+                        <span aria-hidden="true" className="ms-1 inline-flex h-3 w-3 items-center align-middle">{i === active && <Check size={12} />}</span>
                     </button>
                 ))}
             </div>
