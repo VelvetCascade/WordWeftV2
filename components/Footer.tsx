@@ -50,13 +50,17 @@ export const Footer: React.FC = () => {
         if (document.activeElement !== link || !link.isConnected) return;
         const box = link.getBoundingClientRect();
         if (box.width === 0 || box.height === 0) return;
-        const x = box.left + box.width / 2;
-        const inset = Math.min(4, box.height / 3);
-        const obstructed = [box.top + inset, box.bottom - inset].some(y =>
-          y < 0 || y >= window.innerHeight ||
-          !!document.elementFromPoint(x, y)?.closest('.v2-nav-wrap,.v2-bottom-nav')
-        );
-        if (obstructed) link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const viewportTop = window.visualViewport?.offsetTop ?? 0;
+        const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
+        const header = document.querySelector('.v2-nav-wrap');
+        const dock = document.querySelector('.v2-bottom-nav');
+        const visibleTop = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop);
+        const visibleBottom = dock?.getClientRects().length ? Math.min(viewportBottom, dock.getBoundingClientRect().top) : viewportBottom;
+        const inset = Math.max(0, Math.min(4, (visibleBottom - visibleTop - box.height) / 2));
+        const top = visibleTop + inset, bottom = visibleBottom - inset;
+        if (bottom <= top || (box.top >= top && box.bottom <= bottom)) return;
+        const shift = box.top < top || box.height > bottom - top ? box.top - top : box.bottom - bottom;
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
       });
     }}>
       <div className="ww-footer-inner container mx-auto px-6">
