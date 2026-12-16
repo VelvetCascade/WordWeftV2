@@ -105,14 +105,17 @@ export type Page =
 
 const protectedRoutes: Page['name'][] = ['writer-dashboard', 'writer-create-book', 'writer-manage-book', 'writer-edit-chapter', 'writer-analytics', 'writer-settings', 'profile', 'library', 'edit-profile', 'notifications', 'admin-founding-writers', 'admin-console'];
 
-function protectedPageFromHistory(value: unknown): Page | null {
+function signInDestinationFromHistory(value: unknown): Page | null {
   if (!value || typeof value !== 'object') return null;
-  const { name, bookId, chapterId } = value as Record<string, unknown>;
+  const { name, bookId, chapterId, tab } = value as Record<string, unknown>;
   switch (name) {
     case 'writer-dashboard': case 'writer-create-book': case 'writer-analytics': case 'writer-settings':
     case 'profile': case 'library': case 'edit-profile': case 'notifications':
     case 'admin-founding-writers': case 'admin-console':
       return { name };
+    case 'book-details':
+      if (typeof bookId !== 'string' || !bookId.trim()) return null;
+      return { name, bookId, tab: tab === 'reviews' || tab === 'characters' || tab === 'story-bible' ? tab : undefined };
     case 'writer-manage-book':
       return typeof bookId === 'string' && bookId ? { name, bookId } : null;
     case 'writer-edit-chapter':
@@ -199,6 +202,18 @@ const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [intendedPage, setIntendedPage] = useState<Page | null>(null);
   const protectedSignIn = useRef<{ entryId: string; destination: Page } | null>(null);
+  const openScopedSignIn = useCallback((destination: Page, replace = false) => {
+    setIntendedPage(null);
+    // Scope the pending route to this specific auth entry, including after reload.
+    navigatePath('/auth', replace, () => {
+      const entryId = readHistoryState().wordWeftEntryId;
+      protectedSignIn.current = typeof entryId === 'string' ? { entryId, destination } : null;
+      if (protectedSignIn.current) {
+        updateHistoryState({ wordWeftProtectedSignIn: protectedSignIn.current });
+        flushHistoryState();
+      }
+    });
+  }, []);
   const [showWelcomeJourney, setShowWelcomeJourney] = useState(false);
   const [authInitialView, setAuthInitialView] = useState<ReaderAuthView>('login');
   const notif = useNotifications(isAuthenticated, currentUser?.id || 'guest');
@@ -359,7 +374,7 @@ const App: React.FC = () => {
     const guarded = isGuardedAuthEntry ? entry.wordWeftProtectedSignIn ?? protectedSignIn.current : null;
     protectedSignIn.current = null;
     const guardedDestination = isGuardedAuthEntry && typeof entry.wordWeftEntryId === 'string' && guarded?.entryId === entry.wordWeftEntryId
-      ? protectedPageFromHistory(guarded.destination) : null;
+      ? signInDestinationFromHistory(guarded.destination) : null;
     if (isGuardedAuthEntry && entry.wordWeftProtectedSignIn) {
       updateHistoryState({ wordWeftProtectedSignIn: undefined });
       flushHistoryState();
@@ -578,16 +593,7 @@ const App: React.FC = () => {
       }
 
       if (protectedRoutes.includes(targetPage.name) && !sessionAuthenticated.current) {
-        setIntendedPage(null);
-        // Attach the intended page to this auth entry only, including on reload.
-        navigatePath('/auth', true, () => {
-          const entryId = readHistoryState().wordWeftEntryId;
-          protectedSignIn.current = typeof entryId === 'string' ? { entryId, destination: targetPage } : null;
-          if (protectedSignIn.current) {
-            updateHistoryState({ wordWeftProtectedSignIn: protectedSignIn.current });
-            flushHistoryState();
-          }
-        });
+        openScopedSignIn(targetPage, true);
         return; // Stop processing to avoid rendering the protected page
       }
 
@@ -628,7 +634,7 @@ const App: React.FC = () => {
       window.removeEventListener('popstate', handleHashChange);
       window.removeEventListener('wordweft:navigate', handleHashChange);
     };
-  }, [isAuthenticated, isInitialAuthCheckDone, currentUser?.id]);
+  }, [isAuthenticated, isInitialAuthCheckDone, currentUser?.id, openScopedSignIn]);
 
 
   const renderPage = () => {
@@ -685,7 +691,7 @@ const App: React.FC = () => {
       case 'category':
         return <CategoryPage genre={page.genre} favoriteGenres={currentUser?.favoriteGenres} />;
       case 'book-details':
-        return <BookDetailsPage bookId={page.bookId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignInWithStoryReturn={tab => { setIntendedPage({ ...page, tab }); window.location.hash = '/auth'; }} onSignInToReview={() => { setIntendedPage({ name: 'book-details', bookId: page.bookId, tab: 'reviews' }); window.location.hash = '/auth'; }} />;
+        return <BookDetailsPage bookId={page.bookId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignInWithStoryReturn={tab => openScopedSignIn({ ...page, tab })} onSignInToReview={() => openScopedSignIn({ ...page, tab: 'reviews' })} />;
       case 'reader':
         return <ReaderPage bookId={page.bookId} chapterIndex={page.chapterIndex} chapterId={page.chapterId} currentUser={currentUser} onUserUpdate={handleAccountUpdate} onFollowingChange={handleFollowingChange} />;
       case 'writer-dashboard':
