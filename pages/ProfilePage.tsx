@@ -193,13 +193,24 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const hasKnownPublishedWork = user.writtenBooks?.some(book => book?.publicationStatus === 'published') ?? false;
     const showKnownPortfolioRecovery = hasKnownPublishedWork && (portfolioLoading || !!profileLoadError);
     const writingProfile = writtenBooks.length > 0 || hasPrivateDrafts || showKnownPortfolioRecovery || intent === 'writer' || intent === 'both';
-    const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC').map(shelf => ({
-        ...shelf,
-        incompleteBooks: shelf.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()
-            || book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
-        books: [...new Map(shelf.books.filter(book => book && typeof book.id === 'string' && book.id.trim()
-            && book.publicationStatus === 'published').map(book => [book.id, book] as const)).values()],
-    }));
+    const publicShelves = user.library.filter(shelf => shelf.visibility === 'PUBLIC').map(shelf => {
+        const uniqueStories = new Map<string, { sourceId: string; story: Book }>();
+        for (const book of shelf.books) {
+            if (!book || book.publicationStatus !== 'published' || typeof book.id !== 'string') continue;
+            const id = book.id.trim();
+            if (!id) continue;
+            const previous = uniqueStories.get(id);
+            if (!previous || (previous.sourceId !== id && book.id === id)) {
+                uniqueStories.set(id, { sourceId: book.id, story: book.id === id ? book : { ...book, id } });
+            }
+        }
+        return {
+            ...shelf,
+            incompleteBooks: shelf.books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()
+                || book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
+            books: Array.from(uniqueStories.values(), item => item.story),
+        };
+    });
     const genreLabels = new Map<string, { value: string; label: string }>();
     if (Array.isArray(user.favoriteGenres)) for (const raw of user.favoriteGenres) {
         if (typeof raw !== 'string' || !raw.trim()) continue;
