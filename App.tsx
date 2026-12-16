@@ -65,6 +65,17 @@ const PublicCatalogPage = lazy(() => import('./pages/PublicCatalogPage').then(m 
 import { communityReturnLink } from './utils/community';
 import { clearReaderAuthIntent, markReaderAuthComplete, readReaderAuthIntent, readerChapterPath, type ReaderAuthView } from './utils/readerAuthIntent';
 
+function readCommunityPostPathId(path: string) {
+  const encoded = /^\/community\/post\/([^/]+)\/?$/.exec(path)?.[1];
+  if (!encoded) return null;
+  try {
+    const id = decodeURIComponent(encoded);
+    return id.trim() ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export type Page =
   | { name: 'home' }
   | { name: 'discovery-landing'; path: string }
@@ -518,7 +529,7 @@ const App: React.FC = () => {
       } else if (publicRoute.kind === 'missing' || publicRoute.page === 0) {
         targetPage = { name: 'not-found' };
       } else if (hash.startsWith('community/post/')) {
-        const postId = hash.split('?')[0].split('/')[2];
+        const postId = readCommunityPostPathId('/' + hash.split('?')[0]);
         targetPage = postId ? { name: 'community-post', postId } : { name: 'community' };
       } else if (hash.startsWith('community')) {
         const route = hash.split('?')[0].split('/');
@@ -755,7 +766,7 @@ const App: React.FC = () => {
           const prefix = '#comment-';
           const { pathname, hash } = window.location;
           let commentFragment: string | undefined;
-          if (pathname === `/community/post/${encodeURIComponent(page.postId)}`) {
+          if (readCommunityPostPathId(pathname) === page.postId) {
             if (hash === '#community-conversation') commentFragment = hash;
             else if (hash.startsWith(prefix)) {
               try {
