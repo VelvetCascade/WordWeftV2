@@ -1031,27 +1031,33 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         return saved?.bookId === bookId && saved.viewerId === storyViewerId && storyTabs.includes(saved.tab) ? saved.tab : 'Chapters';
     };
     const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(initialStoryTab);
-    const storySignInActions = useRef<Record<'library' | 'review', HTMLButtonElement | null>>({ library: null, review: null });
-    const rememberStorySignIn = (event: React.MouseEvent<HTMLButtonElement>, origin: 'library' | 'review') => {
-        if (currentUser || event.detail !== 0 || document.activeElement !== event.currentTarget) return;
+    type StorySignInOrigin = 'library' | 'review' | 'bookmark-header';
+    const returnedStoryActionScope = useRef<string | null>(null);
+    const storySignInActions = useRef<Record<StorySignInOrigin, HTMLButtonElement | null>>({ library: null, review: null, 'bookmark-header': null });
+    const rememberStorySignIn = (event: React.MouseEvent<HTMLButtonElement>, origin: StorySignInOrigin) => {
+        if (currentUser) return;
         const entryId = readHistoryState().wordWeftEntryId;
-        if (entryId) updateHistoryState({ wordWeftStorySignInReturn: { entryId, bookId, origin } });
+        updateHistoryState({ wordWeftStorySignInReturn: entryId && event.detail === 0 && document.activeElement === event.currentTarget
+            ? { entryId, bookId, origin } : undefined });
     };
     useEffect(() => {
         if (!isCurrentHistoryTraversal() || isLoading || loadedBookAccessKey !== bookAccessKey) return;
         const state = readHistoryState();
         const destination = state.wordWeftStorySignInReturn;
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.bookId !== bookId ||
-            (destination.origin !== 'library' && destination.origin !== 'review')) return;
-        const action = storySignInActions.current[destination.origin as 'library' | 'review'];
+            (destination.origin !== 'library' && destination.origin !== 'review' && destination.origin !== 'bookmark-header')) return;
+        const action = storySignInActions.current[destination.origin as StorySignInOrigin];
         if (!currentUser && !action) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftStorySignInReturn: null });
             if (currentUser || document.activeElement !== document.body || !action?.isConnected) return;
+            returnedStoryActionScope.current = bookAccessKey;
             action.focus({ preventScroll: true });
             const bounds = action.getBoundingClientRect();
             const height = window.visualViewport?.height ?? window.innerHeight;
-            if (bounds.top < 96 || bounds.bottom > height - 68) {
+            const nav = document.querySelector('.v2-nav-wrap');
+            const top = destination.origin === 'bookmark-header' ? (nav?.getBoundingClientRect().bottom ?? 0) : 96;
+            if (bounds.top < top || bounds.bottom > height - 68) {
                 action.scrollIntoView({ block: 'center', behavior: 'instant' });
             }
         });
@@ -1193,6 +1199,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         if (!requestedGuideTab || isLoading || !book || loadedBookAccessKey !== bookAccessKey || activeTab !== requestedGuideTab || reviewEntryScrolled.current === bookId) return;
         const frame = requestAnimationFrame(() => {
             reviewEntryScrolled.current = bookId;
+            // Do not scroll the newly restored keyboard control out of view.
+            if (returnedStoryActionScope.current === bookAccessKey) return;
             // The route surface restores the exact Contents heading for this fragment.
             if (requestedGuideTab === 'Chapters' && window.location.hash === '#published-chapters') return;
             document.getElementById('story-guide-tabs')?.scrollIntoView({ behavior: 'instant', block: 'start' });
@@ -2231,7 +2239,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         {canShareStory && <button className="ww-story-header-icon" aria-label="Share this book" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>}
-                        <button className="ww-story-header-icon aria-disabled:cursor-wait aria-disabled:opacity-60" aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : libraryNeedsCheck ? 'Check bookmark status' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={libraryNeedsCheck ? undefined : isBookInLibrary} aria-describedby={libraryAddErrorOrigin === 'header' ? 'story-library-add-error' : undefined} onClick={() => void handleToggleLibrary('header')}>
+                        <button ref={node => { storySignInActions.current['bookmark-header'] = node; }} className="ww-story-header-icon aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-disabled={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-busy={pendingAction === 'toggle-library' || pendingAction === 'remove-library'} aria-label={!currentUser ? 'Sign in to bookmark this book' : libraryNeedsCheck ? 'Check bookmark status' : isBookInLibrary ? 'Remove bookmark' : 'Bookmark this book'} aria-pressed={libraryNeedsCheck ? undefined : isBookInLibrary} aria-describedby={libraryAddErrorOrigin === 'header' ? 'story-library-add-error' : undefined} onClick={event => { rememberStorySignIn(event, 'bookmark-header'); void handleToggleLibrary('header'); }}>
                             {isBookInLibrary ? (
                                 <BookmarkIconSolid className="w-6 h-6 text-accent transition-colors" />
                             ) : (
