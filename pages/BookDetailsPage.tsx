@@ -2259,7 +2259,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <div className="ww-story-art-column">
                         <ResilientImage src={book.coverUrl} alt="" aria-hidden="true" fallbackLabel={storyDisplayTitle} variant="cover" className="ww-story-art" />
                         <div className="ww-story-art-caption"><span className="ww-page-eyebrow">The story at a glance</span></div>
-                        <div className="ww-story-genre-tags max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center"><AgeRatingBadge rating={book.ageRating} />{book.isAIGenerated === true && <AIBadge />}{displayStoryGenres.map(genre => <a dir="auto" key={genre.value} href={`/genre/${encodeURIComponent(genre.value)}`}>{genre.label}</a>)}<span>{readingStatusLabel}</span></div>
+                        <div className="ww-story-genre-tags max-[640px]:[&_a]:inline-flex max-[640px]:[&_a]:min-h-11 max-[640px]:[&_a]:items-center"><AgeRatingBadge rating={book.ageRatingUnavailable ? null : book.ageRating} />{book.isAIGenerated === true && <AIBadge />}{displayStoryGenres.map(genre => <a dir="auto" key={genre.value} href={`/genre/${encodeURIComponent(genre.value)}`}>{genre.label}</a>)}<span>{readingStatusLabel}</span></div>
                     </div>
                     <div className="ww-story-copy-column">
                         <span className="ww-page-eyebrow">A WordWeft story</span>

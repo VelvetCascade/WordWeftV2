@@ -545,6 +545,8 @@ export async function getBookById(id: string): Promise<(Book & { chapterRosterIn
         || !('id' in row) || typeof row.id !== 'string' || !row.id.trim());
     return {
         ...mapBackendBookToFrontend(payload),
+        // Preserve the missing display value without changing access or legacy age gating.
+        ageRatingUnavailable: payload.ageRating == null && !(payload.isMature ?? payload.mature),
         chapterRosterIncomplete,
     };
 }

@@ -149,6 +149,7 @@ export interface Book {
   nextScheduledReleaseAt?: string;
   isMature: boolean;
   ageRating: AgeRating;
+  ageRatingUnavailable?: boolean;
   contentWarnings: ContentWarning[];
   customDisclaimer?: string;
   isAIGenerated: boolean;

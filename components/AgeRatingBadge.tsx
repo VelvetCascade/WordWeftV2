@@ -8,7 +8,7 @@ const LABELS: Record<AgeRating, string> = {
     ADULT_21: '21+',
 };
 
-export const AgeRatingBadge: React.FC<{ rating?: AgeRating; compact?: boolean }> = ({ rating = 'ALL_AGES', compact = false }) => {
+export const AgeRatingBadge: React.FC<{ rating?: AgeRating | null; compact?: boolean }> = ({ rating = 'ALL_AGES', compact = false }) => {
     if (rating === 'ALL_AGES') return null;
     if (typeof rating !== 'string' || !Object.hasOwn(LABELS, rating)) {
         return <span className={`age-rating-badge age-rating-unknown max-w-full whitespace-normal text-center${compact ? ' compact' : ''}`} title="Age rating unavailable">Age rating unavailable</span>;
