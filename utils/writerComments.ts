@@ -147,9 +147,20 @@ export function writerThreadReplies(comments: readonly ReaderComment[]) {
 /** Replies by other readers do not resolve the writer's inbox. New means reader activity since the previous visit. */
 export function filterWriterComments(comments: readonly ReaderComment[], writerId: string, filter: WriterInboxFilter, bookId = '', lastVisit: string | null = null, repliesByThread = writerThreadReplies(comments)): ReaderComment[] {
     const priorVisit = writerCommentTimestamp(lastVisit);
-    return comments.filter(comment => !comment.parentId && comment.userId !== writerId && (!bookId || comment.bookId === bookId)).filter(comment => {
+    return comments.filter(comment => !comment.parentId && (!bookId || comment.bookId === bookId)).filter(comment => {
         const replies = repliesByThread.get(comment)?.map(reply => reply.comment) ?? [];
-        const replied = replies.some(reply => reply.userId === writerId);
+        const writerStarted = comment.userId === writerId;
+        const readerReplies = writerStarted ? replies.filter(reply => !!reply.userId && reply.userId !== writerId) : [];
+        if (writerStarted && !readerReplies.length) return false;
+        const readerIds = new Set(readerReplies.map(reply => reply.id));
+        const firstReaderTime = readerReplies.reduce((earliest, reply) => {
+            const timestamp = writerCommentActivityTimestamp(reply.createdAt);
+            return Number.isFinite(timestamp) ? Math.min(earliest, timestamp) : earliest;
+        }, Infinity);
+        // Starting or updating the question before a reader answers is not a reply to that reader.
+        const replied = replies.some(reply => reply.userId === writerId && (!writerStarted
+            || Boolean(reply.parentId && readerIds.has(reply.parentId))
+            || writerCommentActivityTimestamp(reply.createdAt) > firstReaderTime));
         if (filter === 'replied') return replied;
         if (filter === 'unanswered') return !replied;
         if (filter === 'new') return [comment, ...replies].some(activity => activity.userId !== writerId && (!Number.isFinite(priorVisit) || writerCommentActivityTimestamp(activity.createdAt) > priorVisit));
