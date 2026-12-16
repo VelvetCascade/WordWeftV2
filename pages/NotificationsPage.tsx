@@ -79,11 +79,10 @@ const getNotificationIcon = (rawType: unknown): React.ReactNode => {
     return <Icon size={19} strokeWidth={1.6} aria-hidden="true" />;
 };
 
-const getTimeAgo = (date: Date): string => {
-    const now = new Date();
-    const recordedTime = futureNotificationTime(date, now.getTime());
+const getTimeAgo = (date: Date, now: number): string => {
+    const recordedTime = futureNotificationTime(date, now);
     if (recordedTime) return preciseNotificationTime(date);
-    const diffMs = now.getTime() - date.getTime();
+    const diffMs = now - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
     if (diffMins < 1) return 'just now';
     if (diffMins < 60) return `${diffMins.toLocaleString()}m ago`;
@@ -93,6 +92,18 @@ const getTimeAgo = (date: Date): string => {
     if (diffDays < 7) return `${diffDays.toLocaleString()}d ago`;
     return preciseNotificationTime(date);
 };
+
+function nextNotificationTimeLabel(value: unknown, now: number) {
+    if (notificationCalendarMonth(value) || notificationCalendarDay(value) || notificationFloatingDay(value)) return Infinity;
+    const timestamp = notificationTimestamp(value);
+    if (!Number.isFinite(timestamp)) return Infinity;
+    const minute = 60_000, hour = 60 * minute, day = 24 * hour;
+    const age = now - timestamp;
+    if (age < -minute) return timestamp - minute;
+    if (age >= 7 * day) return Infinity;
+    const step = age < hour ? minute : age < day ? hour : day;
+    return timestamp + Math.max(1, Math.floor(age / step) + 1) * step;
+}
 
 const readableNotificationDay = (label: string, value: string | undefined, clock: number) => {
     if (notificationCalendarMonth(value) || notificationCalendarDay(value) || notificationFloatingDay(value)) return label;
@@ -109,7 +120,7 @@ const preciseNotificationTime = (date: Date) => date.toLocaleString(undefined, {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
 });
 
-const NotificationTimestamp = ({ value }: { value: unknown }) => {
+const NotificationTimestamp = ({ value, clock }: { value: unknown; clock: number }) => {
     const className = 'ww-notification-time font-sans text-xs font-medium text-gray-400 dark:text-gray-500 mt-1.5 block';
     const month = notificationCalendarMonth(value);
     if (month) return <time className={className} data-notification-timestamp dateTime={month}>{notificationMonthLabel(month)}</time>;
@@ -120,7 +131,7 @@ const NotificationTimestamp = ({ value }: { value: unknown }) => {
     const calendarDay = notificationCalendarDay(value) ?? floatingDay;
     if (calendarDay) return <time className={className} data-notification-timestamp dateTime={calendarDay}>{date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}{floatingDay && ' · Time zone unavailable'}</time>;
     const precise = preciseNotificationTime(date);
-    const displayed = getTimeAgo(date);
+    const displayed = getTimeAgo(date, clock);
     return <time className={className} data-notification-timestamp dateTime={date.toISOString()} title={precise}>{displayed === precise ? displayed : <>
         <span aria-hidden="true">{displayed}</span><span className="sr-only">{displayed}. Recorded at {precise}.</span>
     </>}</time>;
@@ -165,9 +176,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     currentUser, onPreferencesChange, navigateTo, onLogout, notifications, onMarkRead,
     onMarkAllRead, isMarkingAllRead, unreadCount, unreadCountStatus, hasMore, loadMoreError, listIncomplete, olderNotice, onLoadMore, isLoading, error, failedReadNoticeId, onRetry,
 }) => {
-    const nextLocalDay = new Date();
+    const now = Date.now();
+    const nextLocalDay = new Date(now);
     nextLocalDay.setHours(24, 0, 0, 0);
-    const dayClock = useReleaseClock(notifications.length ? nextLocalDay.getTime() : NaN);
+    // One timer serves both relative row labels and the local-day section headings.
+    const nextClockChange = notifications.reduce((earliest, notice) =>
+        Math.min(earliest, nextNotificationTimeLabel(notice.createdAt, now)), nextLocalDay.getTime());
+    const dayClock = useReleaseClock(notifications.length ? nextClockChange : NaN);
     const viewerId = currentUser?.id;
     const retrySingleRead = error === 'That notification could not be marked as read. Try again.' ? failedReadNoticeId : null;
     const retryAllRead = error === 'Notifications could not be marked as read. Try again.';
@@ -866,7 +881,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                             <BookOpen size={14} aria-hidden="true" /> <bdi dir="auto">{bookTitle}</bdi>
                                         </p>
                                     )}
-                                    <NotificationTimestamp value={n.createdAt} />
+                                    <NotificationTimestamp value={n.createdAt} clock={dayClock} />
                                     {isUnread && <span className="mb-1 inline-block w-fit rounded-full border border-current px-2 py-0.5 text-xs font-semibold text-accent">Unread</span>}
                                     {readStatusUnavailable && <span className="ww-notification-time block">Read status unavailable</span>}
                                     {target ? <span className="ww-notification-action">{target.name === 'book-details' ? 'Open story' : notificationAction(n.type)} →</span> : <>
