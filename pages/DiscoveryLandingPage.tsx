@@ -47,4 +47,30 @@ export const DiscoveryLandingPage: React.FC<{ path: string }> = ({ path }) => {
     </div>;
 };
 
-export const NotFoundPage = () => <div className="wv-support"><div className="wv-support-shell wv-unavailable"><div className="wv-empty"><BookOpen size={30} aria-hidden="true" /><p className="wv-eyebrow">Page unavailable</p><h1 id="ww-unavailable-title">This page isn’t available.</h1><p>The link may be out of date, or the page may have moved or become private.</p><p>If you think the link should work, let us know.</p><div className="wv-actions wv-missing-actions"><a className="wv-button wv-button-primary" href="/category">Explore published stories <ArrowRight size={18} /></a><a className="wv-button" href="/search">Search for a story <ArrowRight size={16} aria-hidden="true" /></a><a className="wv-button" href="/contact">Help and contact</a><ReturnNavigation fallbackPath="/home" fallbackLabel="Back to WordWeft" /></div></div></div><Footer /></div>;
+export const NotFoundPage: React.FC<{ authorFirstPage?: string }> = ({ authorFirstPage }) => (
+    <div className="wv-support">
+        <div className="wv-support-shell wv-unavailable">
+            <div className="wv-empty">
+                <BookOpen size={30} aria-hidden="true" />
+                <p className="wv-eyebrow">Page unavailable</p>
+                <h1 id="ww-unavailable-title">{authorFirstPage ? 'This author page number is invalid.' : 'This page isn’t available.'}</h1>
+                {authorFirstPage ? <>
+                    <p>Open the first page to see this author’s published stories.</p>
+                    <div className="wv-actions wv-missing-actions">
+                        <a className="wv-button wv-button-primary" href={authorFirstPage}>Go to first page <ArrowRight size={18} aria-hidden="true" /></a>
+                    </div>
+                </> : <>
+                    <p>The link may be out of date, or the page may have moved or become private.</p>
+                    <p>If you think the link should work, let us know.</p>
+                    <div className="wv-actions wv-missing-actions">
+                        <a className="wv-button wv-button-primary" href="/category">Explore published stories <ArrowRight size={18} /></a>
+                        <a className="wv-button" href="/search">Search for a story <ArrowRight size={16} aria-hidden="true" /></a>
+                        <a className="wv-button" href="/contact">Help and contact</a>
+                        <ReturnNavigation fallbackPath="/home" fallbackLabel="Back to WordWeft" />
+                    </div>
+                </>}
+            </div>
+        </div>
+        <Footer />
+    </div>
+);

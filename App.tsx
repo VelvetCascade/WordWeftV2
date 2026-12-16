@@ -58,7 +58,7 @@ import * as api from './api/client';
 import { navigatePath, restoreLockedNavigation } from './utils/navigation';
 import { updateRouteMetadata } from './utils/pageMetadata';
 import { landingPages } from './seo/content.mjs';
-import { parseRoute } from './seo/metadata.mjs';
+import { authorPath, parseRoute } from './seo/metadata.mjs';
 const DiscoveryLandingPage = lazy(() => import('./pages/DiscoveryLandingPage').then(m => ({ default: m.DiscoveryLandingPage })));
 const NotFoundPage = lazy(() => import('./pages/DiscoveryLandingPage').then(m => ({ default: m.NotFoundPage })));
 const PublicCatalogPage = lazy(() => import('./pages/PublicCatalogPage').then(m => ({ default: m.PublicCatalogPage })));
@@ -69,7 +69,7 @@ export type Page =
   | { name: 'home' }
   | { name: 'discovery-landing'; path: string }
   | { name: 'public-catalog'; path: string }
-  | { name: 'not-found' }
+  | { name: 'not-found'; authorFirstPage?: string }
   | { name: 'category'; genre: string | null }
   | { name: 'book-details'; bookId: string; tab?: 'reviews' | 'characters' | 'story-bible' }
   | { name: 'reader'; bookId: string; chapterIndex: number; chapterId?: string }
@@ -454,6 +454,8 @@ const App: React.FC = () => {
         targetPage = { name: 'reader', bookId: publicRoute.id, chapterId: publicRoute.chapterId, chapterIndex: -1 };
       } else if (publicRoute.kind === 'catalog' && (publicRoute.filter || publicRoute.page > 1 || publicRoute.page === 0)) {
         targetPage = { name: 'public-catalog', path: '/' + hash };
+      } else if (publicRoute.kind === 'author' && publicRoute.page === 0) {
+        targetPage = { name: 'not-found', authorFirstPage: authorPath(publicRoute.id) };
       } else if (publicRoute.kind === 'missing' || publicRoute.page === 0) {
         targetPage = { name: 'not-found' };
       } else if (hash.startsWith('community/post/')) {
@@ -639,7 +641,7 @@ const App: React.FC = () => {
     switch (page.name) {
       case 'discovery-landing': return <DiscoveryLandingPage path={page.path} />;
       case 'public-catalog': return <PublicCatalogPage path={page.path} />;
-      case 'not-found': return <NotFoundPage />;
+      case 'not-found': return <NotFoundPage authorFirstPage={page.authorFirstPage} />;
       case 'home':
         return <HomePage viewerId={currentUser?.id ?? null} />;
       case 'category':
