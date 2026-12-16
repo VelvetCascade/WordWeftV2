@@ -411,11 +411,12 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             : filter === 'unknown' ? 'No stories with unavailable status.' : 'No private drafts yet.';
     const rememberStoryReturn = (event: React.MouseEvent<HTMLElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-studio-story-link]') : null;
-        const storyId = link?.dataset.studioStoryLink;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-studio-story-link], details a[href]') : null;
+        const actionLink = !!link?.closest('details');
+        const storyId = link?.dataset.studioStoryLink ?? (actionLink ? link?.closest<HTMLElement>('[data-studio-story-row]')?.dataset.studioStoryRow : undefined);
         const entryId = readHistoryState().wordWeftEntryId;
         if (!link || !storyId || !entryId) return;
-        updateHistoryState({ wordWeftStudioStoryReturn: { ownerId: currentUser.id, entryId, storyId,
+        updateHistoryState({ wordWeftStudioStoryReturn: { ownerId: currentUser.id, entryId, storyId, actionLink,
             keyboard: event.detail === 0 && document.activeElement === link } });
         flushHistoryState();
     };
@@ -425,8 +426,10 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         const returned = state.wordWeftStudioStoryReturn;
         if (returned?.ownerId !== currentUser.id || !returned.entryId || returned.entryId !== state.wordWeftEntryId ||
             typeof returned.storyId !== 'string') return;
-        const target = storiesSection.current?.querySelector<HTMLAnchorElement>(
-            `a[data-studio-story-title][data-studio-story-link="${CSS.escape(returned.storyId)}"]`,
+        const storyId = CSS.escape(returned.storyId);
+        const target = storiesSection.current?.querySelector<HTMLElement>(
+            returned.actionLink ? `[data-studio-story-row="${storyId}"] summary`
+                : `a[data-studio-story-title][data-studio-story-link="${storyId}"]`,
         );
         if (!target) return;
         const frame = requestAnimationFrame(() => {
@@ -714,7 +717,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
             ? book.chapters.find(chapter => chapter.id === recentWriting.chapterId && chapter.status === 'published' && chapter.hasUnpublishedChanges === true && hasChapterDestination(chapter))
             : undefined;
         const unpublishedEdits = lastEditedPublishedUpdate || latestFirst.find(chapter => chapter.status === 'published' && chapter.hasUnpublishedChanges === true && hasChapterDestination(chapter));
-        return <article key={book.id} className="ww-studio-story-row ww-arrive">
+        return <article key={book.id} data-studio-story-row={book.id} className="ww-studio-story-row ww-arrive">
         <a className="ww-studio-story-cover" data-studio-story-link={book.id} href={studioPath(book)} tabIndex={-1} aria-hidden="true"><ResilientImage src={book.coverUrl} alt="" fallbackLabel={storyTitle} variant="cover" className="ww-studio-row-cover" /></a>
         <div className="ww-studio-story-copy"><a data-studio-story-title data-studio-story-link={book.id} href={studioPath(book)} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><StoryTitleHeading dir="auto" className="font-sans tracking-[-0.015em]">{storyTitle}</StoryTitleHeading></a><p><bdi dir="auto">{studioReadableLabel(book.genres[0]) || studioReadableLabel(book.category) || 'Story'}</bdi> · {chapterCountLabel}</p></div>
         <span className={`ww-studio-status ${book.publicationStatus === 'published' || book.publicationStatus === 'draft' ? book.publicationStatus : 'unknown'}`}>{book.publicationStatus === 'published' ? 'Published' : book.publicationStatus === 'draft' ? 'Private draft' : 'Publication status unavailable'}</span>
