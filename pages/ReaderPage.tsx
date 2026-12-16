@@ -101,14 +101,20 @@ function ReaderCommentCount({ id, value }: { id: string; value: string }) {
 const EMPTY_READER_CHARACTERS: Character[] = [];
 const rangeIncludesHiddenSpoiler = (range: Range | undefined, manuscript: HTMLElement | null) => !!range && !range.collapsed && !!manuscript &&
     Array.from(manuscript.querySelectorAll('[data-revealed="false"].spoiler-text')).some(node => range.intersectsNode(node));
-const readerQuoteText = (selection: Selection | null, manuscript: HTMLElement | null) => {
-    const displayed = selection?.toString().trim() ?? '';
-    if (!displayed || !selection?.rangeCount || !manuscript) return displayed;
-    const opening = manuscript.querySelector('.reader-copy > div:first-child > p:first-child, .reader-copy > p:first-child');
-    if (!opening || !selection.getRangeAt(0).intersectsNode(opening)) return displayed;
+const readerQuoteRange = (selection: Selection | null, manuscript: HTMLElement | null) => {
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return undefined;
+    const prose = manuscript?.querySelector('.reader-copy');
+    const range = selection.getRangeAt(0);
+    // Reader titles, controls, and release notices are not passages from the author.
+    return prose?.contains(range.startContainer) && prose.contains(range.endContainer) ? range : undefined;
+};
+const readerQuoteText = (selection: Selection | null, manuscript: HTMLElement | null, range = readerQuoteRange(selection, manuscript)) => {
+    if (!range || !selection) return '';
+    const displayed = selection.toString().trim();
+    const opening = manuscript?.querySelector('.reader-copy > div:first-child > p:first-child, .reader-copy > p:first-child');
+    if (!opening || !range.intersectsNode(opening)) return displayed;
     // Chromium may omit the space after a standalone floated drop cap.
     // Restore only that authored space; keep the rendered selection for the rest.
-    const range = selection.getRangeAt(0);
     const prefix = opening.textContent?.trimStart().match(/^(\p{Letter})[^\S\r\n]+([\p{Letter}\p{Number}]+)/u);
     if (!prefix || !range.toString().trimStart().startsWith(prefix[0]) || !displayed.startsWith(prefix[1] + prefix[2])) return displayed;
     return prefix[1] + ' ' + displayed.slice(prefix[1].length);
@@ -1373,8 +1379,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const updateQuoteSelection = useCallback(() => {
         if (!quoteChapterId || !contentRef.current) return;
         const selection = window.getSelection();
-        const text = readerQuoteText(selection, contentRef.current);
-        const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+        const range = readerQuoteRange(selection, contentRef.current);
+        const text = readerQuoteText(selection, contentRef.current, range);
         const hiddenSpoiler = rangeIncludesHiddenSpoiler(range, contentRef.current);
         setQuoteSpoilerChapter(hiddenSpoiler ? quoteChapterId : null);
         setQuoteLimitChapter(!hiddenSpoiler && text.length > MAX_READER_QUOTE_LENGTH ? quoteChapterId : null);
@@ -1408,8 +1414,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             window.clearTimeout(settle);
             if (!touchSelection.matches) return;
             const selection = window.getSelection();
-            if (!selection || selection.isCollapsed || !contentRef.current?.contains(selection.anchorNode) ||
-                !contentRef.current.contains(selection.focusNode)) return;
+            if (!readerQuoteRange(selection, contentRef.current)) return;
             // Native selection handles can move without a mouse or keyboard event.
             settle = window.setTimeout(() => {
                 if (document.querySelector('[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"]')) return;
