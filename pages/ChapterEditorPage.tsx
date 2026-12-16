@@ -86,7 +86,7 @@ const isBlankPreviewNode = (node: DOMNode): boolean => {
         Object.keys(node.attribs).length === 0 && node.children.every(child => isBlankPreviewNode(child as DOMNode));
 };
 
-const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number | null; wordCount: number; approximateWordCount?: boolean; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; note?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, approximateWordCount, characters, passageIndex, notice, onCharacterClick }) => {
+const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: string; chapterNumber: number | null; wordCount: number; approximateWordCount?: boolean; characters: Character[]; passageIndex?: number; notice: { warnings: ContentWarning[]; storyNote?: string; chapterNote?: string; rating?: 'MATURE_18' | 'ADULT_21' }; onCharacterClick: (char: Character) => void }> = ({ isOpen, onClose, title, content, chapterNumber, wordCount, approximateWordCount, characters, passageIndex, notice, onCharacterClick }) => {
     const previewProseRef = React.useRef<HTMLDivElement>(null);
     const previewCanvasRef = useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
@@ -177,7 +177,15 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         const prose = previewProseRef.current;
                         const canvas = prose?.closest<HTMLElement>('.ww-reading-preview-canvas');
                         const target = prose && Array.from(prose.querySelectorAll('[id]')).find(element => element.id === targetId);
-                        if (!canvas || !target || !target.getClientRects().length) { setPreviewAnchorMissing(true); return; }
+                        if (!canvas || !prose || !target) { setPreviewAnchorMissing(true); return; }
+                        // A native fragment jump reveals enclosing details. Match
+                        // that behavior inside the preview without changing its URL.
+                        for (let parent = target.parentElement; parent && parent !== prose; parent = parent.parentElement) {
+                            if (!(parent instanceof HTMLDetailsElement) || parent.open) continue;
+                            const summary = Array.from(parent.children).find(child => child.tagName === 'SUMMARY');
+                            if (!summary?.contains(target)) parent.open = true;
+                        }
+                        if (!target.getClientRects().length) { setPreviewAnchorMissing(true); return; }
                         setPreviewAnchorMissing(false);
                         canvas.scrollTop += target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientTop;
                         if (event.detail === 0 && target instanceof HTMLElement) {
@@ -263,6 +271,15 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
         }
     };
 
+    const storyNote = notice.storyNote?.trim();
+    const chapterNote = notice.chapterNote?.trim();
+    const comparableNote = (note: string) => note.replace(/\r\n?/g, '\n').normalize('NFC');
+    const notes = storyNote && chapterNote
+        ? comparableNote(storyNote) === comparableNote(chapterNote)
+            ? [{ label: 'Story and chapter note', text: chapterNote }]
+            : [{ label: 'Story note', text: storyNote }, { label: 'Chapter note', text: chapterNote }]
+        : storyNote ? [{ label: 'Story note', text: storyNote }] : chapterNote ? [{ label: 'Chapter note', text: chapterNote }] : [];
+
     return (
         <div className="ww-presence ww-editor-preview-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined}>
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Reader preview" tabIndex={-1} className={`ww-editor-reader-preview ww-reading-preview-controls ${viewport === 'phone' ? 'is-phone-preview' : ''}`}>
@@ -285,12 +302,15 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                             <h1 dir="auto">{decodeDisplayEntities(title).trim() || (chapterNumber === null ? 'Untitled chapter' : `Chapter ${chapterNumber.toLocaleString()}`)}</h1>
                             <div className="reader-chapter-meta"><span>{approximateWordCount ? "About " : ""}{chapterWordCountLabel(wordCount)}</span></div>
                             </div>
-                            {(notice.rating || notice.warnings.length > 0 || notice.note) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
+                            {(notice.rating || notice.warnings.length > 0 || notes.length > 0) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
                                 <p className="font-semibold">Reader notice preview</p>
                                 <p className="mt-1">This is a preview of the notice readers can see before continuing.</p>
                                 {notice.rating && <p className="mt-2 font-semibold">Age rating: {releaseRatingLabel(notice.rating)}</p>}
                                 {notice.warnings.length > 0 && <ul aria-label="Content warnings" className="mt-2 list-disc space-y-1 pl-4 font-semibold">{notice.warnings.map((warning, index) => <li key={index}>{displayContentWarning(warning)}</li>)}</ul>}
-                                {notice.note && <p dir="auto" className="mt-2 text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{notice.note}</p>}
+                                {notes.map(note => <div key={note.label} className="mt-2">
+                                    <p className="font-semibold">{note.label}</p>
+                                    <p dir="auto" className="text-start whitespace-pre-wrap [overflow-wrap:anywhere]">{note.text}</p>
+                                </div>)}
                             </section>}
                             {isBlankPreview ? <p className="text-sm">This draft has no chapter content yet.</p> :
                                 <div ref={previewProseRef} className="ww-prose reader-copy reader-font-literary">
@@ -1580,7 +1600,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 approximateWordCount={displayWordCount !== null}
                 notice={{
                     warnings: [...new Set([...(book.contentWarnings || []), ...contentWarnings])],
-                    note: disclaimerNote || book.customDisclaimer,
+                    storyNote: book.customDisclaimer,
+                    chapterNote: disclaimerNote,
                     rating: book.ageRating === 'ADULT_21' || book.ageRating === 'MATURE_18' ? book.ageRating : undefined,
                 }}
                 passageIndex={previewPassageIndex}
