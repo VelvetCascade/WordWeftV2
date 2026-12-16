@@ -192,6 +192,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return saved?.path === routePath() && saved.newestFirst === true;
     });
     const dailyTable = React.useRef<HTMLDivElement>(null);
+    const resetDailyRowScroll = React.useRef(false);
+    React.useLayoutEffect(() => {
+        if (!resetDailyRowScroll.current) return;
+        resetDailyRowScroll.current = false;
+        if (dailyTable.current) dailyTable.current.scrollTop = 0;
+    }, [newestDailyFirst]);
     const dailyColumnShortcut = React.useRef<HTMLButtonElement>(null);
     const [dailyTableClips, setDailyTableClips] = useState(false);
     const [dailyRowsClip, setDailyRowsClip] = useState(false);
@@ -681,6 +687,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             <summary className="scroll-mt-[112px]">View daily data · {trendViewsLabel} {trendPartial ? "in available days" : "in this period"}</summary>
                             {trend.length > 1 && <button type="button" onClick={() => {
                                 const newestFirst = !newestDailyFirst;
+                                resetDailyRowScroll.current = true;
                                 setNewestDailyFirst(newestFirst);
                                 if (window.location.pathname === '/write/analytics') updateHistoryState({ wordWeftAnalyticsDailySort: { path: routePath(), newestFirst } });
                             }} aria-pressed={newestDailyFirst}
