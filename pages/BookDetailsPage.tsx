@@ -1,6 +1,6 @@
 import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
-import { manuscriptPlainText } from '../utils/manuscriptText';
+import { hasManuscriptMarkup, manuscriptPlainText } from '../utils/manuscriptText';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import { plainText, publicBookTitle } from '../seo/metadata.mjs';
 import { useReleaseClock } from '../hooks/useReleaseClock';
@@ -2141,9 +2141,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const storySummary = [book.description, book.summary].map(value => {
         if (typeof value !== 'string') return '';
         const text = value.trim();
-        if (!/<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(text)) return decodeLegacyStoryText(text);
-        const prose = text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ');
-        return decodeLegacyStoryText(prose).replace(/\s+/g, ' ').trim();
+        if (!hasManuscriptMarkup(text)) return decodeLegacyStoryText(text);
+        return manuscriptPlainText(text, false).replace(/\s+/g, ' ').trim();
     }).find(Boolean) || '';
     const showChapterFinder = book.chapters.length > 12;
     // Fold Latin accents without merging distinct letters in other scripts.

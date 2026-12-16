@@ -1,5 +1,9 @@
 import { htmlToDOM, type DOMNode } from 'html-react-parser';
 
+// Treat stored rich text as markup without dropping comparisons or other plain text.
+export const hasManuscriptMarkup = (text: string) =>
+    /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(text);
+
 const blocks = new Set(['p', 'div', 'section', 'article', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'ul', 'ol', 'table', 'tr']);
 
 function readableText(html: string, includeSceneBreaks: boolean): string {

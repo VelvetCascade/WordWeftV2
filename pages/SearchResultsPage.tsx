@@ -18,6 +18,7 @@ import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { countLabel } from '../utils/profilePresentation';
 import { readerPassageExcerpt } from '../utils/readingTools';
 import { formatAuthorBio } from '../utils/authorBio';
+import { hasManuscriptMarkup, manuscriptPlainText } from '../utils/manuscriptText';
 
 type SearchTab = 'all' | 'books' | 'authors';
 type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 'all'> };
@@ -816,8 +817,8 @@ function decodeSearchText(raw: string): string {
 }
 
 function searchExcerptText(raw: string): string {
-    const text = raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ');
-    return decodeSearchText(text).replace(/\s+/g, ' ').trim();
+    const text = hasManuscriptMarkup(raw) ? manuscriptPlainText(raw, false) : decodeSearchText(raw);
+    return text.replace(/\s+/g, ' ').trim();
 }
 
 function bookSearchExcerpt(book: SearchBookResult, query: string): string {
