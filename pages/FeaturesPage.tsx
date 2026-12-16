@@ -69,12 +69,23 @@ const SpoilerDemo = () => {
         if (!revealed || !spoilerText.current || !spoilerButton.current) return;
         const text = spoilerText.current.getBoundingClientRect();
         const control = spoilerButton.current.getBoundingClientRect();
-        const mobile = window.matchMedia('(max-width: 767px)').matches;
-        const safeTop = mobile ? 76 : 96;
-        const safeBottom = window.innerHeight - (mobile ? 68 : 12);
-        const top = Math.min(text.top, control.top);
-        const bottom = Math.max(text.bottom, control.bottom);
-        if (bottom - top > safeBottom - safeTop) return;
+        const viewportTop = window.visualViewport?.offsetTop ?? 0;
+        const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
+        const header = document.querySelector('.v2-nav-wrap');
+        const dock = document.querySelector('.v2-bottom-nav');
+        const usableTop = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop);
+        const usableBottom = dock?.getClientRects().length ? Math.min(viewportBottom, dock.getBoundingClientRect().top) : viewportBottom;
+        let top = Math.min(text.top, control.top);
+        let bottom = Math.max(text.bottom, control.bottom);
+        if (bottom - top > usableBottom - usableTop && control.height <= usableBottom - usableTop) {
+            top = control.top;
+            bottom = control.bottom;
+        }
+        const room = usableBottom - usableTop - (bottom - top);
+        if (room < 0) return;
+        const inset = Math.min(8, room / 2);
+        const safeTop = usableTop + inset;
+        const safeBottom = usableBottom - inset;
         const shift = top < safeTop ? top - safeTop : bottom > safeBottom ? bottom - safeBottom : 0;
         if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
     }, [revealed]);
