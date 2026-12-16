@@ -419,7 +419,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const noindex = preview || (!!host && host !== new URL(SITE_ORIGIN).host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1'));
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) };
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
-  const error = (status, title, message, { backToFirstPage = false, chapterListPath = null } = {}) => {
+  const error = (status, title, message, { backToFirstPage = false, chapterListPath = null, searchCollection = false } = {}) => {
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
     // Change the query on retries so browsers make a request rather than only following the same fragment.
@@ -432,8 +432,10 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const previousPage = firstPageLink && ['catalog', 'author'].includes(route.kind) && route.page > 2 ? route.page - 1 : null;
     const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + '?page=' + previousPage)}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
+    const collectionSearch = searchCollection && route.value
+      ? `<a class="seo-recovery-browse" href="/search?q=${h(encodeURIComponent(route.value))}"><span>Search for <bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi></span></a>` : '';
     const recoveryLinks = status === 404
-      ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${browseLink}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
+      ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${browseLink}${collectionSearch}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
       : browseLink;
     return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}${recoveryLinks}`), { noindex: true, persistNoindex: noindex }) };
   };
@@ -525,7 +527,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         return error(503, 'Stories could not be loaded', 'WordWeft couldn’t confirm whether there are stories on this page. Try loading this page again.');
       }
       if (data && !data.books.length && route.page > 1) return error(404, 'No stories on this page', route.page > 2 ? 'Try the previous page or return to the first page of this collection.' : 'Go to the first page to browse this collection.', { backToFirstPage: true });
-      if (!data || (!data.books.length && route.value)) return error(404, 'No stories at this address', 'Explore the library to find published stories.');
+      if (!data || (!data.books.length && route.value)) {
+        return error(404, 'No stories at this address', 'Explore the library to find published stories.', { searchCollection: !!data && !!route.value });
+      }
       const books = catalogStoryRows(data.books);
       if (data.books.length && !books.length) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
       data = { ...data, books, incompleteStories: hasIncompleteCatalogStories(data.books) };
