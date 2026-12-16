@@ -1,6 +1,6 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { closeDisclosureAndRevealSummary } from "../utils/disclosureFocus";
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -177,7 +177,15 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [localSending, setLocalSending] = useState(false);
     const [localSent, setLocalSent] = useState(false);
     const [localReference, setLocalReference] = useState<{ viewerId?: string; reference: string } | null>(null);
-    const receipt = storedReceipt?.status;
+    // An in-flight send can finish while this tab reloads. Keep only a
+    // safety marker alongside its existing draft, scoped to this viewer/entry.
+    const savedDeliveryCheck = !!receiptKey && readHistoryState().wordWeftContactDelivery === receiptKey;
+    const receipt = storedReceipt?.status ?? (savedDeliveryCheck ? 'unconfirmed' : undefined);
+    useEffect(() => {
+        if (savedDeliveryCheck && (receipt === 'sent' || receipt === 'failed')) {
+            updateHistoryState({ wordWeftContactDelivery: undefined });
+        }
+    }, [receipt, savedDeliveryCheck]);
     const contactReference = receiptKey ? storedReceipt?.reference
         : localReference?.viewerId === receiptViewer ? localReference?.reference : undefined;
     const isSubmitting = receiptKey ? receipt === 'pending' : localSending;
@@ -382,7 +390,16 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             setError('Other support messages are still sending. Please wait before trying again.');
             return;
         }
-        if (!receiptKey) setLocalSending(true);
+        if (receiptKey) {
+            updateHistoryState({
+                wordWeftContactDelivery: receiptKey,
+                wordWeftContact: {
+                    userId: receiptViewer, query, formData,
+                    includedIncidentId: currentUser && includeIncident && incidentId ? incidentId : undefined,
+                },
+            });
+            flushHistoryState();
+        } else setLocalSending(true);
         setError(null);
         let explicitlyRejected = false;
         try {
