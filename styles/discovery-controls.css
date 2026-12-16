@@ -27,8 +27,8 @@
 .search-overlay-input-wrapper{gap:8px}
 .ww-search-recovery{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
 .search-overlay-empty>.ww-recovery-action{margin-top:12px}
-.wv-taste-dialog{max-height:85dvh!important;overflow:hidden}
-.wv-taste-panel{display:flex;flex-direction:column;max-height:85dvh}
+.wv-taste-dialog{max-height:85dvh!important;overflow-y:auto;overscroll-behavior:contain}
+.wv-taste-panel{display:flex;flex-direction:column}
 .wv-taste-header,.wv-taste-footer,.wv-taste-panel>.ww-genre-search{flex-shrink:0}
 .wv-taste-genres{overflow-y:auto;min-height:0;max-height:36dvh;margin-top:12px!important}
 .wv-taste-selected{display:flex;flex-wrap:wrap;gap:6px;max-height:90px;overflow:auto}
