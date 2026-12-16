@@ -906,7 +906,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             </div>
 
             {authorTabs.filter(({ key }) => key !== selectedTab).map(({ key }) => <div key={key} role="tabpanel" hidden id={`author-panel-${key}`} aria-labelledby={`author-tab-${key}`} />)}
-            <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={0} onFocus={event => {
+            <div ref={selectedTab === 'published' ? publishedPanel : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" role="tabpanel" id={`author-panel-${selectedTab}`} aria-labelledby={`author-tab-${selectedTab}`} tabIndex={selectedTab === 'posts' ? undefined : 0} onFocus={event => {
                 if (selectedTab === 'posts' || event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
                 const heading = event.currentTarget.querySelector<HTMLElement>(selectedTab === 'published'
                     ? '#author-public-shelves, #author-published-stories' : 'h2[tabindex="-1"]');
@@ -954,7 +954,15 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             })}</section>}
             {/* ═══════════  Content  ═══════════ */}
             <div className="ww-author-content container mx-auto px-6 py-10">
-                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2 ref={communityPostsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{authorName}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
+                {selectedTab === 'posts' && <CommunitySession user={currentUser} onSignIn={onSignIn}><div className="community-author-feed"><div className="ww-author-tab-intro"><h2 ref={communityPostsHeading} tabIndex={0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onFocus={event => {
+                    const heading = event.currentTarget;
+                    if (!heading.matches(':focus-visible')) return;
+                    const top = (document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 6;
+                    const dock = document.querySelector('.v2-bottom-nav');
+                    const bottom = (dock?.getClientRects().length ? dock.getBoundingClientRect().top : window.innerHeight) - 6;
+                    const box = heading.getBoundingClientRect();
+                    if (box.top < top || box.bottom > bottom) window.scrollBy({ top: (box.top + box.bottom - top - bottom) / 2, behavior: 'instant' });
+                }}>Community posts</h2><p className="[overflow-wrap:anywhere]">Updates, releases, questions, and discussions shared by <bdi dir="auto">{authorName}</bdi>.</p></div><CommunityFeed query={{ mode: 'discover', authorId }} /></div></CommunitySession>}
                 {selectedTab === 'published' && (
                     <>
                         <h2 id="author-published-stories" aria-describedby={showMissingPublishedStory ? "author-returned-story-status" : undefined} ref={publishedPageHeading} tabIndex={-1} className="mb-4 scroll-mt-[136px] text-sm font-semibold text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Published stories{(page > 1 || hasNextPage) && <> · Page {page.toLocaleString()}</>}</h2>
