@@ -2489,7 +2489,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 && chapterSearchNumber(title) === chapterNumber;
             if (missingExplicitOrdinal) return title === query;
             if (!exactOrdinal) return title.includes(query) || equivalentNumericTitle;
-            // A number-like query can also be an exact authored title elsewhere in the story.
+            // An explicit chapter number must jump to that position, not to an
+            // earlier chapter whose author happened to give it the same title.
+            if (explicitOrdinal) return chapterNumber === index + 1;
             return chapterNumber === index + 1 || title === query || equivalentNumericTitle;
         });
         const entries = onlyReleased ? matches.filter(({ chapter, index }) =>
