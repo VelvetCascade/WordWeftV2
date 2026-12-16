@@ -262,10 +262,12 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     && book.id.trim() && book.publicationStatus === 'published' && !isOutsideDiscovery(book)).map(book => [book.id, book] as const)).values()];
                 const statusConfirmed = new Set(books.filter(book => book && typeof book.id === 'string'
                     && (book.publicationStatus === 'published' || book.publicationStatus === 'draft')).map(book => book.id));
-                const incomplete = (hasKnownPublishedWork && knownPublishedIds.length === 0)
+                const unreadableRow = books.some(book => !book || typeof book.id !== 'string' || !book.id.trim()
+                    || (book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'));
+                const incomplete = unreadableRow || (hasKnownPublishedWork && knownPublishedIds.length === 0)
                     || knownPublishedIds.some(id => !statusConfirmed.has(id));
                 if (!readable.length && incomplete) {
-                    setProfileLoadError('Your published stories are missing from this list. Try loading them again.');
+                    setProfileLoadError(unreadableRow ? 'WordWeft couldn’t confirm your published work from this list. Try loading it again.' : 'Your published stories are missing from this list. Try loading them again.');
                     return;
                 }
                 setPortfolioIncomplete(incomplete);
