@@ -107,12 +107,13 @@ interface NotificationBellProps {
     isLoading: boolean;
     error?: string;
     olderLoadError?: boolean;
+    failedReadNoticeId?: string | null;
     onRetry?: () => void;
 }
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({
     unreadCount, unreadCountStatus, notifications, listIncomplete, olderNotice, onMarkRead, onMarkAllRead, isMarkingAllRead, onNavigate,
-    hasMore, onLoadMore, isLoading, error, olderLoadError, onRetry,
+    hasMore, onLoadMore, isLoading, error, olderLoadError, failedReadNoticeId, onRetry,
 }) => {
     const [retryingFailedList, setRetryingFailedList] = useState<'all' | 'older' | null>(null);
     useEffect(() => { if (!isLoading) setRetryingFailedList(null); }, [isLoading]);
@@ -202,7 +203,14 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         };
     }, []);
 
-    const retryAlert = error && <div className="v2-notifications-error" role="alert"><p id="notification-preview-retry-error">{olderLoadError ? 'Couldn’t load earlier activity.' : error}</p>{onRetry && <button type="button" aria-describedby="notification-preview-retry-error" aria-label={olderLoadError ? "Retry loading earlier notifications" : undefined} data-notice-retry onClick={event => {
+    const retrySingleRead = error === 'That notification could not be marked as read. Try again.' &&
+        notifications.some(notice => notice.id === failedReadNoticeId && notice.read === false) ? failedReadNoticeId : null;
+    const retryAlert = error && <div className="v2-notifications-error" role="alert"><p id="notification-preview-retry-error">{olderLoadError ? 'Couldn’t load earlier activity.' : error}</p>{(onRetry || retrySingleRead) && <button type="button" aria-describedby="notification-preview-retry-error" aria-label={olderLoadError ? "Retry loading earlier notifications" : undefined} data-notice-retry onClick={event => {
+        if (retrySingleRead) {
+            if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardReadRow.current = retrySingleRead;
+            onMarkRead(retrySingleRead);
+            return;
+        }
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
             if (olderLoadError) {
                 keyboardLoad.current = {
@@ -216,8 +224,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
             }
         }
         setRetryingFailedList(olderLoadError ? 'older' : 'all');
-        onRetry();
-    }} disabled={isLoading}>{olderLoadError ? 'Retry' : 'Reload notifications'}</button>}</div>;
+        onRetry?.();
+    }} disabled={isLoading}>{olderLoadError ? 'Retry' : retrySingleRead ? 'Retry marking as read' : 'Reload notifications'}</button>}</div>;
 
     return <>
         <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setBlockedLink(""); setIsOpen(true); }}

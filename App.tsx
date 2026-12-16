@@ -802,6 +802,7 @@ const App: React.FC = () => {
                 isLoading={notif.isLoading}
                 error={notif.loadMoreError ? 'Earlier notifications could not be loaded.' : notif.error}
                 olderLoadError={notif.loadMoreError}
+                failedReadNoticeId={notif.failedReadNoticeId}
                 onRetry={notif.loadMoreError ? notif.loadMore : notif.refresh}
               />
             ) : undefined
