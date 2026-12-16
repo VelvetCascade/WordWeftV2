@@ -113,6 +113,7 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
     }}>Clear idea</button>}<p id="feedback-ideas-update" role="status" className="wv-hint [overflow-wrap:anywhere]">{ideaUpdate && <><bdi dir="auto">{ideaUpdate.name}</bdi>{ideaUpdate.action === "added" ? " added to your ideas." : " removed from your ideas."}</>}</p>{alreadyAdded && matchesExistingTag && <p id="feedback-feature-duplicate" role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
+const unconfirmedFeedback = 'WordWeft couldn’t confirm your feedback. Your draft is still here.';
 type FeedbackReceipt = 'pending' | 'sent' | 'failed';
 const feedbackReceipts = new Map<string, FeedbackReceipt>();
 const feedbackReceiptListeners = new Set<() => void>();
@@ -277,7 +278,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
         try {
             const receipt = await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${sendsPerformanceDetails ? performanceDetails : ''}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
             if (typeof receipt?.id !== 'string' || !receipt.id.trim()) {
-                throw new Error('WordWeft couldn’t confirm your feedback. Your draft is still here.');
+                throw new Error(unconfirmedFeedback);
             }
             if (receiptKey) updateFeedbackReceipt(receiptKey, 'sent');
             else setLocalSubmitted(true);
@@ -339,7 +340,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                         firstAnswer?.focus({ preventScroll: true });
                         firstAnswer?.scrollIntoView({ block: 'center' });
                     }}>Go to the first question</button></div>}
-                    {(error || receipt === 'failed') && <p id="feedback-send-error" ref={errorRef} tabIndex={-1} dir="auto" className="wv-error text-start [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error || 'Your feedback wasn’t sent. Your answers are still here.'}</p>}
+                    {(error || receipt === 'failed') && <p id="feedback-send-error" ref={errorRef} tabIndex={-1} dir="auto" className="wv-error text-start [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error || unconfirmedFeedback}</p>}
                     <div className="wv-feedback-submit"><p id="feedback-send-guidance" role={isSubmitting ? "status" : undefined} className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : !hasFeedback && !showMinimumResponse ? 'Answer at least one question before sending. Your responses are shared with the WordWeft team.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" aria-describedby={(error || receipt === 'failed') ? 'feedback-send-error feedback-send-guidance' : 'feedback-send-guidance'} aria-busy={isSubmitting || undefined} onClick={event => {
                         if (isSubmitting) { event.preventDefault(); return; }
                         // Enter in a single-line answer can implicitly click this button,
