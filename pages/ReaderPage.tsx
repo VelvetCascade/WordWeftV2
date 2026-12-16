@@ -902,7 +902,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [lineHeight, setLineHeight] = useState(initialReaderPreferences.lineHeight);
     const [scrollProgress, setScrollProgress] = useState(0);
     const displayScrollProgress = Math.min(scrollProgress < 100 ? 99 : 100, Math.round(scrollProgress));
-    const displayScrollPercent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(displayScrollProgress / 100);
+    const scrollPercentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 });
+    const onePercent = scrollPercentFormat.format(.01);
+    const underOnePercent = scrollProgress > 0 && scrollProgress < 1;
+    const displayScrollPercent = underOnePercent ? `Less than ${onePercent}` : scrollPercentFormat.format(displayScrollProgress / 100);
     const [readingProgress, setReadingProgress] = useState<BookProgress | null>(null);
     const [isStoryBibleOpen, setIsStoryBibleOpen] = useState(false);
     const [confirmedBibleChapters, setConfirmedBibleChapters] = useState('');
@@ -3281,7 +3284,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 })}</nav>
                 <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollPercent} of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" aria-valuetext={`${displayScrollPercent} of this chapter`} /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
             </aside>
-            {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span>{displayScrollPercent}</span><i><span style={{ height: `${scrollProgress}%` }} /></i>{readingMinutes !== null && <small>{readingMinutes.toLocaleString()} min</small>}</>}</aside>}
+            {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span aria-label={displayScrollPercent}>{underOnePercent ? `<${onePercent}` : displayScrollPercent}</span><i><span style={{ height: `${scrollProgress}%` }} /></i>{readingMinutes !== null && <small>{readingMinutes.toLocaleString()} min</small>}</>}</aside>}
 
             {/* Discussion Section (Bottom) */}
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
