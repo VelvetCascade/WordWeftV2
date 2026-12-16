@@ -84,8 +84,14 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const [tags, setTags] = useState(savedStoryTagsText);
     const [coverUrl, setCoverUrl] = useState(book.coverUrl);
     const [coverFileId, setCoverFileId] = useState<string | null>(book.coverFileId || null);
-    const [category, setCategory] = useState(book.category || '');
-    const customCategory = book.category && !BOOK_CATEGORIES.includes(book.category) ? book.category : null;
+    const savedCategory = typeof book.category === 'string' ? book.category.trim() : '';
+    const savedCustomCategory = savedCategory && !BOOK_CATEGORIES.includes(savedCategory) ? savedCategory : '';
+    const [category, setCategory] = useState(savedCustomCategory ? 'Other' : savedCategory);
+    const [customCategory, setCustomCategory] = useState(savedCustomCategory);
+    const [customCategoryError, setCustomCategoryError] = useState(false);
+    const customCategoryInput = useRef<HTMLInputElement>(null);
+    const needsCustomCategory = category === 'Other' && savedCategory !== 'Other';
+    const categoryForSave = category === 'Other' ? customCategory.trim() || (savedCategory === 'Other' ? 'Other' : '') : category;
     const [readingStatus, setReadingStatus] = useState<StoryStatus>(book.readingStatus || 'Ongoing');
     const readingStatusKnown = readingStatus === 'Ongoing' || readingStatus === 'Hiatus' || readingStatus === 'Completed';
     const rawDisclosure: unknown = book.isAIGenerated;
@@ -119,9 +125,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         editedTagKeys.add(key);
         return true;
     });
-    const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
-    const initialDetails = { title: savedTitle, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: book.category || '', readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: savedDisclosure };
-    const isDirty = JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
+    const draftDetails = { title, description, summary, tags: parsedTags, coverUrl, coverFileId, category: categoryForSave, readingStatus, genres, ageRating, contentWarnings, customDisclaimer, isAIGenerated };
+    const initialDetails = { title: savedTitle, description: book.description || '', summary: book.summary || '', tags: savedStoryTags, coverUrl: book.coverUrl, coverFileId: book.coverFileId || null, category: savedCategory, readingStatus: book.readingStatus || 'Ongoing', genres: book.genres || [], ageRating: book.ageRating || 'ALL_AGES', contentWarnings: book.contentWarnings || [], customDisclaimer: book.customDisclaimer || '', isAIGenerated: savedDisclosure };
+    const isDirty = (needsCustomCategory && !customCategory.trim()) || JSON.stringify(draftDetails) !== JSON.stringify(initialDetails);
     const requestClose = () => { if (isSaving || isCoverUploading) return; if (isDirty) setDiscardDestination('close'); else onClose(); };
     const dialogRef = useDialog(isOpen, requestClose, !isSaving && !isCoverUploading);
     useEffect(() => {
@@ -160,7 +166,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setDiscardDestination(null);
             setCoverUrl(book.coverUrl);
             setCoverFileId(book.coverFileId || null);
-            setCategory(book.category || '');
+            setCategory(savedCustomCategory ? 'Other' : savedCategory);
+            setCustomCategory(savedCustomCategory);
+            setCustomCategoryError(false);
             setReadingStatus(book.readingStatus || 'Ongoing');
             setGenres(book.genres || []);
             setAllGenres([]);
@@ -224,6 +232,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             titleInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
             return;
         }
+        if (needsCustomCategory && !customCategory.trim()) {
+            setCustomCategoryError(true);
+            customCategoryInput.current?.focus();
+            return;
+        }
         if (RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
             setSaveError(`This story contains chapters requiring at least ${minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}. Choose that rating or higher.`);
             return;
@@ -242,7 +255,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                 tags: parsedTags,
                 coverUrl,
                 coverFileId,
-                category,
+                category: categoryForSave,
                 readingStatus,
                 genres,
                 ageRating,
@@ -370,20 +383,24 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             <label htmlFor="story-details-category" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Category</label>
                             <select
                                 id="story-details-category"
-                                aria-describedby={customCategory ? "story-details-custom-category" : undefined}
                                 value={category}
-                                onChange={e => setCategory(e.target.value)}
+                                onChange={e => { setCategory(e.target.value); setCustomCategoryError(false); }}
                                 className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich appearance-none bg-[url('data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%236b7280%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5.293%207.293a1%201%200%20011.414%200L10%2010.586l3.293-3.293a1%201%200%20111.414%201.414l-4%204a1%201%200%2001-1.414%200l-4-4a1%201%200%20010-1.414z%22%20clip-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E')] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat"
                             >
                                 <option value="">Select a category...</option>
-                                {customCategory && <option value={customCategory}>Custom category</option>}
                                 {BOOK_CATEGORIES.map(cat => (
                                     <option key={cat} value={cat}>{cat}</option>
                                 ))}
                             </select>
-                            {customCategory && <p id="story-details-custom-category" className="mt-1 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
-                                Saved custom category: <bdi dir="auto">{customCategory}</bdi>
-                            </p>}
+                            {category === 'Other' && <div className="mt-3">
+                                <label htmlFor="story-details-custom-category" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Custom format</label>
+                                <input id="story-details-custom-category" ref={customCategoryInput} dir="auto" value={customCategory} required={needsCustomCategory}
+                                    aria-invalid={customCategoryError || undefined} aria-describedby={customCategoryError ? 'story-details-custom-hint story-details-custom-error' : 'story-details-custom-hint'}
+                                    onInvalid={() => setCustomCategoryError(true)} onChange={event => { setCustomCategory(event.target.value); setCustomCategoryError(false); }}
+                                    className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border" placeholder="e.g., Verse serial" />
+                                <p id="story-details-custom-hint" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Enter the name of the format readers should see.</p>
+                                {customCategoryError && <p id="story-details-custom-error" className="mt-1 text-xs font-semibold text-danger dark:text-red-300" role="alert">Enter a custom format name.</p>}
+                            </div>}
                         </div>
                         <div>
                             <label htmlFor="story-details-status" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Story status</label>
