@@ -31,10 +31,14 @@ const getNotificationIcon = (type: string): string => {
     }
 };
 
-export const NotificationToast: React.FC<NotificationToastProps> = ({ notification, onDismiss, onNavigate }) => {
+export const NotificationToast: React.FC<NotificationToastProps> = ({ notification: incomingNotification, onDismiss, onNavigate }) => {
     const [isVisible, setIsVisible] = useState(false);
     const [isHovered, setIsHovered] = useState(false);
     const [hasFocus, setHasFocus] = useState(false);
+    const [heldNotification, setHeldNotification] = useState<AppNotification | null>(null);
+    const toast = useRef<HTMLDivElement>(null);
+    // A live update must not change the target of a link the reader is already using.
+    const notification = incomingNotification && (isHovered || hasFocus ? heldNotification ?? incomingNotification : incomingNotification);
     const [blockedDestination, setBlockedDestination] = useState<string | null>(null);
     const [pageHidden, setPageHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
     useEffect(() => {
@@ -93,6 +97,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
             setIsVisible(false);
             setIsHovered(false);
             setHasFocus(false);
+            setHeldNotification(null);
         }
     }, [notification]);
 
@@ -114,9 +119,20 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
             dismissButton.current?.focus({ preventScroll: true });
         }
     }, [notification, hasFocus]);
+    const dismissDisplayed = () => {
+        if (incomingNotification && notification !== incomingNotification) {
+            // Let the latest banner take its turn, without reusing the focused link for a new target.
+            const active = document.activeElement;
+            if (active instanceof HTMLElement && toast.current?.contains(active)) active.blur();
+            setHasFocus(false);
+            setHeldNotification(isHovered ? incomingNotification : null);
+        } else {
+            onDismiss();
+        }
+    };
     const dismissFromKeyboard = () => {
         const previous = previousFocus.current;
-        onDismiss();
+        dismissDisplayed();
         requestAnimationFrame(() => {
             if (document.activeElement === document.body && previous?.isConnected) previous.focus({ preventScroll: true });
         });
@@ -177,16 +193,22 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     const Body = href ? 'a' : 'div';
 
     return (
-            <div className="ww-notification-toast" data-visible={isVisible} aria-hidden={pausedForCurrentView || undefined} inert={pausedForCurrentView}
+            <div ref={toast} className="ww-notification-toast" data-visible={isVisible} aria-hidden={pausedForCurrentView || undefined} inert={pausedForCurrentView}
                 style={pausedForCurrentView ? { visibility: 'hidden' } : undefined} onKeyDown={event => {
                 if (event.key !== 'Escape' || event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
                 event.preventDefault();
                 event.stopPropagation();
                 dismissFromKeyboard();
             }}
-                onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}
+                onMouseEnter={() => {
+                    if (!hasFocus) setHeldNotification(notification);
+                    setIsHovered(true);
+                }} onMouseLeave={() => setIsHovered(false)}
                 onFocusCapture={event => {
-                    if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) previousFocus.current = event.relatedTarget;
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                        if (!isHovered && !hasFocus) setHeldNotification(notification);
+                        previousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+                    }
                     setHasFocus(true);
                 }}
                 onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false); }}>
@@ -200,7 +222,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                         setBlockedDestination(notification.id);
                         return;
                     }
-                    onDismiss();
+                    dismissDisplayed();
                     if (target.name === 'reader' && target.chapterId && (notification.type === 'NEW_COMMENT' || notification.type === 'COMMENT_REPLY')) {
                         navigatePath(href);
                     } else onNavigate(target);
@@ -235,7 +257,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                             return;
                         }
                         if (window.location.pathname === '/notifications' && event.detail === 0) document.getElementById('main-content')?.focus();
-                        onDismiss();
+                        dismissDisplayed();
                         navigatePath('/notifications');
                     }}>View notifications</a></small>}
                 </span>
@@ -244,7 +266,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 {/* Close button */}
                 <button
                     ref={dismissButton} type="button" className="ww-notification-toast-dismiss" aria-label="Dismiss notification"
-                    onClick={(e) => { e.stopPropagation(); if (e.detail === 0) dismissFromKeyboard(); else onDismiss(); }}
+                    onClick={(e) => { e.stopPropagation(); if (e.detail === 0) dismissFromKeyboard(); else dismissDisplayed(); }}
                 >
                     ×
                 </button>
