@@ -81,8 +81,18 @@ function revealAnalyticsTable(table: HTMLElement, moveFocus: boolean) {
     table.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
 }
 
+/** Keep the keyboard reader in this table when its shortcut is about to disappear. */
+function keepAnalyticsTableFocus(table: HTMLDivElement, shortcut: HTMLButtonElement | null, clips: boolean) {
+    if (clips || !shortcut || document.activeElement !== shortcut) return;
+    table.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+        if (table.isConnected && document.activeElement === table) revealAnalyticsTable(table, false);
+    });
+}
+
 const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) => {
     const region = React.useRef<HTMLDivElement>(null);
+    const columnShortcut = React.useRef<HTMLButtonElement>(null);
     const [hasOverflow, setHasOverflow] = useState(false);
     const [atLastColumns, setAtLastColumns] = useState(false);
     const syncScrollEnd = (element: HTMLElement) =>
@@ -93,7 +103,9 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
         const table = element?.querySelector('table');
         if (!element || !table) return;
         const measure = () => {
-            setHasOverflow(element.scrollWidth > element.clientWidth + 1);
+            const clips = element.scrollWidth > element.clientWidth + 1;
+            keepAnalyticsTableFocus(element, columnShortcut.current, clips);
+            setHasOverflow(clips);
             syncScrollEnd(element);
         };
         measure();
@@ -109,7 +121,7 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
     return <>
         {hasOverflow && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p id="ww-funnel-scroll-hint" className="text-xs text-text-body dark:text-dark-text-body" role="status">{atLastColumns ? "Showing the last columns. Scroll back for earlier statistics." : "Scroll sideways to see more columns."}</p>
-            <button type="button" aria-controls="ww-funnel-scroll-region" className="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-dark-border" onClick={event => {
+            <button ref={columnShortcut} type="button" aria-controls="ww-funnel-scroll-region" className="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-dark-border" onClick={event => {
                 const element = region.current;
                 if (!element) return;
                 element.scrollTo({
@@ -119,7 +131,7 @@ const ChapterFunnelScroll: React.FC<React.PropsWithChildren> = ({ children }) =>
                 revealAnalyticsTable(element, event.detail === 0 && document.activeElement === event.currentTarget);
             }}>{atLastColumns ? 'Back to first columns' : 'Show last columns'}</button>
         </div>}
-        <div id="ww-funnel-scroll-region" ref={region} onScroll={event => syncScrollEnd(event.currentTarget)} className="ww-funnel-table-wrap scroll-mt-[112px]" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={hasOverflow ? 0 : undefined}>
+        <div id="ww-funnel-scroll-region" ref={region} onScroll={event => syncScrollEnd(event.currentTarget)} className="ww-funnel-table-wrap scroll-mt-[112px]" role="region" aria-label="Chapter reader statistics" aria-describedby={hasOverflow ? 'ww-funnel-scroll-hint' : undefined} tabIndex={hasOverflow ? 0 : -1}>
             {children}
         </div>
     </>;
@@ -180,6 +192,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         return saved?.path === routePath() && saved.newestFirst === true;
     });
     const dailyTable = React.useRef<HTMLDivElement>(null);
+    const dailyColumnShortcut = React.useRef<HTMLButtonElement>(null);
     const [dailyTableClips, setDailyTableClips] = useState(false);
     const [dailyRowsClip, setDailyRowsClip] = useState(false);
     const [dailyTableEnd, setDailyTableEnd] = useState(false);
@@ -187,7 +200,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const table = dailyTable.current;
         if (!showDailyData || !table) { setDailyTableClips(false); setDailyRowsClip(false); return; }
         const measure = () => {
-            setDailyTableClips(table.scrollWidth > table.clientWidth + 1);
+            const clips = table.scrollWidth > table.clientWidth + 1;
+            keepAnalyticsTableFocus(table, dailyColumnShortcut.current, clips);
+            setDailyTableClips(clips);
             setDailyRowsClip(table.scrollHeight > table.clientHeight + 1);
         };
         measure();
@@ -675,7 +690,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             </button>}
                             {dailyTableClips && <div className="my-2 flex flex-wrap items-center gap-x-3">
                                 <p id="ww-daily-scroll-hint" className="text-sm">Scroll sideways to see chapter releases.</p>
-                                <button type="button" aria-controls="ww-analytics-daily-table" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                <button ref={dailyColumnShortcut} type="button" aria-controls="ww-analytics-daily-table" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                                     const table = dailyTable.current;
                                     if (!table) return;
                                     table.scrollLeft = dailyTableEnd ? 0 : table.scrollWidth * (getComputedStyle(table).direction === 'rtl' ? -1 : 1);
@@ -686,7 +701,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             </div>}
                             {dailyRowsClip && <p id="ww-daily-row-scroll-hint" className="my-2 text-sm">Scroll down within the table to see more dates.</p>}
                             {releaseDataIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter releases couldn’t be dated. Confirmed releases are still shown.</p>}
-                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; const offset = Math.abs(table.scrollLeft); setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={[dailyTableClips && "ww-daily-scroll-hint", dailyRowsClip && "ww-daily-row-scroll-hint"].filter(Boolean).join(" ") || undefined} tabIndex={dailyTableClips || dailyRowsClip ? 0 : undefined} className="ww-trend-table-scroll scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                            <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; const offset = Math.abs(table.scrollLeft); setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={[dailyTableClips && "ww-daily-scroll-hint", dailyRowsClip && "ww-daily-row-scroll-hint"].filter(Boolean).join(" ") || undefined} tabIndex={dailyTableClips || dailyRowsClip ? 0 : -1} className="ww-trend-table-scroll scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
                                 <thead><tr><th scope="col" aria-sort={newestDailyFirst ? "descending" : "ascending"}>Date (UTC)</th><th scope="col">Readers</th><th scope="col">Chapter views</th><th scope="col">Chapter releases</th></tr></thead>
