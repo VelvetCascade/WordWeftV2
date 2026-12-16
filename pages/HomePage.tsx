@@ -717,11 +717,26 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const [discoveryIncomplete, setDiscoveryIncomplete] = useState(false);
   const [discoveryRetry, setDiscoveryRetry] = useState<'idle' | 'pending' | 'failed'>('idle');
   const retryMissingDiscovery = useRef(false);
+  const keyboardMissingStoryRetry = useRef<HTMLButtonElement | null>(null);
   const [attempt, setAttempt] = useState(0);
   const storiesHeading = useRef<HTMLHeadingElement>(null);
   const initialRetryButton = useRef<HTMLButtonElement>(null);
   const firstRecoveredStory = useRef<HTMLAnchorElement>(null);
   const focusAfterInitialRetry = useRef(false);
+  useLayoutEffect(() => {
+    const trigger = keyboardMissingStoryRetry.current;
+    if (!trigger || isLoading) return;
+    keyboardMissingStoryRetry.current = null;
+    const active = document.activeElement;
+    if (trigger.isConnected) {
+      if (active === trigger) revealPlanningFieldFeedback(trigger, 'home-missing-stories');
+      return;
+    }
+    if (active !== document.body && active !== trigger) return;
+    const destination = firstRecoveredStory.current ?? storiesHeading.current;
+    destination?.focus({ preventScroll: true });
+    destination?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [isLoading, discoveryIncomplete, books]);
   useLayoutEffect(() => {
     if (isLoading || !focusAfterInitialRetry.current) return;
     focusAfterInitialRetry.current = false;
@@ -1062,9 +1077,9 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         <p role="status" id="home-missing-stories" className="wv-hint">{discoveryRetry === 'pending' ? 'Retrying missing stories. The available stories are still below.'
           : discoveryRetry === 'failed' ? 'The missing stories still couldn’t be loaded. Your earlier results are still below.'
           : 'Some stories couldn’t be shown. The available stories are below.'}</p>
-        <button type="button" className="v2-button secondary" aria-describedby="home-missing-stories" aria-disabled={isLoading || undefined} aria-busy={discoveryRetry === 'pending' || undefined} onClick={event => {
+        <button type="button" className="v2-button secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby="home-missing-stories" aria-disabled={isLoading || undefined} aria-busy={discoveryRetry === 'pending' || undefined} onClick={event => {
           if (isLoading || retryMissingDiscovery.current) return;
-          if (event.detail === 0 && document.activeElement === event.currentTarget) storiesHeading.current?.focus({ preventScroll: true });
+          keyboardMissingStoryRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
           retryMissingDiscovery.current = true;
           setAttempt(value => value + 1);
         }}>Retry missing stories</button>
