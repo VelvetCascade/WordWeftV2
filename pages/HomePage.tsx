@@ -375,10 +375,13 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
     }} onKeyDown={event => {
       if (event.defaultPrevented || event.key !== 'Escape' || !showDropdown || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
-        !suggestionsRef.current?.contains(event.target as Node)) return;
+        composingQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+        !(event.target instanceof HTMLElement) ||
+        !(suggestionsRef.current?.contains(event.target) || event.target.matches('.hero-search-clear, .hero-search-submit'))) return;
       event.preventDefault();
+      if (event.repeat) return;
       inputRef.current?.focus({ preventScroll: true });
+      revealInlineSearchField();
       setIsFocused(false);
       setSelectedIndex(-1);
     }}>
