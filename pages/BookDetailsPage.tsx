@@ -1577,7 +1577,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setReviewsLoading(true);
         setReviewsError('');
         setPartialReviews(false);
-        api.getBookReviews(bookId).then(result => {
+        api.getBookReviews(bookId, reviewsAttempt > 0).then(result => {
             if (!active) return;
             if (!Array.isArray(result)) throw new Error('Reviews could not be loaded.');
             const readable = result.filter(review => review && typeof review.id === 'string' && review.id.trim()
@@ -2556,11 +2556,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     setReviewsAttempt(value => value + 1);
                                 }}>Retry missing reviews</button>
                             </div>}
-                            {!reviewsLoading && !reviewsError && allReviews.length === 0 && (
-                                <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">{(readStoryCounter(book.reviewsCount) ?? 0) > 0
-                                    ? 'No reviews are available to read right now, though the story summary lists reviews.'
-                                    : 'No reviews yet. Be the first to share what you thought of this story.'}</p>
-                            )}
+                            {!reviewsLoading && !reviewsError && !partialReviews && allReviews.length === 0 && (reviewTotal !== null && reviewTotal > 0 ? (
+                                <div className="ww-section-retry">
+                                    <p id="story-reviews-empty-mismatch" role="status">No reviews are available to read right now, though the story summary lists reviews.</p>
+                                    <button type="button" ref={reviewRetryButton} className="v2-button secondary min-h-11" aria-describedby="story-reviews-empty-mismatch" onClick={event => {
+                                        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                            keyboardReviewRetry.current = { bookId, viewerId: storyViewerId, trigger: event.currentTarget };
+                                        }
+                                        setReviewsAttempt(value => value + 1);
+                                    }}>Retry reviews</button>
+                                </div>
+                            ) : (
+                                <p className="mb-4 text-sm text-text-body dark:text-dark-text-body" role="status">No reviews yet. Be the first to share what you thought of this story.</p>
+                            ))}
                             {((!reviewsLoading && !reviewsError && !reviewPresenceUnconfirmed) || currentUserReview) && <div className="ww-story-review-entry">
                                 {!currentUser ? <div><p>Sign in to share your thoughts on this story.</p><button type="button" ref={node => { storySignInActions.current.review = node; }} data-story-review-sign-in onClick={event => {
                                     rememberStorySignIn(event, 'review');
