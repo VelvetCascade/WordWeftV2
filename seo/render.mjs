@@ -398,7 +398,7 @@ export function renderPublicBody(route, data) {
   const summarySource = typeof book.summary === 'string' ? book.summary : '';
   const descriptionSource = typeof book.description === 'string' ? book.description : '';
   const summary = paragraphs(summarySource, { preserveLines: true });
-  const description = plainText(descriptionSource) !== plainText(summarySource) ? paragraphs(descriptionSource) : '';
+  const description = plainText(descriptionSource) !== plainText(summarySource) ? paragraphs(descriptionSource, { preserveLines: true }) : '';
   const about = description ? `<section><h2>About this story</h2>${description}</section>` : '';
   const chapterCount = `${incompleteChapterList ? 'At least ' : ''}${chapters.length.toLocaleString('en')} published ${chapters.length === 1 ? 'chapter' : 'chapters'}`;
   const chapterList = incompleteChapterList ? 'ul' : 'ol';
