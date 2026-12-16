@@ -54,8 +54,12 @@ function InboxReaderMessage({ text, context }: { text: string; context: string }
         keyboardToggle.current = null;
         if (!trigger || document.activeElement !== trigger) return;
         const target = expanded ? messageRef.current : toggleRef.current;
-        target?.focus({ preventScroll: true });
-        target?.scrollIntoView({ block: expanded ? 'start' : 'center', behavior: 'instant' });
+        if (!target) return;
+        target.focus({ preventScroll: true });
+        if (expanded) {
+            const safeTop = Math.max(window.visualViewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 8;
+            window.scrollBy({ top: target.getBoundingClientRect().top - safeTop, behavior: 'instant' });
+        } else target.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [expanded]);
     return <>
         <p ref={messageRef} id={messageId} dir="auto" onKeyDown={closeFromKeyboard} tabIndex={shortened && expanded ? -1 : undefined}
