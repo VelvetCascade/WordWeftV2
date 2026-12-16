@@ -2339,7 +2339,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const entries = onlyReleased ? matches.filter(({ chapter, index }) =>
             chapter.status === 'published' || (showCurrentException && index === currentChapterIndex)) : matches;
         const hasAvailableChapter = entries.some(({ chapter }) => chapter.status === 'published');
-        const hiddenUnreleasedMatches = Boolean(query && onlyReleased && !entries.length && matches.length);
+        const hiddenMatchCount = query && onlyReleased ? matches.length - entries.length : 0;
+        const hiddenUnreleasedMatches = hiddenMatchCount > 0 && !entries.length;
         const releaseStatusUnknown = (status: string) => !['published', 'draft', 'scheduled'].includes(status);
         const unreleasedMatches = query ? entries.filter(({ chapter }) => chapter.status === 'draft' || chapter.status === 'scheduled').length : 0;
         const unknownReleaseMatches = query ? entries.filter(({ chapter }) => releaseStatusUnknown(chapter.status)).length : 0;
@@ -2508,10 +2509,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <span id="reader-toc-search-shortcut" className="sr-only">{!query ? 'Press Down Arrow to focus the first available chapter.'
                             : hasAvailableChapter ? 'Press Enter or Down Arrow to focus the first available chapter in these results.'
                             : 'Press Enter or Down Arrow to go to the search result message.'}</span>
-                        {query && <p id="reader-toc-search-result" tabIndex={-1} role="status" className="rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>{book.chapterRosterIncomplete ? 'No matches in the chapters shown for' : 'No chapters match'} <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}`}
+                        {query && <p id="reader-toc-search-result" tabIndex={-1} role="status" className="rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{entries.length === 0 ? hiddenUnknownReleases ? <>No confirmed released chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : hiddenUnreleasedMatches ? <>Only unreleased chapters match <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : <>{book.chapterRosterIncomplete ? 'No matches in the chapters shown for' : 'No chapters match'} <bdi dir="auto">“{contentsQuery.trim()}”</bdi>.</> : `${entries.length.toLocaleString()} ${entries.length === 1 ? 'matching chapter' : 'matching chapters'}${hiddenMatchCount > 0 ? ' shown' : ''}`}
+                            {entries.length > 0 && hiddenMatchCount > 0 && ` · ${hiddenMatchCount.toLocaleString()} hidden by Released only`}
                             {unreleasedMatches > 0 && (entries.length === 1 ? ' · Not released yet' : ` · ${unreleasedMatches.toLocaleString()} not released yet`)}
                             {unknownReleaseMatches > 0 && (entries.length === 1 ? ' · Release status unavailable' : ` · ${unknownReleaseMatches.toLocaleString()} with release status unavailable`)}</p>}
-                        {hiddenUnreleasedMatches && <button type="button" onClick={event => {
+                        {hiddenMatchCount > 0 && <button type="button" onClick={event => {
                             setReleasedContentsBook(null);
                             if (event.detail === 0) {
                                 const search = contentsSearchInput.current;
@@ -2520,8 +2522,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     if (search && document.activeElement === search) search.scrollIntoView({ block: 'center', behavior: 'instant' });
                                 });
                             }
-                        }}>{hiddenUnknownReleases ? 'Show all matching chapters' : 'Show unreleased matches'}</button>}
-                        {query && !hasAvailableChapter && !hiddenUnreleasedMatches && <button type="button" onClick={() => {
+                        }}>{!hiddenUnreleasedMatches || hiddenUnknownReleases ? 'Show all matching chapters' : 'Show unreleased matches'}</button>}
+                        {query && !hasAvailableChapter && hiddenMatchCount === 0 && <button type="button" onClick={() => {
                             contentsSearchInput.current?.focus();
                         }}>Edit chapter search</button>}
                     </div>}
