@@ -2927,9 +2927,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const storyComplete = allReleasedRead && endingStatus === 'completed' && !laterReleaseUnknown && !releaseTimePassed && !upcomingReleaseLabel && !calendarReleaseAnnouncement;
     const earlierUnfinishedIndex = currentUser && nextReleasedIndex < 0 && !allReleasedRead
         ? book.chapters.reduce((nearest, candidate, index) => {
-            const saved = knownChapterProgress(readingProgress?.chapters?.[candidate.id]?.progress);
+            const place = readingProgress?.chapters?.[candidate.id];
+            const saved = knownChapterProgress(place?.progress);
+            const offset = place?.scrollPosition;
+            // A saved place in a long chapter can round down to zero percent.
+            const hasSavedOffset = typeof offset === 'number' && Number.isFinite(offset) && offset > 0;
             return index < currentChapterIndex && candidate.status === 'published'
-                && saved !== null && saved > 0 && saved < 90 ? index : nearest;
+                && saved !== null && saved < 90 && (saved > 0 || hasSavedOffset) ? index : nearest;
         }, -1) : -1;
     const earlierUnfinished = book.chapters[earlierUnfinishedIndex];
     const earlierUnfinishedTitle = knownChapterTitle(earlierUnfinished?.title);
