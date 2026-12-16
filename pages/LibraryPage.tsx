@@ -341,6 +341,26 @@ const libraryQueryPaste = (event: React.ClipboardEvent<HTMLInputElement>, limit:
 
 const LIBRARY_BATCH_SIZE = 20;
 const LIBRARY_SELECTION_LIMIT = 100;
+
+function canViewMatureLibraryStories(user: User) {
+    return user.allowMatureContent === true && (!user.dateOfBirth || matureStoryAgeEligibility(user.dateOfBirth) === true);
+}
+
+function readLibraryOrganization(user: User, entry: LibraryEntryState | null) {
+    if (!entry || entry.shelfUnavailable || !isCurrentHistoryTraversal()) return null;
+    const state = readHistoryState();
+    const destination = state.wordWeftLibraryReturn;
+    const saved = destination?.organization;
+    if (!saved || !state.wordWeftEntryId || destination.entryId !== state.wordWeftEntryId || destination.userId !== user.id
+        || destination.shelfId !== entry.shelfId || destination.view !== entry.view || destination.query !== entry.query
+        || !Array.isArray(saved.selectedIds)) return null;
+    const canViewMature = canViewMatureLibraryStories(user);
+    const savedBookIds = new Set(user.library.filter(shelf => shelf.id !== '1')
+        .flatMap(shelf => shelf.books.filter(book => canViewMature || !isMatureBook(book)).map(book => book.id)));
+    const selectedIds = [...new Set<string>(saved.selectedIds.filter((id: unknown): id is string =>
+        typeof id === 'string' && savedBookIds.has(id)))].slice(0, LIBRARY_SELECTION_LIMIT);
+    return { selectedIds, review: saved.review === true && selectedIds.length > 0, toolsOpen: saved.toolsOpen === true };
+}
 type ShelfChangePreview = { shelfId: string; shelfName: string; bookIds: string[]; previewStories: { title: string; author: string | null }[] };
 const ShelfStoryTitlePreview = ({ change }: { change: ShelfChangePreview }) => <span className="my-2 block">
     {change.previewStories.map(({ title, author }, index) => <span key={change.bookIds[index]} className="block">• <bdi dir="auto">{title}</bdi>{author && <> by <bdi dir="auto">{author}</bdi></>}</span>)}
@@ -350,6 +370,16 @@ const ShelfStoryTitlePreview = ({ change }: { change: ShelfChangePreview }) => <
 export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => void }> = ({ user, onUserUpdate }) => {
     const [allProgress, setAllProgress] = useState<Record<string, BookProgress>>({});
     const [entry] = useState(() => readLibraryEntry(user));
+    const [returnedOrganization] = useState(() => readLibraryOrganization(user, entry));
+    useEffect(() => {
+        if (!returnedOrganization || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const destination = state.wordWeftLibraryReturn;
+        if (!destination?.organization || destination.entryId !== state.wordWeftEntryId || destination.userId !== user.id) return;
+        // The restored controls own the selection now. Keep the separate focus record for Browser Back.
+        const { organization: _restored, ...returnFocus } = destination;
+        updateHistoryState({ wordWeftLibraryReturn: returnFocus });
+    }, [returnedOrganization, user.id]);
     const [activeShelfId, setActiveShelfId] = useState(entry?.shelfId ?? 'all');
     const [showUnavailableShelf, setShowUnavailableShelf] = useState(Boolean(entry?.shelfUnavailable));
     const [activeView, setActiveView] = useState<LibraryView>(entry?.view ?? 'reading');
@@ -520,9 +550,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     }, [user.id, activeShelfId, activeView, query, sort, shelfQuery, visibleBookCount]);
     const shelfSearchRef = React.useRef<HTMLInputElement>(null);
     const shelfNoMatchRef = React.useRef<HTMLParagraphElement>(null);
-    const [isOrganizing, setIsOrganizing] = useState(false);
-    const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
-    const [showSelectedOnly, setShowSelectedOnly] = useState(false);
+    const shelfToolsRef = React.useRef<HTMLDetailsElement>(null);
+    const [isOrganizing, setIsOrganizing] = useState(Boolean(returnedOrganization));
+    const [selectedBooks, setSelectedBooks] = useState<Set<string>>(() => new Set(returnedOrganization?.selectedIds));
+    const [showSelectedOnly, setShowSelectedOnly] = useState(Boolean(returnedOrganization?.review));
     const reviewingSelection = isOrganizing && showSelectedOnly && selectedBooks.size > 0;
     const selectionLimitReached = selectedBooks.size >= LIBRARY_SELECTION_LIMIT;
     const [bulkShelfId, setBulkShelfId] = useState('');
@@ -825,11 +856,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         return () => cancelAnimationFrame(frame);
     }, [actionStatus, isCreateShelfOpen]);
 
-    const matureContentAllowed = useMemo(() => {
-        if (user.allowMatureContent !== true) return false;
-        if (!user.dateOfBirth) return true;
-        return matureStoryAgeEligibility(user.dateOfBirth) === true;
-    }, [user.allowMatureContent, user.dateOfBirth]);
+    const matureContentAllowed = canViewMatureLibraryStories(user);
     const shelvesWithHiddenStories = useMemo(() => new Set(matureContentAllowed ? [] : user.library
         .filter(shelf => shelf.id !== '1' && shelf.books.some(isMatureBook))
         .map(shelf => shelf.id)), [matureContentAllowed, user.library]);
@@ -1314,7 +1341,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (!link || !bookId) return;
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftLibraryReturn: entryId
-            ? { entryId, userId: user.id, bookId, chapterId: link.dataset.libraryChapter, resumeAction: link.dataset.libraryResumeAction, shelfId: activeShelf.id, view: activeView, query, keyboard: event.detail === 0 && document.activeElement === link } : null });
+            ? { entryId, userId: user.id, bookId, chapterId: link.dataset.libraryChapter, resumeAction: link.dataset.libraryResumeAction, shelfId: activeShelf.id, view: activeView, query, keyboard: event.detail === 0 && document.activeElement === link,
+                ...(isOrganizing ? { organization: { selectedIds: [...selectedBooks], review: reviewingSelection, toolsOpen: shelfToolsRef.current?.open === true } } : {}) } : null });
     };
     useEffect(() => {
         if (isProgressLoading || !isCurrentHistoryTraversal()) return;
@@ -1600,7 +1628,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         }}>Edit shelf search</button>
                     </div>}
                 </>}
-                <details className="ww-library-section-tools group/shelf-tools" onKeyDown={event => {
+                <details ref={shelfToolsRef} open={returnedOrganization?.toolsOpen || undefined} className="ww-library-section-tools group/shelf-tools" onKeyDown={event => {
                     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                     event.preventDefault();
                     event.currentTarget.open = false;
