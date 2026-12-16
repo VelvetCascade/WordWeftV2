@@ -31,8 +31,18 @@ export function useDialog(open: boolean, onClose: () => void, dismissible = true
     dialogStack.push(identity);
     document.body.style.overflow = 'hidden';
     const controls = () => Array.from(ref.current?.querySelectorAll<HTMLElement>(
-      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]'
-    ) || []).filter(element => element.getClientRects().length && !element.closest('[hidden],[inert]'));
+      'a[href],button,input,select,textarea,details > summary:first-of-type,[tabindex="0"]'
+    ) || []).filter(element => {
+      if (!element.getClientRects().length || element.closest('[hidden],[inert]')
+        || element.matches(':disabled') || (element.hasAttribute('tabindex') && element.tabIndex < 0)) return false;
+      // A native summary itself is tabbable even if its disclosure is closed.
+      // Other descendants of a closed disclosure are not part of the tab loop.
+      for (let closed = element.closest('details:not([open])'); closed;
+        closed = closed.parentElement?.closest('details:not([open])') ?? null) {
+        if (!closed.querySelector(':scope > summary')?.contains(element)) return false;
+      }
+      return true;
+    });
     const dialog = ref.current;
     const originalMaxHeight = dialog?.style.getPropertyValue('max-height') || '';
     const originalPriority = dialog?.style.getPropertyPriority('max-height') || '';
