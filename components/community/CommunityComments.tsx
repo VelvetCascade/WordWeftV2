@@ -4,7 +4,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { Heart } from 'lucide-react';
 import * as api from '../../api/community';
 import type { CommunityComment, CommunityPost } from '../../types/community';
-import { canShowCommunityContent, commentVisibilityDelta, communityError, communityReplyTargetId, groupComments, mergeById, readCommunityCount, optimisticReaction, validateComment } from '../../utils/community';
+import { COMMUNITY_CONVERSATION_FRAGMENT_REPLACED, canShowCommunityContent, commentVisibilityDelta, communityError, communityReplyTargetId, groupComments, mergeById, readCommunityCount, optimisticReaction, validateComment } from '../../utils/community';
 import { ReportModal } from '../ReportModal';
 import { CommunityAuthor, CommunityEmpty, CommunityError, CommunityLoading, CommunityModal, useCommunitySession } from './CommunityShared';
 
@@ -440,10 +440,12 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   useEffect(() => {
     const update = () => { setLinkedId(readLinkedComment()); setCommentLinkInvalid(malformedCommentFragment()); };
     window.addEventListener('hashchange', update);
+    window.addEventListener(COMMUNITY_CONVERSATION_FRAGMENT_REPLACED, update);
     window.addEventListener('wordweft:navigate', update);
     window.addEventListener('popstate', update);
     return () => {
       window.removeEventListener('hashchange', update);
+      window.removeEventListener(COMMUNITY_CONVERSATION_FRAGMENT_REPLACED, update);
       window.removeEventListener('wordweft:navigate', update);
       window.removeEventListener('popstate', update);
     };

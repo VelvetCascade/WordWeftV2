@@ -110,3 +110,6 @@ export function composerDefaults(circles: Circle[], initialCircleId: string | un
   const circle = circles.find(item => item.id === initialCircleId) || circles.find(item => item.joined && item.allowedPostTypes.includes(type));
   return { circleId: circle?.id || '', type: !circle || circle.allowedPostTypes.includes(type) ? type : circle.allowedPostTypes[0] || 'UPDATE' };
 }
+
+// Same-discussion fragment replacements do not emit a browser hashchange.
+export const COMMUNITY_CONVERSATION_FRAGMENT_REPLACED = 'wordweft:community-conversation-fragment-replaced';

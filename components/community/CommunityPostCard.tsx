@@ -5,7 +5,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Heart, Bookmark, MessageCircle, MoreHorizontal, Pin, LockKeyhole, BookOpen, ArrowUpRight, ShieldAlert, Share2, Check } from 'lucide-react';
 import * as api from '../../api/community';
 import type { CommunityPost, PostModerationAction } from '../../types/community';
-import { readCommunityCount, communityVisibleWarnings, canShowCommunityContent, communityError, optimisticReaction, POST_LABELS, WARNING_LABELS } from '../../utils/community';
+import { COMMUNITY_CONVERSATION_FRAGMENT_REPLACED, readCommunityCount, communityVisibleWarnings, canShowCommunityContent, communityError, optimisticReaction, POST_LABELS, WARNING_LABELS } from '../../utils/community';
 import { ReportModal } from '../ReportModal';
 import { CommunityAuthor, CommunityModal, useCommunitySession } from './CommunityShared';
 import { CommunityComposer } from './CommunityComposer';
@@ -440,7 +440,10 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     heading.scrollIntoView({ block: 'start' });
     const destination = new URL(window.location.href);
     destination.hash = 'community-conversation';
-    if (window.location.hash !== destination.hash) window.history.replaceState(window.history.state, '', destination);
+    if (window.location.hash !== destination.hash) {
+      window.history.replaceState(window.history.state, '', destination);
+      window.dispatchEvent(new Event(COMMUNITY_CONVERSATION_FRAGMENT_REPLACED));
+    }
   };
   const menuOpensConversationHere = detail && showContent && !hidden;
   return <article data-community-post-key={detail ? undefined : encodeURIComponent(post.id)} className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>

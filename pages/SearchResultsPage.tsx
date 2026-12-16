@@ -494,8 +494,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             if (!nextFocus?.isConnected || document.activeElement !== document.body) return;
             if (keyboard) nextFocus.focus({ preventScroll: true });
             const label = target?.querySelector('h3') ?? nextFocus;
-            const bounds = label.getBoundingClientRect();
-            if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) label.scrollIntoView({ block: 'center', behavior: 'instant' });
+            const revealLabel = () => {
+                if (!label.isConnected || (keyboard && document.activeElement !== nextFocus)) return;
+                const bounds = label.getBoundingClientRect();
+                if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) label.scrollIntoView({ block: 'center', behavior: 'instant' });
+            };
+            // The app also reveals newly focused elements. For a tall result card,
+            // position its title after that generic focus adjustment has run.
+            if (keyboard && target) requestAnimationFrame(revealLabel);
+            else revealLabel();
         });
         return () => cancelAnimationFrame(frame);
     }, [results, activeTab, isLoading, searchError, viewerId, returnedPreviewResult]);
