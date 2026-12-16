@@ -68,7 +68,10 @@ const formatJoinDate = (dateStr?: string) => {
         const isCalendarValue = /^\d{4}-\d{2}-\d{2}(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)?$/u.test(normalized);
         if (isCalendarValue) date = parsedDay;
     }
-    if (!Number.isFinite(date.getTime())) return null;
+    const now = new Date();
+    const calendarOnly = /^\d{4}-\d{2}(?:-\d{2})?$/u.test(normalized);
+    const latest = calendarOnly ? Date.parse(now.toISOString().slice(0, 10)) : now.getTime() + 60_000;
+    if (!Number.isFinite(date.getTime()) || date.getTime() > latest) return null;
     return { label: date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' }), month: date.toISOString().slice(0, 7) };
 };
 
