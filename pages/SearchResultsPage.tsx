@@ -201,7 +201,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 const { total, page: sectionPage, totalPages } = section;
                 if (!Number.isSafeInteger(total) || total < (visible ?? 0)) return undefined;
                 const confirmedFinalPage = Number.isSafeInteger(sectionPage) && Number.isSafeInteger(totalPages)
-                    && sectionPage > 0 && sectionPage === totalPages - 1;
+                    && (sectionPage > 0 || tab !== 'all' && sectionPage === 0) && sectionPage === totalPages - 1;
                 return confirmedFinalPage && visible !== undefined && total !== visible ? undefined : total;
             };
             setResultCounts(previous => ({
@@ -334,7 +334,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         !Number.isSafeInteger(currentSection.totalPages) || currentSection.totalPages <= currentPage);
     const canCheckForMore = !!currentSection && isResultEndUnconfirmed && Number.isSafeInteger(currentSection.total)
         && currentSection.total > currentSection.items.length;
-    const finalCountMismatch = !!currentSection && !hasMore && !isResultEndUnconfirmed && currentPage > 0
+    const finalCountMismatch = !!currentSection && !hasMore && !isResultEndUnconfirmed && currentSection.page === currentPage
         && Number.isSafeInteger(currentSection.total) && currentSection.total > currentSection.items.length;
     const bookPreview = previewWithReturnedResult(bookResults, BOOK_PREVIEW_LIMIT, returnedPreviewResult?.kind === 'story' ? returnedPreviewResult.id : undefined);
     const authorPreview = previewWithReturnedResult(authorResults, USER_PREVIEW_LIMIT, returnedPreviewResult?.kind === 'profile' ? returnedPreviewResult.id : undefined);
@@ -779,7 +779,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             search?.focus({ preventScroll: true });
                             search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                         }}>Back to search field</button>}
-                        {activeTab !== 'all' && (emptyFinalPage || !hasMore && !isLoading && !searchError && (currentPage > 0 || isResultEndUnconfirmed)) && !emptyResults && canRunSearch(query)
+                        {activeTab !== 'all' && (emptyFinalPage || !hasMore && !isLoading && !searchError && (currentPage > 0 || isResultEndUnconfirmed || finalCountMismatch)) && !emptyResults && canRunSearch(query)
                             && <p ref={searchEndNotice} role="status" tabIndex={-1} className="wv-hint mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isResultEndUnconfirmed ? 'The end of these search results hasn’t been confirmed.'
                                 : finalCountMismatch ? 'WordWeft reported more matches than it could show. No more result pages are available.'
                                 : currentSection?.incompleteItems ? 'Some results couldn’t be shown. There are no more result pages to load.'
