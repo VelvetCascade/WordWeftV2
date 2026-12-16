@@ -5,18 +5,24 @@ import { escapeHtml as h, plainText, excerpt, safeImage, serializeJson, parseRou
 const navigation = `<nav class="seo-public-nav" aria-label="Main navigation"><a href="/">WordWeft</a><a href="/category">Browse stories</a><a href="/writing-tools">Writing tools</a><a href="/features">Features</a><a href="/auth">Sign in</a></nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
 export const wrapPublic = body => `<a class="seo-skip-link" href="#main-content">Skip to main content</a>` + navigation + `<main id="main-content" tabindex="-1" class="seo-landing">${body}</main>` + footer;
-const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
+const paragraphs = (text, { preserveLines = false, preserveHardBreaks = false, formatText = h } = {}) => {
   const source = String(text || '');
   if (preserveLines && !/<\/?[a-z][^>]*>/i.test(source)) {
     return source.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/)
       .map(part => part.trim().split('\n').map(line => formatText(plainText(line))).join('<br>'))
       .filter(Boolean).map(part => `<p dir="auto">${part}</p>`).join('');
   }
+  if (preserveHardBreaks) {
+    return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|\n\s*\n/gi).flatMap(part => {
+      const lines = part.split(/<br\s*\/?\s*>/gi).map(plainText);
+      return lines.some(Boolean) ? [`<p dir="auto">${lines.map(formatText).join('<br>')}</p>`] : [];
+    }).join('');
+  }
   return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `<p dir="auto">${formatText(line)}</p>`).join('');
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code|u)\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code|u)\b/i.test(source)) return paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
@@ -35,6 +41,7 @@ const chapterPreviewParagraphs = content => {
   };
   const paragraphOptions = {
     preserveLines: true,
+    preserveHardBreaks: true,
     formatText: value => h(value).replace(inlineToken, token => inlineLinks.get(token) ?? token),
   };
   const renderNotes = notes => !notes.length ? '' : `<section class="seo-preview-footnotes" aria-label="Footnotes"><h2>Footnotes</h2><ol>${notes.map(({ id, number, note }) =>
@@ -234,7 +241,7 @@ const chapterPreviewParagraphs = content => {
   };
   const notes = [];
   const chunks = tree.flatMap(node => project(node, notes));
-  return changed ? renderChunks(chunks) + renderNotes(notes) : paragraphs(source, { preserveLines: true });
+  return changed ? renderChunks(chunks) + renderNotes(notes) : paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
 };
 const links = (values, kind) => [...new Set(catalogTextValues(values).map(value => value.trim()))]
   .map(value => `<a dir="auto" href="/${kind}/${segment(value)}">${h(catalogDisplayLabel(value))}</a>`).join(' ');
