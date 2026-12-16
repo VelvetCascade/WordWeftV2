@@ -14,11 +14,12 @@ export function parseCharacterAliases(value: string): string[] {
 const matches = (query: string, values: unknown[]) => normalizePlanningSearchText(values.filter(Boolean).join(' ')).includes(normalizePlanningSearchText(query.trim()));
 export const normalizePlanningSearchText = (value: string) => value.toLocaleLowerCase().normalize('NFC')
     .replace(/\p{Script=Latin}\p{M}*/gu, chunk => chunk.normalize('NFD').replace(/\p{M}/gu, ''));
+const normalizePlanningPhrase = (value: string) => normalizePlanningSearchText(value).replace(/\s+/gu, ' ');
 
 export function filterPlanningCharacters(characters: (Character & { aliases?: string[] })[], query: string, visibility = 'all') {
-    const castQuery = normalizePlanningSearchText(query.trim());
+    const castQuery = normalizePlanningPhrase(query.trim());
     return characters.filter(character => {
-        if (castQuery && !normalizePlanningSearchText([character.name, character.role, character.description, character.goal, ...(character.aliases || [])].filter(Boolean).join(' ')).includes(castQuery)) return false;
+        if (castQuery && !normalizePlanningPhrase([character.name, character.role, character.description, character.goal, ...(character.aliases || [])].filter(Boolean).join(' ')).includes(castQuery)) return false;
         if (visibility === 'all') return true;
         const hasBackground = Boolean(character.description?.trim());
         const hasGoal = Boolean(character.goal?.trim());
@@ -50,7 +51,7 @@ export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: 
     });
 }
 // Search the words of a note regardless of how the author laid out its lines.
-export const normalizeNoteSearchText = (value: string) => normalizePlanningSearchText(value).replace(/\s+/gu, ' ');
+export const normalizeNoteSearchText = normalizePlanningPhrase;
 
 export function filterPlanningNotes(notes: Note[], query: string, chapterId?: string) {
     const needle = normalizeNoteSearchText(query.trim());
