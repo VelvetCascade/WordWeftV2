@@ -2308,6 +2308,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 throw new Error('Unknown library status');
             }
             const saved = updatedUser.library.some(shelf => shelf.books.some(item => item.id === book.id));
+            if (removalConfirmed && saved) {
+                throw new Error('WordWeft still shows this story in your library. Check before trying again.');
+            }
             const plausibleAbsence = previous && updatedUser.library.length > 0 &&
                 [...previous.shelfIds].every(id => updatedUser.library.some(shelf => shelf.id === id));
             if (!saved && !removalConfirmed && !plausibleAbsence) throw new Error('Unknown library status');

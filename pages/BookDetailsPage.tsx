@@ -1422,6 +1422,12 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         setLibraryRemovalError(null);
         try {
             const updatedUser = await api.removeBookFromLibrary(currentUser.id, book.id);
+            if (updatedUser.id !== currentUser.id) {
+                throw new Error('WordWeft couldn’t confirm which library was updated.');
+            }
+            if (updatedUser.library.some(shelf => shelf.books.some(item => item.id === book.id))) {
+                throw new Error('WordWeft still shows this story in your library. Check before trying again.');
+            }
             onUserUpdate(updatedUser);
             setShowLibraryNudge(false);
             setIsManageShelvesModalOpen(false);
