@@ -1,6 +1,8 @@
 import React, { createContext, useState, useContext, useEffect, useMemo, useCallback } from 'react';
 
 type Theme = 'light' | 'dark';
+const deviceColorScheme = '(prefers-color-scheme: dark)';
+const readDeviceTheme = (): Theme => window.matchMedia?.(deviceColorScheme).matches ? 'dark' : 'light';
 
 interface ThemeContextType {
   theme: Theme;
@@ -20,14 +22,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {
       // The device preference is still available when browser storage is blocked.
     }
-    return { theme: window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', source: 'device' };
+    return { theme: readDeviceTheme(), source: 'device' };
   });
 
   const [themeSaveIssue, setThemeSaveIssue] = useState(false);
 
   useEffect(() => {
     if (source !== 'device' || !window.matchMedia) return;
-    const device = window.matchMedia('(prefers-color-scheme: dark)');
+    const device = window.matchMedia(deviceColorScheme);
     const followDevice = () => {
       const next = device.matches ? 'dark' : 'light';
       setAppearance(current => current.source === 'device' && current.theme !== next
@@ -41,6 +43,23 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     device.addListener?.(followDevice);
     return () => device.removeListener?.(followDevice);
   }, [source]);
+
+  useEffect(() => {
+    const syncAppearance = (event: StorageEvent) => {
+      if (event.key !== 'theme' && event.key !== null) return;
+      try {
+        if (event.storageArea !== localStorage) return;
+        const saved = localStorage.getItem('theme');
+        if (saved === 'light' || saved === 'dark') setAppearance({ theme: saved, source: 'saved' });
+        else setAppearance({ theme: readDeviceTheme(), source: 'device' });
+        setThemeSaveIssue(false);
+      } catch {
+        // Another tab's choice can't be read when storage is blocked.
+      }
+    };
+    window.addEventListener('storage', syncAppearance);
+    return () => window.removeEventListener('storage', syncAppearance);
+  }, []);
 
   useEffect(() => {
     const root = window.document.documentElement;
@@ -62,7 +81,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const followsDevice = source === 'device';
   const useDeviceAppearance = useCallback(() => {
-    const next = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    const next = readDeviceTheme();
     setAppearance({ theme: next, source: 'device' });
     try {
       localStorage.removeItem('theme');
