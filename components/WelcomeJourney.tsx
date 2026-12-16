@@ -15,17 +15,17 @@ interface WelcomeJourneyProps {
 const STORAGE_KEY = 'ww_welcomeJourneyCompleted';
 
 // ─── Step 1: Welcome Screen ────────────────────────────────────
-const WelcomeScreen: React.FC<{ userName: string }> = ({ userName }) => (
+const WelcomeScreen: React.FC<{ userName: string; skipTransition: boolean }> = ({ userName, skipTransition }) => (
     <motion.div
         className="wj-screen wj-screen-welcome"
-        initial={{ opacity: 0, scale: 0.9 }}
+        initial={skipTransition ? false : { opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, x: -60 }}
+        exit={skipTransition ? undefined : { opacity: 0, x: -60 }}
         transition={{ duration: 0.6, ease: 'easeOut' }}
     >
         <div className="wj-welcome-glow" />
         <motion.div
-            initial={{ y: 30, opacity: 0 }}
+            initial={skipTransition ? false : { y: 30, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.3, duration: 0.6 }}
             className="wj-welcome-content"
@@ -47,12 +47,12 @@ const WelcomeScreen: React.FC<{ userName: string }> = ({ userName }) => (
 );
 
 // ─── Step 2: Role Selection ────────────────────────────────────
-const RoleSelection: React.FC<{ selectedRole?: 'reader' | 'writer' | 'both'; onSelect: (role: 'reader' | 'writer' | 'both', event: React.MouseEvent<HTMLButtonElement>) => void }> = ({ onSelect, selectedRole }) => (
+const RoleSelection: React.FC<{ skipTransition: boolean; selectedRole?: 'reader' | 'writer' | 'both'; onSelect: (role: 'reader' | 'writer' | 'both', event: React.MouseEvent<HTMLButtonElement>) => void }> = ({ onSelect, selectedRole, skipTransition }) => (
     <motion.div
         className="wj-screen wj-screen-role"
-        initial={{ opacity: 0, x: 60 }}
+        initial={skipTransition ? false : { opacity: 0, x: 60 }}
         animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: -60 }}
+        exit={skipTransition ? undefined : { opacity: 0, x: -60 }}
         transition={{ duration: 0.5 }}
     >
         <h2 data-wj-step-heading="1" tabIndex={-1} className="wj-role-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">What brings you here?</h2>
@@ -99,7 +99,7 @@ const RoleSelection: React.FC<{ selectedRole?: 'reader' | 'writer' | 'both'; onS
 );
 
 // ─── Step 3: Writer Features ───────────────────────────────────
-const WriterFeatures: React.FC = () => {
+const WriterFeatures: React.FC<{ skipTransition: boolean }> = ({ skipTransition }) => {
     const [activeFeature, setActiveFeature] = useState(0);
     const features = [
         {
@@ -127,9 +127,9 @@ const WriterFeatures: React.FC = () => {
     return (
         <motion.div
             className="wj-screen wj-screen-features"
-            initial={{ opacity: 0, x: 60 }}
+            initial={skipTransition ? false : { opacity: 0, x: 60 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -60 }}
+            exit={skipTransition ? undefined : { opacity: 0, x: -60 }}
             transition={{ duration: 0.5 }}
         >
             <span className="wj-features-badge">Writer Tools</span>
@@ -154,9 +154,9 @@ const WriterFeatures: React.FC = () => {
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={activeFeature}
-                        initial={{ opacity: 0, y: 20 }}
+                        initial={skipTransition ? false : { opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
+                        exit={skipTransition ? undefined : { opacity: 0, y: -10 }}
                         transition={{ duration: 0.35 }}
                         className="wj-features-demo"
                     >
@@ -174,7 +174,7 @@ const WriterFeatures: React.FC = () => {
 };
 
 // ─── Step 4: Reader Features ───────────────────────────────────
-const ReaderFeatures: React.FC = () => {
+const ReaderFeatures: React.FC<{ skipTransition: boolean }> = ({ skipTransition }) => {
     const [activeFeature, setActiveFeature] = useState(0);
     const features = [
         {
@@ -202,9 +202,9 @@ const ReaderFeatures: React.FC = () => {
     return (
         <motion.div
             className="wj-screen wj-screen-features"
-            initial={{ opacity: 0, x: 60 }}
+            initial={skipTransition ? false : { opacity: 0, x: 60 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -60 }}
+            exit={skipTransition ? undefined : { opacity: 0, x: -60 }}
             transition={{ duration: 0.5 }}
         >
             <span className="wj-features-badge wj-features-badge-reader">Reader Experience</span>
@@ -229,9 +229,9 @@ const ReaderFeatures: React.FC = () => {
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={activeFeature}
-                        initial={{ opacity: 0, y: 20 }}
+                        initial={skipTransition ? false : { opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
+                        exit={skipTransition ? undefined : { opacity: 0, y: -10 }}
                         transition={{ duration: 0.35 }}
                         className="wj-features-demo"
                     >
@@ -249,17 +249,17 @@ const ReaderFeatures: React.FC = () => {
 };
 
 // ─── Step 5: Ready Screen ──────────────────────────────────────
-const ReadyScreen: React.FC<{ role: string }> = ({ role }) => (
+const ReadyScreen: React.FC<{ role: string; skipTransition: boolean }> = ({ role, skipTransition }) => (
     <motion.div
         className="wj-screen wj-screen-ready"
-        initial={{ opacity: 0, scale: 0.9 }}
+        initial={skipTransition ? false : { opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0 }}
+        exit={skipTransition ? undefined : { opacity: 0 }}
         transition={{ duration: 0.6 }}
     >
         <div className="wj-ready-glow" />
         <motion.div
-            initial={{ y: 30, opacity: 0 }}
+            initial={skipTransition ? false : { y: 30, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.3 }}
             className="wj-ready-content"
@@ -524,6 +524,17 @@ const ReaderCharacterDemo: React.FC = () => {
 // ─── Main Journey Component ────────────────────────────────────
 export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, completionKey = STORAGE_KEY, onComplete }) => {
     const [step, setStep] = useState(0);
+    // MotionConfig suppresses movement for this preference, but explicit fades
+    // still delay replacing the old screen unless they are skipped too.
+    const [skipTransition, setSkipTransition] = useState(() =>
+        typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    useEffect(() => {
+        const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const sync = () => setSkipTransition(preference.matches);
+        preference.addEventListener('change', sync);
+        sync();
+        return () => preference.removeEventListener('change', sync);
+    }, []);
     const [role, setRole] = useState<'reader' | 'writer' | 'both'>('both');
     const [isVisible, setIsVisible] = useState(true);
     const journeyContent = useRef<HTMLDivElement>(null);
@@ -639,11 +650,11 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
                     aria-label={staticScreenScrolls ? 'Welcome tour content' : undefined}
                     tabIndex={staticScreenScrolls ? 0 : undefined}>
                     <AnimatePresence mode="wait">
-                        {step === 0 && <WelcomeScreen key="welcome" userName={userName} />}
-                        {step === 1 && <RoleSelection key="role" selectedRole={roleWasChosen ? role : undefined} onSelect={handleRoleSelect} />}
-                        {step === 2 && <WriterFeatures key="writer" />}
-                        {step === 3 && <ReaderFeatures key="reader" />}
-                        {step === 4 && <ReadyScreen key="ready" role={role} />}
+                        {step === 0 && <WelcomeScreen key="welcome" skipTransition={skipTransition} userName={userName} />}
+                        {step === 1 && <RoleSelection key="role" skipTransition={skipTransition} selectedRole={roleWasChosen ? role : undefined} onSelect={handleRoleSelect} />}
+                        {step === 2 && <WriterFeatures key="writer" skipTransition={skipTransition} />}
+                        {step === 3 && <ReaderFeatures key="reader" skipTransition={skipTransition} />}
+                        {step === 4 && <ReadyScreen key="ready" skipTransition={skipTransition} role={role} />}
                     </AnimatePresence>
                 </div>
 
