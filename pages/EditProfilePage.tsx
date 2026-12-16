@@ -231,6 +231,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
     return section === 'security' || section === 'preferences' ? section : savedSettings?.activeSection ?? 'profile';
   });
+  useLayoutEffect(() => {
+    const field = birthDateInput.current;
+    if (activeSection === 'preferences' && futureBirthday && field && document.activeElement === field) {
+      revealPlanningFieldFeedback(field, 'future-birthday-error');
+    }
+  }, [activeSection, futureBirthday]);
   useEffect(() => {
     if (activeSection !== 'preferences' || initialBirthdayFocus.current) return;
     const params = new URLSearchParams(window.location.search);
