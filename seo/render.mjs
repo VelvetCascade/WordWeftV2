@@ -53,9 +53,33 @@ const chapterPreviewParagraphs = content => {
   const isInlineSpoiler = node => node.name === 'span' && (Object.hasOwn(node.attribs, 'data-spoiler')
     || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'));
   const decodePreviewText = text => htmlToDOM(text.replaceAll('<', '&lt;')).map(part => part.type === 'text' ? part.data : '').join('');
+  const tree = htmlToDOM(source, { decodeEntities: false });
+  const headingTargets = new Map();
+  const headingTargetByNode = new Map();
+  const collectHeadingTargets = node => {
+    if (node.type !== 'tag' || isInlineSpoiler(node)) return;
+    if (/^h[1-6]$/.test(node.name) && node.attribs.id) {
+      const authored = decodePreviewText(node.attribs.id).trim();
+      if (authored && !headingTargets.has(authored)) {
+        const target = `preview-heading-${headingTargets.size + 1}`;
+        headingTargets.set(authored, target);
+        headingTargetByNode.set(node, target);
+      }
+    }
+    node.children.forEach(collectHeadingTargets);
+  };
+  if (/<a\b/i.test(source)) tree.forEach(collectHeadingTargets);
   const previewLinkHref = rawValue => {
     const href = decodePreviewText(rawValue ?? '').trim();
     if (!/^(?:https?:\/\/|\/(?!\/)|#)/i.test(href) || /[\\\u0000-\u0020\u007f]/.test(href)) return '';
+    if (href.startsWith('#')) {
+      try {
+        const target = headingTargets.get(decodeURIComponent(href.slice(1)));
+        return target ? '#' + target : '';
+      } catch {
+        return '';
+      }
+    }
     try {
       const url = new URL(href, SITE_ORIGIN);
       return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? href : '';
@@ -175,7 +199,9 @@ const chapterPreviewParagraphs = content => {
       const label = plainText(node.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
       if (!label) return [];
       const heading = node.name === 'h1' ? 'h2' : node.name;
-      return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto">${h(label)}</${heading}>` }];
+      const anchor = headingTargetByNode.get(node);
+      const focusTarget = anchor ? ` id="${anchor}" tabindex="-1"` : '';
+      return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto"${focusTarget}>${h(label)}</${heading}>` }];
     }
     if (node.name === 'details') {
       changed = true;
@@ -192,7 +218,7 @@ const chapterPreviewParagraphs = content => {
     return chunks;
   };
   const notes = [];
-  const chunks = htmlToDOM(source, { decodeEntities: false }).flatMap(node => project(node, notes));
+  const chunks = tree.flatMap(node => project(node, notes));
   return changed ? renderChunks(chunks) + renderNotes(notes) : paragraphs(source, { preserveLines: true });
 };
 const links = (values, kind) => [...new Set(catalogTextValues(values).map(value => value.trim()))]

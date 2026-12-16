@@ -92,6 +92,8 @@ ul.seo-preview-list { list-style:disc; }
 .seo-preview-pullquote > .seo-preview-quote { margin-bottom:0; }
 .seo-preview-pullquote figcaption { padding:.375rem .875rem 0; font-size:.9em; text-align:start; }
 .seo-preview-scene-break { inline-size:min(5rem,50%); margin:1.5rem auto; border:0; border-block-start:1px solid var(--ww-brand); }
+.seo-manuscript-heading[id] { scroll-margin-block-start:1.5rem; }
+.seo-manuscript-heading:focus-visible { outline:2px solid var(--ww-brand-strong); outline-offset:3px; }
 .seo-landing .reader-sign-in-gate > p:has(> a) { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
 .seo-landing .reader-sign-in-gate > p > a { display:inline-flex; min-height:44px; min-width:44px; align-items:center; justify-content:center; padding:.35rem .65rem; border:1px solid var(--ww-line); border-radius:.5rem; color:var(--ww-brand-strong); font-weight:700; }
 .seo-landing .reader-sign-in-gate > p > a:first-child { background:var(--ww-brand-strong); color:var(--ww-on-brand); border-color:var(--ww-brand-strong); }
