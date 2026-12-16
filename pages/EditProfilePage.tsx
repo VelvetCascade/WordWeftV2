@@ -1054,7 +1054,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               }} className="w-full h-11 scroll-mt-[80px] px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
               {futureBirthday && <p id="future-birthday-error" role="alert" className="mt-2 text-sm text-danger">Date of birth can’t be in the future.</p>}
               {birthDateError && <div className="mt-2 text-sm"><p id="saved-birthday-error" role="alert" className="text-danger">Date required.</p><button type="button" className="min-h-11 font-semibold text-accent underline" onClick={() => {
-                setDateOfBirth(savedDraft.dateOfBirth);
+                const savedBirthday = savedDraft.dateOfBirth;
+                setDateOfBirth(savedBirthday);
+                // Restore only a saved opt-in that the temporary date edit
+                // cleared automatically, not a preference the reader turned off.
+                if (maturePreferenceReset && savedDraft.allowMatureContent === true && matureStoryAgeEligibility(savedBirthday) === true) {
+                  setAllowMatureContent(true);
+                }
+                setMaturePreferenceReset(false);
                 setBirthDateError(false);
                 birthDateInput.current?.focus();
               }}>Use saved date</button></div>}
