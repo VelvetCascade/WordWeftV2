@@ -1682,8 +1682,17 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                                 <p className="text-sm text-gray-600 dark:text-gray-300 font-medium group-hover:text-accent transition-colors">Review suggested names before adding them.</p>
                             </div>
                         </button>
-                        <button 
-                            onClick={() => { setSmartPasteContent(null); setShowSmartPasteToast(false); }} 
+                        <button type="button"
+                            onClick={event => {
+                                const trigger = event.currentTarget;
+                                const keyboard = event.detail === 0 && document.activeElement === trigger;
+                                setSmartPasteContent(null);
+                                setShowSmartPasteToast(false);
+                                if (keyboard) requestAnimationFrame(() => {
+                                    if (document.activeElement !== document.body && document.activeElement !== trigger) return;
+                                    manuscriptStage.current?.querySelector<HTMLElement>('.rte-content[contenteditable=true]')?.focus({ preventScroll: true });
+                                });
+                            }}
                             className="p-2 bg-gray-100 dark:bg-dark-border rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors flex-shrink-0"
                             title="Dismiss" aria-label="Dismiss pasted character suggestions"
                         >
