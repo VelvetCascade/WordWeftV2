@@ -58,8 +58,16 @@ const FILTER_TABS = [
     { key: 'SYSTEM', label: 'System' },
 ];
 
-// Match width variants while keeping meaningful accents outside Latin lettering.
-const normalizeNotificationSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase().normalize('NFD')
+const notificationSearchDigit = (digit: string): string => {
+    const point = digit.codePointAt(0)!;
+    if (point < 128) return digit;
+    let block = point;
+    while (/\p{Decimal_Number}/u.test(String.fromCodePoint(block - 1))) block--;
+    return String((point - block) % 10);
+};
+// Match width and decimal-digit variants while keeping meaningful accents outside Latin lettering.
+const normalizeNotificationSearch = (value: string) => value.normalize('NFKC')
+    .replace(/\p{Decimal_Number}/gu, notificationSearchDigit).toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ').replace(/[‘’]/g, "'").replace(/[‐‑]/gu, '-');
 
 const restoreNotificationView = (userId: string | undefined) => {
