@@ -95,10 +95,11 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         unreadPollInFlight.current = revision;
         setUnreadCountStatus(previous => previous === 'known' ? previous : 'loading');
         try {
-            const count = await api.getUnreadNotificationCount();
+            const count = await api.getUnreadNotificationCount(recoverReadFailure);
             if (generation !== generationRef.current || revision !== unreadCountRevision.current) return;
             setUnreadCount(count);
             setUnreadCountStatus('known');
+            return count;
         } catch (e) {
             if (generation === generationRef.current && revision === unreadCountRevision.current) {
                 setUnreadCountStatus('unavailable');
@@ -399,6 +400,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         invalidatePollForRead();
         setIsMarkingAllRead(true);
         setError(previous => previous === 'Notifications could not be marked as read. Try again.' ? '' : previous);
+        const originalStreamVersion = streamVersion.current;
+        const listRequestOverlapped = notificationsRequestRef.current;
         const previousReadStatus = new Map(notificationsRef.current.map(n => [n.id, n]));
         previousReadStatus.forEach((_, id) => readStateDuringRequest.current?.set(id, true));
         notificationsRef.current = notificationsRef.current.map(n => ({ ...n, read: true }));
@@ -410,6 +413,17 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
             readSucceeded = true;
         } catch (e) {
             if (generation !== generationRef.current) return;
+            const explicitlyRejected = e instanceof api.ApiError && e.status >= 400 && e.status < 500 && e.status !== 408;
+            const remaining = await fetchUnreadCount(true);
+            if (generation !== generationRef.current) return;
+            // An interrupted response can still follow a completed update.
+            // Trust a fresh zero only when no overlapping list or stream update
+            // could mean some displayed rows refer to a different snapshot.
+            if (!explicitlyRejected && remaining === 0 && originalStreamVersion === streamVersion.current
+                && !listRequestOverlapped && !notificationsRequestRef.current) {
+                readSucceeded = true;
+                return;
+            }
             previousReadStatus.forEach((before, id) => {
                 if (!notificationsRef.current.some(n => n.id === id && isNewerNotice(n, before))) {
                     readStateDuringRequest.current?.set(id, before.read);
@@ -419,8 +433,7 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 const before = previousReadStatus.get(n.id);
                 return before && !isNewerNotice(n, before) ? { ...n, read: before.read } : n;
             }));
-            await fetchUnreadCount(true);
-            if (generation === generationRef.current) setError('Notifications could not be marked as read. Try again.');
+            setError('Notifications could not be marked as read. Try again.');
         } finally {
             if (generation === generationRef.current) {
                 pendingAllRead.current = false;

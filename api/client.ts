@@ -1690,9 +1690,10 @@ export const readUnreadNotificationCount = (rawCount: unknown): number | null =>
     return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
 };
 
-export const getUnreadNotificationCount = async (): Promise<number> => {
+export const getUnreadNotificationCount = async (fresh = false): Promise<number> => {
     const response = await fetch(`${API_BASE_URL}/notifications/unread-count`, {
         headers: getHeaders(),
+        ...(fresh ? { cache: 'no-store' as const } : {}),
     });
     const data = await handleResponse(response);
     const count = readUnreadNotificationCount(data?.count);
