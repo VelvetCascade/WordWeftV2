@@ -9,6 +9,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 
 const PASSWORD_REQUIREMENTS = 'Password does not meet the requirements.';
 const PASSWORD_MISMATCH = 'Passwords do not match.';
+const RESET_SUCCESS_RECEIPT = 'Password reset successfully. You can now login.';
 const UNCONFIRMED_RESET = 'WordWeft couldn’t confirm the password update. You can retry, or request a new reset link.';
 const EXPIRED_RESET_LINK = 'Invalid or expired reset link. Please request a new one.';
 
@@ -193,18 +194,20 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         setIsLoading(true);
         try {
             const reply = await api.resetPassword(token, newPassword);
-            let confirmation: unknown;
-            try { confirmation = typeof reply === 'string' ? JSON.parse(reply) : reply; } catch { /* Older successful replies are plain text. */ }
-            if (confirmation && typeof confirmation === 'object') {
-                const result = confirmation as { success?: unknown; status?: unknown };
-                const status = typeof result.status === 'string' ? result.status.trim().toLowerCase() : '';
-                if (result.success === false || result.success === 'false' || /^(?:error|failed|failure)$/.test(status)) {
-                    throw new Error(UNCONFIRMED_RESET);
-                }
+            let receipt: unknown = typeof reply === 'string' ? reply.trim() : reply;
+            if (typeof receipt === 'string' && receipt !== RESET_SUCCESS_RECEIPT) {
+                try { receipt = JSON.parse(receipt); } catch { /* Only a recognized receipt can confirm success. */ }
             }
+            const confirmation = receipt && typeof receipt === 'object' ? receipt as { success?: unknown; status?: unknown } : null;
+            const status = typeof confirmation?.status === 'string' ? confirmation.status.trim().toLowerCase() : '';
+            const confirmed = receipt === RESET_SUCCESS_RECEIPT
+                || ((confirmation?.success === true || confirmation?.success === 'true') && !/^(?:error|failed|failure)$/.test(status));
+            if (!confirmed) throw new Error(UNCONFIRMED_RESET);
             setSuccess(true);
         } catch (failure) {
-            const message = failure instanceof Error ? failure.message : '';
+            const unreadableReceipt = failure instanceof api.ApiError && failure.status >= 200 && failure.status < 300
+                && failure.code === 'invalid_response';
+            const message = unreadableReceipt ? UNCONFIRMED_RESET : failure instanceof Error ? failure.message : '';
             const linkExpired = message === EXPIRED_RESET_LINK ||
                 /^(?:this |the )?link (?:has expired|is expired|has already been used)\.?$/i.test(message.trim()) ||
                 /\b(?:invalid|expired)\s+reset\s+(?:link|token)\b|\breset\s+(?:link|token)\s+(?:has\s+expired|is\s+(?:invalid|expired)|(?:(?:has\s+)?(?:already\s+)?been|was)\s+(?:already\s+)?used)\b/i.test(message);
