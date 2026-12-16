@@ -136,6 +136,7 @@
 .dark .fw-page a.fw-primary-button { color:white; }
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-commission-table th,.fw-admin-filters button,.fw-admin-status) { color:var(--ww-brand); background:var(--ww-paper-soft); border-color:var(--ww-line); }
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-admin-filters button.active,.fw-admin-status.accepted,.fw-success-icon) { color:var(--ww-teal); background:#243a32; border-color:var(--ww-teal); }
+.dark .fw-page .fw-upload-progress-header { color:var(--ww-teal); }
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-form-error,.fw-admin-status.rejected) { color:#edaaa0; background:#382924; border-color:#835148; }
 
 @media (max-width: 260px) {
