@@ -16,7 +16,7 @@ const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code)\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code|u)\b/i.test(source)) return paragraphs(source, { preserveLines: true });
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
@@ -119,7 +119,7 @@ const chapterPreviewParagraphs = content => {
     const text = raw?.trim() ?? '';
     return /^-?\d{1,6}$/.test(text) ? ` ${name}="${Number(text)}"` : '';
   };
-  const emphasisTags = new Map([['strong', 'strong'], ['b', 'b'], ['em', 'em'], ['i', 'i'], ['s', 's'], ['strike', 's'], ['del', 'del']]);
+  const emphasisTags = new Map([['strong', 'strong'], ['b', 'b'], ['em', 'em'], ['i', 'i'], ['s', 's'], ['strike', 's'], ['del', 'del'], ['u', 'u']]);
   const project = (node, notes, linkLabel = false) => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
     if (node.type !== 'tag') return [];
