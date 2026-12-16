@@ -16,7 +16,7 @@ const paragraphs = (text, { preserveLines = false, formatText = h } = {}) => {
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6])\b/i.test(source)) return paragraphs(source, { preserveLines: true });
+  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del)\b/i.test(source)) return paragraphs(source, { preserveLines: true });
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
   let changed = false;
@@ -119,7 +119,8 @@ const chapterPreviewParagraphs = content => {
     const text = raw?.trim() ?? '';
     return /^-?\d{1,6}$/.test(text) ? ` ${name}="${Number(text)}"` : '';
   };
-  const project = (node, notes) => {
+  const emphasisTags = new Map([['strong', 'strong'], ['b', 'b'], ['em', 'em'], ['i', 'i'], ['s', 's'], ['strike', 's'], ['del', 'del']]);
+  const project = (node, notes, linkLabel = false) => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
     if (node.type !== 'tag') return [];
     if (isInlineSpoiler(node)) {
@@ -152,12 +153,20 @@ const chapterPreviewParagraphs = content => {
       }
       return [];
     }
+    const emphasisTag = emphasisTags.get(node.name);
+    if (emphasisTag && (notes || linkLabel)) {
+      const children = node.children.flatMap(child => project(child, notes, linkLabel));
+      if (!children.length || !children.every(part => typeof part === 'string') ||
+          /<\/?(?:p|h[1-6]|div|li|blockquote)\b|<br\b|\n\s*\n/i.test(children.join(''))) return children;
+      changed = true;
+      return [registerInlineLink(`<${emphasisTag}>`), ...children, registerInlineLink(`</${emphasisTag}>`)];
+    }
     if (notes && node.name === 'a' && !node.children.some(containsSpoiler)) {
       const href = previewLinkHref(node.attribs.href);
-      const label = href && plainText(node.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
+      const label = href && plainText(node.children.flatMap(child => project(child, undefined, true)).filter(part => typeof part === 'string').join(''));
       if (label) {
         changed = true;
-        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto">${h(label)}</a>`)];
+        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto">${paragraphOptions.formatText(label)}</a>`)];
       }
     }
     if (node.name === 'blockquote') {
@@ -213,7 +222,7 @@ const chapterPreviewParagraphs = content => {
       return [{ html: `<details${open}><summary dir="auto">${h(label || 'More details')}</summary>${renderChunks(body)}${renderNotes(sectionNotes)}</details>` }];
     }
     if (node.name === 'br') return ['<br>'];
-    const chunks = node.children.flatMap(child => project(child, notes));
+    const chunks = node.children.flatMap(child => project(child, notes, linkLabel));
     if (/^(?:p|h[1-6]|div|li|blockquote)$/.test(node.name)) chunks.push('</' + node.name + '>');
     return chunks;
   };
