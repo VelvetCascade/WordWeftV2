@@ -201,6 +201,21 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 }
                 const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
                 if (restoreFocus && !visible.incompleteStories) partialRetryReturn.current = path;
+                if (preserveCards && !visible.incompleteStories) {
+                    // Someone may have moved from Retry onto a card while the request was pending.
+                    const active = document.activeElement;
+                    if (active instanceof HTMLAnchorElement && catalog.current?.contains(active)) {
+                        const bookId = active.dataset.catalogStory ?? active.dataset.catalogAuthor;
+                        if (bookId && !books.some(book => book.id === bookId)) {
+                            const cards = [...catalog.current.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]')];
+                            const index = cards.findIndex(link => link.dataset.catalogStory === bookId);
+                            setReturnedStoryUnavailable({
+                                path, keyboard: true, byline: active.hasAttribute('data-catalog-author'),
+                                nearBookId: books[Math.min(Math.max(0, index), books.length - 1)]?.id ?? null,
+                            });
+                        }
+                    }
+                }
                 setData(previous => {
                     if (!preserveCards || !visible.incompleteStories || previous?.loadedCatalogPath !== path) return visible;
                     // An incomplete retry cannot establish that the stories already shown are gone.
