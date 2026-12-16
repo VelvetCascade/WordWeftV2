@@ -1265,6 +1265,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const contentsTriggerRef = useRef<HTMLElement | null>(null);
     const contentsBackdropPress = useRef(false);
     const contentsListPlace = useRef(0);
+    const [shortContentsOverflows, setShortContentsOverflows] = useState(false);
     const unfilteredContentsPlace = useRef<{ chapterId?: string; offset: number; scrollTop: number } | null>(null);
     const restoringUnfilteredContents = useRef(false);
     const contentsSearchInput = useRef<HTMLInputElement>(null);
@@ -1314,6 +1315,24 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (noticeEnd > bottom - 4) dialog.scrollBy({ top: noticeEnd - bottom + 4, behavior: 'instant' });
     }, [fontSize, isSettingsPanelVisible, preferencesDialogRef]);
     const contentsPresent = usePresence(isTocVisible);
+    const contentsChapterCount = book?.chapters.length ?? 0;
+    useLayoutEffect(() => {
+        const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
+        if (!isTocVisible || contentsChapterCount > 12 || !list) {
+            setShortContentsOverflows(false);
+            return;
+        }
+        const measure = () => setShortContentsOverflows(list.clientHeight > 0 && list.scrollHeight > list.clientHeight + 2);
+        const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+        resize?.observe(list);
+        for (const row of list.children) resize?.observe(row);
+        window.addEventListener('resize', measure);
+        measure();
+        return () => {
+            resize?.disconnect();
+            window.removeEventListener('resize', measure);
+        };
+    }, [isTocVisible, contentsChapterCount, releasedContentsBook, contentsDialogRef]);
     useLayoutEffect(() => {
         if (!isTocVisible) return;
         const list = contentsDialogRef.current?.querySelector<HTMLElement>('.reader-toc-list');
@@ -2490,7 +2509,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div>
                             <span dir="auto" className="block text-start [overflow-wrap:anywhere]">{storyDisplayTitle}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p><span ref={contentsProgressLabel} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} ${finishedCountIsPartial ? 'confirmed finished' : 'finished'}`}</span> · {book.chapters.length > 12
+                            <p><span ref={contentsProgressLabel} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} ${finishedCountIsPartial ? 'confirmed finished' : 'finished'}`}</span> · {book.chapters.length > 12 || shortContentsOverflows
                                 ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>{book.chapterRosterIncomplete ? "Jump to current chapter" : `Jump to chapter ${(currentChapterIndex + 1).toLocaleString()}`}</button>
                                 : book.chapterRosterIncomplete ? <>Current chapter</> : <>Chapter {(currentChapterIndex + 1).toLocaleString()} now</>}</p>
                             {(savedProgressUnavailable || (!!currentUser && progressLoadState === 'retrying')) && <button type="button" aria-disabled={progressLoadState === 'retrying' || undefined} aria-busy={progressLoadState === 'retrying' || undefined} className="min-h-11 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" onClick={event => {
