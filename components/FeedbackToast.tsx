@@ -35,12 +35,12 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
     const handleDismiss = useCallback((restoreFocus = false) => {
         if (exiting) return;
         const returnTo = restoreFocus ? previousFocus.current : null;
+        const active = document.activeElement;
+        if (returnTo?.isConnected && (active === document.body || toast.current?.contains(active))) {
+            returnTo.focus({ preventScroll: true });
+        }
         setExiting(true);
         setTimeout(() => {
-            const active = document.activeElement;
-            if (returnTo?.isConnected && (active === document.body || toast.current?.contains(active))) {
-                returnTo.focus();
-            }
             setExiting(false);
             setVisible(false);
             onDismiss();
@@ -65,6 +65,7 @@ export const FeedbackToast: React.FC<Props> = ({ config, onRespond, onDismiss })
     return (
         <div
             ref={toast}
+            inert={exiting}
             onFocusCapture={event => {
                 if (!event.currentTarget.contains(event.relatedTarget)) {
                     previousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
