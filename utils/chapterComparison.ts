@@ -1,4 +1,5 @@
 import { htmlToDOM, type DOMNode } from 'html-react-parser';
+import { decodeDisplayEntities } from './storyDisplayTitle.ts';
 
 export interface ChapterSnapshot {
     title: string; content: string; contentWarnings?: readonly string[]; disclaimerNote?: string | null;
@@ -190,8 +191,10 @@ export function diffGroups(rows: DiffRow[], context = 2): DiffGroup[] {
 
 export function chapterMetadataChanges(before: ChapterSnapshot, after: ChapterSnapshot) {
     const warnings = (values?: readonly string[]) => [...new Set((values || []).map(value => value.trim()).filter(Boolean))].sort().map(value => value.replaceAll('_', ' ').toLowerCase()).join(', ') || 'None';
+    // Compare what readers see, not two historical storage forms of the same title.
+    const displayedTitle = (title: string) => decodeDisplayEntities(title).trim() || 'Untitled chapter';
     return [
-        { label: 'Title', before: before.title || 'Untitled chapter', after: after.title || 'Untitled chapter' },
+        { label: 'Title', before: displayedTitle(before.title), after: displayedTitle(after.title) },
         { label: 'Content warnings', before: warnings(before.contentWarnings), after: warnings(after.contentWarnings) },
         { label: 'Author note', before: before.disclaimerNote || 'None', after: after.disclaimerNote || 'None' },
     ].filter(change => change.before !== change.after);
