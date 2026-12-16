@@ -743,16 +743,21 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             setJoinNeedsCheck(previous => ({ ...previous, [challengeId]: false }));
             const confirmedProgress = normalizeChallengeCount(updated.progress);
             const confirmedTarget = normalizeChallengeCount(updated.target);
-            setChallenges(previous => previous.map(item => item.id === updated.id ? {
-                ...updated,
-                joined: true,
-                title: decodeGrowthLabel(updated.title) || item.title,
-                description: typeof updated.description === 'string' ? updated.description : item.description,
-                metric: updated.metric === 'minutes' || updated.metric === 'chapters' || updated.metric === 'books' ? updated.metric : item.metric,
-                // A pre-join placeholder is not confirmed reading progress.
-                ...(confirmedProgress === null ? {} : { progress: confirmedProgress }),
-                target: confirmedTarget !== null && confirmedTarget > 0 ? confirmedTarget : item.target,
-            } : item));
+            setChallenges(previous => previous.map(item => {
+                if (item.id !== updated.id) return item;
+                const metric = updated.metric === 'minutes' || updated.metric === 'chapters' || updated.metric === 'books' ? updated.metric : item.metric;
+                return {
+                    ...updated,
+                    joined: true,
+                    title: decodeGrowthLabel(updated.title) || item.title,
+                    description: typeof updated.description === 'string' ? updated.description : item.description,
+                    metric,
+                    // A pre-join placeholder is not confirmed reading progress.
+                    ...(confirmedProgress === null ? {} : { progress: confirmedProgress }),
+                    // A cached goal is only meaningful if the unit has not changed.
+                    target: confirmedTarget !== null && confirmedTarget > 0 ? confirmedTarget : metric === item.metric ? item.target : Number.NaN,
+                };
+            }));
         } catch (failure) {
             if (actionOwner.current !== requestOwner) return;
             if (checking || !(failure instanceof api.ApiError) || failure.status === 408 || failure.status >= 500 || failure.status < 400) {
