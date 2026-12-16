@@ -5,6 +5,7 @@ import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 export function ReaderCodeBlock({ children, className, tabIndex, style, ...props }: React.HTMLAttributes<HTMLPreElement>) {
     const blockRef = useRef<HTMLPreElement>(null);
     const wrapToggle = useRef<HTMLButtonElement>(null);
+    const jumpControls = useRef<HTMLDivElement>(null);
     const applyingWrap = useRef(false);
     const hintId = useId();
     const wrapNoteId = useId();
@@ -18,7 +19,9 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
         const measure = () => {
             const overflow = getComputedStyle(block).overflowX;
             const canScroll = (overflow === 'auto' || overflow === 'scroll') && block.scrollWidth > block.clientWidth + 1;
-            if (!canScroll && !wrapped && !applyingWrap.current && wrapToggle.current === document.activeElement) block.focus({ preventScroll: true });
+            const active = document.activeElement;
+            if (!canScroll && !wrapped && !applyingWrap.current
+                && (wrapToggle.current === active || jumpControls.current?.contains(active))) block.focus({ preventScroll: true });
             setScrollable(canScroll);
         };
         const size = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
@@ -44,7 +47,7 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
     const describedBy = [props['aria-describedby'], scrollable ? hintId : null].filter(Boolean).join(' ') || undefined;
     return <>
         {scrollable && <p id={hintId} className="reader-table-scroll-hint">Scroll sideways to see the rest of the code.</p>}
-        {scrollable && !wrapped && <div className="flex flex-wrap gap-x-3" role="group" aria-label="Jump within code">
+        {scrollable && !wrapped && <div ref={jumpControls} className="flex flex-wrap gap-x-3" role="group" aria-label="Jump within code">
             {[false, true].map(end => <button key={String(end)} type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" aria-controls={blockId} onClick={goToCodeEdge(end)}>{end ? 'End of code lines' : 'Start of code lines'}</button>)}
         </div>}
         {(scrollable || wrapped) && <button ref={wrapToggle} type="button" aria-pressed={wrapped} aria-describedby={wrapped ? wrapNoteId : undefined} aria-controls={blockId}
