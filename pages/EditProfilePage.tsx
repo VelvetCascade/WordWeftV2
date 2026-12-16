@@ -480,11 +480,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       const saveButton = settingsSaveButton.current;
       const keyboardSave = !!saveButton && document.activeElement === saveButton && saveButton.matches(':focus-visible');
       setIsSaving(true);
-      const submitted = section === 'preferences' ? preferenceFields : profileFields;
+      const instagramProfile = profileSocialLink('instagram', instagram) ?? instagram;
+      const submitted = section === 'preferences' ? preferenceFields : { ...profileFields, instagram: instagramProfile };
       const payload = section === 'preferences'
         ? { dateOfBirth, allowMatureContent, favoriteGenres: selectedGenres }
-        : { name, avatarUrl, avatarFileId, bio, location, website, socials: { twitter, instagram, threads } };
+        : { name, avatarUrl, avatarFileId, bio, location, website, socials: { twitter, instagram: instagramProfile, threads } };
       await onUpdateProfile(payload);
+      if (section === 'profile') setInstagram(current => current === instagram ? instagramProfile : current);
       revealSettingsSaveReceipt.current = keyboardSave && document.activeElement === saveButton;
       setLastSavedState(previous => {
         try { return JSON.stringify({ ...JSON.parse(previous), ...submitted }); }
@@ -896,6 +898,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-describedby={socialErrors.instagram ? 'profile-social-public-scope ww-settings-social-instagram-error' : 'profile-social-public-scope'}
                     value={instagram}
                     onChange={(e) => handleSocialChange(e.target.value, 'instagram')}
+                    onBlur={event => {
+                      const link = profileSocialLink('instagram', event.currentTarget.value);
+                      if (link && link !== event.currentTarget.value) handleSocialChange(link, 'instagram');
+                    }}
                     placeholder="https://instagram.com/username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.instagram ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />
@@ -1116,7 +1122,16 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               {copiedEmailStatus?.owner === user.id && <p id="settings-email-copy-status" role="status" className="text-sm">{copiedEmailStatus.outcome === "copied" ? "Account email copied." : copiedEmailStatus.outcome === "selected" ? "Copy isn’t available here. The email is selected so you can copy it manually." : "Copy isn’t available here. You can copy the email from the field above."}</p>}
             </div>
             <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich max-[145px]:text-[15px]">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
-            <fieldset aria-label="Password fields" onKeyUp={event => {
+            <fieldset aria-label="Password fields" onKeyDown={event => {
+              if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing
+                || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                || !(showCurrentPassword || showNewPassword || showConfirmPassword)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setShowCurrentPassword(false);
+              setShowNewPassword(false);
+              setShowConfirmPassword(false);
+            }} onKeyUp={event => {
               if (!(event.target instanceof HTMLInputElement)) return;
               const field = event.target.id;
               if (field === 'currentPassword' || field === 'newPassword' || field === 'confirmPassword') {
@@ -1132,7 +1147,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <div className="relative">
                   <input
                     type={showCurrentPassword ? "text" : "password"}
-                    id="currentPassword" autoComplete="current-password" name="current-password"
+                    id="currentPassword" aria-keyshortcuts={showCurrentPassword ? "Escape" : undefined} autoComplete="current-password" name="current-password"
                     value={currentPassword}
                     onChange={e => { setCurrentPassword(e.target.value); clearPasswordFieldError('currentPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'currentPassword' || undefined}
@@ -1145,7 +1160,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                     className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                    aria-controls="currentPassword"
+                    aria-controls="currentPassword" aria-keyshortcuts={showCurrentPassword ? "Escape" : undefined}
                     aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
                   >
                     {showCurrentPassword ? 'Hide' : 'Show'}
@@ -1161,7 +1176,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <div className="relative">
                   <input
                     type={showNewPassword ? "text" : "password"}
-                    id="newPassword" autoComplete="new-password" name="new-password"
+                    id="newPassword" aria-keyshortcuts={showNewPassword ? "Escape" : undefined} autoComplete="new-password" name="new-password"
                     value={newPassword}
                     onChange={e => { setNewPassword(e.target.value); clearPasswordFieldError('newPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'newPassword' || undefined}
@@ -1180,7 +1195,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     onClick={() => setShowNewPassword(!showNewPassword)}
                     className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                    aria-controls="newPassword"
+                    aria-controls="newPassword" aria-keyshortcuts={showNewPassword ? "Escape" : undefined}
                     aria-label={showNewPassword ? "Hide new password" : "Show new password"}
                   >
                     {showNewPassword ? 'Hide' : 'Show'}
@@ -1201,7 +1216,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <div className="relative">
                   <input
                     type={showConfirmPassword ? "text" : "password"}
-                    id="confirmPassword" ref={confirmPasswordInput} autoComplete="new-password" name="confirm-new-password"
+                    id="confirmPassword" aria-keyshortcuts={showConfirmPassword ? "Escape" : undefined} ref={confirmPasswordInput} autoComplete="new-password" name="confirm-new-password"
                     value={confirmPassword}
                     onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'confirmPassword' || showConfirmationMismatch || undefined}
@@ -1214,7 +1229,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold text-text-body hover:underline dark:text-dark-text-body"
 
-                    aria-controls="confirmPassword"
+                    aria-controls="confirmPassword" aria-keyshortcuts={showConfirmPassword ? "Escape" : undefined}
                     aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
                   >
                     {showConfirmPassword ? 'Hide' : 'Show'}

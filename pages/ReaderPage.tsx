@@ -2413,6 +2413,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (pauseQuery || revealCurrent) requestAnimationFrame(jump);
             else jump();
         };
+        const dismissContentsPasteWarning = (event: React.KeyboardEvent) => {
+            if (event.key !== 'Escape' || (!contentsPasteTooLong && !event.repeat) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                || event.defaultPrevented || composingContentsQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return false;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) {
+                setContentsPasteTooLong(false);
+                if (event.currentTarget !== contentsSearchInput.current) contentsSearchInput.current?.focus({ preventScroll: true });
+            }
+            return true;
+        };
         return (
             <div
                 className="reader-toc-overlay reader-toc-overlay-open ww-presence fixed inset-0 z-40"
@@ -2451,13 +2462,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {searchable && <div className="reader-toc-finder">
                         <label htmlFor="reader-toc-chapter-search">Find a chapter</label>
                         <div><input aria-controls="reader-contents-chapter-list" aria-describedby={[hasAvailableChapter || query ? "reader-toc-search-shortcut" : "", contentsPasteTooLong ? "reader-toc-paste-limit" : ""].filter(Boolean).join(" ") || undefined} dir="auto" id="reader-toc-chapter-search" onKeyDown={event => {
-                            if (event.key === "Escape" && contentsPasteTooLong && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
-                                && !event.defaultPrevented && !composingContentsQuery.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                setContentsPasteTooLong(false);
-                                return;
-                            }
+                            if (dismissContentsPasteWarning(event)) return;
                             if ((event.key !== "ArrowDown" && (event.key !== "Enter" || !query)) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented || composingContentsQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                             const dialog = contentsDialogRef.current;
                             const target = dialog?.querySelector<HTMLElement>(".reader-toc-list a[data-contents-chapter-id][href]")
@@ -2510,7 +2515,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = contentsQuery;
                                 else updateContentsQuery(event.currentTarget.value);
                             }} placeholder={book.chapterRosterIncomplete ? "Chapter title" : "Title or chapter number"} />
-                            {(contentsQueryDraft ?? contentsQuery) && <button type="button" onClick={() => {
+                            {(contentsQueryDraft ?? contentsQuery) && <button type="button" onKeyDown={dismissContentsPasteWarning} onClick={() => {
                                 composingContentsQuery.current = false;
                                 setContentsQueryDraft(null);
                                 updateContentsQuery('');

@@ -33,7 +33,9 @@ const profileSocialPatterns: Record<ProfileSocialNetwork, RegExp> = {
 export function profileSocialLink(network: ProfileSocialNetwork, value: unknown): string | null {
     if (typeof value !== 'string') return null;
     const link = value.trim();
-    return profileSocialPatterns[network].test(link) ? link : null;
+    // Instagram copies can include sharing metadata. Validate and publish only the profile URL.
+    const candidate = network === 'instagram' ? link.split(/[?#]/, 1)[0] : link;
+    return profileSocialPatterns[network].test(candidate) ? candidate : null;
 }
 
 export const summarizeStoryCount = (books: ReadonlyArray<{ viewCount?: unknown; likesCount?: unknown }>, key: 'viewCount' | 'likesCount') => {
