@@ -17,9 +17,13 @@ export function availableGenreShortcuts(rows: AvailableGenre[], preferences: str
     ).slice(0, limit);
 }
 
-export function searchGenreCatalog(catalog: string[], selected: string[], query: string, options?: { matchWordsInAnyOrder?: boolean; foldLatinAccents?: boolean; displayLabel?: (value: string) => string }): string[] {
+export function searchGenreCatalog(catalog: string[], selected: string[], query: string, options?: { matchWordsInAnyOrder?: boolean; foldLatinAccents?: boolean; displayLabel?: (value: string) => string; identityKey?: (value: string) => string }): string[] {
     const labels = new Map<string, string>();
-    [...selected, ...catalog].forEach(value => { if (value.trim() && !labels.has(normalize(value))) labels.set(normalize(value), value); });
+    const identity = options?.identityKey ?? normalize;
+    [...selected, ...catalog].forEach(value => {
+        const key = identity(value);
+        if (key && !labels.has(key)) labels.set(key, value);
+    });
     const normalizeMatch = (value: string) => {
         const lowered = normalize(value.replace(/[\u3000\uFF01-\uFF9F]+/gu, part => part.normalize('NFKC')));
         return options?.foldLatinAccents

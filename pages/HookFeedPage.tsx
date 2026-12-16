@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { ArrowRight, BookOpen, Heart, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import type { HookCard, User } from '../types';
 import * as api from '../api/client';
-import { appendSeenStory, toggleTasteGenre } from '../utils/hookFeed';
+import { appendSeenStory, hookGenreKey, toggleTasteGenre } from '../utils/hookFeed';
 import { MAX_FAVORITE_GENRES } from '../utils/onboarding';
 import { clearHookFeedJourney, readHookFeedJourney, writeHookFeedJourney as persistHookFeedJourney, type HookFeedJourney } from '../utils/hookFeedJourney';
 import { Footer } from '../components/Footer';
@@ -52,7 +52,7 @@ const displayOpeningGenres = (value: unknown): string[] => {
     return openingGenres(value).map(genre => genre.trim()).filter(genre => {
         // Catalogue labels can be in a different language from the browser.
         // For example, Turkish casing should not split English fiction labels.
-        const key = genre.normalize('NFC').toLowerCase();
+        const key = hookGenreKey(genre);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
@@ -351,7 +351,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     setCards([]);
                     throw new Error('The opening you selected is no longer available. Try again to discover other stories.');
                 }
-                opening = { ...resume.card, title: book.title, chapterTitle: chapter.title, authorId: typeof book.author?.id === 'string' ? book.author.id : '', authorName: typeof book.author?.name === 'string' ? book.author.name : '', coverUrl: book.coverUrl, genres: book.genres, matchedGenres: book.genres.filter(genre => requestedTaste.some(tasteGenre => tasteGenre.toLowerCase() === genre.toLowerCase())), likesCount: chapter.likesCount, liked: chapter.isLiked };
+                opening = { ...resume.card, title: book.title, chapterTitle: chapter.title, authorId: typeof book.author?.id === 'string' ? book.author.id : '', authorName: typeof book.author?.name === 'string' ? book.author.name : '', coverUrl: book.coverUrl, genres: book.genres, matchedGenres: book.genres.filter(genre => requestedTaste.some(tasteGenre => hookGenreKey(tasteGenre) === hookGenreKey(genre))), likesCount: chapter.likesCount, liked: chapter.isLiked };
             }
             const storiesInBatch = new Set<string>();
             const excludedStories = new Set(excluded);
@@ -554,9 +554,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         try {
             const result = await api.saveReaderTaste(taste);
             const saved = displayOpeningGenres(result);
-            const requested = new Set(taste.map(genre => genre.trim().normalize('NFC').toLocaleLowerCase()));
+            const requested = new Set(taste.map(genre => hookGenreKey(genre)));
             if (!Array.isArray(result) || saved.length !== requested.size ||
-                saved.some(genre => !requested.has(genre.normalize('NFC').toLocaleLowerCase()))) {
+                saved.some(genre => !requested.has(hookGenreKey(genre)))) {
                 throw new Error('WordWeft couldn’t confirm those genres. Your choices are still here so you can retry.');
             }
             onUserUpdate({ ...currentUser, favoriteGenres: saved });
@@ -673,10 +673,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         }
     };
 
-    const catalog = useMemo(() => searchGenreCatalog(genres, taste, genreQuery, { foldLatinAccents: true, matchWordsInAnyOrder: true }), [genres, taste, genreQuery]);
+    const catalog = useMemo(() => searchGenreCatalog(genres, taste, genreQuery, { foldLatinAccents: true, matchWordsInAnyOrder: true, identityKey: hookGenreKey }), [genres, taste, genreQuery]);
     const tasteLimitReached = taste.length >= MAX_FAVORITE_GENRES;
     const allGenreMatchesAtLimit = !!genreQuery.trim() && tasteLimitReached && catalog.length > 0 &&
-        catalog.every(genre => !taste.some(value => value.toLowerCase() === genre.toLowerCase()));
+        catalog.every(genre => !taste.some(value => hookGenreKey(value) === hookGenreKey(genre)));
 
     useEffect(() => {
         if (!editingTaste || !tasteDialog.current) return;
@@ -819,7 +819,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         }}>Clear genre search</button>}<div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map((genre, index) => <button type="button" key={genre} disabled={savingTaste} onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) removedTasteChip.current = { index, trigger: event.currentTarget };
                             setTaste(previous => toggleTasteGenre(previous, genre));
-                        }} aria-label={`Remove ${genre}`}><bdi dir="auto">{genre}</bdi> <X size={13} /></button>)}</div><div className="wv-taste-genres" ref={tasteGenreResults}>{catalog.map(genre => { const selected = taste.some(value => value.toLowerCase() === genre.toLowerCase()); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60"><bdi dir="auto">{genre}</bdi></button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
+                        }} aria-label={`Remove ${genre}`}><bdi dir="auto">{genre}</bdi> <X size={13} /></button>)}</div><div className="wv-taste-genres" ref={tasteGenreResults}>{catalog.map(genre => { const selected = taste.some(value => hookGenreKey(value) === hookGenreKey(genre)); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60"><bdi dir="auto">{genre}</bdi></button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
                         {genresFailed && <div role="status" className="wv-error">
                             <p>The full genre list couldn’t be loaded. You can still use the genres shown here.</p>
                             {!genresPending && !!genreQuery.trim() && catalog.length === 0 && <p ref={emptyTasteGenreResults} role="status" tabIndex={-1} className="wv-hint shrink-0 rounded-sm focus-visible:outline focus-visible:outline-2">No matches in the genres loaded so far.</p>}
