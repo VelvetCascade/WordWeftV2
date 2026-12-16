@@ -44,7 +44,8 @@ import '../styles/reader-v2.css';
 import { ReaderPassageTools } from '../components/ReaderPassageTools';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
-import { captureReaderTextAnchor, currentReaderTextTop, type ReaderTextAnchor } from '../utils/readerTextAnchor';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { captureReaderTextAnchor, currentReaderTextTop, readerTextOffset, readerTextTopAtOffset, type ReaderTextAnchor } from '../utils/readerTextAnchor';
 import { ReaderTable, ReaderTablePassageActions } from '../components/ReaderTable';
 import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
@@ -826,11 +827,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
-    const historyReadingPlace = useRef<{ x: number; y: number; path: string; handled: boolean } | null | undefined>(undefined);
+    type HistoryPassage = { path: string; chapterId: string; width: number; id: string; top: number; textOffset: number | null; textTop: number | null };
+    const historyReadingPlace = useRef<{ x: number; y: number; path: string; handled: boolean; passage?: HistoryPassage } | null | undefined>(undefined);
     useLayoutEffect(() => {
         if (historyReadingPlace.current === undefined) {
             const position = isCurrentHistoryTraversal() ? consumeNavigationScroll() : null;
-            historyReadingPlace.current = position ? { ...position, path: routePath(), handled: false } : null;
+            historyReadingPlace.current = position ? { ...position, path: routePath(), handled: false, passage: readHistoryState().wordWeftReaderPassage } : null;
         }
         const preserveReaderMovement = () => {
             const place = historyReadingPlace.current;
@@ -1166,6 +1168,26 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             : anchor.element.getBoundingClientRect().top - anchor.top;
         if (Math.abs(offset) > 1) window.scrollBy({ top: offset, behavior: 'instant' });
     }, []);
+    useLayoutEffect(() => {
+        if (!chapterContent?.chapterId || isChapterLoading) return;
+        const savePassage = () => {
+            const anchor = captureAppearanceAnchor();
+            if (!anchor?.element.id || window.scrollY < 100) {
+                updateHistoryState({ wordWeftReaderPassage: undefined });
+                return;
+            }
+            const paragraph = anchor.element.firstElementChild;
+            const passage: HistoryPassage = {
+                path: routePath(), chapterId: chapterContent.chapterId, width: window.innerWidth,
+                id: anchor.element.id, top: anchor.top,
+                textOffset: anchor.text && paragraph instanceof HTMLParagraphElement ? readerTextOffset(paragraph, anchor.text) : null,
+                textTop: anchor.text?.top ?? null,
+            };
+            updateHistoryState({ wordWeftReaderPassage: passage });
+        };
+        window.addEventListener('wordweft:before-navigation', savePassage);
+        return () => window.removeEventListener('wordweft:before-navigation', savePassage);
+    }, [captureAppearanceAnchor, chapterContent?.chapterId, isChapterLoading]);
     const changeAppearance = useCallback((update: () => void) => {
         appearanceAnchorRef.current = captureAppearanceAnchor();
         update();
@@ -1668,6 +1690,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const frame = requestAnimationFrame(() => {
             if (place.handled || place.path !== routePath()) return;
             place.handled = true;
+            const passage = place.passage;
+            if (passage?.path === place.path && passage.chapterId === chapterContent.chapterId
+                && passage.width !== window.innerWidth && /^paragraph-\d+$/.test(passage.id)) {
+                const block = document.getElementById(passage.id);
+                if (block && moodContentRef.current?.contains(block)) {
+                    const paragraph = block.firstElementChild;
+                    const textTop = passage.textOffset !== null && paragraph instanceof HTMLParagraphElement
+                        ? readerTextTopAtOffset(paragraph, passage.textOffset) : null;
+                    const delta = textTop !== null && Number.isFinite(passage.textTop)
+                        ? textTop - passage.textTop! : block.getBoundingClientRect().top - passage.top;
+                    if (Number.isFinite(delta)) {
+                        window.scrollBy({ top: delta, behavior: 'instant' });
+                        return;
+                    }
+                }
+            }
             window.scrollTo({ left: place.x, top: place.y, behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);

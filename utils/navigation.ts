@@ -78,6 +78,7 @@ export const navigatePath = (path: string, replace = false) => {
     const next = target.pathname + target.search + target.hash;
     if (next === routePath() + window.location.hash) return;
     ensureEntry();
+    if (!replace) window.dispatchEvent(new Event('wordweft:before-navigation'));
     saveScroll();
     pendingScroll = null;
     traversedEntry = null;

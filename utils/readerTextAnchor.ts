@@ -35,3 +35,22 @@ export function captureReaderTextAnchor(paragraph: HTMLElement, readingLine: num
 export function currentReaderTextTop(anchor: ReaderTextAnchor): number | null {
     return anchor.node.isConnected ? textRectAt(anchor.node, anchor.offset)?.top ?? null : null;
 }
+
+/** Store only offsets, never the chapter’s text, in a browser history entry. */
+export function readerTextOffset(paragraph: HTMLElement, anchor: ReaderTextAnchor): number | null {
+    if (!paragraph.contains(anchor.node)) return null;
+    const range = paragraph.ownerDocument.createRange();
+    range.setStart(paragraph, 0);
+    range.setEnd(anchor.node, anchor.offset);
+    return range.toString().length;
+}
+
+export function readerTextTopAtOffset(paragraph: HTMLElement, offset: number): number | null {
+    if (!Number.isSafeInteger(offset) || offset < 0) return null;
+    const walker = paragraph.ownerDocument.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+        if (offset < node.length) return textRectAt(node, offset)?.top ?? null;
+        offset -= node.length;
+    }
+    return null;
+}
