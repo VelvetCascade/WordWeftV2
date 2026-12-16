@@ -8,7 +8,7 @@ import { WriterLayout } from './components/WriterLayout';
 import { OptionalSurfaceBoundary, PageErrorBoundary, RouteSurface } from './components/RouteSurface';
 import { readOptionalValue, writeOptionalValue, removeOptionalValue } from './utils/optionalStorage';
 import { isQuietJourney } from './utils/onboarding';
-import { readHistoryState, updateHistoryState } from './utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from './utils/historyEntryState';
 const HomePage = lazy(() => import('./pages/HomePage').then(module => ({ default: module.HomePage })));
 const CategoryPage = lazy(() => import('./pages/CategoryPage').then(module => ({ default: module.CategoryPage })));
 const BookDetailsPage = lazy(() => import('./pages/BookDetailsPage').then(module => ({ default: module.BookDetailsPage })));
@@ -102,6 +102,25 @@ export type Page =
   | { name: 'admin-console' }
   | { name: 'genre-page'; genre: string }
   | { name: 'reset-password'; token: string };
+
+const protectedRoutes: Page['name'][] = ['writer-dashboard', 'writer-create-book', 'writer-manage-book', 'writer-edit-chapter', 'writer-analytics', 'writer-settings', 'profile', 'library', 'edit-profile', 'notifications', 'admin-founding-writers', 'admin-console'];
+
+function protectedPageFromHistory(value: unknown): Page | null {
+  if (!value || typeof value !== 'object') return null;
+  const { name, bookId, chapterId } = value as Record<string, unknown>;
+  switch (name) {
+    case 'writer-dashboard': case 'writer-create-book': case 'writer-analytics': case 'writer-settings':
+    case 'profile': case 'library': case 'edit-profile': case 'notifications':
+    case 'admin-founding-writers': case 'admin-console':
+      return { name };
+    case 'writer-manage-book':
+      return typeof bookId === 'string' && bookId ? { name, bookId } : null;
+    case 'writer-edit-chapter':
+      return typeof bookId === 'string' && bookId && typeof chapterId === 'string' && chapterId ? { name, bookId, chapterId } : null;
+    default:
+      return null;
+  }
+}
 
 // Only the auth page launched for a canonical Reader chapter may use
 // that chapter's in-session return information.
@@ -335,10 +354,17 @@ const App: React.FC = () => {
       method: 'session',
     });
 
-    const guarded = protectedSignIn.current;
+    const entry = readHistoryState();
+    const isGuardedAuthEntry = window.location.pathname === '/auth' && !window.location.search && !window.location.hash;
+    const guarded = isGuardedAuthEntry ? entry.wordWeftProtectedSignIn ?? protectedSignIn.current : null;
     protectedSignIn.current = null;
-    const destination = guarded && guarded.entryId === window.history.state?.wordWeftEntryId
-      ? guarded.destination : intendedPage;
+    const guardedDestination = isGuardedAuthEntry && typeof entry.wordWeftEntryId === 'string' && guarded?.entryId === entry.wordWeftEntryId
+      ? protectedPageFromHistory(guarded.destination) : null;
+    if (isGuardedAuthEntry && entry.wordWeftProtectedSignIn) {
+      updateHistoryState({ wordWeftProtectedSignIn: undefined });
+      flushHistoryState();
+    }
+    const destination = guardedDestination ?? intendedPage;
 
     const authChapterPath = page.name === 'auth' ? readerChapterForAuth() : null;
     if (authChapterPath) {
@@ -551,14 +577,17 @@ const App: React.FC = () => {
         targetPage = { name: 'home' };
       }
 
-      const protectedRoutes: Page['name'][] = ['writer-dashboard', 'writer-create-book', 'writer-manage-book', 'writer-edit-chapter', 'writer-analytics', 'writer-settings', 'profile', 'library', 'edit-profile', 'notifications', 'admin-founding-writers', 'admin-console'];
-
       if (protectedRoutes.includes(targetPage.name) && !sessionAuthenticated.current) {
         setIntendedPage(null);
-        navigatePath('/auth', true); // Replace the intercepted entry so Back skips it.
-        const entryId = window.history.state?.wordWeftEntryId;
-        // A later sign-in from another page must not reuse this destination.
-        protectedSignIn.current = typeof entryId === 'string' ? { entryId, destination: targetPage } : null;
+        // Attach the intended page to this auth entry only, including on reload.
+        navigatePath('/auth', true, () => {
+          const entryId = readHistoryState().wordWeftEntryId;
+          protectedSignIn.current = typeof entryId === 'string' ? { entryId, destination: targetPage } : null;
+          if (protectedSignIn.current) {
+            updateHistoryState({ wordWeftProtectedSignIn: protectedSignIn.current });
+            flushHistoryState();
+          }
+        });
         return; // Stop processing to avoid rendering the protected page
       }
 
