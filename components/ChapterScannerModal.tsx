@@ -38,6 +38,31 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     const scanText = useMemo(() => isOpen ? characterScanText(htmlContent) : '', [isOpen, htmlContent]);
     const { candidates, selected, selectedNames, toggle, status, retry } = useCharacterSuggestions(isOpen && castAvailability === 'ready', scanText, existingCharacters);
     const dialogRef = useDialog(isOpen, onClose, !isProcessing);
+    const scanRetryFocus = useRef(false);
+    const scanLoadingMessage = useRef<HTMLParagraphElement>(null);
+    const scanRetryButton = useRef<HTMLButtonElement>(null);
+    React.useLayoutEffect(() => {
+        if (!isOpen || step !== 1 || castAvailability !== 'ready') {
+            scanRetryFocus.current = false;
+            return;
+        }
+        if (!scanRetryFocus.current) return;
+        const active = document.activeElement;
+        if (active !== document.body && active !== dialogRef.current && active !== scanLoadingMessage.current) {
+            scanRetryFocus.current = false;
+            return;
+        }
+        const target = status === 'scanning' ? scanLoadingMessage.current
+            : status === 'failed' ? scanRetryButton.current : stepHeading.current;
+        if (status !== 'scanning') scanRetryFocus.current = false;
+        target?.focus({ preventScroll: true });
+        const pane = stepContent.current;
+        if (!target || !pane) return;
+        const bounds = target.getBoundingClientRect(), visible = pane.getBoundingClientRect();
+        if (bounds.top < visible.top + 6 || bounds.bottom > visible.bottom - 6) {
+            pane.scrollBy({ top: (bounds.top + bounds.bottom - visible.top - visible.bottom) / 2, behavior: 'instant' });
+        }
+    }, [isOpen, step, castAvailability, status, dialogRef]);
     const selectionNeeded = castAvailability === 'ready' && status === 'ready' && candidates.length > 0 && selected.length === 0;
     const linkResult = useMemo(() => isOpen ? analyzeMentions(htmlContent, existingCharacters) : { newHtml: htmlContent, count: 0, occurrences: [] }, [isOpen, htmlContent, existingCharacters]);
 
@@ -122,7 +147,10 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
                     {!retryingCast && castAvailability === 'loading' && <p role="status">Loading this story’s cast…</p>}
                     {step === 1 ? <>
                         <p>Review names found in dialogue and character actions. Only likely matches start selected; check the passage and identity before adding them.</p>
-                        {castAvailability !== 'ready' ? null : status === 'scanning' ? <p role="status">Looking for character names…</p> : status === 'failed' ? <div className="ww-editor-scanner-empty" role="alert">The scan could not finish. Your chapter is unchanged. <button type="button" onClick={retry}>Try scanning again</button></div> : candidates.length ? <CharacterSuggestionList candidates={candidates} selectedNames={selectedNames} disabled={isProcessing} onToggle={name => { setError(""); toggle(name); }} /> : <div className="ww-editor-scanner-empty">{scanText.trim() ? "No new character names found with enough context. You can still link your existing cast, or add a character in the story guide." : "There is no plain chapter text to scan. Write some prose, or insert a known character with @."}</div>}
+                        {castAvailability !== 'ready' ? null : status === 'scanning' ? <p ref={scanLoadingMessage} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2">Looking for character names…</p> : status === 'failed' ? <div className="ww-editor-scanner-empty" role="alert">The scan could not finish. Your chapter is unchanged. <button ref={scanRetryButton} type="button" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                            scanRetryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                            retry();
+                        }}>Try scanning again</button></div> : candidates.length ? <CharacterSuggestionList candidates={candidates} selectedNames={selectedNames} disabled={isProcessing} onToggle={name => { setError(""); toggle(name); }} /> : <div className="ww-editor-scanner-empty">{scanText.trim() ? "No new character names found with enough context. You can still link your existing cast, or add a character in the story guide." : "There is no plain chapter text to scan. Write some prose, or insert a known character with @."}</div>}
                         {castAvailability === 'ready' && status === 'ready' && candidates.length > 0 && <p className="mt-3 text-sm font-semibold" role="status" aria-atomic="true">{selected.length.toLocaleString()} of {candidates.length.toLocaleString()} {candidates.length === 1 ? 'suggestion' : 'suggestions'} selected</p>}
                         <div role="status" aria-atomic="true">{selectionNeeded && <p className="mt-3 text-sm font-semibold text-text-body dark:text-dark-text-body">Select a suggested character to add, or skip to linking your existing cast.</p>}</div>
                         <small>Characters are added to this story’s guide. Nothing is linked in your text until you choose the next step.</small>
