@@ -11,24 +11,9 @@ import { manuscriptPlainText } from '../utils/manuscriptText';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
 import '../styles/support-v2.css';
 
-function showCatalogueJumpFeedback(form: HTMLFormElement) {
-    requestAnimationFrame(() => {
-        if (!form.isConnected || !form.contains(document.activeElement)) return;
-        const feedback = form.querySelector<HTMLElement>('[data-catalog-jump-feedback]');
-        if (!feedback) return;
-        const bounds = feedback.getBoundingClientRect();
-        const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
-        if (bounds.top < 96 || bounds.bottom > visibleHeight - 68) {
-            const formBounds = form.getBoundingClientRect();
-            const target = formBounds.height <= visibleHeight - 144 ? form : feedback;
-            target.scrollIntoView({ block: 'center', behavior: 'instant' });
-            if (target === form) {
-                const shift = Math.min(Math.max(0, 96 - form.getBoundingClientRect().top),
-                    Math.max(0, visibleHeight - 68 - feedback.getBoundingClientRect().bottom));
-                if (shift) window.scrollBy({ top: -shift, behavior: 'instant' });
-            }
-        }
-    });
+function showCatalogueJumpFeedback(form: HTMLFormElement, messageId: string) {
+    const control = document.activeElement;
+    if (control instanceof HTMLElement && form.contains(control)) revealPlanningFieldFeedback(control, messageId);
 }
 
 function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
@@ -296,7 +281,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     {canOpenNextPage && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
                     {route.page === 100000 && !error && data?.books.length > 0 && data.hasMore !== false && <div className="w-full text-center"><p className="wv-hint">{data.hasMore === true ? "You’ve reached the browsing limit, but there are more stories in this collection." : "You’ve reached the browsing limit. WordWeft couldn’t confirm whether this is the end of the collection."}</p><a className="wv-button" href={route.value ? `/search?q=${encodeURIComponent(route.value)}` : '/search'}>Search for more stories <ArrowRight size={16} aria-hidden="true" /></a></div>}
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
-                    <form action={route.path} className="flex w-full flex-wrap items-end justify-center gap-2 max-[480px]:col-span-2 max-[480px]:grid max-[480px]:grid-cols-[minmax(0,1fr)_auto]" onSubmit={event => {
+                    <form action={route.path} className="wv-catalog-page-jump flex w-full flex-wrap items-end justify-center gap-2 max-[480px]:col-span-2 max-[480px]:grid max-[480px]:grid-cols-[minmax(0,1fr)_auto]" onSubmit={event => {
                         event.preventDefault();
                         const keyboardButton = keyboardPageJumpButton.current;
                         keyboardPageJumpButton.current = null;
@@ -310,11 +295,11 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                             const field = event.currentTarget.querySelector<HTMLInputElement>('input[name=page]');
                             field?.focus();
                             field?.select();
-                            showCatalogueJumpFeedback(event.currentTarget);
+                            showCatalogueJumpFeedback(event.currentTarget, 'catalog-page-jump-error');
                             return;
                         }
                         setJumpError(false);
-                        if (wantedPage === route.page) { setAlreadyThere(true); showCatalogueJumpFeedback(event.currentTarget); return; }
+                        if (wantedPage === route.page) { setAlreadyThere(true); showCatalogueJumpFeedback(event.currentTarget, 'catalog-page-jump-current'); return; }
                         setAlreadyThere(false);
                         const entryId = readHistoryState().wordWeftEntryId;
                         const field = event.currentTarget.elements.namedItem('page');
@@ -329,7 +314,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         </label>
                         <button className="wv-button focus-visible:outline focus-visible:outline-2" data-catalog-jump-submit type="submit" onClick={event => {
                             keyboardPageJumpButton.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
-                        }}>Go to page</button>{jumpError && <p id="catalog-page-jump-error" data-catalog-jump-feedback role="alert" className="w-full text-center text-sm max-[480px]:col-span-2">Enter a whole page number from {(1).toLocaleString()} to {jumpPageLimit.toLocaleString()}.</p>}{alreadyThere && !jumpError && <p data-catalog-jump-feedback role="status" className="w-full text-center text-sm max-[480px]:col-span-2">You’re already on page {route.page.toLocaleString()}.</p>}
+                        }}>Go to page</button>{jumpError && <p id="catalog-page-jump-error" data-catalog-jump-feedback role="alert" className="w-full text-center text-sm max-[480px]:col-span-2">Enter a whole page number from {(1).toLocaleString()} to {jumpPageLimit.toLocaleString()}.</p>}{alreadyThere && !jumpError && <p id="catalog-page-jump-current" data-catalog-jump-feedback role="status" className="w-full text-center text-sm max-[480px]:col-span-2">You’re already on page {route.page.toLocaleString()}.</p>}
                     </form>
                 </nav>
             )}
