@@ -1713,12 +1713,19 @@ export const getUnreadNotificationCount = async (fresh = false): Promise<number>
     return count;
 };
 
+const confirmNotificationRead = async (response: Response): Promise<void> => {
+    const receipt = await handleResponse(response);
+    if (receipt?.success !== true) {
+        throw new ApiError('WordWeft couldn’t confirm that notifications were marked as read.', response.status, 'invalid_response');
+    }
+};
+
 export const markNotificationRead = async (id: string): Promise<void> => {
     const response = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
         method: 'POST',
         headers: getHeaders(),
     });
-    await handleResponse(response);
+    await confirmNotificationRead(response);
 };
 
 export const markAllNotificationsRead = async (): Promise<void> => {
@@ -1726,7 +1733,7 @@ export const markAllNotificationsRead = async (): Promise<void> => {
         method: 'POST',
         headers: getHeaders(),
     });
-    await handleResponse(response);
+    await confirmNotificationRead(response);
 };
 
 export const updateNotificationPreferences = async (prefs: NotificationPreferences): Promise<NotificationPreferences> => {
