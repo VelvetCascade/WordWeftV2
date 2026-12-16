@@ -1,4 +1,5 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
+import { flushHistoryState } from '../utils/historyEntryState';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
 import { ApiError, downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
@@ -258,7 +259,10 @@ const ReviewCard: React.FC<{
 };
 
 export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
-  const [filter, setFilter] = useState<'ALL' | FoundingWriterApplicationStatus>('ALL');
+  const [filter, setFilter] = useState<'ALL' | FoundingWriterApplicationStatus>(() => {
+    const status = new URLSearchParams(window.location.search).get('status');
+    return status === 'PENDING' || status === 'ACCEPTED' || status === 'REJECTED' ? status : 'ALL';
+  });
   const [requestedChange, setRequestedChange] = useState<{ kind: 'filter'; value: typeof filter } | { kind: 'refresh' } | null>(null);
   const dirtyReviews = useRef(new Set<string>());
   const onDirty = useCallback((id: string, dirty: boolean) => {
@@ -318,6 +322,13 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   const applyFilter = (value: typeof filter) => {
     setFilter(value);
     setMovedReview(null);
+    const url = new URL(window.location.href);
+    if (value === 'ALL') url.searchParams.delete('status');
+    else url.searchParams.set('status', value);
+    // Keep reload and copied links consistent without remounting this dashboard.
+    flushHistoryState();
+    try { window.history.replaceState(window.history.state, '', url); }
+    catch { /* The chosen filter still applies if history updates are unavailable. */ }
   };
   const refreshApplications = () => {
     if (loading || refreshPending.current) return;

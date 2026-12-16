@@ -173,8 +173,8 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
           <span className="ac-queue-icon"><ShieldAlert size={20} /></span><span><strong>Content reports</strong><small>Review member-submitted reports</small></span>
           <b>{overviewCountText(data.pendingReports)}</b><ArrowRight size={17} />
         </button>
-        <a className="ac-queue-row" href="/admin/founding-writers">
-          <span className="ac-queue-icon"><FileText size={20} /></span><span><strong>Founding Writer applications</strong><small>Screen applicants and manuscripts</small></span>
+        <a className="ac-queue-row" href="/admin/founding-writers?status=PENDING">
+          <span className="ac-queue-icon"><FileText size={20} /></span><span><strong>Founding Writer applications</strong><small>Open pending applications</small></span>
           <b>{overviewCountText(data.pendingApplications)}</b><ArrowRight size={17} />
         </a>
         <div className="ac-quiet-summary"><CheckCircle2 size={18} /><span>{overviewCount(data.verifiedUsers) === null ? 'Verified account count unavailable' : `${overviewCountText(data.verifiedUsers)} verified accounts`} · {overviewCount(data.applications) === null ? 'Writer application count unavailable' : `${overviewCountText(data.applications)} writer applications received`}</span></div>
