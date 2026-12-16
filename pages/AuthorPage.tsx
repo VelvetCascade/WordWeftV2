@@ -721,9 +721,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const publicStats = author.publicReadingStats === true ? author.stats : undefined;
     const readerLevel = typeof publicStats?.readerLevel === 'string' ? publicStats.readerLevel.trim() : '';
     const publicBooksRead = publicReadingNumber(publicStats?.booksRead);
+    const publicChaptersRead = publicReadingNumber(publicStats?.chaptersRead);
     const publicWordsRead = publicReadingNumber(publicStats?.totalWordsRead);
     const publicMinutesRead = publicReadingNumber(publicStats?.readingTimeMinutes, false);
-    const showReadingActivity = !!publicStats && [publicBooksRead, publicWordsRead, publicMinutesRead].some(value => (value ?? 0) > 0);
+    const showReadingActivity = !!publicStats && [publicBooksRead, publicChaptersRead, publicWordsRead, publicMinutesRead].some(value => (value ?? 0) > 0);
     const authorBioText = formatAuthorBio(author.bio);
     const hasAuthorBio = Boolean(authorBioText.trim());
     const interestLabels: Record<string, string> = { READING: 'Reader', WEBNOVEL_WRITING: 'Web-novel writer', EBOOK_PUBLISHING: 'E-book writer', WRITING_CRAFT: 'Writing craft', CRITIQUE: 'Critique' };
@@ -1178,7 +1179,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <h2 tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-6 flex items-center gap-2">
                                     <TrophyIcon className="w-5 h-5 text-accent" /> Reading Activity
                                 </h2>
-                                <div className="grid grid-cols-2 max-[320px]:grid-cols-1 md:grid-cols-4 gap-4">
+                                <div className={`grid grid-cols-2 max-[320px]:grid-cols-1 gap-4 ${publicChaptersRead === undefined ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{readerLevel ? <bdi dir="auto">{readerLevel}</bdi> : 'Unavailable'}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Reader Level</p>
@@ -1195,6 +1196,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicBooksRead)}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">{publicBooksRead === 1 ? "Book Read" : "Books Read"}</p>
                                     </div>
+                                    {publicChaptersRead !== undefined && <div className="min-w-0 text-center p-4 bg-background dark:bg-dark-background rounded-xl">
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{formatReadingCount(publicChaptersRead)}</p>
+                                        <p className="text-xs text-gray-500 mt-1 font-medium">{publicChaptersRead === 1 ? "Chapter Read" : "Chapters Read"}</p>
+                                    </div>}
                                 </div>
                             </div>
                         )}
