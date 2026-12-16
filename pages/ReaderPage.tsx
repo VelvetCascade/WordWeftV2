@@ -16,7 +16,7 @@ import { ChapterIllustration, ResilientImage } from '../components/ResilientImag
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useFeedback } from '../contexts/FeedbackContext';
 import { CharacterPreview } from '../components/CharacterPreview';
-import { SpoilerReveal } from '../components/SpoilerReveal';
+import { SpoilerReveal, soleSpoilerInLink } from '../components/SpoilerReveal';
 import { MoodAtmosphere } from '../components/MoodAtmosphere';
 import { readAtmosphereIntensity, type AtmosphereIntensity } from '../utils/atmosphere';
 import { ReaderDiscoveryCoach } from '../components/ReaderDiscoveryCoach';
@@ -3145,6 +3145,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         {domToReact(domNode.children, parseOptions)}
                     </button>
                 )
+            }
+
+            const linkedSpoiler = soleSpoilerInLink(domNode);
+            if (linkedSpoiler && domNode.type === 'tag') {
+                return <SpoilerReveal><a {...attributesToProps(domNode.attribs)}>
+                    {domToReact(linkedSpoiler.children as DOMNode[], parseOptions)}
+                </a></SpoilerReveal>;
             }
 
             // Handle Spoiler / Hidden Text

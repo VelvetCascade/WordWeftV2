@@ -1,5 +1,17 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
+import type { DOMNode } from 'html-react-parser';
+
+/** Link and spoiler marks may be stored in either order. Only invert a link
+ * that is entirely concealed; ordinary link text must remain reachable. */
+export function soleSpoilerInLink(node: DOMNode) {
+    if (node.type !== 'tag' || node.name !== 'a' || !node.attribs.href?.trim() || node.children.length !== 1) return;
+    const child = node.children[0] as DOMNode;
+    if (child.type !== 'tag' || child.name !== 'span') return;
+    return Object.prototype.hasOwnProperty.call(child.attribs, 'data-spoiler')
+        || (child.attribs.class || '').split(/\s+/).includes('spoiler-text') ? child : undefined;
+}
+
 /**
  * Interactive spoiler reveal component for preview & reader views.
  * Text starts blurred/hidden; clicking reveals it with a smooth animation.

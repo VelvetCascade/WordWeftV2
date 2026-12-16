@@ -13,7 +13,7 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { WorldBuildingSidebar } from '../components/WorldBuildingSidebar';
 import { CharacterPreview } from '../components/CharacterPreview';
 import { RichTextEditor } from '../components/RichTextEditor';
-import { SpoilerReveal } from '../components/SpoilerReveal';
+import { SpoilerReveal, soleSpoilerInLink } from '../components/SpoilerReveal';
 import { readerFootnoteNumber } from '../utils/readerFootnoteNumber';
 import { FootnoteTooltip } from '../components/FootnoteTooltip';
 import { attributesToProps, domToReact, htmlToDOM, type DOMNode } from 'html-react-parser';
@@ -168,8 +168,11 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 const href = domNode.attribs.href.trim();
                 if (!href) return;
                 const props = attributesToProps(domNode.attribs);
+                const linkedSpoiler = soleSpoilerInLink(domNode);
+                const renderedText = () => domToReact((linkedSpoiler?.children ?? domNode.children) as DOMNode[], options);
+                const renderLink = (link: React.ReactElement) => linkedSpoiler ? <SpoilerReveal>{link}</SpoilerReveal> : link;
                 if (href.startsWith('#') && !href.startsWith('#/')) {
-                    return <a {...props} onClick={event => {
+                    return renderLink(<a {...props} onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                         event.preventDefault();
                         let targetId: string;
@@ -200,7 +203,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                             if (document.activeElement === target) target.addEventListener('blur', clearFocusTarget, { once: true });
                             else clearFocusTarget();
                         }
-                    }}>{domToReact(domNode.children, options)}</a>;
+                    }}>{renderedText()}</a>);
                 }
                 let destination: URL;
                 try { destination = new URL(href, window.location.href); } catch { return; }
@@ -208,7 +211,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                     const rel = new Set((domNode.attribs.rel || '').split(/\s+/).filter(Boolean));
                     rel.delete('opener');
                     rel.add('noopener');
-                    return <a {...props} target="_blank" rel={[...rel].join(' ')} aria-describedby={[props["aria-describedby"], "editor-preview-link-destination"].filter(Boolean).join(" ")}>{domToReact(domNode.children, options)}</a>;
+                    return renderLink(<a {...props} target="_blank" rel={[...rel].join(' ')} aria-describedby={[props["aria-describedby"], "editor-preview-link-destination"].filter(Boolean).join(" ")}>{renderedText()}</a>);
                 }
             }
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-type'] === 'mention') {
