@@ -665,12 +665,16 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                     setMessageErrorAttempt(attempt => attempt + 1);
                                     return;
                                 }
-                                const field = firstInvalid === emailInput.current ? emailInput.current
-                                    : firstInvalid === categoryInput.current ? categoryInput.current : null;
+                                const field = firstInvalid === nameInput.current ? nameInput.current
+                                    : firstInvalid === emailInput.current ? emailInput.current
+                                    : firstInvalid === categoryInput.current ? categoryInput.current
+                                    : firstInvalid === subjectInput.current ? subjectInput.current : null;
                                 if (!field) return;
                                 event.preventDefault();
                                 if (event.target !== field) return;
-                                if (field === categoryInput.current) setCategoryError(true);
+                                if (field === nameInput.current) setNameError('Enter your full name.');
+                                else if (field === categoryInput.current) setCategoryError(true);
+                                else if (field === subjectInput.current) setSubjectError('Enter a subject.');
                                 else setEmailError(field.validity.valueMissing ? 'Enter an email address where support can reply.' : 'Enter an email address in the format name@example.com.');
                                 field.focus({ preventScroll: true });
                                 setTextValidationAttempt(attempt => attempt + 1);

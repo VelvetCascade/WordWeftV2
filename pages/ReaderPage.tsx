@@ -2479,16 +2479,34 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
             let matchTop: number | null = null;
             const passage = el.firstElementChild;
-            const rawText = passage?.textContent ?? '';
-            // Use the exact Find position only if the rendered paragraph still matches
-            // the searched text. Keep the normal passage jump for hidden spoilers,
-            // authored breaks and other transformations that can change offsets.
+            let rawText = passage?.textContent ?? '';
+            const hardBreaks: number[] = [];
+            if (match && passage instanceof HTMLParagraphElement && passage.querySelector('br')) {
+                // Find indexes a line break as whitespace, but textContent
+                // joins the adjacent lines. Remember our synthetic separators
+                // so we can translate the match back to a real DOM text offset.
+                const nodes = document.createTreeWalker(passage, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+                    acceptNode: node => node.nodeType === Node.TEXT_NODE || node instanceof HTMLBRElement
+                        ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+                });
+                rawText = '';
+                for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+                    if (node instanceof HTMLBRElement) {
+                        hardBreaks.push(rawText.length);
+                        rawText += ' ';
+                    } else rawText += node.textContent ?? '';
+                }
+            }
+            // Keep the normal passage jump for hidden spoilers and other
+            // transformations where the rendered text and index still differ.
             if (match && passage instanceof HTMLParagraphElement && normalizePassage(rawText) === match.text) {
                 let normalizedStart = 0;
                 for (const token of rawText.matchAll(/\S+/gu)) {
                     const local = match.offset - normalizedStart;
                     if (local >= 0 && local < token[0].length) {
-                        matchTop = readerTextTopAtOffset(passage, (token.index ?? 0) + local);
+                        const textOffset = (token.index ?? 0) + local;
+                        const actualOffset = textOffset - hardBreaks.filter(breakAt => breakAt < textOffset).length;
+                        matchTop = readerTextTopAtOffset(passage, actualOffset);
                         break;
                     }
                     normalizedStart += token[0].length + 1;
