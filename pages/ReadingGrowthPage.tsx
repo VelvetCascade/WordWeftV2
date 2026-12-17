@@ -7,7 +7,7 @@ import type { Book, GenreEvent, ReadingChallenge, User } from '../types';
 import * as api from '../api/client';
 import { Footer } from '../components/Footer';
 import { manuscriptPlainText } from '../utils/manuscriptText';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/support-v2.css';
 
@@ -455,6 +455,32 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         window.addEventListener('hashchange', readFragment);
         return () => window.removeEventListener('hashchange', readFragment);
     }, []);
+    useLayoutEffect(() => {
+        if (loadingEvents || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftEventNextReturn;
+        if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.fragment !== window.location.hash) return;
+        const link = Array.from(eventSection.current?.querySelectorAll<HTMLAnchorElement>('a[data-event-next-origin]') ?? [])
+            .find(anchor => anchor.dataset.eventNextOrigin === saved.origin && anchor.getAttribute('href') === saved.href);
+        let departedHeadingId = '';
+        try { departedHeadingId = decodeURIComponent(saved.href.slice(1)); } catch { return; }
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftEventNextReturn: undefined });
+            const active = document.activeElement;
+            if (!link?.isConnected || active !== link && active !== document.body && active?.id !== 'main-content'
+                && active?.id !== eventLinkFragment && active?.id !== departedHeadingId) return;
+            if (saved.keyboard) link.focus({ preventScroll: true });
+            else if (active?.id === departedHeadingId) {
+                link.closest('article')?.querySelector<HTMLElement>('h3[data-event-recovery-target]')?.focus({ preventScroll: true });
+            }
+            const bounds = link.getBoundingClientRect();
+            const top = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 68;
+            const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+            const bottom = dock && dock.height > 0 ? dock.top : window.innerHeight;
+            if (bounds.top < top || bounds.bottom > bottom) link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [eventLinkFragment, events, loadingEvents]);
     const eventLinkMissing = !!eventLinkFragment && !loadingEvents && !eventError &&
         loadedOpeningScope === openingDirectoryScope &&
         !events.some(event => `event-title-${encodeURIComponent(event.id)}` === eventLinkFragment);
@@ -1010,7 +1036,15 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
-                        }} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [@media(max-height:220px)]:!text-[clamp(1rem,3.2vw,1.375rem)] [@media(max-height:220px)]:!leading-tight">{displayTitle}</h3>{nextEvent && <a href={`#${encodeURIComponent(`event-title-${encodeURIComponent(nextEvent.id)}`)}`} aria-label={`Next event: ${decodeGrowthLabel(nextEvent.title) || 'Unnamed genre event'}`} className="wv-button wv-button-plain my-1">Next event <ArrowRight size={16} aria-hidden="true" /></a>}{prompt && <blockquote dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">“{prompt}”</blockquote>}{description && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{description}</p>}</header>
+                        }} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [@media(max-height:220px)]:!text-[clamp(1rem,3.2vw,1.375rem)] [@media(max-height:220px)]:!leading-tight">{displayTitle}</h3>{nextEvent && <a href={`#${encodeURIComponent(`event-title-${encodeURIComponent(nextEvent.id)}`)}`} data-event-next-origin={event.id} onClick={click => {
+                            if (click.defaultPrevented || click.button !== 0 || click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
+                            const entryId = readHistoryState().wordWeftEntryId;
+                            const href = click.currentTarget.getAttribute('href');
+                            const keyboard = click.detail === 0 && click.currentTarget === document.activeElement;
+                            updateHistoryState({ wordWeftEventNextReturn: entryId && href
+                                ? { entryId, fragment: window.location.hash, origin: event.id, href, keyboard } : undefined });
+                            flushHistoryState();
+                        }} aria-label={`Next event: ${decodeGrowthLabel(nextEvent.title) || 'Unnamed genre event'}`} className="wv-button wv-button-plain my-1">Next event <ArrowRight size={16} aria-hidden="true" /></a>}{prompt && <blockquote dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">“{prompt}”</blockquote>}{description && <p dir="auto" className="whitespace-pre-line [overflow-wrap:anywhere]">{description}</p>}</header>
                             {missingReturnedStory?.eventId === event.id && !shownStories.some(story => story.bookId === missingReturnedStory.bookId) && <p ref={returnedStoryNotice} role="status" tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2">
                                 {stories
                                     ? 'The story you opened is no longer listed in this event.'

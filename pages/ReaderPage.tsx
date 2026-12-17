@@ -4101,7 +4101,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                             return;
                                                         }
                                                         setUnavailableDiscussionPassage(null);
-                                                        scrollToParagraph(index);
+                                                        scrollToParagraph(index, undefined, { openDisclosures: true });
                                                     }}
                                                     className="reader-passage-context w-full text-left mt-2 mb-3 border-l-4 p-3 rounded-r-lg transition-colors group"
                                                 >
@@ -4266,7 +4266,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setIsCommentDrawerOpen(false);
                     setActiveParagraphIndex(null);
                     setDiscussionOriginPassage(null);
-                    scrollToParagraph(index);
+                    scrollToParagraph(index, undefined, { openDisclosures: true });
                     return true;
                 }}
                 commentsLoading={discussionLoading}

@@ -318,7 +318,9 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
             if (isTitle) setTitlePasteWarning(false);
             if (isContent) setPasteWarning(false);
         }}>
-            <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => <>
+            <PlanningDraftForm disabled={busyAction === 'save'} key={editing === 'new' ? 'new' : editing.id} ownerId={ownerId} journey={`note:${bookId}:${scopedChapterId || 'story'}:${editing === 'new' ? 'new' : editing.id}`} initial={editing === 'new' ? emptyNote : { title: noteText(editing.title), content: noteText(editing.content) }}>{(draft, update, clear) => {
+                const missingNoteContent = Boolean(draft.title.trim()) && !draft.content.trim();
+                return <>
                 <div className="ww-note-editor-heading"><div><h4 ref={expandedHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{editing === 'new' ? 'New private note' : 'Edit private note'}</h4>
                     {busyAction === 'save' && <p role="status" className="mt-1 text-xs text-[var(--studio-ink)]">Saving your private note…</p>}
                 </div><button type="button" disabled={!!busyAction} onClick={() => setExpanded(value => !value)}>{expanded ? 'Return to panel' : 'Expand note editor'}</button></div>
@@ -338,7 +340,7 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                         field.setRangeText(pasted, start, end, 'end');
                         update({ ...draft, title: field.value });
                     }
-                }} onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }} />{titlePasteWarning && <p role="status" id={`${prefix}-title-paste-warning`}>Nothing was pasted. A note title can be up to {NOTE_TITLE_LIMIT} characters.</p>}</div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small id={`${prefix}-note-length`}>{draft.content.length.toLocaleString()} of {NOTE_LIMIT.toLocaleString()} characters</small></label><textarea id={`${prefix}-content`} dir="auto" aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={`${prefix}-note-length${pasteWarning ? ` ${prefix}-paste-warning` : ""}`} onPaste={event => {
+                }} onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }} />{titlePasteWarning && <p role="status" id={`${prefix}-title-paste-warning`}>Nothing was pasted. A note title can be up to {NOTE_TITLE_LIMIT} characters.</p>}</div><div className="ww-planning-field"><label htmlFor={`${prefix}-content`}>Private note content <small>(required)</small> <small id={`${prefix}-note-length`}>{draft.content.length.toLocaleString()} of {NOTE_LIMIT.toLocaleString()} characters</small></label><textarea id={`${prefix}-content`} dir="auto" aria-label="Private note content" className="ww-note-content" maxLength={NOTE_LIMIT} value={draft.content} aria-describedby={`${prefix}-note-length${pasteWarning ? ` ${prefix}-paste-warning` : ""}${missingNoteContent ? ` ${prefix}-content-required` : ""}`} onPaste={event => {
                     const field = event.currentTarget;
                     const inserted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                     if (field.value.length - (field.selectionEnd - field.selectionStart) + inserted.length > NOTE_LIMIT) {
@@ -347,11 +349,17 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
                         revealNotePasteWarning(field, `${prefix}-paste-warning`);
                     } else setPasteWarning(false);
                 }} onChange={event => { setPasteWarning(false); update({ ...draft, content: event.target.value }); }} />{pasteWarning && <p id={`${prefix}-paste-warning`} role="status">Nothing was added. Paste a shorter selection or free up space in this note first.</p>}</div></div>
-                <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={event => {
+                {missingNoteContent && <p id={`${prefix}-content-required`} role="status" className="ww-planning-help">Add some note content before saving.</p>}
+                <div className="ww-planning-actions">{missingNoteContent && <button type="button" className="min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                    const field = document.getElementById(`${prefix}-content`);
+                    if (!(field instanceof HTMLTextAreaElement)) return;
+                    field.focus({ preventScroll: true });
+                    revealNotePasteWarning(field, `${prefix}-content-required`);
+                }}>Write note content</button>}<button disabled={!!busyAction} onClick={event => {
                     restoreNoteOpener.current = event.detail === 0 && document.activeElement === event.currentTarget;
                     closeEditor();
                 }}>Cancel</button><button className="primary" disabled={!draft.content.trim() || !!busyAction} onClick={event => save(draft, clear, event)}>{busyAction === 'save' ? 'Saving…' : 'Save note'}</button></div>
-            </>}</PlanningDraftForm>
+            </>; }}</PlanningDraftForm>
         </div>}
         {!editing && !loading && !loadError && !noteListIncomplete && !scopedNotes.length && <div className="ww-tool-empty"><span>{scopedChapterId ? 'Chapter notebook' : 'Story notebook'}</span><h4>Save the thought before it disappears.</h4><p>Keep a fragment, research link, or future plot turn beside the story.</p><button onClick={event => openNoteEditor('new', event.currentTarget)}>Write the first note →</button></div>}
         {!!scopedNotes.length && <div className="ww-planning-controls"><label className={compositionDraft === null && query && visibleNotes.length ? '!basis-0' : undefined} htmlFor={`${prefix}-search`}>Search notes<input ref={noteSearch} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-search-cancel-button]:appearance-none" id={`${prefix}-search`} type="search" dir="auto" value={compositionDraft ?? query} placeholder="Title or content"

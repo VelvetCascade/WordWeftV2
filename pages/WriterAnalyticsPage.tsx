@@ -10,10 +10,10 @@ import '../styles/writer-experience.css';
 
 const isAnalyticsCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-const readAnalyticsNumber = (value: unknown, whole: boolean) => {
+const readAnalyticsNumber = (value: unknown, whole: boolean, rateMaximum = 100) => {
     const n = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
     return typeof n === 'number' && Number.isFinite(n) && n >= 0 &&
-        (whole ? Number.isSafeInteger(n) : n <= 100) ? n : undefined;
+        (whole ? Number.isSafeInteger(n) : n <= rateMaximum) ? n : undefined;
 };
 const analyticsCountLabel = (value: unknown) => isAnalyticsCount(value) ? value.toLocaleString() : 'Unavailable';
 const isAnalyticsRate = (value: unknown): value is number =>
@@ -405,6 +405,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             likes: readAnalyticsNumber(row.likes, true) ?? row.likes,
             comments: readAnalyticsNumber(row.comments, true) ?? row.comments,
             completionRate: readAnalyticsNumber(row.completionRate, false) ?? row.completionRate,
+            continuationRate: readAnalyticsNumber(row.continuationRate, false, Infinity) ?? row.continuationRate,
         }));
     const funnelByKey = new Map<string, (typeof readableFunnel)[number]>();
     const conflictingFunnelKeys = new Set<string>();
