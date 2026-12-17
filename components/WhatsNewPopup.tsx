@@ -46,7 +46,7 @@ export const WhatsNewPopup: React.FC = () => {
     if (hasDismissed || !isVisible) return null;
 
     return (
-        <div className="fixed bottom-4 right-4 min-[901px]:bottom-6 md:right-6 max-[900px]:bottom-[calc(76px_+_env(safe-area-inset-bottom,0px))] z-[60] animate-fade-in">
+        <div className="fixed bottom-4 right-4 min-[901px]:bottom-6 md:right-6 max-[900px]:bottom-[calc(76px_+_env(safe-area-inset-bottom,0px))] z-[60] animate-fade-in [@media(max-height:210px)]:hidden">
             <div role="region" aria-labelledby="whats-new-title" onFocusCapture={event => {
                 if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.contains(event.relatedTarget)) priorNoticeFocus.current = event.relatedTarget;
             }} onKeyDown={event => {
