@@ -63,7 +63,7 @@ const FILTER_TABS = [
 // Match width and decimal-digit variants while keeping meaningful accents outside Latin lettering.
 const normalizeNotificationSearch = (value: string) => normalizeDecimalDigits(value.normalize('NFKC'))
     .toLocaleLowerCase().normalize('NFD')
-    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ').replace(/[‘’]/g, "'").replace(/[‐‑]/gu, '-');
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ').replace(/[‘’]/g, "'").replace(/[‐‑‒–—−]/gu, '-');
 
 const restoreNotificationView = (userId: string | undefined) => {
     const saved = userId ? readHistoryState().wordWeftNotificationView : null;
