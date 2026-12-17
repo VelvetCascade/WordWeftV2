@@ -9,3 +9,30 @@
     top: calc(82px + var(--ww-safe-top, 0px));
   }
 }
+
+/* Keep a confirmed Library save visible after the mobile actions close. */
+.reader-experience.reader-v2 > .reader-bookmark-receipt {
+  position: fixed;
+  z-index: 35;
+  inset: calc(16px + var(--ww-safe-top, 0px)) 16px auto;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin-inline: auto;
+  padding: 10px 16px;
+  border: 1px solid var(--reader-line);
+  border-radius: 10px;
+  background: var(--reader-panel-solid);
+  color: var(--reader-ink);
+  box-shadow: var(--reader-shadow);
+  font: 600 0.8125rem/1.4 Rubik, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.reader-experience.reader-v2:not(.reader-focus-mode):not(.reader-quiet-hidden) > .reader-bookmark-receipt {
+  top: calc(98px + var(--ww-safe-top, 0px));
+}
+@media (max-width: 720px) {
+  .reader-experience.reader-v2:not(.reader-focus-mode):not(.reader-quiet-hidden) > .reader-bookmark-receipt {
+    top: calc(84px + var(--ww-safe-top, 0px));
+  }
+}

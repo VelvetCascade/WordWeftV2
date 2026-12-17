@@ -416,7 +416,7 @@ export function renderPublicBody(route, data) {
       : `<p>No preview text is available for this chapter.</p><p><a class="seo-chapter-jump" href="${chapterPath(book.id, chapter.id)}">Retry preview</a></p>`;
     const jump = (position, label) => {
       const target = chapters[position];
-      return target ? `<a href="${chapterPath(book.id, target.id)}">${label}: <bdi dir="auto">${h(listedTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</a>` : '';
+      return target ? `<a href="${chapterPath(book.id, target.id)}"><span>${label}: <bdi dir="auto">${h(listedTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</span></a>` : '';
     };
     const locateChapter = index > 0
       ? `<noscript class="seo-locate-chapter"><a class="seo-chapter-jump" href="${bookPath(book.id)}?tab=chapters#${segment(publishedChapterAnchor(chapter.id))}">Find this chapter in the list</a></noscript>` : '';
@@ -545,7 +545,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
           ? '<h1>Search needs JavaScript</h1><p>Enable JavaScript to search for stories and authors. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
           : route.path === '/write' || route.path.startsWith('/write/')
             ? '<h1>Writing Studio needs JavaScript</h1><p>Enable JavaScript to open the Writing Studio. You can read the writing guides without signing in.</p><div class="seo-related"><a href="/writing-tools">Explore the writing guide</a><a href="/contact">Get help</a></div>'
-            : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
+            : route.path === '/community' || route.path.startsWith('/community/')
+              ? '<h1>Community discussions need JavaScript</h1><p>Enable JavaScript to browse conversations or take part. You can still open published stories and chapter previews without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/features#reader">See what readers can do</a></div>'
+              : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
       return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic(body), { noindex: true, persistNoindex: noindex }) };
     }
     let data;

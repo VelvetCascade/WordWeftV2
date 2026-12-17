@@ -408,6 +408,18 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         if (receiptOrigin !== undefined) revealReplacementReceipt(receiptOrigin);
     };
     return <div className="rte-navigation" onKeyDown={event => {
+        if (panel === 'find' && event.key === 'Escape' && !event.defaultPrevented
+            && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+            && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229
+            && event.target instanceof HTMLElement && event.target.closest('.rte-navigation-buttons')) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) {
+                if (confirmAll) cancelReplaceAll(true);
+                else close();
+            }
+            return;
+        }
         if (panel !== 'outline' || event.key !== 'Tab' || event.defaultPrevented) return;
         const navigation = event.currentTarget;
         // Let the browser move focus normally, then uncover the manuscript.

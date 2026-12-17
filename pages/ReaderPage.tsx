@@ -1579,7 +1579,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     activeBookmarkScope.current = bookmarkScope;
     const [bookmarkVerification, setBookmarkVerification] = useState<{ scope: string; shelfIds: Set<string>; removal?: boolean } | null>(null);
     const bookmarkNeedsCheck = bookmarkVerification?.scope === bookmarkScope;
-    const [bookmarkReceipt, setBookmarkReceipt] = useState<{ scope: string; text: string } | null>(null);
+    const [bookmarkReceipt, setBookmarkReceipt] = useState<{ scope: string; text: string; visible?: boolean } | null>(null);
+    useEffect(() => {
+        if (!bookmarkReceipt?.visible) return;
+        const timer = window.setTimeout(() => setBookmarkReceipt(current => current === bookmarkReceipt ? null : current), 6000);
+        return () => window.clearTimeout(timer);
+    }, [bookmarkReceipt]);
     const isBookmarked = useMemo(
         () => (optimisticBookmarked !== null
             ? optimisticBookmarked
@@ -2463,6 +2468,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (previous) {
                 setBookmarkReceipt({ scope: bookmarkScope, text: saved ? 'This story is in your library.'
                     : previous.removal ? 'This story is no longer in your library.' : 'This story isn’t in your library. You can save it now.' });
+            }
+            if (!previous && !removalConfirmed && saved) {
+                setBookmarkReceipt({ scope: bookmarkScope, text: 'Saved to your Library.', visible: true });
             }
             if (removalConfirmed) dismissReaderLibraryRemoval();
         } catch (error) {
@@ -3377,7 +3385,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             <MoodAtmosphere contentRef={moodContentRef} intensity={atmosphereIntensity} active={chapterContent.access !== 'AUTH_REQUIRED'} />
 
             {contentsPresent && renderTableOfContents()}
-            {bookmarkReceipt?.scope === bookmarkScope && <p role="status" className="sr-only">{bookmarkReceipt.text}</p>}
+            {bookmarkReceipt?.scope === bookmarkScope && <p role="status" className={bookmarkReceipt.visible ? 'reader-bookmark-receipt' : 'sr-only'}>{bookmarkReceipt.text}</p>}
 
             {(chapterLikeError || readerActionError) && <div className="reader-action-error" role="alert"><span id="reader-action-error-message">{chapterLikeError || readerActionError}</span><button type="button" aria-describedby="reader-action-error-message" onClick={event => {
                 if (chapterLikeError) {
