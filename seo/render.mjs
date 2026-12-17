@@ -339,13 +339,12 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
     if (/^h[1-6]$/.test(node.name)) {
       changed = true;
       // Keep author links and note controls in headings just as in prose.
-      const footnote = child => child.type === 'tag' && child.name === 'span' && Object.hasOwn(child.attribs, 'data-footnote');
-      const hasFootnote = child => child.type === 'tag' && (footnote(child) || child.children.some(hasFootnote));
       const headingText = child => {
         // Carry hard breaks through the plain-text label normalization.
         if (child.type === 'tag' && child.name === 'br') return [registerInlineLink('<br>')];
+        // The link projector already emits a nested footnote as a separate control.
         if (child.type !== 'tag' || isInlineSpoiler(child)
-            || footnote(child) || (child.name === 'a' && !hasFootnote(child))) return project(child, notes);
+            || isFootnoteNode(child) || child.name === 'a') return project(child, notes);
         const parts = child.children.flatMap(headingText);
         const mark = emphasisTags.get(child.name);
         return mark && parts.length && parts.every(part => typeof part === 'string')

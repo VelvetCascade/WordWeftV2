@@ -94,17 +94,28 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const interestsButton = useRef<HTMLButtonElement>(null);
   const retryInterestsButton = useRef<HTMLButtonElement>(null);
   const retryingInterests = !!viewerId && retryingInterestsFor === viewerId;
-  const retryInterests = () => {
+  const openInterestsAfterRetry = useRef<{ viewerId: string; path: string; trigger: HTMLButtonElement } | null>(null);
+  const retryInterests = (openFrom?: HTMLButtonElement) => {
     if (!viewerId || meLoading) return;
+    openInterestsAfterRetry.current = openFrom ? { viewerId, path: communityJourneyPath(), trigger: openFrom } : null;
     setRetryingInterestsFor(viewerId);
     setMeLoading(true);
     setMeRetry(value => value + 1);
   };
   useLayoutEffect(() => {
     if (!retryingInterests || meLoading) return;
-    if (readableSavedInterests(me) && document.activeElement === retryInterestsButton.current) interestsButton.current?.focus();
+    const request = openInterestsAfterRetry.current;
+    openInterestsAfterRetry.current = null;
+    if (readableSavedInterests(me)) {
+      const active = document.activeElement;
+      if (request && request.viewerId === viewerId && request.path === communityJourneyPath()
+        && request.trigger.isConnected && (active === request.trigger || active === document.body)) {
+        setInterestsSavedFor(null);
+        setSettings(true);
+      } else if (active === retryInterestsButton.current) interestsButton.current?.focus();
+    }
     setRetryingInterestsFor(null);
-  }, [retryingInterests, meLoading, me]);
+  }, [retryingInterests, meLoading, me, viewerId]);
   const directoryConfirmed = directoryViewer === (viewerId ?? null) && !loadingCircles && !error;
   const requestedCircleDirectory = !circleSlug && new URLSearchParams(query).get('show') === 'circles';
   const openedCircleDirectory = useRef(false);
@@ -497,11 +508,11 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           {publishedPost && <div className="community-welcome-note mb-4" role="status">
             <p ref={publishedReceipt} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your post was published{publishedPost.circleName && <> in <bdi dir="auto" className="[overflow-wrap:anywhere]">{publishedPost.circleName}</bdi></>}.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPost.id)}`}>View published post</a>
           </div>}
-          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError || retryingInterests ? 'community-interests-load-error' : undefined} onClick={() => { if (!meLoading && requireAuth()) { if (readableSavedInterests(me)) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
+          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={type} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{Object.entries(POST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError || retryingInterests ? 'community-interests-load-error' : undefined} onClick={event => { if (!meLoading && requireAuth()) { if (readableSavedInterests(me)) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(event.currentTarget); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
           {(meError || retryingInterests) && <div className="community-error">
             <p id="community-interests-load-error" role={meError ? "alert" : "status"}>{meError || 'Checking community interests…'}</p>
             <button ref={retryInterestsButton} type="button" aria-describedby="community-interests-load-error" className="community-button" aria-busy={retryingInterests || undefined}
-              aria-disabled={retryingInterests || undefined} onClick={retryInterests}>{retryingInterests ? 'Retrying interests…' : 'Retry interests'}</button>
+              aria-disabled={retryingInterests || undefined} onClick={() => retryInterests()}>{retryingInterests ? 'Retrying interests…' : 'Retry interests'}</button>
           </div>}
           {!!viewerId && interestsSavedFor === viewerId && <p role="status" className="community-publish-audience">Your community interests were saved.</p>}
           {(error || feedDirectoryRetry) && <CommunityError message={error || 'Checking the circle directory…'} onRetry={retryDirectoryFromFeed} retryPending={loadingCircles} />}

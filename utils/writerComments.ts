@@ -147,7 +147,7 @@ export function writerThreadReplies(comments: readonly ReaderComment[]) {
 /** Replies by other readers do not resolve the writer's inbox. New means reader activity since the previous visit. */
 export function filterWriterComments(comments: readonly ReaderComment[], writerId: string, filter: WriterInboxFilter, bookId = '', lastVisit: string | null = null, repliesByThread = writerThreadReplies(comments)): ReaderComment[] {
     const priorVisit = writerCommentTimestamp(lastVisit);
-    return comments.filter(comment => !comment.parentId && (!bookId || comment.bookId === bookId)).filter(comment => {
+    const filtered = comments.filter(comment => !comment.parentId && (!bookId || comment.bookId === bookId)).filter(comment => {
         const replies = repliesByThread.get(comment)?.map(reply => reply.comment) ?? [];
         const writerStarted = comment.userId === writerId;
         const readerReplies = writerStarted ? replies.filter(reply => !!reply.userId && reply.userId !== writerId) : [];
@@ -166,6 +166,16 @@ export function filterWriterComments(comments: readonly ReaderComment[], writerI
         if (filter === 'new') return [comment, ...replies].some(activity => activity.userId !== writerId && (!Number.isFinite(priorVisit) || writerCommentActivityTimestamp(activity.createdAt) > priorVisit));
         return true;
     });
+    if (filter !== 'new') return filtered;
+    // "New" is about reader activity, including replies on older threads.
+    return filtered.map(comment => {
+        const activity = [comment, ...(repliesByThread.get(comment) ?? []).map(reply => reply.comment)];
+        const latest = activity.reduce((known, message) => {
+            const time = writerCommentActivityTimestamp(message.createdAt);
+            return message.userId !== writerId && Number.isFinite(time) ? Math.max(known, time) : known;
+        }, -Infinity);
+        return { comment, latest };
+    }).sort((left, right) => left.latest === right.latest ? 0 : right.latest - left.latest).map(item => item.comment);
 }
 export const isWriterCommentPassage = (index: unknown): index is number =>
     typeof index === 'number' && Number.isSafeInteger(index) && index >= 0;

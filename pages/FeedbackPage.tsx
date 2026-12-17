@@ -131,7 +131,7 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
 };
 
 const unconfirmedFeedback = 'WordWeft couldn’t confirm your feedback. Your draft is still here.';
-type FeedbackReceipt = 'pending' | 'sent' | 'failed';
+type FeedbackReceipt = 'pending' | 'sent' | 'failed' | 'unconfirmed';
 const feedbackReceipts = new Map<string, FeedbackReceipt>();
 const feedbackReceiptListeners = new Set<() => void>();
 const subscribeFeedbackReceipts = (listener: () => void) => {
@@ -219,10 +219,12 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
     const contactEmailFormatHelp = 'Enter an email address in the format name@example.com.';
     const [localSubmitting, setLocalSubmitting] = useState(false);
     const [localSubmitted, setLocalSubmitted] = useState(false);
+    const [localDeliveryUnconfirmed, setLocalDeliveryUnconfirmed] = useState(false);
     const receiptKey = feedbackReceiptKey(draftOwner);
     const receipt = useSyncExternalStore(subscribeFeedbackReceipts, () => receiptKey ? feedbackReceipts.get(receiptKey) : undefined, () => undefined);
     const isSubmitting = receiptKey ? receipt === 'pending' : localSubmitting;
     const submitted = receiptKey ? receipt === 'sent' : localSubmitted;
+    const deliveryUnconfirmed = receiptKey ? receipt === 'unconfirmed' : localDeliveryUnconfirmed;
     const confirmationHeading = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
         if (!submitted) return;
@@ -320,7 +322,10 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             return;
         }
         setError('');
-        if (!receiptKey) setLocalSubmitting(true);
+        if (!receiptKey) {
+            setLocalDeliveryUnconfirmed(false);
+            setLocalSubmitting(true);
+        }
         try {
             const receipt = await api.submitFeedback({ userType, overallRating: overallRating || null, triedFeatures: Object.entries(triedFeatures).filter(([, selected]) => selected).map(([feature]) => feature), otherTriedFeature: otherFeature || null, whatFeltGood: whatFeltGood || null, whatWasFrustrating: whatWasFrustrating || null, missingFeatures, performanceIssue: performanceIssue || null, performanceDetails: `${sendsPerformanceDetails ? performanceDetails : ''}${includeIncident && incidentId ? `\nIncident reference: ${incidentId}` : ''}` || null, usageFrequency: usageFrequency || null, usageFrequencyWhy: usageWhy || null, openThoughts: openThoughts || null, contactPermission, contactEmail: contactPermission ? contactEmail : null });
             if (typeof receipt?.id !== 'string' || !receipt.id.trim()) {
@@ -329,9 +334,12 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             if (receiptKey) updateFeedbackReceipt(receiptKey, 'sent');
             else setLocalSubmitted(true);
         } catch (failure) {
-            if (receiptKey) updateFeedbackReceipt(receiptKey, 'failed');
+            const unconfirmed = failure instanceof TypeError || failure instanceof SyntaxError ||
+                (failure instanceof Error && failure.message === unconfirmedFeedback);
+            if (receiptKey) updateFeedbackReceipt(receiptKey, unconfirmed ? 'unconfirmed' : 'failed');
+            else setLocalDeliveryUnconfirmed(unconfirmed);
             focusError.current = trigger;
-            setError(failure instanceof Error ? failure.message : 'Something went wrong. Please try again.');
+            setError(unconfirmed ? unconfirmedFeedback : failure instanceof Error ? failure.message : 'Something went wrong. Please try again.');
         }
         finally { if (!receiptKey) setLocalSubmitting(false); }
     };
@@ -402,8 +410,8 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                         firstAnswer?.focus({ preventScroll: true });
                         firstAnswer?.scrollIntoView({ block: 'center' });
                     }}>Go to the first question</button></div>}
-                    {(error || receipt === 'failed') && <p id="feedback-send-error" ref={errorRef} tabIndex={-1} dir="auto" className="wv-error text-start [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error || unconfirmedFeedback}</p>}
-                    <div className="wv-feedback-submit"><p id="feedback-send-guidance" role={isSubmitting ? "status" : undefined} className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : !hasFeedback && !showMinimumResponse ? 'Answer at least one question before sending. Your responses are shared with the WordWeft team.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" aria-describedby={(error || receipt === 'failed') ? 'feedback-send-error feedback-send-guidance' : 'feedback-send-guidance'} aria-busy={isSubmitting || undefined} onClick={event => {
+                    {(error || receipt === 'failed' || deliveryUnconfirmed) && <p id="feedback-send-error" ref={errorRef} tabIndex={-1} dir="auto" className="wv-error text-start [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">{error || unconfirmedFeedback}{deliveryUnconfirmed && <span className="mt-1 block">Sending again may duplicate feedback that WordWeft already received.</span>}</p>}
+                    <div className="wv-feedback-submit"><p id="feedback-send-guidance" role={isSubmitting ? "status" : undefined} className="wv-hint">{isSubmitting ? 'Sending these answers. You can edit them if sending fails.' : !hasFeedback && !showMinimumResponse ? 'Answer at least one question before sending. Your responses are shared with the WordWeft team.' : 'Your responses are shared with the WordWeft team.'}</p><button ref={submitRef} type="submit" aria-describedby={(error || receipt === 'failed' || deliveryUnconfirmed) ? 'feedback-send-error feedback-send-guidance' : 'feedback-send-guidance'} aria-busy={isSubmitting || undefined} onClick={event => {
                         if (isSubmitting) { event.preventDefault(); return; }
                         // Enter in a single-line answer can implicitly click this button,
                         // even while an input method is still selecting a word.
@@ -414,7 +422,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                             return;
                         }
                         keyboardSubmit.current = event.detail === 0;
-                    }} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Submitting…' : (error || receipt === 'failed') ? 'Retry sending feedback' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
+                    }} aria-disabled={isSubmitting || undefined} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-55">{isSubmitting ? 'Submitting…' : deliveryUnconfirmed ? 'Resend feedback' : (error || receipt === 'failed') ? 'Retry sending feedback' : 'Send feedback'} {!isSubmitting && <ArrowRight size={18} />}</button></div>
                     <button type="button" className="wv-button" onClick={() => {
                         const heading = document.getElementById('feedback-page-heading');
                         heading?.focus({ preventScroll: true });
