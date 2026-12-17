@@ -34,7 +34,11 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
         const scroll = () => { pointer = null; schedule(); };
         // Widths are read only once per animation frame; no React scroll renders.
         place();
-        if (mode === 'pointer') window.addEventListener('pointermove', move, { passive: true });
+        if (mode === 'pointer') {
+            window.addEventListener('pointermove', move, { passive: true });
+            // Focus can move within the current screen without a scroll event.
+            window.addEventListener('keydown', scroll, { capture: true, passive: true });
+        }
         window.addEventListener('scroll', scroll, { passive: true });
         window.addEventListener('resize', schedule);
         window.addEventListener('blur', scroll);
@@ -44,6 +48,7 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
         return () => {
             cancelAnimationFrame(frame);
             window.removeEventListener('pointermove', move);
+            window.removeEventListener('keydown', scroll, true);
             window.removeEventListener('scroll', scroll);
             window.removeEventListener('resize', schedule);
             window.removeEventListener('blur', scroll);

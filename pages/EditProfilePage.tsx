@@ -446,12 +446,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const nameField = useRef<HTMLInputElement>(null);
   const [nameError, setNameError] = useState(false);
 
+  const locationTooLong = location.length > 100;
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (activeSection === 'security' || !isDirty || isSaving || (activeSection === 'profile' && isAvatarUploading)) return;
     const section = activeSection;
 
     // Story preferences do not validate or submit another tab’s unfinished profile.
+    if (section === 'profile' && locationTooLong) return;
 
     const twErr = validateUrl(twitter, 'twitter');
     const igErr = validateUrl(instagram, 'instagram');
@@ -882,11 +885,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type="text"
                   id="location"
                   dir="auto"
+                  aria-invalid={locationTooLong || undefined}
+                  aria-describedby={locationTooLong ? "settings-location-limit" : undefined}
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g. New York, USA"
                   className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                 />
+                {locationTooLong && <p id="settings-location-limit" role="status" className="mt-1 text-sm text-danger">Location can be up to {(100).toLocaleString()} characters. Shorten it by {(location.length - 100).toLocaleString()} {location.length - 100 === 1 ? 'character' : 'characters'} before saving.</p>}
               </div>
               <div>
                 <label htmlFor="website" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">
@@ -1142,8 +1148,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type="submit"
                   aria-disabled={isSaving || undefined}
                   aria-busy={isSaving || undefined}
-                  aria-describedby={saveError ? "settings-profile-save-error" : undefined}
-                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors))}
+                  aria-describedby={[activeSection === 'profile' && locationTooLong ? "settings-location-limit" : '', saveError ? "settings-profile-save-error" : ''].filter(Boolean).join(' ') || undefined}
+                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors || locationTooLong))}
                   className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:cursor-wait aria-disabled:opacity-70"
                 >
                   {activeSection === 'profile' && isAvatarUploading ? 'Uploading avatar…' : isSaving ? 'Saving…' : activeSection === 'preferences' ? 'Save story preferences' : 'Save Changes'}

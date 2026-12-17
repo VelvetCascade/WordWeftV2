@@ -650,7 +650,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               <div className="ac-report-head"><span className="ac-kicker">{report.ticketNumber} · {date(report.createdAt)}</span><Badge text={statusKnown ? report.status : 'Decision status unavailable'} tone={statusKnown ? undefined : 'neutral'} /></div>
               <h3 dir="auto" className="[overflow-wrap:anywhere]">{title || report.targetType}</h3>
               <p className="[overflow-wrap:anywhere]">{report.category} · Reported member: <bdi dir="auto">{reportedName || 'Unknown'}</bdi> · Submitted by <bdi dir="auto">{reporterName || 'Unknown'}</bdi></p>
-              <blockquote dir="auto">{report.description || 'No additional details provided.'}</blockquote>
+              <blockquote dir="auto" className="text-start [unicode-bidi:plaintext]">{report.description || 'No additional details provided.'}</blockquote>
               {report.status === 'PENDING' && (report.targetType === 'COMMUNITY_POST' || report.targetType === 'COMMUNITY_COMMENT') ? <div className="ac-community-handoff"><p>Community posts and comments are handled by the existing moderation workflow, which records content actions and audit history.</p><a className="ac-text-button" href="/community">Open Community, then select the Moderation desk shield icon <ArrowRight size={16} /></a></div> : report.status === 'PENDING' ? <>
                 {(report.targetType === 'BOOK' || report.targetType === 'USER') && <button className="ac-outline ac-report-action" type="button" onClick={() => setDecisionTarget({
                   kind: report.targetType === 'BOOK' ? 'BOOK' : 'USER', id: report.targetId,
