@@ -48,6 +48,9 @@ const submissionDate = (value: unknown) => {
   return Number.isFinite(date.getTime()) ? { date, dateTime: date.toISOString(), precision: "instant" } as const : null;
 };
 
+const applicationStoryTitle = (title: unknown) =>
+  (typeof title === 'string' ? title.trim() : '') || 'Story title unavailable';
+
 const chapterTotalLabel = (total: unknown) => typeof total === "number" && Number.isSafeInteger(total) && total >= 0 ? total.toLocaleString() : "Not available";
 
 const chapterFileSizeLabel = (size?: number) => {
@@ -220,7 +223,7 @@ const ReviewCard: React.FC<{
             ? { year: "numeric", month: "long", timeZone: "UTC" }
             : submittedAt.precision !== "instant" ? { dateStyle: "medium", timeZone: "UTC" }
             : { dateStyle: "medium", timeStyle: "short" }).format(submittedAt.date)}</time>{submittedAt.precision === "month" ? <> · Day and time not recorded</> : submittedAt.precision === "day" ? <> · Time not recorded</> : submittedAt.precision === "zone-less" ? <> · Time zone not recorded</> : null}</> : "Submission date unavailable"}</span>
-          <h2 id={`${reviewNotesId}-story`} dir="auto" className="[overflow-wrap:anywhere]">{application.storyTitle}</h2>
+          <h2 id={`${reviewNotesId}-story`} dir="auto" className="[overflow-wrap:anywhere]">{applicationStoryTitle(application.storyTitle)}</h2>
           <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null} · <bdi dir="ltr">{application.email}</bdi></p>
         </div>
         <span className={`fw-admin-status ${application.status.toLowerCase()}`}>{statusLabels[application.status]}</span>
@@ -468,7 +471,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
         </nav>
         {movedReview && <div className="fw-admin-message mb-4 rounded-lg">
           <p ref={movedReviewRef} tabIndex={-1} role="status" className="rounded-sm font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review saved. Application is now {statusLabels[movedReview.status].toLowerCase()}.</p>
-          <p className="[overflow-wrap:anywhere]">Story: <bdi dir="auto">{movedReview.storyTitle}</bdi></p>
+          <p className="[overflow-wrap:anywhere]">Story: <bdi dir="auto">{applicationStoryTitle(movedReview.storyTitle)}</bdi></p>
           <button type="button" className="fw-secondary-button" onClick={event => {
             if (event.detail === 0 && document.activeElement === event.currentTarget && dirtyReviews.current.size === 0) {
               keyboardReviewResults.current = movedReview.status;
