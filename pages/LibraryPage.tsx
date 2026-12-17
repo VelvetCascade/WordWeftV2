@@ -126,6 +126,25 @@ const knownLibraryTimestamp = (value: unknown): number => {
     return Number.isFinite(parsed) && parsed <= Date.now() + 60_000 ? parsed : NaN;
 };
 const knownLibraryReadTime = knownLibraryTimestamp;
+const knownLibraryReadMonth = (value: unknown): string | null => {
+    const month = typeof value === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(value.trim()) ? value.trim() : null;
+    if (!month) return null;
+    const today = new Date();
+    const localMonth = Date.UTC(today.getFullYear(), today.getMonth(), 1);
+    return Date.parse(`${month}-01T00:00:00Z`) <= localMonth ? month : null;
+};
+const libraryResumeReadOrder = (value: unknown): { month: number; time: number | null } | null => {
+    const time = knownLibraryReadTime(value);
+    if (Number.isFinite(time)) {
+        const stamp = new Date(time);
+        const dateOnly = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value.trim());
+        const month = dateOnly ? stamp.getUTCFullYear() * 12 + stamp.getUTCMonth()
+            : stamp.getFullYear() * 12 + stamp.getMonth();
+        return { month, time };
+    }
+    const month = knownLibraryReadMonth(value);
+    return month ? { month: Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1, time: null } : null;
+};
 function compareLibraryReleasesAfter(lastReadValue: unknown) {
     const lastReadText = typeof lastReadValue === 'string' ? lastReadValue.trim() : '';
     const lastRead = knownLibraryReadTime(lastReadText);
@@ -1301,12 +1320,16 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const searchMatchesOtherStatuses = activeView !== 'all' && filteredBooks.length === 0 && !!matchingShelfIds?.size;
     // If all identifiable chapters are read, don’t guess a resume target for an unconfirmed list.
     const resumeBook = !loadError && !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, allProgress[book.id]) && !hasFinishedKnownLibraryChapters(book, allProgress[book.id])).sort((left, right) => {
-        const leftRead = knownLibraryReadTime(allProgress[left.id]?.lastReadTimestamp);
-        const rightRead = knownLibraryReadTime(allProgress[right.id]?.lastReadTimestamp);
-        const leftKnown = Number.isFinite(leftRead);
-        const rightKnown = Number.isFinite(rightRead);
-        if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
-        if (leftKnown && rightKnown) return rightRead - leftRead;
+        const leftRead = libraryResumeReadOrder(allProgress[left.id]?.lastReadTimestamp);
+        const rightRead = libraryResumeReadOrder(allProgress[right.id]?.lastReadTimestamp);
+        if (!!leftRead !== !!rightRead) return rightRead ? 1 : -1;
+        if (leftRead && rightRead) {
+            if (leftRead.month !== rightRead.month) return rightRead.month - leftRead.month;
+            // The month alone establishes no day. Prefer a known reading date
+            // only when both readings occurred in the same calendar month.
+            if ((leftRead.time === null) !== (rightRead.time === null)) return rightRead.time === null ? -1 : 1;
+            if (leftRead.time !== null && rightRead.time !== null) return rightRead.time - leftRead.time;
+        }
         const leftAdded = knownLibraryTimestamp(left.addedDate);
         const rightAdded = knownLibraryTimestamp(right.addedDate);
         const leftAddedKnown = Number.isFinite(leftAdded);
@@ -1319,13 +1342,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const resumeReadDate = Number.isFinite(resumeReadTime) ? new Date(resumeReadTime) : null;
     const rawResumeReadDate = resumeProgress?.lastReadTimestamp;
     const hasReportedReadDate = typeof rawResumeReadDate === 'string' && Boolean(rawResumeReadDate.trim());
-    const resumeReadMonth = typeof rawResumeReadDate === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(rawResumeReadDate.trim()) ? rawResumeReadDate.trim() : null;
-    const resumeMonthCalendar = resumeReadMonth ? new Date(`${resumeReadMonth}-01T00:00:00Z`) : null;
-    // Month precision is helpful to display, but never enough to decide which chapters are new.
-    const resumeLocalDate = new Date();
-    const resumeLocalMonthStart = Date.UTC(resumeLocalDate.getFullYear(), resumeLocalDate.getMonth(), 1);
-    const resumeMonthLabel = resumeMonthCalendar && resumeMonthCalendar.getTime() <= resumeLocalMonthStart
-        ? resumeMonthCalendar.toLocaleDateString(undefined, { month: "short", year: "numeric", timeZone: "UTC" }) : null;
+    const resumeReadMonth = knownLibraryReadMonth(rawResumeReadDate);
+    const resumeMonthLabel = resumeReadMonth ? new Date(`${resumeReadMonth}-01T00:00:00Z`)
+        .toLocaleDateString(undefined, { month: "short", year: "numeric", timeZone: "UTC" }) : null;
     const resumeDateOnly = typeof rawResumeReadDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawResumeReadDate.trim());
     const resumeOverall = resumeBook ? libraryDisplayProgress(resumeBook, resumeProgress) : null;
     const resumeIndex = resumeBook ? libraryResumeChapterIndex(resumeBook.chapters, resumeProgress) ?? 0 : 0;

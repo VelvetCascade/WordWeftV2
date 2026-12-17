@@ -446,7 +446,7 @@ const readerAuthorNotes = (storyNote, chapterNote) => {
 };
 
 
-export function renderPublicBody(route, data, { reviewsRequested = false } = {}) {
+export function renderPublicBody(route, data, { reviewsRequested = false, chaptersRequested = false } = {}) {
   if (route.kind === 'catalog') {
     const genre = route.value ? `<bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi>` : '';
     const label = genre ? (route.filter === 'tag' ? `Stories tagged ${genre}` : `${genre} stories`) : 'Stories and novels';
@@ -472,7 +472,7 @@ export function renderPublicBody(route, data, { reviewsRequested = false } = {})
     const genreShortcuts = pageGenres.length > 1
       ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
       : '';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, resultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, resultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p><p><a class="seo-chapter-jump" href="/features#feature-reader-heading">See a reading example</a></p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
@@ -545,9 +545,9 @@ export function renderPublicBody(route, data, { reviewsRequested = false } = {})
   const startReading = chapters.length ? `<a class="seo-cta" href="${chapterPath(book.id, chapters[0].id)}"${startsWithPreview ? ' aria-describedby="seo-story-preview-note"' : ''}>${incompleteChapterList
     ? startsWithPreview ? 'Preview first listed chapter' : 'Open first listed chapter (sign-in required)'
     : startsWithPreview ? 'Start reading →' : 'First chapter: sign in required'}</a>` : '';
-  const jumpToChapters = chapters.length > 1
-    ? '<noscript><a class="seo-chapter-jump" href="#published-chapters">Jump to published chapters</a></noscript>'
-    : '';
+  const chapterListShortcut = '<noscript><a class="seo-chapter-jump" href="#published-chapters">Jump to published chapters</a></noscript>';
+  const jumpToRequestedChapters = chaptersRequested && chapters.length ? chapterListShortcut : '';
+  const jumpToChapters = !chaptersRequested && chapters.length > 1 ? chapterListShortcut : '';
   const previewLink = openPreview
     ? `<a class="seo-chapter-jump" href="${chapterPath(book.id, openPreview.id)}"><span>Read an open preview: <bdi dir="auto">${h(listedTitle(openPreview, chapters.indexOf(openPreview)))}</bdi></span></a>`
     : '';
@@ -579,7 +579,7 @@ export function renderPublicBody(route, data, { reviewsRequested = false } = {})
   });
   const chapterLabelPrefix = (ch, index) => titleFrequency.get(listedTitle(ch, index)) > 1
     ? [`chapter-number-${segment(ch.id)}`, `Chapter ${(index + 1).toLocaleString('en')}:`] : null;
-  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p><p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}</p>${reviewsFallback}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${storyGuidance}${readingActions}${previewNote}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
+  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p><p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}</p>${reviewsFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${storyGuidance}${readingActions}${previewNote}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
     const prefix = chapterLabelPrefix(ch, index);
     return `<li><a id="${h(publishedChapterAnchor(ch.id))}" href="${chapterPath(book.id, ch.id)}" aria-labelledby="${prefix ? h(prefix[0]) + ' ' : ''}chapter-title-${h(segment(ch.id))}" aria-describedby="chapter-access-${h(segment(ch.id))}"><span>${prefix ? `<span id="${h(prefix[0])}" class="sr-only">${h(prefix[1])}</span>` : ''}<bdi id="chapter-title-${h(segment(ch.id))}" dir="auto">${h(listedTitle(ch, index))}</bdi> <span id="chapter-access-${h(segment(ch.id))}" class="seo-chapter-access">${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></span></a></li>`;
   }).join('')}</${chapterList}></section>`);
@@ -759,7 +759,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.
     if (route.filter === 'tag' && route.page === 1 && data.books.length < 3) meta.index = false;
-    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews' }), { noindex, persistNoindex: noindex }) };
+    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters' }), { noindex, persistNoindex: noindex }) };
   } catch (failure) {
     if (failure?.status === 404 || failure?.status === 403) return error(404, 'Page unavailable', 'This content is not publicly available.');
     // An upstream outage does not establish that the requested content is gone.
