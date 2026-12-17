@@ -380,9 +380,16 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             {category === 'Other' && (
                                 <div className="ww-create-field">
                                     <label htmlFor="customCategory">Custom format <small>(required for Other)</small></label>
-                                    <input type="text" id="customCategory" dir="auto" ref={customFormatInput} value={customCategory} onChange={e => { setCustomCategory(e.target.value); if (e.target.value.trim()) setCustomFormatError(false); }} required placeholder="e.g., LitRPG" aria-invalid={customFormatError || undefined} aria-describedby={customFormatError ? 'custom-format-hint custom-format-error' : 'custom-format-hint'} />
+                                    <input type="text" id="customCategory" dir="auto" ref={customFormatInput} value={customCategory} onChange={e => { setCustomCategory(e.target.value); if (e.target.value.trim()) setCustomFormatError(false); }} onInvalid={event => {
+                                        if (!event.currentTarget.validity.valueMissing) return;
+                                        event.preventDefault();
+                                        setCustomFormatError(true);
+                                        const field = event.currentTarget;
+                                        field.focus({ preventScroll: true });
+                                        revealStoryFieldNotice(field, 'custom-format-error');
+                                    }} required placeholder="e.g., LitRPG" aria-invalid={customFormatError || undefined} aria-describedby={customFormatError ? 'custom-format-hint custom-format-error' : 'custom-format-hint'} />
                                     <small id="custom-format-hint">Enter the name of the format you want readers to see.</small>
-                                    {customFormatError && <p id="custom-format-error" role="alert" className="text-sm font-semibold text-danger dark:text-red-300">Enter the custom format, not just spaces.</p>}
+                                    {customFormatError && <p id="custom-format-error" role="alert" className="text-sm font-semibold text-danger dark:text-red-300">{customCategory ? 'Enter the custom format, not just spaces.' : 'Enter a custom format for your story.'}</p>}
                                 </div>
                             )}
                             <div className="ww-create-field">
