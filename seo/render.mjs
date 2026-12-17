@@ -506,12 +506,16 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     if (['book', 'chapter', 'legacy-chapter'].includes(route.kind)) {
       data = await fetchJson(`/book/${segment(route.id)}${route.kind === 'chapter' ? `?chapterId=${segment(route.chapterId)}` : ''}`);
       if (!data || !isPublicBook(data) || !publicChapters(data).some(ch => typeof ch.id === 'string' && ch.id.trim())) return error(404, 'Story unavailable', 'This story is not publicly available.');
-      const unavailableChapter = () => error(404, 'Chapter unavailable', 'This chapter is not publicly available. You can still browse this story’s published chapters.', {
+      const unavailableChapter = (message = 'This chapter is not publicly available. You can still browse this story’s published chapters.') => error(404, 'Chapter unavailable', message, {
         chapterListPath: bookPath(route.id) + '?tab=chapters#published-chapters',
       });
       if (route.kind === 'legacy-chapter') {
         const chapter = publicChapters(data)[route.index];
-        return chapter ? redirect(chapterPath(data.id, chapter.id)) : unavailableChapter();
+        if (!chapter) return unavailableChapter();
+        if (typeof chapter.id !== 'string' || !chapter.id.trim()) {
+          return unavailableChapter('This older link doesn’t identify a chapter we can open. Browse the published chapter list to find it.');
+        }
+        return redirect(chapterPath(data.id, chapter.id));
       }
       if (route.kind === 'chapter' && !publicChapters(data).some(ch => ch.id === route.chapterId && ch.id.trim())) return unavailableChapter();
     } else if (route.kind === 'author') {
