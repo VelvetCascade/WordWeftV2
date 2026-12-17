@@ -1,5 +1,6 @@
 import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, BookOpen, Plus } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
@@ -22,6 +23,22 @@ export const DiscoveryLandingPage: React.FC<{ path: string }> = ({ path }) => {
         else questions.delete(question);
         updateHistoryState({ wordWeftLandingFAQ: { path, questions: [...questions] } });
     };
+    const relatedNav = useRef<HTMLElement>(null);
+    const rememberRelatedLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        updateHistoryState({ wordWeftLandingRelated: event.detail === 0
+            ? { url: window.location.href, href: event.currentTarget.getAttribute('href') } : undefined });
+    };
+    useEffect(() => {
+        const target = readHistoryState().wordWeftLandingRelated;
+        if (!isCurrentHistoryTraversal() || target?.url !== window.location.href) return;
+        updateHistoryState({ wordWeftLandingRelated: undefined });
+        const link = Array.from(relatedNav.current?.querySelectorAll<HTMLAnchorElement>('a[href]') || [])
+            .find(anchor => anchor.getAttribute('href') === target.href);
+        if (!link) return;
+        link.focus({ preventScroll: true });
+        requestAnimationFrame(() => revealNavigationResultLabel(link, link, true));
+    }, [path]);
     const page = landingPages[path];
     if (!page) return <NotFoundPage />;
     const details = page as typeof page & { criteria?: [string, string][]; related?: string[] };
@@ -41,7 +58,7 @@ export const DiscoveryLandingPage: React.FC<{ path: string }> = ({ path }) => {
                 event.preventDefault();
                 closeDisclosureAndRevealSummary(event.currentTarget);
             }} onToggle={event => rememberFaq(question, event.currentTarget.open)}><summary>{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}</section>
-            <nav className="wv-discovery-related" aria-label="Explore WordWeft"><h2>More to explore</h2><div>{links.map(link => <a className="wv-button" key={link.href} href={link.href}>{link.label} <ArrowRight size={16} /></a>)}<a className="wv-button wv-button-plain" href="/features">Explore all features <ArrowRight size={16} /></a></div></nav>
+            <nav ref={relatedNav} className="wv-discovery-related" aria-label="Explore WordWeft"><h2>More to explore</h2><div>{links.map(link => <a className="wv-button" key={link.href} href={link.href} onClick={rememberRelatedLink}>{link.label} <ArrowRight size={16} /></a>)}<a className="wv-button wv-button-plain" href="/features" onClick={rememberRelatedLink}>Explore all features <ArrowRight size={16} /></a></div></nav>
             <a className="wv-button mt-6" href="#ww-discovery-heading">Back to the top of this guide</a>
         </div><Footer />
     </div>;
