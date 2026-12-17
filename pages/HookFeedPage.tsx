@@ -494,8 +494,26 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         receipt.focus({ preventScroll: true });
                         receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
                     } else {
-                        cardRef.current?.focus({ preventScroll: true });
-                        cardRef.current?.scrollIntoView({ block: 'nearest' });
+                        const card = cardRef.current;
+                        const heading = openingHeading.current;
+                        if (!card || !heading) return;
+                        card.focus({ preventScroll: true });
+                        // Let the app's generic focus adjustment finish before revealing the title.
+                        requestAnimationFrame(() => {
+                            if (feedGenerationRef.current !== generation || document.activeElement !== card || openingHeading.current !== heading) return;
+                            const viewport = window.visualViewport;
+                            const viewportTop = viewport?.offsetTop ?? 0;
+                            const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+                            const header = document.querySelector('.v2-nav-wrap');
+                            const dock = document.querySelector('.v2-bottom-nav');
+                            const top = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? viewportTop) + 8;
+                            const bottom = (dock?.getClientRects().length ? Math.min(viewportBottom, dock.getBoundingClientRect().top) : viewportBottom) - 8;
+                            if (bottom <= top) return;
+                            const bounds = heading.getBoundingClientRect();
+                            const shift = bounds.top < top || bounds.height > bottom - top
+                                ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+                            if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                        });
                     }
                 }
             });
