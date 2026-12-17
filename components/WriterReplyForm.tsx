@@ -152,6 +152,8 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
     return <form ref={formRef} tabIndex={-1} aria-label="Thread reply" aria-busy={sending || undefined} aria-describedby={sending ? `${id}-sending` : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onSubmit={send} onKeyDown={event=>{
         if(event.defaultPrevented||event.key!=='Escape'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||
             event.nativeEvent.isComposing||event.nativeEvent.keyCode===229||sending)return;
+        const confirmation = event.target instanceof HTMLElement ? event.target.closest('[role="alertdialog"]') : null;
+        if (confirmation && event.currentTarget.contains(confirmation)) return;
         event.preventDefault();
         event.stopPropagation();
         if(event.repeat)return;
