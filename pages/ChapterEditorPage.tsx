@@ -1459,6 +1459,15 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     warning?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
                 });
             }
+        }} onKeyDown={event => {
+            if (!authorNotePasteWarning || event.key !== 'Escape' || event.defaultPrevented || event.repeat ||
+                event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            event.preventDefault();
+            const field = event.currentTarget;
+            setAuthorNotePasteWarning(false);
+            requestAnimationFrame(() => {
+                if (document.activeElement === field) field.scrollIntoView({ block: 'center', behavior: 'instant' });
+            });
         }} placeholder="Add context without spoiling the chapter." /></label>
         {authorNotePasteWarning && <p id={`chapter-author-note-paste-warning-${location}`} role="status">Nothing was pasted. Shorten what you copied or free up space in your author note first.</p>}
         {!chapterDetailsUnavailable && <p id={`chapter-author-note-count-${location}`} className="text-sm text-text-body dark:text-dark-text-body">{disclaimerNote.length.toLocaleString()} of {(1000).toLocaleString()} characters used.</p>}

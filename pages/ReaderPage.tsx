@@ -928,10 +928,25 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [lampMode, setLampMode] = useState<LampReadingMode>(initialReaderPreferences.lampMode);
     const [pointerLimit, setPointerLimit] = useState(() => typeof window === 'undefined' ? null : lampPointerLimit(window.matchMedia(LAMP_FINE_POINTER_QUERY).matches, window.matchMedia(LAMP_REDUCED_MOTION_QUERY).matches));
     const activeLampMode = lampMode === 'pointer' && pointerLimit ? 'reading' : lampMode;
+    const lampPointerButton = useRef<HTMLButtonElement>(null);
+    const lampReadingPositionButton = useRef<HTMLButtonElement>(null);
+    const handOffLampFocus = useRef(false);
+    useLayoutEffect(() => {
+        if (!pointerLimit || !handOffLampFocus.current) return;
+        handOffLampFocus.current = false;
+        const active = document.activeElement;
+        if (active === document.body || active === lampPointerButton.current) {
+            lampReadingPositionButton.current?.focus({ preventScroll: true });
+        }
+    }, [pointerLimit]);
     useEffect(() => {
         const fine = window.matchMedia(LAMP_FINE_POINTER_QUERY);
         const reduced = window.matchMedia(LAMP_REDUCED_MOTION_QUERY);
-        const refresh = () => setPointerLimit(lampPointerLimit(fine.matches, reduced.matches));
+        const refresh = () => {
+            const next = lampPointerLimit(fine.matches, reduced.matches);
+            handOffLampFocus.current = Boolean(next && lampPointerButton.current === document.activeElement);
+            setPointerLimit(next);
+        };
         fine.addEventListener('change', refresh);
         reduced.addEventListener('change', refresh);
         refresh();
@@ -3842,7 +3857,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Lamp Reading</label>
-                        <div className="reader-segmented" role="group" aria-label="Lamp Reading" aria-describedby={pointerLimit ? "reader-lamp-theme-help reader-lamp-pointer-help" : "reader-lamp-theme-help"}>{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} type="button" aria-pressed={activeLampMode === value} disabled={value === 'pointer' && !!pointerLimit} className={`${activeLampMode === value ? 'active ' : ''}disabled:cursor-not-allowed disabled:opacity-40`} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{activeLampMode === value && <span className="reader-option-check mr-1" data-selected-mark aria-hidden="true">✓</span>}{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
+                        <div className="reader-segmented" role="group" aria-label="Lamp Reading" aria-describedby={pointerLimit ? "reader-lamp-theme-help reader-lamp-pointer-help" : "reader-lamp-theme-help"}>{(['off', 'reading', 'pointer'] as const).map(value => <button key={value} ref={value === 'pointer' ? lampPointerButton : value === 'reading' ? lampReadingPositionButton : undefined} type="button" aria-pressed={activeLampMode === value} disabled={value === 'pointer' && !!pointerLimit} className={`${activeLampMode === value ? 'active ' : ''}disabled:cursor-not-allowed disabled:opacity-40`} onClick={() => { setLampMode(value); if (value !== 'off') setContentTheme('dark'); }}>{activeLampMode === value && <span className="reader-option-check mr-1" data-selected-mark aria-hidden="true">✓</span>}{value === 'off' ? 'Off' : value === 'reading' ? 'Reading position' : 'Pointer'}</button>)}</div>
                         <p id="reader-lamp-theme-help">Turning on Lamp Reading switches the page to Night. Choosing Paper or Sepia turns the lamp off. Turning only the lamp off leaves Night selected. Text stays readable everywhere.</p>
                         {pointerLimit && <div id="reader-lamp-pointer-help">
                             <p>{pointerLimit === 'mouse' ? 'Pointer needs a mouse. The light can use your reading position instead.' : 'Pointer is off with reduced motion. The light can use your reading position instead.'}</p>
