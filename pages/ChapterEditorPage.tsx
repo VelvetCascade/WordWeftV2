@@ -531,7 +531,22 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const shortcuts = (event: KeyboardEvent) => {
             if (event.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
             if (event.altKey || event.isComposing || event.keyCode === 229 || event.getModifierState('AltGraph') || event.ctrlKey === event.metaKey) return;
-            if (event.shiftKey && event.key.toLowerCase() === 'f') { event.preventDefault(); if (!event.repeat) setIsFocusMode(value => !value); }
+            if (event.shiftKey && event.key.toLowerCase() === 'f') {
+                event.preventDefault();
+                if (event.repeat) return;
+                // Focus mode removes both desktop rails. Move focus before the
+                // focused rail control disappears, without disturbing a caret.
+                if (document.activeElement?.closest('.ww-editor-chapter-rail, .ww-editor-details-rail')) {
+                    const title = titleInputRef.current;
+                    const bounds = title?.getBoundingClientRect();
+                    if (title && !title.disabled && bounds && bounds.top >= 72 && bounds.bottom <= window.innerHeight) {
+                        title.focus({ preventScroll: true });
+                    } else {
+                        manuscriptStage.current?.focus({ preventScroll: true });
+                    }
+                }
+                setIsFocusMode(value => !value);
+            }
             if (!event.shiftKey && event.key.toLowerCase() === 'j') { event.preventDefault(); focusChapterSearchOnOpen.current = true; setMobilePanel('chapters'); }
         };
         window.addEventListener('keydown', shortcuts);
