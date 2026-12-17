@@ -379,6 +379,9 @@ const ShelfStoryTitlePreview = ({ change }: { change: ShelfChangePreview }) => <
 
 export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => void }> = ({ user, onUserUpdate }) => {
     const [allProgress, setAllProgress] = useState<Record<string, BookProgress>>({});
+    const [returnedReadingStatus, setReturnedReadingStatus] = useState<{
+        userId: string; shelfId: string; query: string; bookId: string; destination: 'finished' | 'caughtup';
+    } | null>(null);
     const [entry] = useState(() => readLibraryEntry(user));
     const [returnedOrganization] = useState(() => readLibraryOrganization(user, entry));
     useEffect(() => {
@@ -394,7 +397,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [showUnavailableShelf, setShowUnavailableShelf] = useState(Boolean(entry?.shelfUnavailable));
     const [activeView, setActiveView] = useState<LibraryView>(entry?.view ?? 'reading');
     const viewChosen = React.useRef(!!entry);
-    const chooseView = (view: LibraryView) => { viewChosen.current = true; setActiveView(view); };
+    const chooseView = (view: LibraryView) => { viewChosen.current = true; setReturnedReadingStatus(null); setActiveView(view); };
     const [isProgressLoading, setIsProgressLoading] = useState(true);
     const [query, setQuery] = useState(entry?.query ?? '');
     const [composingQuery, setComposingQuery] = useState<string | null>(null);
@@ -1393,8 +1396,23 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             if (!reviewingSelection && position >= visibleBookCount) {
                 const limit = Math.min(shelfBooks.length, Math.ceil((position + 1) / LIBRARY_BATCH_SIZE) * LIBRARY_BATCH_SIZE);
                 setVisibleBookCount(count => Math.max(count, limit));
+                return;
             }
-            return;
+            if (activeView !== 'reading' || loadError || reviewingSelection) return;
+            const destinationView = booksByView.finished.some(book => book.id === destination.bookId) ? 'finished'
+                : booksByView.caughtup.some(book => book.id === destination.bookId) ? 'caughtup' : null;
+            if (!destinationView) return;
+            const statusFilter = statusTabs.current?.querySelector<HTMLButtonElement>(`[data-library-status-view="${destinationView}"]`);
+            if (!statusFilter) return;
+            const frame = requestAnimationFrame(() => {
+                updateHistoryState({ wordWeftLibraryReturn: null });
+                if (!statusFilter.isConnected || document.activeElement !== document.body) return;
+                setReturnedReadingStatus({ userId: user.id, shelfId: activeShelf.id, query, bookId: destination.bookId, destination: destinationView });
+                if (destination.keyboard === false) return;
+                statusFilter.focus({ preventScroll: true });
+                statusFilter.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+            });
+            return () => cancelAnimationFrame(frame);
         }
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftLibraryReturn: null });
@@ -1420,7 +1438,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             }
         });
         return () => cancelAnimationFrame(frame);
-    }, [renderedShelfBooks, shelfBooks, visibleBookCount, reviewingSelection, activeShelf.id, activeView, query, user.id, isProgressLoading, resumeBook?.id]);
+    }, [renderedShelfBooks, shelfBooks, visibleBookCount, reviewingSelection, activeShelf.id, activeView, query, user.id, isProgressLoading, resumeBook?.id, booksByView, loadError]);
+
+    const returnedStory = activeView === 'reading' && returnedReadingStatus?.userId === user.id
+        && returnedReadingStatus.shelfId === activeShelf.id && returnedReadingStatus.query === query
+        ? booksByView[returnedReadingStatus.destination].find(book => book.id === returnedReadingStatus.bookId) : undefined;
 
     const unconfirmedUpdateCount = useMemo(() => {
         const confirmedStoryIds = new Set(booksByView.updates.map(book => book.id));
@@ -1499,6 +1521,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     }
                 }}>Dismiss</button></div>}
                 {hasHiddenMatureStories && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">Some saved stories are hidden by your reading preferences. <a href="/edit-profile?section=preferences" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Review reading preferences</a></p>}
+                {returnedStory && returnedReadingStatus && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">
+                    <bdi dir="auto">{libraryStoryTitle(returnedStory.title)}</bdi> is now under {returnedReadingStatus.destination === 'finished' ? 'Finished' : 'Caught up'}.
+                </p>}
                 <nav ref={statusTabs} className="ww-library-status-tabs" aria-label="Reading status" onKeyDown={event => {
                     if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
@@ -1520,7 +1545,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     const countDescription = view.id !== 'all' && loadError ? 'Story count unavailable'
                         : view.id !== 'all' && isProgressLoading ? 'Checking story count'
                         : isUpdateCountPartial ? (view.count ? `At least ${countLabel} with new chapters` : 'New chapter count couldn’t be confirmed') : countLabel;
-                    return <button key={view.id} type="button" aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true" title={isUpdateCountPartial ? countDescription : undefined}>{countDisplay}</span><span className="sr-only">{countDescription}</span></span></button>;
+                    return <button key={view.id} type="button" data-library-status-view={view.id} aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true" title={isUpdateCountPartial ? countDescription : undefined}>{countDisplay}</span><span className="sr-only">{countDescription}</span></span></button>;
                 })}</nav>
                 <div className="ww-library-tools-v2"><div className="min-w-0 max-[760px]:col-span-full"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={bookSearchInputRef} value={composingQuery ?? query} maxLength={librarySearchLimit} onPaste={event => {
                     const { tooLong, normalized } = libraryQueryPaste(event, librarySearchLimit);
