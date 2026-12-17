@@ -657,19 +657,19 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const retryChapterLoadButton = useRef<HTMLButtonElement>(null);
     const restoreLoadFocus = useRef<string | null>(null);
     const loadIdentity = JSON.stringify([currentUser.id, bookId, chapterId]);
-    const pendingRecoveredDraftFocus = useRef<string | null>(null);
+    const pendingDeviceCopyFocus = useRef<{ identity: string; trigger: HTMLButtonElement } | null>(null);
     useLayoutEffect(() => {
-        if (localRecovery || !pendingRecoveredDraftFocus.current) return;
-        const identity = pendingRecoveredDraftFocus.current;
-        pendingRecoveredDraftFocus.current = null;
-        const target = titleInputRef.current;
-        if (identity !== loadIdentity || !target || document.activeElement !== document.body) return;
+        if (localRecovery || !pendingDeviceCopyFocus.current) return;
+        const { identity, trigger } = pendingDeviceCopyFocus.current;
+        pendingDeviceCopyFocus.current = null;
+        const target = (contentLoadError ? retryChapterLoadButton.current : titleInputRef.current) ?? manuscriptStage.current;
+        if (identity !== loadIdentity || !target || (document.activeElement !== document.body && document.activeElement !== trigger)) return;
         target.focus({ preventScroll: true });
         const bounds = target.getBoundingClientRect();
         if (bounds.top < 90 || bounds.bottom > window.innerHeight - 68) {
             target.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
-    }, [localRecovery, loadIdentity]);
+    }, [localRecovery, loadIdentity, contentLoadError]);
     useLayoutEffect(() => {
         if (isLoadingContent || !restoreLoadFocus.current) return;
         const identity = restoreLoadFocus.current;
@@ -1479,11 +1479,12 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             : `${publicationStatusLabel(chapter)}. Saved changes will be included in the scheduled release. Publishing now replaces this schedule.` : 'Your chapter stays private until you publish it.'}</p>{chapter?.status === 'published' && <button type="button" className="ww-editor-schedule-button" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsPublishedComparisonOpen(true)}>Compare with published version</button>}<button className="ww-editor-save-button" disabled={saveState === 'saving' || isLoadingContent || !!contentLoadError} onClick={() => handleSave('preserve', content, title)}><Cloud size={16} />{chapter?.status === 'published' ? 'Save changes' : 'Save draft'}</button><button className="ww-editor-schedule-button" onClick={() => setIsScheduleOpen(true)} disabled={!canReviewVisibility || saveState === 'saving' || isLoadingContent || !!contentLoadError || book.publicationStatus !== 'published' || chapter?.status === 'published'}>{chapter?.status === 'scheduled' ? 'Reschedule chapter' : 'Schedule chapter'}</button>{chapter?.status === 'scheduled' && <button className="ww-editor-schedule-button" disabled={saveState === 'saving'} onClick={() => setConfirmScheduleCancellation(true)}>Cancel schedule</button>}{book.publicationStatus !== 'published' && <small>Publish the story before scheduling a chapter.</small>}</div>
         <div className="ww-editor-detail-section"><h3>Manuscript copy</h3><p>Take a copy of the current chapter, including unsaved changes.</p>{manuscriptCopyLimit && <p id={`manuscript-copy-limits-${location}`}>{manuscriptCopyLimit}</p>}<div className="ww-editor-export-actions" role="group" aria-label="Manuscript copy options"><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft()}>Download formatted copy</button><button type="button" data-download-plain-manuscript aria-describedby={manuscriptCopyLimit ? `manuscript-copy-limits-${location}` : undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={isLoadingContent || !!contentLoadError} onClick={() => exportDraft('text')}>Download plain text</button><button type="button" disabled={isLoadingContent || !!contentLoadError} onClick={copyManuscriptWithFeedback} aria-describedby={manuscriptCopyLimit ? `manuscript-copy-limits-${location}` : undefined} aria-disabled={copyingManuscript || undefined} aria-busy={copyingManuscript || undefined}>Copy chapter</button></div><small data-manuscript-copy-notice id={`manuscript-copy-notice-${location}`} role="status">{manuscriptNotice}</small>{manualManuscriptPanel === location && !chapterDetailsUnavailable && <label className="mt-2 block text-sm font-semibold">Chapter text to copy<textarea data-manuscript-manual-copy dir="auto" aria-describedby={`manuscript-copy-notice-${location}`} readOnly rows={3} value={plainManuscript()} onFocus={event => event.currentTarget.select()} className="mt-1 block w-full min-w-0 rounded-md border border-current bg-white p-2 text-start text-sm font-normal text-text-body focus-visible:outline focus-visible:outline-2 dark:bg-dark-surface dark:text-dark-text-body" /></label>}</div><div className="ww-editor-detail-section"><h3>Revision history</h3><p>Return to a saved recovery point whenever you need to.</p><button className="ww-editor-history" onClick={() => setIsVersionHistoryOpen(true)} disabled={isNewChapter || chapterDetailsUnavailable}><History size={16} />View revisions</button>{isNewChapter ? <small>Available after your first save.</small> : contentLoadError ? <small>Retry loading the chapter before opening revision history.</small> : isLoadingContent ? <small>Revision history opens after the chapter loads.</small> : saveState !== 'saved' && <small>{saveState === 'saving' ? 'You can compare versions while saving. Wait for the save to finish before making a checkpoint or restoring.' : 'You can compare versions now. Save online before making a checkpoint or restoring.'}</small>}</div>
     </div>;
-    const confirmDiscardDeviceCopy = () => {
+    const confirmDiscardDeviceCopy = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!localRecovery || localRecovery !== discardDeviceCopyTarget) return;
         try {
             localStorage.removeItem(localRecovery.key);
             if (localStorage.getItem(localRecovery.key) !== null) throw new Error('Device copy could not be removed.');
+            if (event.detail === 0 && document.activeElement === event.currentTarget) pendingDeviceCopyFocus.current = { identity: loadIdentity, trigger: event.currentTarget };
             setLocalRecovery(null);
             setDiscardDeviceCopyTarget(null);
         } catch {
@@ -1537,7 +1538,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             }}>{resolvingServerDraft ? 'Saving your version…' : 'Save my version over this server draft'}</button><button onClick={() => exportDraft()}>Export my draft</button></div></section>}
             {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.{contentLoadError && <small className="block">Retry loading the chapter before recovering this copy into the editor.</small>}</span><button disabled={isLoadingContent || !!contentLoadError} onClick={event => {
                 if (isLoadingContent || contentLoadError) return;
-                if (event.detail === 0 && document.activeElement === event.currentTarget) pendingRecoveredDraftFocus.current = loadIdentity;
+                if (event.detail === 0 && document.activeElement === event.currentTarget) pendingDeviceCopyFocus.current = { identity: loadIdentity, trigger: event.currentTarget };
                 recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button>{contentLoadError && <button onClick={() => exportDraft('html', localRecovery)}>Download formatted device copy</button>}<button onClick={() => { setDiscardDeviceCopyError(''); setDiscardDeviceCopyTarget(localRecovery); }}>Discard device copy</button></div>}
             <div className="ww-editor-workspace">
                 <aside className="ww-editor-chapter-rail">{chapterNavigation("desktop")}</aside>
