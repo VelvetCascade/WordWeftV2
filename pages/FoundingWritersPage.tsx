@@ -181,6 +181,15 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   }, [error, submitting]);
   const [plannedChapterCountError, setPlannedChapterCountError] = useState(false);
   const showChapterPlanError = chapterPlanTooShort || plannedChapterCountError;
+  const [chapterCountRangeErrors, setChapterCountRangeErrors] = useState({draftedChapterCount: '', plannedChapterCount: ''});
+  const chapterCountRangeMessage = (input: HTMLInputElement) =>
+    input.validity.badInput || input.validity.stepMismatch ? 'Enter a whole number without a decimal.'
+      : input.validity.rangeUnderflow ? 'Enter at least 3 chapters.'
+      : input.validity.rangeOverflow ? 'Enter no more than 10,000 chapters.' : '';
+  const showChapterCountRange = (field: keyof typeof chapterCountRangeErrors, input: HTMLInputElement) => {
+    const message = chapterCountRangeMessage(input);
+    setChapterCountRangeErrors(previous => previous[field] === message ? previous : { ...previous, [field]: message });
+  };
   const [profileLinkInvalid, setProfileLinkInvalid] = useState(false);
   const [storyTitlePasteBlocked, setStoryTitlePasteBlocked] = useState(false);
   const [blankField, setBlankField] = useState<RequiredTextField | null>(null);
@@ -206,6 +215,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
     const drafted = kind === 'draftedChapterCount' ? next : draftedChapters;
     const planned = kind === 'plannedChapterCount' ? next : plannedChapters;
     setField(kind, input.value);
+    if (chapterCountRangeErrors[kind]) showChapterCountRange(kind, input);
     if (!showChapterPlanError && validChapterCount(drafted) && validChapterCount(planned) && planned < drafted) {
       revealFoundingFormFeedback(input, 'fw-planned-count-error');
     }
@@ -609,8 +619,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                       <div className="fw-confirmations"><label><input id="fw-confirm-chapter-file" required type="checkbox" checked={chapterFileConfirmed} disabled={!chapterFile} aria-describedby={!chapterFile ? 'fw-upload-help' : undefined} onChange={event => changeChapterConfirmation(event.target.checked ? chapterFile : null)} /><span>{chapterFile ? 'I confirm that this file contains at least three chapters.' : 'Choose a file, then confirm it contains at least three chapters.'}</span></label></div>
                     </div>
                     <label className="fw-field fw-field-wide">Where do you currently publish? <small>Optional</small><input dir="auto" maxLength={300} placeholder="Platform, publication or website" value={form.existingPublishingPlatform} onChange={event => setField('existingPublishingPlatform', event.target.value)} /></label>
-                    <label className="fw-field">Chapters already drafted <b>*</b><input required type="number" aria-describedby={showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => updateChapterCount('draftedChapterCount', event.currentTarget)} /></label>
-                    <label className="fw-field">Estimated total chapters <b>*</b><input id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={showChapterPlanError || undefined} aria-describedby={showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onChange={event => updateChapterCount('plannedChapterCount', event.currentTarget)} />{showChapterPlanError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role={plannedChapterCountError ? "alert" : undefined}>Estimated total chapters must include the chapters you have already drafted.</span>}</label>
+                    <label className="fw-field"><span id="fw-drafted-count-label">Chapters already drafted</span> <b aria-hidden="true">*</b><input aria-labelledby="fw-drafted-count-label" required type="number" aria-invalid={!!chapterCountRangeErrors.draftedChapterCount || undefined} aria-describedby={chapterCountRangeErrors.draftedChapterCount ? 'fw-drafted-count-range-error' : showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onBlur={event => showChapterCountRange('draftedChapterCount', event.currentTarget)} min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => updateChapterCount('draftedChapterCount', event.currentTarget)} />{chapterCountRangeErrors.draftedChapterCount && <span id="fw-drafted-count-range-error" className="fw-form-error fw-field-error" role="status">{chapterCountRangeErrors.draftedChapterCount}</span>}</label>
+                    <label className="fw-field"><span id="fw-planned-count-label">Estimated total chapters</span> <b aria-hidden="true">*</b><input aria-labelledby="fw-planned-count-label" id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={!!chapterCountRangeErrors.plannedChapterCount || showChapterPlanError || undefined} onBlur={event => showChapterCountRange('plannedChapterCount', event.currentTarget)} aria-describedby={chapterCountRangeErrors.plannedChapterCount ? 'fw-planned-count-range-error' : showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onChange={event => updateChapterCount('plannedChapterCount', event.currentTarget)} />{chapterCountRangeErrors.plannedChapterCount && <span id="fw-planned-count-range-error" className="fw-form-error fw-field-error" role="status">{chapterCountRangeErrors.plannedChapterCount}</span>}{showChapterPlanError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role={plannedChapterCountError ? "alert" : undefined}>Estimated total chapters must include the chapters you have already drafted.</span>}</label>
                     <p id="fw-count-range" className="fw-field-wide text-sm">Use a whole number from 3 to 10,000 in each chapter count.</p>
                     <label className="fw-field fw-field-wide">Expected time to complete the story <b>*</b><select required value={form.expectedCompletionPeriod} onChange={event => setField('expectedCompletionPeriod', event.target.value as FoundingWriterCompletionPeriod)}><option value="">Choose a timeframe</option>{completionPeriods.map(period => <option value={period.value} key={period.value}>{period.label}</option>)}</select></label>
                   </div>
@@ -645,6 +655,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   if (chapterFileInput.current) chapterFileInput.current.value = '';
                   changeChapterConfirmation(null);
                   setReviewing(false);
+                  setChapterCountRangeErrors({draftedChapterCount: '', plannedChapterCount: ''});
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
                   setProfileLinkInvalid(false);
@@ -655,6 +666,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   changeChapterConfirmation(null);
                   setChapterFileError('');
                   if (chapterFileInput.current) chapterFileInput.current.value = '';
+                  setChapterCountRangeErrors({draftedChapterCount: '', plannedChapterCount: ''});
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
                   setProfileLinkInvalid(false);

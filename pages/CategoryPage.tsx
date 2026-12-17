@@ -54,7 +54,12 @@ const browseCount = (value: unknown) => {
 
 const browseMore = (value: unknown) => value === 'true' ? true : value === 'false' ? false : value;
 
-const readableBrowseBooks = (items: Book[]) => items.filter(book => book && typeof book.id === 'string' && !!book.id.trim());
+const readableBrowseBooks = (items: Book[]) => items
+  .filter(book => book && typeof book.id === 'string' && !!book.id.trim())
+  .map(book => {
+    const id = book.id.trim();
+    return id === book.id ? book : { ...book, id };
+  });
 
 const appendBrowsePage = (current: Book[], incoming: Book[]) => {
   const seen = new Set(current.map(book => book.id));

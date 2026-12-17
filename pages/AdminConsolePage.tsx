@@ -113,6 +113,8 @@ const Metric = ({ label, value, detail }: { label: string; value: unknown; detai
 };
 
 function Overview({ data, navigate }: { data: AdminOverview; navigate: (section: Section, keyboardTrigger?: HTMLButtonElement) => void }) {
+  const verifiedAccounts = overviewCount(data.verifiedUsers);
+  const applicationCount = overviewCount(data.applications);
   const rawActivity = Array.isArray(data.activity) ? data.activity : null;
   const validActivity = rawActivity?.filter(item =>
     item && typeof item.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.day)
@@ -180,7 +182,7 @@ function Overview({ data, navigate }: { data: AdminOverview; navigate: (section:
           <span className="ac-queue-icon"><FileText size={20} /></span><span><strong>Founding Writer applications</strong><small>Open pending applications</small></span>
           <b>{overviewCountText(data.pendingApplications)}</b><ArrowRight size={17} />
         </a>
-        <div className="ac-quiet-summary"><CheckCircle2 size={18} /><span>{overviewCount(data.verifiedUsers) === null ? 'Verified account count unavailable' : `${overviewCountText(data.verifiedUsers)} verified accounts`} · {overviewCount(data.applications) === null ? 'Writer application count unavailable' : `${overviewCountText(data.applications)} writer applications received`}</span></div>
+        <div className="ac-quiet-summary"><CheckCircle2 size={18} /><span>{verifiedAccounts === null ? 'Verified account count unavailable' : `${number(verifiedAccounts)} verified ${verifiedAccounts === 1 ? 'account' : 'accounts'}`} · {applicationCount === null ? 'Writer application count unavailable' : `${number(applicationCount)} writer ${applicationCount === 1 ? 'application' : 'applications'} received`}</span></div>
       </section>
     </div>
     <section className="ac-panel ac-summary">

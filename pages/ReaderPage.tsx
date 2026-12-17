@@ -70,13 +70,13 @@ const handleChapterListKeys = (event: React.KeyboardEvent<HTMLElement>) => {
 const knownChapterTitle = (title: unknown) => typeof title === 'string' ? decodeDisplayEntities(title).trim() : '';
 const contentsChapterTitle = (title: unknown) => knownChapterTitle(title) || 'Untitled chapter';
 const readerAccessUnconfirmed = (value: unknown) => value !== undefined && value !== 'FULL' && value !== 'PREVIEW' && value !== 'SIGN_IN';
-const visiblePreviewNodes = (nodes: DOMNode[]): boolean => nodes.some(node => {
+const visibleChapterNodes = (nodes: DOMNode[]): boolean => nodes.some(node => {
     if (node.type === 'text') return Boolean(node.data.replace(/[\u200B\uFEFF]/gu, '').trim());
     if (!('name' in node) || !('children' in node) || ['script', 'style', 'template', 'noscript'].includes(node.name)) return false;
     // Scenes and illustrations are meaningful even when there are no words.
     if (['hr', 'img', 'svg', 'math', 'audio', 'video'].includes(node.name)
         || node.attribs?.['data-footnote'] || node.attribs?.['data-type'] === 'mention') return true;
-    return visiblePreviewNodes(node.children as DOMNode[]);
+    return visibleChapterNodes(node.children as DOMNode[]);
 });
 const knownChapterProgress = (value: unknown) => {
     const percent = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
@@ -1456,10 +1456,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [updateQuoteSelection]);
     const readerChapterLikeKey = JSON.stringify([currentUser?.id, book?.id, chapter?.id]);
     const checkingChapterLike = uncertainReaderLikes.has(readerChapterLikeKey);
-    const isEmptyPreview = useMemo(() => {
-        if (chapterContent?.access !== 'PREVIEW') return false;
-        return !visiblePreviewNodes(htmlToDOM(chapterContent.content));
+    const chapterHasVisibleContent = useMemo(() => {
+        if (!chapterContent || chapterContent.access === 'AUTH_REQUIRED') return false;
+        return visibleChapterNodes(htmlToDOM(chapterContent.content));
     }, [chapterContent]);
+    const isEmptyPreview = chapterContent?.access === 'PREVIEW' && !chapterHasVisibleContent;
+    const isEmptyFullChapter = chapterContent?.access === 'FULL' && !chapterHasVisibleContent;
     const isWordCount = (value: unknown): value is number =>
         typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
     const readWordCount = (raw: unknown): number | null => {
@@ -3480,17 +3482,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         }}>Retry character guide</button>
                     </div>
                 )}
-                {isEmptyPreview ? (
+                {isEmptyPreview || isEmptyFullChapter ? (
                     <div className="mx-auto my-6 max-w-prose text-sm">
-                        <p id="reader-preview-unavailable">No preview content is available for this chapter.</p>
-                        {!currentUser && <button type="button" aria-describedby="reader-preview-unavailable"
+                        <p id="reader-preview-unavailable">{isEmptyFullChapter ? 'No chapter content loaded. Try loading it again.' : 'No preview content is available for this chapter.'}</p>
+                        {(isEmptyFullChapter || !currentUser) && <button type="button" aria-describedby="reader-preview-unavailable"
                             className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             onClick={event => {
                                 if (isChapterLoading) return;
                                 keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
                                 setIsChapterLoading(true);
                                 setChapterContentAttempt(value => value + 1);
-                            }}>Retry preview</button>}
+                            }}>{isEmptyFullChapter ? 'Retry chapter content' : 'Retry preview'}</button>}
                     </div>
                 ) : chapterContent.access !== 'AUTH_REQUIRED' ? (
                     <div
