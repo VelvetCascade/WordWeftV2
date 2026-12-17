@@ -803,7 +803,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <button type="button" ref={tasteTrigger} onClick={openTasteSettings} className="wv-button"><SlidersHorizontal size={17} /> Tune my feed</button>
                 </header>
                 {appliedTaste.length > 0 && <p role="status" className="wv-hint mb-3 [overflow-wrap:anywhere]">
-                    <span className="font-semibold">Feed genres:</span>{' '}
+                    <span className="font-semibold">Preferred genres:</span>{' '}
                     {appliedTaste.map((genre, position) => <React.Fragment key={genre}>{position > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
                 </p>}
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onFocusCapture={event => {
@@ -951,16 +951,17 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     </div>
                 </article> : !error ? <section className="wv-empty wv-hook-empty">
                     {seen.length > 0 && !feedIncomplete && !selectedTaste.length ? <RotateCcw size={30} aria-hidden="true" /> : <BookOpen size={30} aria-hidden="true" />}
-                    <h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{feedIncomplete ? 'New openings couldn’t be loaded.' : selectedTaste.length > 0 ? seen.length > 0 ? 'No new openings match your genres right now.' : 'No openings match your genres right now.' : seen.length > 0 ? 'No more openings for now.' : 'No openings are available right now.'}</h2>
-                    <p id={feedIncomplete ? 'hook-empty-incomplete-notice' : undefined}>{feedIncomplete ? 'Some openings couldn’t be shown. Try again without clearing your recent history.' : selectedTaste.length > 0 ? 'Choose different genres, or browse the full catalogue.' : seen.length > 0 ? 'Reset your recent history to reshuffle the feed, or choose different genres.' : 'You can still explore the story catalogue.'}</p>
+                    <h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{feedIncomplete ? 'New openings couldn’t be loaded.' : seen.length > 0 ? 'No more openings for now.' : 'No openings are available right now.'}</h2>
+                    <p id={feedIncomplete ? 'hook-empty-incomplete-notice' : undefined}>{feedIncomplete ? 'Some openings couldn’t be shown. Try again without clearing your recent history.'
+                        : seen.length > 0 && selectedTaste.length > 0 ? 'Reshuffle to revisit openings. Your genre preferences affect their order, not which openings are available.'
+                        : seen.length > 0 ? 'Reset your recent history to reshuffle the feed, or choose different genres.' : 'You can still explore the story catalogue.'}</p>
                     <div className="wv-actions">
                         {feedIncomplete && <button type="button" className="wv-button wv-button-primary" aria-describedby="hook-empty-incomplete-notice" onClick={event => {
                             feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
                             void loadFeed();
                         }}>Retry missing openings</button>}
-                        {!feedIncomplete && seen.length > 0 && !selectedTaste.length && <button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} aria-hidden="true" /></button>}
-                        {(selectedTaste.length > 0 || (!feedIncomplete && seen.length > 0)) && <button type="button" onClick={openTasteSettings} className={`wv-button${!feedIncomplete && selectedTaste.length > 0 ? ' wv-button-primary' : ''}`}>Change genres <SlidersHorizontal size={16} aria-hidden="true" /></button>}
-                        {!feedIncomplete && seen.length > 0 && selectedTaste.length > 0 && <button type="button" onClick={reshuffle} className="wv-button">Reshuffle openings <RotateCcw size={16} aria-hidden="true" /></button>}
+                        {!feedIncomplete && seen.length > 0 && <button type="button" onClick={reshuffle} className="wv-button wv-button-primary">Reshuffle openings <RotateCcw size={16} aria-hidden="true" /></button>}
+                        {(selectedTaste.length > 0 || (!feedIncomplete && seen.length > 0)) && <button type="button" onClick={openTasteSettings} className="wv-button">Change genres <SlidersHorizontal size={16} aria-hidden="true" /></button>}
                         <a href="/category" className="wv-button">Browse stories</a>
                     </div>
                 </section> : null}

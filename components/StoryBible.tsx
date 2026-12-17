@@ -5,7 +5,7 @@ import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { PlanningLoadState } from './PlanningLoadState';
 import { PlanningDraftForm } from './PlanningDraftForm';
 import { ConfirmDialog } from './ConfirmDialog';
-import { StoryBibleEntries, decodeStoryBibleText, storyBibleChapterLabel, storyBibleCharacterName, storyBibleRevealStatusSuffix } from './StoryBibleEntries';
+import { StoryBibleEntries, decodeStoryBibleText, storyBibleChapterLabel, storyDetailTitle, storyBibleCharacterName, storyBibleRevealStatusSuffix } from './StoryBibleEntries';
 import { bibleKinds, bibleLinksValid, previewBibleEntries } from '../utils/storyBible';
 import { notifyPlanningUpdated, removePlanningCastLink } from '../utils/planningTools';
 import '../styles/story-planning.css';
@@ -289,6 +289,6 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
                 }
             }}>Clear filters</button></div>}
         </>}
-        <ConfirmDialog isOpen={canPersist&&!!deleting} title="Delete Story Bible entry?" message={`“${deleting?.title || 'This entry'}” will be removed from your plan and reader guides.`} error={error} confirmLabel="Delete entry" isProcessing={busy} onCancel={() => { setDeleting(null); setError(''); }} onConfirm={remove} />
+        <ConfirmDialog isOpen={canPersist&&!!deleting} title="Delete Story Bible entry?" message={<>“<bdi dir="auto" className="[overflow-wrap:anywhere]">{storyDetailTitle(deleting?.title)}</bdi>” will be removed from your plan and reader guides.</>} error={error} confirmLabel="Delete entry" isProcessing={busy} onCancel={() => { setDeleting(null); setError(''); }} onConfirm={remove} />
     </div>;
 }

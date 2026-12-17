@@ -45,7 +45,7 @@ const dismissDetailOnEscape = (event: React.KeyboardEvent<HTMLDetailsElement>) =
 
 export const decodeStoryBibleText = (text: string) => /&(?:amp|quot|apos|lt|gt|nbsp|#(?:x[a-f0-9]+|[0-9]+));/i.test(text)
     ? manuscriptPlainText(text.replaceAll('<', '&lt;').replaceAll('>', '&gt;')) : text;
-const storyDetailTitle = (title: unknown) => typeof title === 'string' && title.trim() ? decodeStoryBibleText(title) || 'Untitled story detail' : 'Untitled story detail';
+export const storyDetailTitle = (title: unknown) => typeof title === 'string' && title.trim() ? decodeStoryBibleText(title) || 'Untitled story detail' : 'Untitled story detail';
 
 export const storyBibleCharacterName = (name: unknown): string => typeof name === 'string' ? decodeStoryBibleText(name).trim() : '';
 
