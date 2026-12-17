@@ -261,18 +261,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if ((restored === 'profile' || restored === 'preferences' || restored === 'security') && isCurrentHistoryTraversal()) return restored;
     return section === 'security' || section === 'preferences' ? section : restored ?? 'profile';
   });
-  useLayoutEffect(() => {
-    const field = birthDateInput.current;
-    if (activeSection === 'preferences' && futureBirthday && field && document.activeElement === field) {
-      revealPlanningFieldFeedback(field, 'future-birthday-error');
-    }
-  }, [activeSection, futureBirthday]);
   const showMaturePreferenceReset = canChooseMatureStories === true && maturePreferenceReset;
   useLayoutEffect(() => {
     const field = birthDateInput.current;
-    if (activeSection !== 'preferences' || !showMaturePreferenceReset || !field || document.activeElement !== field) return;
-    const frame = requestAnimationFrame(() => {
-      const notice = document.getElementById('mature-preference-reset');
+    if (activeSection !== 'preferences' || (!futureBirthday && !showMaturePreferenceReset) || !field || document.activeElement !== field) return;
+    let settledFrame = 0;
+    const reveal = () => {
+      const notice = document.getElementById(futureBirthday ? 'future-birthday-error' : 'mature-preference-reset');
       if (!field.isConnected || document.activeElement !== field || !notice) return;
       const viewport = window.visualViewport;
       const viewportTop = viewport?.offsetTop ?? 0;
@@ -289,9 +284,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         ? groupTop < top ? groupTop - top : Math.max(0, message.bottom - bottom)
         : message.top < top || message.bottom > bottom ? (message.top + message.bottom - top - bottom) / 2 : 0;
       if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    };
+    const frame = requestAnimationFrame(() => {
+      reveal();
+      if (futureBirthday) settledFrame = requestAnimationFrame(reveal);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [activeSection, showMaturePreferenceReset]);
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(settledFrame); };
+  }, [activeSection, futureBirthday, showMaturePreferenceReset]);
   useEffect(() => {
     if (activeSection !== 'preferences' || initialBirthdayFocus.current) return;
     const params = new URLSearchParams(window.location.search);

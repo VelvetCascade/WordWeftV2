@@ -129,7 +129,8 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
         setOlderAddedIds(new Set());
         try {
             const streamVersionAtRequest = streamVersion.current;
-            const data = await api.getNotifications(pageNum, 20);
+            const pageSize = 20;
+            const data = await api.getNotifications(pageNum, pageSize);
             if (generation !== generationRef.current) return;
             const rawPage: unknown = data?.currentPage;
             const reportedPage = typeof rawPage === 'string' && /^\d+$/.test(rawPage.trim()) ? Number(rawPage) : rawPage;
@@ -138,8 +139,13 @@ export function useNotifications(isLoggedIn: boolean, ownerId = 'current-account
                 throw new Error('Unexpected notification list format or page number.');
             }
             const rawHasNext: unknown = data.hasNext;
-            const hasNext = typeof rawHasNext === 'boolean' ? rawHasNext
-                : rawHasNext === 'true' || rawHasNext !== 'false' && Number.isSafeInteger(data.totalPages) && pageNum + 1 < data.totalPages;
+            const flag = rawHasNext === true || rawHasNext === 'true' ? true
+                : rawHasNext === false || rawHasNext === 'false' ? false : undefined;
+            const rawTotal: unknown = data.totalElements;
+            const total = typeof rawTotal === 'string' && /^\d+$/u.test(rawTotal.trim()) ? Number(rawTotal) : rawTotal;
+            const hasNext = flag ?? (Number.isSafeInteger(data.totalPages) && data.totalPages >= 0
+                ? pageNum + 1 < data.totalPages
+                : typeof total === 'number' && Number.isSafeInteger(total) && (pageNum + 1) * pageSize < total);
             const readableBatch = data.notifications.filter(notice => notice && typeof notice.id === 'string' && notice.id.trim())
                 .map(notice => readOverrides.has(notice.id) ? { ...notice, read: readOverrides.get(notice.id)! } : normalizeReadFlag(notice));
             if (data.notifications.length && !readableBatch.length) throw new Error('Notification records are unreadable.');
