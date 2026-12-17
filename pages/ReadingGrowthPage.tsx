@@ -966,6 +966,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const submittedIds = new Set(stories?.map(story => story.bookId));
                         const eligible = eligibleBooks(event);
                         const matchingDrafts = [...new Map(writtenBooks.filter(book => book.publicationStatus === 'draft' && matchesEventGenre(book, event)).map(book => [book.id, book])).values()];
+                        const matchingPublicationUnconfirmed = writtenBooks.some(book => matchesEventGenre(book, event)
+                            && !submittedIds.has(book.id) && book.publicationStatus !== 'draft' && book.publicationStatus !== 'published');
                         const choiceLabels = eventStoryLabels(eligible);
                         const eventControlId = encodeURIComponent(event.id);
                         const selectedStoryId = selectedStories[event.id];
@@ -1054,6 +1056,9 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 <a data-event-closing-action={event.id} href={matchingDrafts.length === 1 ? `/write/book/${encodeURIComponent(matchingDrafts[0].id)}/manage` : '/write'} className="wv-button wv-button-plain">
                                     {matchingDrafts.length === 1 ? 'Open matching draft in Studio' : 'Open Studio'} <ArrowRight size={17} aria-hidden="true" />
                                 </a>
+                            </> : matchingPublicationUnconfirmed ? <>
+                                <p>WordWeft couldn’t confirm whether an existing story is published. Check your stories in Studio before starting a new one.</p>
+                                <a data-event-closing-action={event.id} href="/write" className="wv-button wv-button-plain">Open Studio to check your stories <ArrowRight size={17} aria-hidden="true" /></a>
                             </> : <><p>{eventGenre ? <>Publish a story in <bdi dir="auto">{eventGenre}</bdi> to submit it here.</> : "This event’s genre couldn’t be confirmed. Check back before preparing a submission."}</p>{eventGenre && <a data-event-closing-action={event.id} href="/write/book/create" className="wv-button wv-button-plain">Start a new story in Studio <ArrowRight size={17} aria-hidden="true" /></a>}</>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
                                 <p>Already submitted to this event</p>
                                 <ul className="mt-2 space-y-1">
