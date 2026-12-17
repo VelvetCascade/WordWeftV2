@@ -1,3 +1,5 @@
+import { storyReleasePresentation } from './storyReleasePresentation.ts';
+
 const MINIMUM_LEAD_MS = 2 * 60 * 1000;
 const MAXIMUM_LEAD_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -25,13 +27,18 @@ export function browserTimezoneLabel(): string {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'your local timezone';
 }
 
-/** Shared writer status text always includes the timezone for a dated release. */
+/** Show local times only when the saved release identifies an exact instant. */
 export function publicationStatusLabel(chapter?: { status: string; scheduledAt?: string | null; publishedAt?: string | null } | null, now = new Date()): string {
     const label = chapter?.status === 'scheduled' ? 'Scheduled' : chapter?.status === 'published' ? 'Published' : 'Private draft';
     const instant = chapter?.status === 'scheduled' ? chapter.scheduledAt : chapter?.status === 'published' ? chapter.publishedAt : null;
     if (!instant) return label;
-    const date = new Date(instant);
-    if (Number.isNaN(date.getTime())) return label;
+    const { floatingRelease, releaseCalendarDate, nextReleaseTime } = storyReleasePresentation(instant);
+    if (releaseCalendarDate) {
+        const calendarLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(releaseCalendarDate);
+        return `${label} · ${calendarLabel} · ${floatingRelease ? 'Time zone unavailable' : 'Time unavailable'}`;
+    }
+    if (!Number.isFinite(nextReleaseTime)) return label;
+    const date = new Date(nextReleaseTime);
     const absolute = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
     const seconds = (date.getTime() - now.getTime()) / 1000;
     const unit = Math.abs(seconds) >= 86400 ? 'day' : Math.abs(seconds) >= 3600 ? 'hour' : 'minute';

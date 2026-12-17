@@ -489,7 +489,10 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     if (document.activeElement !== pending.trigger && document.activeElement !== document.body) return;
     const section = commentSection.current;
     const first = pending.ids.map(id => document.getElementById(`comment-${id}`)).find(node => node && section?.contains(node));
+    const seekingLinked = pending.trigger.hasAttribute('data-seek-linked-comment');
+    const linkedRecovery = cursor ? section?.querySelector<HTMLElement>('[data-seek-linked-comment]') : linkedCommentStatus.current;
     const target = pending.failed ? section?.querySelector<HTMLElement>(':scope > .community-error button')
+        : seekingLinked && !linkedComment ? linkedRecovery
         : first ?? (!cursor ? section?.querySelector<HTMLElement>('#community-conversation') : pending.trigger);
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center' });
@@ -516,8 +519,8 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       }}>Go to linked comment</button>
     </div>}
     {commentLinkInvalid && !loading && <p role="status" className="community-muted">This comment link couldn’t be read. You can still browse the conversation below.</p>}
-    {linkedId && !loading && !more && !error && !linkedComment && <p ref={linkedCommentStatus} tabIndex={-1} className="community-locked-note focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">
-      {cursor ? <>The linked comment may be further down. <button type="button" className="community-button min-h-11" data-seek-linked-comment onClick={event => void loadMore(event.detail === 0 ? event.currentTarget : undefined)}>Keep looking for the linked comment</button></> : incompleteComments ? 'Some comments couldn’t be shown, so WordWeft couldn’t confirm whether the linked comment is here.' : 'The linked comment is not available in this discussion.'}
+    {linkedId && !loading && !error && !linkedComment && <p ref={linkedCommentStatus} tabIndex={-1} className="community-locked-note focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">
+      {cursor ? <>The linked comment may be further down. <button type="button" className="community-button min-h-11 aria-disabled:cursor-wait" data-seek-linked-comment aria-disabled={more || undefined} aria-busy={more || undefined} onClick={event => void loadMore(event.detail === 0 ? event.currentTarget : undefined)}>{more ? 'Looking for the linked comment…' : 'Keep looking for the linked comment'}</button></> : incompleteComments ? 'Some comments couldn’t be shown, so WordWeft couldn’t confirm whether the linked comment is here.' : 'The linked comment is not available in this discussion.'}
     </p>}
     {loading && !keepingVisibleComments ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} linked={group.root === linkedComment} post={post} knownCommentIds={loadedCommentIds} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} loadingEarlier={more} onLookForParent={group.orphan && cursor && !error ? loadMore : undefined} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} linked={comment === linkedComment} post={post} knownCommentIds={loadedCommentIds} onUpdate={update} onAdded={added} />)}</div>}</div>)}
     {commentPageNotice && <p role="status" className="community-muted">{commentPageNotice}</p>}

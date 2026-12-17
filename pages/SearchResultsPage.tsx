@@ -923,7 +923,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
         const seen = new Set<string>();
         for (const tag of Array.isArray(book.tags) ? book.tags : []) {
             if (typeof tag !== 'string') continue;
-            const label = decodeSearchText(tag).trim().replace(/^#s*/, '').normalize('NFC');
+            const label = decodeSearchText(tag).trim().replace(/^#\s*/u, '').normalize('NFC');
             const key = label.toLowerCase();
             if (seen.has(key) || !searchMatchRanges(label, query).length) continue;
             seen.add(key);
