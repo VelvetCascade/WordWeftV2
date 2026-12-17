@@ -36,7 +36,11 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     };
     const pasteWarning = useRef<HTMLParagraphElement>(null);
     const renderPasteWarning = (field: 'new' | 'confirm') => pasteLimitField?.field === field && (
-        <p ref={pasteWarning} id="ww-reset-paste-limit" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. The {pasteLimitField?.field === 'new' ? 'new' : 'confirmation'} password can be up to {(64).toLocaleString()} characters. Shorten this entry by {pasteLimitField.excess.toLocaleString()} {pasteLimitField.excess === 1 ? 'character' : 'characters'} before trying again.</p>
+        <><p ref={pasteWarning} id="ww-reset-paste-limit" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Nothing was pasted. The {pasteLimitField?.field === 'new' ? 'new' : 'confirmation'} password can be up to {(64).toLocaleString()} characters. Shorten this entry by {pasteLimitField.excess.toLocaleString()} {pasteLimitField.excess === 1 ? 'character' : 'characters'} before trying again.</p>
+        <button type="button" className="min-h-11 rounded px-1 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+            setPasteLimitField(null);
+            (field === 'new' ? newPasswordInput : confirmPasswordInput).current?.focus();
+        }}>Dismiss paste warning</button></>
     );
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
@@ -277,8 +281,12 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
                             <form onSubmit={handleSubmit} className="ww-reset-form space-y-4" onKeyDown={event => {
                                 if (event.defaultPrevented || event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-                                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || (!showNewPassword && !showConfirmPassword)) return;
+                                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                                const dismissPaste = pasteLimitField && event.target ===
+                                    (pasteLimitField.field === 'new' ? newPasswordInput : confirmPasswordInput).current;
+                                if (!dismissPaste && !showNewPassword && !showConfirmPassword) return;
                                 event.preventDefault();
+                                if (dismissPaste) setPasteLimitField(null);
                                 setShowNewPassword(false);
                                 setShowConfirmPassword(false);
                             }}>
