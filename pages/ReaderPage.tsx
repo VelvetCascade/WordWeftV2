@@ -874,6 +874,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
     const [chapterContentAttempt, setChapterContentAttempt] = useState(0);
+    type PreviewAccessRequest = { bookId: string; chapterId: string; userId: string; attempt: number };
+    const previewAccessRequest = useRef<PreviewAccessRequest | null>(null);
+    const [previewAccessStatus, setPreviewAccessStatus] = useState<(PreviewAccessRequest & { phase: 'checking' | 'retry' }) | null>(null);
     const [bookEntryAttempt, setBookEntryAttempt] = useState(0);
     const [bookEntryFailure, setBookEntryFailure] = useState<{ bookId: string; retryable: boolean } | null>(null);
     const bookRetryFocus = useRef<string | null>(null);
@@ -1793,8 +1796,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         if (!book || !selectedChapterId) return;
         let active = true;
-        setIsChapterLoading(true);
-        setChapterContent(null);
+        const request = previewAccessRequest.current;
+        const preservingPreview = request?.bookId === book.id && request?.chapterId === selectedChapterId
+            && request?.userId === currentUser?.id && request?.attempt === chapterContentAttempt ? request : null;
+        if (!preservingPreview) {
+            previewAccessRequest.current = null;
+            setPreviewAccessStatus(null);
+            setIsChapterLoading(true);
+            setChapterContent(null);
+        }
         setRestrictedChapterId(null);
         setRetryableChapter(issue => issue?.bookId === book.id && issue.chapterId === selectedChapterId ? issue : null);
         setUnavailableChapter(null);
@@ -1812,6 +1822,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }
                 if (result.access !== 'AUTH_REQUIRED' && typeof result.content !== 'string') {
                     throw new Error('WordWeft could not read the text of this chapter.');
+                }
+                if (preservingPreview) {
+                    previewAccessRequest.current = null;
+                    setPreviewAccessStatus(null);
                 }
                 setRetryableChapter(null);
                 setChapterContent(result);
@@ -1871,6 +1885,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             })
             .catch(error => {
                 if (!active) return;
+                if (preservingPreview) {
+                    previewAccessRequest.current = null;
+                    // Retain only the preview already on screen, and only on a temporary service failure.
+                    if (error instanceof api.ApiError && [502, 503, 504].includes(error.status)) {
+                        setPreviewAccessStatus({ ...preservingPreview, phase: 'retry' });
+                        return;
+                    }
+                    setPreviewAccessStatus(null);
+                }
                 setChapterContent(null);
                 if (error instanceof api.ApiError && error.status === 403 && error.code === 'MATURE_CONTENT_RESTRICTED') {
                     setRestrictedChapterId(selectedChapterId);
@@ -3373,7 +3396,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const writerId = book.author?.id;
     const writerName = typeof book.author?.name === "string" ? decodeDisplayEntities(book.author.name).trim() : "";
     const followStatusAvailable = !currentUser || Array.isArray(currentUser.following);
+    const activePreviewAccessStatus = previewAccessStatus?.bookId === book.id && previewAccessStatus?.chapterId === chapter.id
+        && previewAccessStatus?.userId === currentUser?.id && previewAccessStatus?.attempt === chapterContentAttempt ? previewAccessStatus.phase : undefined;
     const retrySignedInChapterAccess = currentUser ? (keyboard: boolean) => {
+        if (previewAccessRequest.current) return;
+        if (chapterContent.access === 'PREVIEW' && !isEmptyPreview && chapterContent.bookId === book.id && chapterContent.chapterId === chapter.id) {
+            const request = { bookId: book.id, chapterId: chapter.id, userId: currentUser.id, attempt: chapterContentAttempt + 1 };
+            previewAccessRequest.current = request;
+            setPreviewAccessStatus({ ...request, phase: 'checking' });
+        }
         keyboardAccessCheckChapter.current = keyboard ? chapter.id : null;
         if (keyboard) keyboardChapterTarget.current = chapter.id;
         setChapterContentAttempt(attempt => attempt + 1);
@@ -3839,7 +3870,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} headingId={canJumpToPreviewSignIn ? 'reader-preview-sign-in-heading' : undefined} previewUnavailable={isEmptyPreview} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
+                    <ReaderSignInGate locked={false} headingId={canJumpToPreviewSignIn ? 'reader-preview-sign-in-heading' : undefined} previewUnavailable={isEmptyPreview} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton} previewAccessStatus={activePreviewAccessStatus}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
                         onReturnToStory={() => returnToStory(book.id)}
                         bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />

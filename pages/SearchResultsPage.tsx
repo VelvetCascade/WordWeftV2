@@ -305,7 +305,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             resultsSearchInput.current?.focus({ preventScroll: true });
             return;
         }
-        if (nextQuery === query.trim() && searchError && loadingPage === 0) {
+        if (nextQuery && nextQuery === query.trim() && loadingPage === 0 && (searchError || unconfirmedEmpty)) {
             if (!loadingRef.current) void fetchResults(nextQuery, activeTab, 0);
             return;
         }

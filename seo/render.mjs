@@ -277,9 +277,15 @@ const chapterPreviewParagraphs = content => {
       // Keep author links and note controls in headings just as in prose.
       const footnote = child => child.type === 'tag' && child.name === 'span' && Object.hasOwn(child.attribs, 'data-footnote');
       const hasFootnote = child => child.type === 'tag' && (footnote(child) || child.children.some(hasFootnote));
-      const headingText = child => child.type !== 'tag' || isInlineSpoiler(child)
-          || child.name === 'br' || footnote(child) || (child.name === 'a' && !hasFootnote(child))
-        ? project(child, notes) : child.children.flatMap(headingText);
+      const headingText = child => {
+        if (child.type !== 'tag' || isInlineSpoiler(child)
+            || child.name === 'br' || footnote(child) || (child.name === 'a' && !hasFootnote(child))) return project(child, notes);
+        const parts = child.children.flatMap(headingText);
+        const mark = emphasisTags.get(child.name);
+        return mark && parts.length && parts.every(part => typeof part === 'string')
+          ? [registerInlineLink(`<${mark}>`), ...parts, registerInlineLink(`</${mark}>`)]
+          : parts;
+      };
       const label = plainText(node.children.flatMap(headingText).filter(part => typeof part === 'string').join(''));
       if (!label) return [];
       const heading = node.name === 'h1' ? 'h2' : node.name;
@@ -439,13 +445,14 @@ export function renderPublicBody(route, data, { reviewsRequested = false } = {})
       ? `<p><a class="seo-chapter-jump" href="${h(endRetryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories on this page</a></p>`
       : '';
     const isBrowseHome = route.path === '/category' && route.page === 1;
+    const browseAll = genre ? '<p><a class="seo-chapter-jump" href="/category">Browse all stories</a></p>' : '';
     // The HTML-first catalogue has no interactive filter menu. Provide
     // routes for genres represented in these results without guessing counts.
     const pageGenres = isBrowseHome ? [...new Set(data.books.flatMap(book => catalogTextValues(book.genres)).filter(visibleCatalogLabel))].slice(0, 8) : [];
     const genreShortcuts = pageGenres.length > 1
       ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
       : '';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${genreShortcuts}${bookCards(data.books, resultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, resultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');

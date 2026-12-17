@@ -111,6 +111,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   const form = recovery.value;
   const setForm = recovery.setValue;
   const [reviewing, setReviewing] = useState(false);
+  const [timeframeMissing, setTimeframeMissing] = useState(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const keyboardConfirmation = useRef<HTMLButtonElement | null>(null);
@@ -664,7 +665,19 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                     <label className="fw-field"><span id="fw-drafted-count-label">Chapters already drafted</span> <b aria-hidden="true">*</b><input aria-labelledby="fw-drafted-count-label" required type="number" aria-invalid={!!chapterCountRangeErrors.draftedChapterCount || undefined} aria-describedby={chapterCountRangeErrors.draftedChapterCount ? 'fw-drafted-count-range-error' : showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onBlur={event => showChapterCountRange('draftedChapterCount', event.currentTarget)} min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => updateChapterCount('draftedChapterCount', event.currentTarget)} />{chapterCountRangeErrors.draftedChapterCount && <span id="fw-drafted-count-range-error" className="fw-form-error fw-field-error" role="status">{chapterCountRangeErrors.draftedChapterCount}</span>}</label>
                     <label className="fw-field"><span id="fw-planned-count-label">Estimated total chapters</span> <b aria-hidden="true">*</b><input aria-labelledby="fw-planned-count-label" id="fw-planned-count" required type="number" min={3} max={10000} inputMode="numeric" value={form.plannedChapterCount} aria-invalid={!!chapterCountRangeErrors.plannedChapterCount || showChapterPlanError || undefined} onBlur={event => showChapterCountRange('plannedChapterCount', event.currentTarget)} aria-describedby={chapterCountRangeErrors.plannedChapterCount ? 'fw-planned-count-range-error' : showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onChange={event => updateChapterCount('plannedChapterCount', event.currentTarget)} />{chapterCountRangeErrors.plannedChapterCount && <span id="fw-planned-count-range-error" className="fw-form-error fw-field-error" role="status">{chapterCountRangeErrors.plannedChapterCount}</span>}{showChapterPlanError && <span id="fw-planned-count-error" className="fw-form-error fw-field-error" role={plannedChapterCountError ? "alert" : undefined}>Estimated total chapters must include the chapters you have already drafted.</span>}</label>
                     <p id="fw-count-range" className="fw-field-wide text-sm">Use a whole number from 3 to 10,000 in each chapter count.</p>
-                    <label className="fw-field fw-field-wide">Expected time to complete the story <b>*</b><select required value={form.expectedCompletionPeriod} onChange={event => setField('expectedCompletionPeriod', event.target.value as FoundingWriterCompletionPeriod)}><option value="">Choose a timeframe</option>{completionPeriods.map(period => <option value={period.value} key={period.value}>{period.label}</option>)}</select></label>
+                    <label className="fw-field fw-field-wide"><span id="fw-timeframe-label">Expected time to complete the story</span> <b aria-hidden="true">*</b><select required value={form.expectedCompletionPeriod}
+                      aria-labelledby="fw-timeframe-label" aria-invalid={timeframeMissing || undefined} aria-describedby={timeframeMissing ? 'fw-timeframe-required' : undefined}
+                      onInvalid={event => {
+                        const field = event.currentTarget;
+                        if (!field.validity.valueMissing || field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
+                        event.preventDefault();
+                        setTimeframeMissing(true);
+                        field.focus({ preventScroll: true });
+                        revealFoundingFormFeedback(field, 'fw-timeframe-required');
+                      }}
+                      onChange={event => { setTimeframeMissing(false); setField('expectedCompletionPeriod', event.target.value as FoundingWriterCompletionPeriod); }}><option value="">Choose a timeframe</option>{completionPeriods.map(period => <option value={period.value} key={period.value}>{period.label}</option>)}</select>
+                      {timeframeMissing && <span id="fw-timeframe-required" className="fw-form-error fw-field-error" role="alert">Choose an expected timeframe before reviewing your application.</span>}
+                    </label>
                   </div>
                 </fieldset>
 
@@ -704,6 +717,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPenNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
+                  setTimeframeMissing(false);
                   setBlankField(null);
                 }} onDiscard={() => {
                   recovery.discard();
@@ -718,6 +732,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPenNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
+                  setTimeframeMissing(false);
                   setBlankField(null);
                 }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review">

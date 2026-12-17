@@ -260,7 +260,32 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     );
     const published = allBooks.filter(book => book.publicationStatus === 'published');
     const inboxStory = published.find(book => book.id === inboxBookId);
-    const inboxStoryTitle = inboxStory ? studioStoryTitle(inboxStory.title) : null;
+    const inboxStoryLabels = new Map(published.map(book => [book.id, studioStoryTitle(book.title)]));
+    if (view === 'comments') {
+        const titleKey = (title: string) => title.normalize('NFC').toLocaleLowerCase().replace(/\s+/gu, ' ').trim();
+        const groups = new Map<string, Book[]>();
+        for (const book of published) {
+            const key = titleKey(inboxStoryLabels.get(book.id)!);
+            groups.set(key, [...(groups.get(key) ?? []), book]);
+        }
+        for (const group of groups.values()) {
+            if (group.length < 2) continue;
+            const contextual = group.map(book => ({
+                id: book.id,
+                opening: studioReadableLabel(book.chapters.find(chapter => chapter.status === 'published')?.title),
+            })).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+            const openingCounts = new Map<string, number>();
+            for (const item of contextual) {
+                const key = titleKey(item.opening);
+                openingCounts.set(key, (openingCounts.get(key) ?? 0) + 1);
+            }
+            contextual.forEach(({ id, opening }, index) => {
+                const needsNumber = !opening || (openingCounts.get(titleKey(opening)) ?? 0) > 1;
+                inboxStoryLabels.set(id, `${inboxStoryLabels.get(id)}${opening ? ` · Opens with “${opening}”` : ''}${needsNumber ? ` · Story ${(index + 1).toLocaleString()}` : ''}`);
+            });
+        }
+    }
+    const inboxStoryTitle = inboxStory ? inboxStoryLabels.get(inboxStory.id) : null;
     const threadScope = new URLSearchParams(window.location.search);
     const threadBook = threadScope.get('threadBook');
     const threadChapter = threadScope.get('threadChapter');
@@ -961,7 +986,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 }}>Edit search</button><button type="button" className="ww-studio-text-link min-h-11" onClick={() => { resetStorySearchComposition(); setSearch(''); storySearchInput.current?.focus(); }}>Clear search</button></div> : storyRecordsIncomplete ? <button type="button" className="ww-studio-primary min-h-11 focus-visible:outline focus-visible:outline-2" onClick={() => window.location.reload()}>Reload Writer Studio</button> : <a className="ww-studio-primary" href="/write/book/create">Create a story <Plus size={18} /></a>}</div>}</div></section>}
 
             {view === 'comments' && <section ref={inboxSection} className="ww-studio-comments">
-                <div className="ww-inbox-controls"><label htmlFor="writer-inbox-story">Story<select id="writer-inbox-story" value={inboxBookId} onChange={event=>{keepChosenInboxFocus();setInboxBookId(event.target.value);}}><option value="">All stories</option>{published.map(book=><option key={book.id} value={book.id} dir="auto">{studioStoryTitle(book.title)}</option>)}</select></label><nav aria-label="Reader inbox filters" onKeyDown={event => {
+                <div className="ww-inbox-controls"><label htmlFor="writer-inbox-story">Story<select id="writer-inbox-story" value={inboxBookId} onChange={event=>{keepChosenInboxFocus();setInboxBookId(event.target.value);}}><option value="">All stories</option>{published.map(book=><option key={book.id} value={book.id} dir="auto">{inboxStoryLabels.get(book.id)}</option>)}</select></label><nav aria-label="Reader inbox filters" onKeyDown={event => {
                     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing ||
                         event.nativeEvent.keyCode === 229 || !(event.target instanceof HTMLButtonElement)) return;
                     const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-writer-inbox-filter]')];

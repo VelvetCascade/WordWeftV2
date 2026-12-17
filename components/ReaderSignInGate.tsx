@@ -10,6 +10,7 @@ interface ReaderSignInGateProps {
     previewUnavailable?: boolean;
     onRetryAccess?: (keyboard: boolean) => void;
     retryButtonRef?: React.Ref<HTMLButtonElement>;
+    previewAccessStatus?: 'checking' | 'retry';
     bookTitle: string;
     chapterTitle: string;
     onAuthenticate: (view: ReaderAuthView) => void;
@@ -24,6 +25,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     previewUnavailable = false,
     onRetryAccess,
     retryButtonRef,
+    previewAccessStatus,
     bookTitle,
     chapterTitle,
     onAuthenticate,
@@ -90,10 +92,13 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
             </p>
             {!onRetryAccess && <p id={`${headingId}-return`}>A free account lets you {previewUnavailable ? "read" : "finish"} the chapter, save your place and follow the writer. We’ll return you to this story after sign-in.</p>}
             <div className="reader-sign-in-gate-actions">
-                {onRetryAccess ? <button type="button" ref={retryButtonRef} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter`} onClick={event => onRetryAccess(event.detail === 0)}>Check chapter access again</button> : <>
+                {onRetryAccess ? <button type="button" ref={retryButtonRef} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter${previewAccessStatus ? ` ${headingId}-access-status` : ''}`} aria-disabled={previewAccessStatus === 'checking' || undefined} aria-busy={previewAccessStatus === 'checking' || undefined} onClick={event => { if (previewAccessStatus !== 'checking') onRetryAccess(event.detail === 0); }}>Check chapter access again</button> : <>
                 <button type="button" ref={loginButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'login')}>Sign in</button>
                 <button type="button" ref={signupButton} className="reader-sign-in-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'signup')}>Create account</button></>}
             </div>
+            {previewAccessStatus && <p id={`${headingId}-access-status`} role="status">{previewAccessStatus === 'checking'
+                ? 'Checking chapter access. You can keep reading this preview.'
+                : 'Access couldn’t be checked right now. You can keep reading this preview or try again.'}</p>}
             {availableChapter && <p id={`${headingId}-alternative`} className="[overflow-wrap:anywhere]">{checkAlternative ? "Another chapter:" : fullChapter ? "Open chapter:" : "Preview chapter:"} <bdi dir="auto">{availableChapter.title}</bdi><span className="mt-1 block">{checkAlternative ? "Availability without signing in hasn’t been confirmed." : fullChapter ? "This chapter is available without signing in." : "This preview is available without signing in."}</span></p>}
             {(availableChapter || canReturnToStory) && <div className="flex flex-wrap justify-center gap-x-3">
                 {availableChapter && <a href={availableChapter.href} aria-describedby={`${headingId}-alternative`} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {

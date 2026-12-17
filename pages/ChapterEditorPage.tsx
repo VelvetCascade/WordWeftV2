@@ -1511,9 +1511,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const scheduleBlockingTitle = typeof scheduleBlockingChapter?.title === 'string' ? scheduleBlockingChapter.title.trim() : '';
     const scheduleBlockingNumberLabel = scheduleBlockingNumber.toLocaleString();
     const scheduleBlockingLabel = scheduleBlockingTitle ? `Chapter ${scheduleBlockingNumberLabel}: ${scheduleBlockingTitle}` : `Chapter ${scheduleBlockingNumberLabel}`;
-    const scheduleBlockedReason = !canReviewVisibility ? 'The chapter visibility is unavailable. Check its status before scheduling.' : wordCount === 0 ? 'Add chapter content before scheduling.' : scheduleBlockingChapter ? `Publish ${scheduleBlockingLabel} before scheduling this chapter.` : scheduleNeedsProfile ? 'Add your date of birth in Profile Settings before scheduling mature (18+/21+) content.' : undefined;
+    const scheduleBlockingStatusUnknown = !!scheduleBlockingChapter && scheduleBlockingChapter.status !== 'draft' && scheduleBlockingChapter.status !== 'scheduled';
+    const scheduleBlockedReason = !canReviewVisibility ? 'The chapter visibility is unavailable. Check its status before scheduling.' : wordCount === 0 ? 'Add chapter content before scheduling.' : scheduleBlockingChapter
+        ? scheduleBlockingStatusUnknown
+            ? `WordWeft couldn’t confirm whether ${scheduleBlockingLabel} is published. Check that chapter before scheduling.`
+            : `Publish ${scheduleBlockingLabel} before scheduling this chapter.`
+        : scheduleNeedsProfile ? 'Add your date of birth in Profile Settings before scheduling mature (18+/21+) content.' : undefined;
     const leaveScheduleFor = (path: string) => { closeSchedule(); setMobilePanel(null); void leaveEditor(path); };
-    const scheduleBlockedAction = !canReviewVisibility || wordCount === 0 ? undefined : scheduleBlockingChapter ? { label: `Open Chapter ${scheduleBlockingNumberLabel}`, onClick: () => leaveScheduleFor(`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(scheduleBlockingChapter.id)}/edit`) } : scheduleNeedsProfile ? { label: 'Open birthday settings', onClick: () => leaveScheduleFor('/edit-profile?section=preferences&focus=birthday') } : undefined;
+    const scheduleBlockedAction = !canReviewVisibility || wordCount === 0 ? undefined : scheduleBlockingChapter ? { label: `${scheduleBlockingStatusUnknown ? 'Check' : 'Open'} Chapter ${scheduleBlockingNumberLabel}`, onClick: () => leaveScheduleFor(`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(scheduleBlockingChapter.id)}/edit`) } : scheduleNeedsProfile ? { label: 'Open birthday settings', onClick: () => leaveScheduleFor('/edit-profile?section=preferences&focus=birthday') } : undefined;
     const chapterDetailsUnavailable = isLoadingContent || !!contentLoadError;
     const manuscriptCopyLimit = chapterDetailsUnavailable ? '' : hasExportIllustrations
         ? hasExportFootnotes
