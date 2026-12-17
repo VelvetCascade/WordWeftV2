@@ -11,6 +11,7 @@ import { PlanningLoadState } from './PlanningLoadState';
 import { filterPlanningScenes, normalizePlanningSearchText, planningSceneChapterLabel } from '../utils/planningSearch';
 import { StoryTimeline } from './StoryTimeline';
 import { sceneDisplayTitle, storyChronologyPosition } from '../utils/storyTimeline';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { navigatePath } from '../utils/navigation';
 
 interface SceneListProps { bookId: string; ownerId: string; chapters?: Chapter[]; compact?: boolean; }
@@ -60,7 +61,10 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
             seen.add(character.id);
             return true;
         });
-        return { characters: usable, characterListIncomplete: usable.length !== characterData.data.length };
+        return {
+            characters: usable.map(character => ({ ...character, name: decodeDisplayEntities(character.name).trim() || 'Unnamed character' })),
+            characterListIncomplete: usable.length !== characterData.data.length,
+        };
     }, [bookId, characterData.data]);
     const characterLoadError = characterData.loadError || (characterListIncomplete
         ? characters.length ? 'Some character choices couldn’t be shown. Available choices are still here.'
