@@ -508,6 +508,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [scheduleCancellationPending, setScheduleCancellationPending] = useState(false);
     const [scheduleCancellationError, setScheduleCancellationError] = useState('');
     const [isPublishedComparisonOpen, setIsPublishedComparisonOpen] = useState(false);
+    const mobilePublishedComparisonTrigger = useRef<HTMLButtonElement | null>(null);
     const [artworkConfirmed, setArtworkConfirmed] = useState(false);
     const closePublicationReview = () => {
         publicationReviewAttempt.current++;
@@ -1621,7 +1622,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         </details>
         <div className="ww-editor-detail-section"><h3>Publication</h3>{chapter?.status === 'published' && <small className="ww-editor-release-date">{publicationStatusLabel(chapter)}</small>}<p>{!hasKnownChapterVisibility ? 'The chapter’s visibility could not be confirmed.' : chapter?.status === 'published' ? 'The published version stays live while you work on changes.' : chapter?.status === 'scheduled' ? !scheduledReleaseTime
             ? <>{unavailableScheduleDetail} Check the schedule before relying on it.</>
-            : `${publicationStatusLabel(chapter)}. Saved changes will be included in the scheduled release. Publishing now replaces this schedule.` : 'Your chapter stays private until you publish it.'}</p>{chapter?.status === 'published' && <button type="button" className="ww-editor-schedule-button" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsPublishedComparisonOpen(true)}>Compare with published version</button>}<button type="button" className="ww-editor-save-button aria-disabled:cursor-wait aria-disabled:opacity-70" disabled={isLoadingContent || !!contentLoadError} aria-disabled={saveState === 'saving' || undefined} aria-busy={saveState === 'saving' || undefined} onClick={() => {
+            : `${publicationStatusLabel(chapter)}. Saved changes will be included in the scheduled release. Publishing now replaces this schedule.` : 'Your chapter stays private until you publish it.'}</p>{chapter?.status === 'published' && <button type="button" className="ww-editor-schedule-button" disabled={isLoadingContent || !!contentLoadError} onClick={event => {
+            mobilePublishedComparisonTrigger.current = location === 'mobile' ? event.currentTarget : null;
+            setIsPublishedComparisonOpen(true);
+        }}>Compare with published version</button>}<button type="button" className="ww-editor-save-button aria-disabled:cursor-wait aria-disabled:opacity-70" disabled={isLoadingContent || !!contentLoadError} aria-disabled={saveState === 'saving' || undefined} aria-busy={saveState === 'saving' || undefined} onClick={() => {
             if (saveState === 'saving' || isSavingRef.current) return;
             void handleSave('preserve', content, title);
         }}><Cloud size={16} />{saveState === 'saving' ? 'Saving…' : chapter?.status === 'published' ? 'Save changes' : 'Save draft'}</button><button className="ww-editor-schedule-button" onClick={() => setIsScheduleOpen(true)} disabled={!canReviewVisibility || saveState === 'saving' || isLoadingContent || !!contentLoadError || book.publicationStatus !== 'published' || chapter?.status === 'published'}>{chapter?.status === 'scheduled' ? 'Reschedule chapter' : 'Schedule chapter'}</button>{chapter?.status === 'scheduled' && <button className="ww-editor-schedule-button" disabled={saveState === 'saving'} onClick={() => setConfirmScheduleCancellation(true)}>Cancel schedule</button>}{book.publicationStatus !== 'published' && <small>Publish the story before scheduling a chapter.</small>}</div>
@@ -1725,6 +1729,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 setIsFocusMode(false);
             }}><Minimize2 size={16} aria-hidden="true" />Exit focus</button>}<button aria-haspopup="dialog" aria-expanded={mobilePanel === 'chapters'} aria-controls={mobilePanel === 'chapters' ? "studio-mobile-writing-panel" : undefined} onClick={() => { focusChapterSearchOnOpen.current = false; showActiveChapterOnOpen.current = !chapterSearch.trim(); setMobilePanel('chapters'); }}><List size={18} />Chapters</button><button aria-haspopup="dialog" aria-expanded={mobilePanel === 'notes'} aria-controls={mobilePanel === 'notes' ? "studio-mobile-writing-panel" : undefined} onClick={() => setMobilePanel('notes')}><NotebookPen size={18} />Notes</button><button aria-haspopup="dialog" aria-expanded={mobilePanel === 'details'} aria-controls={mobilePanel === 'details' ? "studio-mobile-writing-panel" : undefined} onClick={() => setMobilePanel('details')}><Settings2 size={18} />Details</button></nav>
             {mobilePanel && <div className="ww-editor-sheet-backdrop"
+                inert={isPublishedComparisonOpen}
+                aria-hidden={isPublishedComparisonOpen || undefined}
+                style={isPublishedComparisonOpen ? { visibility: 'hidden' } : undefined}
                 onPointerDown={event => { event.currentTarget.dataset.backdropPress = event.target === event.currentTarget ? 'direct' : ''; }}
                 onPointerCancel={event => { delete event.currentTarget.dataset.backdropPress; }}
                 onClick={event => {
@@ -1817,7 +1824,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             <ConfirmDialog isOpen={confirmScheduleCancellation && chapter?.status === 'scheduled'} title="Cancel this chapter’s release?" message={<>“<bdi dir="auto">{typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title.trim() : 'Untitled chapter'}</bdi>” returns to a private draft. Your chapter text is kept, and you can choose a new release time later. {scheduledReleaseTime
                 ? <>Scheduled for <time dateTime={scheduledReleaseTime.toISOString()}>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(scheduledReleaseTime)}</time> in your time zone.</>
                 : unavailableScheduleDetail}</>} cancelLabel="Keep schedule" confirmLabel="Cancel scheduled release" processingLabel="Cancelling release…" isProcessing={scheduleCancellationPending} error={scheduleCancellationError} onCancel={() => { setConfirmScheduleCancellation(false); setScheduleCancellationError(''); }} onConfirm={() => void cancelSchedule()} />
-            <PublishedComparisonDialog open={isPublishedComparisonOpen} bookId={bookId} chapterId={chapterId} draft={{ title, content, contentWarnings, disclaimerNote }} onClose={() => setIsPublishedComparisonOpen(false)} />
+            <PublishedComparisonDialog open={isPublishedComparisonOpen} bookId={bookId} chapterId={chapterId} draft={{ title, content, contentWarnings, disclaimerNote }} onClose={() => {
+                setIsPublishedComparisonOpen(false);
+                const trigger = mobilePublishedComparisonTrigger.current;
+                mobilePublishedComparisonTrigger.current = null;
+                if (trigger) requestAnimationFrame(() => {
+                    if (trigger.isConnected && (document.activeElement === document.body || document.activeElement === trigger)) {
+                        trigger.focus({ preventScroll: true });
+                    }
+                });
+            }} />
             <ScheduleChapterDialog
                 isOpen={isScheduleOpen}
                 chapterTitle={title}

@@ -73,7 +73,7 @@ export const Footer: React.FC = () => {
             <span>WordWeft</span>
           </a>
           <p>A quiet corner of the internet for bold stories, thoughtful readers, and writers building worlds one line at a time.</p>
-          <a className="ww-footer-cta" href="/write/book/create">Begin your story <span aria-hidden="true">→</span></a>
+          <a className="ww-footer-cta" href={staticPath ? "/writing-tools#ww-discovery-steps-title" : "/write/book/create"}>{staticPath ? "See how to start your story" : "Begin your story"} <span aria-hidden="true">→</span></a>
         </div>
 
         <nav className="ww-footer-links" aria-label="Footer">

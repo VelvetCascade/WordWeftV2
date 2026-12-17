@@ -609,7 +609,9 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             event.stopPropagation();
                             rememberHelpQuestion(question, false);
                             closeDisclosureAndRevealSummary(event.currentTarget);
-                        }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined} className="[@media(max-height:220px)]:!min-h-11">{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href={policy.href} data-help-answer-link onClick={event => {
+                        }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined} className="[@media(max-height:220px)]:!min-h-11">{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{staticOnly && policy?.href === '/auth?view=forgot'
+                            ? <><p>The online reset form needs JavaScript. If you can’t enable it, you can contact WordWeft for help accessing your account.</p><a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href="#help-note">Get help with password reset</a></>
+                            : policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href={policy.href} data-help-answer-link onClick={event => {
                             if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                             const entry = readHistoryState();
                             const entryId = entry.wordWeftEntryId;
