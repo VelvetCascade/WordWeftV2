@@ -202,7 +202,7 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
   };
   if (/data-footnote/i.test(source)) tree.forEach(reserveFootnoteNumbers);
   const linkedFootnotes = node => node.type !== 'tag' ? [] : isFootnoteNode(node) ? [node] : node.children.flatMap(linkedFootnotes);
-  const project = (node, notes, linkLabel = false) => {
+  const project = (node, notes, linkLabel = false, keepLinkBreaks = false) => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
     if (node.type !== 'tag') return [];
     if (isInlineSpoiler(node)) {
@@ -250,7 +250,7 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
     }
     const emphasisTag = emphasisTags.get(node.name);
     if (emphasisTag && (notes || linkLabel)) {
-      const children = node.children.flatMap(child => project(child, notes, linkLabel));
+      const children = node.children.flatMap(child => project(child, notes, linkLabel, keepLinkBreaks));
       if (!children.length || !children.every(part => typeof part === 'string') ||
           /<\/?(?:p|h[1-6]|div|li|blockquote)\b|\n\s*\n/i.test(children.join(''))) return children;
       changed = true;
@@ -258,8 +258,9 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
     }
     if (notes && node.name === 'a' && !node.children.some(containsSpoiler)) {
       const href = previewLinkHref(node.attribs.href);
-      const label = href && plainText(node.children.flatMap(child => project(child, undefined, true)).filter(part => typeof part === 'string').join(''));
-      if (label) {
+      const label = href && plainText(node.children.flatMap(child => project(child, undefined, true, true)).filter(part => typeof part === 'string').join(''));
+      const formattedLabel = label && paragraphOptions.formatText(label);
+      if (formattedLabel && plainText(formattedLabel)) {
         changed = true;
         // Unlike a chapter bookmark, a deliberately new-tab external
         // reference should not replace the chapter the reader has open.
@@ -271,7 +272,7 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
         // Keep a footnote inside a marked passage as a separate control,
         // rather than rendering its number as part of the surrounding link.
         const noteRefs = node.children.flatMap(linkedFootnotes).flatMap(child => project(child, notes));
-        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto"${newTabAttrs}>${paragraphOptions.formatText(label)}${newTabNote}</a>`), ...noteRefs];
+        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto"${newTabAttrs}>${formattedLabel}${newTabNote}</a>`), ...noteRefs];
       }
     }
     // Preserve the editor's known atmosphere boundaries without applying
@@ -418,8 +419,8 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
       const headingNotes = summaryNoteRefs.length ? renderChunks(['Footnotes for this heading: ', ...summaryNoteRefs]) : '';
       return [{ html: `<details${open}><summary dir="auto">${hasLabel ? formattedLabel : 'More details'}</summary>${references}${headingNotes}${renderedBody}${renderNotes(sectionNotes)}</details>` }];
     }
-    if (node.name === 'br') return ['<br>'];
-    const chunks = node.children.flatMap(child => project(child, notes, linkLabel));
+    if (node.name === 'br') return [keepLinkBreaks ? registerInlineLink('<br>') : '<br>'];
+    const chunks = node.children.flatMap(child => project(child, notes, linkLabel, keepLinkBreaks));
     if (node.name === 'p' && notes) {
       const direction = node.attribs.dir?.trim().toLowerCase();
       const anchor = manuscriptTargetByNode.get(node);

@@ -215,6 +215,11 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                 || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
                 || (event.target as HTMLElement).closest('[role="dialog"]')) return;
             if (event.key === 'Escape') {
+                if (event.repeat) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                }
                 const target = event.target as HTMLElement;
                 if (showShortcuts && (target === shortcutsTrigger.current || target.closest('#rte-shortcuts-panel'))) {
                     event.preventDefault();

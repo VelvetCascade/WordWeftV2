@@ -498,6 +498,35 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const bioLimit = 500;
   const excessBio = bio.length - bioLimit;
   const bioTooLong = excessBio > 0;
+  const profileLengthIssue = activeSection !== 'profile' ? null
+    : nameTooLong ? { field: 'name', notice: 'settings-name-length', label: 'Shorten display name' }
+    : bioTooLong ? { field: 'bio', notice: 'settings-bio-limit', label: 'Shorten bio' }
+    : locationTooLong ? { field: 'location', notice: 'settings-location-limit', label: 'Shorten location' } : null;
+  const focusProfileLengthIssue = () => {
+    if (!profileLengthIssue) return;
+    const field = document.getElementById(profileLengthIssue.field);
+    const notice = document.getElementById(profileLengthIssue.notice);
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !notice) return;
+    field.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      if (!field.isConnected || document.activeElement !== field) return;
+      const viewport = window.visualViewport;
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+      const nav = document.querySelector('.v2-nav-wrap');
+      const dock = document.querySelector('.v2-bottom-nav');
+      const saveBar = field.form?.querySelector('.ww-settings-savebar.is-dirty');
+      const top = Math.max(viewportTop, nav?.getClientRects().length ? nav.getBoundingClientRect().bottom : viewportTop) + 8;
+      const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom,
+        saveBar?.getClientRects().length ? saveBar.getBoundingClientRect().top : viewportBottom) - 8;
+      const box = field.getBoundingClientRect();
+      const message = notice.getBoundingClientRect();
+      const shift = message.bottom - box.top <= bottom - top
+        ? box.top < top ? box.top - top : Math.max(0, message.bottom - bottom)
+        : box.top - top;
+      if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1235,6 +1264,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <div className={`ww-settings-savebar flex justify-between items-center w-full ${isDirty ? 'is-dirty' : ''}`}>
               <div>
                 <p role="status" aria-atomic="true">{isDirty && !saveError && !saveSuccess && (activeSection === 'preferences' ? 'Unsaved story preferences' : 'Unsaved profile changes')}</p>
+                {profileLengthIssue && <button type="button" aria-describedby={profileLengthIssue.notice} className="px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={focusProfileLengthIssue}>{profileLengthIssue.label}</button>}
                 {activeSection === "profile" && websiteInvalid && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={focusWebsiteCorrection}>Review website address</button>}
                 {profileHasLinkErrors && <button type="button" className="min-h-11 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => focusSocialError(socialErrors)}>Review link errors</button>}
                 {saveError && <p id="settings-profile-save-error" dir="auto" role="alert" className="text-sm text-danger font-sans [overflow-wrap:anywhere]">{saveError}</p>}

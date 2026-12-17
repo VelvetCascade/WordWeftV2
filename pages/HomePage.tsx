@@ -600,8 +600,8 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
                 void fetchAutocomplete(query);
               }}>Try again</button><button type="button" onClick={navigateToFullSearch}>Search all fields</button></div>}
               {hasCurrentResults && incompleteSuggestions && <div className="hero-search-empty">
-                <p role="status">{partialRetry === 'pending' ? 'Retrying missing suggestions. The earlier suggestions are still available.'
-                  : partialRetry === 'failed' ? 'The missing suggestions still couldn’t load. The earlier suggestions are still available.'
+                <p role="status">{partialRetry === 'pending' ? (totalResults > 0 ? 'Retrying missing suggestions. The earlier suggestions are still available.' : 'Retrying missing suggestions.')
+                  : partialRetry === 'failed' ? (totalResults > 0 ? 'The missing suggestions still couldn’t load. The earlier suggestions are still available.' : 'The missing suggestions still couldn’t load.')
                   : partialRetry === 'still-incomplete' ? 'Some suggestions still couldn’t be shown after retrying.'
                   : 'Some quick suggestions couldn’t be shown.'}</p>
                 <button type="button" className="ww-recovery-action mt-2" aria-disabled={isLoading || undefined} onClick={event => {
