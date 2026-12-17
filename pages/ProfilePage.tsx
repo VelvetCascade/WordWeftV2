@@ -246,8 +246,9 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const joinedDateIsCalendarDate = /^\d{4}-\d{2}(?:-\d{2})?$/.test(profileJoinDate);
     const joinedTimestamp = joinedAt.getTime();
     const today = new Date();
+    // Compare date-only records with the viewer’s current calendar day, not UTC’s day.
     const latestJoin = joinedDateIsCalendarDate
-        ? Date.parse(today.toISOString().slice(0, 10))
+        ? Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
         : today.getTime() + 60_000;
     const joinedDateLabel = profileJoinDate && Number.isFinite(joinedTimestamp) && joinedTimestamp <= latestJoin
         ? joinedAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: joinedDateIsCalendarDate ? 'UTC' : undefined })
