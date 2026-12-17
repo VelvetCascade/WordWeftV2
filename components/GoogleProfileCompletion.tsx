@@ -6,6 +6,8 @@ import * as api from '../api/client';
 import type { User } from '../types';
 import { Book, ExternalLink, User as UserIcon } from 'lucide-react';
 
+const GOOGLE_PROFILE_BIO_LIMIT = 500;
+
 interface GoogleProfileCompletionProps {
     user: User;
     onComplete: (user: User) => void;
@@ -68,6 +70,12 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
 
         if (username.length < 3) {
             setError('Username must be at least 3 characters long');
+            return;
+        }
+
+        if (bio.length > GOOGLE_PROFILE_BIO_LIMIT) {
+            setBioPasteWarning(attempt => attempt + 1);
+            bioField.current?.focus({ preventScroll: true });
             return;
         }
 
@@ -167,7 +175,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                         <textarea
                             id="google-profile-bio" ref={bioField}
                             dir="auto" aria-describedby={bioPasteTooLong ? "google-profile-bio-limit google-profile-bio-paste" : "google-profile-bio-limit"}
-                            maxLength={1000}
+                            maxLength={GOOGLE_PROFILE_BIO_LIMIT}
                             value={bio}
                             onChange={event => { setBioPasteWarning(0); setBio(event.target.value); }}
                             onPaste={event => {
@@ -180,8 +188,8 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                             className="w-full px-4 py-3 rounded-xl border border-primary/20 dark:border-dark-border bg-background dark:bg-dark-background focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-text-rich dark:text-dark-text-rich placeholder-text-body/50 min-h-24 resize-y"
                             placeholder="Tell others a bit about your writing..."
                         />
-                        {bioPasteTooLong && <p ref={bioPasteNotice} id="google-profile-bio-paste" role="status" className="mt-1 text-sm">Paste too long. Your bio is unchanged.</p>}
-                        <p id="google-profile-bio-limit" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{bio.length.toLocaleString()} / {(1000).toLocaleString()} characters</p>
+                        {bioPasteTooLong && <p ref={bioPasteNotice} id="google-profile-bio-paste" role="status" className="mt-1 text-sm">Bio limit: {GOOGLE_PROFILE_BIO_LIMIT.toLocaleString()} characters. Your existing text is unchanged.</p>}
+                        <p id="google-profile-bio-limit" className="mt-1 text-sm text-text-body dark:text-dark-text-body">{bio.length.toLocaleString()} / {GOOGLE_PROFILE_BIO_LIMIT.toLocaleString()} characters</p>
                     </div>
 
                     <div ref={birthdayGroup}>

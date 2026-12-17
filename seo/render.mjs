@@ -149,6 +149,8 @@ const chapterPreviewParagraphs = content => {
     return /^-?\d{1,6}$/.test(text) ? ` ${name}="${Number(text)}"` : '';
   };
   const emphasisTags = new Map([['strong', 'strong'], ['b', 'b'], ['em', 'em'], ['i', 'i'], ['s', 's'], ['strike', 's'], ['del', 'del'], ['u', 'u']]);
+  const isFootnoteNode = node => node.type === 'tag' && node.name === 'span' && Object.hasOwn(node.attribs, 'data-footnote');
+  const linkedFootnotes = node => node.type !== 'tag' ? [] : isFootnoteNode(node) ? [node] : node.children.flatMap(linkedFootnotes);
   const project = (node, notes, linkLabel = false) => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
     if (node.type !== 'tag') return [];
@@ -157,7 +159,8 @@ const chapterPreviewParagraphs = content => {
       const label = '[Spoiler not shown in this preview]';
       return [notes && !linkLabel ? registerInlineLink(`<small class="seo-preview-spoiler-marker">${label}</small>`) : label];
     }
-    if (notes && node.name === 'span' && Object.hasOwn(node.attribs, 'data-footnote')) {
+    if (linkLabel && isFootnoteNode(node)) return [];
+    if (notes && isFootnoteNode(node)) {
       const note = decodePreviewText(node.attribs['data-footnote']).trim();
       if (note) {
         changed = true;
@@ -213,7 +216,10 @@ const chapterPreviewParagraphs = content => {
           && new URL(href).origin !== SITE_ORIGIN;
         const newTabAttrs = opensNewTab ? ' target="_blank" rel="noopener noreferrer"' : '';
         const newTabNote = opensNewTab ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false" class="inline-block align-baseline"><path d="M2 10L10 2M5 2h5v5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="sr-only"> (opens in a new tab)</span>' : '';
-        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto"${newTabAttrs}>${paragraphOptions.formatText(label)}${newTabNote}</a>`)];
+        // Keep a footnote inside a marked passage as a separate control,
+        // rather than rendering its number as part of the surrounding link.
+        const noteRefs = node.children.flatMap(linkedFootnotes).flatMap(child => project(child, notes));
+        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto"${newTabAttrs}>${paragraphOptions.formatText(label)}${newTabNote}</a>`), ...noteRefs];
       }
     }
     if (node.name === 'blockquote') {
