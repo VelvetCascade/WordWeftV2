@@ -266,7 +266,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         ])
         : undefined;
     const revealQuery = normalizePlanningSearchText(query.trim());
-    const visibleReveals = bible.loadError?[]:revealEntries.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&normalizePlanningSearchText(`${entry.title} ${entry.detail}`).includes(revealQuery));
+    const visibleReveals = bible.loadError?[]:revealEntries.filter(entry=>(!chapterFilter||entry.revealChapterId===chapterFilter)&&(!characterFilter||entry.characterIds.includes(characterFilter))&&normalizePlanningSearchText(`${decodeDisplayEntities(timelineTitle(entry.title)).trim()} ${entry.detail}`).includes(revealQuery));
     const revealOnlyFilters = view === 'timeline' && !scenes.length && !bible.loadError && revealEntries.length > 0;
     const chapterChoices = chapters.map((chapter, index) => ({ id: chapter.id, label: planningSceneChapterLabel(chapter, index) }));
     const chapterLabels = new Map(chapterChoices.map(({ id, label }) => [id, label]));
