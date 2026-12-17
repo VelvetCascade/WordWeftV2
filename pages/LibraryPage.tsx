@@ -130,16 +130,23 @@ function compareLibraryReleasesAfter(lastReadValue: unknown) {
     const lastReadText = typeof lastReadValue === 'string' ? lastReadValue.trim() : '';
     const lastRead = knownLibraryReadTime(lastReadText);
     const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
-    const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|T| )/;
+    const calendarOrder = (raw: string, timestamp: number) => {
+        const day = new Date(timestamp);
+        // Date-only values are the reader's calendar day; known clocks
+        // must be projected into that same calendar before comparing.
+        return dateOnly.test(raw)
+            ? day.getUTCFullYear() * 10000 + (day.getUTCMonth() + 1) * 100 + day.getUTCDate()
+            : day.getFullYear() * 10000 + (day.getMonth() + 1) * 100 + day.getDate();
+    };
     return (publishedAt: unknown): 'newer' | 'not-newer' | 'unknown' => {
         const releaseText = typeof publishedAt === 'string' ? publishedAt.trim() : '';
         const releasedAt = knownLibraryTimestamp(releaseText);
         if (!Number.isFinite(lastRead) || !Number.isFinite(releasedAt)) return 'unknown';
         if (dateOnly.test(lastReadText) || dateOnly.test(releaseText)) {
             // A calendar date doesn’t establish which event happened first on that day.
-            const readDay = calendarDay.exec(lastReadText)?.[0];
-            const releaseDay = calendarDay.exec(releaseText)?.[0];
-            if (!readDay || !releaseDay || readDay === releaseDay) return 'unknown';
+            const readDay = calendarOrder(lastReadText, lastRead);
+            const releaseDay = calendarOrder(releaseText, releasedAt);
+            if (readDay === releaseDay) return 'unknown';
             return releaseDay > readDay ? 'newer' : 'not-newer';
         }
         return releasedAt > lastRead ? 'newer' : 'not-newer';

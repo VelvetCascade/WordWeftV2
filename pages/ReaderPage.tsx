@@ -3418,6 +3418,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             if (event.target instanceof Element
                                 && (event.target.closest('.reader-comment-block') !== event.currentTarget
                                     || event.target.closest('.reader-character-mention'))) return;
+                            const selection = window.getSelection();
+                            if (selection && !selection.isCollapsed && selection.containsNode(event.currentTarget, true)) return;
                             setRevealedCommentIndex(current => current === index ? null : index);
                         }}
                     >
