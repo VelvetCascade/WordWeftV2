@@ -527,6 +527,7 @@ const CommentDrawer: React.FC<{
     visibleComments: Comment[];
     commentsLoading: boolean;
     commentsConfirmed: boolean;
+    commentsPartial: boolean;
     commentsSettled: number;
     commentsError: string;
     onRetryComments: () => void;
@@ -544,7 +545,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsPartial, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [missingPassageCommentId, setMissingPassageCommentId] = useState<string | null>(null);
     useEffect(() => { setMissingPassageCommentId(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -762,7 +763,7 @@ const CommentDrawer: React.FC<{
                 <nav className="reader-discussion-scopes" aria-label="Discussion scope">{(['all','chapter','passage'] as const).map(item => {
                     const paragraph = item === 'passage' ? originParagraphIndex : null;
                     const count = commentsConfirmed ? discussionComments(visibleComments, item, paragraph).length : null;
-                    const isPartial = count !== null && visibleComments !== comments && discussionComments(comments, item, paragraph).length > count;
+                    const isPartial = count !== null && (commentsPartial || (visibleComments !== comments && discussionComments(comments, item, paragraph).length > count));
                     const label = count === null ? '' : isPartial ? count ? `${count.toLocaleString()} shown` : 'Count unavailable' : count.toLocaleString();
                     return <button type="button" key={item} ref={item === 'chapter' ? chapterScopeButtonRef : item === 'all' ? allScopeButtonRef : undefined} aria-pressed={scope === item} onClick={() => onScopeChange(item)}>{item === 'all' ? 'All' : item === 'chapter' ? 'Chapter' : 'Passage'}{label && ` (${label})`}</button>;
                 })}</nav>
@@ -1157,6 +1158,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const [comments, setComments] = useState<Comment[]>([]);
     const [confirmedCommentsScope, setConfirmedCommentsScope] = useState<string | null>(null);
+    const [partialCommentsScope, setPartialCommentsScope] = useState<string | null>(null);
     const [commentsLoading, setCommentsLoading] = useState(false);
     const [commentsError, setCommentsError] = useState('');
     const [commentsRefresh, setCommentsRefresh] = useState(0);
@@ -1658,10 +1660,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const visibleComments = useMemo(() => structurallyVisibleReaderComments(comments), [comments]);
     const previewDiscussionRoots = useMemo(() => visibleComments.filter(comment => !comment.parentId), [visibleComments]);
     const discussionCount = visibleComments.length > 0 || confirmedCommentsScope === commentsScope ? visibleComments.length : null;
-    const discussionCountLabel = discussionCount === null ? null : visibleComments !== comments
+    const commentsPartial = partialCommentsScope === commentsScope;
+    const discussionCountLabel = discussionCount === null ? null : commentsPartial || visibleComments !== comments
         ? discussionCount ? `${discussionCount.toLocaleString()} shown` : 'Count unavailable'
         : `${discussionCount.toLocaleString()} ${discussionCount === 1 ? 'comment' : 'comments'}`;
-    const discussionHeadingCount = visibleComments !== comments ? discussionCountLabel : discussionCount?.toLocaleString();
+    const discussionHeadingCount = commentsPartial || visibleComments !== comments ? discussionCountLabel : discussionCount?.toLocaleString();
     const discussionLoading = commentsLoading || (!commentsError && confirmedCommentsScope !== commentsScope);
     const retryInlineDiscussion = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (event.detail === 0) {
@@ -1829,6 +1832,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setRetryableChapter(issue => issue?.bookId === book.id && issue.chapterId === selectedChapterId ? issue : null);
         setUnavailableChapter(null);
         setComments([]);
+        setPartialCommentsScope(null);
 
         api.getChapterContent(book.id, selectedChapterId)
             .then(result => {
@@ -2035,7 +2039,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             .then(result => {
                 if (!active) return;
                 // Keep comments posted while this older server snapshot was in flight.
-                const byId = new Map(result.map(item => [item.id, normalizeReaderComment(item)] as const));
+                const readableRows = result.filter(item => item && typeof item.id === 'string' && !!item.id.trim()
+                    && typeof item.content === 'string' && !!item.content.trim()
+                    && (item.bookId == null || item.bookId === bookId)
+                    && (item.chapterId == null || item.chapterId === chapter.id));
+                const partial = readableRows.length !== result.length;
+                const byId = new Map(readableRows.map(item => [item.id, normalizeReaderComment(item)] as const));
+                setPartialCommentsScope(partial ? commentsScope : null);
+                if (partial) setCommentsError('Some comments couldn’t be shown. You can retry to load the full discussion.');
 
                 setComments([...new Map(request.additions.filter(item => !byId.has(item.id)).map(item => [item.id, item] as const)).values(), ...byId.values()]);
                 setConfirmedCommentsScope(commentsScope);
@@ -4262,6 +4273,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }}
                 commentsLoading={discussionLoading}
                 commentsConfirmed={confirmedCommentsScope === commentsScope}
+                commentsPartial={commentsPartial}
                 commentsSettled={commentsSettled}
                 commentsError={commentsError}
                 onRetryComments={() => setCommentsRefresh(value => value + 1)}

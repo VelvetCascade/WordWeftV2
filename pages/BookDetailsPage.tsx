@@ -2646,7 +2646,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                         </details>}
                                         {currentUserReview.replies.some(reply => !isReadableReviewReply(reply)) && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Some replies to your review couldn’t be shown.</p>}</>;
                                     })()}
-                                </div> : <div><p>What stayed with you?</p><button onClick={event => openReviewComposer(false, event.currentTarget)}>Write a review<PencilIcon className="w-4 h-4" /></button></div>}
+                                </div> : <div><p>{reviewHasUnsavedChanges && !reviewNeedsCheck ? 'Your review draft is kept on this page.' : 'What stayed with you?'}</p><button onClick={event => openReviewComposer(false, event.currentTarget)}>{reviewHasUnsavedChanges && !reviewNeedsCheck ? 'Resume review draft' : 'Write a review'}<PencilIcon className="w-4 h-4" /></button></div>}
                             </div>}
 
                             {/* Other Reviews */}

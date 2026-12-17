@@ -307,7 +307,11 @@ const chapterPreviewParagraphs = content => {
     if (node.name === 'pre') {
       changed = true;
       const code = node.children.map(codeText).join('');
-      return code.trim() ? [{ html: `<pre dir="ltr"><code>${h(code)}</code></pre>` }] : [];
+      // Preserve the writing direction of authored letters/verse while
+      // keeping ordinary code left-to-right by default.
+      const direction = node.attribs.dir?.trim().toLowerCase();
+      const dir = direction === 'rtl' || direction === 'auto' ? direction : 'ltr';
+      return code.trim() ? [{ html: `<pre dir="${dir}"><code>${h(code)}</code></pre>` }] : [];
     }
     if (/^h[1-6]$/.test(node.name)) {
       changed = true;

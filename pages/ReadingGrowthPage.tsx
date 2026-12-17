@@ -79,13 +79,8 @@ const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
         if (Number.isFinite(earliestOpening) && Number.isFinite(confirmedCutoff) && confirmedCutoff < earliestOpening) return 'unknown';
     }
     if (event.timing === 'ended' || Number.isFinite(confirmedCutoff) && now >= confirmedCutoff) return 'ended';
-    // A recorded opening day can still prove the event has not started
-    // anywhere: even the first time zone reaches that date only at UTC+14.
-    const earliestOpeningDay = !startMonth && start.releaseCalendarDate
-        ? start.releaseCalendarDate.getTime() - 14 * 3_600_000 : NaN;
-    const confirmedFutureStart = Number.isFinite(starts) ? now < starts
-        : Number.isFinite(earliestOpeningDay) && now < earliestOpeningDay;
-    if (event.timing === 'upcoming' || confirmedFutureStart) return 'upcoming';
+    const earliestStart = earliestEventStart(event.startAt);
+    if (event.timing === 'upcoming' || Number.isFinite(earliestStart) && now < earliestStart) return 'upcoming';
     return 'active';
 };
 
@@ -93,6 +88,15 @@ const openingKey = (event: GenreEvent) => JSON.stringify([event.id, event.startA
 
 const eventMonthKey = (value: unknown) =>
     typeof value === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(value.trim()) ? value.trim() : null;
+const earliestEventStart = (value: unknown) => {
+    const { releaseCalendarDate, nextReleaseTime } = storyReleasePresentation(value);
+    if (Number.isFinite(nextReleaseTime)) return nextReleaseTime;
+    const month = eventMonthKey(value);
+    const calendarStart = month ? Date.parse(`${month}-01T00:00:00Z`) : releaseCalendarDate?.getTime() ?? NaN;
+    // Even the first time zone reaches a recorded date or month only at UTC+14.
+    return calendarStart - 14 * 3_600_000;
+};
+
 const eventMonthEnd = (month: string | null) => {
     if (!month) return NaN;
     const nextMonth = new Date(`${month}-01T00:00:00Z`);
@@ -212,7 +216,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const closingEventFocus = useRef<{ id: string; ownerId?: string; origin: Element } | null>(null);
     useEffect(() => {
         const boundaries = events.flatMap(event => [
-            parseEventTime(event.startAt),
+            earliestEventStart(event.startAt),
             parseEventTime(event.endAt) + 1,
             eventCalendarEnd(event.endAt),
         ]);
