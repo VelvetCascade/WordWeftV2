@@ -915,7 +915,7 @@
 }
 
 /* Give the focused missing-chapter heading a visible recovery cue. */
-.reader-experience #missing-chapter-heading:focus { outline: 2px solid var(--reader-accent, #79472f) !important; outline-offset: 4px; }
+.reader-experience :is(#missing-chapter-heading, #unavailable-chapter-title):focus { outline: 2px solid var(--reader-accent, #79472f) !important; outline-offset: 4px; }
 
 /* When the top and bottom controls leave too little room for comments,
    scroll the discussion as one surface instead of clipping the composer. */
