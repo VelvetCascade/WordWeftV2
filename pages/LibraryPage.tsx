@@ -556,6 +556,14 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [selectedBooks, setSelectedBooks] = useState<Set<string>>(() => new Set(returnedOrganization?.selectedIds));
     const [showSelectedOnly, setShowSelectedOnly] = useState(Boolean(returnedOrganization?.review));
     const reviewingSelection = isOrganizing && showSelectedOnly && selectedBooks.size > 0;
+    const applyLibrarySearch = (nextQuery: string) => {
+        if (reviewingSelection && nextQuery !== query) setShowSelectedOnly(false);
+        setQuery(nextQuery);
+    };
+    const clearLibrarySearch = () => {
+        if (reviewingSelection && query) setShowSelectedOnly(false);
+        resetBookSearch();
+    };
     const selectionLimitReached = selectedBooks.size >= LIBRARY_SELECTION_LIMIT;
     const [bulkShelfId, setBulkShelfId] = useState('');
     const [bulkAction, setBulkAction] = useState<{ kind: 'ADD' | 'REMOVE' | 'PUBLIC' | 'PRIVATE' | 'DELETE'; shelfId: string } | null>(null);
@@ -1337,7 +1345,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
     }, [activeView, activeShelf.id, query]);
     const renderedShelfBooks = reviewingSelection ? shelfBooks : shelfBooks.slice(0, visibleBookCount);
-    const hasAvailableSearchMatch = Boolean(query.trim()) && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id));
+    const hasAvailableSearchMatch = hasSearchQuery && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id));
     const hasUnavailableSearchMatch = hasSearchQuery && renderedShelfBooks.some(book => isUnavailableSavedDraft(book, user.id));
     const canJumpToEmptySearch = hasSearchQuery && shelfBooks.length === 0 &&
         (activeView === 'all' || (!isProgressLoading && !loadError));
@@ -1527,19 +1535,19 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     }
                     if (normalized !== null) {
                         if (bookSearchComposing.current) setComposingQuery(normalized);
-                        else setQuery(normalized);
+                        else applyLibrarySearch(normalized);
                     }
                 }} onCompositionStart={event => { bookSearchComposing.current = true; setComposingQuery(event.currentTarget.value); }} onCompositionEnd={event => {
                     if (!bookSearchComposing.current) { event.currentTarget.value = query; return; }
                     bookSearchComposing.current = false;
-                    setQuery(event.currentTarget.value);
+                    applyLibrarySearch(event.currentTarget.value);
                     setComposingQuery(null);
                 }} onChange={event => {
                     setLibrarySearchPasteWarning(false);
                     if (bookSearchComposing.current) setComposingQuery(event.currentTarget.value);
-                    else if (!(event.nativeEvent as InputEvent).isComposing) setQuery(event.currentTarget.value);
+                    else if (!(event.nativeEvent as InputEvent).isComposing) applyLibrarySearch(event.currentTarget.value);
                 }} onKeyDown={event => {
-                    if ((event.key === 'Enter' || event.key === 'ArrowDown') && query.trim() && composingQuery === null && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                    if (!reviewingSelection && (event.key === 'Enter' || event.key === 'ArrowDown') && query.trim() && composingQuery === null && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                         const first = libraryBookListRef.current?.querySelector<HTMLAnchorElement>('a[data-library-story]');
                         const unavailable = libraryBookListRef.current?.querySelector<HTMLElement>('[data-library-unavailable-title]');
                         const target = first ?? unavailable ?? (event.key === 'Enter' && canJumpToEmptySearch ? shelfResultsHeading.current : null);
@@ -1555,13 +1563,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     event.preventDefault();
                     if (event.repeat) return;
                     if (librarySearchPasteWarning) setLibrarySearchPasteWarning(false);
-                    else resetBookSearch();
-                }} aria-describedby={[librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', (hasAvailableSearchMatch || hasUnavailableSearchMatch || canJumpToEmptySearch) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search library" aria-label="Search library" />
+                    else clearLibrarySearch();
+                }} aria-describedby={[reviewingSelection && 'library-review-search-hint', librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', (hasAvailableSearchMatch || hasUnavailableSearchMatch || canJumpToEmptySearch) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search library" aria-label="Search library" />
                     {(composingQuery ?? query) && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
-                        resetBookSearch();
+                        clearLibrarySearch();
                         bookSearchInputRef.current?.focus();
                     }}><XMarkIcon className="h-4 w-4" aria-hidden="true" /></button>}
-                </div>{librarySearchPasteWarning && <p ref={bookSearchPasteNoticeRef} id="library-search-paste-warning" role="status" className="mt-2 text-sm">Nothing was pasted. Library search supports up to {librarySearchLimit.toLocaleString()} characters.</p>}</div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} dir={shelfSelectorDirection} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelfHasHiddenStories(shelf) ? 'visible ' : ''}{shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={progressSortUnavailable ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : isProgressLoading ? "Reading progress (loading…)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
+                </div>{reviewingSelection && <p id="library-review-search-hint" className="mt-2 text-sm">Changing the search returns to filtered stories. This keeps your selection.</p>}{librarySearchPasteWarning && <p ref={bookSearchPasteNoticeRef} id="library-search-paste-warning" role="status" className="mt-2 text-sm">Nothing was pasted. Library search supports up to {librarySearchLimit.toLocaleString()} characters.</p>}</div><label className="ww-library-shelf-select"><span className="sr-only">Shelf</span><select ref={shelfSelectorRef} dir={shelfSelectorDirection} value={activeShelf?.id ?? 'all'} onChange={event => setActiveShelfId(event.target.value)}>{navigationShelves.filter(shelf => shelf.id === activeShelfId || shelf.id === 'all' || shelfNameMatches(shelf)).map(shelf => <option key={shelf.id} dir="auto" value={shelf.id}>{shelf.name} ({shelf.books.length.toLocaleString()} {shelfHasHiddenStories(shelf) ? 'visible ' : ''}{shelf.books.length === 1 ? 'story' : 'stories'}){customShelves.some(item => item.id === shelf.id) ? ` · ${shelfVisibilityName(shelf.visibility)}` : ''}</option>)}</select></label><label className="ww-library-sort"><span className="sr-only">Sort</span><select value={displaySort} onChange={event => setSort(event.target.value as LibrarySort)} aria-describedby={progressSortUnavailable ? "library-progress-sort-status" : undefined}><option value="recent">Recently added</option><option value="title">Title A–Z</option><option value="progress" disabled={progressSortUnavailable}>{loadError ? "Reading progress (unavailable)" : isProgressLoading ? "Reading progress (loading…)" : "Reading progress"}</option></select></label><button type="button" className="ww-library-create-shelf" ref={createShelfTrigger} onClick={openCreateShelf}><PlusIcon className="w-4 h-4" />New shelf</button></div>
 
                 {showUnavailableShelf && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body" role="status">
                     That shelf isn’t available here. Showing all shelves instead.
