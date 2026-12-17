@@ -380,3 +380,8 @@
     padding: .4rem .75rem;
   }
 }
+
+/* Leave room for the destination and its focus ring after a chapter-list jump. */
+.seo-landing #published-chapters {
+  scroll-margin-block-start: 1.5rem;
+}

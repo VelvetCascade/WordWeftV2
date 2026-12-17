@@ -236,6 +236,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return () => document.removeEventListener('visibilitychange', onVisibility);
     }, []);
     const [username, setUsername] = useState('');
+    const [usernameChecked, setUsernameChecked] = useState(false);
+    const usernameInput = useRef<HTMLInputElement>(null);
     const [birthday, setBirthday] = useState('');
     const [birthdayError, setBirthdayError] = useState('');
     const birthdayGroup = useRef<HTMLDivElement>(null);
@@ -684,6 +686,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         duplicateSignupEmail.current = null;
         setError(null);
         setSuccessMsg(null);
+        if (view === 'signup' && !username.trim()) {
+            setUsernameChecked(true);
+            const field = usernameInput.current;
+            field?.focus({ preventScroll: true });
+            if (field) revealAuthControlStatus(field, 'username-error');
+            return;
+        }
         if (view === 'signup' && !validatePassword(password)) {
             setShowPasswordRequirementsError(true);
             setShowPasswordMismatch(false);
@@ -888,6 +897,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         }
         setShowPasswordRequirementsError(false);
         setShowPasswordMismatch(false);
+        setUsernameChecked(false);
         setView(newView);
         // This visit still has the confirmed reset request. Only its matching
         // email shows the receipt, and the existing cooldown expires on its own.
@@ -989,7 +999,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
                             <>
-                                <InputField id="username" label="Username" type="text" helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={e => setUsername(e.target.value)} />
+                                <InputField id="username" label="Username" type="text" inputRef={usernameInput} helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={event => setUsername(event.target.value)} onBlur={() => setUsernameChecked(true)} errorText={usernameChecked && username && !username.trim() ? 'Enter a username, not just spaces.' : undefined} />
                                 <div ref={birthdayGroup}>
                                     <ModernBirthdaySelector
                                         value={birthday}
