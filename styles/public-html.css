@@ -410,3 +410,9 @@
   outline-offset: 4px;
   border-radius: 10px;
 }
+
+/* When a narrow reading pane shrinks a real cover, keep its 2:3 framing. */
+.seo-landing .seo-book-header > img {
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
