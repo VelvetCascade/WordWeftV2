@@ -1302,7 +1302,27 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         <textarea ref={attachTitleField} dir="auto" rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             const field = manuscriptStage.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
-            if (field) { event.preventDefault(); field.focus(); }
+            if (field) {
+                event.preventDefault();
+                field.focus();
+                requestAnimationFrame(() => {
+                    if (!field.isConnected || document.activeElement !== field) return;
+                    const toolbar = manuscriptStage.current?.querySelector('.rte-toolbar');
+                    const tools = document.querySelector('.ww-editor-mobile-tools');
+                    const viewport = window.visualViewport;
+                    const top = Math.max(viewport?.offsetTop ?? 0, toolbar?.getBoundingClientRect().bottom ?? 0) + 8;
+                    const end = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+                    const bottom = Math.min(end, tools?.getClientRects().length ? tools.getBoundingClientRect().top : end) - 8;
+                    if (bottom <= top) return;
+                    const selection = window.getSelection();
+                    const caret = selection?.rangeCount && field.contains(selection.anchorNode)
+                        ? selection.getRangeAt(0).getBoundingClientRect() : null;
+                    const bounds = caret?.height ? caret : field.firstElementChild?.getBoundingClientRect();
+                    if (!bounds) return;
+                    const shift = bounds.top < top ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+                    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                });
+            }
         }} placeholder="Untitled chapter" aria-label="Chapter title" disabled={isLoadingContent || !!contentLoadError} />
         {!canReviewVisibility && <p id="unknown-chapter-visibility-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Chapter visibility is unavailable. You can keep editing, but publishing is unavailable.</p>}
         {publishNeedsText && <p id="empty-chapter-publish-hint" className="mt-3 text-sm text-text-muted dark:text-dark-text-muted">Add chapter text before publishing.</p>}
