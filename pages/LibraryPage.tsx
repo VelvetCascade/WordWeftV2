@@ -142,12 +142,12 @@ function compareLibraryReleasesAfter(lastReadValue: unknown) {
 function countNewReleasedChapters(chapters: LibraryBook['chapters'], progress?: BookProgress): number {
     if (!progress || !chapters.some(chapter => startedReleasedLibraryChapter(chapter, progress))) return 0;
     const compareRelease = compareLibraryReleasesAfter(progress.lastReadTimestamp);
-    return new Set(chapters.filter(chapter => {
-        if (chapter.status !== 'published' || !hasLibraryChapterId(chapter) || compareRelease(chapter.publishedAt) !== 'newer') return false;
+    return libraryChapterRows(chapters).filter(({ chapter }) => {
+        if (chapter.status !== 'published' || compareRelease(chapter.publishedAt) !== 'newer') return false;
         // A recorded 0% is still unread; an unreadable progress value is not a confirmed zero.
         const saved = progress.chapters?.[chapter.id];
         return !saved || knownChapterProgress(saved.progress) === 0;
-    }).map(chapter => chapter.id)).size;
+    }).length;
 }
 const knownLibraryProgress = (value: unknown): number | null => {
     const percent = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
