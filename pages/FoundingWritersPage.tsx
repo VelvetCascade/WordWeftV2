@@ -671,6 +671,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setChapterCountRangeErrors({draftedChapterCount: '', plannedChapterCount: ''});
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
+                  setFullNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
                   setBlankField(null);
@@ -683,6 +684,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setChapterCountRangeErrors({draftedChapterCount: '', plannedChapterCount: ''});
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
+                  setFullNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
                   setBlankField(null);

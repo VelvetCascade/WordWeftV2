@@ -5,7 +5,7 @@ import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { PlanningLoadState } from './PlanningLoadState';
 import { PlanningDraftForm } from './PlanningDraftForm';
 import { ConfirmDialog } from './ConfirmDialog';
-import { StoryBibleEntries, storyBibleChapterLabel, storyBibleCharacterName, storyBibleRevealStatusSuffix } from './StoryBibleEntries';
+import { StoryBibleEntries, decodeStoryBibleText, storyBibleChapterLabel, storyBibleCharacterName, storyBibleRevealStatusSuffix } from './StoryBibleEntries';
 import { bibleKinds, bibleLinksValid, previewBibleEntries } from '../utils/storyBible';
 import { notifyPlanningUpdated, removePlanningCastLink } from '../utils/planningTools';
 import '../styles/story-planning.css';
@@ -165,7 +165,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
     const chapterChoices = chapters.map((chapter, index) => ({ id: chapter.id, status: chapter.status, label: storyBibleChapterLabel(chapter, index) }));
     const releasedChapterChoices = chapterChoices.filter(chapter => chapter.status === 'published');
     const searchTerm = searchableStoryDetail(query);
-    const entries = entryRecords.filter(entry => (!kind || entry.kind === kind) && (!chapterFilter || entry.revealChapterId === chapterFilter) && searchableStoryDetail(`${entry.title ?? ''} ${entry.detail ?? ''} ${knownLinkIds(entry.characterIds).map(id => storyBibleCharacterName(castRecords.find(character => character.id === id)?.name)).join(' ')}`).includes(searchTerm));
+    const entries = entryRecords.filter(entry => (!kind || entry.kind === kind) && (!chapterFilter || entry.revealChapterId === chapterFilter) && searchableStoryDetail(`${decodeStoryBibleText(typeof entry.title === 'string' ? entry.title : '')} ${decodeStoryBibleText(typeof entry.detail === 'string' ? entry.detail : '')} ${knownLinkIds(entry.characterIds).map(id => storyBibleCharacterName(castRecords.find(character => character.id === id)?.name)).join(' ')}`).includes(searchTerm));
     return <div className="ww-story-tool ww-bible-tool">
         <div className="ww-story-tool-heading"><div><p>Let your world grow with the story. Record changing motivations, relationships, secrets, and lore; choose exactly when readers learn them.</p></div><button ref={addEntryButton} className="ww-story-tool-add focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!!editing || busy} onClick={() => { newEntryOrigin.current = 'toolbar'; entryFromLink.current = null; setEditing('new'); setSuccess(''); }}><span aria-hidden="true">+</span>Add entry</button></div>
         <PlanningLoadState loading={collection.loading} error={collection.loadError} retry={collection.retry} label="Story Bible" />

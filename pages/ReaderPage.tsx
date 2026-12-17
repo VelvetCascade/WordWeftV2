@@ -173,8 +173,13 @@ function revealFocusedReaderAction(event: React.FocusEvent<HTMLElement>) {
         if (document.activeElement !== action) return;
         const reader = action.closest('.reader-experience');
         if (!reader) return;
-        const header = reader.querySelector('.reader-header-visible')?.getBoundingClientRect();
-        const dock = reader.querySelector('.reader-dock-visible')?.getBoundingClientRect();
+        const visibleBounds = (selector: string) => {
+            const control = reader.querySelector<HTMLElement>(selector);
+            return control?.getClientRects().length && getComputedStyle(control).visibility === 'visible'
+                ? control.getBoundingClientRect() : null;
+        };
+        const header = visibleBounds('.reader-header-visible');
+        const dock = visibleBounds('.reader-dock-visible');
         const viewportTop = window.visualViewport?.offsetTop ?? 0;
         const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
         const box = action.getBoundingClientRect();
