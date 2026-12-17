@@ -1731,6 +1731,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const characterContext = JSON.stringify([book?.id, selectedChapterId, currentUser?.id]);
     const characters = characterSnapshot?.context === characterContext ? characterSnapshot.items : EMPTY_READER_CHARACTERS;
     const activeViewingCharacter = characters.find(character => character.id === viewingCharacter?.id) ?? null;
+    const partialCharacterGuide = characterSnapshot?.context === characterContext && characterSnapshot.incomplete;
+    const currentCharacterLoadIssue = characterLoadIssue?.context === characterContext ? characterLoadIssue : null;
     useLayoutEffect(() => {
         if (recoveredCharacterFocus.current !== characterContext || characterLoadIssue) return;
         recoveredCharacterFocus.current = null;
@@ -3604,15 +3606,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     )}
                     {canJumpToPreviewSignIn && <a href="#reader-preview-sign-in-heading" className="reader-sign-in-preview-link mt-2 inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Jump to sign in for this chapter</a>}
                 </div>
-                {chapterContent.access !== 'AUTH_REQUIRED' && characterSnapshot?.context === characterContext && characterSnapshot.incomplete &&
-                    <p role="status" className="mx-auto mb-2 max-w-prose text-sm">Some character guide entries couldn’t be shown. Available mentions still work.</p>}
-                {chapterContent.access !== 'AUTH_REQUIRED' && characterLoadIssue?.context === characterContext &&
+                {chapterContent.access !== 'AUTH_REQUIRED' && (partialCharacterGuide || (currentCharacterLoadIssue &&
                     (/\bdata-type\s*=\s*["']mention["']/i.test(chapterContent.content)
-                        || Array.from(chapterContent.content.matchAll(/\bclass\s*=\s*(["'])(.*?)\1/gi)).some(([, , classes]) => classes.split(/\s+/).includes('mention'))) && (
+                        || Array.from(chapterContent.content.matchAll(/\bclass\s*=\s*(["'])(.*?)\1/gi)).some(([, , classes]) => classes.split(/\s+/).includes('mention'))))) && (
                     <div role="status" className="reader-thread-error">
-                        <span>{characterLoadIssue.retrying ? 'Loading character guide…' : 'The character guide couldn’t load. You can keep reading.'}</span>
-                        <button type="button" aria-disabled={characterLoadIssue.retrying || undefined} onClick={event => {
-                            if (characterLoadIssue.retrying) return;
+                        <span>{currentCharacterLoadIssue?.retrying ? 'Loading character guide…' : partialCharacterGuide ? 'Some character guide entries couldn’t be shown. Available mentions still work.' : 'The character guide couldn’t load. You can keep reading.'}</span>
+                        <button type="button" aria-disabled={currentCharacterLoadIssue?.retrying || undefined} aria-busy={currentCharacterLoadIssue?.retrying || undefined} onClick={event => {
+                            if (currentCharacterLoadIssue?.retrying) return;
                             characterRetryTrigger.current = event.detail === 0 ? { context: characterContext, button: event.currentTarget } : null;
                             setCharacterLoadIssue({ context: characterContext, retrying: true });
                             setCharacterLoadAttempt(value => value + 1);

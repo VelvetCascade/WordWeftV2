@@ -994,12 +994,22 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   useLayoutEffect(() => {
     const rail = genreShelfChoices.current;
     const activeChoice = rail?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-    if (!rail || !activeChoice || rail.scrollWidth <= rail.clientWidth) return;
-    const viewport = rail.getBoundingClientRect();
-    const chip = activeChoice.getBoundingClientRect();
-    const dx = chip.left < viewport.left ? chip.left - viewport.left
-      : Math.max(0, chip.right - viewport.right);
-    if (dx) rail.scrollBy({ left: dx, behavior: 'instant' });
+    if (!rail || !activeChoice) return;
+    const reveal = () => {
+      if (rail.scrollWidth <= rail.clientWidth) return;
+      const viewport = rail.getBoundingClientRect();
+      const chip = activeChoice.getBoundingClientRect();
+      const dx = chip.left < viewport.left ? chip.left - viewport.left
+        : Math.max(0, chip.right - viewport.right);
+      if (dx) rail.scrollBy({ left: dx, behavior: 'instant' });
+    };
+    reveal();
+    // A rotation or narrower window can hide the same active choice
+    // without changing the selected shelf. Don't intercept manual scrolling.
+    if (typeof ResizeObserver === 'undefined') return;
+    const size = new ResizeObserver(reveal);
+    size.observe(rail);
+    return () => size.disconnect();
   }, [selectedShelf]);
 
   useEffect(() => {
