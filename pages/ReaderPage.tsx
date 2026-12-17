@@ -2023,14 +2023,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }, 1000);
             }
         };
+        // A larger or smaller reading window changes how much text fits
+        // without necessarily scrolling. Refresh only the visible progress.
+        const refreshDisplayedProgress = () => setScrollProgress(calculateProgress());
         const flush = () => saveProgress();
         const visibility = () => { if (document.visibilityState === 'hidden') flush(); };
         window.addEventListener('scroll', handleScroll, { passive: true });
+        window.addEventListener('resize', refreshDisplayedProgress);
         window.addEventListener('pagehide', flush);
         window.addEventListener('online', flush);
         document.addEventListener('visibilitychange', visibility);
         return () => {
             window.removeEventListener('scroll', handleScroll);
+            window.removeEventListener('resize', refreshDisplayedProgress);
             window.removeEventListener('pagehide', flush);
             window.removeEventListener('online', flush);
             document.removeEventListener('visibilitychange', visibility);
@@ -2039,7 +2044,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             // The DOM may already show a different chapter; flush the observed chapter, never measure it here.
             saveProgress(false);
         };
-    }, [chapter?.id, chapterContent?.access, currentUser?.id, isChapterLoading, saveProgress, observeProgress]);
+    }, [chapter?.id, chapterContent?.access, currentUser?.id, isChapterLoading, saveProgress, observeProgress, calculateProgress]);
 
     useEffect(() => {
         const handleReaderShortcuts = (event: KeyboardEvent) => {

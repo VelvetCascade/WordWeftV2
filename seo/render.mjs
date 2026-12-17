@@ -318,10 +318,10 @@ const publicCover = (book, { decorative = false } = {}) => {
   if (source === DEFAULT_IMAGE) return `<span class="seo-missing-cover"${decorative ? ' aria-hidden="true"' : ''}>No cover available</span>`;
   return `<img src="${h(source)}" alt="${decorative ? '' : h(`Cover of ${bookDisplayTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
 };
-const cardSynopsis = book => {
-  const summary = typeof book.summary === 'string' ? excerpt(book.summary) : '';
-  return summary || (typeof book.description === 'string' ? excerpt(book.description) : '') || 'No synopsis available.';
-};
+// A comparison such as 3 < 5 is plain synopsis text, not an HTML tag.
+const synopsisSource = value => typeof value === 'string' ? value.replace(/<(?=[\s\d=]|$)/g, '&lt;') : '';
+const cardSynopsis = book =>
+  excerpt(synopsisSource(book.summary)) || excerpt(synopsisSource(book.description)) || 'No synopsis available.';
 const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
@@ -440,8 +440,8 @@ export function renderPublicBody(route, data) {
     : startReading;
   const status = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
   const statusLabel = status === 'ongoing' ? 'Ongoing' : status === 'hiatus' ? 'Hiatus' : status === 'completed' ? 'Completed' : 'Status unavailable';
-  const summarySource = typeof book.summary === 'string' ? book.summary : '';
-  const descriptionSource = typeof book.description === 'string' ? book.description : '';
+  const summarySource = synopsisSource(book.summary);
+  const descriptionSource = synopsisSource(book.description);
   const summary = paragraphs(summarySource, { preserveLines: true });
   const description = plainText(descriptionSource) !== plainText(summarySource) ? paragraphs(descriptionSource, { preserveLines: true }) : '';
   const about = description ? `<section><h2>About this story</h2>${description}</section>` : '';

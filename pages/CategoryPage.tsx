@@ -705,7 +705,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const hasIncompleteCatalog = catalogPartial || reportedCountMismatch;
   const storyCountLabel = reportedCountMismatch
     ? `Showing ${books.length.toLocaleString()} of ${totalBooks.toLocaleString()} reported stories`
-    : !catalogPartial && Number.isSafeInteger(totalBooks) && totalBooks >= books.length
+    : !catalogPartial && Number.isSafeInteger(totalBooks) && (hasMore ? totalBooks > books.length : totalBooks >= books.length)
       ? `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`
     : `Showing ${books.length.toLocaleString()} ${books.length === 1 ? 'story' : 'stories'} · Total unavailable`;
   const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
