@@ -256,6 +256,15 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const initialCommentsSourceKey = JSON.stringify([currentUser.id, initialCommentTargets]);
     const drafts = allBooks.filter(book => book.publicationStatus === 'draft');
     const unknownPublication = allBooks.length - drafts.length - published.length;
+    const loadedManuscriptCounts = [
+        drafts.length ? `${drafts.length.toLocaleString()} private ${drafts.length === 1 ? 'story' : 'stories'}` : '',
+        published.length ? `${published.length.toLocaleString()} published ${published.length === 1 ? 'story' : 'stories'}` : '',
+    ].filter(Boolean).join(' and ');
+    const manuscriptSummary = storyRecordsIncomplete
+        ? loadedManuscriptCounts
+            ? `${loadedManuscriptCounts} loaded. The full counts are unavailable.`
+            : 'Draft and published story counts are unavailable.'
+        : `${drafts.length.toLocaleString()} private ${drafts.length === 1 ? 'story' : 'stories'} · ${published.length.toLocaleString()} published`;
     const reportedViews = published.map(book => studioOverviewCount(book.viewCount)).filter((count): count is number => count !== null);
     const totalViews = reportedViews.reduce((total, count) => total + count, 0);
     const followerCountLabel = studioOverviewCount(currentUser.followersCount)?.toLocaleString() ?? 'Unavailable';
@@ -807,7 +816,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                         overviewConversationHeadingRef.current?.focus({ preventScroll: true });
                     }
                     setCommentsRefresh(value => value + 1);
-                }}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered', '', null, repliesByThread).slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={inboxCommentContextId(comment)}><small id={`studio-preview-${inboxCommentContextId(comment)}`} className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(comment)}</bdi> · <bdi dir="auto">{studioStoryTitle(comment.bookTitle)}</bdi> · <bdi dir="auto">{studioReadableLabel(comment.chapterTitle) || 'Chapter title unavailable'}</bdi></small><small><InboxCommentDate value={comment.createdAt} /></small><p dir="auto" className="text-start">{readerPassageExcerpt(comment.content, 140)}</p><a href={`/write?view=comments&thread=${encodeURIComponent(comment.id)}&threadBook=${encodeURIComponent(comment.bookId)}&threadChapter=${encodeURIComponent(comment.chapterId)}`} className="ww-studio-text-link" aria-describedby={`studio-preview-${inboxCommentContextId(comment)}`}>Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{drafts.length.toLocaleString()} private {drafts.length === 1 ? 'story' : 'stories'} · {published.length.toLocaleString()} published{unknownPublication > 0 && <> · {unknownPublication.toLocaleString()} with publication status unavailable</>}</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
+                }}>Try again</button></p>}{filterWriterComments(comments, currentUser.id, 'unanswered', '', null, repliesByThread).slice(0, 2).map(comment => <div className="ww-studio-recent-thought" key={inboxCommentContextId(comment)}><small id={`studio-preview-${inboxCommentContextId(comment)}`} className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(comment)}</bdi> · <bdi dir="auto">{studioStoryTitle(comment.bookTitle)}</bdi> · <bdi dir="auto">{studioReadableLabel(comment.chapterTitle) || 'Chapter title unavailable'}</bdi></small><small><InboxCommentDate value={comment.createdAt} /></small><p dir="auto" className="text-start">{readerPassageExcerpt(comment.content, 140)}</p><a href={`/write?view=comments&thread=${encodeURIComponent(comment.id)}&threadBook=${encodeURIComponent(comment.bookId)}&threadChapter=${encodeURIComponent(comment.chapterId)}`} className="ww-studio-text-link" aria-describedby={`studio-preview-${inboxCommentContextId(comment)}`}>Read and reply <ArrowRight size={14} /></a></div>)}<div className="ww-studio-conversation-rule" /><span className="ww-studio-eyebrow">Your manuscript</span><p>{manuscriptSummary}{unknownPublication > 0 && <>{storyRecordsIncomplete ? ' ' : ' · '}{unknownPublication.toLocaleString()} with publication status unavailable{storyRecordsIncomplete && '.'}</>}</p><a href="/write/analytics" className="ww-studio-text-link">View statistics <ArrowRight size={18} /></a></aside></div>
                 {(!storyRecordsIncomplete || allBooks.length > 0) && <div className="ww-studio-quickstart"><WriterQuickStart currentUser={{ ...currentUser, writtenBooks: allBooks }} /></div>}
             </>}
 
