@@ -128,6 +128,12 @@ const storyShelfState = (ownerId: string): { filter: StoryStatusFilter; search: 
         search: typeof saved.search === 'string' ? saved.search : '',
     };
 };
+const inboxReplyGroupIsLong = (replies: readonly { comment: { content: string } }[] | undefined) => {
+    if (!replies?.length) return false;
+    const lines = replies.reduce((sum, { comment }) => sum + comment.content.split(/\r\n?|[\n\u2028\u2029]/u).length, 0);
+    return replies.length >= 4 || lines > 8
+        || replies.reduce((sum, { comment }) => sum + comment.content.length, 0) >= 700;
+};
 const inboxCommentContextId = (comment: Pick<ReaderComment, 'bookId' | 'chapterId' | 'id'>) => encodeURIComponent(JSON.stringify([comment.bookId, comment.chapterId, comment.id]));
 const studioReaderName = (comment: ReaderComment): string =>
     studioReadableLabel(comment.user?.name) || 'Reader unavailable';
@@ -993,12 +999,12 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                         updateHistoryState({ wordWeftWriterInboxReturn: { ownerId: currentUser.id, path: writerCommentPath(comment) } });
                     }
                     flushHistoryState();
-                }}>{isWriterCommentPassage(comment.paragraphIndex)?`Open passage ${(comment.paragraphIndex + 1).toLocaleString()} thread`:'Open chapter thread'}</a></div><InboxCommentDate value={comment.createdAt} /></header><InboxReaderMessage text={comment.content} context={`inbox-reader-${inboxCommentContextId(comment)} inbox-thread-destination-${inboxCommentContextId(comment)}`} />{Boolean(repliesByThread.get(comment)?.length) && <details open className="ww-inbox-replies" onKeyDown={event => {
+                }}>{isWriterCommentPassage(comment.paragraphIndex)?`Open passage ${(comment.paragraphIndex + 1).toLocaleString()} thread`:'Open chapter thread'}</a></div><InboxCommentDate value={comment.createdAt} /></header><InboxReaderMessage text={comment.content} context={`inbox-reader-${inboxCommentContextId(comment)} inbox-thread-destination-${inboxCommentContextId(comment)}`} />{Boolean(repliesByThread.get(comment)?.length) && <details open={!inboxReplyGroupIsLong(repliesByThread.get(comment))} className="ww-inbox-replies" onKeyDown={event => {
                     if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                     event.preventDefault();
                     closeDisclosureAndRevealSummary(event.currentTarget);
                 }}><summary className="min-h-11 cursor-pointer py-2 font-semibold underline decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2">{(repliesByThread.get(comment)?.length || 0).toLocaleString()} {repliesByThread.get(comment)?.length === 1 ? "reply" : "replies"}</summary>{repliesByThread.get(comment)?.map(({ comment: reply, parentName })=><div className="ww-studio-comment-reply" key={reply.id}><div className="mb-1 flex flex-wrap items-center gap-x-3"><strong className="[overflow-wrap:anywhere]"><bdi dir="auto">{studioReaderName(reply)}</bdi></strong><span className="text-xs text-[var(--studio-muted)]"><InboxCommentDate value={reply.createdAt} /></span></div>{studioReadableLabel(parentName) && <small className="block text-text-body dark:text-dark-text-body">Reply to <bdi dir="auto">{studioReadableLabel(parentName)}</bdi></small>}<p dir="auto" className="whitespace-pre-wrap">{reply.content}</p></div>)}
-                {((repliesByThread.get(comment)?.length ?? 0) >= 4 || (repliesByThread.get(comment)?.reduce((total, { comment: reply }) => total + reply.content.length, 0) ?? 0) >= 700) && <button type="button" className="ww-studio-text-link mt-2 min-h-11 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                {inboxReplyGroupIsLong(repliesByThread.get(comment)) && <button type="button" className="ww-studio-text-link mt-2 min-h-11 focus-visible:outline focus-visible:outline-2" onClick={event => {
                     const details = event.currentTarget.closest('details');
                     if (details) closeDisclosureAndRevealSummary(details);
                 }}>Hide replies</button>}</details>}{replyTarget?.id===inboxCommentContextId(comment)?<WriterReplyForm key={inboxCommentContextId(comment)} ownerId={currentUser.id}

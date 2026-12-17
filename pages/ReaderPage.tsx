@@ -598,7 +598,7 @@ const CommentDrawer: React.FC<{
     }, [isOpen, dialogRef]);
     const keyboardDiscussionRetry = useRef<number | null>(null);
     const retryComments = (event: React.MouseEvent<HTMLButtonElement>) => {
-        if (event.detail === 0 && !initialCommentId) {
+        if (event.detail === 0) {
             keyboardDiscussionRetry.current = commentsSettled;
             discussionResultsRef.current?.focus({ preventScroll: true });
         } else keyboardDiscussionRetry.current = null;
@@ -610,9 +610,12 @@ const CommentDrawer: React.FC<{
         if (startedBefore === null || commentsLoading || commentsSettled <= startedBefore) return;
         keyboardDiscussionRetry.current = null;
         const results = discussionResultsRef.current;
-        if (initialCommentId || !results || document.activeElement !== results) return;
-        const target = results.querySelector<HTMLElement>(commentsError
-            ? '[data-discussion-retry]' : '[data-comment-id], [data-discussion-empty]');
+        if (!results || document.activeElement !== results) return;
+        const target = commentsError ? results.querySelector<HTMLElement>('[data-discussion-retry]')
+            : initialCommentId
+                ? Array.from(results.querySelectorAll<HTMLElement>('[data-comment-id]')).find(comment => comment.dataset.commentId === initialCommentId)
+                  ?? results.querySelector<HTMLElement>('[data-discussion-linked-missing]')
+                : results.querySelector<HTMLElement>('[data-comment-id], [data-discussion-empty]');
         if (!target) return;
         const viewport = results.getBoundingClientRect();
         const row = target.getBoundingClientRect();
@@ -734,7 +737,7 @@ const CommentDrawer: React.FC<{
                     )}
 
                     {commentsError && <div role="alert" className="reader-thread-error"><span id="reader-drawer-comment-error">{commentsError}</span><button type="button" data-discussion-retry aria-describedby="reader-drawer-comment-error" onClick={retryComments}>Retry comments</button></div>}
-                    {missingLinkedComment && <p ref={missingLinkedCommentRef} tabIndex={-1} role="status" className="reader-thread-error">This linked comment isn’t available. You can still read the chapter discussion.</p>}
+                    {missingLinkedComment && <p ref={missingLinkedCommentRef} data-discussion-linked-missing tabIndex={-1} role="status" className="reader-thread-error">This linked comment isn’t available. You can still read the chapter discussion.</p>}
                     {commentsLoading && <p role="status">Loading comments…</p>}
                     {hasUnavailableComments && !commentsError && !commentsLoading &&
                         <p role="status" data-discussion-empty={topLevelComments.length === 0 || undefined} className="my-3 text-sm focus-visible:outline focus-visible:outline-2">Some replies can’t be shown because their earlier comments are unavailable.</p>}

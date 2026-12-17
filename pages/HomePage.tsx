@@ -1237,10 +1237,10 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         : books.length <= 3 && <p ref={homeSortResult} role="status" tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{books.length ? `${loadedSortComplete ? 'All ' : ''}${books.length === 1 ? `${books.length.toLocaleString()} story` : `${books.length.toLocaleString()} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.${loadedSortComplete ? '' : ' The full total isn’t confirmed.'}` : loadedSortComplete ? `No stories are available for “${loadedOrder}”.` : `No stories were returned for “${loadedOrder}”.`} Try another sort to see more.</p>}
       <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading} onClickCapture={rememberRankedStory}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} mobileGenreBelowCover onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
-    {!availableShelves.length && (genreShelvesLoading || genreShelvesError || genreShelvesAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
+    {!availableShelves.length && (genreShelvesLoading || genreShelvesError || genreShelvesIncomplete || genreShelvesAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">
       <div className="v2-section-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" id="home-genre-shelves-heading">Choose a shelf.</h2></div>
-      {genreShelvesLoading ? <p role="status">Loading genre shelves…</p> : genreShelvesError ? <div className="ww-section-retry" role="alert">
-        <p>{genreShelvesError}</p>
+      {genreShelvesLoading ? <p role="status">Loading genre shelves…</p> : genreShelvesError || genreShelvesIncomplete ? <div className="ww-section-retry" role="alert">
+        <p>{genreShelvesError || 'The genre shelves couldn’t be fully loaded. Try again to see the missing shelves.'}</p>
         <button ref={genreRetryTarget} type="button" className="v2-button secondary" onClick={event => {
           genreRetryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
           if (genreRetryFocus.current) genreShelfHeading.current?.focus({ preventScroll: true });

@@ -119,6 +119,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   const [confirmedFile, setConfirmedFile] = useState<File | null>(null);
   const chapterFileConfirmed = !!chapterFile && confirmedFile === chapterFile;
   const [chapterFileError, setChapterFileError] = useState('');
+  const [chapterConfirmationMissing, setChapterConfirmationMissing] = useState(false);
   const chapterFileInput = useRef<HTMLInputElement>(null);
   const draftedChapters = Number(form.draftedChapterCount);
   const plannedChapters = Number(form.plannedChapterCount);
@@ -226,6 +227,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
 
   const changeChapterConfirmation = (file: File | null) => {
     setConfirmedFile(file);
+    setChapterConfirmationMissing(false);
     setReviewing(false);
     setError('');
   };
@@ -629,7 +631,20 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                           }
                         }
                       }}>Remove selected chapter file</button>}
-                      <div className="fw-confirmations"><label><input id="fw-confirm-chapter-file" required type="checkbox" checked={chapterFileConfirmed} disabled={!chapterFile} aria-describedby={!chapterFile ? 'fw-upload-help' : undefined} onChange={event => changeChapterConfirmation(event.target.checked ? chapterFile : null)} /><span>{chapterFile ? 'I confirm that this file contains at least three chapters.' : 'Choose a file, then confirm it contains at least three chapters.'}</span></label></div>
+                      <div className="fw-confirmations"><label><input id="fw-confirm-chapter-file" required type="checkbox" checked={chapterFileConfirmed} disabled={!chapterFile}
+                        aria-invalid={chapterConfirmationMissing || undefined}
+                        aria-describedby={!chapterFile ? 'fw-upload-help' : chapterConfirmationMissing ? 'fw-confirm-chapter-file-error' : undefined}
+                        onInvalid={event => {
+                          const field = event.currentTarget;
+                          if (field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
+                          event.preventDefault();
+                          setChapterConfirmationMissing(true);
+                          field.focus({ preventScroll: true });
+                          revealFoundingFormFeedback(field, 'fw-confirm-chapter-file-error');
+                        }}
+                        onChange={event => changeChapterConfirmation(event.target.checked ? chapterFile : null)} /><span>{chapterFile ? 'I confirm that this file contains at least three chapters.' : 'Choose a file, then confirm it contains at least three chapters.'}</span></label>
+                        {chapterConfirmationMissing && <p id="fw-confirm-chapter-file-error" className="fw-form-error fw-field-error" role="alert">Confirm that the selected file contains at least three chapters before reviewing.</p>}
+                      </div>
                     </div>
                     <label className="fw-field fw-field-wide">Where do you currently publish? <small>Optional</small><input dir="auto" maxLength={300} placeholder="Platform, publication or website" value={form.existingPublishingPlatform} onChange={event => setField('existingPublishingPlatform', event.target.value)} /></label>
                     <label className="fw-field"><span id="fw-drafted-count-label">Chapters already drafted</span> <b aria-hidden="true">*</b><input aria-labelledby="fw-drafted-count-label" required type="number" aria-invalid={!!chapterCountRangeErrors.draftedChapterCount || undefined} aria-describedby={chapterCountRangeErrors.draftedChapterCount ? 'fw-drafted-count-range-error' : showChapterPlanError ? 'fw-count-range fw-planned-count-error' : 'fw-count-range'} onBlur={event => showChapterCountRange('draftedChapterCount', event.currentTarget)} min={3} max={10000} inputMode="numeric" value={form.draftedChapterCount} onChange={event => updateChapterCount('draftedChapterCount', event.currentTarget)} />{chapterCountRangeErrors.draftedChapterCount && <span id="fw-drafted-count-range-error" className="fw-form-error fw-field-error" role="status">{chapterCountRangeErrors.draftedChapterCount}</span>}</label>
