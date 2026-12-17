@@ -4041,8 +4041,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span aria-label={displayScrollPercent}>{underOnePercent ? `<${onePercent}` : displayScrollPercent}</span><i><span style={{ height: `${scrollProgress}%` }} /></i>{readingMinutes !== null && wordCount !== null && <small>{readerMinuteLabel(wordCount)}</small>}</>}</aside>}
 
             {/* Discussion Section (Bottom) */}
-            {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl">
-                <div className="reader-discussion-head flex items-center justify-between mb-8" onFocusCapture={revealFocusedReaderAction}>
+            {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl" onFocusCapture={revealFocusedReaderAction}>
+                <div className="reader-discussion-head flex items-center justify-between mb-8">
                     <h2 ref={inlineDiscussionHeading} tabIndex={-1} className="font-sans text-2xl font-bold dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                         Chapter Discussion {discussionHeadingCount && <span className="text-base font-normal text-gray-500">({discussionHeadingCount})</span>}
                     </h2>

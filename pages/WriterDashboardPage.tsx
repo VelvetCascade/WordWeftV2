@@ -665,12 +665,20 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         };
     },[view,currentUser.id]);
     const inboxComments = filterWriterComments(comments,currentUser.id,inboxFilter,inboxBookId,lastInboxVisit,repliesByThread);
+    const previousVisitTimestamp = writerCommentTimestamp(lastInboxVisit);
     const newFilterOmitsUndatedActivity = inboxFilter === 'new' && !commentsLoading &&
-        Number.isFinite(writerCommentTimestamp(lastInboxVisit)) && (() => {
+        Number.isFinite(previousVisitTimestamp) && (() => {
             const visible = new Set(inboxComments);
             return filterWriterComments(comments,currentUser.id,'all',inboxBookId,lastInboxVisit,repliesByThread).some(thread =>
-                !visible.has(thread) && [thread, ...(repliesByThread.get(thread) ?? []).map(({ comment }) => comment)].some(activity =>
-                    activity.userId !== currentUser.id && !Number.isFinite(writerCommentActivityTimestamp(activity.createdAt))));
+                !visible.has(thread) && [thread, ...(repliesByThread.get(thread) ?? []).map(({ comment }) => comment)].some(activity => {
+                    if (activity.userId === currentUser.id) return false;
+                    const time = writerCommentActivityTimestamp(activity.createdAt);
+                    if (!Number.isFinite(time)) return true;
+                    // The calendar date can be displayed, but it cannot place
+                    // activity before or after a visit within that same day.
+                    return typeof activity.createdAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(activity.createdAt.trim())
+                        && previousVisitTimestamp >= time && previousVisitTimestamp < time + 86_400_000;
+                }));
         })();
     useLayoutEffect(() => {
         if (view !== 'comments' || readView() !== 'comments' || readInboxThread() || commentsLoading || resolvedConversationSource !== commentsSourceKey) return;

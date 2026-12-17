@@ -660,6 +660,14 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
   const summarySource = authoredProseSource(book.summary);
   const descriptionSource = authoredProseSource(book.description);
   const summary = paragraphs(summarySource, { preserveLines: true });
+  const longOverviewReadingJump = !chaptersRequested && !reviewsRequested
+    && chapters.length === 1 && plainText(summarySource).length > 320;
+  const overviewReadingShortcut = longOverviewReadingJump
+    ? '<noscript><p><a class="seo-chapter-jump" href="#seo-story-reading-options">Jump to reading options</a></p></noscript>' : '';
+  const readingOptions = storyGuidance + readingActions + previewNote;
+  const overviewReadingOptions = longOverviewReadingJump
+    ? '<section aria-labelledby="seo-story-reading-options"><h2 id="seo-story-reading-options" class="scroll-mt-24" tabindex="-1">Reading options</h2>' + readingOptions + '</section>'
+    : readingOptions;
   const synopsis = summary ? `<section aria-labelledby="seo-story-synopsis"><h2 id="seo-story-synopsis">Synopsis</h2>${summary}</section>` : '';
   const description = plainText(descriptionSource) !== plainText(summarySource) ? paragraphs(descriptionSource, { preserveLines: true }) : '';
   const about = description ? `<section><h2>About this story</h2>${description}</section>` : '';
@@ -683,7 +691,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
   });
   const chapterLabelPrefix = (ch, index) => titleFrequency.get(listedTitle(ch, index)) > 1
     ? [`chapter-number-${segment(ch.id)}`, `Chapter ${(index + 1).toLocaleString('en')}:`] : null;
-  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p><p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}${aiDisclosure}</p>${reviewsFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${storyGuidance}${readingActions}${previewNote}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
+  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p>${overviewReadingShortcut}<p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}${aiDisclosure}</p>${reviewsFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${overviewReadingOptions}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
     const prefix = chapterLabelPrefix(ch, index);
     return `<li><a id="${h(publishedChapterAnchor(ch.id))}" href="${chapterPath(book.id, ch.id)}" aria-labelledby="${prefix ? h(prefix[0]) + ' ' : ''}chapter-title-${h(segment(ch.id))}" aria-describedby="chapter-access-${h(segment(ch.id))}"><span>${prefix ? `<span id="${h(prefix[0])}" class="sr-only">${h(prefix[1])}</span>` : ''}<bdi id="chapter-title-${h(segment(ch.id))}" dir="auto">${h(listedTitle(ch, index))}</bdi> <span id="chapter-access-${h(segment(ch.id))}" class="seo-chapter-access">${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></span></a></li>`;
   }).join('')}</${chapterList}></section>`);
