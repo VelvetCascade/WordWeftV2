@@ -3928,7 +3928,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             {(['narrow', 'standard', 'wide'] as const).map(width => <button key={width} type="button"
                                 onClick={() => changeAppearance(() => setReaderWidth(width))} disabled={readerWidthFitsViewport}
                                 aria-pressed={readerWidth === width} className={`${readerWidth === width ? 'active' : ''} disabled:cursor-not-allowed disabled:opacity-50`}>
-                                {width.charAt(0).toUpperCase() + width.slice(1)}
+                                {readerWidth === width && <span className="reader-option-check" data-selected-mark aria-hidden="true">✓</span>}{width.charAt(0).toUpperCase() + width.slice(1)}
                             </button>)}
                         </div>
                         {readerWidthFitsViewport && <p id="reader-width-fitted">This page fits your screen. Saved width: {readerWidth.charAt(0).toUpperCase() + readerWidth.slice(1)}. It applies on wider screens.</p>}

@@ -79,7 +79,13 @@ const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
         if (Number.isFinite(earliestOpening) && Number.isFinite(confirmedCutoff) && confirmedCutoff < earliestOpening) return 'unknown';
     }
     if (event.timing === 'ended' || Number.isFinite(confirmedCutoff) && now >= confirmedCutoff) return 'ended';
-    if (event.timing === 'upcoming' || Number.isFinite(starts) && now < starts) return 'upcoming';
+    // A recorded opening day can still prove the event has not started
+    // anywhere: even the first time zone reaches that date only at UTC+14.
+    const earliestOpeningDay = !startMonth && start.releaseCalendarDate
+        ? start.releaseCalendarDate.getTime() - 14 * 3_600_000 : NaN;
+    const confirmedFutureStart = Number.isFinite(starts) ? now < starts
+        : Number.isFinite(earliestOpeningDay) && now < earliestOpeningDay;
+    if (event.timing === 'upcoming' || confirmedFutureStart) return 'upcoming';
     return 'active';
 };
 
