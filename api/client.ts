@@ -549,7 +549,8 @@ export async function getBookById(id: string): Promise<(Book & { chapterRosterIn
     const chapterRosterIncomplete = !roster || roster.some((row: unknown) => !row || typeof row !== 'object'
         || !('id' in row) || typeof row.id !== 'string' || !row.id.trim());
     return {
-        ...mapBackendBookToFrontend(payload),
+        // A malformed chapter list shouldn't hide the otherwise readable story page.
+        ...mapBackendBookToFrontend({ ...payload, chapters: roster ?? [] }),
         // Preserve the missing display value without changing access or legacy age gating.
         ageRatingUnavailable: payload.ageRating == null && !(payload.isMature ?? payload.mature),
         chapterRosterIncomplete,
