@@ -90,7 +90,11 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
       if (controller.signal.aborted) return;
       if (result && (typeof result.id !== 'string' || result.id.trim() !== postId)) throw new Error('WordWeft couldn’t open the requested discussion. Try loading it again.');
       setPost(result && result.id !== postId ? { ...result, id: postId } : result);
-    }).catch(err => { if (!controller.signal.aborted) setError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [postId, currentUser?.id, retry]);
+    }).catch(err => {
+      if (controller.signal.aborted) return;
+      if (err instanceof api.CommunityRequestError && err.status === 404) setPost(null);
+      else setError(communityError(err));
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [postId, currentUser?.id, retry]);
   const back = getReturnNavigation('/community', 'Back to community');
   const circle = post?.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
@@ -128,7 +132,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         </aside>
       </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted." headingRef={deletedReceiptHeading}>
         {deletedPostTitle ? <>“<bdi dir="auto">{deletedPostTitle}</bdi>” is no longer visible in the community.</> : "This post is no longer visible in the community."} <a className="community-button" href="/community">Browse discussions</a>
-      </CommunityEmpty></div> : <CommunityEmpty title="This conversation is no longer available." headingRef={unavailableHeading}>Visit the community to find another conversation. <a className="community-button min-h-11" href="/community">Browse discussions</a></CommunityEmpty>}
+      </CommunityEmpty></div> : <CommunityEmpty title="This conversation isn’t available." headingRef={unavailableHeading}>Visit the community to find another conversation. <a className="community-button min-h-11" href="/community">Browse discussions</a></CommunityEmpty>}
     </div>
   </CommunitySession>;
 };

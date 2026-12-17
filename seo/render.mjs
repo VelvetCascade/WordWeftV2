@@ -486,8 +486,16 @@ const publicCover = (book, { decorative = false } = {}) => {
 };
 // A comparison such as 3 < 5 is plain authored prose, not an HTML tag.
 const authoredProseSource = value => typeof value === 'string' ? value.replace(/<(?=[\s\d=]|$)/g, '&lt;') : '';
+const synopsisPunctuation = new Set([0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026]);
+const cardSynopsisText = value => excerpt(authoredProseSource(value).replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (reference, digits) => {
+  // Only restore common typography in legacy print imports. A double-escaped
+  // literal reference stays literal; encoded angles must not become tags.
+  const hexadecimal = digits[0].toLowerCase() === 'x';
+  const codePoint = Number.parseInt(hexadecimal ? digits.slice(1) : digits, hexadecimal ? 16 : 10);
+  return synopsisPunctuation.has(codePoint) ? String.fromCodePoint(codePoint) : reference;
+}));
 const cardSynopsis = book =>
-  excerpt(authoredProseSource(book.summary)) || excerpt(authoredProseSource(book.description)) || 'No synopsis available.';
+  cardSynopsisText(book.summary) || cardSynopsisText(book.description) || 'No synopsis available.';
 const bookCards = (books, { firstStoryId = '', currentAuthorId = '', currentGenre = '' } = {}) => `<div class="seo-book-grid">${books.map((book, index) => `<article><a${index === 0 && firstStoryId ? ` id="${h(firstStoryId)}" class="scroll-mt-24"` : ''} href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book, currentAuthorId)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre', '', currentGenre)}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
