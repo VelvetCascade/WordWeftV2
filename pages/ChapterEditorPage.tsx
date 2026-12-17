@@ -1552,7 +1552,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             : 'Plain-text downloads and clipboard copies omit images and their descriptions. Download the formatted copy to keep their links and descriptions.'
         : hasExportFootnotes ? 'Plain-text downloads and clipboard copies omit footnote text. Download the formatted copy to keep footnotes.' : '';
     const withdrawalRoster = book.chapters.slice(chapterNumber - 1);
-    const withdrawalRosterKnown = withdrawalRoster[0]?.id === chapterId && withdrawalRoster.every(item => item.status === 'draft' || item.status === 'scheduled' || item.status === 'published');
+    const withdrawalRosterKnown = !chapterNumberUnconfirmed && withdrawalRoster[0]?.id === chapterId && withdrawalRoster.every(item => item.status === 'draft' || item.status === 'scheduled' || item.status === 'published');
     const { nextReleaseTime: editorReleaseTime, releaseDayKey: editorScheduleDay, releaseCalendarDate: editorScheduleCalendar, floatingRelease: editorFloatingSchedule } = storyReleasePresentation(chapter?.scheduledAt);
     const scheduledReleaseTime = Number.isFinite(editorReleaseTime) ? new Date(editorReleaseTime) : null;
     const editorScheduleDateLabel = editorScheduleCalendar?.toLocaleDateString(undefined, {
