@@ -73,11 +73,16 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
     const guideHeading = useRef<HTMLHeadingElement>(null);
     const guideRetryButton = useRef<HTMLButtonElement>(null);
     const returnToGuideRetry = useRef(false);
-    const restoreVisibilityFocus = useRef(false);
+    const restoreVisibilityFocus = useRef<'control' | 'heading' | null>(null);
     useEffect(() => {
-        if (!restoreVisibilityFocus.current) return;
-        restoreVisibilityFocus.current = false;
-        visibilityButton.current?.focus({ preventScroll: true });
+        const destination = restoreVisibilityFocus.current;
+        if (!destination) return;
+        restoreVisibilityFocus.current = null;
+        const target = destination === 'heading' ? guideHeading.current : visibilityButton.current;
+        target?.focus({ preventScroll: true });
+        if (destination === 'heading') {
+            target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
     }, [isHidden]);
 
     const [guideProgress, setGuideProgress] = useState<{ ownerId: string; value: Partial<WriterGuideProgress> } | null>(null);
@@ -114,9 +119,9 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
     const progressPercent = (completedCount / totalSteps) * 100;
     const nextStep = hasUncheckedProgress ? undefined : STEPS.find(step => !complete(step));
 
-    if (isHidden) return <><button type="button" ref={visibilityButton} className="ww-studio-text-link min-h-11" onClick={() => {
+    if (isHidden) return <><button type="button" ref={visibilityButton} className="ww-studio-text-link min-h-11" onClick={event => {
         setVisibilityWarning(!removeOptionalValue(hiddenKey(currentUser.id)));
-        restoreVisibilityFocus.current = true;
+        restoreVisibilityFocus.current = event.detail === 0 ? 'heading' : 'control';
         setIsHidden(false);
     }}>Show Studio guide</button>{visibilityWarning && <p role="status">The guide is hidden in this tab. This browser couldn’t save that choice.</p>}</>;
 
@@ -159,7 +164,7 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
                     className="writer-qs-dismiss !min-h-[44px] min-w-[44px]"
                     onClick={() => {
                         setVisibilityWarning(!writeOptionalValue(hiddenKey(currentUser.id), 'true'));
-                        restoreVisibilityFocus.current = true;
+                        restoreVisibilityFocus.current = 'control';
                         setIsHidden(true);
                     }}
                 >
