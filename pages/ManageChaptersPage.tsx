@@ -110,6 +110,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const composingGenreSearch = useRef(false);
     const [genreSearchDraft, setGenreSearchDraft] = useState<string | null>(null);
     const genreSearchInput = useRef<HTMLInputElement>(null);
+    const genreRetryControl = useRef<HTMLButtonElement>(null);
     const [genreAttempt, setGenreAttempt] = useState(0);
     const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'partial' | 'failed'>('loading');
     const savedAgeRating: AgeRating = book.ageRating || 'ALL_AGES';
@@ -486,9 +487,14 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                     dismissGenreSearch(event);
                                     if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                                         event.preventDefault();
+                                        if (noMatchInPartialGenres && !composingGenreSearch.current && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                                            const retry = genreRetryControl.current;
+                                            retry?.focus({ preventScroll: true });
+                                            retry?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                                        }
                                     }
                                 }}
-                                aria-keyshortcuts={genreSearchDraft === null && genreSearch ? 'Escape' : undefined}
+                                aria-keyshortcuts={genreSearchDraft === null && genreSearch ? noMatchInPartialGenres ? 'Enter Escape' : 'Escape' : undefined}
                                 aria-describedby={noMatchInPartialGenres ? 'story-details-partial-genre-matches' : undefined}
                                 className="w-full p-2 mb-2 rounded-lg border text-sm dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich focus:ring-1 focus:ring-accent focus:border-accent"
                             />
@@ -503,8 +509,8 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 {genreStatus === 'loading' && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">Loading genre choices…</p>}
                                 {(genreStatus === 'failed' || genreStatus === 'partial') && <div className="text-sm text-text-body dark:text-dark-text-body">
                                     <p role="alert">{genreStatus === 'partial' ? 'Some genre choices couldn’t be shown.' : 'Genre choices could not load.'} Your selected genres are kept.{genreStatus === 'failed' && allGenres.length > 0 && ' The choices already loaded are still available.'}</p>
-                                    {noMatchInPartialGenres && <p id="story-details-partial-genre-matches" role="status" className="mt-1">No matches in the genres loaded so far.</p>}
-                                    <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
+                                    {noMatchInPartialGenres && <p id="story-details-partial-genre-matches" role="status" className="mt-1">No matches in the genres loaded so far. Press Enter in the search field to go to Retry loading genres.</p>}
+                                    <button ref={genreRetryControl} type="button" className="min-h-11 font-semibold underline" onKeyDown={event => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }} onClick={event => {
                                         if (event.detail === 0) genreSearchInput.current?.focus({ preventScroll: true });
                                         setGenreAttempt(value => value + 1);
                                     }}>Retry loading genres</button>

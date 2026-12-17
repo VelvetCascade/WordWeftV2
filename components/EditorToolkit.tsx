@@ -317,19 +317,35 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         });
         return () => cancelAnimationFrame(frame);
     }, [editor, highlightKey, matches, current, panel]);
+    const describeFindSection = useCallback((summary: Element | null, movedCursor: boolean) => {
+        setCanOpenFindSection(Boolean(summary && openableEditorSection(summary)));
+        setFindNotice(summary
+            ? `This match is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”.${movedCursor ? '' : ' Your writing cursor hasn’t moved.'}`
+            : '');
+    }, []);
     const showFindMatch = useCallback((match: ReturnType<typeof findEditorMatches>[number]) => {
         const summary = collapsedEditorSummary(editor, match.from);
+        describeFindSection(summary, false);
         if (summary) {
-            setCanOpenFindSection(!!openableEditorSection(summary));
-            setFindNotice(`This match is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Your writing cursor hasn’t moved.`);
             summary.scrollIntoView({ block: 'nearest' });
             return;
         }
-        setCanOpenFindSection(false);
-        setFindNotice('');
         editor.commands.setTextSelection(match);
         editor.view.dispatch(editor.state.tr.scrollIntoView());
-    }, [editor]);
+    }, [editor, describeFindSection]);
+    useEffect(() => {
+        if (panel !== 'find' || editor.isDestroyed) return;
+        const manuscript = editor.view.dom;
+        const checkFindSection = (event: Event) => {
+            if (!(event.target instanceof HTMLDetailsElement)) return;
+            const match = matches[Math.min(current, matches.length - 1)];
+            if (match && event.target.contains(editor.view.domAtPos(match.from).node)) {
+                describeFindSection(collapsedEditorSummary(editor, match.from), true);
+            }
+        };
+        manuscript.addEventListener('toggle', checkFindSection, true);
+        return () => manuscript.removeEventListener('toggle', checkFindSection, true);
+    }, [current, describeFindSection, editor, matches, panel]);
     useEffect(() => {
         if (editor.isDestroyed || panel !== 'find') return;
         setCurrent(0);
