@@ -273,8 +273,9 @@ const LibraryBookCard: React.FC<{
         : unknownChapterStatus ? 'Released chapter count unavailable' : 'Chapters coming soon';
     const hasStarted = !storyUnavailable && !readingPlaceUnavailable && hasStartedReleasedChapter(book, progressInfo);
     const chapterIndex = libraryResumeChapterIndex(book.chapters, progressInfo) ?? 0;
-    const sourceIndices = new Set(libraryChapterRows(book.chapters).filter(row => row.chapter.status === 'published').map(row => row.sourceIndex));
-    const identifiableChapters = book.chapters.map((chapter, index) => sourceIndices.has(index) ? chapter : { ...chapter, status: 'unavailable' });
+    const chaptersBySourceIndex = new Map(libraryChapterRows(book.chapters).map(row => [row.sourceIndex, row.chapter]));
+    // Compare the same canonical IDs used by saved progress, while keeping source ordinals for navigation.
+    const identifiableChapters = book.chapters.map((chapter, index) => chaptersBySourceIndex.get(index) ?? { ...chapter, status: 'unavailable' });
     let firstUnfinishedIndex = nextUnreadChapterIndex(identifiableChapters, progressInfo);
     if (firstUnfinishedIndex === chapterIndex) {
         const laterUnfinished = nextUnreadChapterIndex(identifiableChapters.slice(chapterIndex + 1), progressInfo);
