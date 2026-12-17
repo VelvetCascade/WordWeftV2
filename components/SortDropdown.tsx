@@ -187,7 +187,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
                                 aria-checked={isSelected}
                                 key={option.value}
                                 onClick={() => { onChange(option.value); close(true); }}
-                                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-sm font-sans transition-all duration-150
+                                className={`w-full min-h-11 flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-sm font-sans transition-all duration-150
                   ${isSelected
                                         ? 'bg-accent/10 dark:bg-accent/15 text-accent font-semibold'
                                         : 'text-text-body dark:text-dark-text-body hover:bg-gray-50 dark:hover:bg-dark-surface font-medium'
