@@ -3221,7 +3221,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const linkedSpoiler = soleSpoilerInLink(domNode);
             if (linkedSpoiler && domNode.type === 'tag') {
                 return <SpoilerReveal><a {...attributesToProps(domNode.attribs)}>
-                    {domToReact(linkedSpoiler.children as DOMNode[], parseOptions)}
+                    {domToReact(domNode.children.flatMap((child: DOMNode) => child === linkedSpoiler ? linkedSpoiler.children : [child]) as DOMNode[], parseOptions)}
                 </a></SpoilerReveal>;
             }
 

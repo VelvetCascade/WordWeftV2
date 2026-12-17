@@ -182,7 +182,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 if (!href) return;
                 const props = attributesToProps(domNode.attribs);
                 const linkedSpoiler = soleSpoilerInLink(domNode);
-                const renderedText = () => domToReact((linkedSpoiler?.children ?? domNode.children) as DOMNode[], options);
+                const renderedText = () => domToReact(domNode.children.flatMap((child: DOMNode) => linkedSpoiler && child === linkedSpoiler ? linkedSpoiler.children : [child]) as DOMNode[], options);
                 const renderLink = (link: React.ReactElement) => linkedSpoiler ? <SpoilerReveal>{link}</SpoilerReveal> : link;
                 if (href.startsWith('#') && !href.startsWith('#/')) {
                     return renderLink(<a {...props} onClick={event => {

@@ -17,6 +17,13 @@
 .ww-import-preview-chapters { margin: 1rem 0; max-height: 32vh; overflow-y: auto; }
 .ww-import-preview-chapters li { display: flex; gap: 1rem; justify-content: space-between; padding: .65rem 0; border-bottom: 1px solid var(--studio-line, var(--ww-line, #938a7330)); }
 .ww-import-preview-chapters small { white-space: nowrap; }
+.ww-writer-v2 .ww-import-preview .ww-import-preview-chapters > li { padding-inline: 6px; }
+.ww-writer-v2 .ww-import-preview .ww-import-preview-chapters > li:focus-visible {
+  /* Keep the whole ring visible when chapter jumps align a row to a scroll edge. */
+  outline-width: 2px;
+  outline-offset: -2px;
+  border-radius: 3px;
+}
 .ww-import-preview-warnings { padding: .75rem 1.5rem; background: #c2941720; border-radius: .5rem; list-style: disc; }
 .ww-manage-import-notice small { display: block; margin-top: .4rem; }
 @media (prefers-reduced-motion: reduce) { .writer-qs-milestone { transition: none; } .writer-qs-milestone:not(:disabled):hover { transform: none; } }
