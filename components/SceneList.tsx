@@ -341,7 +341,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                 aria-disabled={loading||undefined} aria-busy={loading||undefined} onClick={retryMissingScenes}>Retry missing scenes</button>
         </div>}
         {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p ref={sceneSaveReceipt} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{success}</p>}
-        {editing && <PlanningDraftForm disabled={busyAction==='save'} renderActions={(draft, _update, clear) => <div className="ww-planning-actions">
+        {editing && <PlanningDraftForm onDraftDiscard={() => setPositionError('')} disabled={busyAction==='save'} renderActions={(draft, _update, clear) => <div className="ww-planning-actions">
             {saveError && <p id={`${prefix}-save-error`} role="alert" dir="auto" className="ww-studio-alert basis-full [overflow-wrap:anywhere]">{saveError}</p>}
             {!draft.title.trim() && !busyAction && <button type="button" className="min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
                 const field = sceneTitleInput.current;

@@ -487,8 +487,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const storyTitles = new Map(storyOptions.map(story => [story.bookId, analyticsReadableTitle(story.title)]));
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
-            if (!marker) { if (!selectedBookId) incomplete = true; return; }
-            if (selectedBookId && marker.bookId !== selectedBookId) return;
+            if (!marker) { incomplete = true; return; }
+            if (selectedBookId) {
+                const markerBookId = typeof marker.bookId === 'string' ? marker.bookId.trim() : '';
+                if (!markerBookId) { incomplete = true; return; }
+                if (markerBookId !== selectedBookId) return;
+            }
             const stamp = typeof marker.publishedAt === 'string'
                 ? marker.publishedAt.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:\d{2})/, '$1T')
                 : '';
@@ -793,7 +797,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                 }}>{dailyTableEnd ? 'Back to dates' : 'Jump to chapter releases'}</button>
                             </div>}
                             {dailyRowsClip && <p id="ww-daily-row-scroll-hint" className="my-2 text-sm">Scroll down within the table to see more dates.</p>}
-                            {releaseDataIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter releases couldn’t be dated. Confirmed releases are still shown.</p>}
+                            {releaseDataIncomplete && <p className="ww-analytics-honest-empty" role="status">{selectedBookId ? 'Some chapter releases couldn’t be dated or matched to this story. Confirmed releases are still shown.' : 'Some chapter releases couldn’t be dated. Confirmed releases are still shown.'}</p>}
                             <div id="ww-analytics-daily-table" ref={dailyTable} onScroll={event => { const table = event.currentTarget; const offset = Math.abs(table.scrollLeft); setDailyTableEnd(offset > 0 && offset + table.clientWidth >= table.scrollWidth - 2); }} role="region" aria-label="Daily reader activity" aria-describedby={[dailyTableClips && "ww-daily-scroll-hint", dailyRowsClip && "ww-daily-row-scroll-hint"].filter(Boolean).join(" ") || undefined} tabIndex={dailyTableClips || dailyRowsClip ? 0 : -1} className="ww-trend-table-scroll scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <table>
                                 <caption className="sr-only">Reader activity in the last fourteen days</caption>
