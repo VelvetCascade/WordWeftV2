@@ -594,8 +594,23 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const anchor = selection?.anchorNode;
         const current = anchor instanceof Element ? anchor.closest('p,h1,h2,h3,h4,h5,h6,hr') : anchor?.parentElement?.closest('p,h1,h2,h3,h4,h5,h6,hr');
         const passages = Array.from(prose?.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr') || []);
-        const visible = passages.findIndex(element => element.getBoundingClientRect().bottom > 160);
-        setPreviewPassageIndex(current && prose?.contains(current) ? passages.indexOf(current) : visible >= 0 ? visible : undefined);
+        const stage = prose?.closest('.ww-editor-stage');
+        const stageBounds = stage?.getBoundingClientRect();
+        const toolbarBounds = stage?.querySelector('.rte-toolbar')?.getBoundingClientRect();
+        const dock = stage?.closest('.ww-editor-shell')?.querySelector('.ww-editor-mobile-tools');
+        const top = Math.max(0, stageBounds?.top ?? 0, toolbarBounds?.bottom ?? 0);
+        const bottom = Math.min(window.innerHeight, stageBounds?.bottom ?? Infinity,
+            dock?.getClientRects().length ? dock.getBoundingClientRect().top : Infinity);
+        const isVisiblePassage = (element: Element) => {
+            const bounds = element.getBoundingClientRect();
+            return bounds.height > 0 && bounds.bottom > top && bounds.top < bottom;
+        };
+        const caretIndex = current ? passages.indexOf(current) : -1;
+        const visible = passages.findIndex(isVisiblePassage);
+        // Scrolling without moving the writing caret should preview the passage
+        // on screen, not the old cursor location far above or below the viewport.
+        setPreviewPassageIndex(current && caretIndex >= 0 && isVisiblePassage(current)
+            ? caretIndex : visible >= 0 ? visible : undefined);
         previewPlaceRef.current = { range: selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null, x: window.scrollX, y: window.scrollY, stageTop: document.querySelector('.ww-editor-stage')?.scrollTop || 0, keyboardTrigger: event?.detail === 0 && event.currentTarget === document.activeElement ? event.currentTarget : undefined };
         setIsPreviewOpen(true);
     };
