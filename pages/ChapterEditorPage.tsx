@@ -373,9 +373,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setExitExportNotice('');
         setPendingExit({ path: destination, replaceEntryId });
     }, []);
+    const returnToManuscriptAfterExit = useRef(false);
     const keepEditing = React.useCallback(() => {
+        const focusManuscript = returnToManuscriptAfterExit.current;
+        returnToManuscriptAfterExit.current = false;
         setDiscardConfirmed(false);
         setPendingExit(null);
+        if (focusManuscript) requestAnimationFrame(() => {
+            document.querySelector<HTMLElement>('.ww-editor-stage .rte-content[contenteditable="true"]')
+                ?.focus({ preventScroll: true });
+        });
     }, []);
     const exitDialogRef = useDialog(pendingExit !== null, keepEditing);
     const [publicationImpact, setPublicationImpact] = useState<api.PublicationImpact | null>(null);
@@ -995,11 +1002,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         navigatePath(path);
     };
 
-    const leaveEditor = async (path: string) => {
+    const leaveEditor = async (path: string, focusManuscriptOnCancel = false) => {
         if (isSavingRef.current || isLoadingContent) return;
         if (saveState !== 'saved') {
             await handleSave('preserve', content, title);
-            if (!saveSucceededRef.current) { requestExit(path); setExitError('The chapter was not saved online. Choose how to keep your changes before leaving.'); return; }
+            if (!saveSucceededRef.current) {
+                returnToManuscriptAfterExit.current = focusManuscriptOnCancel;
+                requestExit(path);
+                setExitError('The chapter was not saved online. Choose how to keep your changes before leaving.');
+                return;
+            }
         }
         navigateEditorExit(path);
     };
@@ -1449,7 +1461,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             input?.focus({ preventScroll: true });
             input?.select();
             input?.scrollIntoView({ block: 'center', behavior: 'instant' });
-        }}>Edit manuscript search</button>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={() => { setMobilePanel(null); void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/chapter/new/edit`); }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
+        }}>Edit manuscript search</button>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={event => {
+            setMobilePanel(null);
+            void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/chapter/new/edit`, pane === 'mobile' && event.detail === 0);
+        }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
     const hasMatureWarnings = contentWarnings.some(warning => matureWarnings.includes(warning));
     const unknownSavedWarningCount = contentWarnings.filter(warning => !Object.hasOwn(warningLabels, warning)).length;
     const scheduleNeedsProfile = !currentUser.dateOfBirth && (hasMatureWarnings || book.isMature || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21');

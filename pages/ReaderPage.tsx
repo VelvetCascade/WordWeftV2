@@ -3323,12 +3323,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 )
             }
 
+            const newTabLink = domNode.type === 'tag' && domNode.name === 'a' && domNode.attribs.href?.trim()
+                && domNode.attribs.target?.toLowerCase() === '_blank' && !Object.hasOwn(domNode.attribs, 'download')
+                ? { ...attributesToProps(domNode.attribs), 'aria-describedby': [domNode.attribs['aria-describedby'], 'reader-authored-new-tab'].filter(Boolean).join(' ') }
+                : null;
             const linkedSpoiler = soleSpoilerInLink(domNode);
             if (linkedSpoiler && domNode.type === 'tag') {
-                return <SpoilerReveal><a {...attributesToProps(domNode.attribs)}>
+                return <SpoilerReveal><a {...(newTabLink ?? attributesToProps(domNode.attribs))}>
                     {domToReact(domNode.children.flatMap((child: DOMNode) => child === linkedSpoiler ? linkedSpoiler.children : [child]) as DOMNode[], parseOptions)}
                 </a></SpoilerReveal>;
             }
+            if (newTabLink) return <a {...newTabLink}>{domToReact(domNode.children, parseOptions)}</a>;
 
             // Handle Spoiler / Hidden Text
             if (
@@ -3457,6 +3462,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     return (
         <div onPointerDownCapture={() => { keyboardNavigationRef.current = false; quietKeyboardReveal.current = false; }} className={`reader-experience reader-v2 transition-colors duration-300 min-h-screen flex flex-col ${contentThemeClasses[lampMode === 'off' ? contentTheme : 'dark']} ${lampMode !== 'off' ? 'reader-lamp' : ''} ${isFocusMode ? 'reader-focus-mode' : ''} ${quietControls && !isToolbarVisible ? 'reader-quiet-hidden' : ''}`}>
             <div className="sr-only" role="status" aria-live="polite">{resumeAnnouncement}</div>
+            <span id="reader-authored-new-tab" hidden>Opens in a new tab.</span>
             {/* Contextual Reader Onboarding */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? (
                 <ReaderDiscoveryCoach

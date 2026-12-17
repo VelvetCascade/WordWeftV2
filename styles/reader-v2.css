@@ -895,6 +895,13 @@
   }
 }
 
+/* Show when following an authored manuscript link would open another tab. */
+.reader-experience.reader-v2 .reader-copy a[href][target="_blank" i][aria-describedby~="reader-authored-new-tab"]::after {
+  content: " (new tab)" / "";
+  white-space: nowrap;
+  font-size: .8em;
+}
+
 /* Match pointer labels for keyboard readers without requiring a mouse. */
 .reader-experience.reader-v2 .reader-dock :is(button,a)::after { font-size: .72rem; white-space: nowrap; }
 .reader-experience.reader-v2 .reader-dock :is(button,a):focus-visible::after { transform: translate(-50%, 0); opacity: 1; }

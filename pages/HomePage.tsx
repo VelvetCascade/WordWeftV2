@@ -386,7 +386,13 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
 
   return (
     <section className="hero-search-section" ref={containerRef} onBlur={event => {
-      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
+      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+        setIsFocused(false);
+        // Leaving dismisses the suggestion highlight, not the words typed.
+        // A fresh focus should submit those words unless an option is picked again.
+        setSelectedIndex(-1);
+        setSelectedByKeyboard(false);
+      }
     }} onKeyDown={event => {
       if (event.defaultPrevented || event.key !== 'Escape' || !showDropdown || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
         composingQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
