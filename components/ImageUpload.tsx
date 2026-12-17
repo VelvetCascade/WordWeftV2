@@ -279,14 +279,13 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                         <button
                             type="button"
                             disabled={uploading || disabled}
-                            aria-label={cropShape === 'circle' ? (uploading ? 'Processing portrait' : 'Choose portrait image') : (uploading ? 'Processing image' : 'Choose story cover image')}
                             aria-describedby={[`${uniqueId.current}-requirements`, error && `${uniqueId.current}-error`].filter(Boolean).join(" ")}
                             onClick={() => fileInputRef.current?.click()}
                             ref={chooseImageButton}
                             className={`inline-flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors cursor-pointer w-max max-w-full [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:opacity-50 [@media(pointer:coarse)]:min-h-11`}
                         >
                             {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4 shrink-0" />}
-                            {uploading ? 'Processing...' : 'Choose Image'}
+                            <span className="min-w-0">{uploading ? (cropShape === 'circle' ? 'Processing portrait…' : 'Processing image…') : (cropShape === 'circle' ? 'Choose portrait image' : 'Choose story cover image')}</span>
                         </button>
                         <p id={`${uniqueId.current}-requirements`} className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
                         {!value && !uploading && emptySelectionDescription && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">{emptySelectionDescription}</p>}
