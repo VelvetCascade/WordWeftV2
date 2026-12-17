@@ -345,6 +345,13 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             <input id="story-details-summary" dir="auto" value={summary} maxLength={summaryLimit} aria-describedby={summaryPasteWarning ? 'story-details-summary-limit story-details-summary-paste' : 'story-details-summary-limit'} onChange={event => {
                                 setSummary(event.target.value);
                                 setSummaryPasteWarning(0);
+                            }} onKeyDown={event => {
+                                if (event.key !== 'Escape' || !summaryPasteWarning || event.defaultPrevented ||
+                                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                                    event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (!event.repeat) setSummaryPasteWarning(0);
                             }} onPaste={event => {
                                 const field = event.currentTarget;
                                 const raw = event.clipboardData.getData('text/plain');

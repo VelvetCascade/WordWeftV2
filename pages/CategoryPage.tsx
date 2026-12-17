@@ -22,6 +22,11 @@ import '../styles/discovery-v2.css';
 import '../styles/discovery-controls.css';
 
 const browseGenreLabel = (name: string) => decodeDisplayEntities(name).trim() || name;
+const browseGenreSearchLabels = (name: string) => {
+    const label = browseGenreLabel(name);
+    const joined = label.replace(/([\p{L}\p{M}])[-‐‑](?=\p{L})/gu, '$1');
+    return joined === label ? label : `${label} ${joined}`;
+};
 
 type ViewMode = 'grid' | 'list';
 type SortOption = 'most_read' | 'most_viewed' | 'recent_update' | 'new';
@@ -607,8 +612,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     revealSortOption(choices[next]);
   };
 
-  const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreLabel });
-  const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreLabel });
+  const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreSearchLabels });
+  const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreSearchLabels });
   const genreFeedback = (matchingCount: number, mobile = false) => genresStatus === 'error'
     ? <div className="my-2"><p role="status" id={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} className="mb-2 text-sm text-text-body dark:text-dark-text-body">{allGenres.length ? 'Missing genres couldn’t be loaded. You can still use the ones shown.' : 'Genre filters couldn’t be loaded.'}</p><button className="ww-recovery-action" type="button" aria-describedby={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
