@@ -21,7 +21,7 @@ export function renderHome(groups: DiscoveryHeroGroups, featuredUnavailable = fa
 export function renderStatic(path: string, heroGroups?: DiscoveryHeroGroups, featuredUnavailable = false) {
     const home = <div className="v2-discovery"><DiscoveryHero groups={heroGroups} loadError={featuredUnavailable ? 'Featured books unavailable' : ''} staticOnly /><section className="v2-discovery-section"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2>Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories →</a></div><p>Explore original fiction, poetry, and essays from independent writers. Save your favourites and continue wherever you left off.</p></section><Footer /></div>;
     const pages = { '/': home, '/features': <FeaturesPage staticOnly />, '/about': <AboutPage staticOnly />, '/terms': <TermsPage />, '/privacy': <PrivacyPage />, '/safety': <SafetyRulesPage />, '/contact': <ContactPage currentUser={null} staticOnly />, '/founding-writers': <FoundingWritersPage staticOnly /> };
-    const page = landingPages[path] ? <DiscoveryLandingPage path={path} /> : pages[path];
+    const page = landingPages[path] ? <DiscoveryLandingPage path={path} staticOnly /> : pages[path];
     if (!page) throw new Error(`No static page for ${path}`);
     const navigationLinks = renderToStaticMarkup(<>{[
         ['/category', 'Read'], ['/write', 'Write'], ['/community', 'Community'], ['/about', 'About'],
