@@ -414,6 +414,28 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [activeView, setActiveView] = useState<LibraryView>(entry?.view ?? 'reading');
     const viewChosen = React.useRef(!!entry);
     const chooseView = (view: LibraryView) => { viewChosen.current = true; setReturnedReadingStatus(null); setActiveView(view); };
+    const activatedReadingStatus = React.useRef<HTMLButtonElement | null>(null);
+    React.useLayoutEffect(() => {
+        const trigger = activatedReadingStatus.current;
+        if (!trigger) return;
+        activatedReadingStatus.current = null;
+        const frame = requestAnimationFrame(() => {
+            if (!trigger.isConnected || (document.activeElement !== trigger && document.activeElement !== document.body)) return;
+            if (document.activeElement !== trigger) trigger.focus({ preventScroll: true });
+            const viewport = window.visualViewport;
+            const offset = viewport?.offsetTop ?? 0;
+            const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
+            const header = document.querySelector('.v2-nav-wrap');
+            const dock = document.querySelector('.v2-bottom-nav');
+            const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+            const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
+            const bounds = trigger.getBoundingClientRect();
+            const shift = bounds.top < top ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+            if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [activeView]);
+
     const [isProgressLoading, setIsProgressLoading] = useState(true);
     const [query, setQuery] = useState(entry?.query ?? '');
     const [composingQuery, setComposingQuery] = useState<string | null>(null);
@@ -1579,7 +1601,12 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     const countDescription = view.id !== 'all' && loadError ? 'Story count unavailable'
                         : view.id !== 'all' && isProgressLoading ? 'Checking story count'
                         : isUpdateCountPartial ? (view.count ? `At least ${countLabel} with new chapters` : 'New chapter count couldn’t be confirmed') : countLabel;
-                    return <button key={view.id} type="button" data-library-status-view={view.id} aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={() => chooseView(view.id)}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true" title={isUpdateCountPartial ? countDescription : undefined}>{countDisplay}</span><span className="sr-only">{countDescription}</span></span></button>;
+                    return <button key={view.id} type="button" data-library-status-view={view.id} aria-pressed={activeView === view.id} aria-label={view.label} aria-describedby={`library-reading-status-count-${view.id}`} className={activeView === view.id ? 'is-active' : ''} onClick={event => {
+                        if (activeView !== view.id && event.detail === 0 && document.activeElement === event.currentTarget) {
+                            activatedReadingStatus.current = event.currentTarget;
+                        }
+                        chooseView(view.id);
+                    }}>{view.label}<span id={`library-reading-status-count-${view.id}`}><span aria-hidden="true" title={isUpdateCountPartial ? countDescription : undefined}>{countDisplay}</span><span className="sr-only">{countDescription}</span></span></button>;
                 })}</nav>
                 <div className="ww-library-tools-v2"><div className="min-w-0 max-[760px]:col-span-full"><div className="ww-library-filter-input"><SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" /><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={bookSearchInputRef} value={composingQuery ?? query} maxLength={librarySearchLimit} onPaste={event => {
                     const { tooLong, normalized } = libraryQueryPaste(event, librarySearchLimit);

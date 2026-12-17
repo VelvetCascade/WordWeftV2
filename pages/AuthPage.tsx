@@ -96,7 +96,7 @@ const InputField: React.FC<{
     onToggleVisibility?: () => void;
 }> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, emailMaxLength, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
     const [capsLock, setCapsLock] = useState(false);
-    const [pasteWarning, setPasteWarning] = useState(false);
+    const [pasteWarning, setPasteWarning] = useState<false | 'limit' | 'otp-no-digits'>(false);
     const maxLength = id === 'username' ? 20 : id === 'email' ? emailMaxLength : id.toLowerCase().includes('password') ? 64 : undefined;
     useEffect(() => { setPasteWarning(false); }, [maxLength]);
     const describe = [extraDescription, helpText ? `${id}-help` : undefined, errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
@@ -147,11 +147,12 @@ const InputField: React.FC<{
                         : 0;
                     const limit = id === 'otp' ? 6 : maxLength;
                     const pastedLength = id === 'otp' ? (pasted.match(/\p{Decimal_Number}/gu) ?? []).length : pasted.length;
-                    if (typeof limit === 'number' && retained + pastedLength > limit) {
+                    const noOtpDigits = id === 'otp' && pasted.length > 0 && pastedLength === 0;
+                    if (noOtpDigits || (typeof limit === 'number' && retained + pastedLength > limit)) {
                         event.preventDefault();
-                        setPasteWarning(true);
+                        setPasteWarning(noOtpDigits ? 'otp-no-digits' : 'limit');
                         revealAuthControlStatus(field, `${id}-paste-warning`);
-                    }
+                    } else if (id === 'otp') setPasteWarning(false);
                 } : undefined}
                 min={min}
                 max={max}
@@ -174,7 +175,7 @@ const InputField: React.FC<{
         {showToggle && <p id={`${id}-caps-lock`} role="status" className={capsLock ? "mt-1 text-sm font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{capsLock ? "Caps Lock is on." : ""}</p>}
         {helpText && <p id={`${id}-help`} className="mt-1 text-xs font-sans leading-relaxed text-text-body dark:text-dark-text-body">{helpText}</p>}
         {errorText && <p id={`${id}-error`} className="ww-account-message error mt-2" role="alert">{errorText}</p>}
-        {pasteWarning && <p id={`${id}-paste-warning`} className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">Nothing was pasted. {id === 'otp' ? 'Verification codes have six digits.' : `This field allows up to ${maxLength} characters.`}</p>}
+        {pasteWarning && <p id={`${id}-paste-warning`} className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">{pasteWarning === 'otp-no-digits' ? 'Clipboard text has no digits. Your code is unchanged.' : <>Nothing was pasted. {id === 'otp' ? 'Verification codes have six digits.' : `This field allows up to ${maxLength} characters.`}</>}</p>}
     </div>
     );
 };

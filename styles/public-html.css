@@ -488,3 +488,12 @@
   .seo-preview-mood[data-mood="eerie"] { --seo-preview-mood-accent: #8365a9; }
   .seo-preview-mood[data-mood="serene"] { --seo-preview-mood-accent: #56815a; }
 }
+
+/* Keep the caption's text in view while a public preview table scrolls. */
+@media (scripting: none) {
+  .seo-preview-table caption > p {
+    position: sticky;
+    inset-inline-start: 0;
+    inline-size: fit-content;
+  }
+}
