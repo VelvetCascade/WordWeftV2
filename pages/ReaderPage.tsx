@@ -1027,7 +1027,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             exitFocusModeRef.current?.focus({ preventScroll: true });
         } else {
             focusModeReturnRef.current = null;
-            if (returnTarget.isConnected) returnTarget.focus({ preventScroll: true });
+            const visible = (element: HTMLElement | null) => !!element?.isConnected
+                && !!element.getClientRects().length && getComputedStyle(element).visibility === 'visible';
+            if (visible(returnTarget)) returnTarget.focus({ preventScroll: true });
+            else if (document.activeElement === document.body && visible(appearanceTriggerRef.current)) {
+                appearanceTriggerRef.current?.focus({ preventScroll: true });
+            }
         }
     }, [isFocusMode]);
     const [isToolbarVisible, setIsToolbarVisible] = useState(true);

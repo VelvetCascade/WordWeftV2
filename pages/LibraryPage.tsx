@@ -1630,7 +1630,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {shelfSearchAvailable && <>
                     <div className="flex flex-wrap items-end gap-2">
                         <label className="ww-library-shelf-search min-w-0 max-[420px]:flex-1">Find a shelf<input ref={shelfSearchRef} type="search" dir="auto" value={shelfQueryDraft ?? shelfQuery}
-                            maxLength={shelfSearchLimit} aria-describedby={[shelfPasteTooLong && "library-shelf-search-limit", shelfMatchCount > 0 && "library-shelf-search-shortcut"].filter(Boolean).join(" ") || undefined}
+                            maxLength={shelfSearchLimit} aria-describedby={[shelfPasteTooLong && "library-shelf-search-limit", shelfQueryDraft !== null ? "library-shelf-composing" : shelfMatchCount > 0 && "library-shelf-search-shortcut"].filter(Boolean).join(" ") || undefined}
                             onKeyDown={event => {
                                 if (shelfQueryComposing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
                                     || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -1678,7 +1678,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     </div>
                     {shelfPasteTooLong && <p id="library-shelf-search-limit" role="status">Nothing was pasted. Shelf search supports up to {shelfSearchLimit.toLocaleString()} characters.</p>}
                     {normalizedShelfQuery && shelfQueryDraft === null && shelfMatchCount > 0 && <p role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{shelfMatchCount.toLocaleString()} matching {shelfMatchCount === 1 ? 'shelf' : 'shelves'}. Your current shelf hasn’t changed. <span id="library-shelf-search-shortcut">Press Enter to move to the shelf picker.</span></p>}
-                    {hasNoShelfMatches && <div className="ww-library-shelf-no-match">
+                    {shelfQueryDraft !== null && <p id="library-shelf-composing" role="status" className="mb-2 text-sm">Finish typing to find shelves.</p>}
+                    {shelfQueryDraft === null && hasNoShelfMatches && <div className="ww-library-shelf-no-match">
                         <p ref={shelfNoMatchRef} tabIndex={-1} role="status" className="[overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No shelves match <bdi dir="auto">“{shelfQuery.trim()}”</bdi>. Your current shelf hasn’t changed.</p>
                         <button type="button" className="min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                             const search = shelfSearchRef.current;
