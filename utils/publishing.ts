@@ -1,6 +1,6 @@
 import { storyReleasePresentation } from './storyReleasePresentation.ts';
 
-const MINIMUM_LEAD_MS = 2 * 60 * 1000;
+export const MINIMUM_LEAD_MS = 2 * 60 * 1000;
 const MAXIMUM_LEAD_MS = 365 * 24 * 60 * 60 * 1000;
 
 export function toUtcSchedule(localValue: string, now = new Date()): string {

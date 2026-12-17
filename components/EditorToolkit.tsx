@@ -99,6 +99,10 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                 setFeedback({ kind: 'selection', message: 'No link was added. Close this form and select the words you want to link.' });
                 return;
             }
+            if (/^[a-z][a-z\d+.-]*:\/\//i.test(input) && !/^https?:/i.test(input)) {
+                setFeedback({ kind: 'input', message: 'This link type isn’t supported. Use an HTTP or HTTPS address, or enter an email link, phone link, or page anchor.' });
+                return;
+            }
             const candidate = /^(https?:|mailto:|tel:|\/|#)/i.test(input) ? input : `https://${input}`;
             if (!/^(https?:\/\/[^\s/]+[^\s]*|mailto:[^\s@]+@[^\s@]+|tel:[+\d\s()-]+|\/[^\s]*|#[^\s]*)$/i.test(candidate)) {
                 setFeedback({ kind: 'input', message: 'Enter a valid web address, email link, or page anchor.' }); return;

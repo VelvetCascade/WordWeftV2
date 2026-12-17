@@ -2,7 +2,7 @@ import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import React, { useEffect, useRef, useState } from 'react';
-import { browserTimezoneLabel, localScheduleInputValue, toUtcSchedule } from '../utils/publishing';
+import { browserTimezoneLabel, localScheduleInputValue, MINIMUM_LEAD_MS, toUtcSchedule } from '../utils/publishing';
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { X } from 'lucide-react';
@@ -123,6 +123,17 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     const normalizesToDifferentTime = !!selectedInstant && Number.isFinite(selectedInstant.getTime())
         && localScheduleInputValue(selectedInstant) !== localValue.slice(0, 16);
     const nonexistentTime = normalizesToDifferentTime && /^[1-9]\d{3}-/u.test(localValue);
+    const selectedTimestamp = selectedInstant?.getTime();
+    const [clockRevision, advanceClock] = useState(0);
+    useEffect(() => {
+        if (!isOpen || isSubmitting || unchangedReleaseTime || nonexistentTime || selectedTimestamp == null) return;
+        // Re-check when this specific choice becomes too near, without waiting
+        // for further input or a submit. Submit itself still validates afresh.
+        const remaining = selectedTimestamp - Date.now() - MINIMUM_LEAD_MS + 1;
+        if (!Number.isFinite(remaining) || remaining <= 0) return;
+        const timer = window.setTimeout(() => advanceClock(value => value + 1), Math.min(remaining, 2_147_483_647));
+        return () => window.clearTimeout(timer);
+    }, [isOpen, isSubmitting, unchangedReleaseTime, nonexistentTime, selectedTimestamp, clockRevision]);
     const nonexistentTimeMessage = 'This time does not exist because the clocks go forward. Choose a different release time.';
     const selectedTime = selectedInstant && Number.isFinite(selectedInstant.getTime()) && !normalizesToDifferentTime
         ? { label: new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' }).format(selectedInstant), iso: selectedInstant.toISOString(), offset: scheduleOffsetLabel(selectedInstant) }

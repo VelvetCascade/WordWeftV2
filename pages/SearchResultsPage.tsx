@@ -346,6 +346,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const hasMoreAuthors = (results.authors?.page ?? 0) < (results.authors?.totalPages ?? 0) - 1;
     const hasMore = activeTab === 'books' ? hasMoreBooks : activeTab === 'authors' ? hasMoreAuthors : (hasMoreBooks || hasMoreAuthors);
     const currentSection = activeTab === 'books' ? results.books : activeTab === 'authors' ? results.authors : undefined;
+    // A failed first scoped page does not invalidate already readable results for this search.
+    const showEarlierScopeResults = Boolean(searchError && loadingPage === 0 && !inlineRetry && currentSection?.items.length &&
+        loadedScopes.current.viewerId === viewerId && loadedScopes.current.query === query.trim());
     const isResultEndUnconfirmed = !!currentSection?.items.length && (
         !Number.isSafeInteger(currentSection.totalPages) || currentSection.totalPages <= currentPage);
     const canCheckForMore = !!currentSection && isResultEndUnconfirmed && Number.isSafeInteger(currentSection.total)
@@ -560,7 +563,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         { key: 'authors', label: 'Users', count: countsForQuery?.authors },
     ];
 
-    const showLoadMore = activeTab !== 'all' && (hasMore || canCheckForMore);
+    const showLoadMore = !showEarlierScopeResults && activeTab !== 'all' && (hasMore || canCheckForMore);
     const pageResultNotice = newPageCount?.tab === activeTab ? <p id="search-page-result-count" role="status" className="wv-hint mt-3">{newPageCount.count === 0 ? `No new ${activeTab === 'books' ? 'books' : 'users'} appeared on that page. You can load the next page.`
                             : <>{newPageCount.count.toLocaleString()} more {activeTab === 'books' ? newPageCount.count === 1 ? 'book' : 'books' : newPageCount.count === 1 ? 'user' : 'users'} loaded.</>}</p> : null;
 
@@ -720,10 +723,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             : <>No {emptyLabel} found for <bdi dir="auto">{query}</bdi>.</> : null}
                 </p>
                 {/* Results */}
-                {searchError && loadingPage === 0 && !inlineRetry ? (
-                    <div className="search-results-empty" role="alert">
+                {searchError && loadingPage === 0 && !inlineRetry && (
+                    <div className={showEarlierScopeResults ? 'wv-hint mb-4' : 'search-results-empty'} role="alert">
                         <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-2">Search could not be loaded</h2>
-                        <p id="search-first-page-error" dir="auto" className="text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{searchError}</p>
+                        <p id="search-first-page-error" dir="auto" className="text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{searchError}{showEarlierScopeResults && <> The {activeTab === 'books' ? 'books' : 'users'} already found for this search are still below.</>}</p>
                         <button type="button" ref={searchRetryButton} aria-describedby="search-first-page-error" className="search-results-load-more-btn mt-5" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) {
                                 searchRetryFocus.current = { query, tab: activeTab, viewer: viewerId, trigger: event.currentTarget };
@@ -731,7 +734,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             void fetchResults(query, activeTab, 0);
                         }}>Try again</button>
                     </div>
-                ) : isLoading && loadingPage === 0 && !inlineRetry ? (
+                )}
+                {searchError && loadingPage === 0 && !inlineRetry && !showEarlierScopeResults ? null : isLoading && loadingPage === 0 && !inlineRetry ? (
                     <div ref={searchRetryLoading} tabIndex={-1} className="search-results-loading focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">
                         <div className="search-overlay-spinner" aria-hidden="true" />
                         <p className="max-w-full [overflow-wrap:anywhere]">Searching for <bdi dir="auto">“{query}”</bdi>…</p>
@@ -775,7 +779,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                         )}
                                 </div>
                                 <div className="search-results-book-grid">
-                                    {(activeTab === 'all' ? bookPreview : bookResults).map((book, i) => (
+                                    {(activeTab === 'all' || showEarlierScopeResults ? bookPreview : bookResults).map((book, i) => (
                                         <BookResultCard key={book.id} book={book} index={i} query={query} />
                                     ))}
                                 </div>
@@ -794,7 +798,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                         )}
                                 </div>
                                 <div className="search-results-author-grid">
-                                    {(activeTab === 'all' ? authorPreview : authorResults).map((author, i) => (
+                                    {(activeTab === 'all' || showEarlierScopeResults ? authorPreview : authorResults).map((author, i) => (
                                         <AuthorResultCard key={author.id} author={author} index={i} query={query} />
                                     ))}
                                 </div>

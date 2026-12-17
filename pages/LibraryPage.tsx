@@ -315,11 +315,12 @@ const LibraryBookCard: React.FC<{
     const nextProgressRecords = progressInfo?.chapters;
     const nextKnownProgress = nextUnreadId ? knownChapterProgress(nextProgressRecords?.[nextUnreadId]?.progress) : null;
     const nextProgressUnavailable = nextUnreadId && nextProgressRecords && Object.prototype.hasOwnProperty.call(nextProgressRecords, nextUnreadId) && nextKnownProgress === null;
+    const nextHasStarted = nextUnreadChapter && startedReleasedLibraryChapter(nextUnreadChapter, progressInfo);
     const nextChapterLabel = unknownChapterStatus
         ? nextProgressUnavailable ? 'Progress unavailable for listed chapter' : hasEarlierUnfinished ? 'Earlier unfinished listed chapter'
-            : nextKnownProgress !== null && nextKnownProgress > 0 ? 'Unfinished listed chapter' : 'Unread listed chapter'
+            : nextHasStarted ? 'Unfinished listed chapter' : 'Unread listed chapter'
         : nextProgressUnavailable ? 'Progress unavailable for chapter' : hasEarlierUnfinished ? 'Earlier unfinished: chapter'
-            : nextKnownProgress !== null && nextKnownProgress > 0 ? 'Next unfinished: chapter' : 'Next unread: chapter';
+            : nextHasStarted ? 'Next unfinished: chapter' : 'Next unread: chapter';
     const chapter = book.chapters[chapterIndex];
     const currentChapterTitle = knownLibraryTitle(chapter?.title);
     const showDetails = readingPlaceUnavailable || completionUnconfirmed;
