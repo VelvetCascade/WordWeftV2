@@ -1,7 +1,7 @@
 import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import React, { useEffect, useRef, useState } from 'react';
 import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../utils/navigation';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { ArrowRight, BookOpen, Plus } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { Footer } from '../components/Footer';
@@ -39,6 +39,31 @@ export const DiscoveryLandingPage: React.FC<{ path: string; staticOnly?: boolean
         link.focus({ preventScroll: true });
         requestAnimationFrame(() => revealNavigationResultLabel(link, link, true));
     }, [path]);
+    const rememberBrowseLink = (event: React.MouseEvent<HTMLAnchorElement>, link: 'steps' | 'hero') => {
+        if (path !== '/read-online' || event.defaultPrevented || event.button !== 0 ||
+            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftReadGuideBrowse: entryId && event.detail === 0 && document.activeElement === event.currentTarget
+            ? { entryId, url: window.location.href, link } : undefined });
+        flushHistoryState();
+    };
+    useEffect(() => {
+        if (path !== '/read-online') return;
+        const state = readHistoryState();
+        const saved = state.wordWeftReadGuideBrowse;
+        if (!saved || saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href ||
+            (saved.link !== 'steps' && saved.link !== 'hero')) return;
+        const frame = requestAnimationFrame(() => {
+            if (!isCurrentHistoryTraversal() || readHistoryState().wordWeftEntryId !== saved.entryId) return;
+            updateHistoryState({ wordWeftReadGuideBrowse: undefined });
+            if (document.activeElement !== document.body && document.activeElement?.id !== "main-content") return;
+            const target = document.querySelector<HTMLAnchorElement>(`a[data-read-guide-browse="${saved.link}"]`);
+            if (!target) return;
+            target.focus({ preventScroll: true });
+            requestAnimationFrame(() => revealNavigationResultLabel(target, target, true));
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [path]);
     const page = landingPages[path];
     if (!page) return <NotFoundPage />;
     const details = page as typeof page & { criteria?: [string, string][]; related?: string[] };
@@ -51,10 +76,10 @@ export const DiscoveryLandingPage: React.FC<{ path: string; staticOnly?: boolean
     });
     return <div className="wv-support wv-discovery">
         <div className="wv-support-shell">
-            <header className="wv-discovery-hero"><div><p className="wv-eyebrow">{page.eyebrow}</p><h1 id="ww-discovery-heading" tabIndex={-1} className="scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{page.heading}</h1><p className="wv-lead">{page.intro}</p><div className="wv-actions wv-discovery-hero-actions"><a className="wv-button wv-button-primary" href={nativeStudioChecklist ? "#ww-discovery-steps-title" : page.href}>{nativeStudioChecklist ? "See getting-started steps" : page.cta} <ArrowRight size={18} /></a>{opensStudio && !nativeStudioChecklist && <a className="wv-button wv-button-plain" href="#ww-discovery-steps-title">Jump to getting started</a>}{page.faqs.length > 0 && <a className="wv-button wv-button-plain" href="#ww-discovery-faq-title">Jump to common questions</a>}</div></div><figure className="m-0 min-w-0"><ResilientImage variant="cover" fallbackMessage="Artwork unavailable" src="/design-v2/assets/met-436535.jpg" alt="Golden wheat beneath dark cypress trees and a swirling blue sky" className="wv-discovery-art" /><figcaption className="mt-2 text-sm text-text-muted dark:text-dark-text-muted"><cite>Wheat Field with Cypresses</cite> by Vincent van Gogh. <a href="https://www.metmuseum.org/art/collection/search/436535" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2">View at The Met (opens in a new tab)</a></figcaption></figure></header>
+            <header className="wv-discovery-hero"><div><p className="wv-eyebrow">{page.eyebrow}</p><h1 id="ww-discovery-heading" tabIndex={-1} className="scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{page.heading}</h1><p className="wv-lead">{page.intro}</p><div className="wv-actions wv-discovery-hero-actions"><a className="wv-button wv-button-primary" href={nativeStudioChecklist ? "#ww-discovery-steps-title" : page.href} data-read-guide-browse={path === '/read-online' ? "hero" : undefined} onClick={path === '/read-online' ? event => rememberBrowseLink(event, 'hero') : undefined}>{nativeStudioChecklist ? "See getting-started steps" : page.cta} <ArrowRight size={18} /></a>{opensStudio && !nativeStudioChecklist && <a className="wv-button wv-button-plain" href="#ww-discovery-steps-title">Jump to getting started</a>}{page.faqs.length > 0 && <a className="wv-button wv-button-plain" href="#ww-discovery-faq-title">Jump to common questions</a>}</div></div><figure className="m-0 min-w-0"><ResilientImage variant="cover" fallbackMessage="Artwork unavailable" src="/design-v2/assets/met-436535.jpg" alt="Golden wheat beneath dark cypress trees and a swirling blue sky" className="wv-discovery-art" /><figcaption className="mt-2 text-sm text-text-muted dark:text-dark-text-muted"><cite>Wheat Field with Cypresses</cite> by Vincent van Gogh. <a href="https://www.metmuseum.org/art/collection/search/436535" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2">View at The Met (opens in a new tab)</a></figcaption></figure></header>
             {details.criteria?.length ? <section className="wv-discovery-criteria" aria-labelledby="seo-criteria-title"><div><p className="wv-eyebrow">A practical comparison</p><h2 id="seo-criteria-title">What to check before choosing a platform</h2></div><dl>{details.criteria.map(([term, description]) => <div key={term}><dt>{term}</dt><dd>{description}</dd></div>)}</dl></section> : null}
             <div className="wv-discovery-sections">{page.sections.map(([heading, text]) => <section key={heading}><h2>{heading}</h2><p>{text}</p></section>)}</div>
-            <section className="wv-discovery-steps" aria-labelledby="ww-discovery-steps-title"><h2 id="ww-discovery-steps-title" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Getting started</h2><ol>{page.steps.map((step, index) => <li key={step}><span aria-hidden="true">{(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span>{path === '/read-online' && index === 0 ? <div>{step} <a className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={page.href}>{page.cta}</a></div> : step}</li>)}</ol></section>
+            <section className="wv-discovery-steps" aria-labelledby="ww-discovery-steps-title"><h2 id="ww-discovery-steps-title" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Getting started</h2><ol>{page.steps.map((step, index) => <li key={step}><span aria-hidden="true">{(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span>{path === '/read-online' && index === 0 ? <div>{step} <a className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={page.href} data-read-guide-browse="steps" onClick={event => rememberBrowseLink(event, 'steps')}>{page.cta}</a></div> : step}</li>)}</ol></section>
             <section className="wv-discovery-faq" aria-labelledby="ww-discovery-faq-title"><h2 id="ww-discovery-faq-title" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Before you begin</h2>{page.faqs.map(([question, answer]) => <details className="wv-faq" key={question} open={initialFaqs.includes(question)} onKeyDown={event => {
                 if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                 event.preventDefault();

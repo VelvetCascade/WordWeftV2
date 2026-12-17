@@ -201,6 +201,16 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
     node.children.forEach(reserveFootnoteNumbers);
   };
   if (/data-footnote/i.test(source)) tree.forEach(reserveFootnoteNumbers);
+  const isOnlySpoilerOrSpacing = child => child.type === 'text' ? !decodePreviewText(child.data).trim()
+    : child.type !== 'tag' || isInlineSpoiler(child) || (
+      (['p', 'div', 'br', 'span'].includes(child.name) || emphasisTags.has(child.name))
+      && !isFootnoteNode(child) && child.children.every(isOnlySpoilerOrSpacing)
+    );
+  // An excerpt made entirely of masked inline spoilers has no readable prose.
+  // Distinguish this deliberate limit from an unavailable preview request.
+  if (tree.some(containsSpoiler) && tree.every(isOnlySpoilerOrSpacing)) {
+    return { html: '<p>This preview is hidden to avoid spoilers.</p>', passageTarget: '', spoilersOnly: true };
+  }
   const linkedFootnotes = node => node.type !== 'tag' ? [] : isFootnoteNode(node) ? [node] : node.children.flatMap(linkedFootnotes);
   const project = (node, notes, linkLabel = false, keepLinkBreaks = false) => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
@@ -380,11 +390,6 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
       const body = authoredBody.flatMap(child => project(child, sectionNotes));
       const hasLabel = formattedLabel && plainText(formattedLabel);
       const renderedBody = renderChunks(body);
-      const isOnlySpoilerOrSpacing = child => child.type === 'text' ? !decodePreviewText(child.data).trim()
-        : child.type !== 'tag' || isInlineSpoiler(child) || (
-          (['p', 'div', 'br', 'span'].includes(child.name) || emphasisTags.has(child.name))
-          && !isFootnoteNode(child) && child.children.every(isOnlySpoilerOrSpacing)
-        );
       const onlyWithheldSpoilers = authoredBody.some(containsSpoiler) && authoredBody.every(isOnlySpoilerOrSpacing);
       if (onlyWithheldSpoilers) {
         const heading = hasLabel ? `<strong><bdi dir="auto">${formattedLabel}</bdi></strong><br>` : '';
@@ -633,10 +638,11 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const returnParagraph = previewBody?.passageTarget ? linkedPassageIndex : null;
     const linkedPassageShortcut = previewBody?.passageTarget
       ? `<noscript><p><a class="seo-chapter-jump" href="#${previewBody.passageTarget}">Go to linked passage</a></p></noscript>` : '';
-    const previewUnavailable = preview && !previewText;
+    const previewReadable = Boolean(previewText && !previewBody?.spoilersOnly);
+    const previewUnavailable = preview && !previewReadable;
     const completedStoryEnding = preview && !previewUnavailable && !incompleteChapterList && index === chapters.length - 1
       && typeof book.readingStatus === 'string' && book.readingStatus.trim().toLowerCase() === 'completed';
-    const longPreview = Boolean(previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120);
+    const longPreview = Boolean(previewReadable && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120);
     const longLockedNotes = !preview && plainText(contentNotes).length > 300;
     // The preview service keeps at least one word private. For a one-word
     // chapter an empty excerpt is deliberate, not a failed preview request.
@@ -645,13 +651,13 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     // indivisible block (for example, a table that would exceed the budget).
     const knownEmptyExcerpt = previewUnavailable && chapter.previewWordCount === 0
       && Number.isSafeInteger(chapter.fullWordCount) && chapter.fullWordCount > 1;
-    const canRetryPreview = previewUnavailable && !tooShortToExcerpt && !knownEmptyExcerpt;
+    const canRetryPreview = previewUnavailable && !previewBody?.spoilersOnly && !tooShortToExcerpt && !knownEmptyExcerpt;
     // A shared discussion link must not imply the guest preview is the discussion.
-    const discussionReadingTarget = previewText || canRetryPreview
+    const discussionReadingTarget = previewReadable || canRetryPreview
       ? contentNotes ? 'seo-discussion-content-notes' : 'seo-discussion-preview'
       : 'reader-sign-in-heading';
     const discussionFallback = discussionRequested
-      ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-discussion-preview-help"><h2 id="seo-discussion-preview-help">Chapter discussion needs JavaScript</h2><p>Enable JavaScript and reload to open this chapter’s discussion.</p><a class="seo-chapter-jump" href="#${discussionReadingTarget}">${previewText ? 'Read the preview instead' : canRetryPreview ? 'See preview recovery options' : 'See reading options'}</a></aside></noscript>`
+      ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-discussion-preview-help"><h2 id="seo-discussion-preview-help">Chapter discussion needs JavaScript</h2><p>Enable JavaScript and reload to open this chapter’s discussion.</p><a class="seo-chapter-jump" href="#${discussionReadingTarget}">${previewReadable ? 'Read the preview instead' : canRetryPreview ? 'See preview recovery options' : 'See reading options'}</a></aside></noscript>`
       : '';
     const discussionReadingAttrs = (target, classes) => discussionRequested && discussionReadingTarget === target
       ? ` class="${classes} scroll-mt-24" id="${target}" tabindex="-1"` : ` class="${classes}"`;

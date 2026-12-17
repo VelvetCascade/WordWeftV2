@@ -795,7 +795,11 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     setImageUploadProgress(20 + Math.round(providerProgress * 0.8));
                 });
             }
-            if (editor && !editor.isDestroyed && res?.url && imageInsertRef.current !== null) {
+            if (typeof res?.url !== 'string' || !res.url.trim()) {
+                setImageUploadError('The upload returned no image address. No image was inserted. Your cropped image is still available to retry.');
+                return;
+            }
+            if (editor && !editor.isDestroyed && imageInsertRef.current !== null) {
                 const insertion = imageInsertRef.current;
                 const writingCursor = editor.state.selection.getBookmark();
                 imageInsertRef.current = null;
