@@ -33,7 +33,8 @@
 }
 
 @media (max-width: 400px) {
-  .ww-writer-v2 .ww-funnel-table thead th:first-child { width: 96px !important; }
+  /* Keep the narrowest layout, but use spare room for readable chapter names on wider phones. */
+  .ww-writer-v2 .ww-funnel-table thead th:first-child { width: clamp(96px, 50vw - 64px, 136px) !important; }
   .ww-writer-v2 .ww-funnel-table :is(th, td) { padding-inline: 5px; }
   .ww-writer-v2 .ww-funnel-table :is(thead, tbody) tr > :nth-child(5),
   .ww-writer-v2 .ww-funnel-table :is(thead, tbody) tr > :nth-child(6) {
