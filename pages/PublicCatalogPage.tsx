@@ -48,7 +48,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const refreshPath = useRef<string | null>(null);
     const [jumpError, setJumpError] = useState(false);
     const [alreadyThere, setAlreadyThere] = useState(false);
-    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null; keyboard: boolean; byline?: boolean; bylineChanged?: boolean } | null>(null);
+    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null; bookId: string; bylineHref?: string | null; keyboard: boolean; byline?: boolean; bylineChanged?: boolean } | null>(null);
     const returnedStoryNotice = useRef<HTMLParagraphElement>(null);
     const keyboardPageJumpButton = useRef<HTMLButtonElement | null>(null);
     const unavailableHere = returnedStoryUnavailable?.path === path ? returnedStoryUnavailable : null;
@@ -152,7 +152,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             const keyboard = destination.keyboard !== false;
             if (!target) {
                 setReturnedStoryUnavailable({ path, nearBookId: storyTarget?.dataset.catalogStory ?? fallbackCard?.dataset.catalogStory ?? null,
-                    keyboard, byline, bylineChanged: Boolean(authorTarget) });
+                    bookId: destination.bookId, bylineHref: destination.bylineHref, keyboard, byline, bylineChanged: Boolean(authorTarget) });
                 return;
             }
             if (!target.isConnected || document.activeElement !== document.body) return;
@@ -233,11 +233,21 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                             const cards = [...catalog.current.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]')];
                             const index = cards.findIndex(link => link.dataset.catalogStory === bookId);
                             setReturnedStoryUnavailable({
-                                path, keyboard: true, byline, bylineChanged,
+                                path, bookId, bylineHref: byline ? active.getAttribute('href') : null, keyboard: true, byline, bylineChanged,
                                 nearBookId: refreshedBook?.id ?? books[Math.min(Math.max(0, index), books.length - 1)]?.id ?? null,
                             });
                         }
                     }
+                }
+                if (preserveCards) {
+                    setReturnedStoryUnavailable(previous => {
+                        if (!previous || previous.path !== path) return previous;
+                        const match = books.find(book => book.id === previous.bookId);
+                        if (!match) return previous;
+                        if (!previous.byline) return null;
+                        const authorId = publicBookAuthor(match)?.id;
+                        return authorId && authorPath(authorId) === previous.bylineHref ? null : previous;
+                    });
                 }
                 setData(previous => {
                     if (!preserveCards || !visible.incompleteStories || previous?.loadedCatalogPath !== path) return visible;
