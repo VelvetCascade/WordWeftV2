@@ -1379,7 +1379,19 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
     }, [activeView, activeShelf.id, query]);
     const renderedShelfBooks = reviewingSelection ? shelfBooks : shelfBooks.slice(0, visibleBookCount);
-    const hasAvailableSearchMatch = hasSearchQuery && renderedShelfBooks.some(book => !isUnavailableSavedDraft(book, user.id));
+    const hasAvailableSearchMatch = hasSearchQuery && shelfBooks.some(book => !isUnavailableSavedDraft(book, user.id));
+    const pendingSearchMatch = React.useRef<{ id: string; query: string; shelfId: string; view: LibraryView } | null>(null);
+    React.useLayoutEffect(() => {
+        const pending = pendingSearchMatch.current;
+        if (!pending) return;
+        pendingSearchMatch.current = null;
+        if (pending.query !== query || pending.shelfId !== activeShelf.id || pending.view !== activeView
+            || document.activeElement !== bookSearchInputRef.current) return;
+        const match = libraryBookListRef.current?.querySelector<HTMLAnchorElement>(
+            `a.ww-library-book-title[data-library-story="${CSS.escape(pending.id)}"]`);
+        match?.focus({ preventScroll: true });
+        match?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [query, activeShelf.id, activeView, visibleBookCount]);
     const hasUnavailableSearchMatch = hasSearchQuery && renderedShelfBooks.some(book => isUnavailableSavedDraft(book, user.id));
     const canJumpToEmptySearch = hasSearchQuery && shelfBooks.length === 0 &&
         (activeView === 'all' || (!isProgressLoading && !loadError));
@@ -1606,6 +1618,15 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 }} onKeyDown={event => {
                     if (!reviewingSelection && (event.key === 'Enter' || event.key === 'ArrowDown') && query.trim() && composingQuery === null && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                         const first = libraryBookListRef.current?.querySelector<HTMLAnchorElement>('a[data-library-story]');
+                        if (!first && hasAvailableSearchMatch) {
+                            const index = shelfBooks.findIndex(book => !isUnavailableSavedDraft(book, user.id));
+                            if (index >= renderedShelfBooks.length) {
+                                event.preventDefault();
+                                pendingSearchMatch.current = { id: shelfBooks[index].id, query, shelfId: activeShelf.id, view: activeView };
+                                setVisibleBookCount(Math.min(shelfBooks.length, Math.ceil((index + 1) / LIBRARY_BATCH_SIZE) * LIBRARY_BATCH_SIZE));
+                                return;
+                            }
+                        }
                         const unavailable = libraryBookListRef.current?.querySelector<HTMLElement>('[data-library-unavailable-title]');
                         const target = first ?? unavailable ?? (event.key === 'Enter' && canJumpToEmptySearch ? shelfResultsHeading.current : null);
                         if (target) {

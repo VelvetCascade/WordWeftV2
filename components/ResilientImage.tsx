@@ -4,6 +4,7 @@ type ResilientImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'
     src?: string | null;
     fallbackLabel?: string;
     fallbackMessage?: string;
+    hideFailedDecoration?: boolean;
     variant?: 'avatar' | 'cover';
 };
 
@@ -31,6 +32,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     className = '',
     fallbackLabel,
     fallbackMessage,
+    hideFailedDecoration = false,
     variant = 'avatar',
     loading = 'lazy',
     decoding = 'async',
@@ -42,6 +44,11 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
     useEffect(() => setFailed(!src), [src]);
 
     if (failed) {
+        if (hideFailedDecoration) {
+            // Keep an authored bookmark location without adding a visual or
+            // announced error for an image that was deliberately decorative.
+            return props.id ? <span id={props.id} aria-hidden="true" className="inline-block h-0 w-0" /> : null;
+        }
         const readable = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
         const label = readable(fallbackLabel) ? fallbackLabel : readable(alt) ? alt : 'WordWeft';
         const message = readable(fallbackMessage) ? fallbackMessage : undefined;
@@ -83,7 +90,8 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
 /** A failed manuscript illustration should not hide its text description. */
 export const ChapterIllustration = (image: React.ImgHTMLAttributes<HTMLImageElement>) => {
     const alt = typeof image.alt === 'string' ? image.alt.trim() : '';
-    return <ResilientImage {...image} variant="cover" alt={alt} loading={image.loading ?? 'eager'}
+    const decorative = typeof image.alt === 'string' && !alt && !image['aria-label']?.trim() && !image['aria-labelledby']?.trim();
+    return <ResilientImage {...image} variant="cover" alt={alt} loading={image.loading ?? 'eager'} hideFailedDecoration={decorative}
         className={`${image.className ?? ''} reader-content-illustration`}
         fallbackMessage={alt ? `Illustration unavailable: ${alt}` : 'Illustration unavailable'} />;
 };

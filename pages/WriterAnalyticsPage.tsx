@@ -680,6 +680,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             const heading = document.getElementById('chapter-journey-heading');
                             if (!heading) return;
                             event.preventDefault();
+                            navigatePath(routePath() + "#" + heading.id, true);
                             heading.focus({ preventScroll: true });
                             heading.scrollIntoView({ block: 'start', behavior: 'instant' });
                         }}>Jump to chapter journey</a>
@@ -688,6 +689,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                             const heading = document.getElementById(id);
                             if (!heading) return;
                             event.preventDefault();
+                            navigatePath(routePath() + "#" + heading.id, true);
                             heading.focus({ preventScroll: true });
                             heading.scrollIntoView({ block: 'start', behavior: 'instant' });
                         }}>{label}</a>)}
