@@ -776,8 +776,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                 const ownedTitle = ownedStory?.title;
                                                 const ownedChapters = Array.isArray(ownedStory?.chapters) ? ownedStory.chapters : [];
                                                 const knownPosition = ownedChapters.findIndex(chapter => chapter.id === row.chapterId);
-                                                const hasUnmeasuredLaterRelease = knownPosition >= 0
-                                                    && ownedChapters.slice(knownPosition + 1).some(chapter => chapter.status === 'published');
+                                                const laterOwnedChapters = knownPosition >= 0 ? ownedChapters.slice(knownPosition + 1) : [];
+                                                const hasUnmeasuredLaterRelease = laterOwnedChapters.some(chapter => chapter.status === 'published');
+                                                const hasUnconfirmedLaterRelease = laterOwnedChapters.some(chapter =>
+                                                    chapter.status !== 'draft' && chapter.status !== 'scheduled' && chapter.status !== 'published');
                                                 const storyTitle = analyticsReadableTitle(storyOptions.find(story => story.bookId === row.bookId)?.title)
                                                     || analyticsReadableTitle(ownedTitle) || 'Story unavailable';
                                                 const nextChapter = knownPosition >= 0 ? ownedChapters[knownPosition + 1] : undefined;
@@ -791,7 +793,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (ownedStory?.studioChapterRosterIncomplete ? 'Next chapter availability unconfirmed' : hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : nextIsScheduled ? 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (ownedStory?.studioChapterRosterIncomplete ? 'Next chapter availability unconfirmed' : hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : hasUnconfirmedLaterRelease ? 'Next release unknown' : nextIsScheduled ? 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
