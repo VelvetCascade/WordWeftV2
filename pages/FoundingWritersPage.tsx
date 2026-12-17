@@ -631,7 +631,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                     }} /><em id="fw-synopsis-length">{form.storyDescription.length.toLocaleString()} / {synopsisLimit.toLocaleString()} characters</em>{synopsisTooLong && <span id="fw-synopsis-overflow" className="fw-form-error fw-field-error" role="status">Your full synopsis is still here. Shorten it to 1,000 characters before reviewing.</span>}{blankText('storyDescription')}</label>
                     <div className="fw-sample-group fw-field-wide">
                       <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
-                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" className="scroll-mt-[112px]" ref={chapterFileInput} required={!chapterFile} type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError && !chapterFile || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onChange={event => {
+                      <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" className="scroll-mt-[112px]" ref={chapterFileInput} required={!chapterFile} type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError && !chapterFile || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onInvalid={event => {
+                        const field = event.currentTarget;
+                        if (!field.validity.valueMissing || field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
+                        event.preventDefault();
+                        setChapterFileError(previous => previous || 'Choose your chapter file before reviewing the application.');
+                        requestAnimationFrame(() => {
+                          if (!field.isConnected || !field.validity.valueMissing) return;
+                          field.focus({ preventScroll: true });
+                          revealFoundingFormFeedback(field, 'fw-upload-error');
+                        });
+                      }} onChange={event => {
                         const file = event.currentTarget.files?.[0] ?? null;
                         const error = !file ? '' : file.size === 0 ? 'This chapter file is empty. Choose a file with your chapters.'
                           : file.size > 5 * 1024 * 1024 ? 'This chapter file is over 5 MB. Choose a smaller file.'

@@ -1401,7 +1401,15 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const publishNeedsText = !isLoadingContent && !contentLoadError && wordCount === 0;
     const titleBlock = <div className="ww-editor-title-block">
         <span>{chapterNumberCaption} · {chapter?.status === 'published' ? 'Published' : chapter?.status === 'scheduled' ? 'Scheduled' : hasKnownChapterVisibility ? 'Private draft' : 'Visibility unavailable'}</span>
-        <textarea ref={attachTitleField} dir="auto" rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={event => {
+        <textarea ref={attachTitleField} dir="auto" rows={1} value={title} onChange={event => handleTitleChange(event.target.value.replace(/[\r\n]+/g, ' '))} onPaste={event => {
+            const raw = event.clipboardData.getData('text/plain');
+            const singleLine = raw.replace(/[\r\n]+/g, ' ');
+            if (singleLine === raw) return;
+            event.preventDefault();
+            const field = event.currentTarget;
+            field.setRangeText(singleLine, field.selectionStart, field.selectionEnd, 'end');
+            handleTitleChange(field.value);
+        }} onKeyDown={event => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             const field = manuscriptStage.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
             if (field) {
