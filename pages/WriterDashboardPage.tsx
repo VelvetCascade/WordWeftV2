@@ -247,8 +247,15 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const published = allBooks.filter(book => book.publicationStatus === 'published');
     const inboxStory = published.find(book => book.id === inboxBookId);
     const inboxStoryTitle = inboxStory ? studioStoryTitle(inboxStory.title) : null;
+    const threadScope = new URLSearchParams(window.location.search);
+    const threadBook = threadScope.get('threadBook');
+    const threadChapter = threadScope.get('threadChapter');
     const allCommentTargets = useMemo(() => writerCommentTargets(allBooks, true), [allBooks]);
-    const initialCommentTargets = useMemo(() => allCommentTargets.filter(target => target.commentCount !== 0), [allCommentTargets]);
+    // A scoped inbox link should check its own published chapter, even if the summary says zero.
+    const checkLinkedChapter = view === 'comments' && !!inboxThread && !!threadBook && !!threadChapter;
+    const initialCommentTargets = useMemo(() => allCommentTargets.filter(target => target.commentCount !== 0
+        || (checkLinkedChapter && target.bookId === threadBook && target.chapterId === threadChapter)),
+    [allCommentTargets, checkLinkedChapter, threadBook, threadChapter]);
     const includeReportedEmpty = checkReportedEmptyFor === currentUser.id;
     const uncheckedChapterCount = includeReportedEmpty ? 0 : allCommentTargets.length - initialCommentTargets.length;
     const commentTargets = includeReportedEmpty ? allCommentTargets : initialCommentTargets;
@@ -599,9 +606,6 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         if (!target) setReturnedThreadUnavailable(true);
         if (document.activeElement === document.body || document.activeElement === heading) (target ?? heading as HTMLElement | null)?.focus();
     }, [view, commentsLoading, resolvedConversationSource, commentsSourceKey, commentsError, inboxComments, currentUser.id]);
-    const threadScope = new URLSearchParams(window.location.search);
-    const threadBook = threadScope.get('threadBook');
-    const threadChapter = threadScope.get('threadChapter');
     const inboxThreadKey = inboxThread ? JSON.stringify([currentUser.id, inboxThread, threadBook, threadChapter]) : '';
     const linkedThread = inboxThread && resolvedConversationSource === commentsSourceKey
         ? filterWriterComments(comments, currentUser.id, 'all', '', null, repliesByThread).find(comment => comment.id === inboxThread && (!threadBook || comment.bookId === threadBook) && (!threadChapter || comment.chapterId === threadChapter))
@@ -954,7 +958,8 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     <p id="writer-inbox-unchecked-chapters">{uncheckedChapterCount.toLocaleString()} published {uncheckedChapterCount === 1 ? 'chapter reports' : 'chapters report'} zero comments and {uncheckedChapterCount === 1 ? 'hasn’t' : 'haven’t'} been checked.</p>
                     <button type="button" aria-describedby="writer-inbox-unchecked-chapters" onClick={checkReportedEmptyChapters}>Check for reader comments</button>
                 </div>}
-                {inboxThread && !commentsLoading && resolvedConversationSource === commentsSourceKey && !linkedThread && <p ref={missingInboxThreadNotice} tabIndex={-1} className="mb-3 rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{commentsError || incompleteInboxRoster ? 'This conversation isn’t in the results loaded so far.' : 'This conversation is no longer available in your inbox. You can still browse your other conversations.'}</p>}
+                {inboxThread && !commentsLoading && resolvedConversationSource === commentsSourceKey && !linkedThread && <p ref={missingInboxThreadNotice} tabIndex={-1} className="mb-3 rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{commentsError || incompleteInboxRoster || (uncheckedChapterCount > 0 && !initialCommentTargets.some(target =>
+                    checkLinkedChapter && target.bookId === threadBook && target.chapterId === threadChapter)) ? 'This conversation isn’t in the results loaded so far.' : 'This conversation is no longer available in your inbox. You can still browse your other conversations.'}</p>}
                 {movedReply?.scope === replyScope && inboxFilter === 'unanswered' && <div className="mb-4 rounded-lg border p-4">
                     <p role="status">Reply posted. This conversation moved to Replied.</p>
                     <button type="button" className="ww-studio-text-link" onClick={event => {
