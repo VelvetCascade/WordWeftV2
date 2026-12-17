@@ -478,7 +478,15 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'}
           onChange={event => { setTitlePasteWarning(0); patch({ title: event.target.value }); }}
           onPaste={event => {
-            setTitlePasteWarning(pasteSingleLineWithinLimit(event, POST_TITLE_LIMIT, title => patch({ title })));
+            const excess = pasteSingleLineWithinLimit(event, POST_TITLE_LIMIT, title => patch({ title }));
+            setTitlePasteWarning(excess);
+            const field = event.currentTarget;
+            const panel = field.closest<HTMLElement>('.community-modal');
+            if (excess > 0 && panel) {
+              revealPlanningFieldFeedback(field, titlePasteWarningId, {
+                element: panel, stickyStart: '.community-modal-header',
+              });
+            }
           }} />
         <small id={titleLengthId}>{draft.title.length.toLocaleString()}/{POST_TITLE_LIMIT.toLocaleString()} characters</small>
         {titlePasteWarning > 0 && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten the copied text by {titlePasteWarning.toLocaleString()} {titlePasteWarning === 1 ? 'character' : 'characters'} to fit.</small>}

@@ -1517,3 +1517,16 @@ a.wv-catalog-author:hover { color:var(--support-umber); text-decoration:underlin
 @media (max-height:340px) {
   .wv-hooks .wv-hook-reaction-error { padding:4px 10px; font-size:13px; line-height:1.35; }
 }
+
+/* Show the complete credited painting, not a crop that changes with screen width. */
+.wv-discovery .wv-discovery-art {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 350px;
+  margin-inline: auto;
+  object-fit: contain;
+}
+.wv-discovery .wv-discovery-hero figure:has(> .wv-discovery-art) figcaption {
+  text-align: center;
+}
