@@ -148,11 +148,7 @@ const CharacterDemo = () => {
         const button = mentionButton.current;
         if (!button) return;
         button.focus({ preventScroll: true });
-        const bounds = button.getBoundingClientRect();
-        const safeBottom = window.innerHeight - (window.matchMedia('(max-width: 767px)').matches ? 68 : 12);
-        if (bounds.top < 96 || bounds.bottom > safeBottom) {
-            button.scrollIntoView({ block: 'center', behavior: 'instant' });
-        }
+        revealFeatureRegion(button);
     }, [open]);
     const toggleCharacter = () => {
         const next = !open;
