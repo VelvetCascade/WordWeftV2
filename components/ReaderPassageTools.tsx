@@ -97,6 +97,11 @@ export const ReaderPassageTools: React.FC<{
         setQueryComposition(null);
     };
     const [findPage, setFindPage] = useState(0);
+    const pendingFindPage = useRef<{ page: number; trigger: HTMLButtonElement } | null>(null);
+    const showFindPage = (page: number, trigger: HTMLButtonElement) => {
+        pendingFindPage.current = { page, trigger };
+        setFindPage(page);
+    };
     const findInputRef = useRef<HTMLInputElement>(null);
     const privateNoteRef = useRef<HTMLTextAreaElement>(null);
     const findResultsRef = useRef<HTMLDivElement>(null);
@@ -291,6 +296,28 @@ export const ReaderPassageTools: React.FC<{
     useEffect(() => { setFindPage(0); resetQueryComposition(); }, [chapterId]);
     useEffect(() => { if (!open) resetQueryComposition(); }, [open]);
     useEffect(() => { if (findResultsRef.current) findResultsRef.current.scrollTop = 0; }, [query, activeFindPage]);
+    useLayoutEffect(() => {
+        const request = pendingFindPage.current;
+        if (!request) return;
+        pendingFindPage.current = null;
+        const panel = ref.current;
+        const results = findResultsRef.current;
+        const first = results?.querySelector('button');
+        if (!open || request.page !== activeFindPage || !panel || !results || !first) return;
+        results.scrollTop = 0;
+        const viewport = window.visualViewport;
+        const frame = panel.getBoundingClientRect();
+        const top = Math.max(frame.top, panel.querySelector('header')?.getBoundingClientRect().bottom ?? frame.top, viewport?.offsetTop ?? 0) + 6;
+        const bottom = Math.min(frame.bottom, (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight)) - 6;
+        if (bottom <= top) return;
+        const row = first.getBoundingClientRect();
+        const shift = Math.min(row.bottom, row.top + bottom - top) - bottom;
+        if (shift <= 0) return;
+        if (document.activeElement === request.trigger && request.trigger.getBoundingClientRect().top - shift < top) {
+            first.focus({ preventScroll: true });
+        }
+        panel.scrollBy({ top: shift, behavior: 'instant' });
+    }, [activeFindPage, open, ref]);
     const editPassageSearch = () => {
         const search = findInputRef.current;
         if (!search) return;
@@ -477,10 +504,10 @@ export const ReaderPassageTools: React.FC<{
                 {!matches.length && <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={editPassageSearch}>Edit passage search</button>}
                 {maxFindPage > 0 && <nav aria-label="Passage search pages" className="my-2 flex flex-wrap gap-2">
                     <p id="reader-find-page-position" className="basis-full">Page {(activeFindPage + 1).toLocaleString()} of {(maxFindPage + 1).toLocaleString()}</p>
-                    {maxFindPage > 1 && <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(0); }}>First matches</button>}
-                    <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={() => { if (activeFindPage > 0) setFindPage(activeFindPage - 1); }}>Previous matches</button>
-                    <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(activeFindPage + 1); }}>Next matches</button>
-                    {maxFindPage > 1 && <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={() => { if (activeFindPage < maxFindPage) setFindPage(maxFindPage); }}>Last matches</button>}
+                    {maxFindPage > 1 && <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={event => { if (activeFindPage > 0) showFindPage(0, event.currentTarget); }}>First matches</button>}
+                    <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === 0} onClick={event => { if (activeFindPage > 0) showFindPage(activeFindPage - 1, event.currentTarget); }}>Previous matches</button>
+                    <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={event => { if (activeFindPage < maxFindPage) showFindPage(activeFindPage + 1, event.currentTarget); }}>Next matches</button>
+                    {maxFindPage > 1 && <button type="button" className="border border-[var(--reader-line)] aria-disabled:opacity-50" aria-describedby="reader-find-page-position" aria-controls="reader-find-results" aria-disabled={activeFindPage === maxFindPage} onClick={event => { if (activeFindPage < maxFindPage) showFindPage(maxFindPage, event.currentTarget); }}>Last matches</button>}
                     <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={editPassageSearch}>Edit passage search</button>
                 </nav>}
                 <div id="reader-find-results" ref={findResultsRef} role={matches.length ? "region" : undefined} aria-label={matches.length ? "Matching passages" : undefined} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => {
