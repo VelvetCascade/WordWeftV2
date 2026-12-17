@@ -126,6 +126,16 @@ const knownLibraryTimestamp = (value: unknown): number => {
     return Number.isFinite(parsed) && parsed <= Date.now() + 60_000 ? parsed : NaN;
 };
 const knownLibraryReadTime = knownLibraryTimestamp;
+const knownLibraryAddedTime = (value: unknown): number => {
+    const day = typeof value === 'string' ? value.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return knownLibraryTimestamp(value);
+    const stamp = new Date(`${day}T00:00:00Z`);
+    if (!Number.isFinite(stamp.getTime()) || stamp.toISOString().slice(0, 10) !== day) return NaN;
+    // The service records its own LocalDate. That date can already be
+    // tomorrow for the reader, but not ahead of the world's latest day.
+    const latestPossibleDay = new Date(Date.now() + 14 * 60 * 60_000).toISOString().slice(0, 10);
+    return day <= latestPossibleDay ? stamp.getTime() : NaN;
+};
 const knownLibraryReadMonth = (value: unknown): string | null => {
     const month = typeof value === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(value.trim()) ? value.trim() : null;
     if (!month) return null;
@@ -1079,8 +1089,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             if ((a === null) !== (b === null)) return a === null ? 1 : -1;
             return (b ?? 0) - (a ?? 0);
         }
-        const leftAdded = knownLibraryTimestamp(left.addedDate);
-        const rightAdded = knownLibraryTimestamp(right.addedDate);
+        const leftAdded = knownLibraryAddedTime(left.addedDate);
+        const rightAdded = knownLibraryAddedTime(right.addedDate);
         const leftKnown = Number.isFinite(leftAdded);
         const rightKnown = Number.isFinite(rightAdded);
         if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
