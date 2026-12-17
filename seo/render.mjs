@@ -585,7 +585,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const noindex = preview || (!!host && host !== new URL(SITE_ORIGIN).host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1'));
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) };
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
-  const error = (status, title, message, { backToFirstPage = false, chapterListPath = null, searchCollection = false, retryLabel = 'Try again' } = {}) => {
+  const error = (status, title, message, { backToFirstPage = false, chapterListPath = null, chapterPreviewPath = null, searchCollection = false, retryLabel = 'Try again' } = {}) => {
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
     // Change the query on retries so browsers make a request rather than only following the same fragment.
@@ -605,8 +605,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
     const collectionSearch = searchCollection && route.value
       ? `<a class="seo-recovery-browse" href="/search?q=${h(encodeURIComponent(catalogDisplayLabel(route.value)))}"><span>Search for <bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi><noscript> (needs JavaScript)</noscript></span></a>` : '';
+    const previewLink = chapterPreviewPath ? `<a class="seo-recovery-browse" href="${h(chapterPreviewPath)}">Read an available preview</a>` : '';
     const recoveryLinks = status === 404
-      ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${actionPath === '/category' ? '' : browseLink}${collectionSearch}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
+      ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${previewLink}${actionPath === '/category' ? '' : browseLink}${collectionSearch}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
       : status === 503 && route.kind === 'catalog' && route.path === '/category' && route.page === 1
         ? '<nav class="seo-story-actions" aria-label="Other ways to recover"><a class="seo-recovery-browse" href="/read-online">Open the reading guide</a><a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>'
       : canRecoverPrevious
@@ -690,8 +691,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     if (['book', 'chapter', 'legacy-chapter'].includes(route.kind)) {
       data = await fetchJson(`/book/${segment(route.id)}${route.kind === 'chapter' ? `?chapterId=${segment(route.chapterId)}` : ''}`);
       if (!data || !isPublicBook(data) || !publicChapters(data).some(ch => typeof ch.id === 'string' && ch.id.trim())) return error(404, 'Story unavailable', 'This story is not publicly available.');
+      const availablePreview = publicChapters(data).find(chapter =>
+        chapter.access === 'PREVIEW' && typeof chapter.id === 'string' && chapter.id.trim());
       const unavailableChapter = (message = 'This chapter is not publicly available. You can still browse this story’s published chapters.') => error(404, 'Chapter unavailable', message, {
         chapterListPath: bookPath(route.id) + '?tab=chapters#published-chapters',
+        chapterPreviewPath: availablePreview ? chapterPath(route.id, availablePreview.id) : null,
       });
       if (route.kind === 'legacy-chapter') {
         const chapter = publicChapters(data)[route.index];

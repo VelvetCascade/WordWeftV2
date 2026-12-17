@@ -149,6 +149,37 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   }, [viewerId]);
   useEffect(() => { setMembershipErrors({}); setJoining([]); }, [viewerId]);
   const circle = circles.find(item => item.slug === circleSlug);
+  const mobileRules = useRef<HTMLDetailsElement>(null);
+  const rememberRulesPolicy = (event: React.MouseEvent<HTMLDetailsElement>) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href="/safety"]') : null;
+    if (!circle || !event.currentTarget.open || !link || event.defaultPrevented || event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (entryId) updateHistoryState({ wordWeftCommunityRulesReturn: {
+      entryId, circleId: circle.id, path: communityJourneyPath(), viewerId: viewerId ?? null,
+      keyboard: event.detail === 0 && document.activeElement === link,
+    } });
+  };
+  useLayoutEffect(() => {
+    const state = readHistoryState();
+    const saved = state.wordWeftCommunityRulesReturn;
+    const rules = mobileRules.current;
+    if (!circle || !rules?.getClientRects().length || !isCurrentHistoryTraversal() || !saved ||
+        saved.entryId !== state.wordWeftEntryId || saved.circleId !== circle.id ||
+        saved.path !== communityJourneyPath() || saved.viewerId !== (viewerId ?? null)) return;
+    rules.open = true;
+    updateHistoryState({ wordWeftCommunityRulesReturn: undefined });
+    if (!saved.keyboard) return;
+    const frame = requestAnimationFrame(() => {
+      if (!rules.isConnected || !rules.open) return;
+      const active = document.activeElement;
+      if (active !== document.body && active !== communityTitle.current) return;
+      const link = rules.querySelector<HTMLAnchorElement>('a[href="/safety"]');
+      link?.focus({ preventScroll: true });
+      link?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [circle?.id, circleSlug, query, viewerId]);
   const circleUnconfirmed = !!circleSlug && !circle && partialDirectoryStatus !== 'none';
   const retryCircleDirectory = (partial: boolean, trigger: HTMLButtonElement | null) => {
     if (loadingCircles || partialDirectoryStatus === 'checking') return;
@@ -431,7 +462,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
             aria-disabled={partialDirectoryStatus === 'checking' || undefined} aria-busy={partialDirectoryStatus === 'checking' || undefined}
             onClick={event => retryDirectoryFromFeed(event, true)}>Retry missing circles</button>
         </div>}
-        {circle && <details key={circle.id} className="community-compact-rules" onKeyDown={event => {
+        {circle && <details key={circle.id} ref={mobileRules} onClick={rememberRulesPolicy} className="community-compact-rules" onKeyDown={event => {
           if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
               event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
           event.preventDefault();
