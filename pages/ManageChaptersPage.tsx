@@ -1057,7 +1057,6 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const currentImportFailureScope = useRef(importFailureScope);
     currentImportFailureScope.current = importFailureScope;
     useEffect(() => { setFailedImport(null); }, [importFailureScope]);
-    const [isNavigatingNewChapter, setIsNavigatingNewChapter] = useState(false);
     const [pendingAction, setPendingAction] = useState<string | null>(null);
     const [chapterActionError, setChapterActionError] = useState<{ bookId: string; ownerId: string; chapterId: string; text: string; failedMoveTitle?: string } | null>(null);
     useEffect(() => { setChapterActionError(null); }, [bookId, currentUser.id, activeTab]);
@@ -1159,11 +1158,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
     useEffect(() => () => releaseImportNavigationLockRef.current?.(), []);
 
-    const handleNewChapterClick = () => {
-        if (isNavigatingNewChapter) return;
-        setIsNavigatingNewChapter(true);
-        window.location.hash = `/write/book/${bookId}/chapter/new/edit`;
-    };
+    const newChapterHref = `/write/book/${encodeURIComponent(bookId)}/chapter/new/edit`;
 
     const book = currentUser.writtenBooks?.find(b => b?.id === bookId);
 
@@ -1787,7 +1782,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         <div className="ww-manage-book-page">
             <header className="ww-studio-pagehead ww-manage-heading">
                 <span className="ww-studio-eyebrow">{activeTab === 'chapters' ? 'Your story' : <bdi dir="auto" className="[overflow-wrap:anywhere]">{workspaceStoryTitle}</bdi>}</span>
-                <div><div><h1 ref={importReturnHeading} tabIndex={-1} dir="auto" className="[overflow-wrap:anywhere]">{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <button className="ww-studio-primary" onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>New chapter <Plus size={19} /></button>}</div>
+                <div><div><h1 ref={importReturnHeading} tabIndex={-1} dir="auto" className="[overflow-wrap:anywhere]">{workspaceTitle}</h1><p>{workspaceDescription}</p></div>{activeTab === 'chapters' && <a className="ww-studio-primary" href={newChapterHref}>New chapter <Plus size={19} aria-hidden="true" /></a>}</div>
             </header>
             {errorMsg && <div className="ww-manage-error" role="alert">{errorMsg}</div>}
             {failedImport?.scope === importFailureScope && <div className="ww-manage-error">
@@ -1982,9 +1977,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     <span>01</span>
                                     <h3>Every story starts with a blank page.</h3>
                                     <p>Create the opening chapter. It stays private until you decide to publish it.</p>
-                                    <button onClick={handleNewChapterClick} disabled={isNavigatingNewChapter}>
-                                        Start the first chapter <span>→</span>
-                                    </button>
+                                    <a className="ww-studio-primary" href={newChapterHref}>
+                                        Start the first chapter <span aria-hidden="true">→</span>
+                                    </a>
                                 </div>
                             )}
                         </div>
