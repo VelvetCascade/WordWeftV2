@@ -199,7 +199,14 @@ const chapterPreviewParagraphs = content => {
       const label = href && plainText(node.children.flatMap(child => project(child, undefined, true)).filter(part => typeof part === 'string').join(''));
       if (label) {
         changed = true;
-        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto">${paragraphOptions.formatText(label)}</a>`)];
+        // Unlike a chapter bookmark, a deliberately new-tab external
+        // reference should not replace the chapter the reader has open.
+        const opensNewTab = node.attribs.target?.trim().toLowerCase() === '_blank'
+          && !Object.hasOwn(node.attribs, 'download') && /^https?:\/\//i.test(href)
+          && new URL(href).origin !== SITE_ORIGIN;
+        const newTabAttrs = opensNewTab ? ' target="_blank" rel="noopener noreferrer"' : '';
+        const newTabNote = opensNewTab ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false" class="inline-block align-baseline"><path d="M2 10L10 2M5 2h5v5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="sr-only"> (opens in a new tab)</span>' : '';
+        return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto"${newTabAttrs}>${paragraphOptions.formatText(label)}${newTabNote}</a>`)];
       }
     }
     if (node.name === 'blockquote') {
