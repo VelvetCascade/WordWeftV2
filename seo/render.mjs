@@ -648,7 +648,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const portfolioTarget = firstPageLink && route.kind === 'author' ? '#author-published-stories' : '';
     const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path + portfolioTarget : chapterListPath || '';
     const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath && !canRetry ? 'View published chapters' : retryLabel;
-    const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${h(actionLabel)}</a></p>` : '';
+    const retryCollectionLabel = canRetry && route.kind === 'catalog' && route.filter ? visibleCatalogLabel(route.value) : '';
+    const retryCollectionContext = retryCollectionLabel
+      ? `<p id="seo-collection-retry-context">${route.filter === 'tag' ? 'Tag' : 'Genre'}: <bdi dir="auto">${h(retryCollectionLabel)}</bdi>${route.page > 1 ? ` · Page ${route.page.toLocaleString('en')}` : ''}</p>`
+      : '';
+    const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}"${retryCollectionContext ? ' aria-describedby="seo-collection-retry-context"' : ''}>${h(actionLabel)}</a></p>` : '';
     const canRecoverPrevious = status === 503 && route.kind === 'catalog' && (route.page > 2 || (route.page === 2 && route.path !== '/category'));
     const previousPage = (firstPageLink && ['catalog', 'author'].includes(route.kind) && route.page > 2) || canRecoverPrevious ? route.page - 1 : null;
     const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + (previousPage === 1 ? '' : '?page=' + previousPage) + portfolioTarget)}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
@@ -665,7 +669,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       : canRetry && chapterListPath
         ? `<nav class="seo-story-actions" aria-label="Other ways to recover"><a class="seo-recovery-browse" href="${h(chapterListPath)}">View published chapters</a>${browseLink}</nav>`
         : browseLink;
-    return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}${recoveryLinks}`), { noindex: true, persistNoindex: noindex }) };
+    return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${retryCollectionContext}${actionLink}${recoveryLinks}`), { noindex: true, persistNoindex: noindex }) };
   };
   if (!['http:', 'https:'].includes(url.protocol)) return error(404, 'Page not found', 'This address is unavailable.');
   if (host === 'wordweftstudio.com') return redirect(SITE_ORIGIN + url.pathname + url.search);

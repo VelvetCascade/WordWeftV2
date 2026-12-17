@@ -101,6 +101,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     }, []);
     const [isCoverUploading, setIsCoverUploading] = useState(false);
     const [submitError, setSubmitError] = useState('');
+    const titleOnlySpaces = title.length > 0 && !title.trim();
     const keyboardDraftSubmit = useRef(false);
     const recoveryFocusOrigin = useRef<HTMLElement | null>(null);
     const draftSaveFeedback = useRef<HTMLParagraphElement>(null);
@@ -350,7 +351,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="title">Story title <small aria-hidden="true">(required)</small></label>
-                                <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-invalid={titleOverLimit || undefined} aria-describedby={titlePasteWarning ? 'create-story-title-limit create-story-title-paste' : 'create-story-title-limit'} onChange={event => { setTitlePasteWarning(0); setTitle(event.target.value); }} onPaste={event => {
+                                <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-invalid={titleOverLimit || titleOnlySpaces || undefined} aria-describedby={['create-story-title-limit', titlePasteWarning && 'create-story-title-paste', titleOnlySpaces && 'create-story-title-spaces'].filter(Boolean).join(' ')} onChange={event => { setTitlePasteWarning(0); setTitle(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
                                     const raw = event.clipboardData.getData('text/plain');
                                     const pasted = raw.replace(/[\r\n]+/g, ' ');
@@ -369,6 +370,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     }
                                 }} required placeholder="The Last Sky-Sailor" autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches} />
                                 <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Remove {(title.length - STORY_TITLE_LIMIT).toLocaleString()} {title.length - STORY_TITLE_LIMIT === 1 ? 'character' : 'characters'} to save.</span>}</p>
+                                {titleOnlySpaces && <p id="create-story-title-spaces" role="status" className="text-sm font-semibold text-danger dark:text-red-300">Enter a story title, not just spaces.</p>}
                                 {titlePasteWarning > 0 && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Remove {titlePasteWarning.toLocaleString()} {titlePasteWarning === 1 ? 'character' : 'characters'} from the copied text or make that much room in your title.</p>}
                             </div>
                             <div className="ww-create-field">
@@ -623,6 +625,13 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 )}
                             </p>
                         )}
+                        {titleOnlySpaces && <button type="button" className="ww-create-cancel focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                            const field = titleInput.current;
+                            if (!field) return;
+                            field.focus({ preventScroll: true });
+                            field.select();
+                            revealStoryFieldNotice(field, 'create-story-title-spaces');
+                        }}>Edit title to save</button>}
                         <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" onClick={event => { keyboardDraftSubmit.current = event.detail === 0; }} disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>

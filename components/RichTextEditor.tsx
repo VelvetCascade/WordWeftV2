@@ -73,7 +73,7 @@ const PullQuoteIcon = () => <Icon><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017
 
 // ─── Toolbar Button ────────────────────────────────────────────────
 interface ToolbarButtonProps {
-    onClick: () => void;
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
     isActive?: boolean;
     disabled?: boolean;
     title: string;
@@ -160,7 +160,7 @@ const MoodPicker: React.FC<{ editor: Editor; label?: string; contextual?: boolea
 };
 
 // ─── Menu Bar ──────────────────────────────────────────────────────
-const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; addImage: () => void; imageUploading: boolean }) => {
+const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; addImage: (onCancel?: () => void) => void; imageUploading: boolean }) => {
     const context = useWriterEditorState(editor);
     const [showShortcuts, setShowShortcuts] = useState(false);
     const [showMore, setShowMore] = useState(false);
@@ -368,7 +368,11 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                             <UnlinkIcon />
                         </ToolbarButton>
                     )}
-                    <ToolbarButton onClick={addImage} disabled={imageUploading} title={imageUploading ? 'Image upload in progress' : 'Insert image'}>
+                    <ToolbarButton onClick={event => addImage(event.detail === 0 ? () => {
+                        const trigger = moreToolsTrigger.current;
+                        if (!trigger?.isConnected || document.activeElement !== document.body) return;
+                        trigger.focus();
+                    } : undefined)} disabled={imageUploading} title={imageUploading ? 'Image upload in progress' : 'Insert image'}>
                         <ImageIconSvg />
                     </ToolbarButton>
                     <ToolbarButton onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} title="Insert table">
@@ -694,13 +698,13 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         }
     }, [value, editor]);
 
-    const pickChapterImage = useCallback((insertionPoint: number | null) => {
+    const pickChapterImage = useCallback((insertionPoint: number | null, onCancel?: () => void) => {
         if (imageUploadingRef.current || !editor || editor.isDestroyed) return;
         pendingImageInsertRef.current = insertionPoint;
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/jpeg,image/png,image/webp';
-        input.oncancel = () => { pendingImageInsertRef.current = null; };
+        input.oncancel = () => { pendingImageInsertRef.current = null; onCancel?.(); };
         input.onchange = async () => {
             const position = pendingImageInsertRef.current;
             pendingImageInsertRef.current = null;
@@ -730,10 +734,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         };
         input.click();
     }, [editor]);
-    const addImage = useCallback(() => {
+    const addImage = useCallback((onCancel?: () => void) => {
         if (!editor || editor.isDestroyed) return;
         // Preserve the insertion point even if the device picker moves focus.
-        pickChapterImage(captureImageInsertion(editor.state));
+        pickChapterImage(captureImageInsertion(editor.state), onCancel);
     }, [editor, pickChapterImage]);
 
     useEffect(() => {
