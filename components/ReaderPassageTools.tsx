@@ -426,8 +426,14 @@ export const ReaderPassageTools: React.FC<{
         <section ref={ref} tabIndex={-1} id="reader-passage-tools-dialog" role="dialog" aria-modal="true" aria-labelledby="passage-tools-title" className="reader-tools-panel">
             <header><div><span className="ww-page-eyebrow">Your reading space</span><h2 id="passage-tools-title">Passages & find</h2></div><button type="button" onClick={onClose} disabled={busy} aria-label="Close passage tools"><XMarkIcon className="w-5 h-5" /></button></header>
             {visibleBookmarks.length > 0 && <button type="button" className="min-h-11 self-start underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
-                savedPassagesHeading.current?.scrollIntoView({ block: 'nearest' });
-                savedPassagesHeading.current?.focus({ preventScroll: true });
+                const heading = savedPassagesHeading.current;
+                const panel = ref.current;
+                if (!panel || !heading) return;
+                const panelTop = panel.getBoundingClientRect().top;
+                const headerBottom = panel.querySelector('header')?.getBoundingClientRect().bottom ?? panelTop;
+                const visibleTop = Math.max(panelTop, headerBottom, window.visualViewport?.offsetTop ?? 0) + 8;
+                panel.scrollBy({ top: heading.getBoundingClientRect().top - visibleTop, behavior: 'instant' });
+                heading.focus({ preventScroll: true });
             }}>Jump to saved passages</button>}
             <label htmlFor="reader-find">{isPreview ? 'Find in this preview' : 'Find in this chapter'}</label><div className="flex min-w-0 items-center gap-2" onKeyDown={event => {
                 if (event.key !== 'Escape' || event.defaultPrevented || (!(queryComposition ?? query).length && !queryPasteWarning)

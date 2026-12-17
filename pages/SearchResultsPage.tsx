@@ -14,6 +14,7 @@ import AdUnit from '../components/AdUnit';
 import { Footer } from '../components/Footer';
 import { Search, ArrowRight, X } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
+import { hasConflictingStoryRating } from '../components/BookCard';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { countLabel } from '../utils/profilePresentation';
 import { readerPassageExcerpt } from '../utils/readingTools';
@@ -935,6 +936,8 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
     const statusLabel = storyStatus === "completed" ? "Completed" : storyStatus === "hiatus" ? "Hiatus" : storyStatus === "ongoing" ? "Ongoing" : "";
     const metadataId = React.useId();
     const hasRating = Number.isFinite(book.rating) && book.rating >= 1 && book.rating <= 5;
+    const ratingUnavailable = book.reviewsCount !== undefined
+        && hasConflictingStoryRating({ rating: book.rating, reviewsCount: book.reviewsCount });
     const descriptionIds = [hasRating ? `${metadataId}-rating` : '', statusLabel ? `${metadataId}-status` : '',
         matchingTags.length ? `${metadataId}-matching-tags` : ''].filter(Boolean).join(' ');
     return <a
@@ -966,10 +969,12 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             <div className="search-book-card-meta">
                 {hasRating && (
                     <span className="search-book-card-rating" id={`${metadataId}-rating`}>
+                        {ratingUnavailable ? 'Rating unavailable' : <>
                         <StarIcon aria-hidden="true" className="w-4 h-4 text-amber-500" />
                         <span className="sr-only">Rated </span>
                         {book.rating < 5 && book.rating >= 4.995 ? "Almost " + (5).toLocaleString() : book.rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}
                         <span className="sr-only"> out of {(5).toLocaleString()}</span>
+                        </>}
                     </span>
                 )}
                 {statusLabel && (
