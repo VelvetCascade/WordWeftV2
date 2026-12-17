@@ -378,6 +378,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     return () => { active = false; };
   }, [genreLoadAttempt]);
 
+  // Copy profile links can include share metadata. Keep the verified profile URL only.
+  const cleanTwitterProfile = (link: string) => profileSocialLink('twitter', link.split(/[?#]/, 1)[0]);
   const validateUrl = (url: string, type: 'twitter' | 'instagram' | 'threads') => {
     if (!url) return '';
     const examples = {
@@ -385,7 +387,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       instagram: 'Use an Instagram profile link, such as https://instagram.com/username.',
       threads: 'Use a Threads profile link with @ before the username, such as https://threads.com/@username.',
     };
-    return profileSocialLink(type, url) ? '' : examples[type];
+    return (type === 'twitter' ? cleanTwitterProfile(url) : profileSocialLink(type, url)) ? '' : examples[type];
   };
 
   const socialFields = useRef<Record<'twitter' | 'instagram' | 'threads', HTMLInputElement | null>>({
@@ -489,13 +491,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       const saveButton = settingsSaveButton.current;
       const keyboardSave = !!saveButton && document.activeElement === saveButton && saveButton.matches(':focus-visible');
       setIsSaving(true);
+      const twitterProfile = cleanTwitterProfile(twitter) ?? twitter;
       const instagramProfile = profileSocialLink('instagram', instagram) ?? instagram;
-      const submitted = section === 'preferences' ? preferenceFields : { ...profileFields, instagram: instagramProfile };
+      const submitted = section === 'preferences' ? preferenceFields : { ...profileFields, twitter: twitterProfile, instagram: instagramProfile };
       const payload = section === 'preferences'
         ? { dateOfBirth, allowMatureContent, favoriteGenres: selectedGenres }
-        : { name, avatarUrl, avatarFileId, bio, location, website, socials: { twitter, instagram: instagramProfile, threads } };
+        : { name, avatarUrl, avatarFileId, bio, location, website, socials: { twitter: twitterProfile, instagram: instagramProfile, threads } };
       await onUpdateProfile(payload);
-      if (section === 'profile') setInstagram(current => current === instagram ? instagramProfile : current);
+      if (section === 'profile') {
+        setTwitter(current => current === twitter ? twitterProfile : current);
+        setInstagram(current => current === instagram ? instagramProfile : current);
+      }
       revealSettingsSaveReceipt.current = keyboardSave && document.activeElement === saveButton;
       setLastSavedState(previous => {
         try { return JSON.stringify({ ...JSON.parse(previous), ...submitted }); }
@@ -918,6 +924,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     aria-describedby={socialErrors.twitter ? 'profile-social-public-scope ww-settings-social-twitter-error' : 'profile-social-public-scope'}
                     value={twitter}
                     onChange={(e) => handleSocialChange(e.target.value, 'twitter')}
+                    onBlur={event => {
+                      const link = cleanTwitterProfile(event.currentTarget.value);
+                      if (link && link !== event.currentTarget.value) handleSocialChange(link, 'twitter');
+                    }}
                     placeholder="https://x.com/username"
                     className={`w-full h-11 pl-10 pr-4 rounded-xl font-sans text-base shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:text-dark-text-rich ${socialErrors.twitter ? 'border-danger' : 'border-gray-300 dark:border-dark-border'}`}
                   />

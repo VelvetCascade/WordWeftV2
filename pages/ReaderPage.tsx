@@ -2963,9 +2963,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         <div className={`reader-surface-content reader-experience reader-v2 min-h-screen flex items-center justify-center px-6 ${contentThemeClasses[contentTheme]}`}>
             <section className="reader-sign-in-gate w-full max-w-xl" aria-labelledby="missing-chapter-heading" aria-describedby="missing-chapter-explanation">
                 <p className="reader-sign-in-gate-kicker [overflow-wrap:anywhere]">{storyDisplayTitle}</p>
-                <h1 id="missing-chapter-heading" ref={missingChapterHeading} tabIndex={-1} className="focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-[var(--reader-accent)]">This chapter isn’t available</h1>
-                <p id="missing-chapter-explanation">This chapter isn’t listed for this story. The story page shows the chapters you can open.</p>
+                <h1 id="missing-chapter-heading" ref={missingChapterHeading} tabIndex={-1} className="focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-[var(--reader-accent)]">{book.chapterRosterIncomplete ? 'Couldn’t find this chapter yet' : 'This chapter isn’t available'}</h1>
+                <p id="missing-chapter-explanation">{book.chapterRosterIncomplete
+                    ? 'The full chapter list didn’t load. Try loading it again to look for this chapter.'
+                    : 'This chapter isn’t listed for this story. The story page shows the chapters you can open.'}</p>
                 <div className="reader-sign-in-gate-actions">
+                    {book.chapterRosterIncomplete && <button type="button" aria-describedby="missing-chapter-explanation" className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                        if (isLoading) return;
+                        bookRetryFocus.current = event.detail === 0 ? bookId : null;
+                        setIsLoading(true);
+                        setBookEntryAttempt(value => value + 1);
+                    }}>Retry chapter list</button>}
                     <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold" onClick={followStoryReturn}>Back to story</a>
                 </div>
             </section>
