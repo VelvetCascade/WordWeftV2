@@ -143,13 +143,18 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
     }, [editing]);
     React.useLayoutEffect(() => {
         const origin = retryEntryOrigin.current;
-        if (!origin || collection.loading || partialEntries) return;
+        if (!origin || collection.loading || partialEntries || collection.loadError) return;
         retryEntryOrigin.current = null;
         if (document.activeElement !== origin && document.activeElement !== document.body) return;
-        const target = searchEntryList.current?.querySelector<HTMLElement>('[data-story-bible-result]') ?? addEntryButton.current;
+        const target = searchEntryList.current?.querySelector<HTMLElement>('[data-story-bible-result]') ?? noSearchResults.current ?? addEntryButton.current;
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    }, [collection.loading, partialEntries]);
+    }, [collection.loading, collection.loadError, partialEntries]);
+    const retryEntries = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (collection.loading) return;
+        retryEntryOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+        collection.retry();
+    };
     React.useEffect(() => {
         const id = entryFromLink.current;
         if (id && !collection.loading && !collection.loadError) {
@@ -197,11 +202,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
             <p id={`${prefix}-partial-entries`} role="status">{collection.loading ? 'Retrying entries…' : entryRecords.length ? 'Some entries couldn’t be shown. Available entries are still listed.' : 'The Story Bible entries couldn’t be read.'}</p>
             <button type="button" className="min-h-11 focus-visible:outline focus-visible:outline-2"
                 aria-describedby={`${prefix}-partial-entries`} aria-disabled={collection.loading || undefined}
-                onClick={event => {
-                    if (collection.loading) return;
-                    retryEntryOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
-                    collection.retry();
-                }}>Retry missing entries</button>
+                onClick={retryEntries}>Retry missing entries</button>
         </div>}
         {entryLinkUnavailable && !editing && <p className="ww-bible-help font-semibold" role="status">This Story Bible entry is no longer available. You can still browse the rest of your Story Bible.</p>}
         {error && !editing && !deleting && <p className="ww-studio-alert" role="alert">{error}</p>}{success && <p role="status">{success}</p>}
@@ -316,7 +317,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
                 {(searchTerm || kind || chapterFilter) && entries.length > 0 ? `${entries.length.toLocaleString()} matching ${entries.length === 1 ? 'entry' : 'entries'}` : ''}
             </div>
             {searchTerm && <p id={`${prefix}-search-keys`} className="ww-bible-help">{entries.length ? 'Press Enter in search to go to the first matching entry.' : 'Press Enter in search to go to the results message.'}</p>}
-            <StoryBibleEntries listRef={searchEntryList} entries={entries} characters={castRecords} chapters={chapters} chapterOrderKnown={chapterOrderKnown} busy={busy || !!editing} onEdit={(entry, source) => { editEntryOrigin.current = source; setEditing(entry); setSuccess(''); }} onDelete={canPersist ? setDeleting : undefined} />{!entries.length && <div ref={noSearchResults} tabIndex={-1} role="group" aria-labelledby={`${prefix}-search-empty`} className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><p id={`${prefix}-search-empty`} role="status">No entries match these filters.</p><button type="button" className="min-h-11 rounded-md px-2 font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={event => {
+            <StoryBibleEntries listRef={searchEntryList} entries={entries} characters={castRecords} chapters={chapters} chapterOrderKnown={chapterOrderKnown} busy={busy || !!editing} onEdit={(entry, source) => { editEntryOrigin.current = source; setEditing(entry); setSuccess(''); }} onDelete={canPersist ? setDeleting : undefined} />{!entries.length && <div ref={noSearchResults} tabIndex={-1} role="group" aria-labelledby={`${prefix}-search-empty`} className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><p id={`${prefix}-search-empty`} role="status">{partialEntries || collection.loadError ? 'None of the entries loaded so far match these filters.' : 'No entries match these filters.'}</p>{(partialEntries || collection.loadError) && <button type="button" className="min-h-11 rounded-md px-2 font-semibold underline focus-visible:outline focus-visible:outline-2" aria-disabled={collection.loading || undefined} aria-busy={collection.loading || undefined} onClick={retryEntries}>{collection.loading ? 'Checking entries…' : 'Check remaining entries'}</button>}<button type="button" className="min-h-11 rounded-md px-2 font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={event => {
                 setQuery(''); setKind(''); setChapterFilter('');
                 if (event.detail === 0) {
                     searchInput.current?.focus({ preventScroll: true });

@@ -78,6 +78,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
     }, [error, isOpen, isSubmitting]);
     const [confirmed, setConfirmed] = useState(false);
     const [approvalResetByTimeEdit, setApprovalResetByTimeEdit] = useState(false);
+    const occurrenceInput = useRef<HTMLSelectElement>(null);
     const dialogRef = useDialog(isOpen, onClose, !isSubmitting);
     const present = usePresence(isOpen);
 
@@ -155,12 +156,13 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         : approvalResetByTimeEdit ? 'chapter-release-approval-reset'
         : repeated ? 'chapter-release-repeated-time' : null;
     React.useLayoutEffect(() => {
-        const field = timeInput.current;
+        const activeOccurrence = occurrenceInput.current;
+        const field = timeWindowHint && document.activeElement === activeOccurrence ? activeOccurrence : timeInput.current;
         const pane = field?.closest('form');
         if (isOpen && field && pane && timeFeedbackId) {
             revealPlanningFieldFeedback(field, timeFeedbackId, { element: pane });
         }
-    }, [isOpen, localValue, timeFeedbackId]);
+    }, [isOpen, localValue, timeFeedbackId, timeWindowHint, selectedOccurrence]);
 
     if (!present) return null;
 
@@ -245,7 +247,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <small id="chapter-release-window">Choose a time at least {(2).toLocaleString()} minutes from now and within the next year.</small>
                 {repeated && <div className="my-3">
                     <label htmlFor="chapter-release-occurrence">Release time occurrence</label>
-                    <select id="chapter-release-occurrence" aria-describedby={`chapter-release-repeated-time${selectedTime ? " chapter-release-selected" : ""}${approvalResetByTimeEdit ? " chapter-release-approval-reset" : ""}`} className="min-h-11 w-full rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" value={selectedOccurrence} disabled={isSubmitting} onChange={event => {
+                    <select ref={occurrenceInput} id="chapter-release-occurrence" aria-invalid={!!timeWindowHint || undefined} aria-describedby={`chapter-release-repeated-time${selectedTime ? " chapter-release-selected" : ""}${timeWindowHint ? " chapter-release-window-hint" : ""}${approvalResetByTimeEdit ? " chapter-release-approval-reset" : ""}`} className="min-h-11 w-full rounded-md border border-current bg-transparent px-2 text-sm focus-visible:outline focus-visible:outline-2" value={selectedOccurrence} disabled={isSubmitting} onChange={event => {
                         setOccurrence(event.currentTarget.value === 'second' ? 'second' : 'first');
                         if (confirmed) setApprovalResetByTimeEdit(true);
                         setConfirmed(false);

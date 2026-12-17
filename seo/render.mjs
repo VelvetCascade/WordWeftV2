@@ -452,10 +452,12 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
 };
 const visibleCatalogLabel = value => plainText(value.replaceAll('<', '&lt;'))
   ? catalogDisplayLabel(value).trim() : '';
-const links = (values, kind, anchorClass = '') => [...new Set(catalogTextValues(values).map(value => value.trim()))]
+const links = (values, kind, anchorClass = '', currentValue = '') => [...new Set(catalogTextValues(values).map(value => value.trim()))]
   .flatMap(value => {
     const label = visibleCatalogLabel(value);
-    return label ? [`<a dir="auto"${anchorClass ? ` class="${h(anchorClass)}"` : ''} href="/${kind}/${segment(value)}">${h(label)}</a>`] : [];
+    if (!label) return [];
+    if (value === currentValue) return [`<span dir="auto" aria-current="true" class="min-w-0 self-center font-semibold">${h(label)}</span>`];
+    return [`<a dir="auto"${anchorClass ? ` class="${h(anchorClass)}"` : ''} href="/${kind}/${segment(value)}">${h(label)}</a>`];
   }).join(' ');
 const cardByline = (book, currentAuthorId) => {
   const author = publicBookAuthor(book);
@@ -479,7 +481,7 @@ const publicCover = (book, { decorative = false } = {}) => {
 const authoredProseSource = value => typeof value === 'string' ? value.replace(/<(?=[\s\d=]|$)/g, '&lt;') : '';
 const cardSynopsis = book =>
   excerpt(authoredProseSource(book.summary)) || excerpt(authoredProseSource(book.description)) || 'No synopsis available.';
-const bookCards = (books, firstStoryId = '', currentAuthorId = '') => `<div class="seo-book-grid">${books.map((book, index) => `<article><a${index === 0 && firstStoryId ? ` id="${h(firstStoryId)}" class="scroll-mt-24"` : ''} href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book, currentAuthorId)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const bookCards = (books, { firstStoryId = '', currentAuthorId = '', currentGenre = '' } = {}) => `<div class="seo-book-grid">${books.map((book, index) => `<article><a${index === 0 && firstStoryId ? ` id="${h(firstStoryId)}" class="scroll-mt-24"` : ''} href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book, currentAuthorId)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre', '', currentGenre)}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
   const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;
@@ -562,7 +564,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const genreShortcuts = pageGenres.length > 1
       ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres" tabindex="-1" class="scroll-mt-24">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
       : '';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, catalogueResultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p><p><a class="seo-chapter-jump" href="/features#feature-reader-heading">See a reading example</a></p>'}${retryAtEnd}${pagination(route, data)}${backToGenres}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, { firstStoryId: catalogueResultsStart, currentGenre: route.filter === 'genre' ? route.value : '' })}${data.books.length ? '' : '<p>There are no published stories here yet.</p><p><a class="seo-chapter-jump" href="/features#feature-reader-heading">See a reading example</a></p>'}${retryAtEnd}${pagination(route, data)}${backToGenres}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
@@ -575,7 +577,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const portfolio = data.portfolioUnavailable
       ? `<p>${data.portfolioWrongPage ? 'WordWeft returned a different page. Retry to load the requested stories.' : data.portfolioEmptyUnconfirmed ? 'WordWeft couldn’t confirm whether this page has published stories.' : 'Published stories couldn’t be loaded.'}</p>${recoveryActions}`
       : data.books.length
-        ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPartialPath)}">Retry missing stories</a>` : '') + bookCards(data.books, '', route.id)
+        ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPartialPath)}">Retry missing stories</a>` : '') + bookCards(data.books, { currentAuthorId: route.id })
         : '<p>No published stories are visible here.</p><p>This view only shows stories with chapters available to guest readers.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
     const shelfPreviewFallback = shelfPreviewRequested
       ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-shelf-preview-help"><h2 id="seo-shelf-preview-help">Public shelf preview needs JavaScript</h2><p>Enable JavaScript and reload to preview public shelves. You can still browse this author’s published stories.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Exit shelf preview</a></aside></noscript>`
