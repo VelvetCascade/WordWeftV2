@@ -2061,6 +2061,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (interrupted || !target.isConnected || !stillWaiting() || !canPlace() || window.location.hash !== entry.hash
                 || window.location.pathname !== readerChapterPath(bookId, entry.chapterId)) return;
             window.scrollBy({ top: target.getBoundingClientRect().top - start(), behavior: 'instant' });
+            if (target instanceof HTMLElement) {
+                // A delayed fragment may only have scrolled, without establishing where Tab starts.
+                if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1;
+                target.focus({ preventScroll: true });
+            }
         }, 100);
         return () => {
             window.clearTimeout(timer);
