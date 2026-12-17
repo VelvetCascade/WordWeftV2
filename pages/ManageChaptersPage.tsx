@@ -934,8 +934,8 @@ const chapterViews = (count: unknown) => {
 const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, chapterNumbersUnconfirmed?: boolean, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, chapterNumbersUnconfirmed = false, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
     typeof chapter.id !== 'string' || !chapter.id.trim() ? <div className="ww-manage-chapter-card rounded-lg border p-4">
         <p className="text-xs text-text-body dark:text-dark-text-body">{chapterNumbersUnconfirmed ? 'Chapter number unavailable' : `Chapter ${(index + 1).toLocaleString()}`}</p>
-        <h4 dir="auto" className="font-semibold [overflow-wrap:anywhere]">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</h4>
-        <p className="text-sm text-text-body dark:text-dark-text-body">Chapter address unavailable. This chapter can’t be opened or changed here.</p>
+        <h4 dir="auto" tabIndex={-1} data-unopenable-chapter-result aria-describedby={`studio-chapter-no-address-${index}`} className="my-1 rounded-sm font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</h4>
+        <p id={`studio-chapter-no-address-${index}`} className="text-sm text-text-body dark:text-dark-text-body">Chapter address unavailable. This chapter can’t be opened or changed here.</p>
     </div> :
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
@@ -1904,7 +1904,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     return;
                                 }
                                 if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                                const chapter = event.currentTarget.closest('section')?.querySelector<HTMLAnchorElement>('.ww-manage-chapter-list a[href$="/edit"]');
+                                const section = event.currentTarget.closest('section');
+                                const chapter = section?.querySelector<HTMLAnchorElement>('.ww-manage-chapter-list a[href$="/edit"]')
+                                    ?? section?.querySelector<HTMLElement>('.ww-manage-chapter-list [data-unopenable-chapter-result]');
                                 const destination = chapter ?? (event.key === 'Enter' ? chapterSearchEmptyHeading.current : null);
                                 if (!destination) return;
                                 event.preventDefault();
@@ -1938,7 +1940,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         {chapterSearchPasteWarning && <p id="studio-chapter-paste-limit" role="status" className="ww-planning-help">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
                         {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">{visibleChapters.some(chapter => typeof chapter.id === 'string' && chapter.id.trim())
                             ? 'Press Enter or Down Arrow to focus the first matching chapter.'
-                            : 'Matching chapters don’t have an editor address yet.'}</p>}
+                            : 'Matching chapters don’t have an editor address yet. Press Enter or Down Arrow to see the first match.'}</p>}
                         {chapterOrderNotice?.bookId === bookId && <div className="ww-planning-help mb-3">
                             {visibleChapters.some(chapter => chapter.id === chapterOrderNotice.chapterId) ? <button type="button" className="ww-studio-text-link min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
                                 const destination = document.getElementById(`studio-chapter-title-${encodeURIComponent(chapterOrderNotice.chapterId)}`);

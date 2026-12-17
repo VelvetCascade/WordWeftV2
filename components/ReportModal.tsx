@@ -32,6 +32,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
     const noteAtLimit = description.length >= REPORT_NOTE_LIMIT;
     const [error, setError] = useState('');
     const [ticket, setTicket] = useState('');
+    const lockedDetailsId = React.useId();
     const [receiptUnconfirmed, setReceiptUnconfirmed] = useState(false);
     const [copyStatus, setCopyStatus] = useState('');
     const [copyingReference, setCopyingReference] = useState(false);
@@ -180,7 +181,8 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                 </div> : <form onSubmit={submit}>
                     <p className="report-eyebrow">Private report</p><h2 id="report-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Tell us what’s wrong.</h2>
                     <p className="report-target [overflow-wrap:anywhere]">Reporting: <strong>{targetLabel && `${targetLabel}: `}<bdi dir="auto">{targetTitle}</bdi></strong></p>
-                    <fieldset ref={reasonsRef} aria-busy={submitting || undefined} disabled={submitting} onFocus={event => {
+                    {receiptUnconfirmed && <p id={lockedDetailsId} className="report-privacy">The attempted reason and note are kept here for follow-up. You can copy the note, but these details can’t be edited here while receipt is unconfirmed.</p>}
+                    <fieldset ref={reasonsRef} aria-describedby={receiptUnconfirmed ? lockedDetailsId : undefined} aria-busy={submitting || undefined} disabled={submitting || receiptUnconfirmed} onFocus={event => {
                         const reason = event.target;
                         if (!(reason instanceof HTMLInputElement) || reason.type !== 'radio' || !reason.matches(':focus-visible')) return;
                         requestAnimationFrame(() => {
@@ -193,13 +195,14 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                             <span><strong id={`${reasonPrefix}-${item.value}-label`}>{item.label}</strong>{category === item.value && <span aria-hidden="true" className="ml-2 text-xs font-semibold">Selected</span>}<small id={`${reasonPrefix}-${item.value}-help`}>{item.help}</small></span>
                         </label>)}
                     </div></fieldset>
-                    <label className="report-notes"><span><span id={contextLabelId}>Additional context</span> <small id={contextOptionalId}>Optional</small></span><textarea dir="auto" aria-labelledby={contextLabelId} ref={noteRef} disabled={submitting} maxLength={REPORT_NOTE_LIMIT} rows={4} value={description} aria-describedby={`${contextOptionalId} ${noteLimitId}${pasteWarning ? ` ${pasteWarningId}` : ""}`} onChange={e => { setDescription(e.target.value); setPasteWarning(''); if (!receiptUnconfirmed) setError(''); }} onKeyDown={event => {
+                    <label className="report-notes"><span><span id={contextLabelId}>Additional context</span> <small id={contextOptionalId}>Optional</small></span><textarea dir="auto" aria-labelledby={contextLabelId} ref={noteRef} disabled={submitting} readOnly={receiptUnconfirmed} maxLength={REPORT_NOTE_LIMIT} rows={4} value={description} aria-describedby={`${contextOptionalId} ${noteLimitId}${pasteWarning ? ` ${pasteWarningId}` : ""}${receiptUnconfirmed ? ` ${lockedDetailsId}` : ""}`} onChange={e => { setDescription(e.target.value); setPasteWarning(''); if (!receiptUnconfirmed) setError(''); }} onKeyDown={event => {
                         if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
                             event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (!pasteWarning && !event.repeat)) return;
                         event.preventDefault();
                         event.stopPropagation();
                         if (!event.repeat) setPasteWarning('');
                     }} onPaste={event => {
+                        if (receiptUnconfirmed) return;
                         const field = event.currentTarget;
                         const incoming = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                         const selected = field.selectionEnd - field.selectionStart;
