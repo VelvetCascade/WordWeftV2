@@ -435,7 +435,13 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 </div>}
                 {compareTo === 'published' && publishedUnavailable && <div>
                     <p role="status">There’s no published version of this chapter to compare.</p>
-                    <button type="button" className="min-h-11 font-semibold underline" onClick={event => { setCompareTo('draft'); if (event.detail === 0) destinationSelect.current?.focus({ preventScroll: true }); }}>Compare with current draft</button>
+                    <button type="button" className="min-h-11 font-semibold underline" onClick={event => {
+                        setCompareTo('draft');
+                        if (event.detail === 0) {
+                            destinationSelect.current?.focus({ preventScroll: true });
+                            destinationSelect.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
+                        }
+                    }}>Compare with current draft</button>
                 </div>}
                 {comparisonReaderDetailsMissing && <p role="status">An older version did not record content warnings or an author note. This comparison only checks the title and manuscript.</p>}
                 {!destinationLoading && !destinationError && (compareTo === 'draft' || destination) && <ChapterDiff key={comparison.id} compareReaderDetails={!comparisonReaderDetailsMissing} before={comparison} after={compareTo === 'draft' ? { title: currentTitle, content: currentContent, contentWarnings: currentContentWarnings, disclaimerNote: currentDisclaimerNote } : destination!} beforeLabel="Selected version" afterLabel={compareTo === 'draft' ? 'Current draft' : compareTo === 'published' ? publishedSnapshotLive ? 'Published version' : 'Previous release' : 'Comparison version'} />}
