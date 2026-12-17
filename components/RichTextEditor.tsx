@@ -672,11 +672,9 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         }
     }, [value, editor]);
 
-    const addImage = useCallback(() => {
+    const pickChapterImage = useCallback((insertionPoint: number | null) => {
         if (imageUploadingRef.current || !editor || editor.isDestroyed) return;
-        // Remember the chosen insertion point, not whichever cursor happens to
-        // be active when an asynchronous upload finishes. Never replace prose.
-        pendingImageInsertRef.current = captureImageInsertion(editor.state);
+        pendingImageInsertRef.current = insertionPoint;
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/jpeg,image/png,image/webp';
@@ -691,10 +689,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 setRetryImageFile(null);
                 imageInsertRef.current = null;
                 if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                    setRteCropFile(null);
                     setImageUploadError('Choose a JPG, PNG, or WEBP image.');
                     return;
                 }
                 if (file.size > 5 * 1024 * 1024) {
+                    setRteCropFile(null);
                     setImageUploadError('This image is over 5 MB. Choose a smaller file and try again.');
                     return;
                 }
@@ -705,6 +705,11 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         };
         input.click();
     }, [editor]);
+    const addImage = useCallback(() => {
+        if (!editor || editor.isDestroyed) return;
+        // Preserve the insertion point even if the device picker moves focus.
+        pickChapterImage(captureImageInsertion(editor.state));
+    }, [editor, pickChapterImage]);
 
     useEffect(() => {
         if (!editor) return;
@@ -810,6 +815,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 file={rteCropFile}
                 contextLabel="Chapter Image"
                 onConfirm={handleRteCropConfirm}
+                onChooseAnother={() => pickChapterImage(imageInsertRef.current)}
                 onCancel={() => { imageInsertRef.current = null; setRteCropFile(null); }}
             />
         )}

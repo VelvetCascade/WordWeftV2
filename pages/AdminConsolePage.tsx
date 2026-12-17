@@ -1,4 +1,5 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
+import { navigatePath } from '../utils/navigation';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CheckCircle2, ClipboardList,
@@ -24,6 +25,11 @@ const sections: { key: Section; label: string; icon: typeof LayoutDashboard }[] 
   { key: 'audit', label: 'Activity log', icon: History },
   { key: 'settings', label: 'Operations', icon: Settings2 },
 ];
+
+const adminSectionFromLocation = (): Section => {
+  const requested = new URLSearchParams(window.location.search).get('section');
+  return sections.find(item => item.key === requested)?.key ?? 'overview';
+};
 
 const adminNumberFormat = new Intl.NumberFormat();
 const number = (value: number | null | undefined) => adminNumberFormat.format(value ?? 0);
@@ -313,7 +319,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
 }
 
 export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
-  const [section, setSection] = useState<Section>('overview');
+  const [section, setSection] = useState<Section>(adminSectionFromLocation);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [pendingReportsCount, setPendingReportsCount] = useState<number | null>(null);
   const [users, setUsers] = useState<AdminPage<AdminUser> | null>(null);
@@ -326,7 +332,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [page, setPage] = useState(0);
-  const [filter, setFilter] = useState('ALL');
+  const [filter, setFilter] = useState<string>(() => section === 'reports' ? 'PENDING' : 'ALL');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [directoryResultKey, setDirectoryResultKey] = useState<string | null>(null);
@@ -474,11 +480,29 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [section]);
-  const navigate = useCallback((target: Section, keyboardTrigger?: HTMLButtonElement) => {
+  const showSection = useCallback((target: Section, keyboardTrigger?: HTMLButtonElement) => {
     pendingSectionFocus.current = keyboardTrigger && target !== section ? { target, trigger: keyboardTrigger } : null;
     setSection(target); setPage(0); setFilter(target === 'reports' ? 'PENDING' : 'ALL');
     setQuery(''); setDebouncedQuery(''); setError(''); setActionMessage('');
   }, [section]);
+  const navigate = useCallback((target: Section, keyboardTrigger?: HTMLButtonElement) => {
+    if (target !== section) {
+      const url = new URL(window.location.href);
+      if (target === 'overview') url.searchParams.delete('section');
+      else url.searchParams.set('section', target);
+      navigatePath(url.pathname + url.search + url.hash);
+    }
+    showSection(target, keyboardTrigger);
+  }, [section, showSection]);
+  useEffect(() => {
+    const restoreSection = () => {
+      if (window.location.pathname !== '/admin') return;
+      const target = adminSectionFromLocation();
+      if (target !== section) showSection(target);
+    };
+    window.addEventListener('popstate', restoreSection);
+    return () => window.removeEventListener('popstate', restoreSection);
+  }, [section, showSection]);
   useEffect(() => {
     if (query === debouncedQuery) return;
     const timer = window.setTimeout(() => { setDebouncedQuery(query); setPage(0); }, 300);

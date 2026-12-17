@@ -514,7 +514,7 @@ const App: React.FC = () => {
 
       if (hash.startsWith('admin/founding-writers')) {
         targetPage = { name: 'admin-founding-writers' };
-      } else if (hash === 'admin' || hash.startsWith('admin/overview')) {
+      } else if (hash === 'admin' || hash.startsWith('admin?') || hash.startsWith('admin/overview')) {
         targetPage = { name: 'admin-console' };
       } else if (hash.startsWith('founding-writers')) {
         targetPage = { name: 'founding-writers' };
