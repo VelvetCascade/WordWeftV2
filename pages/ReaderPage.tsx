@@ -869,7 +869,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
-    type HistoryPassage = { path: string; chapterId: string; width: number; id: string; top: number; textOffset: number | null; textTop: number | null };
+    type HistoryPassage = { path: string; chapterId: string; width: number; layout?: string; id: string; top: number; textOffset: number | null; textTop: number | null };
     const historyReadingPlace = useRef<{ x: number; y: number; path: string; handled: boolean; passage?: HistoryPassage } | null | undefined>(undefined);
     useLayoutEffect(() => {
         if (historyReadingPlace.current === undefined) {
@@ -1221,6 +1221,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const trackedAccessEventsRef = useRef(new Set<string>());
     type AppearanceAnchor = { element: HTMLElement; top: number; text: ReaderTextAnchor | null };
     const appearanceAnchorRef = useRef<AppearanceAnchor | null>(null);
+    const readerHistoryLayout = JSON.stringify([fontSize, readerFont, readerWidth, lineHeight]);
     const captureAppearanceAnchor = useCallback((preferred?: HTMLElement): AppearanceAnchor | null => {
         const readingLine = 100;
         const bounds = preferred?.isConnected ? preferred.getBoundingClientRect() : null;
@@ -1253,7 +1254,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
             const paragraph = anchor.element.firstElementChild;
             const passage: HistoryPassage = {
-                path: routePath(), chapterId: chapterContent.chapterId, width: window.innerWidth,
+                path: routePath(), chapterId: chapterContent.chapterId, width: window.innerWidth, layout: readerHistoryLayout,
                 id: anchor.element.id, top: anchor.top,
                 textOffset: anchor.text && paragraph instanceof HTMLParagraphElement ? readerTextOffset(paragraph, anchor.text) : null,
                 textTop: anchor.text?.top ?? null,
@@ -1262,7 +1263,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         };
         window.addEventListener('wordweft:before-navigation', savePassage);
         return () => window.removeEventListener('wordweft:before-navigation', savePassage);
-    }, [captureAppearanceAnchor, chapterContent?.chapterId, isChapterLoading]);
+    }, [captureAppearanceAnchor, chapterContent?.chapterId, isChapterLoading, readerHistoryLayout]);
     const changeAppearance = useCallback((update: () => void) => {
         appearanceAnchorRef.current = captureAppearanceAnchor();
         update();
@@ -1857,7 +1858,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             place.handled = true;
             const passage = place.passage;
             if (passage?.path === place.path && passage.chapterId === chapterContent.chapterId
-                && passage.width !== window.innerWidth && /^paragraph-\d+$/.test(passage.id)) {
+                && (passage.width !== window.innerWidth || (typeof passage.layout === 'string' && passage.layout !== readerHistoryLayout))
+                && /^paragraph-\d+$/.test(passage.id)) {
                 const block = document.getElementById(passage.id);
                 if (block && moodContentRef.current?.contains(block)) {
                     const paragraph = block.firstElementChild;
@@ -1874,7 +1876,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             window.scrollTo({ left: place.x, top: place.y, behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
-    }, [chapterContent?.chapterId, chapterContent?.access, isLoading, isChapterLoading, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
+    }, [chapterContent?.chapterId, chapterContent?.access, isLoading, isChapterLoading, isDisclaimerOpen, disclaimerRequired, disclaimerKey, readerHistoryLayout]);
 
     useEffect(() => {
         if (!chapter || chapterContent?.access !== 'FULL') return;

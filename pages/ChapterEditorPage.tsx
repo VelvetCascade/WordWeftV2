@@ -174,7 +174,9 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                     directedAncestor = directedAncestor.parent;
                 }
                 inferProseDirection = !directedAncestor;
-                if (domNode.name === 'p' && inferProseDirection) {
+                // A top-level auto-direction paragraph still needs the
+                // Reader's block layout; nested list/table/quote prose does not.
+                if (domNode.name === 'p' && inferProseDirection && domNode.parent?.type === 'tag') {
                     return <p {...attributesToProps(domNode.attribs)} dir="auto">{domToReact(domNode.children, options)}</p>;
                 }
             }

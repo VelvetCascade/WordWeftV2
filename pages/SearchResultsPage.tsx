@@ -468,7 +468,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             resultsContainerRef.current?.querySelector<HTMLButtonElement>(`[data-search-tab="${scope}"]`)?.focus();
         }
     };
-    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<{ kind: 'story' | 'profile'; keyboard: boolean; unconfirmed: boolean } | null>(null);
+    const [returnedResultUnavailable, setReturnedResultUnavailable] = useState<{ id: string; kind: 'story' | 'profile'; keyboard: boolean; unconfirmed: boolean } | null>(null);
     const missingSearchResultNotice = React.useRef<HTMLParagraphElement>(null);
     useLayoutEffect(() => {
         const notice = missingSearchResultNotice.current;
@@ -477,6 +477,17 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) notice.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [returnedResultUnavailable]);
     useEffect(() => { setReturnedResultUnavailable(null); }, [query, inputValue, activeTab, viewerId]);
+    useEffect(() => {
+        const notice = returnedResultUnavailable;
+        const section = notice?.kind === 'story' ? results.books : results.authors;
+        if (!notice || !section) return;
+        const index = section.items.findIndex(item => item.id === notice.id);
+        if (index < 0) return;
+        if (activeTab === 'all' && index >= (notice.kind === 'story' ? BOOK_PREVIEW_LIMIT : USER_PREVIEW_LIMIT)) {
+            setReturnedPreviewResult({ kind: notice.kind, id: notice.id });
+        }
+        setReturnedResultUnavailable(null);
+    }, [returnedResultUnavailable, results, activeTab]);
     useEffect(() => { setReturnedPreviewResult(null); }, [query, activeTab, viewerId]);
     const rememberVisitedResult = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -529,7 +540,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             const keyboard = destination.keyboard !== false;
             if (!target) {
                 setReturnedResultUnavailable({
-                    kind, keyboard,
+                    id, kind, keyboard,
                     unconfirmed: Boolean(section.incompleteItems) || !Number.isSafeInteger(section.totalPages)
                         || section.page + 1 < section.totalPages || section.total > section.items.length,
                 });

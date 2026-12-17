@@ -911,7 +911,15 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         setRankedGenresError('Genres couldn’t be confirmed. Try loading them again.');
         return;
       }
-      setRankedGenres([...ranked.values()]);
+      setRankedGenres(previous => {
+        if (!incomplete) return [...ranked.values()];
+        const combined = new Map(ranked);
+        for (const genre of previous) {
+          const key = rankedGenreDisplayName(genre.name).toLowerCase();
+          if (!combined.has(key)) combined.set(key, genre);
+        }
+        return [...combined.values()];
+      });
       if (incomplete) setRankedGenresError('Some genres couldn’t be shown. The available genres are still here.');
     })
       .catch(error => { if (active) setRankedGenresError(error instanceof Error ? error.message : 'Genres could not be loaded.'); })
