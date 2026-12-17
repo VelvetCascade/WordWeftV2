@@ -2081,9 +2081,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
     const rawStoryProgress: unknown = readingProgress?.overallProgress;
     const storyProgressPercent = typeof rawStoryProgress === 'string' && /^\d+(?:\.\d+)?$/.test(rawStoryProgress.trim())
         ? Number(rawStoryProgress) : rawStoryProgress;
-    const hasStoryProgressPercent = !completionUnconfirmed && typeof storyProgressPercent === 'number' && Number.isFinite(storyProgressPercent)
+    // A new release can make a previously saved 100% total stale.
+    const overallProgressUnconfirmed = completionUnconfirmed || (storyProgressPercent === 100 && !hasFinishedShownChapters);
+    const hasStoryProgressPercent = !overallProgressUnconfirmed && typeof storyProgressPercent === 'number' && Number.isFinite(storyProgressPercent)
         && storyProgressPercent >= 0 && storyProgressPercent <= 100;
-    const storyProgressLabel = completionUnconfirmed ? 'Overall progress unconfirmed' : !hasStoryProgressPercent ? 'Overall progress unavailable'
+    const storyProgressLabel = overallProgressUnconfirmed ? 'Overall progress unconfirmed' : !hasStoryProgressPercent ? 'Overall progress unavailable'
         : storyProgressPercent === 0 ? storyPercent.format(0)
             : Math.round(storyProgressPercent) === 0 ? `Less than ${storyPercent.format(0.01)}`
             : storyProgressPercent >= 99.5 && storyProgressPercent < 100 ? `More than ${storyPercent.format(0.99)}`
