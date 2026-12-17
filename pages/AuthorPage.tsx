@@ -60,17 +60,19 @@ const formatJoinDate = (dateStr?: string) => {
     const normalized = dateStr.trim();
     if (/^\d+$/u.test(normalized)) return null;
     let date = new Date(normalized);
-    const calendarDay = normalized.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
+    let calendarValue = /^\d{4}-\d{2}$/u.test(normalized);
+    const calendarDay = normalized.match(/^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u)?.[0];
     if (calendarDay) {
         const parsedDay = new Date(`${calendarDay}T00:00:00.000Z`);
         if (!Number.isFinite(parsedDay.getTime()) || parsedDay.toISOString().slice(0, 10) !== calendarDay) return null;
         // Without a time zone, keep the recorded calendar day instead of converting the visitor's local midnight.
-        const isCalendarValue = /^\d{4}-\d{2}-\d{2}(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)?$/u.test(normalized);
-        if (isCalendarValue) date = parsedDay;
+        calendarValue = /^\d{4}-\d{2}-\d{2}(?:[Tt ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)?$/u.test(normalized);
+        if (calendarValue) date = parsedDay;
     }
     const now = new Date();
-    const calendarOnly = /^\d{4}-\d{2}(?:-\d{2})?$/u.test(normalized);
-    const latest = calendarOnly ? Date.parse(now.toISOString().slice(0, 10)) : now.getTime() + 60_000;
+    const latest = calendarValue
+        ? Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+        : now.getTime() + 60_000;
     if (!Number.isFinite(date.getTime()) || date.getTime() > latest) return null;
     return { label: date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', timeZone: 'UTC' }), month: date.toISOString().slice(0, 7) };
 };
