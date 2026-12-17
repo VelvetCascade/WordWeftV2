@@ -1,4 +1,5 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
+import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
 import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { ReaderTable } from '../components/ReaderTable';
@@ -1461,8 +1462,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         }} placeholder="Add context without spoiling the chapter." /></label>
         {authorNotePasteWarning && <p id={`chapter-author-note-paste-warning-${location}`} role="status">Nothing was pasted. Shorten what you copied or free up space in your author note first.</p>}
         {!chapterDetailsUnavailable && <p id={`chapter-author-note-count-${location}`} className="text-sm text-text-body dark:text-dark-text-body">{disclaimerNote.length.toLocaleString()} of {(1000).toLocaleString()} characters used.</p>}
-        <details className={`chapter-disclosure-editor ${contentWarnings.length ? hasMatureWarnings ? 'has-warnings has-mature-warnings' : 'has-warnings' : ''}`}>
-            <summary><span id={`editor-chapter-warning-label-${location}`} className="ww-editor-warning-label">{contentWarnings.length ? <AlertTriangle size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}Content warnings</span><span className="ww-editor-warning-count">{isLoadingContent ? 'Loading' : contentLoadError ? 'Unavailable' : contentWarnings.length ? `${contentWarnings.length.toLocaleString()} selected` : 'None'}<ChevronDown size={15} aria-hidden="true" /></span></summary>
+        <details className={`chapter-disclosure-editor ${contentWarnings.length ? hasMatureWarnings ? 'has-warnings has-mature-warnings' : 'has-warnings' : ''}`} onKeyDown={event => {
+            if (event.key !== 'Escape' || !event.currentTarget.open || event.defaultPrevented || event.repeat ||
+                event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            event.preventDefault();
+            closeDisclosureAndRevealSummary(event.currentTarget);
+        }}>
+            <summary className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]"><span id={`editor-chapter-warning-label-${location}`} className="ww-editor-warning-label">{contentWarnings.length ? <AlertTriangle size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}Content warnings</span><span className="ww-editor-warning-count">{isLoadingContent ? 'Loading' : contentLoadError ? 'Unavailable' : contentWarnings.length ? `${contentWarnings.length.toLocaleString()} selected` : 'None'}<ChevronDown size={15} aria-hidden="true" /></span></summary>
             <p id={`editor-chapter-warning-help-${location}`} className="ww-editor-warning-guidance">Optional: select what applies. Readers see these before opening this chapter. Violence, strong language, substance use and discrimination require Teen (13+) or higher; gore, sexual content, abuse and self harm require Mature (18+).</p>
             <div className="chapter-warning-options" role="group" aria-labelledby={`editor-chapter-warning-label-${location}`} aria-describedby={`editor-chapter-warning-help-${location}`}>{(Object.keys(warningLabels) as ContentWarning[]).map(warning => <button type="button" key={warning} disabled={chapterDetailsUnavailable} aria-pressed={contentWarnings.includes(warning)} className={contentWarnings.includes(warning) ? 'selected' : ''} onClick={() => { const next = contentWarnings.includes(warning) ? contentWarnings.filter(item => item !== warning) : [...contentWarnings, warning]; contentWarningsRef.current = next; setContentWarnings(next); debouncedSave('preserve', content, title); }}>{contentWarnings.includes(warning) && <Check size={13} aria-hidden="true" />}{warningLabels[warning]}</button>)}</div>
             {unknownSavedWarningCount > 0 && !chapterDetailsUnavailable && <p role="status" className="ww-editor-warning-guidance">{unknownSavedWarningCount.toLocaleString()} saved {unknownSavedWarningCount === 1 ? 'warning has' : 'warnings have'} no label in this editor. Making other changes here does not automatically remove {unknownSavedWarningCount === 1 ? 'it' : 'them'}.</p>}

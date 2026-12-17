@@ -536,6 +536,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     if (route.kind === 'static') return { status: 200, headers: { ...headers, ...(!noindex ? { 'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' } : {}) }, body: documentHtml(template, metadataFor(route), staticBodies[route.path] || '', { noindex, persistNoindex: noindex }) };
     if (route.kind === 'private') {
       const authView = url.searchParams.get('view');
+      const searchTerm = route.path === '/search' ? (url.searchParams.get('q') || '').trim() : '';
       const authTask = authView === 'signup' ? ['Creating an account needs JavaScript', 'create an account']
         : authView === 'forgot' ? ['Resetting a password needs JavaScript', 'request a password reset']
         : ['Sign-in needs JavaScript', 'sign in'];
@@ -547,7 +548,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       const body = route.path === '/auth'
         ? `<h1>${authTask[0]}</h1><p>Enable JavaScript in your browser to ${authTask[1]}. You can still browse published stories without signing in.</p><div class="seo-related">${chapterLink}<a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
         : route.path === '/search'
-          ? '<h1>Search needs JavaScript</h1><p>Enable JavaScript to search for stories and authors. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
+          ? `<h1>Search needs JavaScript</h1><p>${searchTerm && searchTerm.length <= 200 ? `Enable JavaScript and reload this page to search for <strong><bdi dir="auto">${h(searchTerm)}</bdi></strong>.` : 'Enable JavaScript to search for stories and authors.'} You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
           : route.path === '/write' || route.path.startsWith('/write/')
             ? '<h1>Writing Studio needs JavaScript</h1><p>Enable JavaScript to open the Writing Studio. You can read the writing guides without signing in.</p><div class="seo-related"><a href="/writing-tools">Explore the writing guide</a><a href="/contact">Get help</a></div>'
             : route.path === '/community' || route.path.startsWith('/community/')
