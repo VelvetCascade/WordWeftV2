@@ -145,6 +145,10 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         try{
             const payload={...draft,aliases,name:draft.name.trim(),bookId,spoilerChapterId:draft.spoilerChapterId||null,imageFileId:draft.imageFileId||undefined};
             const saved=editing==='new'?await api.createCharacter(payload):await api.updateCharacter(editing.id,payload);
+            if (editing !== 'new' && (!saved || saved.id !== editing.id || saved.bookId !== bookId ||
+                typeof saved.name !== 'string' || !saved.name.trim())) {
+                throw new Error('WordWeft couldn’t confirm this character update. Your edits are still here.');
+            }
             setCharacters(current=>{
                 const records=Array.isArray(current)?current:[];
                 return editing==='new'?[...records,saved]:records.map(char=>char?.id===saved.id?saved:char);

@@ -582,7 +582,14 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const portraitSource = /^(?:https?:\/\/|\/(?!\/))/i.test(portraitValue) ? safeImage(portraitValue) : DEFAULT_IMAGE;
     const identity = portraitSource === DEFAULT_IMAGE ? authorHeading
       : `<div class="seo-author-identity"><img src="${h(portraitSource)}" alt="" width="56" height="56" decoding="async" referrerpolicy="no-referrer">${authorHeading}</div>`;
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p>${identity}${shelfPreviewFallback}${jumpToStories}${paragraphs(bioSource, { preserveLines: true })}</header><h2 id="author-published-stories" class="scroll-mt-24" tabindex="-1">Published stories${route.page > 1 || (!data.portfolioUnavailable && (data.hasMore === true || data.hasMore === 'true')) ? ` · Page ${route.page.toLocaleString('en')}` : ''}</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
+    const bio = paragraphs(bioSource, { preserveLines: true });
+    const confirmedEmptyBeforeBio = route.page === 1 && longBio && !shelfPreviewRequested && !data.portfolioUnavailable && !data.books.length;
+    const storiesHeading = `<h2 id="author-published-stories" class="scroll-mt-24" tabindex="-1">Published stories${route.page > 1 || (!data.portfolioUnavailable && (data.hasMore === true || data.hasMore === 'true')) ? ` · Page ${route.page.toLocaleString('en')}` : ''}</h2>`;
+    const stories = storiesHeading + portfolio + (data.portfolioUnavailable ? '' : pagination(route, data));
+    const body = confirmedEmptyBeforeBio
+      ? `<section aria-labelledby="author-published-stories">${stories}</section><section aria-label="About the author">${bio}</section>`
+      : stories;
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p>${identity}${shelfPreviewFallback}${jumpToStories}${confirmedEmptyBeforeBio ? '' : bio}</header>${body}`);
   }
   const book = data;
   const published = publicChapters(book).filter(item => typeof item.id === 'string' && item.id.trim());

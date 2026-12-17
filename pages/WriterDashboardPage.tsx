@@ -205,14 +205,14 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [checkReportedEmptyFor, setCheckReportedEmptyFor] = useState<string | null>(null);
     // Each opening owns its own composer, even when reopening the same thread.
     const [replyTarget, setReplyTarget] = useState<{ id: string } | null>(null);
-    const [keptReplyDrafts, setKeptReplyDrafts] = useState<Set<string>>(() => new Set());
+    const [keptReplyDrafts, setKeptReplyDrafts] = useState<Map<string, 'draft' | 'unconfirmed'>>(() => new Map());
     const keptReplyKey = (threadId: string) => JSON.stringify([currentUser.id, threadId]);
-    const markKeptReply = (threadId: string, kept: boolean) => {
+    const markKeptReply = (threadId: string, kept: 'draft' | 'unconfirmed' | null) => {
         const key = keptReplyKey(threadId);
         setKeptReplyDrafts(previous => {
-            if (previous.has(key) === kept) return previous;
-            const next = new Set(previous);
-            if (kept) next.add(key);
+            if ((previous.get(key) ?? null) === kept) return previous;
+            const next = new Map(previous);
+            if (kept) next.set(key, kept);
             else next.delete(key);
             return next;
         });
@@ -1075,7 +1075,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     if (details) closeDisclosureAndRevealSummary(details);
                 }}>Hide replies</button>}</details>}{replyTarget?.id===inboxCommentContextId(comment)?<WriterReplyForm key={inboxCommentContextId(comment)} ownerId={currentUser.id}
                     thread={{ ...comment, bookTitle: studioStoryTitle(comment.bookTitle), chapterTitle: studioReadableLabel(comment.chapterTitle) || 'this chapter' }}
-                    onCancel={(event,keptDraft)=>{ const threadId=inboxCommentContextId(comment); if (event.detail === 0) replyReturnThread.current=threadId; markKeptReply(threadId,keptDraft); setReplyTarget(null); }} onSent={(reply, restoreFocus)=>{if (restoreFocus && activeReplyScope.current === replyScope && inboxFilter !== 'unanswered') replyReturnThread.current = inboxCommentContextId(comment); setComments(current=>current.some(item=>inboxCommentContextId(item)===inboxCommentContextId(reply)) ? current : [...current,{...reply,bookTitle:comment.bookTitle,chapterTitle:comment.chapterTitle}]);setReplyTarget(current=>current===replyTarget?null:current);if(inboxFilter==='unanswered' && activeReplyScope.current===replyScope)setMovedReply({ scope: replyScope, threadId: inboxCommentContextId(comment) });}}/>:<button className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" data-writer-reply-thread={inboxCommentContextId(comment)} aria-describedby={`inbox-reader-${inboxCommentContextId(comment)}`} onClick={()=>{const id=inboxCommentContextId(comment);markKeptReply(id,false);setReplyTarget({id});}}><MessageCircle size={16}/>{keptReplyDrafts.has(keptReplyKey(inboxCommentContextId(comment))) ? "Resume reply draft" : "Reply"}</button>}</article>)}
+                    onCancel={(event,keptDraft)=>{ const threadId=inboxCommentContextId(comment); if (event.detail === 0) replyReturnThread.current=threadId; markKeptReply(threadId,keptDraft); setReplyTarget(null); }} onSent={(reply, restoreFocus)=>{if (restoreFocus && activeReplyScope.current === replyScope && inboxFilter !== 'unanswered') replyReturnThread.current = inboxCommentContextId(comment); setComments(current=>current.some(item=>inboxCommentContextId(item)===inboxCommentContextId(reply)) ? current : [...current,{...reply,bookTitle:comment.bookTitle,chapterTitle:comment.chapterTitle}]);setReplyTarget(current=>current===replyTarget?null:current);if(inboxFilter==='unanswered' && activeReplyScope.current===replyScope)setMovedReply({ scope: replyScope, threadId: inboxCommentContextId(comment) });}}/>:<button className="ww-studio-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" data-writer-reply-thread={inboxCommentContextId(comment)} aria-describedby={`inbox-reader-${inboxCommentContextId(comment)}`} onClick={()=>{const id=inboxCommentContextId(comment);markKeptReply(id,null);setReplyTarget({id});}}><MessageCircle size={16}/>{keptReplyDrafts.get(keptReplyKey(inboxCommentContextId(comment))) === "unconfirmed" ? "Check reply status" : keptReplyDrafts.has(keptReplyKey(inboxCommentContextId(comment))) ? "Resume reply draft" : "Reply"}</button>}</article>)}
                 {inboxComments.length > 0 && <button type="button" className="ww-studio-text-link min-h-11" onClick={event => {
                     const section = event.currentTarget.closest('section');
                     const activeFilter = section?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter][aria-pressed="true"]');
