@@ -25,6 +25,13 @@
   }
 }
 
+/* The final date is always shown; leave it room when the previous date would touch it. */
+@media (min-width: 481px) and (max-width: 540px) {
+  .ww-writer-v2 .ww-trend-chart .ww-trend-day:nth-last-child(2) > span {
+    visibility: hidden;
+  }
+}
+
 /* Keep release actions visible while the chapter list scrolls independently. */
 .ww-studio-dialog[aria-labelledby="publish-story-title"] {
   display: flex;
