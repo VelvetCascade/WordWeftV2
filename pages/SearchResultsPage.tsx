@@ -466,13 +466,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     useEffect(() => { setReturnedPreviewResult(null); }, [query, activeTab, viewerId]);
     const rememberVisitedResult = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result], a[data-search-author-result]') : null;
+        const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-search-book-result], a[data-search-author-result], .ww-search-recovery a') : null;
         const bookId = link?.dataset.searchBookResult;
         const authorId = link?.dataset.searchAuthorResult;
-        if (!bookId && !authorId) return;
+        const keyboard = event.detail === 0 && document.activeElement === link;
+        const recoveryHref = link?.closest('.ww-search-recovery') ? link.getAttribute('href') : null;
+        if (!bookId && !authorId && !recoveryHref) return;
         const entryId = readHistoryState().wordWeftEntryId;
-        updateHistoryState({ wordWeftSearchReturn: entryId
-            ? { entryId, path: window.location.href, viewerId, keyboard: event.detail === 0 && document.activeElement === link, ...(bookId ? { bookId } : { authorId }) } : null });
+        updateHistoryState({ wordWeftSearchReturn: entryId && (!recoveryHref || keyboard)
+            ? { entryId, path: window.location.href, viewerId, keyboard, ...(bookId ? { bookId } : authorId ? { authorId } : { recoveryHref }) } : null });
     };
     useEffect(() => {
         if (!isCurrentHistoryTraversal() || isLoading || searchError) return;
@@ -480,6 +482,18 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         const destination = state.wordWeftSearchReturn;
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.path !== window.location.href ||
             destination.viewerId !== viewerId) return;
+        if (typeof destination.recoveryHref === 'string') {
+            if (!results.books && !results.authors) return;
+            const target = resultsContainerRef.current?.querySelector<HTMLAnchorElement>(`.ww-search-recovery a[href="${CSS.escape(destination.recoveryHref)}"]`);
+            if (!target) return;
+            const frame = requestAnimationFrame(() => {
+                updateHistoryState({ wordWeftSearchReturn: null });
+                if (!target.isConnected || document.activeElement !== document.body) return;
+                target.focus({ preventScroll: true });
+                revealNavigationResultLabel(target, target, true);
+            });
+            return () => cancelAnimationFrame(frame);
+        }
         const isStory = typeof destination.bookId === 'string';
         // On Back, wait for this result group before deciding that a card is gone.
         const section = isStory ? results.books : results.authors;
@@ -512,7 +526,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             revealNavigationResultLabel(nextFocus, target?.querySelector('h3') ?? nextFocus, keyboard);
         });
         return () => cancelAnimationFrame(frame);
-    }, [results, activeTab, isLoading, searchError, viewerId, returnedPreviewResult]);
+    }, [results, activeTab, isLoading, searchError, viewerId, returnedPreviewResult, genres]);
 
     const otherLabel = activeTab === 'books' ? (otherMatches === 1 ? 'user' : 'users') : (otherMatches === 1 ? 'book' : 'books');
     const tabs: { key: SearchTab; label: string; count?: number }[] = [

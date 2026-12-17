@@ -3312,7 +3312,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         className={`reader-comment-block group relative mb-6 rounded-lg transition-colors ${revealedCommentIndex === index ? 'is-comment-revealed' : ''} ${isCommentDrawerOpen && activeParagraphIndex === index ? 'is-thread-active' : ''}`}
                         onClick={event => {
                             // Nested authored blocks own their tap; don't let the enclosing passage overwrite it.
-                            if (event.target instanceof Element && event.target.closest('.reader-comment-block') !== event.currentTarget) return;
+                            if (event.target instanceof Element
+                                && (event.target.closest('.reader-comment-block') !== event.currentTarget
+                                    || event.target.closest('.reader-character-mention'))) return;
                             setRevealedCommentIndex(current => current === index ? null : index);
                         }}
                     >
