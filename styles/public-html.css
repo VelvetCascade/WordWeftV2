@@ -428,3 +428,10 @@
     grid-column: 1 / -1;
   }
 }
+
+/* An HTML-first ad slot can only fill when scripting is available. */
+@media (scripting: none) {
+  [data-server-rendered] .ww-ad-unit {
+    display: none;
+  }
+}

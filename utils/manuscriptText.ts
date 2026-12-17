@@ -21,9 +21,50 @@ function readableText(html: string, includeSceneBreaks: boolean): string {
     return read(htmlToDOM(html || '')).replace(/\u00a0/g, ' ').replace(/[\t ]+\n/g, '\n').replace(/\n[\t ]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+function readableExportText(html: string, includeSceneBreaks: boolean, preserveCode = false): string {
+    const normalize = (value: string) => value.replace(/\u00a0/g, ' ').replace(/[\t ]+\n/g, '\n').replace(/\n[\t ]+/g, '\n').replace(/\n{3,}/g, '\n\n');
+    const pieces: string[] = [];
+    let prose = '';
+    const readCode = (nodes: DOMNode[]): string => nodes.map(node => {
+        if (node.type === 'text') return node.data;
+        if (!('name' in node) || !('children' in node) || ['script', 'style', 'template'].includes(node.name)) return '';
+        return node.name === 'br' ? '\n' : readCode(node.children as DOMNode[]);
+    }).join('');
+    const walk = (nodes: DOMNode[]) => {
+        for (const node of nodes) {
+            if (node.type === 'text') { prose += node.data; continue; }
+            if (!('name' in node) || !('children' in node) || ['script', 'style', 'template'].includes(node.name)) continue;
+            if (node.name === 'br') { prose += '\n'; continue; }
+            if (node.name === 'hr') { prose += includeSceneBreaks ? '\n\n* * *\n\n' : '\n\n'; continue; }
+            if (preserveCode && node.name === 'pre') {
+                // Normalize prose on either side, but retain meaningful
+                // indentation and blank lines within the preformatted block.
+                const before = normalize(prose + '\n\n');
+                pieces.push(pieces.length ? before : before.trimStart(), readCode(node.children as DOMNode[]));
+                prose = '\n\n';
+                continue;
+            }
+            const block = blocks.has(node.name);
+            if (block) prose += '\n\n';
+            walk(node.children as DOMNode[]);
+            if (node.name === 'li') prose += '\n';
+            else if (node.name === 'td' || node.name === 'th') prose += '\t';
+            else if (block) prose += '\n\n';
+        }
+    };
+    walk(htmlToDOM(html || ''));
+    const tail = normalize(prose);
+    return pieces.length ? pieces.join('') + tail.trimEnd() : tail.trim();
+}
+
 /** Preserve prose boundaries when copying or exporting a manuscript as text. */
 export function manuscriptPlainText(html: string, includeSceneBreaks = true): string {
     return readableText(html, includeSceneBreaks);
+}
+
+/** Preserve preformatted code when a writer copies or downloads plain text. */
+export function manuscriptExportText(html: string): string {
+    return /<pre(?:\s|>)/i.test(html) ? readableExportText(html, true, true) : readableText(html, true);
 }
 
 /** Count prose, not inline tags, annotation attributes, or scene-break decoration. */

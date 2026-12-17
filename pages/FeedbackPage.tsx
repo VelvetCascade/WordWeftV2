@@ -1,5 +1,6 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../utils/navigation';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
 import React, { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
@@ -155,6 +156,21 @@ const updateFeedbackReceipt = (key: string, status: FeedbackReceipt) => {
 
 export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwner }) => {
     const { trackEvent } = useAnalytics();
+    const helpLink = useRef<HTMLAnchorElement>(null);
+    useEffect(() => {
+        if (window.location.pathname !== '/feedback' || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftFeedbackHelpReturn;
+        if (!saved || saved.entryId !== state.wordWeftEntryId || saved.owner !== draftOwner) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftFeedbackHelpReturn: undefined });
+            const link = helpLink.current;
+            if (!link || document.activeElement !== document.body) return;
+            link.focus({ preventScroll: true });
+            revealFeedbackFocus(link);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [draftOwner]);
     useEffect(() => { trackEvent('support', 'feedback_view'); }, []);
     const [initialDraft] = useState<Record<string, any>>(() => {
         const saved = typeof window !== 'undefined' ? readHistoryState()?.wordWeftFeedback : undefined;
@@ -324,7 +340,11 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             <ReturnNavigation />
             <header className="wv-pagehead"><p className="wv-eyebrow">Your experience matters</p><h1 id="feedback-page-heading" tabIndex={-1} className="scroll-mt-24 focus-visible:outline focus-visible:outline-2">Help shape WordWeft.</h1><p className="wv-lead">Tell us what worked, what felt difficult, and what you wish existed. One answer is enough. You can skip the rest.</p><a className="wv-button mt-4" href="#feedback-first-answer">Start answering</a></header>
             <div className="wv-feedback-layout">
-                <aside className="wv-feedback-aside"><h2>A better place for stories.</h2><p>You’re using an early version of WordWeft. Reader and writer feedback helps us choose what to build next.</p><p>Need help with an account or want to report content?</p><a href="/contact" className="wv-button">Help and contact <ArrowRight size={17} /></a><a href="/privacy" target="_blank" rel="noopener" className="wv-feedback-privacy">Read our Privacy Policy (new tab)</a></aside>
+                <aside className="wv-feedback-aside"><h2>A better place for stories.</h2><p>You’re using an early version of WordWeft. Reader and writer feedback helps us choose what to build next.</p><p>Need help with an account or want to report content?</p><a ref={helpLink} href="/contact" onClick={event => {
+                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const entryId = readHistoryState().wordWeftEntryId;
+                    updateHistoryState({ wordWeftFeedbackHelpReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId ? { entryId, owner: draftOwner } : undefined });
+                }} className="wv-button">Help and contact <ArrowRight size={17} /></a><a href="/privacy" target="_blank" rel="noopener" className="wv-feedback-privacy">Read our Privacy Policy (new tab)</a></aside>
                 <form className="wv-feedback-form" aria-labelledby="feedback-page-heading" onSubmit={handleSubmit} aria-busy={isSubmitting}>
                     <fieldset disabled={isSubmitting} className="m-0 min-w-0 border-0 p-0">
                     <h2 id="feedback-first-answer" tabIndex={-1} className="scroll-mt-24 rounded text-base font-semibold focus-visible:outline focus-visible:outline-2">Your answers</h2>

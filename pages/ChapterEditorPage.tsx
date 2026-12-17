@@ -43,7 +43,7 @@ import { NoteList } from '../components/NoteList';
 import { useDialog } from '../hooks/useDialog';
 import { publicationStatusLabel, releaseRatingLabel, releaseNotificationSummary } from '../utils/publishing';
 import { manuscriptSessionId, verifyDeviceDraft } from '../utils/manuscriptSession';
-import { manuscriptPlainText, manuscriptWordCount } from '../utils/manuscriptText';
+import { manuscriptExportText, manuscriptPlainText, manuscriptWordCount } from '../utils/manuscriptText';
 import { usePresence } from '../hooks/usePresence';
 import { useDelayedFlag } from '../hooks/usePresence';
 import '../styles/reader-v2.css';
@@ -1263,7 +1263,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const title = manuscriptCopyTitle(snapshot.title);
         let url: string | undefined;
         try {
-            const body = format === 'text' ? `${title}\n\n${manuscriptPlainText(content)}` : formattedManuscript(title, content);
+            const body = format === 'text' ? `${title}\n\n${manuscriptExportText(content)}` : formattedManuscript(title, content);
             const objectUrl = URL.createObjectURL(new Blob([body], { type: format === 'text' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8' }));
             url = objectUrl;
             const link = document.createElement('a');
@@ -1281,7 +1281,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             return false;
         }
     };
-    const plainManuscript = () => `${manuscriptCopyTitle(title)}\n\n${manuscriptPlainText(content)}`;
+    const plainManuscript = () => `${manuscriptCopyTitle(title)}\n\n${manuscriptExportText(content)}`;
     const copyManuscript = async () => navigator.clipboard.writeText(plainManuscript());
     const copyManuscriptWithFeedback = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (manuscriptCopyInFlight.current) return;
