@@ -112,6 +112,17 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                     setFeedback({ kind: 'input', message: 'Enter a valid web address, email link, or page anchor.' }); return;
                 }
             }
+            if (!editingLink) {
+                const { from, to } = selection.current;
+                let linkableText = false;
+                editor.state.doc.nodesBetween(from, to, (node, _position, parent) => {
+                    if (node.isText && parent?.type.allowsMarkType(editor.schema.marks.link)) linkableText = true;
+                });
+                if (!linkableText) {
+                    setFeedback({ kind: 'selection', message: 'No link was added. This selection doesn’t support links. Select regular manuscript text instead.' });
+                    return;
+                }
+            }
             const chain = editor.chain().focus().setTextSelection(selection.current);
             // Expand a caret to its existing link, but respect an explicit text selection.
             if (selection.current.from === selection.current.to) chain.extendMarkRange('link');

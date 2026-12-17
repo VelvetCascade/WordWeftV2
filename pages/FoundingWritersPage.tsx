@@ -749,7 +749,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
 
                 <FormDraftNotice {...recovery} discardDetails={chapterFile ? <>This also detaches <bdi dir="auto">{chapterFile.name}</bdi> from the form. The file on your device won’t be deleted.</> : undefined}
                   switchDraftDetails={chapterFile ? <>Switching to the other tab’s draft will detach <bdi dir="auto">{chapterFile.name}</bdi>. If that file belongs with the other draft, choose it again after switching.</> : undefined} useStored={() => {
-                  recovery.useStored();
+                  if (!recovery.useStored()) return false;
                   // The other tab's draft contains answers, never its local manuscript.
                   setChapterFile(null);
                   setChapterFileError('');

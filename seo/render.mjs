@@ -532,6 +532,8 @@ const readerAuthorNotes = (storyNote, chapterNote) => {
 };
 
 
+const catalogueResultsStart = 'seo-catalogue-first-story';
+
 export function renderPublicBody(route, data, { linkedPassageIndex = null, discussionRequested = false, reviewsRequested = false, chaptersRequested = false, storyGuideTab = null, shelfPreviewRequested = false, previewRetryRequested = false } = {}) {
   if (route.kind === 'catalog') {
     const genre = route.value ? `<bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi>` : '';
@@ -543,10 +545,10 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const retryMissing = data.incompleteStories ? `<p id="seo-catalogue-partial" role="status">Some stories on this page could not be shown.</p><p><a class="seo-chapter-jump" href="${h(retryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories</a></p>` : '';
     // On long partial pages, don't make readers go back above the whole
     // grid to recover the missing titles after browsing to the end.
-    const resultsStart = 'seo-catalogue-first-story';
     // Retrying from below the cards should load fresh results and let the
     // reader start at the refreshed list, not above the catalogue intro.
-    const endRetryPath = retryPath + (data.catalogRetryQuery ? '' : (route.page > 1 ? '&retry=1' : '?retry=1')) + '#' + resultsStart;
+    const freshResultRetry = data.catalogRetryQuery === '1' ? '2' : '1';
+    const endRetryPath = retryPath + (route.page > 1 ? '&retry=' : '?retry=') + freshResultRetry + '#' + catalogueResultsStart;
     const retryAtEnd = data.incompleteStories && data.books.length >= 8
       ? `<p><a class="seo-chapter-jump" href="${h(endRetryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories on this page</a></p>`
       : '';
@@ -560,7 +562,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const genreShortcuts = pageGenres.length > 1
       ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres" tabindex="-1" class="scroll-mt-24">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
       : '';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, resultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p><p><a class="seo-chapter-jump" href="/features#feature-reader-heading">See a reading example</a></p>'}${retryAtEnd}${pagination(route, data)}${backToGenres}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, catalogueResultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p><p><a class="seo-chapter-jump" href="/features#feature-reader-heading">See a reading example</a></p>'}${retryAtEnd}${pagination(route, data)}${backToGenres}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
@@ -750,14 +752,18 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
     // Change the query on retries so browsers make a request rather than only following the same fragment.
     const storyTab = route.kind === 'book' ? url.searchParams.get('tab') : null;
-    const retryTail = linkedPassageIndex !== null
+    const resultRetry = route.kind === 'catalog' ? url.searchParams.get('retry') : null;
+    const catalogueRetryTail = resultRetry === '1' || resultRetry === '2'
+      ? (route.page > 1 ? '?page=' + route.page + '&' : '?') + 'retry=' + (resultRetry === '1' ? '2' : '1') + '#' + catalogueResultsStart
+      : '';
+    const retryTail = catalogueRetryTail || ( linkedPassageIndex !== null
       ? '?paragraph=' + linkedPassageIndex
       : storyTab === 'chapters'
       ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
       : storyTab === 'reviews' ? '?tab=reviews'
       : canRetry && route.kind === 'author' && route.page > 1
         ? `?page=${route.page}${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#author-published-stories`
-      : route.page > 1 ? `?page=${route.page}` : '';
+      : route.page > 1 ? `?page=${route.page}` : '');
     // Author recovery should return to the same list as ordinary portfolio pagination.
     const portfolioTarget = firstPageLink && route.kind === 'author' ? '#author-published-stories' : '';
     const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path + portfolioTarget : chapterListPath || '';
@@ -916,7 +922,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       }
       const books = catalogStoryRows(data.books);
       if (data.books.length && !books.length) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
-      data = { ...data, books, incompleteStories: hasIncompleteCatalogStories(data.books), catalogRetryQuery: url.searchParams.get('retry') === '1' };
+      data = { ...data, books, incompleteStories: hasIncompleteCatalogStories(data.books), catalogRetryQuery: url.searchParams.get('retry') };
     }
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.

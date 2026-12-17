@@ -59,11 +59,15 @@ export function useRecoverableForm<T extends object>(owner: string, journey: str
         setState(previous => previous.scope === scope ? { ...previous, value: typeof next === 'function' ? next(previous.value) : next } : previous);
     }, [scope, scoped]);
     const useStored = useCallback(() => {
-        if (activeScope.current !== scope) return;
+        if (activeScope.current !== scope) return false;
         const stored = store.loadStored(owner, journey, validate);
-        const value = stored?.value ?? scoped.initial;
+        // Another tab can discard the shared draft while this comparison is still open.
+        // Don't delete this tab's recovery copy unless there is a version to replace it.
+        if (!stored) return false;
+        const value = stored.value;
         store.removeCopy(owner, journey); scoped.revision = store.revision(owner, journey); scoped.live = value; scoped.saved = JSON.stringify(value); scoped.suspended = false; scoped.conflict = false;
-        setState(previous => previous.scope === scope ? { ...previous, value, restored: !!stored, conflict: false, location: stored ? 'browser' : 'none' } : previous);
+        setState(previous => previous.scope === scope ? { ...previous, value, restored: true, conflict: false, location: 'browser' } : previous);
+        return true;
     }, [owner, journey, scope, store, scoped, validate]);
     const keepCurrent = useCallback(() => {
         if (activeScope.current !== scope) return;

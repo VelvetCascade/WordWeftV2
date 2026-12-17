@@ -50,8 +50,9 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
         const policySection = policyFragment && !window.history.state?.wordWeftScroll
           ? ref.current?.querySelector<HTMLElement>(`section${hash}`) : null;
         const policyHeading = policySection?.querySelector<HTMLElement>('h2[tabindex="-1"]');
+        const explicitStoryTab = new URLSearchParams(window.location.search).get('tab');
         const chapterFragment = /^\/book\/[^/]+$/.test(pathname) && hash === '#published-chapters'
-          && new URLSearchParams(window.location.search).get('tab') === 'chapters';
+          && (explicitStoryTab === null || explicitStoryTab === 'chapters');
         const chapterHeading = chapterFragment
           ? ref.current?.querySelector<HTMLElement>('#published-chapters[tabindex="-1"]') : null;
         const aboutHeading = pathname === '/about' && hash === '#about-origin-summary'
