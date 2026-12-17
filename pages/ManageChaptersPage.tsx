@@ -2155,8 +2155,12 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     isOpen={!!shareChapter}
                     onClose={() => setShareChapter(null)}
                     book={book}
-                    chapter={shareChapter}
-                    shareTextOverride={`New chapter alert: '${releaseChapterTitle(shareChapter.title)}' from '${workspaceStoryTitle}'. Read it on WordWeft!`}
+                    chapter={shareChapter.hasUnpublishedChanges === true
+                        ? { ...shareChapter, title: 'Published chapter', content: '' }
+                        : shareChapter}
+                    shareTextOverride={shareChapter.hasUnpublishedChanges === true
+                        ? `Read the published chapter from '${workspaceStoryTitle}' on WordWeft.`
+                        : `New chapter alert: '${releaseChapterTitle(shareChapter.title)}' from '${workspaceStoryTitle}'. Read it on WordWeft!`}
                 />
             )}
 

@@ -1229,7 +1229,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!element) return null;
         const top = element.getBoundingClientRect().top;
         const passage = element.firstElementChild;
-        const text = top < readingLine && passage instanceof HTMLElement && passage.matches('p, blockquote')
+        const text = top < readingLine && passage instanceof HTMLElement && passage.matches('p, blockquote, ul, ol')
             ? captureReaderTextAnchor(passage, readingLine)
             : null;
         return { element, top, text };

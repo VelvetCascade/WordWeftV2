@@ -46,6 +46,7 @@ interface SettingsHistory {
   draft: ProfileDraft;
   lastSavedState: string;
   checkedVisibility?: boolean;
+  visibilityChoice?: boolean | null;
 }
 
 const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> = ({ password, isVisible }) => {
@@ -127,10 +128,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   const [checkedVisibility, setCheckedVisibility] = useState(typeof savedSettings?.checkedVisibility === 'boolean' ? savedSettings.checkedVisibility : undefined);
   const [publicReadingStats, setPublicReadingStats] = useState(draft?.publicReadingStats ?? checkedVisibility ?? user.publicReadingStats ?? false);
-  const visibilityEdited = useRef(draft?.publicReadingStats !== undefined &&
-    draft.publicReadingStats !== (checkedVisibility ?? user.publicReadingStats ?? false));
+  const savedVisibilityChoice = savedSettings?.visibilityChoice;
+  const hasExplicitVisibilityDraft = typeof savedVisibilityChoice === 'boolean';
+  const visibilityEdited = useRef(hasExplicitVisibilityDraft || (draft?.publicReadingStats !== undefined &&
+    draft.publicReadingStats !== (checkedVisibility ?? user.publicReadingStats ?? false)));
 
-  const [visibilityChoice, setVisibilityChoice] = useState<boolean | null>(() => visibilityEdited.current ? publicReadingStats : null);
+  const [visibilityChoice, setVisibilityChoice] = useState<boolean | null>(() =>
+    typeof savedVisibilityChoice === 'boolean' ? savedVisibilityChoice : visibilityEdited.current ? publicReadingStats : null,
+  );
 
   // Socials
   const [twitter, setTwitter] = useState(draft?.twitter ?? user.socials?.twitter ?? '');
@@ -374,11 +379,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (window.location.pathname !== '/edit-profile') return;
     updateHistoryState({
       wordWeftSettings: {
-        userId: user.id, activeSection, genreSearch, lastSavedState, checkedVisibility,
+        userId: user.id, activeSection, genreSearch, lastSavedState, checkedVisibility, visibilityChoice,
         draft: JSON.parse(currentProfileState) as ProfileDraft,
       } satisfies SettingsHistory,
     });
-  }, [user.id, activeSection, genreSearch, lastSavedState, currentProfileState, checkedVisibility]);
+  }, [user.id, activeSection, genreSearch, lastSavedState, currentProfileState, checkedVisibility, visibilityChoice]);
 
   useEffect(() => {
     let active = true;

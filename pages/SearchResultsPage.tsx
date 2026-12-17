@@ -1027,7 +1027,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                 </div>
             )}
             {matchingTags.length > 0 && <p id={`${metadataId}-matching-tags`} className="search-book-card-summary [overflow-wrap:anywhere]">{matchingTags.length === 1 ? 'Matching tag: ' : 'Matching tags: '}{matchingTags.map((tag, index) => <React.Fragment key={tag}>{index > 0 && ', '}<bdi dir="auto">{highlightBookSearchMatch(tag, tagQuery)}</bdi></React.Fragment>)}</p>}
-            {excerpt && <p dir="auto" className="search-book-card-summary text-start">{highlightBookSearchMatch(excerpt, query)}</p>}
+            {excerpt && <p dir="auto" className="search-book-card-summary text-start" style={searchMatchRanges(excerpt, query).length ? { WebkitLineClamp: "unset", overflowWrap: "anywhere" } : undefined}>{highlightBookSearchMatch(excerpt, query)}</p>}
         </div>
     </a>;
 };
