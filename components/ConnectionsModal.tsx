@@ -278,7 +278,11 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     };
 
     if (!isOpen) return null;
-    const searchableName = (value: string) => value.trim().replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize("NFKC")).toLocaleLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
+    const searchableName = (value: string) => value.trim()
+        .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize("NFKC"))
+        // Normal keyboards often enter straight punctuation in names.
+        .replace(/[‘’]/gu, "'").replace(/[‐‑]/gu, "-")
+        .toLocaleLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
     const normalizedQuery = searchableName(connectionQuery);
     const visibleUsers = normalizedQuery ? users.filter(user => searchableName(user.name ?? "").includes(normalizedQuery)) : users;
     const returnedOutsideSearch = resumeVisit && normalizedQuery && connectionQuery === resumeVisit.query
