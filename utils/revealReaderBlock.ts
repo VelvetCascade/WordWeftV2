@@ -37,10 +37,11 @@ export function revealReaderBlock(block: HTMLElement, precedingControl?: HTMLEle
 export const revealDisclosureOpening = (paneSelector: string) => (event: React.MouseEvent<HTMLElement>) => {
     const summary = event.currentTarget;
     const details = summary.closest('details');
-    if (event.detail !== 0 || document.activeElement !== summary || !details || details.open) return;
+    const keyboard = event.detail === 0;
+    if ((keyboard && document.activeElement !== summary) || !details || details.open) return;
     requestAnimationFrame(() => {
         const paragraph = details.querySelector('p');
-        if (!details.open || !paragraph || document.activeElement !== summary) return;
+        if (!details.open || !paragraph || (keyboard && document.activeElement !== summary)) return;
         const pane = summary.closest<HTMLElement>(paneSelector);
         if (!pane) return;
         const viewport = window.visualViewport;
