@@ -443,11 +443,11 @@ const links = (values, kind, anchorClass = '') => [...new Set(catalogTextValues(
     const label = visibleCatalogLabel(value);
     return label ? [`<a dir="auto"${anchorClass ? ` class="${h(anchorClass)}"` : ''} href="/${kind}/${segment(value)}">${h(label)}</a>`] : [];
   }).join(' ');
-const cardByline = book => {
+const cardByline = (book, currentAuthorId) => {
   const author = publicBookAuthor(book);
   const id = author?.id;
   const name = publicAuthorProfileName(author);
-  return id ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name)}</span>`;
+  return id && id !== currentAuthorId ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name)}</span>`;
 };
 const storyByline = (book, prefix = 'By ') => {
   const author = publicBookAuthor(book);
@@ -465,7 +465,7 @@ const publicCover = (book, { decorative = false } = {}) => {
 const authoredProseSource = value => typeof value === 'string' ? value.replace(/<(?=[\s\d=]|$)/g, '&lt;') : '';
 const cardSynopsis = book =>
   excerpt(authoredProseSource(book.summary)) || excerpt(authoredProseSource(book.description)) || 'No synopsis available.';
-const bookCards = (books, firstStoryId = '') => `<div class="seo-book-grid">${books.map((book, index) => `<article><a${index === 0 && firstStoryId ? ` id="${h(firstStoryId)}" class="scroll-mt-24"` : ''} href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const bookCards = (books, firstStoryId = '', currentAuthorId = '') => `<div class="seo-book-grid">${books.map((book, index) => `<article><a${index === 0 && firstStoryId ? ` id="${h(firstStoryId)}" class="scroll-mt-24"` : ''} href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book, currentAuthorId)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
   const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;
@@ -553,7 +553,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const portfolio = data.portfolioUnavailable
       ? `<p>${data.portfolioWrongPage ? 'WordWeft returned a different page. Retry to load the requested stories.' : data.portfolioEmptyUnconfirmed ? 'WordWeft couldn’t confirm whether this page has published stories.' : 'Published stories couldn’t be loaded.'}</p>${recoveryActions}`
       : data.books.length
-        ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPartialPath)}">Retry missing stories</a>` : '') + bookCards(data.books)
+        ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPartialPath)}">Retry missing stories</a>` : '') + bookCards(data.books, '', route.id)
         : '<p>No published stories are visible here.</p><p>This view only shows stories with chapters available to guest readers.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
     const shelfPreviewFallback = shelfPreviewRequested
       ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-shelf-preview-help"><h2 id="seo-shelf-preview-help">Public shelf preview needs JavaScript</h2><p>Enable JavaScript and reload to preview public shelves. You can still browse this author’s published stories.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Exit shelf preview</a></aside></noscript>`

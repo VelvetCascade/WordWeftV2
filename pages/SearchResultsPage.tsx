@@ -6,7 +6,7 @@ import { isCurrentHistoryTraversal, navigatePath, revealNavigationResultLabel } 
 import '../styles/discovery-controls.css';
 import { meetsMinimumSearchLength, searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
 import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
-import type { SearchBookResult, SearchAuthorResult, SearchFullResponse } from '../types';
+import type { SearchBookResult, SearchAuthorResult, SearchPaginatedResult } from '../types';
 import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { StarIcon } from '../components/icons/Icons';
@@ -22,7 +22,12 @@ import { formatAuthorBio } from '../utils/authorBio';
 import { hasManuscriptMarkup, manuscriptPlainText } from '../utils/manuscriptText';
 
 type SearchTab = 'all' | 'books' | 'authors';
-type SearchPageResult = SearchFullResponse & { unavailable?: Exclude<SearchTab, 'all'> };
+type SearchSection<T> = SearchPaginatedResult<T> & { earlierReportedTotal?: number };
+type SearchPageResult = {
+    books?: SearchSection<SearchBookResult>;
+    authors?: SearchSection<SearchAuthorResult>;
+    unavailable?: Exclude<SearchTab, 'all'>;
+};
 function previewWithReturnedResult<T extends { id: string }>(items: T[], limit: number, returnedId?: string) {
     const preview = items.slice(0, limit);
     if (!returnedId || preview.some(item => item.id === returnedId)) return preview;
@@ -86,6 +91,19 @@ function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[])
         seen.add(item.id);
         return true;
     })];
+}
+
+function appendSearchSection<T extends { id: string }>(previous: SearchSection<T> | undefined, incoming: SearchSection<T>): SearchSection<T> {
+    // If the latest page omits pagination details, keep just enough earlier
+    // evidence for a manual check. Do not display it as the current total.
+    const earlierReportedTotal = Number.isSafeInteger(incoming.total) || Number.isSafeInteger(incoming.totalPages)
+        ? undefined : Number.isSafeInteger(previous?.total) ? previous?.total : previous?.earlierReportedTotal;
+    return {
+        ...incoming,
+        items: mergeSearchPage(previous?.items ?? [], incoming.items),
+        incompleteItems: previous?.incompleteItems || incoming.incompleteItems,
+        earlierReportedTotal,
+    };
 }
 
 export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: string | null }> = ({ searchQuery = '', viewerId = null }) => {
@@ -175,8 +193,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
                     try {
                         const next = await loadSearchPage(q, tab, loadedPage + 1);
-                        if (data.books && next.books) data.books = { ...next.books, items: mergeSearchPage(data.books.items, next.books.items), incompleteItems: data.books.incompleteItems || next.books.incompleteItems };
-                        if (data.authors && next.authors) data.authors = { ...next.authors, items: mergeSearchPage(data.authors.items, next.authors.items), incompleteItems: data.authors.incompleteItems || next.authors.incompleteItems };
+                        if (data.books && next.books) data.books = appendSearchSection(data.books, next.books);
+                        if (data.authors && next.authors) data.authors = appendSearchSection(data.authors, next.authors);
                         loadedPage++;
                     } catch (restoreError) {
                         if (!requestGateRef.current.isLatest(requestId)) return;
@@ -248,16 +266,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     && nextPage.page >= nextPage.totalPages - 1);
                 // Append results for "load more"
                 setResults(prev => ({
-                    books: data.books ? {
-                        ...data.books,
-                        items: mergeSearchPage(prev.books?.items || [], data.books.items),
-                        incompleteItems: prev.books?.incompleteItems || data.books.incompleteItems,
-                    } : prev.books,
-                    authors: data.authors ? {
-                        ...data.authors,
-                        items: mergeSearchPage(prev.authors?.items || [], data.authors.items),
-                        incompleteItems: prev.authors?.incompleteItems || data.authors.incompleteItems,
-                    } : prev.authors,
+                    books: data.books ? appendSearchSection(prev.books, data.books) : prev.books,
+                    authors: data.authors ? appendSearchSection(prev.authors, data.authors) : prev.authors,
                 }));
             }
             if (loadedScopes.current.viewerId !== viewerId || loadedScopes.current.query !== q.trim()) loadedScopes.current = { viewerId, query: q.trim(), pages: {} };
@@ -351,8 +361,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         loadedScopes.current.viewerId === viewerId && loadedScopes.current.query === query.trim());
     const isResultEndUnconfirmed = !!currentSection?.items.length && (
         !Number.isSafeInteger(currentSection.totalPages) || currentSection.totalPages <= currentPage);
-    const canCheckForMore = !!currentSection && isResultEndUnconfirmed && Number.isSafeInteger(currentSection.total)
-        && currentSection.total > currentSection.items.length;
+    const totalForNextCheck = Number.isSafeInteger(currentSection?.total) ? currentSection?.total : currentSection?.earlierReportedTotal;
+    const canCheckForMore = !!currentSection && isResultEndUnconfirmed && typeof totalForNextCheck === 'number'
+        && Number.isSafeInteger(totalForNextCheck) && totalForNextCheck > currentSection.items.length;
     const finalCountMismatch = !!currentSection && !hasMore && !isResultEndUnconfirmed && currentSection.page === currentPage
         && Number.isSafeInteger(currentSection.total) && currentSection.total > currentSection.items.length;
     const bookPreview = previewWithReturnedResult(bookResults, BOOK_PREVIEW_LIMIT, returnedPreviewResult?.kind === 'story' ? returnedPreviewResult.id : undefined);
