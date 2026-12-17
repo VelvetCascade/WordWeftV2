@@ -108,7 +108,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
         if (prose && canvas && canvas.scrollTop > 1) {
             const top = canvas.getBoundingClientRect().top + canvas.clientTop;
             const bottom = top + canvas.clientHeight;
-            for (const block of prose.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr')) {
+            for (const block of prose.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr,pre')) {
                 if (block.closest('details:not([open]) [data-details-content]')) continue;
                 const rect = block.getBoundingClientRect();
                 if (!rect.height || rect.bottom <= top || rect.top >= bottom) continue;

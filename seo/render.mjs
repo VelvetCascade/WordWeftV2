@@ -497,7 +497,7 @@ const readerAuthorNotes = (storyNote, chapterNote) => {
 };
 
 
-export function renderPublicBody(route, data, { reviewsRequested = false, chaptersRequested = false } = {}) {
+export function renderPublicBody(route, data, { discussionRequested = false, reviewsRequested = false, chaptersRequested = false, shelfPreviewRequested = false } = {}) {
   if (route.kind === 'catalog') {
     const genre = route.value ? `<bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi>` : '';
     const label = genre ? (route.filter === 'tag' ? `Stories tagged ${genre}` : `${genre} stories`) : 'Stories and novels';
@@ -540,6 +540,9 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
       : data.books.length
         ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPartialPath)}">Retry missing stories</a>` : '') + bookCards(data.books)
         : '<p>No published stories are visible here.</p><p>This view only shows stories with chapters available to guest readers.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
+    const shelfPreviewFallback = shelfPreviewRequested
+      ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-shelf-preview-help"><h2 id="seo-shelf-preview-help">Public shelf preview needs JavaScript</h2><p>Enable JavaScript and reload to preview public shelves. You can still browse this author’s published stories.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Exit shelf preview</a></aside></noscript>`
+      : '';
     const bioSource = authoredProseSource(data.author.bio);
     const longBio = plainText(bioSource).length > 300;
     const jumpToStories = longBio && (data.portfolioUnavailable || data.books.length)
@@ -550,7 +553,7 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
     const portraitSource = /^(?:https?:\/\/|\/(?!\/))/i.test(portraitValue) ? safeImage(portraitValue) : DEFAULT_IMAGE;
     const identity = portraitSource === DEFAULT_IMAGE ? authorHeading
       : `<div class="seo-author-identity"><img src="${h(portraitSource)}" alt="" width="56" height="56" decoding="async" referrerpolicy="no-referrer">${authorHeading}</div>`;
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p>${identity}${jumpToStories}${paragraphs(bioSource, { preserveLines: true })}</header><h2 id="author-published-stories" class="scroll-mt-24" tabindex="-1">Published stories${route.page > 1 || (!data.portfolioUnavailable && (data.hasMore === true || data.hasMore === 'true')) ? ` · Page ${route.page.toLocaleString('en')}` : ''}</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p>${identity}${shelfPreviewFallback}${jumpToStories}${paragraphs(bioSource, { preserveLines: true })}</header><h2 id="author-published-stories" class="scroll-mt-24" tabindex="-1">Published stories${route.page > 1 || (!data.portfolioUnavailable && (data.hasMore === true || data.hasMore === 'true')) ? ` · Page ${route.page.toLocaleString('en')}` : ''}</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
   }
   const book = data;
   const published = publicChapters(book).filter(item => typeof item.id === 'string' && item.id.trim());
@@ -573,6 +576,15 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
     const previewUnavailable = preview && !previewText;
     const longPreview = Boolean(previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120);
     const longLockedNotes = !preview && plainText(contentNotes).length > 300;
+    // A shared discussion link must not imply the guest preview is the discussion.
+    const discussionReadingTarget = previewText
+      ? contentNotes ? 'seo-discussion-content-notes' : 'seo-discussion-preview'
+      : 'reader-sign-in-heading';
+    const discussionFallback = discussionRequested
+      ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-discussion-preview-help"><h2 id="seo-discussion-preview-help">Chapter discussion needs JavaScript</h2><p>Enable JavaScript and reload to open this chapter’s discussion.</p><a class="seo-chapter-jump" href="#${discussionReadingTarget}">${previewText ? 'Read the preview instead' : 'See reading options'}</a></aside></noscript>`
+      : '';
+    const discussionReadingAttrs = (target, classes) => discussionRequested && discussionReadingTarget === target
+      ? ` class="${classes} scroll-mt-24" id="${target}" tabindex="-1"` : ` class="${classes}"`;
     // The preview service keeps at least one word private. For a one-word
     // chapter an empty excerpt is deliberate, not a failed preview request.
     const tooShortToExcerpt = previewUnavailable && chapter.previewWordCount === 0 && chapter.fullWordCount === 1;
@@ -590,7 +602,7 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
     };
     const locateChapter = index > 0
       ? `<noscript class="seo-locate-chapter"><a class="seo-chapter-jump" href="${bookPath(book.id)}?tab=chapters#${segment(publishedChapterAnchor(chapter.id))}">Find this chapter in the list</a></noscript>` : '';
-    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><span>Back to story: <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></span></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}${book.ageRating === 'TEEN_13' ? ' <span class="age-rating-badge age-rating-teen_13 ml-2">Teen 13+</span>' : ''}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${longPreview || longLockedNotes ? `<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">${longLockedNotes ? 'Jump past content notes to reading options' : 'Jump to sign in for this chapter'}</a></p></noscript>` : ''}${chapters.length > 1 || longPreview ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside class="seo-content-notes" aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article class="seo-manuscript">${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}${longPreview ? `<a href="${bookPath(book.id)}">Story overview</a>` : ''}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`, undefined, undefined, '/auth?' + chapterAuthQuery(book, chapter));
+    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><span>Back to story: <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></span></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}${book.ageRating === 'TEEN_13' ? ' <span class="age-rating-badge age-rating-teen_13 ml-2">Teen 13+</span>' : ''}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${discussionFallback}${longPreview || longLockedNotes ? `<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">${longLockedNotes ? 'Jump past content notes to reading options' : 'Jump to sign in for this chapter'}</a></p></noscript>` : ''}${chapters.length > 1 || longPreview ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside${discussionReadingAttrs('seo-discussion-content-notes', 'seo-content-notes')} aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article${discussionReadingAttrs('seo-discussion-preview', 'seo-manuscript')}>${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}${longPreview ? `<a href="${bookPath(book.id)}">Story overview</a>` : ''}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`, undefined, undefined, '/auth?' + chapterAuthQuery(book, chapter));
   }
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
   const storyDisclaimer = paragraphs(authoredProseSource(book.customDisclaimer), { preserveLines: true });
@@ -824,7 +836,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.
     if (route.filter === 'tag' && route.page === 1 && data.books.length < 3) meta.index = false;
-    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters' }), { noindex, persistNoindex: noindex }) };
+    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { discussionRequested: route.kind === 'chapter' && url.searchParams.get('discussion') === 'all', reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
   } catch (failure) {
     if (failure?.status === 404 || failure?.status === 403) return error(404, 'Page unavailable', 'This content is not publicly available.');
     // An upstream outage does not establish that the requested content is gone.

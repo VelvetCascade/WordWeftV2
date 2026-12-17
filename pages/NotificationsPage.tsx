@@ -366,7 +366,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const olderPageHadNoMatches = !isLoading && !error && !hasMore && olderAddedIds.size > 0
         && olderPageScope?.viewer === viewerId && olderPageScope?.filter === activeFilter && olderPageScope?.query === searchQuery
         && !filtered.some(notice => olderAddedIds.has(notice.id));
-    const shownOlderNotice = olderNotice || (olderPageHadNoMatches ? 'No older notifications match this view.' : '');
+    const shownOlderNotice = olderNotice || (olderPageHadNoMatches ? 'The last page didn’t add any matches to this view.' : '');
 
     const liveKeyboardRow = useRef<{ id: string; at: number; scope: string; element: HTMLElement } | null>(null);
     const liveFocusScope = JSON.stringify([viewerId, activeFilter, normalizedSearch]);
