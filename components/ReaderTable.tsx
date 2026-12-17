@@ -80,7 +80,8 @@ export function ReaderTable({ children, hasPassageActions = false, ...props }: R
     const describedBy = [props['aria-describedby'], scrollable ? hintId : null].filter(Boolean).join(' ') || undefined;
     return <>
         {scrollable && <p id={hintId} className="reader-table-scroll-hint">Scroll sideways to see all columns.</p>}
-        {scrollable && !atStart && <p className="reader-table-scroll-hint" role="status">{atEnd ? "Showing the last columns." : "More columns are available on either side."}</p>}
+        {/* Keep the status mounted so the first horizontal scroll doesn't move the table down. */}
+        {scrollable && <p className="reader-table-scroll-hint" role="status">{atStart ? "Showing the first columns." : atEnd ? "Showing the last columns." : "More columns are available on either side."}</p>}
         {scrollable && <div ref={columnControls} role="group" aria-label={caption ? `Jump within table: ${caption}` : 'Jump within this table'} className="flex flex-wrap gap-x-3">
             <button type="button" aria-controls={controlledId} disabled={atStart} onClick={jumpToColumns(false)} className="disabled:opacity-60 min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">First columns</button>
             <button type="button" aria-controls={controlledId} disabled={atEnd} onClick={jumpToColumns(true)} className="disabled:opacity-60 min-h-11 rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Last columns</button>

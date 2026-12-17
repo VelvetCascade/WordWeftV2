@@ -539,6 +539,20 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         || (book.publicationStatus === 'published' && !book.studioChapterRosterIncomplete && Array.isArray(book.chapters)
             && book.chapters.every(chapter => chapter.status === 'published' || chapter.status === 'draft' || chapter.status === 'scheduled')));
     const storyUnavailable = Boolean(selectedBookId && unavailableStoryId === selectedBookId);
+    useEffect(() => {
+        const state = readHistoryState();
+        if (isLoading || !storyUnavailable || !isCurrentHistoryTraversal() || !state.wordWeftEntryId
+            || state.wordWeftAnalyticsUnavailableReturn !== state.wordWeftEntryId) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftAnalyticsUnavailableReturn: undefined });
+            const active = document.activeElement;
+            if (active !== document.body && active?.id !== 'ww-story-statistics-heading') return;
+            const link = document.getElementById('ww-analytics-recovery-link');
+            link?.focus({ preventScroll: true });
+            link?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [isLoading, storyUnavailable]);
     const allStoriesParams = new URLSearchParams(window.location.search);
     allStoriesParams.delete('book');
     const allStoriesHref = `/write/analytics${allStoriesParams.size ? `?${allStoriesParams}` : ''}`;
@@ -623,10 +637,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                 <section className="ww-analytics-empty" role="status">
                     <h2>Statistics are unavailable for this story.</h2>
                     <p>You can still view statistics for your other stories.</p>
-                    <a href={allStoriesHref} className="inline-flex min-h-11 items-center rounded underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    <a id="ww-analytics-recovery-link" href={allStoriesHref} className="inline-flex min-h-11 items-center rounded underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
                         event.preventDefault();
                         const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+                        const entryId = readHistoryState().wordWeftEntryId;
+                        updateHistoryState({ wordWeftAnalyticsUnavailableReturn: keyboard ? entryId : undefined });
                         navigatePath(allStoriesHref);
                         if (keyboard && routePath() === allStoriesHref) updateHistoryState({ wordWeftAnalyticsFocusPicker: true });
                     }}>View all stories</a>
