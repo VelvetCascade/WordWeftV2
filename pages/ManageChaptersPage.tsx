@@ -1128,7 +1128,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const activeChapterStatusScope = useRef(chapterStatusScope);
     activeChapterStatusScope.current = chapterStatusScope;
     const chapterStatusKey = (id: string) => JSON.stringify([currentUser.id, bookId, id]);
-    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number; laterReleaseLabels?: string[]; hasLaterSchedule?: boolean } | null>(null);
+    const [chapterStatusTarget, setChapterStatusTarget] = useState<{ id: string; title: string; mode: 'publish-story' | 'unpublish-single' | 'unpublish-cascade'; laterCount: number; laterReleaseLabels?: { ordinal: string; title: string; status: string }[]; hasLaterSchedule?: boolean } | null>(null);
 
     useEffect(() => {
         if (!isImporting) return;
@@ -1364,9 +1364,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             const laterReleases = book.chapters.slice(index + 1).flatMap((item, offset) => {
                 if (item.status !== 'published' && item.status !== 'scheduled') return [];
                 const ordinal = `Chapter ${(index + offset + 2).toLocaleString()}`;
-                const titlePoints = Array.from(typeof item.title === 'string' ? item.title.trim() : '');
+                const titlePoints = Array.from(readableReleaseChapterTitle(item.title));
                 const title = titlePoints.slice(0, 64).join('') + (titlePoints.length > 64 ? '…' : '');
-                return [{ label: `${ordinal}${title && title !== ordinal ? `: “${title}”` : ''} (${item.status})`, status: item.status }];
+                return [{ ordinal, title: title === ordinal ? '' : title, status: item.status }];
             });
             const laterCount = laterReleases.length;
             setChapterStatusError('');
@@ -1375,7 +1375,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 title: chapterRowTitle(chapter, index),
                 mode: laterCount > 0 ? 'unpublish-cascade' : 'unpublish-single',
                 laterCount,
-                laterReleaseLabels: laterReleases.slice(0, 3).map(item => item.label),
+                laterReleaseLabels: laterReleases.slice(0, 3),
                 hasLaterSchedule: laterReleases.some(item => item.status === 'scheduled'),
             });
         } else {
@@ -2075,7 +2075,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                     ? `“${chapterStatusTarget?.title}” belongs to a private story. Publishing it will also publish the story and ${chapterStatusTarget?.laterCount ? `${chapterStatusTarget.laterCount} preceding ${chapterStatusTarget.laterCount === 1 ? 'chapter' : 'chapters'}` : 'make this its first public chapter'}.`
                     : chapterStatusTarget?.mode === 'unpublish-single'
                         ? `Readers will no longer be able to open “${chapterStatusTarget.title}”. Your writing stays saved as a private draft.`
-                        : `To keep the reading order intact, “${chapterStatusTarget?.title}” and ${chapterStatusTarget?.laterCount.toLocaleString()} later ${chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.${chapterStatusTarget?.laterReleaseLabels?.length ? ` Affected releases in your current chapter list: ${chapterStatusTarget.laterReleaseLabels.join('; ')}${chapterStatusTarget.laterCount > 3 ? `; and ${chapterStatusTarget.laterCount - 3} more` : ''}.` : ''}${chapterStatusTarget?.hasLaterSchedule ? ' Any affected scheduled releases will be cancelled.' : ''}`}
+                        : <>To keep the reading order intact, “<bdi dir="auto">{chapterStatusTarget?.title}</bdi>” and {chapterStatusTarget?.laterCount.toLocaleString()} later {chapterStatusTarget?.laterCount === 1 ? 'chapter' : 'chapters'} will return to draft.{chapterStatusTarget?.laterReleaseLabels?.length ? <> Affected releases in your current chapter list: {chapterStatusTarget.laterReleaseLabels.map(({ ordinal, title, status }, index) => <React.Fragment key={ordinal}>{index > 0 && '; '}{ordinal}{title && <>: “<bdi dir="auto">{title}</bdi>”</>} ({status})</React.Fragment>)}{chapterStatusTarget.laterCount > 3 ? `; and ${(chapterStatusTarget.laterCount - 3).toLocaleString()} more` : ''}.</> : ''}{chapterStatusTarget?.hasLaterSchedule ? ' Any affected scheduled releases will be cancelled.' : ''}</>}
                 confirmLabel={checkingChapterStatus ? 'Check chapter status' : chapterStatusTarget?.mode === 'publish-story' ? 'Publish story' : chapterStatusTarget?.mode === 'unpublish-single' ? 'Unpublish chapter' : 'Unpublish chapters'}
                 processingLabel={checkingChapterStatus ? 'Checking chapters…' : 'Updating chapters…'}
                 tone={checkingChapterStatus ? 'primary' : chapterStatusTarget?.mode === 'publish-story' ? 'primary' : chapterStatusTarget?.mode === 'unpublish-single' ? 'danger' : 'warning'}

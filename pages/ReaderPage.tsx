@@ -3068,7 +3068,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     while (previousReleasedIndex >= 0 && book.chapters[previousReleasedIndex].status !== 'published') previousReleasedIndex--;
     const nextReleasedIndex = book.chapters.findIndex((item, index) => index > currentChapterIndex && item.status === 'published');
     const writerId = book.author?.id;
-    const writerName = typeof book.author?.name === "string" ? book.author.name.trim() : "";
+    const writerName = typeof book.author?.name === "string" ? decodeDisplayEntities(book.author.name).trim() : "";
     const followStatusAvailable = !currentUser || Array.isArray(currentUser.following);
     const retrySignedInChapterAccess = currentUser ? (keyboard: boolean) => {
         keyboardAccessCheckChapter.current = keyboard ? chapter.id : null;
