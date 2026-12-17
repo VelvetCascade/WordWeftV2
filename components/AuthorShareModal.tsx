@@ -776,7 +776,24 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                     summary.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
                                 }
                             }}>
-                                <summary tabIndex={0} className="min-h-11 cursor-pointer py-3 font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Read card as text</summary>
+                                <summary tabIndex={0} className="min-h-11 cursor-pointer py-3 font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                    const summary = event.currentTarget;
+                                    requestAnimationFrame(() => {
+                                        const details = summary.closest('details');
+                                        const introduction = details?.querySelector(':scope > div > p');
+                                        const panel = sharePanelRef.current;
+                                        if (!details?.open || !introduction || !panel || !summary.isConnected) return;
+                                        const frame = panel.getBoundingClientRect();
+                                        const intro = introduction.getBoundingClientRect();
+                                        const summaryTop = summary.getBoundingClientRect().top;
+                                        const start = frame.top + panel.clientTop;
+                                        const end = start + panel.clientHeight;
+                                        if (intro.bottom > end) {
+                                            const shift = Math.min(intro.bottom - end + 6, Math.max(0, summaryTop - start - 6));
+                                            if (shift > 0) panel.scrollBy({ top: shift, behavior: 'instant' });
+                                        }
+                                    });
+                                }}>Read card as text</summary>
                                 <div className="space-y-2 pb-3 [overflow-wrap:anywhere]">
                                     <p className="font-semibold"><bdi>{author.name}</bdi></p>
                                     {posterText.biography && <p dir="auto" className="whitespace-pre-line">{posterText.biography}</p>}

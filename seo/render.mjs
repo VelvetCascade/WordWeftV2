@@ -625,6 +625,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     if (route.kind === 'catalog') return error(503, 'This collection couldn’t be loaded', 'Try loading the same page again in a moment.', {
       retryLabel: 'Retry this collection',
     });
+    if (route.kind === 'book' && url.searchParams.get('tab') === 'chapters') {
+      return error(503, 'This story’s chapter list couldn’t be loaded', 'Retry to go straight to the published chapters.', {
+        retryLabel: 'Retry the chapter list',
+      });
+    }
     if (route.kind === 'author') return error(503, 'This author profile couldn’t be loaded', 'Try loading the same author page again in a moment.', {
       retryLabel: 'Retry this author profile',
     });
