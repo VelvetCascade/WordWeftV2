@@ -12,12 +12,17 @@ export function storyBibleChapterLabel(chapter: Chapter, index: number) {
     return title && title !== canonical && title !== fallback ? `${fallback}: ${title}` : fallback;
 }
 
+export function storyBibleRevealStatusSuffix(status: Chapter['status']) {
+    if (status === 'published') return '';
+    return status === 'draft' || status === 'scheduled' ? ' · not released' : ' · release unknown';
+}
+
 function revealGateLabel(chapters: Chapter[], id: StoryBibleEntry['revealChapterId']) {
     if (!id) return 'No chapter gate';
     const index = chapters.findIndex(chapter => chapter.id === id);
     if (index < 0) return 'Reveal chapter unavailable';
     const chapter = chapters[index];
-    return `After ${storyBibleChapterLabel(chapter, index)}${chapter.status === 'published' ? '' : ' · not released'}`;
+    return `After ${storyBibleChapterLabel(chapter, index)}${storyBibleRevealStatusSuffix(chapter.status)}`;
 }
 
 const revealDetailOpening = revealDisclosureOpening('.ww-bible-panel');
