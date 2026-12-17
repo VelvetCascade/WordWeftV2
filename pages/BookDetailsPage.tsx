@@ -135,6 +135,8 @@ function useSharePrompt(scope: string, delay: number) {
     return [visible, setVisible, interaction] as const;
 }
 
+const storyGroupedChapterNumbers = new Intl.NumberFormat();
+
 const chapterTitleForDisplay = (chapter: Book['chapters'][number], index: number, orderUnconfirmed = false) =>
     chapter.title?.trim() ? chapter.title : orderUnconfirmed || index < 0 ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`;
 
@@ -2194,7 +2196,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         .replace(/[\u2010-\u2013\u2212]/gu, '-')
         .toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
     const chapterQuery = showChapterFinder ? normalizeChapterTitle(chapterSearch.trim()) : '';
-    const chapterNumber = chapterSearchNumber(chapterQuery);
+    const chapterNumber = chapterSearchNumber(chapterQuery, storyGroupedChapterNumbers);
     const explicitChapterNumber = /^(?:chapter\s+|#\s*)/u.test(chapterQuery);
     const hasChapterNumber = !chapterRosterIncomplete && chapterNumber >= 1 && chapterNumber <= book.chapters.length;
     const exactChapterNumber = !chapterRosterIncomplete && explicitChapterNumber && !Number.isNaN(chapterNumber);
@@ -2205,7 +2207,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const displayTitle = chapterRosterIncomplete ? chapterTitleForDisplay(chapter, index, true) : chapter.title || '';
         const title = normalizeChapterTitle(displayTitle).trim();
         if (exactChapterNumber) return hasChapterNumber ? index + 1 === chapterNumber : title === chapterQuery;
-        const equivalentNumericTitle = !explicitChapterNumber && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title) && chapterSearchNumber(title) === chapterNumber;
+        const equivalentNumericTitle = !explicitChapterNumber && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title) && chapterSearchNumber(title, storyGroupedChapterNumbers) === chapterNumber;
         return hasChapterNumber
             ? index + 1 === chapterNumber || (!explicitChapterNumber && (title === chapterQuery || equivalentNumericTitle))
             : title.includes(chapterQuery) || equivalentNumericTitle;

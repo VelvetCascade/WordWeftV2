@@ -80,10 +80,11 @@ const chapterReadingTimeSuffix = (wordCount: number) =>
 
 // The editor saves empty paragraphs as markup; a zero word count also covers
 // real content such as a standalone image or scene break.
+const emptyPreviewFormatting = new Set(['p', 'br', 'span', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'code', 'mark', 'small', 'sub', 'sup']);
 const isBlankPreviewNode = (node: DOMNode): boolean => {
-    if (node.type === 'text') return !node.data.trim();
+    if (node.type === 'text') return !node.data.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
     if (node.type === 'comment') return true;
-    if (node.type !== 'tag' || (node.name !== 'p' && node.name !== 'br')) return false;
+    if (node.type !== 'tag' || !emptyPreviewFormatting.has(node.name)) return false;
     // A direction or alignment on an empty paragraph is not manuscript
     // content. Keep other attributes such as fragment IDs intact.
     const attributesOnlyAlignText = Object.entries(node.attribs).every(([key, value]) =>

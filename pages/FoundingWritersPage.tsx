@@ -146,6 +146,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   }, [form.instagramProfileUrl]);
   const [applicantEmailValid, setApplicantEmailValid] = useState(false);
   const [applicantEmailChecked, setApplicantEmailChecked] = useState(false);
+  const [emailPasteBlocked, setEmailPasteBlocked] = useState(false);
   const applicantEmailMalformed = applicantEmailChecked && Boolean(form.email.trim()) && !applicantEmailValid;
   React.useLayoutEffect(() => {
     setApplicantEmailValid(applicantEmailRef.current?.validity.valid === true);
@@ -493,7 +494,14 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                           revealFoundingFormFeedback(field, 'fw-pen-name-paste');
                         }
                       }} />{penNamePasteBlocked && <span id="fw-pen-name-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use {(120).toLocaleString()} characters or fewer for your pen name.</span>}</label>
-                    <label className="fw-field"><span id="fw-applicant-email-label">Email address</span> <b aria-hidden="true">*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} aria-labelledby="fw-applicant-email-label" aria-invalid={applicantEmailMalformed || undefined} aria-describedby={applicantEmailMalformed ? 'fw-applicant-email-error' : undefined} onChange={event => { if (!event.currentTarget.value) setApplicantEmailChecked(false); setField('email', event.target.value); }} onBlur={event => { if (event.currentTarget.value) setApplicantEmailChecked(true); }} />{applicantEmailMalformed && <span id="fw-applicant-email-error" className="fw-form-error fw-field-error" role="status">Enter an email address in the format name@example.com.</span>}</label>
+                    <label className="fw-field"><span id="fw-applicant-email-label">Email address</span> <b aria-hidden="true">*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} aria-labelledby="fw-applicant-email-label" aria-invalid={applicantEmailMalformed || undefined} aria-describedby={[applicantEmailMalformed && 'fw-applicant-email-error', emailPasteBlocked && 'fw-applicant-email-paste'].filter(Boolean).join(' ') || undefined} onPaste={event => {
+                      const field = event.currentTarget;
+                      const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '').trim();
+                      if (pasted.length <= field.maxLength) return;
+                      event.preventDefault();
+                      setEmailPasteBlocked(true);
+                      revealFoundingFormFeedback(field, 'fw-applicant-email-paste');
+                    }} onChange={event => { setEmailPasteBlocked(false); if (!event.currentTarget.value) setApplicantEmailChecked(false); setField('email', event.target.value); }} onBlur={event => { if (event.currentTarget.value) setApplicantEmailChecked(true); }} />{applicantEmailMalformed && <span id="fw-applicant-email-error" className="fw-form-error fw-field-error" role="status">Enter an email address in the format name@example.com.</span>}{emailPasteBlocked && <span id="fw-applicant-email-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use an address of up to {(254).toLocaleString()} characters.</span>}</label>
                     <label className="fw-field">Country <b>*</b><input dir="auto" {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
                     <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input ref={publicProfileRef} type="url" maxLength={500} placeholder="https://"
                       aria-invalid={profileLinkInvalid || undefined} aria-describedby={profileLinkInvalid ? 'fw-public-profile-error' : undefined}
@@ -730,6 +738,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPenNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
+                  setEmailPasteBlocked(false);
                   setTimeframeMissing(false);
                   setGenreMissing(false);
                   setBlankField(null);
@@ -746,6 +755,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPenNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
+                  setEmailPasteBlocked(false);
                   setTimeframeMissing(false);
                   setGenreMissing(false);
                   setBlankField(null);

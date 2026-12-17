@@ -690,12 +690,17 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const noindex = preview || (!!host && host !== new URL(SITE_ORIGIN).host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1'));
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) };
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
+  const rawPassage = route.kind === 'chapter' && url.searchParams.get('discussion') !== 'all' ? url.searchParams.get('paragraph') : null;
+  const passage = /^\d+$/.test(rawPassage ?? '') ? Number(rawPassage) : NaN;
+  const linkedPassageIndex = Number.isSafeInteger(passage) ? passage : null;
   const error = (status, title, message, { backToFirstPage = false, chapterListPath = null, chapterPreviewPath = null, searchCollection = false, retryLabel = 'Try again' } = {}) => {
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
     // Change the query on retries so browsers make a request rather than only following the same fragment.
     const storyTab = route.kind === 'book' ? url.searchParams.get('tab') : null;
-    const retryTail = storyTab === 'chapters'
+    const retryTail = linkedPassageIndex !== null
+      ? '?paragraph=' + linkedPassageIndex
+      : storyTab === 'chapters'
       ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
       : storyTab === 'reviews' ? '?tab=reviews'
       : canRetry && route.kind === 'author' && route.page > 1
@@ -856,9 +861,6 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (data.books.length && !books.length) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
       data = { ...data, books, incompleteStories: hasIncompleteCatalogStories(data.books), catalogRetryQuery: url.searchParams.get('retry') === '1' };
     }
-    const rawPassage = route.kind === 'chapter' && url.searchParams.get('discussion') !== 'all' ? url.searchParams.get('paragraph') : null;
-    const passage = /^\d+$/.test(rawPassage ?? '') ? Number(rawPassage) : NaN;
-    const linkedPassageIndex = Number.isSafeInteger(passage) ? passage : null;
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.
     if (route.filter === 'tag' && route.page === 1 && data.books.length < 3) meta.index = false;
