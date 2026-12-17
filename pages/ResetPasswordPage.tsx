@@ -181,6 +181,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             return;
         }
         if (newPassword !== confirmPassword) {
+            setConfirmationChecked(true);
             setError(PASSWORD_MISMATCH);
             setMismatchAttempt(attempt => attempt + 1);
             confirmPasswordInput.current?.focus();
@@ -304,7 +305,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
                                             value={newPassword}
-                                            onChange={e => { setPasteLimitField(null); setNewPassword(e.target.value); if (requirementsError && validatePassword(e.target.value)) setError(null); }}
+                                            onChange={e => { setPasteLimitField(null); setNewPassword(e.target.value); if (error === PASSWORD_MISMATCH || (requirementsError && validatePassword(e.target.value))) setError(null); }}
                                             aria-invalid={requirementsError || undefined}
                                             aria-describedby={[requirementsError ? "ww-reset-requirements-error" : '', 'ww-reset-requirements', pasteLimitField?.field === 'new' ? 'ww-reset-paste-limit' : '',  capsLockField === 'new' ? 'ww-new-password-caps' : ''].filter(Boolean).join(' ')}
                                         />
@@ -369,7 +370,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
                                             value={confirmPassword}
-                                            onChange={e => { setPasteLimitField(null); setConfirmPassword(e.target.value); }}
+                                            onChange={e => { setPasteLimitField(null); setConfirmPassword(e.target.value); if (error === PASSWORD_MISMATCH) setError(null); }}
                                             aria-invalid={mismatch || showConfirmationHint || undefined}
                                             aria-describedby={[mismatch ? 'ww-reset-error' : '', pasteLimitField?.field === 'confirm' ? 'ww-reset-paste-limit' : '', showConfirmationHint ? 'ww-reset-confirmation-hint' : confirmationMatches ? 'ww-reset-confirmation-match' : '', capsLockField === 'confirm' ? 'ww-confirm-password-caps' : ''].filter(Boolean).join(' ') || undefined}
                                         />

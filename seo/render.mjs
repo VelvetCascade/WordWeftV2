@@ -512,8 +512,13 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       const authTask = authView === 'signup' ? ['Creating an account needs JavaScript', 'create an account']
         : authView === 'forgot' ? ['Resetting a password needs JavaScript', 'request a password reset']
         : ['Sign-in needs JavaScript', 'sign in'];
+      const returnChapter = url.searchParams.get('returnChapter') || '';
+      const returnRoute = route.path === '/auth' && /^\/book\/[^/?#]+\/chapter\/[^/?#]+$/.test(returnChapter)
+        ? parseRoute(returnChapter) : null;
+      const chapterLink = returnRoute?.kind === 'chapter'
+        ? `<a href="${h(chapterPath(returnRoute.id, returnRoute.chapterId))}">Back to the chapter</a>` : '';
       const body = route.path === '/auth'
-        ? `<h1>${authTask[0]}</h1><p>Enable JavaScript in your browser to ${authTask[1]}. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
+        ? `<h1>${authTask[0]}</h1><p>Enable JavaScript in your browser to ${authTask[1]}. You can still browse published stories without signing in.</p><div class="seo-related">${chapterLink}<a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
         : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
       return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic(body), { noindex: true, persistNoindex: noindex }) };
     }

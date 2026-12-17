@@ -913,7 +913,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
     const authorName = (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(rawAuthorName) ? decodeSearchText(rawAuthorName) : rawAuthorName).trim();
     const seenGenres = new Set<string>();
     const displayGenres = (book.genres ?? []).flatMap(genre => {
-        const label = genre.trim().normalize('NFC');
+        const label = (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(genre) ? decodeSearchText(genre) : genre).trim().normalize('NFC');
         const key = label.toLocaleLowerCase();
         if (!label || seenGenres.has(key)) return [];
         seenGenres.add(key);
