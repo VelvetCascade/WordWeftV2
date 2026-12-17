@@ -1388,7 +1388,18 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const hasNewEdits = unpublishedFlag === true || unpublishedFlag === 'true';
         const label = <><span className={`ww-editor-chapter-number ${item.status}`}>{item.status === 'published' ? <Check size={15} /> : chapterNumberBadge(index + 1)}</span><span><bdi dir="auto">{editorChapterName(item.title, index, chapterNumberUnconfirmed)}</bdi><small>{item.status === 'published' ? 'Published' : item.status === 'scheduled' ? 'Scheduled' : item.status === 'draft' ? 'Private draft' : 'Visibility unavailable'}{hasNewEdits ? ' · New edits' : ''}</small></span></>;
         return active || busy
-            ? <button type="button" key={item.id} hidden={hidden} disabled={busy} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={() => setMobilePanel(null)}>{label}</button>
+            ? <button type="button" key={item.id} hidden={hidden} disabled={busy} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}
+                title={active && pane === 'desktop' ? 'Return to the current chapter' : undefined}
+                onClick={() => {
+                    if (pane === 'mobile') {
+                        setMobilePanel(null);
+                        return;
+                    }
+                    if (!active) return;
+                    const target = (contentLoadError ? retryChapterLoadButton.current : titleInputRef.current) ?? manuscriptStage.current;
+                    target?.focus({ preventScroll: true });
+                    target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                }}>{label}</button>
             : <a key={item.id} href={path} hidden={hidden} onClick={event => {
                 if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();

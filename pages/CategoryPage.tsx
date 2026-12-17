@@ -437,9 +437,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       const more = browseMore(res.hasMore);
       const total = browseCount(res.totalElements);
       const reportedMissing = more === false && Number.isSafeInteger(total) && total > content.length;
-      setPartialRetry(keepReadable && (partial || reportedMissing) ? 'still-incomplete' : 'idle');
-      setBooks(previous => keepReadable && partial ? appendBrowsePage(content, previous) : content);
-      setCatalogPartial(partial);
+      const incompleteRetry = keepReadable && (partial || reportedMissing);
+      setPartialRetry(incompleteRetry ? 'still-incomplete' : 'idle');
+      // A reply that reports missing stories cannot prove an earlier readable card is gone.
+      setBooks(previous => incompleteRetry ? appendBrowsePage(content, previous) : content);
+      setCatalogPartial(partial || incompleteRetry);
       setPage(loadedPage);
       setHasMore(more === true);
       setPagingUnconfirmed(typeof more !== "boolean");
