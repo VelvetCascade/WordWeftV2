@@ -59,10 +59,13 @@ const profileCount = (value: unknown) => {
 };
 const profileCountLabel = (value: unknown) => profileCount(value)?.toLocaleString() ?? 'Unavailable';
 
-const formatReadingTime = (value: unknown) => {
+const formatReadingTime = (value: unknown, totalWordsRead: unknown) => {
     const rawMinutes = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value;
     if (typeof rawMinutes !== 'number' || !Number.isFinite(rawMinutes) || rawMinutes < 0 || rawMinutes > Number.MAX_SAFE_INTEGER) return 'Unavailable';
-    if (rawMinutes > 0 && rawMinutes < 1) return `Less than ${(1).toLocaleString()} min`;
+    // The profile API rounds down to whole minutes at 250 words per minute.
+    const words = profileCount(totalWordsRead);
+    const roundedShortRead = rawMinutes === 0 && words !== null && words > 0 && words < 250;
+    if (roundedShortRead || (rawMinutes > 0 && rawMinutes < 1)) return `Less than ${(1).toLocaleString()} min`;
     const minutes = Math.floor(rawMinutes);
     if (minutes === 0) return `${(0).toLocaleString()}m`;
     const hours = Math.floor(minutes / 60);
@@ -327,7 +330,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
 
                     <div className="ww-profile-stats mt-12 grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
                         <StatCard icon={<TrophyIcon className="h-6 w-6" />} value={readerLevel || 'Unavailable'} label="Reader rank" subLabel="Based on words read" />
-                        <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes)} label="Time reading" />
+                        <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes, user.stats?.totalWordsRead)} label="Time reading" />
                         <StatCard icon={<DocumentPlusIcon className="h-6 w-6" />} value={profileCountLabel(user.stats?.totalWordsRead)} label="Words read" />
                         <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={profileCountLabel(user.followersCount)} label={profileCount(user.followersCount) === 1 ? "Follower" : "Followers"} buttonRef={followersTrigger} onClick={() => setConnectionModalType('followers')} />
                         <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={profileCountLabel(user.followingCount)} label="Following" buttonRef={followingTrigger} onClick={() => setConnectionModalType('following')} />
