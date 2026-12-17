@@ -22,6 +22,7 @@ import '../styles/discovery-v2.css';
 import '../styles/discovery-controls.css';
 
 const browseGenreLabel = (name: string) => decodeDisplayEntities(name).trim() || name;
+const browseGenreFilterKey = (name: string) => name.trim().toLowerCase();
 const browseGenreSearchLabels = (name: string) => {
     const label = browseGenreLabel(name);
     const joined = label.replace(/([\p{L}\p{M}])[-‐‑](?=\p{L})/gu, '$1');
@@ -300,7 +301,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const filterRef = useDialog(isFilterOpen, () => setIsFilterOpen(false));
 
   const toggleGenre = (g: string) => {
-    setSelectedGenres(prev => prev.includes(g) ? [] : [g]);
+    setSelectedGenres(prev => prev.some(name => browseGenreFilterKey(name) === browseGenreFilterKey(g)) ? [] : [g]);
   };
 
   useEffect(() => {
@@ -706,7 +707,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     event.stopPropagation();
     changeGenreSearch('', mobile);
   };
-  const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres);
+  // Ranked rows split case variants, but the shelf filter matches them together.
+  const seenQuickGenres = new Set<string>();
+  const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres, rankedGenres.length).filter(item => {
+    const key = browseGenreFilterKey(item.name);
+    if (seenQuickGenres.has(key)) return false;
+    seenQuickGenres.add(key);
+    return true;
+  }).slice(0, 6);
   const reportedCountMismatch = !hasMore && !pagingUnconfirmed && Number.isSafeInteger(totalBooks) && totalBooks > books.length;
   const hasIncompleteCatalog = catalogPartial || reportedCountMismatch;
   const storyCountLabel = reportedCountMismatch
@@ -714,7 +722,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     : !catalogPartial && Number.isSafeInteger(totalBooks) && (hasMore ? totalBooks > books.length : totalBooks >= books.length)
       ? `${totalBooks.toLocaleString()} ${totalBooks === 1 ? 'story' : 'stories'}`
     : `Showing ${books.length.toLocaleString()} ${books.length === 1 ? 'story' : 'stories'} · Total unavailable`;
-  const genreCount = (name: string) => rankedGenres.find(item => item.name.toLowerCase() === name.toLowerCase())?.bookCount;
+  const genreCount = (name: string) => {
+    const matches = rankedGenres.filter(item => browseGenreFilterKey(item.name) === browseGenreFilterKey(name));
+    // A story can carry both spellings, so adding the split counts may count it twice.
+    return matches.length === 1 ? matches[0].bookCount : undefined;
+  };
   const openFilters = () => { if (composingGenreSearch.current === true) { composingGenreSearch.current = null; setGenreComposition(null); } setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); };
 
   const handleLibrarySearch = (event: React.FormEvent) => {
@@ -888,10 +900,11 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <div className="ww-library-quick-genres">
               <span>Start with</span>
               {quickGenres.map(item => {
-                const selected = selectedGenres.includes(item.name);
+                const selected = selectedGenres.some(name => browseGenreFilterKey(name) === browseGenreFilterKey(item.name));
+                const count = genreCount(item.name);
                 return <button type="button" key={item.name} aria-pressed={selected} onClick={() => toggleGenre(item.name)} className={selected ? 'active' : ''}>
                   {selected && <span aria-hidden="true" data-quick-genre-selected className="me-1 font-bold">✓</span>}
-                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{browseGenreLabel(item.name)}</bdi> <GenreStoryCount count={item.bookCount} />
+                  <bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{browseGenreLabel(item.name)}</bdi>{count !== undefined && <GenreStoryCount count={count} />}
                 </button>;
               })}
             </div>
