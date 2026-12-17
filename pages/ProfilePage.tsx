@@ -235,8 +235,13 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const instagramLink = profileSocialLink('instagram', user.socials?.instagram);
     const threadsLink = profileSocialLink('threads', user.socials?.threads);
     const profileJoinDate = typeof user.joinDate === 'string' ? user.joinDate.trim() : '';
+    const recordedJoinDay = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u.exec(profileJoinDate)?.[0];
+    const recordedJoinDayUtc = recordedJoinDay ? new Date(`${recordedJoinDay}T00:00:00Z`) : null;
+    // Reject impossible calendar days instead of letting the browser roll them into the next month.
+    const validRecordedJoinDay = !recordedJoinDayUtc || (Number.isFinite(recordedJoinDayUtc.getTime())
+        && recordedJoinDayUtc.toISOString().slice(0, 10) === recordedJoinDay);
     // A bare number is not a date; browsers may otherwise invent a month and year.
-    const joinedAt = new Date(/^\d+$/.test(profileJoinDate) ? '' : profileJoinDate);
+    const joinedAt = new Date(!validRecordedJoinDay || /^\d+$/.test(profileJoinDate) ? '' : profileJoinDate);
     // A saved month or day is a calendar value, not midnight in the viewer's time zone.
     const joinedDateIsCalendarDate = /^\d{4}-\d{2}(?:-\d{2})?$/.test(profileJoinDate);
     const joinedTimestamp = joinedAt.getTime();
