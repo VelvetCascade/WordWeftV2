@@ -447,3 +447,11 @@
     padding-inline-start: 1rem;
   }
 }
+
+/* Keep policy list text within extremely narrow high-zoom layouts. */
+@media (max-width: 180px) {
+  main[data-server-rendered] .wv-legal-layout ul > li.flex > span:last-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
