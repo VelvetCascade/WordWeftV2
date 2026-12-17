@@ -16,6 +16,8 @@ interface GoogleProfileCompletionProps {
 
 export function GoogleProfileCompletion({ user, onComplete, onCancel }: GoogleProfileCompletionProps) {
     const [username, setUsername] = useState('');
+    const [usernameChecked, setUsernameChecked] = useState(false);
+    const usernameTooShort = usernameChecked && username.length > 0 && username.length < 3;
     const [usernameCleaned, setUsernameCleaned] = useState(false);
     const [usernamePasteTooLong, setUsernamePasteTooLong] = useState(false);
     const [bio, setBio] = useState('');
@@ -134,7 +136,9 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                                 type="text"
                                 required
                                 value={username}
-                                aria-describedby={["google-username-rules", usernameCleaned && "google-username-cleaned", usernamePasteTooLong && "google-username-paste-limit"].filter(Boolean).join(" ")}
+                                onBlur={() => setUsernameChecked(true)}
+                                aria-invalid={usernameTooShort || undefined}
+                                aria-describedby={["google-username-rules", usernameTooShort && "google-profile-name-minimum", usernameCleaned && "google-username-cleaned", usernamePasteTooLong && "google-username-paste-limit"].filter(Boolean).join(" ")}
                                 onPaste={event => {
                                     const input = event.currentTarget;
                                     const pasted = event.clipboardData.getData('text/plain');
@@ -165,6 +169,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                                 placeholder="creative_writer42"
                             />
                         </div>
+                        {usernameTooShort && <p id="google-profile-name-minimum" role="status" className="mt-2 text-sm text-danger dark:text-red-300">{username.length === 2 ? 'Add 1 more character to your username.' : 'Add 2 more characters to your username.'}</p>}
                         <p id="google-username-rules" className="text-xs text-text-body dark:text-dark-text-body mt-2">Use 3–20 characters: A–Z, a–z, 0–9, or underscores.</p>{usernameCleaned && <p id="google-username-cleaned" role="status" className="mt-2 text-sm">Spaces and other unsupported characters were removed.</p>}{usernamePasteTooLong && <p id="google-username-paste-limit" role="status" className="mt-2 text-sm">Nothing was pasted. The username can be up to {(20).toLocaleString()} characters.</p>}
                     </div>
 

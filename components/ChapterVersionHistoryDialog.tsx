@@ -145,6 +145,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         }
     }, [busy, checkpointError]);
     const [compareTo, setCompareTo] = useState('draft');
+    const [comparePairReset, setComparePairReset] = useState(false);
     const [destination, setDestination] = useState<ChapterSnapshot | null>(null);
     const [destinationLoading, setDestinationLoading] = useState(false);
     const [destinationError, setDestinationError] = useState('');
@@ -213,7 +214,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     useEffect(() => {
         if (!isOpen) return;
         comparisonOpener.current = null; comparisonFocus.current = null;
-        setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setDestination(null); setLabel(''); setRestoreTarget(null); setCheckpointReview(null); setCheckpointReviewError(''); setCheckpointError('');
+        setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setComparePairReset(false); setDestination(null); setLabel(''); setRestoreTarget(null); setCheckpointReview(null); setCheckpointReviewError(''); setCheckpointError('');
     }, [isOpen, bookId, chapterId]);
 
     useEffect(() => {
@@ -308,6 +309,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         }
         if (comparisonOpener.current) comparisonFocus.current = 'row';
         setComparison(null);
+        setComparePairReset(false);
         setError('');
     };
     const inspect = async (revision: ChapterRevision, opener?: HTMLButtonElement) => {
@@ -318,7 +320,9 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
         try {
             const snapshot = await readVerifiedVersion(bookId, chapterId, revision.id);
             if (activeInspection.current !== request) return;
+            const matchedDestination = compareTo === snapshot.id;
             setCompareTo(current => current === snapshot.id ? 'draft' : current);
+            setComparePairReset(matchedDestination);
             if (opener) {
                 comparisonOpener.current = revision.id;
                 if (document.activeElement === opener) comparisonFocus.current = 'heading';
@@ -424,13 +428,15 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 {!comparison && !isLoading && !listError && revisions.length > 0 && <p role="status">{revisions.length.toLocaleString()} {revisions.length === 1 ? "recovery point" : "recovery points"}</p>}
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3 ref={comparisonHeading} dir="auto" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{recoveryPointLabel(comparison)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select ref={sourceSelect} aria-label="Compare from" aria-describedby={error && compareErrorId ? "version-history-source-error" : undefined} {...comparisonSelectBusyProps} value={comparison.id} onChange={event => { if (busy) return; const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option dir="auto" key={revision.id} value={revision.id}>{recoveryPointLabel(revision)} · {revisionDate(revision.createdAt).label}</option>)}</select>{error && compareErrorId && <span id="version-history-source-error" className="ww-version-error [overflow-wrap:anywhere]" dir="auto" role="alert">{error}</span>}</label>
-                    <label>Compare to<select ref={destinationSelect} aria-label="Compare to" {...comparisonSelectBusyProps} value={compareTo} onChange={event => {
+                    <label>Compare to<select ref={destinationSelect} aria-label="Compare to" aria-describedby={comparePairReset ? "version-history-pair-reset" : undefined} {...comparisonSelectBusyProps} value={compareTo} onChange={event => {
                         if (busy) return;
                         destinationRetryOrigin.current = null;
                         setRetryingDestination(false);
+                        setComparePairReset(false);
                         setCompareTo(event.target.value);
                     }}><option value="draft">Current draft (including unsaved changes)</option><option value="published">Published snapshot</option>{revisions.filter(revision => revision.id !== comparison.id).map(revision => <option dir="auto" key={revision.id} value={revision.id}>{recoveryPointLabel(revision)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
                 </div>
+                {comparePairReset && <p id="version-history-pair-reset" role="status" className="mb-3 text-sm">Compare to switched to Current draft because both selections were the same version.</p>}
                 {compareDestinationVersion && <p className="[overflow-wrap:anywhere]">Comparing to: <bdi dir="auto">{recoveryPointLabel(compareDestinationVersion)}</bdi> · <RevisionTime value={compareDestinationVersion.createdAt} /></p>}
                 {changingCompareFrom && <p role="status">Opening “<bdi dir="auto">{recoveryPointLabel(changingCompareFrom)}</bdi>”… The previous comparison is still shown.</p>}
                 {destinationLoading && <p role="status">Opening comparison version…</p>}
