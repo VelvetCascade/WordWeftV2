@@ -1,5 +1,6 @@
 import { matureStoryAgeEligibility, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
 
@@ -742,7 +743,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     discardSettingsAndLeave();
   };
 
-  const filteredGenres = searchGenreCatalog(allGenres, [], genreSearch, { foldLatinAccents: true });
+  const favoriteGenreLabel = (genre: string) => decodeDisplayEntities(genre).trim() || genre;
+  const filteredGenres = searchGenreCatalog(allGenres, [], genreSearch, { foldLatinAccents: true, displayLabel: favoriteGenreLabel });
   const favoritesFull = selectedGenres.length >= MAX_FAVORITE_GENRES;
   const showNewPasswordRequirements = isNewPasswordFocused || newPassword.length > 0;
   const showConfirmationMismatch = confirmPasswordChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword && passwordFieldError?.field !== 'confirmPassword';
@@ -987,7 +989,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               {selectedGenres.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mb-3">
                   {selectedGenres.map((genre, index) => (
-                    <button type="button" aria-label={`Remove ${genre} from favorites`} key={genre} ref={node => {
+                    <button type="button" aria-label={`Remove ${favoriteGenreLabel(genre)} from favorites`} key={genre} ref={node => {
                       if (node) genreRemovalButtons.current.set(genre, node);
                       else genreRemovalButtons.current.delete(genre);
                     }} onClick={event => {
@@ -998,7 +1000,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                       }
                       toggleGenre(genre);
                     }} className="inline-flex min-w-0 max-w-full items-center gap-1 px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-full text-left text-sm font-sans font-medium bg-primary text-white dark:text-[#17241f] cursor-pointer hover:bg-primary/80 transition-colors shadow-sm">
-                      <bdi dir="auto" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{genre}</bdi><XMarkIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <bdi dir="auto" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{favoriteGenreLabel(genre)}</bdi><XMarkIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </button>
                   ))}
                 </div>
@@ -1066,7 +1068,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                       }`}
                   >
                     {isFavoriteGenre(genre) && <CheckCircleIcon className="size-4 shrink-0" aria-hidden="true" />}
-                    <bdi dir="auto" className="min-w-0">{genre}</bdi>
+                    <bdi dir="auto" className="min-w-0">{favoriteGenreLabel(genre)}</bdi>
                   </button>
                 ))}
                 {genreLoad === 'loading' && <p id="settings-genre-retry-progress" role="status" className="text-sm py-2">{checkingMoreGenres ? 'Checking for more genres. You can keep searching the genres shown.' : 'Loading genres…'}</p>}
