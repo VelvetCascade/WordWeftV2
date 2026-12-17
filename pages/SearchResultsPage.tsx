@@ -360,7 +360,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             revealNavigationResultLabel(firstNewCard, firstNewCard.querySelector('h3') ?? firstNewCard, true);
             return;
         }
-        if (emptyFinalPage && searchEndNotice.current) { searchEndNotice.current.focus(); return; }
+        const endNotice = searchEndNotice.current;
+        if (endNotice && (emptyFinalPage || !button)) {
+            endNotice.focus({ preventScroll: true });
+            endNotice.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
         if (button) {
             button.focus({ preventScroll: true });
             const recovery = searchError && loadingPage > 0 ? button.parentElement : null;
