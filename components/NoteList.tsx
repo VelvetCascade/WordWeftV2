@@ -233,7 +233,10 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         composingNotesSearch.current = false; setCompositionDraft(null); updateQuery('');
     }, [noteIdentity]);
     useEffect(() => { if (!availableChapterId) setScope('story'); }, [availableChapterId]);
-    const changeScope = (next: 'story' | 'chapter') => { setScope(next); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); setSuccess(''); onScopeChange?.(next); };
+    const changeScope = (next: 'story' | 'chapter') => {
+        // Selecting the already-active notebook must not discard its search.
+        if (next === scope) return;
+        setScope(next); composingNotesSearch.current = false; setCompositionDraft(null); setQuery(''); setSuccess(''); onScopeChange?.(next); };
     const closeEditor = () => { setEditing(null); setExpanded(false); setError(''); };
     const save = async (draft: typeof emptyNote, clear: () => void, event: React.MouseEvent<HTMLButtonElement>) => {
         if (!draft.content.trim() || busyAction || !editing) return;
