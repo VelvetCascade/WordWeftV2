@@ -38,7 +38,7 @@ export const TermsPage: React.FC = () => {
                 </div>
             </header>
             <div className="wv-support-shell wv-legal-layout">
-                <aside id="terms-contents" className="wv-policy-nav scroll-mt-32">
+                <aside id="terms-contents" tabIndex={-1} aria-label="Terms contents" className="wv-policy-nav scroll-mt-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                     <nav className="wv-policy-desktop" aria-label="Terms sections"><h2>On this page</h2><TermsLinks activeSection={activeSection} /></nav>
                     <details className="wv-policy-mobile" onKeyDown={event => {
                         if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open ||
