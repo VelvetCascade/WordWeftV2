@@ -2,7 +2,7 @@ import React from 'react';
 import type { Book } from '../types';
 import { StarIcon, EyeIcon } from './icons/Icons';
 import { AIBadge } from './AIBadge';
-import { AgeRatingBadge } from './AgeRatingBadge';
+import { AgeRatingBadge, isKnownAgeRating } from './AgeRatingBadge';
 import { ResilientImage } from './ResilientImage';
 import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 
@@ -65,6 +65,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
     : statusKey === 'completed' ? 'Completed'
     : 'Story status unavailable';
   const titleId = React.useId();
+  const unknownAgeRating = book.ageRating !== undefined && !isKnownAgeRating(book.ageRating);
 
   return (
     <article
@@ -91,14 +92,14 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
         /></a>
         <div className="ww-book-cover-shade pointer-events-none" />
         {primaryGenre && <a dir="auto" title={primaryGenreLabel} className={`ww-book-genre !max-w-[calc(100%_-_3.5rem)] !whitespace-normal text-start [overflow-wrap:anywhere] [-webkit-line-clamp:3] [-webkit-box-orient:vertical] [display:-webkit-box] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 ${mobileGenreBelowCover ? "max-[600px]:!hidden" : ""}`} href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenreLabel} stories`}>{primaryGenreLabel}</a>}
-        <div className="ww-book-age group-has-[.resilient-image-fallback-cover]:hidden"><AgeRatingBadge rating={book.ageRating} compact /></div>
+        {!unknownAgeRating && <div className="ww-book-age group-has-[.resilient-image-fallback-cover]:hidden"><AgeRatingBadge rating={book.ageRating} compact /></div>}
         <span className="ww-book-open pointer-events-none">View story <span aria-hidden="true">→</span></span>
       </div>
 
       <div className="ww-book-info">
         {mobileGenreBelowCover && primaryGenre && <a dir="auto" href={`/genre/${encodeURIComponent(primaryGenre)}`} aria-label={`Browse ${primaryGenreLabel} stories`} className="hidden min-h-[44px] min-w-[44px] max-w-full items-center text-xs font-semibold text-[var(--ww-brand-strong)] underline underline-offset-2 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 max-[600px]:inline-flex"><bdi dir="auto" className="min-w-0">{primaryGenreLabel}</bdi></a>}
         <h3 id={titleId}><a href={`/book/${encodeURIComponent(book.id)}`}><bdi>{title}</bdi></a></h3>
-        {book.ageRating !== undefined && book.ageRating !== 'ALL_AGES' && <div className="mt-1 hidden group-has-[.resilient-image-fallback-cover]:block">
+        {book.ageRating !== undefined && book.ageRating !== 'ALL_AGES' && <div className={unknownAgeRating ? "mt-1" : "mt-1 hidden group-has-[.resilient-image-fallback-cover]:block"}>
           <AgeRatingBadge rating={book.ageRating} compact />
         </div>}
         {book.isAIGenerated === true && <div className="mt-1"><AIBadge className="max-w-full" /></div>}
