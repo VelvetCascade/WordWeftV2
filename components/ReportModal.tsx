@@ -193,7 +193,13 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                             <span><strong id={`${reasonPrefix}-${item.value}-label`}>{item.label}</strong>{category === item.value && <span aria-hidden="true" className="ml-2 text-xs font-semibold">Selected</span>}<small id={`${reasonPrefix}-${item.value}-help`}>{item.help}</small></span>
                         </label>)}
                     </div></fieldset>
-                    <label className="report-notes"><span><span id={contextLabelId}>Additional context</span> <small id={contextOptionalId}>Optional</small></span><textarea dir="auto" aria-labelledby={contextLabelId} ref={noteRef} disabled={submitting} maxLength={REPORT_NOTE_LIMIT} rows={4} value={description} aria-describedby={`${contextOptionalId} ${noteLimitId}${pasteWarning ? ` ${pasteWarningId}` : ""}`} onChange={e => { setDescription(e.target.value); setPasteWarning(''); if (!receiptUnconfirmed) setError(''); }} onPaste={event => {
+                    <label className="report-notes"><span><span id={contextLabelId}>Additional context</span> <small id={contextOptionalId}>Optional</small></span><textarea dir="auto" aria-labelledby={contextLabelId} ref={noteRef} disabled={submitting} maxLength={REPORT_NOTE_LIMIT} rows={4} value={description} aria-describedby={`${contextOptionalId} ${noteLimitId}${pasteWarning ? ` ${pasteWarningId}` : ""}`} onChange={e => { setDescription(e.target.value); setPasteWarning(''); if (!receiptUnconfirmed) setError(''); }} onKeyDown={event => {
+                        if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (!pasteWarning && !event.repeat)) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (!event.repeat) setPasteWarning('');
+                    }} onPaste={event => {
                         const field = event.currentTarget;
                         const incoming = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                         const selected = field.selectionEnd - field.selectionStart;

@@ -147,6 +147,20 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const previewNodes = htmlToDOM(content);
     const isBlankPreview = previewNodes.every(isBlankPreviewNode);
     let footnoteOrdinal = 0;
+    const authoredFootnoteNumbers = new Set<number>();
+    const fallbackFootnoteNumbers = new Set<number>();
+    const reserveFootnoteNumbers = (nodes: DOMNode[]) => {
+        for (const node of nodes) {
+            if (!('children' in node)) continue;
+            if (node.type === 'tag' && node.name === 'span' && Object.hasOwn(node.attribs, 'data-footnote')) {
+                const legacyMarker = node.children.map(child => child.type === 'text' ? child.data : '').join('');
+                const number = readerFootnoteNumber(node.attribs['data-footnote-index'], legacyMarker, 0);
+                if (number) authoredFootnoteNumbers.add(number);
+            }
+            reserveFootnoteNumbers(node.children as DOMNode[]);
+        }
+    };
+    if (/data-footnote/i.test(content)) reserveFootnoteNumbers(previewNodes);
     let previewAnchorOrdinal = 0;
     const unavailableMention = (label: React.ReactNode) => <span><bdi dir="auto">{label}</bdi>{' '}<small className="font-normal">(character entry unavailable)</small></span>;
     const previewMention = (character: Character, label: React.ReactNode, spokenName: string) => (
@@ -276,7 +290,12 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && Object.prototype.hasOwnProperty.call(domNode.attribs, 'data-footnote')) {
                 footnoteOrdinal += 1;
                 const legacyMarker = (domNode.children as DOMNode[]).map(child => child.type === 'text' ? child.data : '').join('');
-                const index = readerFootnoteNumber(domNode.attribs['data-footnote-index'], legacyMarker, footnoteOrdinal);
+                const authoredNumber = readerFootnoteNumber(domNode.attribs['data-footnote-index'], legacyMarker, 0);
+                let index = authoredNumber || footnoteOrdinal;
+                if (!authoredNumber) {
+                    while (authoredFootnoteNumbers.has(index) || fallbackFootnoteNumbers.has(index)) index++;
+                    fallbackFootnoteNumbers.add(index);
+                }
                 return <FootnoteTooltip index={index} note={domNode.attribs['data-footnote']} />;
             }
             // Use the live reader's paragraph rhythm and drop cap, preserving

@@ -524,3 +524,18 @@ ol.seo-preview-list.seo-preview-list-lower-roman { list-style-type: lower-roman;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+
+/* Public recovery actions are distinct from the lightweight footer. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing > div.seo-related {
+    gap: .25rem 1rem;
+  }
+
+  .seo-landing > div.seo-related > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    overflow-wrap: anywhere;
+  }
+}

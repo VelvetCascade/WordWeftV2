@@ -49,7 +49,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { captureReaderTextAnchor, currentReaderTextTop, readerTextOffset, readerTextRectAtOffset, readerTextTopAtOffset, type ReaderTextAnchor } from '../utils/readerTextAnchor';
 import { ReaderTable, ReaderTablePassageActions } from '../components/ReaderTable';
 import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
-import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
+import { readOptionalValue, writeOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
 
 type ContentTheme = 'light' | 'dark' | 'sepia';
 type ReaderFont = 'literary' | 'modern';
@@ -1110,10 +1110,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
     const getParagraphs = useCallback(() => passageTexts, [passageTexts]);
     useEffect(() => {
-        try {
-            localStorage.setItem('ww_reader_quiet_controls', String(quietControls));
-            setCanSaveQuietControls(true);
-        } catch { setCanSaveQuietControls(false); }
+        setCanSaveQuietControls(writeOptionalValue('ww_reader_quiet_controls', String(quietControls)));
         setIsToolbarVisible(true);
     }, [quietControls]);
 
