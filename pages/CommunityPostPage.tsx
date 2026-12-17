@@ -58,15 +58,17 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   // The browser can resolve a native fragment before the asynchronous post mounts.
   const initialConversation = useRef(typeof window !== 'undefined' && window.location.hash === '#community-conversation' ? window.location.href : null);
   const linkedWarningConversation = useRef(initialConversation.current);
-  const revealConversationByKeyboard = useRef<string | null>(null);
+  const pendingConversationReveal = useRef<{ url: string; keyboard: boolean } | null>(null);
   useEffect(() => {
-    const requested = revealConversationByKeyboard.current;
+    const requested = pendingConversationReveal.current;
     if (!requested || !revealedWarningKey) return;
-    revealConversationByKeyboard.current = null;
+    pendingConversationReveal.current = null;
     const conversation = detail.current?.querySelector<HTMLElement>('#community-conversation');
-    if (window.location.href !== requested || !conversation ||
-        !document.activeElement?.matches('button.community-warning-toggle[aria-expanded="true"]')) return;
-    conversation.focus({ preventScroll: true });
+    if (window.location.href !== requested.url || !conversation) return;
+    if (requested.keyboard) {
+      if (!document.activeElement?.matches('button.community-warning-toggle[aria-expanded="true"]')) return;
+      conversation.focus({ preventScroll: true });
+    }
     conversation.scrollIntoView({ block: 'center', behavior: 'instant' });
   }, [revealedWarningKey]);
 
@@ -114,7 +116,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
             : updated;
         })} onDelete={() => { setDeletedPostTitle(readableCircleLabel(post.title)); setPost(null); setPostDeleted(true); }} onWarningRevealChange={(revealed, keyboard) => {
             if (revealed && linkedWarningConversation.current === window.location.href) {
-              if (keyboard) revealConversationByKeyboard.current = window.location.href;
+              pendingConversationReveal.current = { url: window.location.href, keyboard };
               linkedWarningConversation.current = null;
             }
             setRevealedWarningKey(revealed ? warningKey : null);
