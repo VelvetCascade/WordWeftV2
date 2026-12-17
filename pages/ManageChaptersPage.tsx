@@ -428,7 +428,18 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             {genres.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mb-3">
                                     {genres.map(g => (
-                                        <button key={g} type="button" aria-label={`Remove ${displayStoryGenre(g)}`} onClick={() => toggleGenre(g)} className="inline-flex min-w-0 max-w-full items-center gap-1 px-2.5 py-1 rounded-full text-start text-xs font-bold bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors">
+                                        <button key={g} type="button" aria-label={`Remove ${displayStoryGenre(g)}`} onClick={event => {
+                                            const chip = event.currentTarget;
+                                            if (event.detail === 0 && document.activeElement === chip) {
+                                                const sibling = chip.nextElementSibling ?? chip.previousElementSibling;
+                                                const target = sibling instanceof HTMLButtonElement ? sibling : genreSearchInput.current;
+                                                target?.focus({ preventScroll: true });
+                                                requestAnimationFrame(() => {
+                                                    if (target?.isConnected && document.activeElement === target) target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                                                });
+                                            }
+                                            toggleGenre(g);
+                                        }} className="inline-flex min-w-0 max-w-full items-center gap-1 px-2.5 py-1 rounded-full text-start text-xs font-bold bg-primary text-white cursor-pointer hover:bg-primary/80 transition-colors">
                                             <span dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{displayStoryGenre(g)}</span> <span className="shrink-0 text-white/70" aria-hidden="true">×</span>
                                         </button>
                                     ))}
