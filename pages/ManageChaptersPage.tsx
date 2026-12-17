@@ -38,7 +38,12 @@ const displayStoryGenre = (value: string) => decodeDisplayEntities(value).trim()
 const foldGenreSearch = (value: string) => displayStoryGenre(value).trim().toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 type Tab = 'chapters' | 'characters' | 'scenes' | 'notes' | 'bible';
-const releaseChapterTitle = (title: unknown) => (typeof title === 'string' ? decodeDisplayEntities(title).trim() : '') || 'Untitled chapter';
+const readableReleaseChapterTitle = (title: unknown) => {
+    const decoded = typeof title === 'string' ? decodeDisplayEntities(title).trim() : '';
+    // Invisible formatting can accompany a valid title, but it is not a title by itself.
+    return decoded.replace(/[\s\u00AD\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/gu, '') ? decoded : '';
+};
+const releaseChapterTitle = (title: unknown) => readableReleaseChapterTitle(title) || 'Untitled chapter';
 const chapterFilters = ['all', 'draft', 'published', 'scheduled', 'unknown'] as const;
 type ChapterFilter = typeof chapterFilters[number];
 const isManageChapterRoute = (bookId: string) => window.location.pathname === `/write/book/${bookId}/manage` && !['characters', 'scenes', 'notes', 'bible'].includes(new URLSearchParams(window.location.search).get('tab') || '');
@@ -626,7 +631,7 @@ const PublishStoryDialog: React.FC<{
 
     const hasKnownStatus = (chapter: Chapter) => chapter.status === 'draft' || chapter.status === 'scheduled' || chapter.status === 'published';
     const isComplete = (chapter: Chapter) => Boolean(hasKnownStatus(chapter) && (
-        typeof chapter.title === 'string' && chapter.title.trim()
+        readableReleaseChapterTitle(chapter.title)
         && (typeof chapter.content === 'string' && plainText(chapter.content.replace(/&#(?:160|x[aA]0);/gi, ' ')).replace(/[\u200B-\u200D\uFEFF]/g, '').trim() || chapter.wordCount > 0)
     ));
 
@@ -683,7 +688,7 @@ const PublishStoryDialog: React.FC<{
                                 />
                                 <span className="min-w-0">
                                     <strong id={`${rowId}-title`} className="block truncate text-sm text-text-rich dark:text-dark-text-rich">{(index + 1).toLocaleString()}. <bdi dir="auto">{releaseChapterTitle(chapter.title)}</bdi></strong>
-                                    <small id={`${rowId}-details`} className="text-text-body dark:text-dark-text-body">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : hasKnownStatus(chapter) ? 'Add a title and content before publishing' : 'Publication status unavailable. Refresh before including this chapter.'}</small>
+                                    <small id={`${rowId}-details`} className="text-text-body dark:text-dark-text-body">{complete ? `${chapterWords(chapter.wordCount)} · ${chapter.status === 'published' ? chapter.hasUnpublishedChanges ? 'Saved updates' : 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Private draft'}` : hasKnownStatus(chapter) ? !readableReleaseChapterTitle(chapter.title) ? 'Add a visible chapter title before publishing.' : 'Add chapter content before publishing.' : 'Publication status unavailable. Refresh before including this chapter.'}</small>
                                     {complete && !prefixComplete && <small id={`${rowId}-blocked`} className="mt-1 block font-semibold text-text-body dark:text-dark-text-body">{hasKnownStatus(chapters[firstIncompleteIndex]) ? 'Finish' : 'Confirm the status of'} Chapter {(firstIncompleteIndex + 1).toLocaleString()} before including this one.</small>}
                                 </span>
                             </label>
