@@ -32,7 +32,7 @@ export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = fal
                     <div className="wv-about-copy">
                         <section><h2>A good place to read.</h2><p>Discover original fiction, save a place in your library, and follow the writers you enjoy. Reading preferences and chapter discussions help you stay close to the story.</p></section>
                         <section><h2>A clear place to write.</h2><p>Start with a draft. Keep chapters, characters, scenes and notes together. When you are ready, share your work with readers and keep ownership of what you create.</p></section>
-                        <div className="wv-actions"><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a><a href="/write/book/create" className="wv-button">Start a draft</a></div>
+                        <div className="wv-actions"><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a><a href={staticOnly ? "/writing-tools" : "/write/book/create"} className="wv-button">{staticOnly ? "Explore the writing guide" : "Start a draft"}</a></div>
                     </div>
                 </section>
                 <section className="wv-section wv-about-beginning">
