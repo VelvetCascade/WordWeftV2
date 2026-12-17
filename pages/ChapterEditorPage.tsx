@@ -207,7 +207,10 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         try { targetId = decodeURIComponent(href.slice(1)); } catch { showMissingAnchor(); return; }
                         const prose = previewProseRef.current;
                         const canvas = prose?.closest<HTMLElement>('.ww-reading-preview-canvas');
-                        const target = prose && Array.from(prose.querySelectorAll('[id]')).find(element => element.id === targetId);
+                        // A bare fragment is the browser's top-of-document link.
+                        // Keep that behavior inside the self-contained preview.
+                        const topHeading = targetId === '' ? canvas?.querySelector<HTMLElement>('.reader-chapter-intro > h1') : undefined;
+                        const target = topHeading ?? (prose && Array.from(prose.querySelectorAll('[id]')).find(element => element.id === targetId));
                         if (!canvas || !prose || !target) { showMissingAnchor(); return; }
                         // A native fragment jump reveals enclosing details. Match
                         // that behavior inside the preview without changing its URL.
@@ -218,7 +221,8 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         }
                         if (!target.getClientRects().length) { showMissingAnchor(); return; }
                         setPreviewAnchorMissing(null);
-                        canvas.scrollTop += target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientTop;
+                        if (topHeading) canvas.scrollTop = 0;
+                        else canvas.scrollTop += target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientTop;
                         if (event.detail === 0 && target instanceof HTMLElement) {
                             const temporaryTabStop = !target.hasAttribute('tabindex');
                             if (temporaryTabStop) target.tabIndex = -1;

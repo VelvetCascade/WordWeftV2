@@ -285,8 +285,8 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         if (!hasNewPosts && nextCursor === cursor) {
           throw new Error('The next page of conversations didn’t load. The conversations already here haven’t changed.');
         }
-        loadedCursors.current.add(cursor);
-        const repeatedCursor = nextCursor !== null && loadedCursors.current.has(nextCursor);
+        const repeatedCursor = nextCursor !== null && (nextCursor === cursor || loadedCursors.current.has(nextCursor));
+        if (!repeatedCursor) loadedCursors.current.add(cursor);
         const reachedEnd = !nextCursor && !hasNewPosts && renderedPosts.current.length > 0;
         setEmptyEnd(reachedEnd);
         setAddedConversations(hasNewPosts || (canContinue && !incomplete) ? newCount : null);
@@ -297,9 +297,10 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
           pendingMoreFocus.current = { index: hasNewPosts ? renderedPosts.current.length : null, trigger: keyboardTrigger, generation: current };
         }
         setPosts(previous => mergeById(previous, pageItems));
-        setCursor(repeatedCursor ? null : nextCursor);
+        // Keep this page available for an explicit retry without discarding its readable posts.
+        setCursor(repeatedCursor ? cursor : nextCursor);
         setError(repeatedCursor ? 'WordWeft could not confirm another page. The conversations loaded so far are still here.' : '');
-        loadedPages.current++;
+        if (!repeatedCursor) loadedPages.current++;
         if (journeyKey && requestEntryId && requestEntryId === window.history.state?.wordWeftEntryId &&
             window.location.pathname + window.location.search === entryPath) {
           updateHistoryState({ wordWeftCommunityPages: { key: journeyKey, pages: Math.min(loadedPages.current, MAX_RESTORED_COMMUNITY_PAGES) } });

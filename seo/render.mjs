@@ -28,10 +28,10 @@ const paragraphs = (text, { preserveLines = false, preserveHardBreaks = false, d
   }
   return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `${paragraphTag}${formatText(line)}</p>`).join('');
 };
-const chapterPreviewParagraphs = (content, currentChapterPath) => {
+const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageIndex = null) => {
   const source = String(content ?? '');
   if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code|u)\b/i.test(source) && !/<p\b[^>]*\sdir\s*=/i.test(source) && !/<div\b[^>]*\sdata-mood\s*=/i.test(source)) {
-    return paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
+    if (linkedPassageIndex === null) return { html: paragraphs(source, { preserveLines: true, preserveHardBreaks: true }), passageTarget: '' };
   }
 
   // Keep author-created reading structure without emitting original markup from the manuscript.
@@ -88,6 +88,21 @@ const chapterPreviewParagraphs = (content, currentChapterPath) => {
     node.children.forEach(collectManuscriptTargets);
   };
   if (/<a\b/i.test(source)) tree.forEach(collectManuscriptTargets);
+  let passageTarget = '';
+  // Only mirror the live reader’s index for a flat set of top-level paragraphs.
+  // Rich/nested content may be indexed differently and should never jump to a guess.
+  if (Number.isSafeInteger(linkedPassageIndex) && linkedPassageIndex >= 0) {
+    const plainBlocks = tree.filter(node => node.type !== 'comment'
+      && !(node.type === 'text' && !decodePreviewText(node.data).trim()));
+    if (plainBlocks.every(node => node.type === 'tag' && node.name === 'p')) {
+      const linked = plainBlocks[linkedPassageIndex];
+      if (linked && linked.children.length && linked.children.every(child => child.type === 'text')
+          && linked.children.some(child => decodePreviewText(child.data).trim())) {
+        passageTarget = manuscriptTargetByNode.get(linked) || 'preview-passage-bookmark';
+        manuscriptTargetByNode.set(linked, passageTarget);
+      }
+    }
+  }
   const manuscriptFragment = hash => {
     try {
       const target = manuscriptTargets.get(decodeURIComponent(hash.slice(1)));
@@ -419,7 +434,8 @@ const chapterPreviewParagraphs = (content, currentChapterPath) => {
   };
   const notes = [];
   const chunks = tree.flatMap(node => project(node, notes));
-  return changed ? renderChunks(chunks) + renderNotes(notes) : paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
+  const html = changed ? renderChunks(chunks) + renderNotes(notes) : paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
+  return { html, passageTarget: passageTarget && html.includes(`id="${passageTarget}"`) ? passageTarget : '' };
 };
 const visibleCatalogLabel = value => plainText(value.replaceAll('<', '&lt;'))
   ? catalogDisplayLabel(value).trim() : '';
@@ -497,7 +513,7 @@ const readerAuthorNotes = (storyNote, chapterNote) => {
 };
 
 
-export function renderPublicBody(route, data, { discussionRequested = false, reviewsRequested = false, chaptersRequested = false, shelfPreviewRequested = false } = {}) {
+export function renderPublicBody(route, data, { linkedPassageIndex = null, discussionRequested = false, reviewsRequested = false, chaptersRequested = false, shelfPreviewRequested = false } = {}) {
   if (route.kind === 'catalog') {
     const genre = route.value ? `<bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi>` : '';
     const label = genre ? (route.filter === 'tag' ? `Stories tagged ${genre}` : `${genre} stories`) : 'Stories and novels';
@@ -572,7 +588,10 @@ export function renderPublicBody(route, data, { discussionRequested = false, rev
     const warningRows = warningRow('Story content notes:', book.contentWarnings) + warningRow('Chapter content notes:', chapter.contentWarnings);
     const contentNotes = warningRows + readerAuthorNotes(book.customDisclaimer, chapter.disclaimerNote);
     const preview = chapter.access === 'PREVIEW';
-    const previewText = preview ? chapterPreviewParagraphs(chapter.content, chapterPath(book.id, chapter.id)) : '';
+    const previewBody = preview ? chapterPreviewParagraphs(chapter.content, chapterPath(book.id, chapter.id), contentNotes ? null : linkedPassageIndex) : null;
+    const previewText = previewBody?.html ?? '';
+    const linkedPassageShortcut = previewBody?.passageTarget
+      ? `<noscript><p><a class="seo-chapter-jump" href="#${previewBody.passageTarget}">Go to linked passage</a></p></noscript>` : '';
     const previewUnavailable = preview && !previewText;
     const longPreview = Boolean(previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120);
     const longLockedNotes = !preview && plainText(contentNotes).length > 300;
@@ -602,7 +621,7 @@ export function renderPublicBody(route, data, { discussionRequested = false, rev
     };
     const locateChapter = index > 0
       ? `<noscript class="seo-locate-chapter"><a class="seo-chapter-jump" href="${bookPath(book.id)}?tab=chapters#${segment(publishedChapterAnchor(chapter.id))}">Find this chapter in the list</a></noscript>` : '';
-    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><span>Back to story: <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></span></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}${book.ageRating === 'TEEN_13' ? ' <span class="age-rating-badge age-rating-teen_13 ml-2">Teen 13+</span>' : ''}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${discussionFallback}${longPreview || longLockedNotes ? `<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">${longLockedNotes ? 'Jump past content notes to reading options' : 'Jump to sign in for this chapter'}</a></p></noscript>` : ''}${chapters.length > 1 || longPreview ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside${discussionReadingAttrs('seo-discussion-content-notes', 'seo-content-notes')} aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article${discussionReadingAttrs('seo-discussion-preview', 'seo-manuscript')}>${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}${longPreview ? `<a href="${bookPath(book.id)}">Story overview</a>` : ''}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`, undefined, undefined, '/auth?' + chapterAuthQuery(book, chapter));
+    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><span>Back to story: <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></span></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}${book.ageRating === 'TEEN_13' ? ' <span class="age-rating-badge age-rating-teen_13 ml-2">Teen 13+</span>' : ''}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${discussionFallback}${linkedPassageShortcut}${longPreview || longLockedNotes ? `<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">${longLockedNotes ? 'Jump past content notes to reading options' : 'Jump to sign in for this chapter'}</a></p></noscript>` : ''}${chapters.length > 1 || longPreview ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside${discussionReadingAttrs('seo-discussion-content-notes', 'seo-content-notes')} aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article${discussionReadingAttrs('seo-discussion-preview', 'seo-manuscript')}>${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}${longPreview ? `<a href="${bookPath(book.id)}">Story overview</a>` : ''}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`, undefined, undefined, '/auth?' + chapterAuthQuery(book, chapter));
   }
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
   const storyDisclaimer = paragraphs(authoredProseSource(book.customDisclaimer), { preserveLines: true });
@@ -833,10 +852,13 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       if (data.books.length && !books.length) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
       data = { ...data, books, incompleteStories: hasIncompleteCatalogStories(data.books), catalogRetryQuery: url.searchParams.get('retry') === '1' };
     }
+    const rawPassage = route.kind === 'chapter' && url.searchParams.get('discussion') !== 'all' ? url.searchParams.get('paragraph') : null;
+    const passage = /^\d+$/.test(rawPassage ?? '') ? Number(rawPassage) : NaN;
+    const linkedPassageIndex = Number.isSafeInteger(passage) ? passage : null;
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.
     if (route.filter === 'tag' && route.page === 1 && data.books.length < 3) meta.index = false;
-    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { discussionRequested: route.kind === 'chapter' && url.searchParams.get('discussion') === 'all', reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
+    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { linkedPassageIndex, discussionRequested: route.kind === 'chapter' && url.searchParams.get('discussion') === 'all', reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
   } catch (failure) {
     if (failure?.status === 404 || failure?.status === 403) return error(404, 'Page unavailable', 'This content is not publicly available.');
     // An upstream outage does not establish that the requested content is gone.
