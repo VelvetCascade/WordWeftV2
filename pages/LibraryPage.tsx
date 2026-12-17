@@ -1277,7 +1277,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const resumeReadMonth = typeof rawResumeReadDate === 'string' && /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(rawResumeReadDate.trim()) ? rawResumeReadDate.trim() : null;
     const resumeMonthCalendar = resumeReadMonth ? new Date(`${resumeReadMonth}-01T00:00:00Z`) : null;
     // Month precision is helpful to display, but never enough to decide which chapters are new.
-    const resumeMonthLabel = resumeMonthCalendar && resumeMonthCalendar.getTime() <= Date.now() + 86_400_000
+    const resumeLocalDate = new Date();
+    const resumeLocalMonthStart = Date.UTC(resumeLocalDate.getFullYear(), resumeLocalDate.getMonth(), 1);
+    const resumeMonthLabel = resumeMonthCalendar && resumeMonthCalendar.getTime() <= resumeLocalMonthStart
         ? resumeMonthCalendar.toLocaleDateString(undefined, { month: "short", year: "numeric", timeZone: "UTC" }) : null;
     const resumeDateOnly = typeof rawResumeReadDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawResumeReadDate.trim());
     const resumeOverall = resumeBook ? libraryDisplayProgress(resumeBook, resumeProgress) : null;
