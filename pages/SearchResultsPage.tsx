@@ -586,7 +586,8 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     event.preventDefault();
                                     if (event.repeat) return;
                                     if (searchPasteWarning) setSearchPasteWarning(false);
-                                    else if (draftDiffers) setInputValue(query);
+                                    // A first unsubmitted draft has no prior results to protect.
+                                    else if (draftDiffers || !query.trim()) setInputValue(query);
                                     return;
                                 }
                                 if (event.key !== 'Enter') return;

@@ -7,6 +7,7 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
     const wrapToggle = useRef<HTMLButtonElement>(null);
     const jumpControls = useRef<HTMLDivElement>(null);
     const applyingWrap = useRef(false);
+    const unwrappedPosition = useRef(0);
     const hintId = useId();
     const wrapNoteId = useId();
     const codeId = useId();
@@ -57,11 +58,14 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
                 const control = event.currentTarget;
                 const keyboard = event.detail === 0 && document.activeElement === control;
                 applyingWrap.current = true;
-                setWrapped(value => !value);
+                const next = !wrapped;
+                if (next && blockRef.current) unwrappedPosition.current = blockRef.current.scrollLeft;
+                setWrapped(next);
                 requestAnimationFrame(() => {
                     applyingWrap.current = false;
                     const block = blockRef.current;
                     if (!block?.isConnected) return;
+                    if (!next) block.scrollTo({ left: unwrappedPosition.current, behavior: 'instant' });
                     const nextControl = wrapToggle.current;
                     if (keyboard && document.activeElement === document.body) {
                         (nextControl ?? block).focus({ preventScroll: true });
