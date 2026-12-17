@@ -89,10 +89,14 @@ export function useDialog(open: boolean, onClose: () => void, dismissible = true
       const items = controls();
       if (!items.length) { event.preventDefault(); ref.current?.focus(); return; }
       const first = items[0], last = items[items.length - 1];
-      const atHeadingFallback = document.activeElement?.matches('[data-dialog-focus-if-clipped]');
-      if (event.shiftKey && (document.activeElement === first || atHeadingFallback || !ref.current?.contains(document.activeElement))) {
+      const active = document.activeElement;
+      const atHeadingFallback = active?.matches('[data-dialog-focus-if-clipped]');
+      const withinDialog = ref.current?.contains(active);
+      // Programmatically focused headings can precede the first tabbable control.
+      const beforeFirst = withinDialog && active && (first.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_PRECEDING);
+      if (event.shiftKey && (active === first || beforeFirst || atHeadingFallback || !withinDialog)) {
         event.preventDefault(); last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !ref.current?.contains(document.activeElement))) {
+      } else if (!event.shiftKey && (active === last || !withinDialog)) {
         event.preventDefault(); first.focus();
       }
     };
