@@ -27,6 +27,7 @@ interface ImageCropModalProps {
     contextLabel?: string;
     onConfirm: (croppedFile: File) => void;
     onCancel: () => void;
+    onChooseAnother?: () => void;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -53,6 +54,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     contextLabel = 'Image',
     onConfirm,
     onCancel,
+    onChooseAnother,
 }) => {
     // Image loading
     const [imgSrc, setImgSrc] = useState('');
@@ -109,6 +111,13 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
         onCancelRef.current();
     }, []);
     const dialogRef = useDialog(true, cancelCrop);
+    const headingRef = useRef<HTMLSpanElement>(null);
+    const currentFile = useRef(file);
+    useEffect(() => {
+        if (currentFile.current === file) return;
+        currentFile.current = file;
+        headingRef.current?.focus({ preventScroll: true });
+    }, [file]);
     const cropRef = useRef(crop);
     cropRef.current = crop;
     const [cropKeyboardStatus, setCropKeyboardStatus] = useState('');
@@ -699,7 +708,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     </button>
                     <div className="crop-modal-title">
                         <Crop className={isExporting ? "w-5 h-5 max-[480px]:hidden" : "w-5 h-5"} />
-                        <span role="heading" aria-level={2} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Crop {contextLabel}</span>
+                        <span ref={headingRef} role="heading" aria-level={2} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Crop {contextLabel}</span>
                     </div>
                     <button
                         type="button"
@@ -746,7 +755,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                         {!loaded && (loadError ? (
                             <div className="crop-loading px-4 text-center">
                                 <p role="alert">This image couldn’t be opened. Choose another JPG, PNG, or WEBP file.</p>
-                                <button type="button" className="crop-toolbar-btn min-h-11" onClick={cancelCrop}>Back to image chooser</button>
+                                <button type="button" className="crop-toolbar-btn min-h-11" onClick={onChooseAnother ?? cancelCrop}>{onChooseAnother ? "Choose another image" : "Close crop preview"}</button>
                             </div>
                         ) : (
                             <div className="crop-loading" role="status">

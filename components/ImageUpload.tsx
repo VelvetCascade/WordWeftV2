@@ -70,6 +70,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
     const rejectPickedImage = (input: HTMLInputElement, message: string) => {
         setError(message);
+        setCropFile(null);
         input.value = '';
         requestAnimationFrame(() => {
             const trigger = chooseImageButton.current;
@@ -331,6 +332,12 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     contextLabel={cropContextLabel || label || 'image'}
                     onConfirm={handleCropConfirm}
                     onCancel={handleCropCancel}
+                    onChooseAnother={() => {
+                        const input = fileInputRef.current;
+                        if (!input || input.disabled) return;
+                        input.value = '';
+                        input.click();
+                    }}
                 />
             )}
         </>
