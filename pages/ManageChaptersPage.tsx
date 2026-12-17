@@ -1549,7 +1549,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         try {
             const preview = await api.preflightManuscript(bookId, file);
             if (!preview || !Array.isArray(preview.chapters) || !Array.isArray(preview.warnings)
-                || preview.chapters.some(chapter => !chapter || typeof chapter !== 'object')
+                || preview.chapters.some(chapter => !chapter || typeof chapter !== 'object'
+                    || ((typeof chapter.title !== 'string' || !chapter.title.trim()) && knownChapterMetric(chapter.wordCount) === null))
                 || preview.warnings.some(warning => typeof warning !== 'string')) {
                 throw new Error('The manuscript preview couldn’t be confirmed. Your current chapters are unchanged.');
             }

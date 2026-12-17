@@ -73,6 +73,8 @@ const confirmations = [
   ['earningsDisclaimerConfirmed', 'I understand that paid publishing is not live and WordWeft does not guarantee readers or earnings.'],
 ] as const;
 
+type ApplicationAcknowledgement = (typeof confirmations)[number][0] | 'termsConfirmed';
+
 const textFieldLabels = {
   fullName: 'full name',
   country: 'country',
@@ -151,6 +153,28 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   React.useLayoutEffect(() => {
     setApplicantEmailValid(applicantEmailRef.current?.validity.valid === true);
   }, [form.email, currentUser?.id]);
+  const [missingAcknowledgement, setMissingAcknowledgement] = useState<ApplicationAcknowledgement | null>(null);
+  const acknowledgementProps = (name: ApplicationAcknowledgement) => ({
+    'aria-invalid': missingAcknowledgement === name || undefined,
+    'aria-describedby': missingAcknowledgement === name ? `fw-${name}-required` : undefined,
+    onInvalid: (event: React.InvalidEvent<HTMLInputElement>) => {
+      const field = event.currentTarget;
+      if (!field.validity.valueMissing || field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
+      event.preventDefault();
+      setMissingAcknowledgement(name);
+      requestAnimationFrame(() => {
+        if (!field.isConnected || field.checked) return;
+        field.focus({ preventScroll: true });
+        revealFoundingFormFeedback(field, `fw-${name}-required`);
+      });
+    },
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      if (missingAcknowledgement === name) setMissingAcknowledgement(null);
+      setField(name, event.target.checked);
+    },
+  });
+  const acknowledgementWarning = (name: ApplicationAcknowledgement) => missingAcknowledgement === name &&
+    <p id={`fw-${name}-required`} className="fw-form-error fw-field-error" role="alert">Complete this required confirmation before reviewing your application.</p>;
   const completedSections = [
     !!(form.fullName.trim() && applicantEmailValid && publicProfileValid && form.country.trim()),
     !!(form.genre && form.storyTitle.trim() && form.storyDescription.trim() && !synopsisTooLong),
@@ -706,9 +730,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   <legend>Confirmations</legend>
                   <div className="fw-confirmations">
                     {confirmations.map(([field, label]) => (
-                      <label key={field} className={form[field] ? 'is-checked' : ''}><input required type="checkbox" checked={form[field]} onChange={event => setField(field, event.target.checked)} /><span>{label}</span></label>
+                      <React.Fragment key={field}><label className={form[field] ? 'is-checked' : ''}><input required type="checkbox" checked={form[field]} {...acknowledgementProps(field)} /><span>{label}</span></label>{acknowledgementWarning(field)}</React.Fragment>
                     ))}
-                    <label className={form.termsConfirmed ? 'is-checked' : ''}><input required type="checkbox" checked={form.termsConfirmed} onChange={event => setField('termsConfirmed', event.target.checked)} /><span>I agree to the WordWeft Terms of Service, Privacy Policy and Safety &amp; Content Rules.</span></label>
+                    <label className={form.termsConfirmed ? 'is-checked' : ''}><input required type="checkbox" checked={form.termsConfirmed} {...acknowledgementProps('termsConfirmed')} /><span>I agree to the WordWeft Terms of Service, Privacy Policy and Safety &amp; Content Rules.</span></label>
+                    {acknowledgementWarning('termsConfirmed')}
                     <p id="fw-policy-new-tab" className="ml-7 text-sm">Policy links open in a new tab. Your application stays here.</p>
                     <nav aria-label="Application policies" aria-describedby="fw-policy-new-tab" className="ml-7 flex flex-wrap gap-x-4 gap-y-1">
                       {[['/terms', 'Terms of Service'], ['/privacy', 'Privacy Policy'], ['/safety', 'Safety & Content Rules']].map(([href, name]) => (
@@ -740,6 +765,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setApplicantEmailChecked(false);
                   setEmailPasteBlocked(false);
                   setTimeframeMissing(false);
+                  setMissingAcknowledgement(null);
                   setGenreMissing(false);
                   setBlankField(null);
                 }} onDiscard={() => {
@@ -757,6 +783,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setApplicantEmailChecked(false);
                   setEmailPasteBlocked(false);
                   setTimeframeMissing(false);
+                  setMissingAcknowledgement(null);
                   setGenreMissing(false);
                   setBlankField(null);
                 }} guest={!currentUser} />

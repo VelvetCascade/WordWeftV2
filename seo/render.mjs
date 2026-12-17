@@ -500,14 +500,20 @@ const chapterDisplayTitle = (chapter, index, numberUnconfirmed) => {
     ? plainText(publicChapterTitle(chapter, index).replaceAll('<', '&lt;')) : '';
   return authoredTitle || (numberUnconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString('en')}`);
 };
-const chapterAuthQuery = (book, chapter) => new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
-const readerGate = (book, chapters, chapter, locked, previewUnavailable, listedTitle) => {
-  const returnQuery = chapterAuthQuery(book, chapter);
+const chapterAuthQuery = (book, chapter, returnParagraph) => {
+  const query = new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
+  if (Number.isSafeInteger(returnParagraph) && returnParagraph >= 0) query.set('returnParagraph', String(returnParagraph));
+  return query;
+};
+const readerGate = (book, chapters, chapter, locked, previewUnavailable, listedTitle, returnParagraph, completedStoryEnding) => {
+  const returnQuery = chapterAuthQuery(book, chapter, returnParagraph);
   const signIn = '/auth?' + returnQuery;
   returnQuery.set('view', 'signup');
   const signUp = '/auth?' + returnQuery;
   const availablePreview = locked ? chapters.find(item => item.access === 'PREVIEW') : undefined;
-  return `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading" tabindex="-1">${locked || previewUnavailable ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi> by signing in. You’ll return to this chapter after signing in.` : previewUnavailable ? 'Sign in to read the full chapter. You’ll return to this chapter after signing in.' : 'Sign in to finish this chapter and continue through the story. You’ll return to this chapter after signing in.'}</p><noscript><p>Enable JavaScript to sign in or create an account. You can read chapter previews without it.</p></noscript><p><a href="${h(signIn)}">Sign in</a> <a href="${h(signUp)}">Create account</a></p>${availablePreview ? `<a class="seo-chapter-jump" href="${chapterPath(book.id, availablePreview.id)}"><span>Read the preview of another chapter: <bdi dir="auto">${h(listedTitle(availablePreview, chapters.indexOf(availablePreview)))}</bdi></span></a>` : ''}</section>`;
+  return `<section class="reader-sign-in-gate" aria-labelledby="reader-sign-in-heading"><p>Continue reading on WordWeft</p><h2 id="reader-sign-in-heading" tabindex="-1">${locked || previewUnavailable ? 'Sign in to read this chapter' : 'Sign in to keep reading'}</h2><p>${locked ? `Continue <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi> by signing in. You’ll return to this chapter after signing in.` : previewUnavailable ? 'Sign in to read the full chapter. You’ll return to this chapter after signing in.' : completedStoryEnding
+    ? 'Sign in to finish the final chapter. You’ll return to this chapter after signing in.'
+    : 'Sign in to finish this chapter and continue through the story. You’ll return to this chapter after signing in.'}</p><noscript><p>Enable JavaScript to sign in or create an account. You can read chapter previews without it.</p></noscript><p><a href="${h(signIn)}">Sign in</a> <a href="${h(signUp)}">Create account</a></p>${availablePreview ? `<a class="seo-chapter-jump" href="${chapterPath(book.id, availablePreview.id)}"><span>Read the preview of another chapter: <bdi dir="auto">${h(listedTitle(availablePreview, chapters.indexOf(availablePreview)))}</bdi></span></a>` : ''}${completedStoryEnding ? '<a class="seo-chapter-jump" href="/category">Find your next story</a>' : ''}</section>`;
 };
 
 const warningRow = (label, values) => {
@@ -610,9 +616,13 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const preview = chapter.access === 'PREVIEW';
     const previewBody = preview ? chapterPreviewParagraphs(chapter.content, chapterPath(book.id, chapter.id), contentNotes ? null : linkedPassageIndex) : null;
     const previewText = previewBody?.html ?? '';
+    // Retain only a guest excerpt target already confirmed by the preview.
+    const returnParagraph = previewBody?.passageTarget ? linkedPassageIndex : null;
     const linkedPassageShortcut = previewBody?.passageTarget
       ? `<noscript><p><a class="seo-chapter-jump" href="#${previewBody.passageTarget}">Go to linked passage</a></p></noscript>` : '';
     const previewUnavailable = preview && !previewText;
+    const completedStoryEnding = preview && !previewUnavailable && !incompleteChapterList && index === chapters.length - 1
+      && typeof book.readingStatus === 'string' && book.readingStatus.trim().toLowerCase() === 'completed';
     const longPreview = Boolean(previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120);
     const longLockedNotes = !preview && plainText(contentNotes).length > 300;
     // A shared discussion link must not imply the guest preview is the discussion.
@@ -653,7 +663,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const nativeChapterShare = `<noscript><details class="mt-4 rounded-lg border border-current px-4"><summary class="min-h-11 cursor-pointer py-2 font-semibold underline underline-offset-4">Share this chapter</summary><p id="seo-chapter-share-help">Select and copy this public link to share the chapter without any bookmark or discussion details.</p><div class="pb-4"><label class="block text-sm">Public chapter address<textarea dir="ltr" rows="2" wrap="soft" spellcheck="false" class="mt-1 min-h-11 w-full resize-none rounded-md border border-current bg-transparent px-2 py-1 text-sm [overflow-wrap:anywhere]" aria-describedby="seo-chapter-share-help" readonly>${h(publicChapterUrl)}</textarea></label></div></details></noscript>`;
     const locateChapter = index > 0
       ? `<noscript class="seo-locate-chapter"><a class="seo-chapter-jump" href="${bookPath(book.id)}?tab=chapters#${segment(publishedChapterAnchor(chapter.id))}">Find this chapter in the list</a></noscript>` : '';
-    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><span>Back to story: <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></span></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}${book.ageRating === 'TEEN_13' ? ' <span class="age-rating-badge age-rating-teen_13 ml-2">Teen 13+</span>' : ''}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${discussionFallback}${linkedPassageShortcut}${longPreview || longLockedNotes ? `<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">${longLockedNotes ? 'Jump past content notes to reading options' : 'Jump to sign in for this chapter'}</a></p></noscript>` : ''}${chapters.length > 1 || longPreview ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside${discussionReadingAttrs('seo-discussion-content-notes', 'seo-content-notes')} aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article${previewAttrs}>${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}${longPreview ? `<a href="${bookPath(book.id)}">Story overview</a>` : ''}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>${nativeChapterShare}`, undefined, undefined, '/auth?' + chapterAuthQuery(book, chapter));
+    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><span>Back to story: <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></span></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}${book.ageRating === 'TEEN_13' ? ' <span class="age-rating-badge age-rating-teen_13 ml-2">Teen 13+</span>' : ''}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${discussionFallback}${linkedPassageShortcut}${longPreview || longLockedNotes ? `<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">${longLockedNotes ? 'Jump past content notes to reading options' : 'Jump to sign in for this chapter'}</a></p></noscript>` : ''}${chapters.length > 1 || longPreview ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside${discussionReadingAttrs('seo-discussion-content-notes', 'seo-content-notes')} aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article${previewAttrs}>${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle, returnParagraph, completedStoryEnding)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}${longPreview ? `<a href="${bookPath(book.id)}">Story overview</a>` : ''}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>${nativeChapterShare}`, undefined, undefined, '/auth?' + chapterAuthQuery(book, chapter, returnParagraph));
   }
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
   const storyDisclaimer = paragraphs(authoredProseSource(book.customDisclaimer), { preserveLines: true });
@@ -826,8 +836,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       const returnChapter = url.searchParams.get('returnChapter') || '';
       const returnRoute = route.path === '/auth' && /^\/book\/[^/?#]+\/chapter\/[^/?#]+$/.test(returnChapter)
         ? parseRoute(returnChapter) : null;
+      const returnParagraphParam = url.searchParams.get('returnParagraph');
+      const returnParagraph = /^\d+$/.test(returnParagraphParam ?? '') ? Number(returnParagraphParam) : NaN;
+      const returnTail = Number.isSafeInteger(returnParagraph) ? '?paragraph=' + returnParagraph : '';
       const chapterLink = returnRoute?.kind === 'chapter'
-        ? `<a href="${h(chapterPath(returnRoute.id, returnRoute.chapterId))}">Back to the chapter</a>` : '';
+        ? `<a href="${h(chapterPath(returnRoute.id, returnRoute.chapterId) + returnTail)}">Back to the chapter</a>` : '';
       const body = route.path === '/auth'
         ? `<h1>${authTask[0]}</h1><p>Enable JavaScript in your browser to ${authTask[1]}. You can still browse published stories without signing in.</p><div class="seo-related">${chapterLink}<a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
         : route.path === '/search'

@@ -845,6 +845,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setSuccessMsg(null);
         try {
            const rawMessage = await api.resendOtp(email);
+           if (/^\s*<(?:!doctype[\s>]|html[\s>]|head[\s>]|body[\s>])/i.test(rawMessage)) {
+               throw new Error('WordWeft couldn’t confirm whether a new code was sent. Your current code is still here. Check your inbox before requesting another.');
+           }
            let receipt: unknown;
            try { receipt = JSON.parse(rawMessage); } catch { /* Older responses contain readably formatted plain text. */ }
            if (receipt && typeof receipt === 'object' && 'success' in receipt && (receipt.success === false || receipt.success === 'false')) {

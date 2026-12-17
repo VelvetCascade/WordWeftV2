@@ -58,6 +58,10 @@ export function searchRecovery(query: string, rows: AvailableGenre[]): { genres:
         matches(row.name) || (row.displayName !== undefined && matches(row.displayName))
     ));
     const genres = availableGenreShortcuts(relevant.length ? relevant : rows, [], 3);
-    const queries = [...new Set(value.split(/[^\p{L}\p{M}\p{N}\u200c\u200d]+/u).filter(word => word.length >= 3 && /[\p{L}\p{N}]/u.test(word) && word !== value))].slice(0, 3);
+    // Useful CJK search terms commonly consist of only two characters.
+    const queries = [...new Set(value.split(/[^\p{L}\p{M}\p{N}\u200c\u200d]+/u).filter(word =>
+        word !== value && /[\p{L}\p{N}]/u.test(word)
+        && (word.length >= 3 || (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word)
+            && meetsMinimumSearchLength(word)))))].slice(0, 3);
     return { genres, queries };
 }
