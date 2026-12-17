@@ -3052,11 +3052,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const dockManuscriptNumber = (currentChapterIndex + 1).toLocaleString(undefined, { useGrouping: false });
     const currentReleaseUnconfirmed = releasedPosition < 0 && chapter.status !== 'draft' && chapter.status !== 'scheduled';
     const dockChapterLabel = currentReleaseUnconfirmed ? 'Outline chapter' : releasedPosition < 0 ? 'Manuscript chapter' : 'Released chapter';
-    const dockHidesTotal = dockNumberDiffers || book.chapterRosterIncomplete;
-    const dockVisiblePosition = book.chapterRosterIncomplete ? 'Reading' : dockNumberDiffers ? `Ch. ${dockManuscriptNumber}` : dockChapterPositionLabel;
+    const isChapterReleaseUnknown = (item: Chapter) => item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published';
+    const releaseTallyUnconfirmed = book.chapters.some(isChapterReleaseUnknown);
+    const dockReleaseTotalUnconfirmed = releasedPosition >= 0 && releaseTallyUnconfirmed;
+    const dockHidesTotal = dockNumberDiffers || book.chapterRosterIncomplete || dockReleaseTotalUnconfirmed;
+    const dockVisiblePosition = book.chapterRosterIncomplete ? 'Reading' : dockNumberDiffers || dockReleaseTotalUnconfirmed ? `Ch. ${dockManuscriptNumber}` : dockChapterPositionLabel;
     const dockReadingLabel = book.chapterRosterIncomplete ? 'Chapter progress; full chapter list unavailable'
+        : dockReleaseTotalUnconfirmed ? `Chapter ${dockManuscriptNumber}; released chapter total unavailable`
         : `${dockNumberDiffers ? `Chapter ${dockManuscriptNumber}; released chapter` : dockChapterLabel} ${dockChapterPositionLabel} of ${dockChapterTotalLabel}`;
     const dockPreviewLabel = book.chapterRosterIncomplete ? 'Chapter preview; full chapter list unavailable'
+        : dockReleaseTotalUnconfirmed ? `Preview of chapter ${dockManuscriptNumber}; released chapter total unavailable`
         : dockNumberDiffers ? `Preview of chapter ${dockManuscriptNumber}; released chapter ${dockChapterPositionLabel} of ${dockChapterTotalLabel}`
         : `Preview of chapter ${dockChapterPositionLabel} of ${dockChapterTotalLabel}`;
     let previousReleasedIndex = currentChapterIndex - 1;
@@ -3074,7 +3079,6 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const nextChapterRequiresSignIn = !currentUser && nextAccess === 'SIGN_IN';
     const nextChapterIsPreview = nextAccess === 'PREVIEW';
     const nextChapterAccessUnknown = readerAccessUnconfirmed(nextAccess);
-    const isChapterReleaseUnknown = (item: Chapter) => item.status !== 'draft' && item.status !== 'scheduled' && item.status !== 'published';
     const nextSequenceUnconfirmed = nextReleasedIndex >= 0 && (book.chapterRosterIncomplete ||
         book.chapters.slice(currentChapterIndex + 1, nextReleasedIndex).some(isChapterReleaseUnknown));
     const previousSequenceUnconfirmed = previousReleasedIndex >= 0 && (book.chapterRosterIncomplete ||
@@ -3366,7 +3370,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <span><small>Back to story</small><strong dir="auto" title={storyDisplayTitle}>{storyDisplayTitle}</strong></span>
                     </a></div>
                     <div className="reader-header-chapter">
-                        <span>{book.chapterRosterIncomplete ? 'Chapter list incomplete' : <>Chapter {(currentChapterIndex + 1).toLocaleString()}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length.toLocaleString()}` : ` · ${releasedChapters.length.toLocaleString()} released`}</>}</span>
+                        <span>{book.chapterRosterIncomplete ? 'Chapter list incomplete' : <>Chapter {(currentChapterIndex + 1).toLocaleString()}{releasedChapters.length === book.chapters.length ? ` of ${book.chapters.length.toLocaleString()}` : ` · ${releaseTallyUnconfirmed ? 'at least ' : ''}${releasedChapters.length.toLocaleString()} released`}</>}</span>
                         <strong dir="auto" title={chapterDisplayTitle}>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
