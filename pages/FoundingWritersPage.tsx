@@ -228,8 +228,19 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   };
 
   const jumpToApplication = () => {
-    formHeading.current?.focus({ preventScroll: true });
-    scrollToForm();
+    const heading = formHeading.current;
+    if (!heading) return;
+    heading.focus({ preventScroll: true });
+    const viewport = window.visualViewport;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+    const header = document.querySelector('.v2-nav-wrap');
+    const dock = document.querySelector('.v2-bottom-nav');
+    const top = Math.max(viewportTop, header?.getClientRects().length ? header.getBoundingClientRect().bottom : viewportTop) + 8;
+    const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
+    const bounds = heading.getBoundingClientRect();
+    const targetTop = Math.max(top, Math.min(viewportTop + 115, bottom - bounds.height));
+    window.scrollBy({ top: bounds.top - targetTop, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
 
   useEffect(() => {
