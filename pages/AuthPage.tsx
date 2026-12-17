@@ -1001,7 +1001,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
                             <>
-                                <InputField id="username" label="Username" type="text" inputRef={usernameInput} helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={event => setUsername(event.target.value)} onBlur={() => setUsernameChecked(true)} errorText={usernameChecked && username && !username.trim() ? 'Enter a username, not just spaces.' : undefined} />
+                                <InputField id="username" label="Username" type="text" inputRef={usernameInput} helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={event => setUsername(event.target.value)} onBlur={() => setUsernameChecked(true)} errorText={usernameChecked && username ? !username.trim() ? 'Enter a username, not just spaces.' : username.length < 3 ? 'Use at least 3 characters for your username.' : undefined : undefined} />
                                 <div ref={birthdayGroup}>
                                     <ModernBirthdaySelector
                                         value={birthday}
