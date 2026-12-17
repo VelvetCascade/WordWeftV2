@@ -582,7 +582,16 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   }, [isSortOpen]);
 
   const handleSortMenuKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    if (event.key === 'Tab' && event.shiftKey) {
+      // In a short viewport the scrollable menu itself can receive browser focus.
+      // Going backward leaves the menu and exposes its opener again.
+      event.preventDefault();
+      closeSortMenu();
+      return;
+    }
+    if (event.shiftKey) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       closeSortMenu();
