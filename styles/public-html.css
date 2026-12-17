@@ -455,3 +455,21 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Show preview table guidance for actual horizontal overflow, including wider cells. */
+@media (max-width: 420px) {
+  .seo-manuscript .seo-preview-table { container: ww-preview-table / scroll-state; }
+  @container ww-preview-table scroll-state(scrollable: inline) {
+    .seo-manuscript .seo-preview-table::before {
+      content: "Scroll sideways to see all columns.";
+      display: block;
+      position: sticky;
+      inset-inline-start: 0;
+      margin-block-end: .4rem;
+      padding-inline: .45rem;
+      color: var(--ww-ink);
+      font-family: Rubik, sans-serif;
+      font-size: .75rem;
+    }
+  }
+}

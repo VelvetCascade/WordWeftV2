@@ -1461,15 +1461,18 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         return active || busy
             ? <button type="button" key={item.id} hidden={hidden} disabled={busy} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}
                 title={active && pane === 'desktop' ? 'Return to the current chapter' : undefined}
-                onClick={() => {
+                onClick={event => {
+                    const revealCurrentManuscript = () => {
+                        const target = (contentLoadError ? retryChapterLoadButton.current : titleInputRef.current) ?? manuscriptStage.current;
+                        target?.focus({ preventScroll: true });
+                        target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                    };
                     if (pane === 'mobile') {
                         setMobilePanel(null);
+                        if (active && event.detail === 0) requestAnimationFrame(revealCurrentManuscript);
                         return;
                     }
-                    if (!active) return;
-                    const target = (contentLoadError ? retryChapterLoadButton.current : titleInputRef.current) ?? manuscriptStage.current;
-                    target?.focus({ preventScroll: true });
-                    target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                    if (active) revealCurrentManuscript();
                 }}>{label}</button>
             : <a key={item.id} href={path} hidden={hidden} onClick={event => {
                 if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
