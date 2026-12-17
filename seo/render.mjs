@@ -492,8 +492,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path : chapterListPath || '';
     const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath && !canRetry ? 'View published chapters' : retryLabel;
     const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${h(actionLabel)}</a></p>` : '';
-    const previousPage = firstPageLink && ['catalog', 'author'].includes(route.kind) && route.page > 2 ? route.page - 1 : null;
-    const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + '?page=' + previousPage)}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
+    const canRecoverPrevious = status === 503 && route.kind === 'catalog' && (route.page > 2 || (route.page === 2 && route.path !== '/category'));
+    const previousPage = (firstPageLink && ['catalog', 'author'].includes(route.kind) && route.page > 2) || canRecoverPrevious ? route.page - 1 : null;
+    const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + (previousPage === 1 ? '' : '?page=' + previousPage))}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
     const collectionSearch = searchCollection && route.value
       ? `<a class="seo-recovery-browse" href="/search?q=${h(encodeURIComponent(catalogDisplayLabel(route.value)))}"><span>Search for <bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi></span></a>` : '';
@@ -501,6 +502,8 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${actionPath === '/category' ? '' : browseLink}${collectionSearch}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
       : status === 503 && route.kind === 'catalog' && route.path === '/category' && route.page === 1
         ? '<nav class="seo-story-actions" aria-label="Other ways to recover"><a class="seo-recovery-browse" href="/read-online">Open the reading guide</a><a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>'
+      : canRecoverPrevious
+        ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${browseLink}</nav>`
       : canRetry && chapterListPath
         ? `<nav class="seo-story-actions" aria-label="Other ways to recover"><a class="seo-recovery-browse" href="${h(chapterListPath)}">View published chapters</a>${browseLink}</nav>`
         : browseLink;

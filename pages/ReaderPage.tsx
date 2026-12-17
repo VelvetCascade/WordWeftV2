@@ -2345,6 +2345,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const height = viewport?.height ?? window.innerHeight;
             const headerBottom = document.querySelector('.reader-header-visible')?.getBoundingClientRect().bottom ?? 0;
             const start = Math.max(92, headerBottom + 18);
+            const table = el.closest<HTMLTableElement>('table[data-reader-scroll-table]');
+            if (table) {
+                // The vertical jump for a tall passage cannot reveal a table column.
+                const frame = table.getBoundingClientRect();
+                const right = frame.left + table.clientLeft + table.clientWidth;
+                const left = frame.left + table.clientLeft;
+                const delta = bounds.right <= left ? bounds.right - right
+                    : bounds.left >= right ? bounds.left - left : 0;
+                if (delta) table.scrollBy({ left: delta, behavior: 'instant' });
+            }
             let matchTop: number | null = null;
             const passage = el.firstElementChild;
             const rawText = passage?.textContent ?? '';
