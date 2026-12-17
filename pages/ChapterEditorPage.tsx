@@ -399,6 +399,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [isOnline, setIsOnline] = useState(navigator.onLine);
     const [isFocusMode, setIsFocusMode] = useState(false);
     const [sideTab, setSideTab] = useState<'details' | 'notes'>('details');
+    const rememberedNotesScopes = useRef(new Map<string, 'chapter' | 'story'>());
     const [chapterSearch, setChapterSearch] = useState('');
     const [chapterSearchPasteWarning, setChapterSearchPasteWarning] = useState(false);
     const manuscriptQueryLimit = 200;
@@ -1569,7 +1570,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             setDiscardDeviceCopyError('This browser could not confirm removal of the device copy. Your version saved online has not changed.');
         }
     };
-    const notesPanel = <div className="ww-editor-notes-content"><div className="ww-editor-note-privacy"><LockKeyhole size={16} /><span>Only visible to you. Private notes never appear in the reader preview.</span></div><NoteList bookId={bookId} ownerId={currentUser.id} chapterId={isNewChapter ? 'new' : chapterId} chapterTitle={title || `Chapter ${chapterNumber}`} compact /></div>;
+    // Keep a note search in tab memory on both desktop tab switches and
+    // mobile panel closes. Scope it to this chapter and editor session.
+    const editorNotesKey = JSON.stringify([draftSessionId, currentUser.id, bookId, chapterId]);
+    const notesPanel = <div className="ww-editor-notes-content"><div className="ww-editor-note-privacy"><LockKeyhole size={16} /><span>Only visible to you. Private notes never appear in the reader preview.</span></div><NoteList bookId={bookId} ownerId={currentUser.id} chapterId={isNewChapter ? 'new' : chapterId} chapterTitle={title || `Chapter ${chapterNumber}`} searchEntryId={editorNotesKey} initialScope={rememberedNotesScopes.current.get(editorNotesKey)} onScopeChange={scope => rememberedNotesScopes.current.set(editorNotesKey, scope)} compact /></div>;
 
     return (
         <>

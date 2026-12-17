@@ -1209,6 +1209,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const saveProgressTimeoutRef = useRef<number | null>(null);
     const hasRecordedView = useRef<string | null>(null);
     const observedProgressRef = useRef(new Map<string, { progress: number; scrollPosition: number; revision: number; dirty: boolean }>());
+    const requestedChapterResume = useRef<{ chapterId: string; keyboard: boolean } | null>(null);
     const activeChapterRef = useRef<string | undefined>(undefined);
     const readerMountedRef = useRef(true);
     const commentsRequestRef = useRef<{ chapterId: string; additions: Comment[] } | null>(null);
@@ -2024,6 +2025,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!currentUser) return;
         pauseProgressWrites.current.add(id);
         let cancelled = false;
+        const entryRevision = observedProgressRef.current.get(id)!.revision;
         const restorePosition = async (restoreScroll = true) => {
             try {
                 const saved = await api.getReadingProgressForBook(currentUser.id, bookId);
@@ -2035,11 +2037,28 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 setReadingProgress(saved);
                 const observation = observedProgressRef.current.get(id)!;
                 const savedChapter = saved?.chapters?.[id];
-                const alreadyMoved = observation.revision > 0;
+                const request = requestedChapterResume.current?.chapterId === id ? requestedChapterResume.current : null;
+                if (request) requestedChapterResume.current = null;
+                // Movement on an earlier visit shouldn't defeat an explicit
+                // Resume action, but don't override movement on this visit.
+                const alreadyMoved = request ? observation.revision !== entryRevision : observation.revision > 0;
                 observation.progress = Math.max(observation.progress, savedChapter?.progress ?? 0);
                 if (restoreScroll && !alreadyMoved && resumedChapterId !== id && historyReadingPlace.current?.path !== routePath()) {
                     observation.scrollPosition = (savedChapter?.progress ?? 0) >= 90 ? 0 : savedChapter?.scrollPosition ?? 0;
                     window.scrollTo({ top: observation.scrollPosition, behavior: 'instant' });
+                    if (request?.keyboard && observation.scrollPosition > 0) requestAnimationFrame(() => {
+                        const active = document.activeElement;
+                        if (activeChapterRef.current !== id || (active !== document.body && active !== chapterHeadingRef.current)) return;
+                        const passage = Array.from(moodContentRef.current?.querySelectorAll<HTMLElement>('.reader-comment-block') ?? [])
+                            .find(block => {
+                                const bounds = block.getBoundingClientRect();
+                                return bounds.top < 130 && bounds.bottom > 100;
+                            });
+                        if (passage) {
+                            passage.tabIndex = -1;
+                            passage.focus({ preventScroll: true });
+                        }
+                    });
                 }
                 setScrollProgress(calculateProgress());
             } catch {
@@ -2214,7 +2233,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         heading.dataset.keyboardEntry = 'true';
         heading.focus({ preventScroll: true });
     }, []);
-    const goToChapter = (index: number, focusHeading = false) => {
+    const goToChapter = (index: number, focusHeading = false, resumeSavedPlace = false) => {
         if (!book || index === currentChapterIndex || index < 0 || index >= book.chapters.length) return;
         saveProgress();
         trackEvent('reading', 'chapter_navigate', index > currentChapterIndex ? 'next' : 'prev', undefined, { bookId: book.id, fromChapter: currentChapterIndex, toChapter: index });
@@ -2225,6 +2244,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setEndingFollowError(null);
         pendingDiscussionResume.current = null;
         keyboardChapterTarget.current = focusHeading ? book.chapters[index].id : null;
+        requestedChapterResume.current = resumeSavedPlace ? { chapterId: book.chapters[index].id, keyboard: focusHeading } : null;
         setCurrentChapterIndex(index);
         replaceReaderChapter(book.id, index, book.chapters[index].id);
     };
@@ -3713,7 +3733,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {earlierUnfinished && <a className="mt-2 inline-flex min-h-11 max-w-full items-center font-semibold underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={readerChapterPath(book.id, earlierUnfinished.id)} onClick={event => {
                         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                         event.preventDefault();
-                        goToChapter(earlierUnfinishedIndex, event.detail === 0);
+                        goToChapter(earlierUnfinishedIndex, event.detail === 0, true);
                     }}><span>{book.chapterRosterIncomplete ? 'Resume earlier chapter' : `Resume Chapter ${(earlierUnfinishedIndex + 1).toLocaleString()}`}{earlierUnfinishedTitle && <>: <bdi dir="auto">{earlierUnfinishedTitle}</bdi></>}</span></a>}
                     {nextReleasedIndex < 0 && <div className="reader-ending-context">{endingStatus === 'completed' ? <>{upcomingReleaseLabel && <p>Another chapter is scheduled for <time dateTime={upcomingReleaseLabel.iso}>{upcomingReleaseLabel.display}</time>.</p>}{calendarReleaseAnnouncement && <p>{calendarReleaseAnnouncement}</p>}{releaseTimePassed && <p>The scheduled time has passed. Check the story for the latest release.</p>}{laterChapterScheduled && !upcomingReleaseLabel && !calendarReleaseAnnouncement && !releaseTimePassed && <p>{listedReleaseNotice}</p>}<a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{calendarReleaseAnnouncement ?? (Number.isFinite(nextReleaseTime)
                         ? upcomingReleaseLabel ? <>Next chapter scheduled for <time dateTime={upcomingReleaseLabel.iso}>{upcomingReleaseLabel.display}</time>.</> : 'The scheduled time has passed. Check the story for the latest release.'

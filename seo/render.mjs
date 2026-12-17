@@ -213,12 +213,13 @@ const chapterPreviewParagraphs = content => {
       changed = true;
       const citation = Object.hasOwn(node.attribs, 'data-pullquote')
         ? node.children.find(child => child.type === 'tag' && child.name === 'cite') : undefined;
-      const attribution = citation && plainText(citation.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
       const body = renderChunks(node.children.filter(child => child !== citation).flatMap(part => project(part, notes)));
+      const attribution = citation && plainText(citation.children.flatMap(child => project(child, notes)).filter(part => typeof part === 'string').join(''));
+      const visibleAttribution = attribution && paragraphOptions.formatText(attribution);
       const direction = node.attribs.dir?.trim().toLowerCase();
       const dir = direction === 'rtl' || direction === 'ltr' ? direction : 'auto';
       const quote = body ? `<blockquote class="seo-preview-quote" dir="${dir}">${body}</blockquote>` : '';
-      const html = attribution ? `<figure class="seo-preview-pullquote">${quote}<figcaption dir="auto"><cite>${h(attribution)}</cite></figcaption></figure>` : quote;
+      const html = visibleAttribution && plainText(visibleAttribution) ? `<figure class="seo-preview-pullquote">${quote}<figcaption dir="auto"><cite>${visibleAttribution}</cite></figcaption></figure>` : quote;
       return html ? [{ html }] : [];
     }
     if (node.name === 'ol' || node.name === 'ul') {
