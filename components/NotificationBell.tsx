@@ -8,7 +8,7 @@ import { navigatePath, isNavigationLocked, restoreLockedNavigation } from '../ut
 import { useDialog } from '../hooks/useDialog';
 import { usePresence } from '../hooks/usePresence';
 import { ResilientImage } from './ResilientImage';
-import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, notificationTimestamp, notificationCalendarDay, notificationFloatingDay, notificationCalendarMonth, notificationMonthLabel } from '../utils/notificationPresentation';
+import { notificationDestinationExpected, notificationEntityId, futureNotificationTime, notificationCopy, readableNotificationText, notificationTimestamp, notificationCalendarDay, notificationFloatingDay, notificationCalendarMonth, notificationMonthLabel } from '../utils/notificationPresentation';
 import '../styles/notifications-v2.css';
 
 const getNotificationIcon = (rawType: unknown) => {
@@ -276,6 +276,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         {notifications.map(notification => {
                             const Icon = getNotificationIcon(notification.type);
                             const copy = notificationCopy(notification);
+                            const storyTitle = notification.type === 'AUTHOR_NEW_CHAPTER' ? readableNotificationText(notification.metadata?.bookTitle) : '';
                             const target = getNotificationTarget(notification);
                             const unread = notification.read === false;
                             const readUnknown = notification.read !== true && !unread;
@@ -304,7 +305,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 }
                             } : undefined}>
                                 {notification.metadata?.actorAvatar ? <ResilientImage src={notification.metadata.actorAvatar} alt="" aria-hidden="true" fallbackLabel={copy.actor || 'Reader'} className="v2-notification-avatar" /> : <span className="v2-notification-icon"><Icon size={19} /></span>}
-                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span><NoticeTime value={notification.createdAt} now={noticeNow} />{unread && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{readUnknown && <small className="v2-notification-date-unavailable">Read status unavailable</small>}{unread && !target && <small className="mt-1 block font-semibold underline underline-offset-2">Mark as read</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
+                                <span className="v2-notification-copy"><span dir={copy.actor ? undefined : "auto"}>{copy.actor && <strong><bdi dir="auto">{copy.actor}</bdi> </strong>}{copy.actor ? <bdi dir="auto">{copy.message}</bdi> : copy.message}</span>{storyTitle && <small className="mt-1 block text-xs text-[var(--ww-ink)]">Story: <bdi dir="auto" className="font-semibold">{storyTitle}</bdi></small>}<NoticeTime value={notification.createdAt} now={noticeNow} />{unread && <small className="mt-1 block text-xs font-semibold text-[var(--ww-ink)]">Unread</small>}{readUnknown && <small className="v2-notification-date-unavailable">Read status unavailable</small>}{unread && !target && <small className="mt-1 block font-semibold underline underline-offset-2">Mark as read</small>}{!target && notificationDestinationExpected(notification.type) && <small className="v2-notification-date-unavailable">Destination unavailable</small>}</span>
                                 {unread && <span className="v2-notification-unread" aria-hidden="true" />}
                             </Row>;
                         })}
