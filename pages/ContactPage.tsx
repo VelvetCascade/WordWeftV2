@@ -653,6 +653,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                   </label><button type="button" className="wv-button mt-2 min-h-11" onClick={dismissManualReference}>Hide manual reference</button></div>)}
                         </div>}{!contactReference && <p id="contact-sent-reference">No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} onInvalid={event => {
                                 const firstInvalid = Array.from(event.currentTarget.elements).find(item => (item instanceof HTMLInputElement || item instanceof HTMLSelectElement || item instanceof HTMLTextAreaElement) && item.willValidate && !item.validity.valid);
+                                if (firstInvalid && firstInvalid === messageInput.current) {
+                                    event.preventDefault();
+                                    if (event.target !== firstInvalid) return;
+                                    setMessageError('Write a message so support knows what happened.');
+                                    messageInput.current?.focus({ preventScroll: true });
+                                    setMessageErrorAttempt(attempt => attempt + 1);
+                                    return;
+                                }
                                 const field = firstInvalid === emailInput.current ? emailInput.current
                                     : firstInvalid === categoryInput.current ? categoryInput.current : null;
                                 if (!field) return;

@@ -429,8 +429,13 @@ export function renderPublicBody(route, data) {
     // The preview service keeps at least one word private. For a one-word
     // chapter an empty excerpt is deliberate, not a failed preview request.
     const tooShortToExcerpt = previewUnavailable && chapter.previewWordCount === 0 && chapter.fullWordCount === 1;
+    // A successful excerpt can have zero words when it opens with an
+    // indivisible block (for example, a table that would exceed the budget).
+    const knownEmptyExcerpt = previewUnavailable && chapter.previewWordCount === 0
+      && Number.isSafeInteger(chapter.fullWordCount) && chapter.fullWordCount > 1;
     const emptyPreview = tooShortToExcerpt
       ? '<p>This chapter is too short to excerpt.</p>'
+      : knownEmptyExcerpt ? '<p>This chapter doesn’t have a text excerpt.</p>'
       : `<p>No preview text is available for this chapter.</p><p><a class="seo-chapter-jump" href="${chapterPath(book.id, chapter.id)}">Retry preview</a></p>`;
     const jump = (position, label) => {
       const target = chapters[position];
