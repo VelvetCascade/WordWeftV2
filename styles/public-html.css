@@ -315,3 +315,7 @@
 
 /* An incomplete chapter list has no reliable ordinal numbers. */
 .seo-landing ul.seo-chapters { list-style-type: disc; }
+
+/* When every item opens in RTL, keep outside markers on the same side as their text. */
+.seo-preview-list:not([dir]):has(> li > p:first-child:dir(rtl)):not(:has(> li > p:first-child:dir(ltr), > li > :first-child:not(p))) { direction:rtl; }
+.seo-preview-list:not([dir]):has(> li > p:first-child:dir(rtl)):not(:has(> li > p:first-child:dir(ltr), > li > :first-child:not(p))) > li { direction:inherit; }
