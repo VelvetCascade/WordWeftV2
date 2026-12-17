@@ -363,3 +363,20 @@
 /* Keep nested bullet levels visually distinct in chapter previews. */
 .seo-manuscript ul.seo-preview-list ul.seo-preview-list { list-style-type: circle; }
 .seo-manuscript ul.seo-preview-list ul.seo-preview-list ul.seo-preview-list { list-style-type: square; }
+
+/* Give linked bylines a visible touch affordance without changing plain author names. */
+.seo-landing :is(.seo-book-grid article, .seo-book-header > div > p, .seo-hero > p) > a[href^="/author/"] {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+/* An unavailable cover should not push the story below the fold on a phone. */
+@media (max-width: 700px) {
+  .seo-landing .seo-book-header > .seo-missing-cover {
+    width: fit-content;
+    max-width: 100%;
+    min-block-size: 44px;
+    aspect-ratio: auto;
+    padding: .4rem .75rem;
+  }
+}

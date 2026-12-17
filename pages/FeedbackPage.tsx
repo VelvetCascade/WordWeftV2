@@ -97,6 +97,12 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
             if (returnToInput && inputRef.current) {
                 inputRef.current.focus({ preventScroll: true });
                 revealPlanningFieldFeedback(inputRef.current, 'feedback-feature-duplicate');
+            } else {
+                requestAnimationFrame(() => {
+                    const field = inputRef.current;
+                    const notice = document.getElementById('feedback-feature-duplicate');
+                    if (field?.isConnected && notice) revealFeedbackFocus(notice, field);
+                });
             }
             return;
         }

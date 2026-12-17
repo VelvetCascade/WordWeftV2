@@ -198,7 +198,23 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         setUploadReference('');
         onChange('', null);
         setReadyImage(null);
-        if (event.detail === 0) chooseImageButton.current?.focus({ preventScroll: true });
+        if (event.detail === 0) {
+            const choose = chooseImageButton.current;
+            choose?.focus({ preventScroll: true });
+            requestAnimationFrame(() => {
+                if (!choose?.isConnected || document.activeElement !== choose) return;
+                const viewport = window.visualViewport;
+                const offset = viewport?.offsetTop ?? 0;
+                const end = offset + (viewport?.height ?? window.innerHeight);
+                const pane = choose.closest('.ww-story-details-scroll')?.getBoundingClientRect();
+                const nav = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+                const dock = document.querySelector('.v2-bottom-nav');
+                const top = Math.max(offset, pane?.top ?? nav?.bottom ?? offset);
+                const bottom = Math.min(end, pane?.bottom ?? (dock?.getClientRects().length ? dock.getBoundingClientRect().top : end));
+                const button = choose.getBoundingClientRect();
+                if (button.top < top || button.bottom > bottom) choose.scrollIntoView({ block: 'center', behavior: 'instant' });
+            });
+        }
     };
 
     const displayUploadProgress = new Intl.NumberFormat(undefined, { style: 'percent' }).format(progress / 100);
