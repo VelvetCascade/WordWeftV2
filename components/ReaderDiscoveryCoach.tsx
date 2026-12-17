@@ -41,7 +41,7 @@ const NUDGES: CoachNudge[] = [
         id: 'paragraph-comment',
         session: 2,
         icon: '+',
-        message: 'Select a paragraph to leave a comment.',
+        message: 'Use the comment button beside a paragraph. On touch screens, tap the text first to show it.',
         position: 'bottom-center',
         delayMs: 5000,
         durationMs: 8000,
@@ -207,7 +207,7 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
     };
 
     const nudgeMessage = activeNudge?.id === 'paragraph-comment' && !signedIn
-        ? 'Select a paragraph to open its discussion. Sign in to leave a comment.'
+        ? 'Use the comment button beside a paragraph to open its discussion. On touch screens, tap the text first to show it. Sign in to comment.'
         : activeNudge?.id === 'chapter-like' && !signedIn
           ? 'The heart is at the end of the chapter. Sign in to leave a like.'
           : activeNudge?.message;
