@@ -197,7 +197,9 @@ const chapterPreviewParagraphs = content => {
         ? node.children.find(child => child.type === 'tag' && child.name === 'cite') : undefined;
       const attribution = citation && plainText(citation.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
       const body = renderChunks(node.children.filter(child => child !== citation).flatMap(part => project(part, notes)));
-      const quote = body ? `<blockquote class="seo-preview-quote" dir="auto">${body}</blockquote>` : '';
+      const direction = node.attribs.dir?.trim().toLowerCase();
+      const dir = direction === 'rtl' || direction === 'ltr' ? direction : 'auto';
+      const quote = body ? `<blockquote class="seo-preview-quote" dir="${dir}">${body}</blockquote>` : '';
       const html = attribution ? `<figure class="seo-preview-pullquote">${quote}<figcaption dir="auto"><cite>${h(attribution)}</cite></figcaption></figure>` : quote;
       return html ? [{ html }] : [];
     }
