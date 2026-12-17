@@ -300,6 +300,30 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const initialFiltersRef = useRef({ genre: selectedGenres[0], sort: sortOption });
   const restoringPageRef = useRef(journey.page);
   const filterRef = useDialog(isFilterOpen, () => setIsFilterOpen(false));
+  useLayoutEffect(() => {
+    const drawer = filterRef.current;
+    const viewport = window.visualViewport;
+    if (!isFilterOpen || !drawer || !viewport) return;
+    // Keep the bottom action inside the visual viewport when pinch zoom
+    // or an on-screen keyboard leaves part of the layout viewport covered.
+    const fit = () => {
+      drawer.toggleAttribute('data-constrained-visual-viewport', viewport.width < window.innerWidth - 1 || viewport.height < window.innerHeight - 1);
+      drawer.style.bottom = `${Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)}px`;
+      drawer.style.left = `${Math.max(0, viewport.offsetLeft)}px`;
+      drawer.style.right = `${Math.max(0, window.innerWidth - viewport.offsetLeft - viewport.width)}px`;
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+      drawer.removeAttribute('data-constrained-visual-viewport');
+      drawer.style.removeProperty('bottom');
+      drawer.style.removeProperty('left');
+      drawer.style.removeProperty('right');
+    };
+  }, [isFilterOpen, filterRef]);
 
   const toggleGenre = (g: string) => {
     setSelectedGenres(prev => prev.some(name => browseGenreFilterKey(name) === browseGenreFilterKey(g)) ? [] : [g]);
