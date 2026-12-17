@@ -234,13 +234,13 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail fw-admin-detail-wide"><dt>Uploaded chapters</dt><dd>{application.fileUploaded === true ? <><p id={`${reviewNotesId}-file`}><bdi dir="auto">{application.chapterFileName?.trim() || 'Chapter file name unavailable'}</bdi> · {chapterFileSizeLabel(application.chapterFileSize)}</p><button ref={downloadButton} className="fw-secondary-button scroll-mt-[96px] aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={downloading || undefined} aria-busy={downloading || undefined} aria-describedby={`${reviewNotesId}-file`} onClick={download}>{downloading ? 'Downloading…' : 'Download chapter file'}</button>{downloadError && <p className="fw-form-error" role="alert">{downloadError}</p>}<p>Open the downloaded file to review it and verify that it contains at least three chapters.</p></> : application.chapterFileName
             ? application.fileUploaded === false ? 'Chapter file upload is pending.' : 'Chapter file upload status unavailable.'
             : 'No chapter file — submitted using the previous application form.'}</dd></div>
-          <div className="fw-admin-detail"><dt>Applicant</dt><dd>{application.fullName}</dd></div>
-          <div className="fw-admin-detail"><dt>Pen name</dt><dd>{application.penName || 'Not provided'}</dd></div>
-          <div className="fw-admin-detail"><dt>Country</dt><dd>{application.country}</dd></div>
+          <div className="fw-admin-detail"><dt>Applicant</dt><dd><bdi dir="auto">{application.fullName}</bdi></dd></div>
+          <div className="fw-admin-detail"><dt>Pen name</dt><dd><bdi dir="auto">{application.penName || 'Not provided'}</bdi></dd></div>
+          <div className="fw-admin-detail"><dt>Country</dt><dd><bdi dir="auto">{application.country}</bdi></dd></div>
           <div className="fw-admin-detail"><dt>Email</dt><dd><a href={`mailto:${application.email}`}>{application.email}</a></dd></div>
           <div className="fw-admin-detail"><dt>Public profile</dt><dd><ExternalLink href={application.instagramProfileUrl}>{application.instagramProfileUrl || 'Not provided'}</ExternalLink></dd></div>
-          <div className="fw-admin-detail"><dt>Currently publishes</dt><dd>{application.existingPublishingPlatform || 'Not provided'}</dd></div>
-          <div className="fw-admin-detail"><dt>Genre</dt><dd>{application.genre}</dd></div>
+          <div className="fw-admin-detail"><dt>Currently publishes</dt><dd><bdi dir="auto">{application.existingPublishingPlatform || 'Not provided'}</bdi></dd></div>
+          <div className="fw-admin-detail"><dt>Genre</dt><dd><bdi dir="auto">{application.genre}</bdi></dd></div>
           <div className="fw-admin-detail"><dt>Drafted chapters</dt><dd>{chapterTotalLabel(application.draftedChapterCount)}</dd></div>
           <div className="fw-admin-detail"><dt>Planned chapters</dt><dd>{chapterTotalLabel(application.plannedChapterCount)}</dd></div>
           <div className="fw-admin-detail"><dt>Expected completion</dt><dd>{estimate}</dd></div>
