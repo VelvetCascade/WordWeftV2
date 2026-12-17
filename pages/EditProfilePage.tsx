@@ -115,7 +115,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
     });
   };
-  const websiteInvalid = Boolean(website.trim() && !profileWebsiteLink(website));
+  const normalizedWebsite = profileWebsiteLink(website)?.href ?? '';
+  const websiteInvalid = Boolean(website.trim() && !normalizedWebsite);
   const [dateOfBirth, setDateOfBirth] = useState(draft?.dateOfBirth ?? user.dateOfBirth ?? '');
   const [birthDateError, setBirthDateError] = useState(false);
   const birthDateInput = useRef<HTMLInputElement>(null);
@@ -517,14 +518,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setIsSaving(true);
       const twitterProfile = cleanTwitterProfile(twitter) ?? twitter;
       const instagramProfile = profileSocialLink('instagram', instagram) ?? instagram;
-      const submitted = section === 'preferences' ? preferenceFields : { ...profileFields, twitter: twitterProfile, instagram: instagramProfile };
+      const submitted = section === 'preferences' ? preferenceFields : { ...profileFields, website: normalizedWebsite, twitter: twitterProfile, instagram: instagramProfile };
       const payload = section === 'preferences'
         ? { dateOfBirth, allowMatureContent, favoriteGenres: selectedGenres }
-        : { name, avatarUrl, avatarFileId, bio, location, website, socials: { twitter: twitterProfile, instagram: instagramProfile, threads } };
+        : { name, avatarUrl, avatarFileId, bio, location, website: normalizedWebsite, socials: { twitter: twitterProfile, instagram: instagramProfile, threads } };
       await onUpdateProfile(payload);
       if (section === 'profile') {
         setTwitter(current => current === twitter ? twitterProfile : current);
         setInstagram(current => current === instagram ? instagramProfile : current);
+        setWebsite(current => current === website ? normalizedWebsite : current);
       }
       revealSettingsSaveReceipt.current = keyboardSave && document.activeElement === saveButton;
       setLastSavedState(previous => {

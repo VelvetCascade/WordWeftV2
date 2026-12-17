@@ -58,6 +58,11 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
     const overLimit = replyLength > REPLY_LIMIT;
     const replyInput = useRef<HTMLTextAreaElement>(null);
     useLayoutEffect(() => {
+        // Native autofocus can leave the composer underneath the phone dock.
+        const field = replyInput.current;
+        if (field) revealPlanningFieldFeedback(field, id);
+    }, [id]);
+    useLayoutEffect(() => {
         const field = replyInput.current;
         if ((atLimit || overLimit) && field) revealPlanningFieldFeedback(field, `${id}-limit`);
     }, [atLimit, overLimit, id]);

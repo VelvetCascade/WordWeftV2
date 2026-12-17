@@ -777,10 +777,15 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       : !control ? clicked?.closest('article.ww-book-card')?.querySelector<HTMLAnchorElement>('h3 a[href^="/book/"]') : null;
     const href = link?.getAttribute('href');
     const entryId = readHistoryState().wordWeftEntryId;
-    if (!href?.startsWith('/book/') || !entryId) return;
+    if (!href || !entryId) return;
+    const keyboard = event.detail === 0 && document.activeElement === link;
+    const bylineStoryHref = keyboard && href.startsWith('/author/')
+      ? link?.closest('article')?.querySelector<HTMLAnchorElement>('h3 a[href^="/book/"]')?.getAttribute('href')
+      : undefined;
+    if (!href.startsWith('/book/') && !bylineStoryHref) return;
     updateHistoryState({ wordWeftHomeRankedStoryReturn: { entryId, viewerId, path: window.location.pathname + window.location.search, mode: sortMode, href,
       area: event.currentTarget === openingStories.current ? 'opening' : 'sorted',
-      keyboard: event.detail === 0 && document.activeElement === link } });
+      keyboard, bylineStoryHref } });
     flushHistoryState();
   };
   useLayoutEffect(() => {
@@ -791,14 +796,24 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         saved.path !== window.location.pathname + window.location.search || saved.mode !== sortMode ||
         typeof saved.href !== 'string') return;
     const fromOpening = saved.area === 'opening';
-    const link = [openingStories.current, sortedStories.current].flatMap(region =>
+    const byline = typeof saved.bylineStoryHref === 'string' && saved.href.startsWith('/author/');
+    const regions = byline ? [fromOpening ? openingStories.current : sortedStories.current] : [openingStories.current, sortedStories.current];
+    const story = regions.flatMap(region =>
       Array.from(region?.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]') ?? []))
-      .find(item => item.getAttribute('href') === saved.href);
+      .find(item => item.getAttribute('href') === (byline ? saved.bylineStoryHref : saved.href));
+    const link = byline
+      ? Array.from(story?.closest('article')?.querySelectorAll<HTMLAnchorElement>('a[href^="/author/"]') ?? [])
+          .find(item => item.getAttribute('href') === saved.href)
+      : story;
     const keyboard = saved.keyboard !== false;
     const target = link ?? (keyboard ? (loadError ? sortRetryButton.current ?? initialRetryButton.current : fromOpening ? storiesHeading.current : shelfHeading.current) : null);
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftHomeRankedStoryReturn: undefined });
-      if (!target?.isConnected || (document.activeElement !== document.body && document.activeElement?.id !== 'main-content')) return;
+      const active = document.activeElement;
+      // The generic route focus can land on Home’s heading before the cards load.
+      // A matched keyboard return can replace that fallback, not another control.
+      const atRouteHeading = keyboard && active?.id === 'home-title' && active.getAttribute('tabindex') === '-1';
+      if (!target?.isConnected || (active !== document.body && active?.id !== 'main-content' && !atRouteHeading)) return;
       if (keyboard) target.focus({ preventScroll: true });
       const bounds = target.getBoundingClientRect();
       const height = window.visualViewport?.height ?? window.innerHeight;
