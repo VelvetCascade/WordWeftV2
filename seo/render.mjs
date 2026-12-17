@@ -218,7 +218,10 @@ const chapterPreviewParagraphs = content => {
       const content = node.children.map(child => tableMarkup(child, notes)).join('');
       if (!content) return [];
       const label = node.children.some(child => child.type === 'tag' && child.name === 'caption') ? '' : ' aria-label="Chapter table"';
-      return [{ html: `<div class="seo-preview-table" tabindex="0" role="region" aria-label="Table in chapter preview"><table${label}>${content}</table></div>` }];
+      const direction = node.attribs.dir?.trim().toLowerCase();
+      // The scrollport and its table must start from the same reading edge.
+      const dir = direction === 'rtl' || direction === 'ltr' ? ` dir="${direction}"` : '';
+      return [{ html: `<div class="seo-preview-table"${dir} tabindex="0" role="region" aria-label="Table in chapter preview"><table${label}>${content}</table></div>` }];
     }
     if (node.name === 'pre') {
       changed = true;
