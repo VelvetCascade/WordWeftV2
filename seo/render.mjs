@@ -6,9 +6,12 @@ const publicNavigation = [
   ['/', 'WordWeft'], ['/category', 'Browse stories'], ['/writing-tools', 'Writing tools'],
   ['/features', 'Features'], ['/auth', 'Sign in'],
 ];
-const navigation = currentPath => `<nav class="seo-public-nav" aria-label="Main navigation">${publicNavigation.map(([href, label]) => `<a href="${href}"${href === currentPath ? ' aria-current="page" class="font-bold underline underline-offset-4"' : ''}>${label}</a>`).join('')}</nav>`;
+const navigation = (currentPath, currentLocation) => `<nav class="seo-public-nav" aria-label="Main navigation">${publicNavigation.map(([href, label]) => {
+  const current = href === currentPath ? 'page' : href === currentLocation ? 'location' : '';
+  return `<a href="${href}"${current ? ` aria-current="${current}" class="font-bold underline underline-offset-4"` : ''}>${label}</a>`;
+}).join('')}</nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
-export const wrapPublic = (body, currentPath) => `<a class="seo-skip-link" href="#main-content">Skip to main content</a>` + navigation(currentPath) + `<main id="main-content" tabindex="-1" class="seo-landing">${body}</main>` + footer;
+export const wrapPublic = (body, currentPath, currentLocation) => `<a class="seo-skip-link" href="#main-content">Skip to main content</a>` + navigation(currentPath, currentLocation) + `<main id="main-content" tabindex="-1" class="seo-landing">${body}</main>` + footer;
 const paragraphs = (text, { preserveLines = false, preserveHardBreaks = false, direction = 'auto', formatText = h } = {}) => {
   const source = String(text || '');
   const paragraphTag = direction === 'rtl' ? '<p dir="rtl">' : direction === 'ltr' ? '<p dir="ltr">' : '<p dir="auto">';
@@ -379,7 +382,8 @@ export function renderPublicBody(route, data) {
       : h(metadataFor(route, data).description);
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
     const retryMissing = data.incompleteStories ? `<p id="seo-catalogue-partial" role="status">Some stories on this page could not be shown.</p><p><a class="seo-chapter-jump" href="${h(retryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories</a></p>` : '';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`, route.path === '/category' && route.page === 1 ? route.path : undefined);
+    const isBrowseHome = route.path === '/category' && route.page === 1;
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');

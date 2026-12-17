@@ -984,6 +984,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     if (bounds.top < 96 || bounds.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });
   }, [genreShelvesLoading, genreShelvesError, genreShelvesIncomplete, selectedShelf]);
   const shelfScroller = useRef<HTMLDivElement>(null);
+  const shelfCollectionLink = useRef<HTMLAnchorElement>(null);
   const shelfPositions = useRef(new Map<string, number>());
   useLayoutEffect(() => {
     shelfPositions.current.clear();
@@ -1008,6 +1009,19 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     } });
     flushHistoryState();
   };
+  const rememberShelfCollection = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link = event.currentTarget;
+    const href = link.getAttribute('href');
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!href || !entryId || !selectedShelf || !shelfScroller.current) return;
+    updateHistoryState({ wordWeftHomeShelfStoryReturn: {
+      entryId, viewerId, path: window.location.pathname + window.location.search,
+      genre: selectedShelf, href, left: shelfScroller.current.scrollLeft, collection: true,
+      keyboard: event.detail === 0 && document.activeElement === link,
+    } });
+    flushHistoryState();
+  };
   useLayoutEffect(() => {
     const shelf = shelfScroller.current;
     if (!shelf || genreShelvesLoading || !isCurrentHistoryTraversal()) return;
@@ -1017,8 +1031,9 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         saved.path !== window.location.pathname + window.location.search || saved.genre !== selectedShelf ||
         typeof saved.href !== 'string' || !Number.isFinite(saved.left)) return;
     const links = Array.from(shelf.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]'));
-    const link = links.find(item => item.getAttribute('href') === saved.href);
-    if (!link) return;
+    const link = saved.collection === true ? shelfCollectionLink.current
+      : links.find(item => item.getAttribute('href') === saved.href);
+    if (!link || link.getAttribute('href') !== saved.href) return;
     updateHistoryState({ wordWeftHomeShelfStoryReturn: undefined });
     shelf.scrollTo({ left: saved.left, behavior: 'instant' });
     shelfPositions.current.set(selectedShelf, shelf.scrollLeft);
@@ -1030,7 +1045,8 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       const rail = shelf.getBoundingClientRect();
       const height = window.visualViewport?.height ?? window.innerHeight;
       const outsideVertically = bounds.top < 96 || bounds.bottom > height - 68;
-      if (bounds.left < rail.left || bounds.right > rail.right || outsideVertically) {
+      const outsideShelf = saved.collection !== true && (bounds.left < rail.left || bounds.right > rail.right);
+      if (outsideShelf || outsideVertically && (saved.collection !== true || saved.keyboard)) {
         link.scrollIntoView({ block: outsideVertically ? 'center' : 'nearest', inline: 'nearest', behavior: 'instant' });
         shelfPositions.current.set(selectedShelf, shelf.scrollLeft);
       }
@@ -1174,7 +1190,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry shelves</button>
       </div> : <p role="status">No genre shelves are available yet.</p>}
     </section>}
-    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading ww-home-genre-shelf-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelfLabel}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div ref={genreShelfChoices} className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading ww-home-genre-shelf-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a ref={shelfCollectionLink} onClick={rememberShelfCollection} href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelfLabel}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div ref={genreShelfChoices} className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
         !(event.target instanceof HTMLButtonElement)) return;
       const choices = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-controls="home-genre-shelf-stories"]')];
