@@ -174,7 +174,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         const trigger=partialSceneRetry.current;
         partialSceneRetry.current=null;
         if(sceneRowsIncomplete||loadError||(document.activeElement!==trigger&&document.activeElement!==document.body))return;
-        const target=sceneSearchResults.current?.querySelector<HTMLElement>('[data-scene-search-match]')??sceneSearchInput.current;
+        const target = sceneSearchResults.current?.querySelector<HTMLElement>('[data-scene-search-match]')
+            ?? sceneSearchInput.current ?? firstSceneTrigger.current;
         target?.focus({preventScroll:true});
         target?.scrollIntoView({block:'center',behavior:'instant'});
     },[loading,loadError,sceneRowsIncomplete]);
