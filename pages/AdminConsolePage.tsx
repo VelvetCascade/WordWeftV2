@@ -595,7 +595,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               const memberEmail = typeof user.email === 'string' ? user.email.trim() : '';
               const memberLabel = memberName || memberEmail || `ID ${user.id}`;
               return <tr key={user.id}><td><div className="ac-person"><span className="ac-initial" aria-hidden="true">{Array.from(memberName || memberEmail)[0]?.toLocaleUpperCase() || '?'}</span><div><strong dir="auto">{memberLabel}</strong>{memberName && memberEmail && <small dir="ltr">{memberEmail}</small>}{!memberName && <small>Username unavailable</small>}</div></div></td>
-                <td><Badge text={isAdmin ? 'Admin' : !roles ? 'Access unavailable' : roles.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
+                <td><Badge text={isAdmin ? 'Admin' : !roles?.length ? 'Access unavailable' : roles.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
                 <td>{date(user.joinedAt)}</td><td><Badge text={user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Unverified' : 'Verification unavailable'} /></td>
                 <td>{storyCount(user.publishedStories)}</td><td><Badge text={suspended === null ? 'Status unavailable' : suspended ? 'Suspended' : 'Active'} /></td>
                 <td>{isAdmin ? <span className="ac-muted">Protected admin</span> : !roles || suspended === null ? <span className="ac-muted">Action unavailable</span>

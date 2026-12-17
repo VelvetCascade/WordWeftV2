@@ -147,6 +147,12 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const isBlankPreview = previewNodes.every(isBlankPreviewNode);
     let footnoteOrdinal = 0;
     const unavailableMention = (label: React.ReactNode) => <span><bdi dir="auto">{label}</bdi>{' '}<small className="font-normal">(character entry unavailable)</small></span>;
+    const previewMention = (character: Character, label: React.ReactNode, spokenName: string) => (
+        <button type="button" className="reader-character-mention"
+            aria-label={`View ${spokenName}`} onClick={() => onCharacterClick(character)}>
+            <bdi dir="auto">{label}</bdi>
+        </button>
+    );
     const options = {
         replace: (domNode: any) => {
             if (domNode.type === 'tag' && domNode.name === 'img' && domNode.attribs) {
@@ -226,33 +232,14 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 const label = domNode.attribs['data-label'];
                 const character = characters.find(c => c.id === id);
                 if (!character) return unavailableMention(label || domToReact(domNode.children, options));
-                return (
-                    <span
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCharacterClick(character); } }}
-                        onClick={() => onCharacterClick(character)}
-                        className="font-semibold cursor-pointer text-accent hover:text-primary hover:underline underline-offset-2 decoration-accent/40 transition-all duration-200"
-                        title={`View ${label || character.name}`}
-                    >
-                        {label || character.name}
-                    </span>
-                );
+                return previewMention(character, label || character.name, label || character.name);
             }
             // Older mentions carry their text inside the span instead of data-label.
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && (domNode.attribs.class || '').split(/\s+/).includes('mention')) {
                 const character = characters.find(c => c.id === domNode.attribs['data-id']);
                 const label = domToReact(domNode.children, options);
                 if (!character) return unavailableMention(label);
-                return (
-                    <span
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onCharacterClick(character); } }}
-                        onClick={() => onCharacterClick(character)}
-                        className="font-semibold cursor-pointer text-accent hover:text-primary hover:underline underline-offset-2 decoration-accent/40 transition-all duration-200"
-                    >{label}</span>
-                );
+                return previewMention(character, label, character.name);
             }
             // Handle Spoiler / Hidden Text
             if (

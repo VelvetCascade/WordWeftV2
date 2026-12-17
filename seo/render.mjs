@@ -242,12 +242,17 @@ const chapterPreviewParagraphs = content => {
     }
     if (/^h[1-6]$/.test(node.name)) {
       changed = true;
-      const label = plainText(node.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
+      // A heading can contain the editor’s inline footnotes just like a paragraph.
+      // Keep the note controls while flattening other heading markup as before.
+      const headingText = child => child.type !== 'tag' || isInlineSpoiler(child)
+          || child.name === 'br' || (child.name === 'span' && Object.hasOwn(child.attribs, 'data-footnote'))
+        ? project(child, notes) : child.children.flatMap(headingText);
+      const label = plainText(node.children.flatMap(headingText).filter(part => typeof part === 'string').join(''));
       if (!label) return [];
       const heading = node.name === 'h1' ? 'h2' : node.name;
       const anchor = manuscriptTargetByNode.get(node);
       const focusTarget = anchor ? ` id="${anchor}" tabindex="-1"` : '';
-      return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto"${focusTarget}>${h(label)}</${heading}>` }];
+      return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto"${focusTarget}>${paragraphOptions.formatText(label)}</${heading}>` }];
     }
     if (node.name === 'details') {
       changed = true;
