@@ -109,7 +109,11 @@ const readerQuoteRange = (selection: Selection | null, manuscript: HTMLElement |
     const prose = manuscript?.querySelector('.reader-copy');
     const range = selection.getRangeAt(0);
     // Reader titles, controls, and release notices are not passages from the author.
-    return prose?.contains(range.startContainer) && prose.contains(range.endContainer) ? range : undefined;
+    if (!prose?.contains(range.startContainer) || !prose.contains(range.endContainer)) return undefined;
+    // The code/table scroll instructions live inside the manuscript for
+    // layout, but their generated wording must not become an author quote.
+    return Array.from(prose.querySelectorAll('.reader-table-scroll-hint'))
+        .some(hint => range.intersectsNode(hint)) ? undefined : range;
 };
 const readerQuoteText = (selection: Selection | null, manuscript: HTMLElement | null, range = readerQuoteRange(selection, manuscript)) => {
     if (!range || !selection) return '';
