@@ -2272,7 +2272,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const findHighlightedParagraph = useRef<HTMLElement | null>(null);
-    const scrollToParagraph = (index: number) => {
+    const scrollToParagraph = (index: number, match?: { text: string; offset: number }) => {
         const el = document.getElementById(`paragraph-${index}`);
         if (el) {
             const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
@@ -2281,8 +2281,33 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const height = viewport?.height ?? window.innerHeight;
             const headerBottom = document.querySelector('.reader-header-visible')?.getBoundingClientRect().bottom ?? 0;
             const start = Math.max(92, headerBottom + 18);
+            let matchTop: number | null = null;
+            const passage = el.firstElementChild;
+            const rawText = passage?.textContent ?? '';
+            // Use the exact Find position only if the rendered paragraph still matches
+            // the searched text. Keep the normal passage jump for hidden spoilers,
+            // authored breaks and other transformations that can change offsets.
+            if (match && passage instanceof HTMLParagraphElement && normalizePassage(rawText) === match.text) {
+                let normalizedStart = 0;
+                for (const token of rawText.matchAll(/\S+/gu)) {
+                    const local = match.offset - normalizedStart;
+                    if (local >= 0 && local < token[0].length) {
+                        matchTop = readerTextTopAtOffset(passage, (token.index ?? 0) + local);
+                        break;
+                    }
+                    normalizedStart += token[0].length + 1;
+                }
+            }
+            if (matchTop !== null && bounds.height > Math.max(120, height - start - 80)) {
+                const viewportTop = viewport?.offsetTop ?? 0;
+                const viewportBottom = viewportTop + height;
+                const dockTop = document.querySelector('.reader-dock-visible')?.getBoundingClientRect().top ?? viewportBottom;
+                const top = Math.max(viewportTop, headerBottom) + 8;
+                const bottom = Math.min(dockTop, viewportBottom) - 8;
+                const destination = top + Math.max(0, (bottom - top) / 3);
+                window.scrollBy({ top: matchTop - destination, behavior });
             // In a short window, align within the reading area, not the full window.
-            if (height <= 300) {
+            } else if (height <= 300) {
                 const viewportTop = viewport?.offsetTop ?? 0;
                 const viewportBottom = viewportTop + height;
                 const dockTop = document.querySelector('.reader-dock-visible')?.getBoundingClientRect().top ?? viewportBottom;

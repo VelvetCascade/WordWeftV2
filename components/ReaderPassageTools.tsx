@@ -72,7 +72,7 @@ const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number)
 export const ReaderPassageTools: React.FC<{
     open: boolean; preferFindFocus?: boolean; preferNoteFocus?: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
     userId?: string; paragraphIndex: number | null; isPreview?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
-    onFind: (index: number) => void; matchesSavedPassage: (bookmark: PassageBookmark) => boolean; findPassages: AuthoredPassage[]; onSignIn: () => void;
+    onFind: (index: number, match: { text: string; offset: number }) => void; matchesSavedPassage: (bookmark: PassageBookmark) => boolean; findPassages: AuthoredPassage[]; onSignIn: () => void;
 }> = ({ open, preferFindFocus = false, preferNoteFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, isPreview = false, recoveredBookmarkId, onNavigate, onFind, matchesSavedPassage, findPassages, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
     const [loadedBookmarkContext, setLoadedBookmarkContext] = useState<string | null>(null);
@@ -518,7 +518,7 @@ export const ReaderPassageTools: React.FC<{
                 </nav>}
                 <div id="reader-find-results" ref={findResultsRef} role={matches.length ? "region" : undefined} aria-label={matches.length ? "Matching passages" : undefined} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => {
                     const excerpt = findExcerpt(match.text, match.offset, match.lastOffset);
-                    return <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index); }}>
+                    return <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index, { text: match.text, offset: match.offset }); }}>
                         <strong>Passage {(match.index + 1).toLocaleString()}</strong>
                         <span dir="auto" className="text-start">{excerpt.prefix}{renderHiddenSpoilers(excerpt.before)}<mark className="rounded-sm bg-[var(--reader-accent-soft)] font-semibold text-[var(--reader-ink)]">{renderHiddenSpoilers(excerpt.highlighted)}</mark>{renderHiddenSpoilers(excerpt.after)}</span>
                     </button>;

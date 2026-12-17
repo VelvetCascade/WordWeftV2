@@ -1,6 +1,7 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { closeDisclosureAndRevealSummary } from "../utils/disclosureFocus";
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../utils/navigation';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -166,6 +167,33 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         else questions.delete(question);
         return { path: helpPath, viewer: helpViewer, questions };
     });
+    const helpHeading = useRef<HTMLHeadingElement>(null);
+    useLayoutEffect(() => {
+        if (staticOnly || !isCurrentHistoryTraversal()) return;
+        const entry = readHistoryState();
+        const saved = entry.wordWeftHelpLinkReturn;
+        if (!saved || saved.entryId !== entry.wordWeftEntryId || saved.path !== helpPath || saved.viewer !== helpViewer) return;
+        const frame = requestAnimationFrame(() => {
+            if (!isCurrentHistoryTraversal()) return;
+            const link = [...document.querySelectorAll<HTMLAnchorElement>('.wv-faq-list a[data-help-answer-link]')]
+                .find(anchor => anchor.getAttribute('href') === saved.href && anchor.getClientRects().length);
+            if (!link) return;
+            updateHistoryState({ wordWeftHelpLinkReturn: undefined });
+            const active = document.activeElement;
+            if (active !== document.body && active !== helpHeading.current && active?.id !== 'main-content') return;
+            link.focus({ preventScroll: true });
+            const bounds = link.getBoundingClientRect();
+            const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+            const dock = document.querySelector('.v2-bottom-nav');
+            const viewport = window.visualViewport;
+            const viewportTop = viewport?.offsetTop ?? 0;
+            const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+            const top = Math.max(viewportTop, header?.bottom ?? viewportTop) + 8;
+            const bottom = Math.min(viewportBottom, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom) - 8;
+            if (bounds.top < top || bounds.bottom > bottom) link.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [helpPath, helpViewer, query, matchingHelpExpansion, staticOnly]);
     const rawAccountEmail = typeof currentUser?.email === 'string' ? currentUser.email.trim() : '';
     const accountEmail = useMemo(() => {
         if (!/^[^\s@]+@[^\s@]+$/.test(rawAccountEmail)) return '';
@@ -469,7 +497,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         <div className="wv-support">
             <div className="wv-support-shell">
                 <ReturnNavigation />
-                <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
+                <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1 ref={helpHeading}>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
                 {staticOnly
                     ? <a href="#help-note" className="wv-button wv-help-form-jump">Send us a note <ArrowRight size={16} aria-hidden="true" /></a>
                     : <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>}
@@ -569,7 +597,17 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             event.stopPropagation();
                             rememberHelpQuestion(question, false);
                             closeDisclosureAndRevealSummary(event.currentTarget);
-                        }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined} className="[@media(max-height:220px)]:!min-h-11">{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href={policy.href}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
+                        }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined} className="[@media(max-height:220px)]:!min-h-11">{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href={policy.href} data-help-answer-link onClick={event => {
+                            if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                            const entry = readHistoryState();
+                            const entryId = entry.wordWeftEntryId;
+                            const keyboardLink = event.detail === 0 && document.activeElement === event.currentTarget;
+                            if (!entryId || (!keyboardLink && !entry.wordWeftHelpLinkReturn)) return;
+                            updateHistoryState({ wordWeftHelpLinkReturn: keyboardLink
+                                ? { entryId, path: helpPath, viewer: helpViewer, href: policy.href }
+                                : undefined });
+                            flushHistoryState();
+                        }}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
                             <div role="status"><h3 ref={noHelpResults} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No matching help topics</h3><p className="[overflow-wrap:anywhere]">No help topics matched <q><bdi>{query.trim()}</bdi></q>. Try another word, or get help from WordWeft.</p><p id="help-search-no-results-keys" className="wv-hint mt-2 text-sm">Press Enter in the search box to go to these suggestions.</p></div>
                             <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>

@@ -65,6 +65,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [visibility,setVisibility]=useState('all');
     const [chapterError,setChapterError]=useState('');
     const [chapterAttempt,setChapterAttempt]=useState(0);
+    const revealChapterSelect=useRef<HTMLSelectElement>(null);
     const [chapters,setChapters]=useState<Chapter[]>([]);
     const [chapterCheck,setChapterCheck]=useState<{bookId:string;attempt:number;result:'loaded'|'failed'}|null>(null);
     const [editing,setEditing]=useState<PlanningCharacter|'new'|null>(null);
@@ -230,11 +231,18 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-spoilers`}>Spoiler details <small>(optional · {draft.spoilerDetails.length}/2000)</small></label><textarea id={`${prefix}-spoilers`} dir="auto" maxLength={2000} value={draft.spoilerDetails}
                     aria-describedby={prosePasteWarning==='spoilerDetails'?proseWarningId('spoilerDetails'):undefined}
                     onPaste={event=>checkProsePaste(event,'spoilerDetails')}
-                    onChange={event=>{setProsePasteWarning(null);update({...draft,spoilerDetails:event.target.value});}}/>{proseWarning('spoilerDetails',2000)}<label htmlFor={`${prefix}-reveal`}>Reveal spoiler details</label><select id={`${prefix}-reveal`} aria-describedby={`${prefix}-reveal-selected`} value={draft.spoilerChapterId} onChange={event=>update({...draft,spoilerChapterId:event.target.value})}>
+                    onChange={event=>{setProsePasteWarning(null);update({...draft,spoilerDetails:event.target.value});}}/>{proseWarning('spoilerDetails',2000)}<label htmlFor={`${prefix}-reveal`}>Reveal spoiler details</label><select id={`${prefix}-reveal`} ref={revealChapterSelect} aria-describedby={`${prefix}-reveal-selected`} value={draft.spoilerChapterId} onChange={event=>update({...draft,spoilerChapterId:event.target.value})}>
                     <option value="">{revealFromStartLabel}</option>{chapters.map((ch,index)=><option value={ch.id} key={ch.id}>{characterRevealOptionLabel(ch,index)}</option>)}
                     {draft.spoilerChapterId&&selectedRevealIndex<0&&<option value={draft.spoilerChapterId}>{unavailableRevealLabel}</option>}
                 </select><small id={`${prefix}-reveal-selected`} className="[overflow-wrap:anywhere]">Selected: <bdi dir="auto">{selectedRevealLabel}</bdi></small><small>Spoilers tied to an unreleased chapter stay hidden until it’s published. Private fields stay hidden; spoiler details require the reader to choose Reveal.</small></div>
-                {chapterError&&<div className="ww-studio-alert" role="alert">{chapterError}<button onClick={()=>setChapterAttempt(value=>value+1)}>Retry chapter choices</button></div>}
+                {chapterError&&<div className="ww-studio-alert" role="alert">{chapterError}<button type="button" onClick={event=>{
+                    if(event.detail===0&&document.activeElement===event.currentTarget){
+                        const picker=revealChapterSelect.current;
+                        picker?.focus({preventScroll:true});
+                        picker?.scrollIntoView({block:'center',behavior:'instant'});
+                    }
+                    setChapterAttempt(value=>value+1);
+                }}>Retry chapter choices</button></div>}
                 <ImageUpload value={draft.imageUrl} onChange={(url,fileId)=>update({...draft,imageUrl:url,imageFileId:fileId||''})} label="Portrait (optional)" aspectRatio={1} cropShape="circle" disabled={!!busyAction} onBusyChange={setIsImageUploading}/>
                 <details className="ww-planning-preview"><summary>Public reader preview</summary><div className="ww-planning-field mt-3"><label htmlFor={`${prefix}-preview-chapter`}>Preview reading context</label><select id={`${prefix}-preview-chapter`} value={previewChapterId} onChange={event=>setPreviewChapterId(event.target.value)}><option value="">Before a chapter reveal</option>{chapters.map((ch,index)=>ch.status==='published'?<option key={ch.id} value={ch.id}>{characterRevealChapterLabel(ch,index)}</option>:null)}</select></div><h5 dir="auto">{draft.name||'Character name'}</h5><p dir="auto">{draft.role}</p>{draft.descriptionVisibility==='PUBLIC'&&draft.description&&<><h5>Background</h5><p dir="auto">{draft.description}</p></>}{draft.goalVisibility==='PUBLIC'&&draft.goal&&<><h5>Current goal</h5><p dir="auto">{draft.goal}</p></>}{draft.spoilerDetails&&(spoilerAvailable?<details><summary>Reveal spoiler details</summary><p dir="auto">{draft.spoilerDetails}</p></details>:<p>Spoiler details are hidden in this chapter context.</p>)}{draft.descriptionVisibility==='PRIVATE'&&draft.goalVisibility==='PRIVATE'&&<p>Background and goal are private.</p>}</details>
             </div>{saveError&&<p role="alert" className="ww-studio-alert ww-character-save-error">{saveError}</p>}<div className="ww-planning-actions"><button disabled={!!busyAction||isImageUploading} onClick={event=>{restoreOnCancel.current=event.detail===0;setEditing(null);}}>Cancel</button><button className="primary" disabled={!draft.name.trim()||!!aliasError||!!busyAction||isImageUploading} onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':isImageUploading?'Uploading portrait…':'Save character'}</button></div></>;
