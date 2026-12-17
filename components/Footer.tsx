@@ -40,8 +40,11 @@ const footerGroups = [
   },
 ] as const;
 
+export const FooterStaticPath = React.createContext("");
+
 export const Footer: React.FC = () => {
-  const pathname = typeof window === "undefined" ? "" : window.location.pathname.replace(/\/$/, "") || "/";
+  const staticPath = React.useContext(FooterStaticPath);
+  const pathname = typeof window === "undefined" ? staticPath : window.location.pathname.replace(/\/$/, "") || "/";
   return (
     <footer className="ww-footer" onFocusCapture={event => {
       const link = event.target;

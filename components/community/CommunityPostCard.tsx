@@ -2,6 +2,7 @@ import { revealPlanningFieldFeedback } from '../../utils/planningTools';
 import { readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
 import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../../utils/navigation';
 import { manuscriptPlainText } from '../../utils/manuscriptText';
+import { readerPassageExcerpt } from '../../utils/readingTools';
 import { releaseRatingLabel } from '../../utils/publishing';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Heart, Bookmark, MessageCircle, MoreHorizontal, Pin, LockKeyhole, BookOpen, ArrowUpRight, ShieldAlert, Share2, Check } from 'lucide-react';
@@ -454,7 +455,9 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     : null;
   const visiblePostTitleId = showContent && !hidden && (postTitle || recommendationHeading || legacyPostHeading) ? postActionTitleId : undefined;
   const postActionAuthorId = !visiblePostTitleId && authorName ? `${postActionTitleId}-author` : undefined;
-  const postActionAuthorLabel = postActionAuthorId ? <>Post by <bdi dir="auto" className="[overflow-wrap:anywhere]">{authorName}</bdi></> : null;
+  const postActionExcerpt = postActionAuthorId && showContent && !hidden && post.type === 'UPDATE' && typeof post.body === 'string'
+    ? readerPassageExcerpt(post.body.replace(/\s+/gu, ' ').trim(), 72) : '';
+  const postActionAuthorLabel = postActionAuthorId ? <>Post by <bdi dir="auto" className="[overflow-wrap:anywhere]">{authorName}</bdi>{postActionExcerpt && <> · <bdi dir="auto" className="[overflow-wrap:anywhere]">“{postActionExcerpt}”</bdi></>}</> : null;
   const circle = post.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
   const postFormatClass = typeof post.type === "string" && post.type ? post.type.toLowerCase() : "unknown";
