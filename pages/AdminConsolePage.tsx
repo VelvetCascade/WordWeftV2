@@ -685,6 +685,8 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               const reporterName = typeof report.reporterUsername === 'string' ? decodeDisplayEntities(report.reporterUsername).trim() : '';
               const ticket = reportTicketLabel(report);
               const reviewContextId = `ac-review-context-${encodeURIComponent(report.id)}`;
+              const reportTargetKnown = typeof report.targetId === 'string' && Boolean(report.targetId.trim());
+              const hasDirectTargetAction = report.targetType === 'BOOK' || report.targetType === 'USER';
               const decisionKnown = report.status === 'RESOLVED' || report.status === 'DISMISSED';
               const statusKnown = report.status === 'PENDING' || decisionKnown;
               return <article key={report.id} className="ac-report">
@@ -693,7 +695,10 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               <p className="[overflow-wrap:anywhere]">{report.category} · Reported member: <bdi dir="auto">{reportedName || 'Unknown'}</bdi> · Submitted by <bdi dir="auto">{reporterName || 'Unknown'}</bdi></p>
               <blockquote dir="auto" className="text-start [unicode-bidi:plaintext]">{report.description || 'No additional details provided.'}</blockquote>
               {report.status === 'PENDING' && (report.targetType === 'COMMUNITY_POST' || report.targetType === 'COMMUNITY_COMMENT') ? <div className="ac-community-handoff"><p>Community posts and comments are handled by the existing moderation workflow, which records content actions and audit history.</p><a className="ac-text-button" href="/community">Open Community, then select the Moderation desk shield icon <ArrowRight size={16} /></a></div> : report.status === 'PENDING' ? <>
-                {(report.targetType === 'BOOK' || report.targetType === 'USER') && <button className="ac-outline ac-report-action" type="button" onClick={() => setDecisionTarget({
+                {hasDirectTargetAction && !reportTargetKnown && <p className="ac-muted">
+                  {report.targetType === 'BOOK' ? 'This report does not identify a story to remove.' : 'This report does not identify an account to suspend.'} You can still review the report.
+                </p>}
+                {hasDirectTargetAction && reportTargetKnown && <button className="ac-outline ac-report-action" type="button" onClick={() => setDecisionTarget({
                   kind: report.targetType === 'BOOK' ? 'BOOK' : 'USER', id: report.targetId,
                   label: report.targetType === 'USER' ? reportedName || title || report.targetId : title || report.targetId,
                   action: report.targetType === 'BOOK' ? 'REMOVE' : 'SUSPEND', reportId: report.id,
