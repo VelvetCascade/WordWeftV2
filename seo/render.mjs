@@ -637,15 +637,6 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
       && typeof book.readingStatus === 'string' && book.readingStatus.trim().toLowerCase() === 'completed';
     const longPreview = Boolean(previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120);
     const longLockedNotes = !preview && plainText(contentNotes).length > 300;
-    // A shared discussion link must not imply the guest preview is the discussion.
-    const discussionReadingTarget = previewText
-      ? contentNotes ? 'seo-discussion-content-notes' : 'seo-discussion-preview'
-      : 'reader-sign-in-heading';
-    const discussionFallback = discussionRequested
-      ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-discussion-preview-help"><h2 id="seo-discussion-preview-help">Chapter discussion needs JavaScript</h2><p>Enable JavaScript and reload to open this chapter’s discussion.</p><a class="seo-chapter-jump" href="#${discussionReadingTarget}">${previewText ? 'Read the preview instead' : 'See reading options'}</a></aside></noscript>`
-      : '';
-    const discussionReadingAttrs = (target, classes) => discussionRequested && discussionReadingTarget === target
-      ? ` class="${classes} scroll-mt-24" id="${target}" tabindex="-1"` : ` class="${classes}"`;
     // The preview service keeps at least one word private. For a one-word
     // chapter an empty excerpt is deliberate, not a failed preview request.
     const tooShortToExcerpt = previewUnavailable && chapter.previewWordCount === 0 && chapter.fullWordCount === 1;
@@ -653,9 +644,18 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     // indivisible block (for example, a table that would exceed the budget).
     const knownEmptyExcerpt = previewUnavailable && chapter.previewWordCount === 0
       && Number.isSafeInteger(chapter.fullWordCount) && chapter.fullWordCount > 1;
+    const canRetryPreview = previewUnavailable && !tooShortToExcerpt && !knownEmptyExcerpt;
+    // A shared discussion link must not imply the guest preview is the discussion.
+    const discussionReadingTarget = previewText || canRetryPreview
+      ? contentNotes ? 'seo-discussion-content-notes' : 'seo-discussion-preview'
+      : 'reader-sign-in-heading';
+    const discussionFallback = discussionRequested
+      ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-discussion-preview-help"><h2 id="seo-discussion-preview-help">Chapter discussion needs JavaScript</h2><p>Enable JavaScript and reload to open this chapter’s discussion.</p><a class="seo-chapter-jump" href="#${discussionReadingTarget}">${previewText ? 'Read the preview instead' : canRetryPreview ? 'See preview recovery options' : 'See reading options'}</a></aside></noscript>`
+      : '';
+    const discussionReadingAttrs = (target, classes) => discussionRequested && discussionReadingTarget === target
+      ? ` class="${classes} scroll-mt-24" id="${target}" tabindex="-1"` : ` class="${classes}"`;
     const previewPath = chapterPath(book.id, chapter.id);
-    const previewRetryPath = discussionRequested ? previewPath
-      : previewPath + chapterPreviewRetryTail(previewRetryPhase, linkedPassageIndex);
+    const previewRetryPath = previewPath + chapterPreviewRetryTail(previewRetryPhase, linkedPassageIndex);
     const previewAttrs = discussionRequested
       ? discussionReadingAttrs('seo-discussion-preview', 'seo-manuscript')
       : ' class="seo-manuscript scroll-mt-24" id="chapter-preview" tabindex="-1"';

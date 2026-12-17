@@ -931,7 +931,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
-    type HistoryPassage = { path: string; chapterId: string; width: number; layout?: string; id: string; top: number; textOffset: number | null; textTop: number | null; nativeDetailsKey?: number };
+    type HistoryPassage = { path: string; chapterId: string; width: number; layout?: string; id: string; top: number; textOffset: number | null; textTop: number | null; nativeDetailsKey?: number; keyboardContentsReturn?: boolean };
+    const keyboardContentsDeparture = useRef(false);
     const historyReadingPlace = useRef<{ x: number; y: number; path: string; handled: boolean; passage?: HistoryPassage } | null | undefined>(undefined);
     useLayoutEffect(() => {
         if (historyReadingPlace.current === undefined) {
@@ -1319,6 +1320,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useLayoutEffect(() => {
         if (!chapterContent?.chapterId || isChapterLoading) return;
         const savePassage = () => {
+            const keyboardContentsReturn = keyboardContentsDeparture.current;
+            keyboardContentsDeparture.current = false;
             const anchor = captureAppearanceAnchor();
             if (!anchor?.element.id || window.scrollY < 100) {
                 updateHistoryState({ wordWeftReaderPassage: undefined });
@@ -1331,7 +1334,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 path: routePath(), chapterId: chapterContent.chapterId, width: window.innerWidth, layout: readerHistoryLayout,
                 id: anchor.element.id, top: anchor.top,
                 textOffset: anchor.text && paragraph instanceof HTMLParagraphElement ? readerTextOffset(paragraph, anchor.text) : null,
-                textTop: anchor.text?.top ?? null, nativeDetailsKey,
+                textTop: anchor.text?.top ?? null, nativeDetailsKey, keyboardContentsReturn,
             };
             updateHistoryState({ wordWeftReaderPassage: passage });
         };
@@ -1971,10 +1974,20 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (place.handled || place.path !== routePath()) return;
             place.handled = true;
             const passage = place.passage;
+            const restoreKeyboardPassage = (block: HTMLElement) => {
+                if (!passage?.keyboardContentsReturn || !block.firstElementChild?.matches('p')
+                    || block.closest('details') || document.activeElement !== document.body) return;
+                const box = block.getBoundingClientRect();
+                if (box.top >= window.innerHeight || box.bottom <= 80) return;
+                block.tabIndex = -1;
+                block.focus({ preventScroll: true });
+            };
+            let keyboardPassage: HTMLElement | null = null;
             if (passage?.path === place.path && passage.chapterId === chapterContent.chapterId
                 && /^paragraph-\d+$/.test(passage.id)) {
                 const block = document.getElementById(passage.id);
                 if (block && moodContentRef.current?.contains(block)) {
+                    keyboardPassage = block;
                     const trail = readingDetailsTrail(block);
                     const closed = trail.filter(detail => !detail.open);
                     const matching = trail.length > 0 && passage.nativeDetailsKey !== undefined
@@ -1991,12 +2004,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             ? textTop - passage.textTop! : block.getBoundingClientRect().top - passage.top;
                         if (Number.isFinite(delta)) {
                             window.scrollBy({ top: delta, behavior: 'instant' });
+                            restoreKeyboardPassage(block);
                             return;
                         }
                     }
                 }
             }
             window.scrollTo({ left: place.x, top: place.y, behavior: 'instant' });
+            if (keyboardPassage) restoreKeyboardPassage(keyboardPassage);
         });
         return () => cancelAnimationFrame(frame);
     }, [chapterContent?.chapterId, chapterContent?.access, isLoading, isChapterLoading, isDisclaimerOpen, disclaimerRequired, disclaimerKey, readerHistoryLayout]);
@@ -2442,9 +2457,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const path = readerChapterPath(book.id, destination.id);
         // An explicit Contents link behaves like a link; consecutive Next/Previous
         // reading still shares one history entry rather than filling the Back stack.
+        keyboardContentsDeparture.current = keyboard;
         navigatePath(path, false, () => {
             if (keyboard) updateHistoryState({ wordWeftContentsEntry: { path, chapterId: destination.id } });
         });
+        keyboardContentsDeparture.current = false;
     };
 
     const handleAuthenticate = (authView: ReaderAuthView, discussionCommentId?: string, discussionPassage?: number) => {
@@ -3702,7 +3719,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 || event.target.closest('.reader-comment-block') !== event.currentTarget) return;
                             revealFocusedReaderAction(event);
                         }}
-                        className={`reader-comment-block group relative mb-6 rounded-lg transition-colors ${revealedCommentIndex === index ? 'is-comment-revealed' : ''} ${isCommentDrawerOpen && activeParagraphIndex === index ? 'is-thread-active' : ''}`}
+                        className={`reader-comment-block group relative mb-6 rounded-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${revealedCommentIndex === index ? 'is-comment-revealed' : ''} ${isCommentDrawerOpen && activeParagraphIndex === index ? 'is-thread-active' : ''}`}
                         onClick={event => {
                             // Nested authored blocks own their tap; don't let the enclosing passage overwrite it.
                             if (event.target instanceof Element

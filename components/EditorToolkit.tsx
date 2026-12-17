@@ -250,6 +250,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const [revision, setRevision] = useState(0);
     const [current, setCurrent] = useState(0);
     const [confirmAll, setConfirmAll] = useState(false);
+    const [collapsedReplacementCount, setCollapsedReplacementCount] = useState(0);
     const [message, setMessage] = useState('');
     const [outlineNotice, setOutlineNotice] = useState('');
     const [findNotice, setFindNotice] = useState('');
@@ -286,6 +287,9 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             return start.parent.textBetween(start.parentOffset, start.parentOffset + to - from, '', '\uFFFC') !== replacement;
         });
     }, [caseSensitive, editor, matches, query, replacement]);
+    const countCollapsedReplacements = useCallback(() => editor.view.dom.querySelector('details:not([open])')
+        ? replaceableMatches.filter(match => collapsedEditorSummary(editor, match.from)).length : 0,
+    [editor, replaceableMatches]);
     const outline = useMemo(() => editorOutline(editor.state.doc), [editor, revision]);
     useLayoutEffect(() => {
         const trigger = singleReplaceTrigger.current;
@@ -357,6 +361,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         const manuscript = editor.view.dom;
         const checkFindSection = (event: Event) => {
             if (!(event.target instanceof HTMLDetailsElement)) return;
+            if (confirmAll) setCollapsedReplacementCount(countCollapsedReplacements());
             const match = matches[Math.min(current, matches.length - 1)];
             if (match && event.target.contains(editor.view.domAtPos(match.from).node)) {
                 describeFindSection(collapsedEditorSummary(editor, match.from), true);
@@ -364,7 +369,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         };
         manuscript.addEventListener('toggle', checkFindSection, true);
         return () => manuscript.removeEventListener('toggle', checkFindSection, true);
-    }, [current, describeFindSection, editor, matches, panel]);
+    }, [confirmAll, countCollapsedReplacements, current, describeFindSection, editor, matches, panel]);
     useEffect(() => {
         if (editor.isDestroyed || panel !== 'find') return;
         setCurrent(0);
@@ -526,8 +531,13 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
                     <p role="status">{findNotice}</p>
                     {canOpenFindSection && <button type="button" className="mt-2 min-h-11" onClick={openFindMatchSection}>Open matching section</button>}
                 </div>}
-                <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} dir="auto" className="text-start" value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={event => replace(false, event.detail === 0 ? event.currentTarget : undefined)}>Replace</button><button type="button" disabled={!matches.length} ref={replaceAllButton} onClick={event => { if (replaceableMatches.length) { setMessage(''); focusConfirmation.current = event.detail === 0; setConfirmAll(true); } else replace(true); }}>Replace all</button></div>
-                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? <> with “<bdi dir="auto">{replacement}</bdi>”</> : ' with empty text'}?</span><button type="button" ref={confirmCancelButton} onClick={event => cancelReplaceAll(event.detail === 0)}>Cancel</button><button type="button" onClick={event => {
+                <div className="rte-find-row"><label htmlFor={`${id}-replacement`}>Replace</label><input id={`${id}-replacement`} dir="auto" className="text-start" value={replacement} onChange={event => { setReplacement(event.target.value); setConfirmAll(false); setMessage(''); }} placeholder="Replacement text" /><button type="button" disabled={!matches.length} onClick={event => replace(false, event.detail === 0 ? event.currentTarget : undefined)}>Replace</button><button type="button" disabled={!matches.length} ref={replaceAllButton} onClick={event => { if (replaceableMatches.length) {
+                    setMessage('');
+                    setCollapsedReplacementCount(countCollapsedReplacements());
+                    focusConfirmation.current = event.detail === 0;
+                    setConfirmAll(true);
+                } else replace(true); }}>Replace all</button></div>
+                {confirmAll && <div className="rte-replace-confirm" role="group" aria-label="Confirm replace all"><span>Replace {replaceableMatches.length === matches.length ? 'all ' : ''}{replaceableMatches.length} {replaceableMatches.length === 1 ? 'match' : 'matches'}{replacement ? <> with “<bdi dir="auto">{replacement}</bdi>”</> : ' with empty text'}?</span>{collapsedReplacementCount > 0 && <span id={`${id}-collapsed-replace-scope`} className="basis-full text-sm">Includes {collapsedReplacementCount.toLocaleString()} {collapsedReplacementCount === 1 ? 'match' : 'matches'} inside collapsed sections. Those replacements happen even if the sections stay closed.</span>}<button type="button" ref={confirmCancelButton} onClick={event => cancelReplaceAll(event.detail === 0)}>Cancel</button><button type="button" aria-describedby={collapsedReplacementCount > 0 ? `${id}-collapsed-replace-scope` : undefined} onClick={event => {
                     const origin = event.detail === 0 ? input.current : null;
                     origin?.focus();
                     replace(true, undefined, origin);

@@ -1872,7 +1872,23 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                             bookSearchInputRef.current?.select();
                         }}>Edit search</button><button type="button" onClick={event => {
                             resetBookSearch();
-                            bookSearchInputRef.current?.focus({ preventScroll: event.detail !== 0 });
+                            const field = bookSearchInputRef.current;
+                            if (!field) return;
+                            field.focus({ preventScroll: event.detail !== 0 });
+                            if (event.detail !== 0) {
+                                requestAnimationFrame(() => {
+                                    if (!field.isConnected || document.activeElement !== field) return;
+                                    const bounds = field.getBoundingClientRect();
+                                    const viewport = window.visualViewport;
+                                    const offset = viewport?.offsetTop ?? 0;
+                                    const top = Math.max(offset, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? offset) + 8;
+                                    const dock = document.querySelector('.v2-bottom-nav');
+                                    const edge = offset + (viewport?.height ?? window.innerHeight);
+                                    const bottom = Math.min(edge, dock?.getClientRects().length ? dock.getBoundingClientRect().top : edge) - 8;
+                                    const shift = bounds.top < top ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+                                    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                                });
+                            }
                         }}>Clear search</button>{hiddenStoryRecoveryVisible && readingPreferencesRecovery}</div> : hiddenStoryRecoveryVisible
                             ? <div className={`flex flex-wrap gap-2 ${allSavedStoriesHidden ? 'justify-center' : ''}`}>{readingPreferencesRecovery}<a href="/category">Find your next story</a></div> : shelfStatusEmptyState ? <button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingShelfRecoveryFocus.current = { shelfId: activeShelf.id, query };

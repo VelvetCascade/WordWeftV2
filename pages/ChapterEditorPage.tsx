@@ -420,11 +420,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [pendingExit, setPendingExit] = useState<{ path: string; replaceEntryId?: string } | null>(null);
     const [exitError, setExitError] = useState('');
     const [exitExportNotice, setExitExportNotice] = useState('');
+    const [exitManualCopy, setExitManualCopy] = useState(false);
     const [discardConfirmed, setDiscardConfirmed] = useState(false);
     const requestExit = React.useCallback((destination: string, replaceEntryId?: string) => {
         // Discard consent belongs to one prompt, not the whole editor session.
         setDiscardConfirmed(false);
         setExitExportNotice('');
+        setExitManualCopy(false);
         setPendingExit({ path: destination, replaceEntryId });
     }, []);
     const returnToManuscriptAfterExit = useRef(false);
@@ -1766,7 +1768,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     await handleSave('preserve', content, title);
                     if (saveSucceededRef.current) finishExit();
                     else setExitError('Saving online failed. Keep a verified device draft or export your manuscript.');
-                }}>{saveState === 'saving' ? 'Retrying save…' : 'Retry save and leave'}</button><button onClick={() => { if (keepDeviceDraft()) finishExit(); else setExitError('Device storage could not be verified. Export or copy your manuscript before leaving.'); }}>Keep device draft and leave</button><button onClick={() => setExitExportNotice(exportDraft() ? "Download requested. Check your browser’s downloads." : "Couldn’t start the download. Your draft is still here.")}>Export manuscript</button><button onClick={async () => { try { await copyManuscript(); setExitError('Your manuscript was copied. It is still not saved online.'); } catch { setExitError('Copy is unavailable. Export your manuscript instead.'); } }}>Copy manuscript</button></div>
+                }}>{saveState === 'saving' ? 'Retrying save…' : 'Retry save and leave'}</button><button onClick={() => { if (keepDeviceDraft()) finishExit(); else setExitError('Device storage could not be verified. Export or copy your manuscript before leaving.'); }}>Keep device draft and leave</button><button onClick={() => setExitExportNotice(exportDraft() ? "Download requested. Check your browser’s downloads." : "Couldn’t start the download. Your draft is still here.")}>Export manuscript</button><button onClick={async () => { try { await copyManuscript(); setExitManualCopy(false); setExitError('Your manuscript was copied. It is still not saved online.'); } catch { setExitManualCopy(true); setExitError('Automatic copy wasn’t available. Select the manuscript below to copy it manually, or export it.'); } }}>Copy manuscript</button></div>
+                {exitManualCopy && <label className="mt-2 block text-sm font-semibold">Manuscript text to copy<textarea readOnly rows={3} dir="auto" value={plainManuscript()} onFocus={event => event.currentTarget.select()} className="mt-1 block w-full min-w-0 rounded-md border border-current bg-white p-2 text-start text-sm font-normal text-text-body focus-visible:outline focus-visible:outline-2 dark:bg-dark-surface dark:text-dark-text-body" /></label>}
                 <label className="ww-editor-artwork-check"><input type="checkbox" checked={discardConfirmed} onChange={event => setDiscardConfirmed(event.target.checked)} />Discard my unsaved changes in this session.</label><div className="ww-session-actions"><button disabled={!discardConfirmed} onClick={() => finishExit(true)}>Discard changes and leave</button><button onClick={keepEditing}>Keep editing</button></div>
             </div></div>}
 
