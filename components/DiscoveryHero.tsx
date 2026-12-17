@@ -191,7 +191,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
       <h1 id="home-title"><span className="v2-hero-accessible-heading">Read stories. Write your own.</span><span aria-hidden="true">Read <span className="v2-story-word"><span className="v2-story-word-text" key={activeGroup}>{activeGroup}</span></span>.<br />Write your own.</span></h1>
       <svg className="v2-hero-underline" viewBox="0 0 180 23" aria-hidden="true" focusable="false"><path d="M3 17C52 8 106 5 156 8L145 12C153 10 166 9 177 10" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       <p className="v2-hero-description">Discover stories from real people.<br />Find your next chapter, or write your own.</p>
-      <div className="v2-hero-actions"><a className="v2-button" href="/category" onClick={onRead}>Read stories <ArrowRight size={18} /></a><a className="v2-button secondary" href="/write" onClick={onWrite}>Start writing <ArrowRight size={18} /></a></div>
+      <div className="v2-hero-actions"><a className="v2-button" href="/category" onClick={onRead}>Read stories <ArrowRight size={18} /></a><a className="v2-button secondary" href={staticOnly ? '/writing-tools' : '/write'} onClick={onWrite}>{staticOnly ? 'Explore the writing guide' : 'Start writing'} <ArrowRight size={18} /></a></div>
     </div>
     <div className="v2-hero-showcase"
       onFocusCapture={event => setFocused(hasInteractiveFocus(event.target))}

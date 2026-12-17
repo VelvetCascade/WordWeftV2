@@ -1166,7 +1166,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const latestChapterRosterContext = useRef({ currentUser, bookId });
     latestChapterRosterContext.current = { currentUser, bookId };
     const chapterRosterRequest = useRef<object | null>(null);
-    const chapterRosterRecoveryFocus = useRef<HTMLButtonElement | null>(null);
+    const chapterRosterRecoveryFocus = useRef<{ trigger: HTMLButtonElement; fromSearch: boolean } | null>(null);
     const chapterRosterRetryButton = useRef<HTMLButtonElement>(null);
     const [checkingChapterRoster, setCheckingChapterRoster] = useState(false);
     const [chapterRosterError, setChapterRosterError] = useState('');
@@ -1179,13 +1179,19 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
         };
     }, [currentUser.id, bookId, activeTab]);
     useEffect(() => {
-        const trigger = chapterRosterRecoveryFocus.current;
-        if (chapterRosterIncomplete || !trigger) return;
+        const recovery = chapterRosterRecoveryFocus.current;
+        if (chapterRosterIncomplete || !recovery) return;
         chapterRosterRecoveryFocus.current = null;
-        if (document.activeElement === document.body || document.activeElement === trigger) importReturnHeading.current?.focus();
+        if (document.activeElement !== document.body && document.activeElement !== recovery.trigger) return;
+        if (recovery.fromSearch) {
+            const target = managedChapterListRef.current?.querySelector<HTMLElement>('a[data-studio-chapter-link] h4')
+                ?? chapterSearchEmptyHeading.current ?? chapterSearchInput.current;
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        } else importReturnHeading.current?.focus();
     }, [chapterRosterIncomplete]);
 
-    const retryChapterRoster = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const retryChapterRoster = async (event: React.MouseEvent<HTMLButtonElement>, fromSearch = false) => {
         if (!chapterRosterIncomplete || chapterRosterRequest.current || pendingAction || isImporting) return;
         const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
         const request = {};
@@ -1205,7 +1211,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 setChapterRosterError('The full chapter list is still unavailable. Try again in a moment.');
                 return;
             }
-            chapterRosterRecoveryFocus.current = trigger && document.activeElement === trigger ? trigger : null;
+            chapterRosterRecoveryFocus.current = trigger && document.activeElement === trigger ? { trigger, fromSearch } : null;
             onUserUpdate({
                 ...currentUser,
                 writtenBooks: currentUser.writtenBooks?.map(story => story?.id === bookId
@@ -1990,7 +1996,12 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 </div>
                             )}
                         </div>
-                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty ww-manage-empty-search"><h3 ref={chapterSearchEmptyHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">No chapters match.</h3>{chapterSearch.trim() && <p className="[overflow-wrap:anywhere]">Searched for <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</p>}<p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : !canVerifyChapterOrder ? Number.isFinite(searchedChapterNumber) ? 'Chapter numbers couldn’t be confirmed. Search by title or reload the chapter list.' : 'Try another title or status.' : 'Try another title, chapter number, or status.'}</p>{chapterSearch.trim() && <p id="studio-chapter-filter-recovery" className="text-sm">{canExpandChapterSearch
+                        {book.chapters.length > 0 && visibleChapters.length === 0 && <div className="ww-manage-empty ww-manage-empty-search"><h3 ref={chapterSearchEmptyHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{chapterRosterIncomplete ? "No matches in the chapters loaded so far." : "No chapters match."}</h3>{chapterSearch.trim() && <p className="[overflow-wrap:anywhere]">Searched for <bdi dir="auto">“{chapterSearch.trim()}”</bdi>.</p>}<p>{canExpandChapterSearch ? 'Matching chapters have a different status.' : !canVerifyChapterOrder ? Number.isFinite(searchedChapterNumber) ? 'Chapter numbers couldn’t be confirmed. Search by title or reload the chapter list.' : 'Try another title or status.' : 'Try another title, chapter number, or status.'}</p>{chapterRosterIncomplete && <>
+                            {chapterRosterError && <p id="studio-chapter-search-roster-error" className="text-sm">{chapterRosterError}</p>}
+                            <button type="button" className="min-h-11 underline focus-visible:outline focus-visible:outline-2" aria-disabled={checkingChapterRoster || !!pendingAction || isImporting || undefined} aria-busy={checkingChapterRoster || undefined}
+                                aria-describedby={chapterRosterError ? "studio-chapter-search-roster-error" : undefined}
+                                onClick={event => void retryChapterRoster(event, true)}>{checkingChapterRoster ? "Checking chapter list…" : "Check remaining chapters"}</button>
+                        </>}{chapterSearch.trim() && <p id="studio-chapter-filter-recovery" className="text-sm">{canExpandChapterSearch
                             ? 'Search all statuses keeps the same chapter query and removes the status filter.'
                             : 'Show all chapters clears the chapter search and removes the status filter.'}</p>}<button type="button" aria-describedby={chapterSearch.trim() ? "studio-chapter-filter-recovery" : undefined} onClick={event => {
                             changeChapterControls(canExpandChapterSearch ? chapterSearch : '', 'all');

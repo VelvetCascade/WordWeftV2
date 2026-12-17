@@ -1242,7 +1242,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerMountedRef = useRef(true);
     const commentsRequestRef = useRef<{ chapterId: string; additions: Comment[] } | null>(null);
     const refreshedReadingAccountRef = useRef(new Set<string>());
-    const latestLibraryRevision = useRef(0);
+    const latestReaderAccountRevision = useRef(0);
     const readingProfileScope = JSON.stringify([currentUser?.id, bookId]);
     const readingProfileScopeRef = useRef(readingProfileScope);
     readingProfileScopeRef.current = readingProfileScope;
@@ -2101,11 +2101,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const refreshKey = progress >= 90 ? `${currentUser.id}:completed:${chapter.id}` : `${currentUser.id}:library:${book.id}`;
             if (!refreshedReadingAccountRef.current.has(refreshKey)) {
                 refreshedReadingAccountRef.current.add(refreshKey);
-                const libraryRevision = latestLibraryRevision.current;
+                const accountRevision = latestReaderAccountRevision.current;
                 void api.getMe().then(updated => {
                     if (!readerMountedRef.current || readingProfileScopeRef.current !== readingProfileScope || updated?.id !== currentUser.id) return;
-                    if (libraryRevision !== latestLibraryRevision.current) {
-                        // Retry a full-profile refresh later rather than reuse a pre-bookmark snapshot.
+                    if (accountRevision !== latestReaderAccountRevision.current) {
+                        // Retry the full profile later rather than overwrite a separately confirmed Reader action.
                         refreshedReadingAccountRef.current.delete(refreshKey);
                         return;
                     }
@@ -2708,7 +2708,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
             if (removalConfirmed && saved) {
                 if (!previous) throw new Error('Removal was not confirmed');
-                latestLibraryRevision.current += 1;
+                latestReaderAccountRevision.current += 1;
                 onUserUpdate(updatedUser);
                 setBookmarkVerification(null);
                 setReaderLibraryRemovalError('This story is still in your Library. You can choose Remove from Library to try again.');
@@ -2717,7 +2717,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const plausibleAbsence = previous && updatedUser.library.length > 0 &&
                 [...previous.shelfIds].every(id => updatedUser.library.some(shelf => shelf.id === id));
             if (!saved && (!removalConfirmed || previous) && !plausibleAbsence) throw new Error('Unknown library status');
-            latestLibraryRevision.current += 1;
+            latestReaderAccountRevision.current += 1;
             onUserUpdate(updatedUser);
             setBookmarkVerification(null);
             if (previous) {
@@ -3930,7 +3930,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     }}><span>{book.chapterRosterIncomplete ? 'Resume earlier chapter' : `Resume Chapter ${(earlierUnfinishedIndex + 1).toLocaleString()}`}{earlierUnfinishedTitle && <>: <bdi dir="auto">{earlierUnfinishedTitle}</bdi></>}</span></a>}
                     {nextReleasedIndex < 0 && <div className="reader-ending-context">{endingStatus === 'completed' ? <>{upcomingReleaseLabel && <p>Another chapter is scheduled for <time dateTime={upcomingReleaseLabel.iso}>{upcomingReleaseLabel.display}</time>.</p>}{calendarReleaseAnnouncement && <p>{calendarReleaseAnnouncement}</p>}{releaseTimePassed && <p>The scheduled time has passed. Check the story for the latest release.</p>}{laterChapterScheduled && !upcomingReleaseLabel && !calendarReleaseAnnouncement && !releaseTimePassed && <p>{listedReleaseNotice}</p>}<a href={`/book/${encodeURIComponent(book.id)}?tab=reviews`}>Rate or review this story</a><a href="/category">Find your next story</a></> : <><p>{calendarReleaseAnnouncement ?? (Number.isFinite(nextReleaseTime)
                         ? upcomingReleaseLabel ? <>Next chapter scheduled for <time dateTime={upcomingReleaseLabel.iso}>{upcomingReleaseLabel.display}</time>.</> : 'The scheduled time has passed. Check the story for the latest release.'
-                        : laterChapterScheduled ? listedReleaseNotice : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : laterReleaseUnknown ? null : endingStatus === 'hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.')}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id ? "reader-ending-follow-error" : undefined} onClick={async event => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } endingFollowOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null; setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } endingFollowOrigin.current = null; onFollowingChange(writerId, true); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
+                        : laterChapterScheduled ? listedReleaseNotice : hasReleaseAnnouncement ? 'The next release date is unavailable. Check the story for the latest information.' : laterReleaseUnknown ? null : endingStatus === 'hiatus' ? 'This story is on hiatus. No next release has been announced.' : 'The writer has not announced the next release yet.')}</p>{writerId && currentUser?.id !== writerId && (!followStatusAvailable ? <p>Follow status unavailable. <a href={`/author/${encodeURIComponent(writerId)}`}>View writer profile</a></p> : <button type="button" aria-disabled={readerAccountActionPending || currentUser?.following.includes(writerId) || undefined} aria-busy={readerAccountAction === 'follow' || undefined} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id ? "reader-ending-follow-error" : undefined} onClick={async event => { if (readerAccountActionPending || currentUser?.following.includes(writerId)) return; if (!currentUser) { handleAuthenticate('login'); return; } endingFollowOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null; setEndingFollowError(null); setReaderAccountAction('follow'); try { const confirmed = await api.followUser(writerId); if (confirmed?.id !== writerId || confirmed.isFollowing !== true) { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id, unconfirmed: true }); return; } endingFollowOrigin.current = null; latestReaderAccountRevision.current += 1; onFollowingChange(writerId, true); } catch { setEndingFollowError({ bookId: book.id, chapterId: chapter.id, userId: currentUser.id }); } finally { setReaderAccountAction(null); } }}>{currentUser?.following.includes(writerId) ? 'Following writer' : readerAccountAction === 'follow' ? 'Following…' : !currentUser ? 'Sign in to follow writer' : 'Follow writer for new releases'}</button>)}
                     {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p id="reader-ending-follow-error" ref={endingFollowFeedback} tabIndex={-1} role="alert" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`} className="max-[720px]:inline-flex max-[720px]:min-h-11 max-w-full items-center [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}
                     </>}</div>}
                     <div className="reader-end-secondary-actions">

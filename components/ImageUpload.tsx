@@ -95,7 +95,6 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         if (!file) return;
 
         setError('');
-        setRetryFile(null);
         setUploadReference('');
         setReadyImage(null);
 
@@ -116,6 +115,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         }
 
         // Open crop modal instead of immediately uploading
+        setRetryFile(null);
         setCropFile(file);
     };
 

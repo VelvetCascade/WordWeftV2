@@ -969,12 +969,15 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const displayTitle = decodeGrowthLabel(event.title) || "Unnamed genre event";
                         const eventGenre = decodeGrowthLabel(event.genre) || null;
                         const stories = knownEventStories(event);
-                        const storyIds = new Set<string>();
-                        const shownStories = (stories ?? (Array.isArray(event.stories) ? event.stories.filter(hasEventStoryId).map(cleanEventStoryId) : [])).filter(story => {
-                            if (storyIds.has(story.bookId)) return false;
-                            storyIds.add(story.bookId);
-                            return true;
-                        });
+                        const storiesById = new Map<string, GenreEvent['stories'][number]>();
+                        for (const story of stories ?? (Array.isArray(event.stories) ? event.stories.filter(hasEventStoryId).map(cleanEventStoryId) : [])) {
+                            const first = storiesById.get(story.bookId);
+                            if (!first) storiesById.set(story.bookId, story);
+                            else if (!decodeGrowthLabel(first.title) && decodeGrowthLabel(story.title)) {
+                                storiesById.set(story.bookId, { ...first, title: story.title });
+                            }
+                        }
+                        const shownStories = Array.from(storiesById.values());
                         const eventStoryPreviewSize = 6;
                         const hasMoreEventStories = shownStories.length > eventStoryPreviewSize;
                         const eventStoryCountLabel = stories === null ? 'loaded stories' : 'stories';
