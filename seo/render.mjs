@@ -28,7 +28,7 @@ const paragraphs = (text, { preserveLines = false, preserveHardBreaks = false, d
   }
   return source.split(/<\/(?:p|h[1-6]|div|li|blockquote)>|<br\s*\/?\s*>|\n\s*\n/gi).map(plainText).filter(Boolean).map(line => `${paragraphTag}${formatText(line)}</p>`).join('');
 };
-const chapterPreviewParagraphs = content => {
+const chapterPreviewParagraphs = (content, currentChapterPath) => {
   const source = String(content ?? '');
   if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code|u)\b/i.test(source) && !/<p\b[^>]*\sdir\s*=/i.test(source) && !/<div\b[^>]*\sdata-mood\s*=/i.test(source)) {
     return paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
@@ -88,6 +88,14 @@ const chapterPreviewParagraphs = content => {
     node.children.forEach(collectManuscriptTargets);
   };
   if (/<a\b/i.test(source)) tree.forEach(collectManuscriptTargets);
+  const manuscriptFragment = hash => {
+    try {
+      const target = manuscriptTargets.get(decodeURIComponent(hash.slice(1)));
+      return target ? '#' + target : '';
+    } catch {
+      return '';
+    }
+  };
   const previewLinkHref = rawValue => {
     const href = decodePreviewText(rawValue ?? '').trim();
     // The editor supports plain email links. Do not carry prefilled headers,
@@ -101,17 +109,16 @@ const chapterPreviewParagraphs = content => {
       return /^\+?[0-9]{3,15}$/.test(dial) ? `tel:${dial}` : '';
     }
     if (!/^(?:https?:\/\/|\/(?!\/)|#)/i.test(href) || /[\\\u0000-\u0020\u007f]/.test(href)) return '';
-    if (href.startsWith('#')) {
-      try {
-        const target = manuscriptTargets.get(decodeURIComponent(href.slice(1)));
-        return target ? '#' + target : '';
-      } catch {
-        return '';
-      }
-    }
+    if (href.startsWith('#')) return manuscriptFragment(href);
     try {
       const url = new URL(href, SITE_ORIGIN);
-      return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? href : '';
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return '';
+      // A copied permalink into this same excerpt should reach the same
+      // projected passage as the short fragment. Don't drop query intent.
+      if (url.origin === SITE_ORIGIN && url.pathname === currentChapterPath && !url.search && url.hash) {
+        return manuscriptFragment(url.hash) || href;
+      }
+      return href;
     } catch {
       return '';
     }
@@ -543,7 +550,7 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
     const warningRows = warningRow('Story content notes:', book.contentWarnings) + warningRow('Chapter content notes:', chapter.contentWarnings);
     const contentNotes = warningRows + readerAuthorNotes(book.customDisclaimer, chapter.disclaimerNote);
     const preview = chapter.access === 'PREVIEW';
-    const previewText = preview ? chapterPreviewParagraphs(chapter.content) : '';
+    const previewText = preview ? chapterPreviewParagraphs(chapter.content, chapterPath(book.id, chapter.id)) : '';
     const previewUnavailable = preview && !previewText;
     const longPreview = Boolean(previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120);
     const longLockedNotes = !preview && plainText(contentNotes).length > 300;

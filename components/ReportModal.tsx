@@ -157,8 +157,9 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
             <section className={`report-modal${confirmDiscard ? ' report-modal-discard' : ''}`} ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="report-title">
                 {!confirmDiscard && <div className="report-modal-dismiss"><button type="button" className="report-modal-close max-[640px]:min-h-11 max-[640px]:min-w-11 focus-visible:outline focus-visible:outline-2" disabled={submitting} onClick={closeOrKeepDraft} aria-label="Close report form"><XMarkIcon className="w-5 h-5" /></button></div>}
                 {confirmDiscard ? <div>
-                    <p className="report-eyebrow">Unsent report</p>
+                    <p className="report-eyebrow">{receiptUnconfirmed ? 'Receipt not confirmed' : 'Unsent report'}</p>
                     <h2 id="report-title">Discard this report draft?</h2>
+                    {receiptUnconfirmed && <p>Discarding only clears this draft. It won’t withdraw a report WordWeft may already have received.</p>}
                     <p>{category && description.trim() ? 'Your chosen reason and notes will be lost.'
                         : category ? 'Your chosen reason will be lost.' : 'Your notes will be lost.'}</p>
                     <div className="report-actions">

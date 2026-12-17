@@ -112,6 +112,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   const setForm = recovery.setValue;
   const [reviewing, setReviewing] = useState(false);
   const [timeframeMissing, setTimeframeMissing] = useState(false);
+  const [genreMissing, setGenreMissing] = useState(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const keyboardConfirmation = useRef<HTMLButtonElement | null>(null);
@@ -518,7 +519,19 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                 <fieldset>
                   <legend>Story information</legend>
                   <div className="fw-field-grid">
-                    <label className="fw-field">Primary genre <b>*</b><select required value={form.genre} onChange={event => setField('genre', event.target.value)}><option value="">Choose a genre</option>{genres.map(genre => <option key={genre}>{genre}</option>)}</select></label>
+                    <label className="fw-field"><span id="fw-genre-label">Primary genre</span> <b aria-hidden="true">*</b><select required value={form.genre}
+                      aria-labelledby="fw-genre-label" aria-invalid={genreMissing || undefined} aria-describedby={genreMissing ? 'fw-genre-required' : undefined}
+                      onInvalid={event => {
+                        const field = event.currentTarget;
+                        if (!field.validity.valueMissing || field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
+                        event.preventDefault();
+                        setGenreMissing(true);
+                        field.focus({ preventScroll: true });
+                        revealFoundingFormFeedback(field, 'fw-genre-required');
+                      }}
+                      onChange={event => { setGenreMissing(false); setField('genre', event.target.value); }}><option value="">Choose a genre</option>{genres.map(genre => <option key={genre}>{genre}</option>)}</select>
+                      {genreMissing && <span id="fw-genre-required" className="fw-form-error fw-field-error" role="alert">Choose a primary genre before reviewing your application.</span>}
+                    </label>
                     <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} dir="auto" required maxLength={STORY_TITLE_LIMIT}
                       aria-describedby={['fw-story-title-length', storyTitlePasteBlocked ? 'fw-story-title-paste' : '', blankField === 'storyTitle' ? 'fw-storyTitle-blank' : ''].filter(Boolean).join(' ')}
                       value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)}
@@ -718,6 +731,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
                   setTimeframeMissing(false);
+                  setGenreMissing(false);
                   setBlankField(null);
                 }} onDiscard={() => {
                   recovery.discard();
@@ -733,6 +747,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
                   setTimeframeMissing(false);
+                  setGenreMissing(false);
                   setBlankField(null);
                 }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review">
