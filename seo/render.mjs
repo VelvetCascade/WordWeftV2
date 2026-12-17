@@ -123,6 +123,7 @@ const chapterPreviewParagraphs = (content, currentChapterPath) => {
       return '';
     }
   };
+  const withheldSpoilerLabel = '[Spoiler not shown in this preview]';
   const containsSpoiler = node => node.type === 'tag' && (isInlineSpoiler(node) || node.children.some(containsSpoiler));
   const codeText = node => {
     if (node.type === 'text') {
@@ -182,7 +183,7 @@ const chapterPreviewParagraphs = (content, currentChapterPath) => {
     if (node.type !== 'tag') return [];
     if (isInlineSpoiler(node)) {
       changed = true;
-      const label = '[Spoiler not shown in this preview]';
+      const label = withheldSpoilerLabel;
       return [notes && !linkLabel ? registerInlineLink(`<small class="seo-preview-spoiler-marker">${label}</small>`) : label];
     }
     if (linkLabel && isFootnoteNode(node)) return [];
@@ -351,9 +352,20 @@ const chapterPreviewParagraphs = (content, currentChapterPath) => {
       const label = summary && plainText(summary.children.flatMap(child => project(child, undefined, true)).filter(part => typeof part === 'string').join(''));
       const formattedLabel = label && paragraphOptions.formatText(label);
       const sectionNotes = [];
-      const body = node.children.filter(child => child !== summary).flatMap(child => project(child, sectionNotes));
+      const authoredBody = node.children.filter(child => child !== summary);
+      const body = authoredBody.flatMap(child => project(child, sectionNotes));
       const hasLabel = formattedLabel && plainText(formattedLabel);
       const renderedBody = renderChunks(body);
+      const isOnlySpoilerOrSpacing = child => child.type === 'text' ? !decodePreviewText(child.data).trim()
+        : child.type !== 'tag' || isInlineSpoiler(child) || (
+          (['p', 'div', 'br', 'span'].includes(child.name) || emphasisTags.has(child.name))
+          && !isFootnoteNode(child) && child.children.every(isOnlySpoilerOrSpacing)
+        );
+      const onlyWithheldSpoilers = authoredBody.some(containsSpoiler) && authoredBody.every(isOnlySpoilerOrSpacing);
+      if (onlyWithheldSpoilers) {
+        const heading = hasLabel ? `<strong><bdi dir="auto">${formattedLabel}</bdi></strong><br>` : '';
+        return [{ html: `<p>${heading}This section is hidden in the preview to avoid spoilers.</p>` }];
+      }
       // The excerpt can end after a summary, before its collapsible body.
       if (!renderedBody) return hasLabel
         ? [{ html: `<p><strong><bdi dir="auto">${formattedLabel}</bdi></strong><br>This section isn’t included in the preview.</p>` }]

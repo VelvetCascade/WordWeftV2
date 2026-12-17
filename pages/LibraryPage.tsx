@@ -1063,33 +1063,36 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         && allBooks.some(book => bookMatchesLibrarySearch(book, searchWords)), [activeShelf.id, searchWords, matchingShelfIds, allBooks]);
     const progressSortUnavailable = isProgressLoading || !!loadError;
     const displaySort = progressSortUnavailable && sort === 'progress' ? 'recent' : sort;
+    const sortLibraryBooks = React.useCallback((books: LibraryBook[]) => [...books].sort((left, right) => {
+        if (displaySort === 'title') {
+            const a = knownLibraryTitle(left.title), b = knownLibraryTitle(right.title);
+            if (!!a !== !!b) return a ? -1 : 1;
+            return a.localeCompare(b);
+        }
+        if (displaySort === 'progress') {
+            const progressFor = (book: LibraryBook) => {
+                const saved = allProgress[book.id];
+                return !saved || isUnavailableSavedDraft(book, user.id) ? 0 : libraryDisplayProgress(book, saved);
+            };
+            const a = progressFor(left), b = progressFor(right);
+            if ((a === null) !== (b === null)) return a === null ? 1 : -1;
+            return (b ?? 0) - (a ?? 0);
+        }
+        const leftAdded = knownLibraryTimestamp(left.addedDate);
+        const rightAdded = knownLibraryTimestamp(right.addedDate);
+        const leftKnown = Number.isFinite(leftAdded);
+        const rightKnown = Number.isFinite(rightAdded);
+        if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
+        return leftKnown && rightKnown ? rightAdded - leftAdded : 0;
+    }), [displaySort, allProgress, user.id]);
     const filteredBooks = useMemo(() => {
         const selected = booksByView[activeView];
-        const filtered = matchingShelfIds ? selected.filter(book => matchingShelfIds.has(book.id)) : selected;
-        return [...filtered].sort((left, right) => {
-            if (displaySort === 'title') {
-                const a = knownLibraryTitle(left.title), b = knownLibraryTitle(right.title);
-                if (!!a !== !!b) return a ? -1 : 1;
-                return a.localeCompare(b);
-            }
-            if (displaySort === 'progress') {
-                const progressFor = (book: LibraryBook) => {
-                    const saved = allProgress[book.id];
-                    return !saved || isUnavailableSavedDraft(book, user.id) ? 0 : libraryDisplayProgress(book, saved);
-                };
-                const a = progressFor(left), b = progressFor(right);
-                if ((a === null) !== (b === null)) return a === null ? 1 : -1;
-                return (b ?? 0) - (a ?? 0);
-            }
-            const leftAdded = knownLibraryTimestamp(left.addedDate);
-            const rightAdded = knownLibraryTimestamp(right.addedDate);
-            const leftKnown = Number.isFinite(leftAdded);
-            const rightKnown = Number.isFinite(rightAdded);
-            if (leftKnown !== rightKnown) return rightKnown ? 1 : -1;
-            return leftKnown && rightKnown ? rightAdded - leftAdded : 0;
-        });
-    }, [booksByView, activeView, matchingShelfIds, displaySort, allProgress, user.id]);
-    const hasUnknownSortedProgress = displaySort === 'progress' && filteredBooks.some(book =>
+        return sortLibraryBooks(matchingShelfIds ? selected.filter(book => matchingShelfIds.has(book.id)) : selected);
+    }, [booksByView, activeView, matchingShelfIds, sortLibraryBooks]);
+    const reviewedBooks = useMemo(() => reviewingSelection
+        ? sortLibraryBooks(allBooks.filter(book => selectedBooks.has(book.id))) : null,
+    [allBooks, reviewingSelection, selectedBooks, sortLibraryBooks]);
+    const hasUnknownSortedProgress = displaySort === 'progress' && (reviewedBooks ?? filteredBooks).some(book =>
         !isUnavailableSavedDraft(book, user.id) && allProgress[book.id] && libraryDisplayProgress(book, allProgress[book.id]) === null);
 
     const listFilters = JSON.stringify([activeShelfId, activeView, query, sort]);
@@ -1371,7 +1374,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const resumeAtSavedChapter = Boolean(resumeChapter && ((savedResumeId || legacyResumeId)
         ? resumeChapter.id.trim() === (savedResumeId || legacyResumeId)
         : resumeProgress?.lastReadChapterIndex === resumeIndex));
-    const shelfBooks = reviewingSelection ? allBooks.filter(book => selectedBooks.has(book.id)) : resumeBook ? filteredBooks.filter(book => book.id !== resumeBook.id) : filteredBooks;
+    const shelfBooks = reviewedBooks ?? (resumeBook ? filteredBooks.filter(book => book.id !== resumeBook.id) : filteredBooks);
     const shelfResultsHeading = React.useRef<HTMLHeadingElement>(null);
     const resumeHeading = React.useRef<HTMLHeadingElement>(null);
     const reviewSelectionTrigger = React.useRef<HTMLButtonElement | null>(null);
