@@ -144,7 +144,8 @@ const chapterPreviewParagraphs = content => {
     if (node.type !== 'tag') return [];
     if (isInlineSpoiler(node)) {
       changed = true;
-      return ['[Spoiler hidden]'];
+      const label = '[Spoiler not shown in this preview]';
+      return [notes && !linkLabel ? registerInlineLink(`<small class="seo-preview-spoiler-marker">${label}</small>`) : label];
     }
     if (notes && node.name === 'span' && Object.hasOwn(node.attribs, 'data-footnote')) {
       const note = decodePreviewText(node.attribs['data-footnote']).trim();
@@ -617,6 +618,10 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     });
     if (route.kind === 'author') return error(503, 'This author profile couldn’t be loaded', 'Try loading the same author page again in a moment.', {
       retryLabel: 'Retry this author profile',
+    });
+    if (route.kind === 'legacy-chapter') return error(503, 'This older chapter link couldn’t be opened', 'Retry the link, or find the chapter in this story’s published chapter list.', {
+      retryLabel: 'Retry this chapter link',
+      chapterListPath: bookPath(route.id) + '?tab=chapters#published-chapters',
     });
     if (route.kind === 'chapter') return error(503, 'This chapter couldn’t be loaded', 'Retry the chapter, or open this story’s published chapter list.', {
       retryLabel: 'Retry this chapter',

@@ -3353,6 +3353,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const previewCountEstimated = isPreview && estimatedWordCount !== null &&
         (suppliedPreviewWordCount === null || (suppliedPreviewWordCount === 0 && estimatedWordCount > 0));
     const previewWords = previewCountEstimated ? estimatedWordCount : suppliedPreviewWordCount;
+    const canJumpToPreviewSignIn = isPreview && !currentUser && !isEmptyPreview && previewWords !== null && previewWords >= 120;
     const estimateMinutes = (count: number | null) => count === null || count === 0 ? null : Math.ceil(count / READER_WORDS_PER_MINUTE);
     const readingMinutes = estimateMinutes(wordCount);
     const displayedWords = isPreview ? previewWords : wordCount;
@@ -3490,6 +3491,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     ) : (
                         <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{wordCountLabel}</span><i /><span>{isPreview ? 'Preview' : `${displayScrollPercent} complete`}</span></div>
                     )}
+                    {canJumpToPreviewSignIn && <a href="#reader-preview-sign-in-heading" className="reader-sign-in-preview-link mt-2 inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Jump to sign in for this chapter</a>}
                 </div>
                 {chapterContent.access !== 'AUTH_REQUIRED' && characterSnapshot?.context === characterContext && characterSnapshot.incomplete &&
                     <p role="status" className="mx-auto mb-2 max-w-prose text-sm">Some character guide entries couldn’t be shown. Available mentions still work.</p>}
@@ -3534,7 +3536,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} previewUnavailable={isEmptyPreview} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
+                    <ReaderSignInGate locked={false} headingId={canJumpToPreviewSignIn ? 'reader-preview-sign-in-heading' : undefined} previewUnavailable={isEmptyPreview} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
                         onReturnToStory={() => returnToStory(book.id)}
                         bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />

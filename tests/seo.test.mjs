@@ -91,11 +91,13 @@ test('server errors remain retryable, rather than becoming missing content', asy
   const result = await response('/book/story', { fetchJson: async () => { throw new Error('offline'); } });
   assert.equal(result.status, 503); assert.equal(result.headers['Retry-After'], '60');
 });
-test('an unavailable older chapter link offers a retry to that exact chapter', async () => {
+test('an unavailable older chapter link offers retry and the same story’s chapter list', async () => {
   const path = '/read/book/story/chapter/1';
   const offline = await response(path, { fetchJson: async () => { throw new Error('offline'); } });
   assert.equal(offline.status, 503);
-  assert.match(offline.body, /href="\/read\/book\/story\/chapter\/1">Try again<\/a>/);
+  assert.equal(offline.headers['Retry-After'], '60');
+  assert.match(offline.body, /href="\/read\/book\/story\/chapter\/1">Retry this chapter link<\/a>/);
+  assert.match(offline.body, /href="\/book\/story\?tab=chapters#published-chapters">View published chapters<\/a>/);
   const recovered = await response(path);
   assert.equal(recovered.status, 308);
   assert.equal(recovered.headers.Location, '/book/story/chapter/second');

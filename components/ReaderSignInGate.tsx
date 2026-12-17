@@ -6,6 +6,7 @@ import type { ReaderAuthView } from '../utils/readerAuthIntent';
 
 interface ReaderSignInGateProps {
     locked: boolean;
+    headingId?: string;
     previewUnavailable?: boolean;
     onRetryAccess?: (keyboard: boolean) => void;
     retryButtonRef?: React.Ref<HTMLButtonElement>;
@@ -19,6 +20,7 @@ interface ReaderSignInGateProps {
 
 export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     locked,
+    headingId: directHeadingId,
     previewUnavailable = false,
     onRetryAccess,
     retryButtonRef,
@@ -29,7 +31,8 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     storyHref,
     onReturnToStory,
 }) => {
-    const headingId = useId();
+    const generatedHeadingId = useId();
+    const headingId = directHeadingId ?? generatedHeadingId;
     const availableChapter = locked ? alternative : undefined;
     const fullChapter = availableChapter?.access === 'FULL';
     const checkAlternative = availableChapter?.access === 'UNKNOWN';
@@ -73,7 +76,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                 <LockClosedIcon className="w-6 h-6" />
             </div>
             <p className="reader-sign-in-gate-kicker">Continue reading on WordWeft</p>
-            <h2 id={headingId}>
+            <h2 id={headingId} tabIndex={directHeadingId ? -1 : undefined} className={directHeadingId ? "scroll-mt-[104px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" : undefined}>
                 {onRetryAccess ? 'Chapter access couldn’t be confirmed' : locked || previewUnavailable ? 'Sign in to read this chapter' : 'Sign in to keep reading'}
             </h2>
             <p id={`${headingId}-chapter`} className="[overflow-wrap:anywhere]">In <bdi dir="auto">{bookTitle}</bdi> · Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>
