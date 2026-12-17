@@ -52,7 +52,7 @@ const chapterPreviewParagraphs = content => {
     formatText: value => h(value).replace(inlineToken, token => inlineLinks.get(token) ?? token),
   };
   const renderNotes = notes => !notes.length ? '' : `<section class="seo-preview-footnotes" aria-label="Footnotes"><h2>Footnotes</h2><ol>${notes.map(({ id, number, note }) =>
-    `<li id="preview-footnote-${id}" value="${number}" tabindex="-1"><p dir="auto">${h(note)}</p><a href="#preview-note-ref-${id}">Back to footnote ${number}</a></li>`).join('')}</ol></section>`;
+    `<li id="preview-footnote-${id}" value="${number}" tabindex="-1"><p dir="auto">${h(note)}</p><a href="#preview-note-ref-${id}">Return to text at note ${number}</a></li>`).join('')}</ol></section>`;
   const renderChunks = chunks => {
     let result = '', pending = '';
     for (const chunk of chunks) {
