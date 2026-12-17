@@ -80,7 +80,7 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
                             value={previewChapterId ?? ''} onChange={event => onPreviewChapterChange(event.currentTarget.value)}>
                             <option value="">Before the first chapter</option>
                             {(chapters ?? []).map((chapter, index) => chapter.status === 'published' && typeof chapter.id === 'string' && chapter.id.trim() ? <option key={chapter.id} value={chapter.id} dir="auto">
-                                Chapter {(index + 1).toLocaleString()}: {(typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || 'Untitled chapter'}
+                                {!chapterRosterIncomplete && `Chapter ${(index + 1).toLocaleString()}: `}{(typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || 'Untitled chapter'}
                             </option> : null)}
                         </select>
                     </label>

@@ -17,12 +17,13 @@ type Visibility = 'PUBLIC'|'PRIVATE';
 // Additive contract shared with the reader's spoiler-aware character response.
 type PlanningCharacter = Character & { descriptionVisibility?:Visibility; goalVisibility?:Visibility; spoilerDetails?:string; spoilerChapterId?:string; aliases?:string[]; };
 interface CharacterListProps { bookId:string; ownerId?:string; readOnly?:boolean; compact?:boolean; }
-function characterRevealChapterLabel(chapter: Chapter, index: number) {
+function characterRevealChapterLabel(chapter: Chapter, index: number, orderKnown: boolean) {
     const title = typeof chapter.title === 'string' ? manuscriptPlainText(chapter.title.replaceAll('<', '&lt;')) : '';
+    if (!orderKnown) return title || 'Untitled chapter';
     return `Chapter ${index + 1}${title ? `: ${title}` : ''}`;
 }
-const characterRevealOptionLabel = (chapter: Chapter, index: number) =>
-    `From ${characterRevealChapterLabel(chapter,index)}${chapter.status==='scheduled'?' · scheduled, not yet released':chapter.status==='draft'?' · draft':''}`;
+const characterRevealOptionLabel = (chapter: Chapter, index: number, orderKnown: boolean) =>
+    `From ${characterRevealChapterLabel(chapter,index,orderKnown)}${chapter.status==='scheduled'?' · scheduled, not yet released':chapter.status==='draft'?' · draft':''}`;
 const revealFromStartLabel = 'Reader can choose to reveal from the start';
 const unavailableRevealLabel = 'Previously selected chapter · currently unavailable';
 const readableCharacter = (character: PlanningCharacter | null | undefined): character is PlanningCharacter =>
@@ -42,7 +43,7 @@ const aliasValidation = (aliases: string[]) => {
 };
 const hasCharacterDetails = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
 const emptyCharacter = {name:'',role:'',aliases:'',description:'',goal:'',imageUrl:'',imageFileId:'',descriptionVisibility:'PUBLIC' as Visibility,goalVisibility:'PRIVATE' as Visibility,spoilerDetails:'',spoilerChapterId:''};
-const Preview = CharacterPreview as React.ComponentType<{character:PlanningCharacter|null;isOpen:boolean;onClose:()=>void;previewChapterId?:string;onPreviewChapterChange?:(chapterId:string)=>void;chapters?:Chapter[];characters?:Character[]}>;
+const Preview = CharacterPreview as React.ComponentType<{character:PlanningCharacter|null;isOpen:boolean;onClose:()=>void;previewChapterId?:string;onPreviewChapterChange?:(chapterId:string)=>void;chapters?:Chapter[];chapterRosterIncomplete?:boolean;characters?:Character[]}>;
 export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnly=false,compact=false})=>{
     const {data:characterRecords,setData:setCharacters,loading,loadError,retry}=usePlanningCollection<PlanningCharacter>(bookId,useCallback(()=>api.getCharactersByBookId(bookId),[bookId,ownerId]));
     const characters=Array.isArray(characterRecords)?characterRecords.filter(readableCharacter):[];
@@ -69,7 +70,9 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [chapterAttempt,setChapterAttempt]=useState(0);
     const revealChapterSelect=useRef<HTMLSelectElement>(null);
     const [chapters,setChapters]=useState<Chapter[]>([]);
-    const [chapterCheck,setChapterCheck]=useState<{bookId:string;attempt:number;result:'loaded'|'failed'}|null>(null);
+    const [chapterCheck,setChapterCheck]=useState<{bookId:string;attempt:number;result:'loaded'|'failed';rosterIncomplete?:boolean}|null>(null);
+    const chapterOrderKnown = chapterCheck?.bookId === bookId && chapterCheck.attempt === chapterAttempt
+        && chapterCheck.result === 'loaded' && chapterCheck.rosterIncomplete === false;
     const [editing,setEditing]=useState<PlanningCharacter|'new'|null>(null);
     const [identityPasteWarnings,setIdentityPasteWarnings]=useState({name:false,role:false});
     const [prosePasteWarning,setProsePasteWarning]=useState<CharacterProseField|null>(null);
@@ -130,7 +133,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     useEffect(()=>{setEditing(null);setSelectedCharacter(null);setDeleteTarget(null);setDeleteError('');setSuccess('');setQuery('');setVisibility('all');setPreviewChapterId('');},[bookId,ownerId]);
     useEffect(()=>{
         let active=true;setChapters([]);setChapterError('');
-        api.getBookById(bookId).then(book=>{if(active){setChapters(book?.chapters||[]);setChapterCheck({bookId,attempt:chapterAttempt,result:'loaded'});}}).catch(()=>{if(active){setChapterError('Chapter choices could not load. Your selected reveal is kept.');setChapterCheck({bookId,attempt:chapterAttempt,result:'failed'});}});
+        api.getBookById(bookId).then(book=>{if(active){setChapters(book?.chapters||[]);setChapterCheck({bookId,attempt:chapterAttempt,result:'loaded',rosterIncomplete:!book || book.chapterRosterIncomplete});}}).catch(()=>{if(active){setChapterError('Chapter choices could not load. Your selected reveal is kept.');setChapterCheck({bookId,attempt:chapterAttempt,result:'failed'});}});
         return()=>{active=false;};
     },[bookId,chapterAttempt]);
     useEffect(()=>{setSaveError('');},[editing]);
@@ -171,9 +174,9 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         if(chapterCheck?.bookId!==bookId||chapterCheck.attempt!==chapterAttempt)return 'Checking reveal chapter…';
         if(chapterCheck.result==='failed')return 'Reveal chapter not verified';
         const index=chapters.findIndex(chapter=>chapter.id===gate);
-        if(index<0)return 'Hidden · reveal chapter unavailable';
+        if(index<0)return chapterOrderKnown ? 'Hidden · reveal chapter unavailable' : 'Hidden · reveal chapter not verified';
         const chapter=chapters[index];
-        const label=characterRevealChapterLabel(chapter,index);
+        const label=characterRevealChapterLabel(chapter,index,chapterOrderKnown);
         return chapter.status==='published' ? `Reveal from ${label}` : `Hidden until ${label} is published`;
     };
     const visibleCharacters=filterPlanningCharacters(readOnly?characters.map(publicCharacter):characters,query,visibility);
@@ -202,7 +205,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
             const spoilerAvailable=!draft.spoilerChapterId||(revealIndex>=0&&previewIndex>=revealIndex);
             const selectedRevealIndex=chapters.findIndex(chapter=>chapter.id===draft.spoilerChapterId);
             const selectedRevealLabel=!draft.spoilerChapterId?revealFromStartLabel
-                :selectedRevealIndex>=0?characterRevealOptionLabel(chapters[selectedRevealIndex],selectedRevealIndex):unavailableRevealLabel;
+                :selectedRevealIndex>=0?characterRevealOptionLabel(chapters[selectedRevealIndex],selectedRevealIndex,chapterOrderKnown):unavailableRevealLabel;
             return <><h4 className="text-xl font-serif font-bold mb-5">{editing==='new'?'New character':'Edit character'}</h4><div className="ww-planning-fields">
                 <div className="ww-planning-pair">{(['name','role'] as const).map(field=>{
                     const inputId=`${prefix}-${field}`;
@@ -242,7 +245,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                     aria-describedby={prosePasteWarning==='spoilerDetails'?proseWarningId('spoilerDetails'):undefined}
                     onPaste={event=>checkProsePaste(event,'spoilerDetails')}
                     onChange={event=>{setProsePasteWarning(null);update({...draft,spoilerDetails:event.target.value});}}/>{proseWarning('spoilerDetails',2000)}<label htmlFor={`${prefix}-reveal`}>Reveal spoiler details</label><select id={`${prefix}-reveal`} ref={revealChapterSelect} aria-describedby={`${prefix}-reveal-selected`} value={draft.spoilerChapterId} onChange={event=>update({...draft,spoilerChapterId:event.target.value})}>
-                    <option value="">{revealFromStartLabel}</option>{chapters.map((ch,index)=><option value={ch.id} key={ch.id}>{characterRevealOptionLabel(ch,index)}</option>)}
+                    <option value="">{revealFromStartLabel}</option>{chapters.map((ch,index)=><option value={ch.id} key={ch.id}>{characterRevealOptionLabel(ch,index,chapterOrderKnown)}</option>)}
                     {draft.spoilerChapterId&&selectedRevealIndex<0&&<option value={draft.spoilerChapterId}>{unavailableRevealLabel}</option>}
                 </select><small id={`${prefix}-reveal-selected`} className="[overflow-wrap:anywhere]">Selected: <bdi dir="auto">{selectedRevealLabel}</bdi></small><small>Spoilers tied to an unreleased chapter stay hidden until it’s published. Private fields stay hidden; spoiler details require the reader to choose Reveal.</small></div>
                 {chapterError&&<div className="ww-studio-alert" role="alert">{chapterError}<button type="button" onClick={event=>{
@@ -254,7 +257,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                     setChapterAttempt(value=>value+1);
                 }}>Retry chapter choices</button></div>}
                 <ImageUpload value={draft.imageUrl} onChange={(url,fileId)=>update({...draft,imageUrl:url,imageFileId:fileId||''})} label="Portrait (optional)" aspectRatio={1} cropShape="circle" disabled={!!busyAction} onBusyChange={setIsImageUploading}/>
-                <details className="ww-planning-preview"><summary>Public reader preview</summary><div className="ww-planning-field mt-3"><label htmlFor={`${prefix}-preview-chapter`}>Preview reading context</label><select id={`${prefix}-preview-chapter`} value={previewChapterId} onChange={event=>setPreviewChapterId(event.target.value)}><option value="">Before a chapter reveal</option>{chapters.map((ch,index)=>ch.status==='published'?<option key={ch.id} value={ch.id}>{characterRevealChapterLabel(ch,index)}</option>:null)}</select></div><h5 dir="auto">{draft.name||'Character name'}</h5><p dir="auto">{draft.role}</p>{draft.descriptionVisibility==='PUBLIC'&&draft.description&&<><h5>Background</h5><p dir="auto">{draft.description}</p></>}{draft.goalVisibility==='PUBLIC'&&draft.goal&&<><h5>Current goal</h5><p dir="auto">{draft.goal}</p></>}{draft.spoilerDetails&&(spoilerAvailable?<details><summary>Reveal spoiler details</summary><p dir="auto">{draft.spoilerDetails}</p></details>:<p>Spoiler details are hidden in this chapter context.</p>)}{draft.descriptionVisibility==='PRIVATE'&&draft.goalVisibility==='PRIVATE'&&<p>Background and goal are private.</p>}</details>
+                <details className="ww-planning-preview"><summary>Public reader preview</summary><div className="ww-planning-field mt-3"><label htmlFor={`${prefix}-preview-chapter`}>Preview reading context</label><select id={`${prefix}-preview-chapter`} value={previewChapterId} onChange={event=>setPreviewChapterId(event.target.value)}><option value="">Before a chapter reveal</option>{chapters.map((ch,index)=>ch.status==='published'?<option key={ch.id} value={ch.id}>{characterRevealChapterLabel(ch,index,chapterOrderKnown)}</option>:null)}</select></div><h5 dir="auto">{draft.name||'Character name'}</h5><p dir="auto">{draft.role}</p>{draft.descriptionVisibility==='PUBLIC'&&draft.description&&<><h5>Background</h5><p dir="auto">{draft.description}</p></>}{draft.goalVisibility==='PUBLIC'&&draft.goal&&<><h5>Current goal</h5><p dir="auto">{draft.goal}</p></>}{draft.spoilerDetails&&(spoilerAvailable?<details><summary>Reveal spoiler details</summary><p dir="auto">{draft.spoilerDetails}</p></details>:<p>Spoiler details are hidden in this chapter context.</p>)}{draft.descriptionVisibility==='PRIVATE'&&draft.goalVisibility==='PRIVATE'&&<p>Background and goal are private.</p>}</details>
             </div>{saveError&&<p role="alert" className="ww-studio-alert ww-character-save-error">{saveError}</p>}<div className="ww-planning-actions"><button disabled={!!busyAction||isImageUploading} onClick={event=>{restoreOnCancel.current=event.detail===0;setEditing(null);}}>Cancel</button><button className="primary" disabled={!draft.name.trim()||!!aliasError||!!busyAction||isImageUploading} onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':isImageUploading?'Uploading portrait…':'Save character'}</button></div></>;
         }}</PlanningDraftForm>}
         {!editing&&!loading&&!loadError&&!rosterIncomplete&&!characters.length&&<div className="ww-tool-empty"><span>Cast</span><h4 ref={emptyCharacterHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2">{readOnly ? 'No character profiles have been shared yet.' : 'Who carries this story?'}</h4><p>{readOnly ? 'You can still read the story without a character guide.' : 'Start with the person whose choices move the plot. Their details can evolve as you write.'}</p>{!readOnly&&ownerId&&<button ref={firstCharacterRef} onClick={()=>{editOrigin.current='empty';setEditing('new');}}>Create the first character →</button>}</div>}
@@ -275,7 +278,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         {query.trim()&&queryComposing===null&&visibleCharacters.length>0&&<p id={`${prefix}-search-help`} className="ww-planning-help">Press Enter to go to the first matching character.</p>}
         {!loading&&!loadError&&!!characters.length&&!visibleCharacters.length&&<p ref={noCharacterMatches} tabIndex={-1} className="ww-planning-no-results rounded-sm focus-visible:outline focus-visible:outline-2" role="status">No characters match your search. <button type="button" onClick={event=>{composingQuery.current=false;setQueryComposing(null);setQuery('');setVisibility('all');if(event.detail===0)characterSearchRef.current?.focus();}}>Clear filters</button></p>}
         <div className="ww-story-tool-grid ww-planning-action-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{visibleCharacters.map((char,index)=><article key={char.id} className="ww-arrive-quiet p-4 bg-card-bg dark:bg-dark-card-bg border border-border dark:border-dark-border rounded-2xl shadow-sm"><div className="flex flex-wrap items-start gap-x-4 gap-y-2"><CharacterAvatar name={decodeDisplayEntities(char.name)} imageUrl={char.imageUrl} size="md" className="ww-planning-card-avatar"/><div className="min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere]"><h4 ref={node=>{if(node)characterHeadings.current.set(char.id,node);else characterHeadings.current.delete(char.id);if(index===0)firstCharacterMatch.current=node;}} tabIndex={-1} dir="auto" className="text-start font-bold text-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{decodeDisplayEntities(char.name)}</h4><p dir="auto" className="text-start text-sm text-primary font-medium dark:text-[var(--studio-blue,var(--ww-ink))]">{char.role}</p></div></div>{char.aliases?.length>0&&<p className="ww-planning-aliases">Also known as {char.aliases.map((alias, aliasIndex) => <React.Fragment key={aliasIndex}>{aliasIndex > 0 && ', '}<bdi dir="auto">{decodeDisplayEntities(alias)}</bdi></React.Fragment>)}</p>}{!readOnly&&<div className="ww-planning-badges">{hasCharacterDetails(char.description) && <span>Background · {char.descriptionVisibility==='PRIVATE'?'Private':'Public'}</span>}{hasCharacterDetails(char.goal) && <span>Goal · {char.goalVisibility==='PUBLIC'?'Public':'Private'}</span>}{!hasCharacterDetails(char.description) && !hasCharacterDetails(char.goal) && <span>No background or goal added</span>}{char.spoilerDetails&&<span>Spoiler · {spoilerTiming(char)}</span>}</div>}<p className="mt-3 text-sm whitespace-pre-wrap line-clamp-3">{char.description}</p>{!readOnly&&char.goal&&<p className="mt-2 text-xs"><strong>Goal:</strong> {char.goal}</p>}<div className="ww-planning-card-actions"><button onClick={()=>{setRosterPreviewChapterId('');setSelectedCharacter(publicCharacter(char));}}>{readOnly?'View character':'Public preview'}</button>{!readOnly&&ownerId&&<><button disabled={!!editing||!!busyAction} onClick={event=>{editOrigin.current=event.currentTarget;setEditing(char);setSuccess('');}}>Edit</button><button disabled={char.id===editingCharacterId||!!busyAction} onClick={()=>{if(char.id===editingCharacterId)return;setDeleteError('');setDeleteTarget(char);}}>Delete</button></>}</div>{char.id===editingCharacterId&&<p className="ww-planning-help">Finish or cancel this edit before deleting this character.</p>}</article>)}</div>
-        <Preview character={selectedCharacter} isOpen={!!selectedCharacter} onClose={()=>setSelectedCharacter(null)} previewChapterId={rosterPreviewChapterId || undefined} onPreviewChapterChange={!readOnly && ownerId ? setRosterPreviewChapterId : undefined} chapters={chapters} characters={characters}/>
+        <Preview character={selectedCharacter} isOpen={!!selectedCharacter} onClose={()=>setSelectedCharacter(null)} previewChapterId={rosterPreviewChapterId || undefined} onPreviewChapterChange={!readOnly && ownerId ? setRosterPreviewChapterId : undefined} chapters={chapters} chapterRosterIncomplete={!chapterOrderKnown} characters={characters}/>
         <ConfirmDialog isOpen={!!deleteTarget} title="Delete character?" message={<>
             “<bdi dir="auto">{deleteTarget?.name || 'This character'}</bdi>” will be permanently removed from this story.
             {deleteTarget?.role?.trim() && <span className="mt-2 block">Role: <strong><bdi dir="auto">{deleteTarget.role.trim()}</bdi></strong></span>}

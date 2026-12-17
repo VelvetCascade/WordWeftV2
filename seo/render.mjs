@@ -6,12 +6,12 @@ const publicNavigation = [
   ['/', 'WordWeft'], ['/category', 'Browse stories'], ['/writing-tools', 'Writing tools'],
   ['/features', 'Features'], ['/auth', 'Sign in'],
 ];
-const navigation = (currentPath, currentLocation) => `<nav class="seo-public-nav" aria-label="Main navigation">${publicNavigation.map(([href, label]) => {
+const navigation = (currentPath, currentLocation, signInHref = '/auth') => `<nav class="seo-public-nav" aria-label="Main navigation">${publicNavigation.map(([href, label]) => {
   const current = href === currentPath ? 'page' : href === currentLocation ? 'location' : '';
-  return `<a href="${href}"${current ? ` aria-current="${current}" class="font-bold underline underline-offset-4"` : ''}>${label}</a>`;
+  return `<a href="${h(href === '/auth' ? signInHref : href)}"${current ? ` aria-current="${current}" class="font-bold underline underline-offset-4"` : ''}>${label}</a>`;
 }).join('')}</nav>`;
 const footer = `<footer class="seo-related">${primaryDiscoveryLinks.map(link => `<a href="${link.href}">${h(link.label)}</a>`).join('')}<a href="/about">About</a><a href="/contact">Contact</a><a href="/terms">Terms of Service</a><a href="/privacy">Privacy</a><a href="/safety">Safety</a></footer>`;
-export const wrapPublic = (body, currentPath, currentLocation) => `<a class="seo-skip-link" href="#main-content">Skip to main content</a>` + navigation(currentPath, currentLocation) + `<main id="main-content" tabindex="-1" class="seo-landing">${body}</main>` + footer;
+export const wrapPublic = (body, currentPath, currentLocation, signInHref) => `<a class="seo-skip-link" href="#main-content">Skip to main content</a>` + navigation(currentPath, currentLocation, signInHref) + `<main id="main-content" tabindex="-1" class="seo-landing">${body}</main>` + footer;
 const paragraphs = (text, { preserveLines = false, preserveHardBreaks = false, direction = 'auto', formatText = h } = {}) => {
   const source = String(text || '');
   const paragraphTag = direction === 'rtl' ? '<p dir="rtl">' : direction === 'ltr' ? '<p dir="ltr">' : '<p dir="auto">';
@@ -420,8 +420,9 @@ const chapterDisplayTitle = (chapter, index, numberUnconfirmed) => {
     ? plainText(publicChapterTitle(chapter, index).replaceAll('<', '&lt;')) : '';
   return authoredTitle || (numberUnconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString('en')}`);
 };
+const chapterAuthQuery = (book, chapter) => new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
 const readerGate = (book, chapters, chapter, locked, previewUnavailable, listedTitle) => {
-  const returnQuery = new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
+  const returnQuery = chapterAuthQuery(book, chapter);
   const signIn = '/auth?' + returnQuery;
   returnQuery.set('view', 'signup');
   const signUp = '/auth?' + returnQuery;
@@ -531,7 +532,7 @@ export function renderPublicBody(route, data, { reviewsRequested = false } = {})
     };
     const locateChapter = index > 0
       ? `<noscript class="seo-locate-chapter"><a class="seo-chapter-jump" href="${bookPath(book.id)}?tab=chapters#${segment(publishedChapterAnchor(chapter.id))}">Find this chapter in the list</a></noscript>` : '';
-    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><span>Back to story: <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></span></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}${book.ageRating === 'TEEN_13' ? ' <span class="age-rating-badge age-rating-teen_13 ml-2">Teen 13+</span>' : ''}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${longPreview || longLockedNotes ? `<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">${longLockedNotes ? 'Jump past content notes to reading options' : 'Jump to sign in for this chapter'}</a></p></noscript>` : ''}${chapters.length > 1 || longPreview ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside class="seo-content-notes" aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article class="seo-manuscript">${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}${longPreview ? `<a href="${bookPath(book.id)}">Story overview</a>` : ''}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`);
+    return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><span>Back to story: <bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></span></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}${book.ageRating === 'TEEN_13' ? ' <span class="age-rating-badge age-rating-teen_13 ml-2">Teen 13+</span>' : ''}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${longPreview || longLockedNotes ? `<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">${longLockedNotes ? 'Jump past content notes to reading options' : 'Jump to sign in for this chapter'}</a></p></noscript>` : ''}${chapters.length > 1 || longPreview ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside class="seo-content-notes" aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article class="seo-manuscript">${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}${longPreview ? `<a href="${bookPath(book.id)}">Story overview</a>` : ''}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`, undefined, undefined, '/auth?' + chapterAuthQuery(book, chapter));
   }
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
   const storyDisclaimer = paragraphs(authoredProseSource(book.customDisclaimer), { preserveLines: true });

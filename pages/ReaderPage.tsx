@@ -109,6 +109,24 @@ function ReaderCommentCount({ id, value }: { id: string; value: string }) {
     </p>;
 }
 const EMPTY_READER_CHARACTERS: Character[] = [];
+const readingDetailsTrail = (block: Element) => {
+    const trail: HTMLDetailsElement[] = [];
+    for (let detail = block.closest('details'); detail; detail = detail.parentElement?.closest('details') ?? null) {
+        if (!detail.querySelector(':scope > summary')?.contains(block)) trail.unshift(detail);
+    }
+    return trail;
+};
+const readingDetailsFingerprint = (block: Element, trail: HTMLDetailsElement[]) => {
+    // Keep chapter text out of browser history. Key the open chain to the
+    // same authored heading and passage, not just a reusable paragraph ID.
+    const material = JSON.stringify([
+        normalizePassage(block.firstElementChild?.textContent ?? ''),
+        trail.map(detail => [detail.id, normalizePassage(detail.querySelector(':scope > summary')?.textContent ?? '')]),
+    ]);
+    let hash = 2166136261;
+    for (let index = 0; index < material.length; index += 1) hash = Math.imul(hash ^ material.charCodeAt(index), 16777619);
+    return hash >>> 0;
+};
 const rangeIncludesHiddenSpoiler = (range: Range | undefined, manuscript: HTMLElement | null) => !!range && !range.collapsed && !!manuscript &&
     Array.from(manuscript.querySelectorAll('[data-revealed="false"].spoiler-text')).some(node => range.intersectsNode(node));
 const readerQuoteRange = (selection: Selection | null, manuscript: HTMLElement | null) => {
@@ -896,7 +914,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
-    type HistoryPassage = { path: string; chapterId: string; width: number; layout?: string; id: string; top: number; textOffset: number | null; textTop: number | null };
+    type HistoryPassage = { path: string; chapterId: string; width: number; layout?: string; id: string; top: number; textOffset: number | null; textTop: number | null; nativeDetailsKey?: number };
     const historyReadingPlace = useRef<{ x: number; y: number; path: string; handled: boolean; passage?: HistoryPassage } | null | undefined>(undefined);
     useLayoutEffect(() => {
         if (historyReadingPlace.current === undefined) {
@@ -1281,11 +1299,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 return;
             }
             const paragraph = anchor.element.firstElementChild;
+            const trail = readingDetailsTrail(anchor.element);
+            const nativeDetailsKey = trail.length && trail.every(detail => detail.open) ? readingDetailsFingerprint(anchor.element, trail) : undefined;
             const passage: HistoryPassage = {
                 path: routePath(), chapterId: chapterContent.chapterId, width: window.innerWidth, layout: readerHistoryLayout,
                 id: anchor.element.id, top: anchor.top,
                 textOffset: anchor.text && paragraph instanceof HTMLParagraphElement ? readerTextOffset(paragraph, anchor.text) : null,
-                textTop: anchor.text?.top ?? null,
+                textTop: anchor.text?.top ?? null, nativeDetailsKey,
             };
             updateHistoryState({ wordWeftReaderPassage: passage });
         };
@@ -1924,18 +1944,27 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             place.handled = true;
             const passage = place.passage;
             if (passage?.path === place.path && passage.chapterId === chapterContent.chapterId
-                && (passage.width !== window.innerWidth || (typeof passage.layout === 'string' && passage.layout !== readerHistoryLayout))
                 && /^paragraph-\d+$/.test(passage.id)) {
                 const block = document.getElementById(passage.id);
                 if (block && moodContentRef.current?.contains(block)) {
-                    const paragraph = block.firstElementChild;
-                    const textTop = passage.textOffset !== null && paragraph instanceof HTMLParagraphElement
-                        ? readerTextTopAtOffset(paragraph, passage.textOffset) : null;
-                    const delta = textTop !== null && Number.isFinite(passage.textTop)
-                        ? textTop - passage.textTop! : block.getBoundingClientRect().top - passage.top;
-                    if (Number.isFinite(delta)) {
-                        window.scrollBy({ top: delta, behavior: 'instant' });
-                        return;
+                    const trail = readingDetailsTrail(block);
+                    const closed = trail.filter(detail => !detail.open);
+                    const matching = trail.length > 0 && passage.nativeDetailsKey !== undefined
+                        && passage.nativeDetailsKey === readingDetailsFingerprint(block, trail);
+                    const reopening = closed.length > 0 && matching;
+                    if (reopening) closed.forEach(detail => { detail.open = true; });
+                    const layoutChanged = passage.width !== window.innerWidth
+                        || (typeof passage.layout === 'string' && passage.layout !== readerHistoryLayout);
+                    if ((reopening || !closed.length) && (matching || layoutChanged)) {
+                        const paragraph = block.firstElementChild;
+                        const textTop = passage.textOffset !== null && paragraph instanceof HTMLParagraphElement
+                            ? readerTextTopAtOffset(paragraph, passage.textOffset) : null;
+                        const delta = textTop !== null && Number.isFinite(passage.textTop)
+                            ? textTop - passage.textTop! : block.getBoundingClientRect().top - passage.top;
+                        if (Number.isFinite(delta)) {
+                            window.scrollBy({ top: delta, behavior: 'instant' });
+                            return;
+                        }
                     }
                 }
             }
