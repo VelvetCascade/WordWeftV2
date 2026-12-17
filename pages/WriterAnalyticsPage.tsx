@@ -553,6 +553,24 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         });
         return () => cancelAnimationFrame(frame);
     }, [isLoading, storyUnavailable]);
+    const deliveredAnalyticsFragment = React.useRef('');
+    useEffect(() => {
+        if (isLoading || loadedBookId !== selectedBookId || isCurrentHistoryTraversal()) return;
+        const fragment = window.location.hash;
+        if (!['#chapter-journey-heading', '#reader-momentum-heading', '#reader-sources-heading'].includes(fragment)) return;
+        const locationKey = window.location.pathname + window.location.search + fragment;
+        if (deliveredAnalyticsFragment.current === locationKey) return;
+        const frame = requestAnimationFrame(() => {
+            if (window.location.pathname + window.location.search + window.location.hash !== locationKey) return;
+            const active = document.activeElement;
+            deliveredAnalyticsFragment.current = locationKey;
+            if (active !== document.body && active?.id !== 'ww-story-statistics-heading' && active?.id !== 'main-content') return;
+            const heading = document.getElementById(fragment.slice(1));
+            heading?.focus({ preventScroll: true });
+            heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [isLoading, loadedBookId, selectedBookId]);
     const allStoriesParams = new URLSearchParams(window.location.search);
     allStoriesParams.delete('book');
     const allStoriesHref = `/write/analytics${allStoriesParams.size ? `?${allStoriesParams}` : ''}`;
