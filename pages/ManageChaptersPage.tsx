@@ -2077,9 +2077,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             {/* Delete Book Confirmation */}
             <ConfirmDialog
                 isOpen={showDeleteBookConfirm}
-                title="Delete Book"
-                message={`Are you sure you want to delete "${book.title}"? This will permanently remove the book, all its chapters, and all associated data (reviews, comments, reading progress). This action cannot be undone.`}
-                confirmLabel="Delete Book"
+                title="Delete story?"
+                message={<>Deleting “<bdi dir="auto">{workspaceStoryTitle}</bdi>” permanently removes the story, all its chapters, and its reviews, comments, and reading progress. This action cannot be undone.</>}
+                confirmLabel="Delete story"
                 processingLabel="Deleting story…"
                 isProcessing={pendingAction === 'delete-book'}
                 error={deleteBookError}
