@@ -681,7 +681,16 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                     <span id="ac-reason-paste" role="status">Nothing was pasted. Decision reasons can be up to {number(REPORT_REASON_MAX)} characters.</span>
                     <button type="button" disabled={saving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
                       setReasonPasteBlocked(false);
-                      reviewReasonField.current?.focus({ preventScroll: true });
+                      const field = reviewReasonField.current;
+                      field?.focus({ preventScroll: true });
+                      if (field) requestAnimationFrame(() => {
+                        if (!field.isConnected || document.activeElement !== field) return;
+                        const box = field.getBoundingClientRect();
+                        const viewport = window.visualViewport;
+                        const top = (viewport?.offsetTop ?? 0) + 12;
+                        const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
+                        if (box.top < top || box.bottom > bottom) field.scrollIntoView({ block: 'center', behavior: 'instant' });
+                      });
                     }}>Dismiss paste warning</button>
                   </p>}
                   <div><button type="button" className="ac-primary aria-disabled:opacity-60 aria-disabled:cursor-wait" disabled={reason.trim().length < 10} aria-disabled={saving || undefined} aria-describedby={[reviewContextId, saving ? "ac-review-progress" : reviewError ? "ac-review-error" : ""].filter(Boolean).join(" ")} onClick={event => void review(report.id, 'RESOLVED', event.currentTarget, event.detail === 0)}><CheckCircle2 size={16} /> Resolve</button>

@@ -52,6 +52,8 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
     if (!retryRequested) return;
     if (isLoading) retrySeenLoading.current = true;
     else if (retrySeenLoading.current) {
+      // Wait for the fallback format to render before focusing its first book.
+      if (!loadError && availableKey && !catalog[activeGroup].length) return;
       retrySeenLoading.current = false;
       setRetryRequested(false);
       const trigger = keyboardRetryTrigger.current;
@@ -72,7 +74,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
         }
       }
     }
-  }, [isLoading, loadError, retryRequested]);
+  }, [isLoading, loadError, retryRequested, activeGroup, availableKey, catalog]);
   const section = useRef<HTMLElement>(null);
   const currentBooks = catalog[activeGroup].map(book => ({
     ...book,
