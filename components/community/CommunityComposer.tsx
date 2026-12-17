@@ -408,7 +408,9 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (pending || draftCircleBlocked || chapterAttachmentBlocked || unconfirmedCircleId) return;
     const keyboard = (event.nativeEvent as SubmitEvent).submitter?.matches(':focus-visible') ?? false;
-    const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice, pollOptions: editing.pollOptions.map(option => option.text) } : draft);
+    const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice } : draft);
+    // Editing changes text and warnings, not the published poll options or attachment.
+    if (editing) delete validation.pollOptions;
     if (!editing && !allowed.includes(draft.type)) validation.type = 'Choose a format supported by this circle.';
     setErrors(validation); setError('');
     if (Object.keys(validation).length) return;

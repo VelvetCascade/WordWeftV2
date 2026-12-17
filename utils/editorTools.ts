@@ -24,7 +24,10 @@ export function editorOutline(doc: ProseNode): OutlineEntry[] {
     const outline: OutlineEntry[] = [];
     let scene = 1;
     doc.descendants((node, position) => {
-        if (node.type.name === 'heading') outline.push({ position: position + 1, label: node.textContent || 'Untitled heading', kind: 'heading', level: node.attrs.level });
+        if (node.type.name === 'heading') {
+            const label = node.textBetween(0, node.content.size, '', leaf => leaf.type.name === 'hardBreak' ? ' ' : (leaf.type.spec.leafText?.(leaf) ?? '')).trim();
+            outline.push({ position: position + 1, label: label || 'Untitled heading', kind: 'heading', level: node.attrs.level });
+        }
         if (node.type.name === 'horizontalRule') outline.push({ position, label: `Scene ${++scene}`, kind: 'scene' });
     });
     return outline;
