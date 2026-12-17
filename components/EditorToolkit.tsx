@@ -448,7 +448,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         editor.view.dispatch(replaceEditorMatches(editor.state, selected, replacement));
         setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced. Undo restores your words.`);
         setConfirmAll(false);
-        if (receiptOrigin !== undefined) revealReplacementReceipt(receiptOrigin);
+        if (!all || receiptOrigin !== undefined) revealReplacementReceipt(receiptOrigin);
     };
     return <div className="rte-navigation" onKeyDown={event => {
         if (panel === 'find' && event.key === 'Escape' && !event.defaultPrevented

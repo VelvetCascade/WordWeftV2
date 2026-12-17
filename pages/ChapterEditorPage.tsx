@@ -1905,7 +1905,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             {smartPasteContent && !showSmartPasteToast && (
                 <SmartPasteAssistant 
                     isOpen={true}
-                    suspended={isPreviewOpen}
+                    suspended={isPreviewOpen || showDemoModal}
                     text={smartPasteContent}
                     existingCharacters={characters}
                     onClose={() => { setSmartPasteContent(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('.rte-content[contenteditable=true]')?.focus()); }}

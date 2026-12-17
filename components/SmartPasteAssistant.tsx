@@ -38,6 +38,22 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
     }, [error]);
     const done = useRef<HTMLButtonElement>(null);
     const dialogRef = useDialog(isOpen && !suspended, onClose, !isProcessing);
+    const closeButton = useRef<HTMLButtonElement>(null);
+    const tourButton = useRef<HTMLButtonElement>(null);
+    const returnToTourButton = useRef(false);
+    useEffect(() => {
+        if (!isOpen) { returnToTourButton.current = false; return; }
+        if (suspended || !returnToTourButton.current) return;
+        const frame = requestAnimationFrame(() => {
+            returnToTourButton.current = false;
+            const active = document.activeElement;
+            if (active === document.body || active === dialogRef.current || active === closeButton.current) {
+                tourButton.current?.focus({ preventScroll: true });
+                tourButton.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [isOpen, suspended, dialogRef]);
     useEffect(() => {
         if (!isOpen || suspended || !successMessage) return;
         const focus = document.activeElement;
@@ -76,7 +92,7 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Smart Paste Assistant" tabIndex={-1} className="ww-editor-smart-paste bg-white dark:bg-dark-surface w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden relative flex flex-col scale-100 animate-in zoom-in-95 duration-200">
                 {/* Header */}
                 <div className="bg-gradient-to-r from-accent/20 to-primary/20 p-6 flex flex-col items-center border-b border-gray-100 dark:border-dark-border text-center relative">
-                    <button onClick={onClose} disabled={isProcessing} aria-label="Close smart paste assistant" className="absolute top-4 right-4 p-2 rounded-full hover:bg-black/10 transition-colors">
+                    <button ref={closeButton} onClick={onClose} disabled={isProcessing} aria-label="Close smart paste assistant" className="absolute top-4 right-4 p-2 rounded-full hover:bg-black/10 transition-colors">
                         <XMarkIcon className="w-5 h-5 text-gray-700 dark:text-gray-300" />
                     </button>
                     <div className="w-14 h-14 rounded-full bg-white dark:bg-dark-surface-alt shadow-sm flex items-center justify-center mb-3">
@@ -116,7 +132,10 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
 
 
                             {/* Help / Demo Section */}
-                            <button type="button" className="mt-2 bg-primary/5 border border-primary/20 rounded-xl p-4 flex gap-4 items-center cursor-pointer hover:bg-primary/10 transition-colors text-left" disabled={isProcessing} onClick={onShowDemo}>
+                            <button type="button" className="mt-2 bg-primary/5 border border-primary/20 rounded-xl p-4 flex gap-4 items-center cursor-pointer hover:bg-primary/10 transition-colors text-left" ref={tourButton} disabled={isProcessing} onClick={event => {
+                                returnToTourButton.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                                onShowDemo();
+                            }}>
                                 <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
                                     <BookOpenIcon className="w-5 h-5 text-primary" />
                                 </div>

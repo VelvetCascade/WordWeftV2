@@ -512,7 +512,7 @@ const readerAuthorNotes = (storyNote, chapterNote) => {
 };
 
 
-export function renderPublicBody(route, data, { linkedPassageIndex = null, discussionRequested = false, reviewsRequested = false, chaptersRequested = false, shelfPreviewRequested = false, previewRetryRequested = false } = {}) {
+export function renderPublicBody(route, data, { linkedPassageIndex = null, discussionRequested = false, reviewsRequested = false, chaptersRequested = false, storyGuideTab = null, shelfPreviewRequested = false, previewRetryRequested = false } = {}) {
   if (route.kind === 'catalog') {
     const genre = route.value ? `<bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi>` : '';
     const label = genre ? (route.filter === 'tag' ? `Stories tagged ${genre}` : `${genre} stories`) : 'Stories and novels';
@@ -659,7 +659,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
   const summarySource = authoredProseSource(book.summary);
   const descriptionSource = authoredProseSource(book.description);
   const summary = paragraphs(summarySource, { preserveLines: true });
-  const longOverviewReadingJump = !chaptersRequested && !reviewsRequested
+  const longOverviewReadingJump = !chaptersRequested && !reviewsRequested && storyGuideTab !== 'characters' && storyGuideTab !== 'story-bible'
     && chapters.length === 1 && plainText(summarySource).length > 320;
   const overviewReadingShortcut = longOverviewReadingJump
     ? '<noscript><p><a class="seo-chapter-jump" href="#seo-story-reading-options">Jump to reading options</a></p></noscript>' : '';
@@ -679,6 +679,10 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
   const reviewsFallback = reviewsRequested
     ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-story-reviews-heading"><h2 id="seo-story-reviews-heading">Reviews need JavaScript</h2><p>Enable JavaScript and reload this page to read reviews. You can still browse this story’s published chapters.</p><a class="seo-chapter-jump" href="${bookPath(book.id)}?tab=chapters#published-chapters">View published chapters</a></aside></noscript>`
     : '';
+  const storyGuideLabel = storyGuideTab === 'characters' ? 'Character guide' : storyGuideTab === 'story-bible' ? 'Story Bible' : '';
+  const storyGuideFallback = storyGuideLabel
+    ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-story-guide-help"><h2 id="seo-story-guide-help">${storyGuideLabel} needs JavaScript</h2><p>Enable JavaScript and reload to open this guide. You can still browse this story’s published chapters.</p><a class="seo-chapter-jump" href="#published-chapters">View published chapters</a></aside></noscript>`
+    : '';
   const storyTags = links(book.tags, 'tag');
   const aiDisclosure = book.isAIGenerated === true
     ? ' <span class="age-rating-badge ml-2" title="This book contains AI-generated content or structure.">Contains AI Content</span>'
@@ -690,7 +694,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
   });
   const chapterLabelPrefix = (ch, index) => titleFrequency.get(listedTitle(ch, index)) > 1
     ? [`chapter-number-${segment(ch.id)}`, `Chapter ${(index + 1).toLocaleString('en')}:`] : null;
-  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p>${overviewReadingShortcut}<p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}${aiDisclosure}</p>${reviewsFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${overviewReadingOptions}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
+  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p>${overviewReadingShortcut}<p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}${aiDisclosure}</p>${reviewsFallback}${storyGuideFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${overviewReadingOptions}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
     const prefix = chapterLabelPrefix(ch, index);
     return `<li><a id="${h(publishedChapterAnchor(ch.id))}" href="${chapterPath(book.id, ch.id)}" aria-labelledby="${prefix ? h(prefix[0]) + ' ' : ''}chapter-title-${h(segment(ch.id))}" aria-describedby="chapter-access-${h(segment(ch.id))}"><span>${prefix ? `<span id="${h(prefix[0])}" class="sr-only">${h(prefix[1])}</span>` : ''}<bdi id="chapter-title-${h(segment(ch.id))}" dir="auto">${h(listedTitle(ch, index))}</bdi> <span id="chapter-access-${h(segment(ch.id))}" class="seo-chapter-access">${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></span></a></li>`;
   }).join('')}</${chapterList}></section>`);
@@ -883,7 +887,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.
     if (route.filter === 'tag' && route.page === 1 && data.books.length < 3) meta.index = false;
-    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { linkedPassageIndex, discussionRequested: route.kind === 'chapter' && url.searchParams.get('discussion') === 'all', reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', previewRetryRequested: route.kind === 'chapter' && url.searchParams.get('previewRetry') === '1', shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
+    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { linkedPassageIndex, discussionRequested: route.kind === 'chapter' && url.searchParams.get('discussion') === 'all', reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', storyGuideTab: route.kind === 'book' ? url.searchParams.get('tab') : null, chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', previewRetryRequested: route.kind === 'chapter' && url.searchParams.get('previewRetry') === '1', shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
   } catch (failure) {
     if (failure?.status === 404 || failure?.status === 403) return error(404, 'Page unavailable', 'This content is not publicly available.');
     // An upstream outage does not establish that the requested content is gone.
