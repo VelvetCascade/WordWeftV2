@@ -114,6 +114,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         return()=>{window.removeEventListener('popstate',sync);window.removeEventListener('wordweft:navigate',sync);};
     },[]);
     const firstSceneTrigger = useRef<HTMLButtonElement>(null);
+    const sceneViewControls = useRef<HTMLDivElement>(null);
     const editingTrigger = useRef<{ element: HTMLElement; firstScene: boolean } | null>(null);
     const rememberEditingTrigger = () => {
         const active = document.activeElement;
@@ -144,8 +145,10 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         if (next === 'timeline') params.set('view', 'timeline');
         else params.delete('view');
         const preservedFilters = { bookId, ownerId, query, chapterFilter, characterFilter };
+        const sceneId = editing && editing !== 'new' ? editing.id : undefined;
         navigatePath(`${location.pathname}?${params}`, false, () => {
-            updateHistoryState({ wordWeftSceneFilters: preservedFilters });
+            updateHistoryState({ wordWeftSceneFilters: preservedFilters,
+                wordWeftSceneEditView: sceneId ? { bookId, ownerId, sceneId, view: next } : undefined });
         });
     };
     const setFilter = (patch: Partial<Pick<SceneFilters, 'query' | 'chapterFilter' | 'characterFilter'>>) => setSceneFilters(previous => ({
@@ -317,9 +320,21 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
             onCompositionStart={event => { composingSceneSearch.current = true; setSceneSearchDraft(event.currentTarget.value); }}
             onCompositionEnd={event => { composingSceneSearch.current = false; setQuery(event.currentTarget.value); setSceneSearchDraft(null); }}
             onChange={event => { if (composingSceneSearch.current) setSceneSearchDraft(event.currentTarget.value); else setQuery(event.currentTarget.value); }}/></label>{sceneSearchDraft === null && query && <button type="button" aria-label={revealOnlyFilters ? 'Clear reveal search' : 'Clear scene search'} className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-4" onClick={() => { setQuery(''); sceneSearchInput.current?.focus(); }}>Clear</button>}</div><label htmlFor={`${prefix}-chapter-filter`}>Chapter<select id={`${prefix}-chapter-filter`} value={chapterFilter} aria-describedby={selectedChapterLabel ? `${prefix}-chapter-selection` : undefined} onChange={event=>setChapterFilter(event.target.value)}><option value="">All chapters</option>{!revealOnlyFilters && <option value="unlinked">Unlinked scenes</option>}{chapterChoices.map(chapter=><option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}{activeChapterUnavailable && <option value={chapterFilter}>{chapterFilter === 'unlinked' ? 'Unlinked scenes (no chapter reveals)' : 'Previously selected chapter unavailable'}</option>}</select></label>{selectedChapterLabel && <p id={`${prefix}-chapter-selection`} data-current-scene-chapter className="basis-full text-xs text-text-muted [overflow-wrap:anywhere] dark:text-dark-text-muted md:hidden">Selected: {selectedChapterLabel}</p>}<label htmlFor={`${prefix}-character-filter`}>Character<select id={`${prefix}-character-filter`} value={characterFilter} aria-describedby={selectedCharacterName ? `${prefix}-character-selection` : undefined} onChange={event=>setCharacterFilter(event.target.value)}><option value="">All characters</option>{characters.map(character=><option key={character.id} value={character.id}>{character.name}</option>)}{activeCharacterUnavailable && <option value={characterFilter}>{characterData.loading ? 'Loading selected character…' : characterLoadError ? 'Selected character couldn’t be checked' : 'Previously selected character unavailable'}</option>}</select></label>{selectedCharacterName && <p id={`${prefix}-character-selection`} data-current-scene-character className="basis-full text-xs text-text-muted [overflow-wrap:anywhere] dark:text-dark-text-muted">Selected character: <bdi dir="auto">{selectedCharacterName}</bdi></p>}</div>;
+    useEffect(() => {
+        if (loading || loadError || !isSceneManagementEntry(bookId)) return;
+        const pending = readHistoryState().wordWeftSceneEditView;
+        if (!pending || pending.bookId !== bookId || pending.ownerId !== ownerId || pending.view !== view) return;
+        const scene = scenes.find(item => item.id === pending.sceneId);
+        if (!scene && sceneRowsIncomplete) return;
+        updateHistoryState({ wordWeftSceneEditView: undefined });
+        if (!scene || editing) return;
+        const viewButton = sceneViewControls.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+        editingTrigger.current = viewButton ? { element: viewButton, firstScene: false } : null;
+        setEditing(scene);
+    }, [bookId, ownerId, view, scenes, sceneRowsIncomplete, loading, loadError, editing]);
     return <div className="ww-story-tool ww-scenes-tool">
         <div className="ww-story-tool-heading"><div>{!compact&&<><span>Story map</span><h3>Scenes & timeline</h3></>}<p>Plan where each turning point happens, who is present, and what changes.</p></div><div className="ww-story-tool-heading-actions"><button disabled={!!editing||!!busyAction} onClick={()=>openNew('','EVENT')}>Add event</button><button className="ww-story-tool-add" disabled={!!editing||!!busyAction} onClick={()=>openNew()}><span aria-hidden="true">+</span>Add scene</button></div></div>
-        <div className="ww-plan-viewbar"><div role="group" aria-label="Planning view" className="ww-plan-segmented"><button aria-pressed={view==='list'} onClick={()=>changeView('list')}>List</button><button aria-pressed={view==='timeline'} onClick={()=>changeView('timeline')}>Timeline</button></div><span>Scenes and events are private writer notes.</span></div>
+        <div className="ww-plan-viewbar"><div ref={sceneViewControls} role="group" aria-label="Planning view" className="ww-plan-segmented"><button aria-pressed={view==='list'} onClick={()=>changeView('list')}>List</button><button aria-pressed={view==='timeline'} onClick={()=>changeView('timeline')}>Timeline</button></div><span>Scenes and events are private writer notes.</span></div>
         <PlanningLoadState loading={loading} error={loadError} retry={retry} label="scenes"/>
         {sceneRowsIncomplete&&!loadError&&<div className="ww-studio-alert">
             <p id={`${prefix}-partial-scenes`} role="status">{loading?'Retrying scenes…':scenes.length?'Some scenes couldn’t be shown. Available scenes are still listed.':'The scene list couldn’t be read.'}</p>

@@ -579,6 +579,19 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [checkingVisibility, setCheckingVisibility] = useState(false);
   const visibilityCheckButton = useRef<HTMLButtonElement>(null);
   const visibilitySaveButton = useRef<HTMLButtonElement>(null);
+  const settledVisibilityCheckbox = useRef<HTMLInputElement>(null);
+  const restoreVisibilityChoiceFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!visibilityKnown || !restoreVisibilityChoiceFocus.current) return;
+    restoreVisibilityChoiceFocus.current = false;
+    const field = settledVisibilityCheckbox.current;
+    if (activeSection !== 'security' || !field || document.activeElement !== document.body) return;
+    field.focus({ preventScroll: true });
+    const bounds = field.getBoundingClientRect();
+    if (!field.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))) {
+      field.closest('label')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }, [activeSection, visibilityKnown]);
   useLayoutEffect(() => {
     const button = visibilitySaveButton.current;
     if (activeSection === 'security' && visibilityError && !isSaving && button) {
@@ -615,6 +628,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       if (currentVisibilityViewer.current !== viewerId) return;
       if (refreshed?.id !== viewerId || typeof refreshed.publicReadingStats !== 'boolean') throw new Error('Visibility unavailable.');
       const saved = refreshed.publicReadingStats;
+      const active = document.activeElement;
+      restoreVisibilityChoiceFocus.current = active instanceof HTMLInputElement && active.name === 'reading-statistics-visibility'
+        && active.form === visibilityCheckButton.current?.form;
       setVisibilityFailure(previous => previous?.viewerId === viewerId && previous.requested === saved ? null : previous);
       setCheckedVisibility(saved);
       if (!visibilityEdited.current) setPublicReadingStats(saved);
@@ -1249,7 +1265,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </div>
           </form>}
 
-          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header>{!visibilityKnown && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Your saved reading visibility is unavailable. Choose a setting below and save it to confirm.</p>}{(!visibilityKnown || visibilityError || checkingVisibility || visibilityCheckMessage) && <div><button ref={visibilityCheckButton} type="button" aria-describedby={visibilityCheckMessage ? 'settings-visibility-check-message' : undefined} aria-disabled={checkingVisibility || isSaving || undefined} aria-busy={checkingVisibility || undefined} className="min-h-11 rounded px-2 font-semibold text-accent dark:text-dark-text-rich underline focus-visible:outline focus-visible:outline-2" onClick={() => void checkSavedVisibility()}>{checkingVisibility ? 'Checking saved visibility…' : 'Check saved visibility'}</button>{visibilityCheckMessage && <p id="settings-visibility-check-message" ref={visibilityCheckNotice} role="status" className="mt-1 text-sm">{visibilityCheckMessage}</p>}</div>}{visibilityKnown ? <label className="flex items-start gap-3"><input type="checkbox" checked={publicReadingStats} aria-labelledby="settings-public-stats-label" aria-describedby="settings-public-stats-privacy" disabled={isSaving} onChange={event => chooseReadingVisibility(event.target.checked)} className="mt-1" /><span><strong id="settings-public-stats-label">Show reading statistics on my public profile</strong><span id="settings-public-stats-privacy" className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label> : <fieldset aria-describedby="settings-public-stats-privacy" className="space-y-1">
+          {activeSection === 'security' && <form onSubmit={saveVisibility} className="space-y-4 mb-8"><header className="ww-settings-panel-head"><div><h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Profile visibility</h2><p>Choose the reading information visitors see.</p></div></header>{!visibilityKnown && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Your saved reading visibility is unavailable. Choose a setting below and save it to confirm.</p>}{(!visibilityKnown || visibilityError || checkingVisibility || visibilityCheckMessage) && <div><button ref={visibilityCheckButton} type="button" aria-describedby={visibilityCheckMessage ? 'settings-visibility-check-message' : undefined} aria-disabled={checkingVisibility || isSaving || undefined} aria-busy={checkingVisibility || undefined} className="min-h-11 rounded px-2 font-semibold text-accent dark:text-dark-text-rich underline focus-visible:outline focus-visible:outline-2" onClick={() => void checkSavedVisibility()}>{checkingVisibility ? 'Checking saved visibility…' : 'Check saved visibility'}</button>{visibilityCheckMessage && <p id="settings-visibility-check-message" ref={visibilityCheckNotice} role="status" className="mt-1 text-sm">{visibilityCheckMessage}</p>}</div>}{visibilityKnown ? <label className="flex items-start gap-3"><input ref={settledVisibilityCheckbox} type="checkbox" checked={publicReadingStats} aria-labelledby="settings-public-stats-label" aria-describedby="settings-public-stats-privacy" disabled={isSaving} onChange={event => chooseReadingVisibility(event.target.checked)} className="mt-1" /><span><strong id="settings-public-stats-label">Show reading statistics on my public profile</strong><span id="settings-public-stats-privacy" className="block text-sm mt-1">Share aggregate words, chapters, stories, estimated reading time and reader rank. Individual reading history and progress remain private.</span></span></label> : <fieldset aria-describedby="settings-public-stats-privacy" className="space-y-1">
             <legend className="font-semibold">Choose a reading statistics setting</legend>
             <label className="flex min-h-11 items-center gap-3"><input type="radio" name="reading-statistics-visibility" checked={visibilityChoice === false} disabled={isSaving} onChange={() => chooseReadingVisibility(false)} />Keep reading statistics private</label>
             <label className="flex min-h-11 items-center gap-3"><input type="radio" name="reading-statistics-visibility" checked={visibilityChoice === true} disabled={isSaving} onChange={() => chooseReadingVisibility(true)} />Show reading statistics on my public profile</label>
