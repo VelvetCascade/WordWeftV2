@@ -48,15 +48,15 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const { user, requireAuth } = useCommunitySession();
   const postLikeTotal = readCommunityCount(post.likeCount);
   const postReplyTotal = readCommunityCount(post.commentCount);
-  const attachedChapterUnavailable = !!post.attachment?.chapterId
-    && post.attachment.chapterIndex === null && post.attachment.chapterTitle === null;
+  const attachedChapterId = typeof post.attachment?.chapterId === 'string' && post.attachment.chapterId.trim() ? post.attachment.chapterId.trim() : null;
   const attachedChapterIndex = readCommunityCount(post.attachment?.chapterIndex);
   const storedChapterLabel = communityCardLabel(post.attachment?.chapterTitle);
-  const attachedChapterLabel = storedChapterLabel
-    ? storedChapterLabel
-    : post.attachment?.chapterId && !attachedChapterUnavailable && typeof attachedChapterIndex === 'number'
-      && Number.isSafeInteger(attachedChapterIndex) && attachedChapterIndex >= 0
-      ? `Chapter ${(attachedChapterIndex + 1).toLocaleString()}` : null;
+  const attachedChapterUnavailable = attachedChapterId
+    ? post.attachment?.chapterIndex === null && post.attachment?.chapterTitle === null
+    : Boolean(storedChapterLabel || attachedChapterIndex !== null);
+  const attachedChapterLabel = attachedChapterId && !attachedChapterUnavailable
+    ? storedChapterLabel || (attachedChapterIndex !== null ? `Chapter ${(attachedChapterIndex + 1).toLocaleString()}` : null)
+    : null;
   const warningKey = communityWarningKey(post.contentWarnings);
   const [revealedWarningKey, setRevealedWarningKey] = useState<string | null>(null);
   const revealed = revealedWarningKey === warningKey;
@@ -415,7 +415,6 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     && !incompletePollOptions && readablePollOptions.length > 0
     && conflictingOptionIds.size === 0 && readablePollOptions.every(option => optionCounts.has(option.id));
   const attachedBookId = typeof post.attachment?.bookId === 'string' && post.attachment.bookId.trim() ? post.attachment.bookId.trim() : null;
-  const attachedChapterId = typeof post.attachment?.chapterId === 'string' && post.attachment.chapterId.trim() ? post.attachment.chapterId.trim() : null;
   const attachmentHref = !attachedBookId ? null
     : attachedChapterId && !attachedChapterUnavailable ? chapterPath(attachedBookId, attachedChapterId) : bookPath(attachedBookId);
   const detailAttachment = useRef<HTMLAnchorElement>(null);
