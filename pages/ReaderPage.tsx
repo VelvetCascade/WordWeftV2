@@ -3614,6 +3614,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                     className="reader-discussion-card cursor-pointer transition-colors"
                                     onClick={event => {
                                         if (event.target instanceof Element && event.target.closest('a[href], button')) return;
+                                        const selection = window.getSelection();
+                                        if (selection && !selection.isCollapsed && selection.containsNode(event.currentTarget, true)) return;
                                         openCommentDrawer(comment.paragraphIndex, undefined, comment.id);
                                     }}
                                 >
