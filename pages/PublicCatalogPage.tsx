@@ -328,11 +328,15 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         const keyboardButton = keyboardPageJumpButton.current;
                         keyboardPageJumpButton.current = null;
                         const value = new FormData(event.currentTarget).get('page');
-                        // Some locales begin grouping only at five digits.
-                        const separator = new Intl.NumberFormat().formatToParts(100000).find(part => part.type === 'group')?.value;
+                        // Some locales begin grouping only at five digits. A locale's decimal mark
+                        // must never be mistaken for the comma used by the ordinal parser.
+                        const numberParts = new Intl.NumberFormat().formatToParts(100000.1);
+                        const separator = numberParts.find(part => part.type === 'group')?.value;
+                        const decimalMark = numberParts.find(part => part.type === 'decimal')?.value;
                         const pageText = typeof value === 'string' ? value.trim() : '';
                         const normalizedPage = separator && separator !== ',' ? pageText.replaceAll(separator, ',') : pageText;
-                        const wantedPage = /^[\p{Decimal_Number},]{1,12}$/u.test(normalizedPage) ? chapterSearchNumber(normalizedPage) : NaN;
+                        const hasDecimalMark = decimalMark !== undefined && pageText.includes(decimalMark);
+                        const wantedPage = !hasDecimalMark && /^[\p{Decimal_Number},]{1,12}$/u.test(normalizedPage) ? chapterSearchNumber(normalizedPage) : NaN;
                         if (!Number.isInteger(wantedPage) || wantedPage < 1 || wantedPage > jumpPageLimit) {
                             setJumpError(true);
                             const field = event.currentTarget.querySelector<HTMLInputElement>('input[name=page]');
