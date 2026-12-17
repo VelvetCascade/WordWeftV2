@@ -97,8 +97,8 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const previewCanvasRef = useRef<HTMLDivElement>(null);
     const dialogRef = useDialog(isOpen, onClose);
     const [viewport, setViewport] = useState<'desktop' | 'phone'>('desktop');
-    const [previewAnchorMissing, setPreviewAnchorMissing] = useState(false);
-    useEffect(() => { if (!isOpen) setPreviewAnchorMissing(false); }, [isOpen]);
+    const [previewAnchorMissing, setPreviewAnchorMissing] = useState<number | null>(null);
+    useEffect(() => { if (!isOpen) setPreviewAnchorMissing(null); }, [isOpen]);
     const viewportAnchor = useRef<{ block: Element; offset: number; clippedFraction: number } | null>(null);
     const changeViewport = (next: 'desktop' | 'phone') => {
         if (next === viewport) return;
@@ -147,6 +147,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
     const previewNodes = htmlToDOM(content);
     const isBlankPreview = previewNodes.every(isBlankPreviewNode);
     let footnoteOrdinal = 0;
+    let previewAnchorOrdinal = 0;
     const unavailableMention = (label: React.ReactNode) => <span><bdi dir="auto">{label}</bdi>{' '}<small className="font-normal">(character entry unavailable)</small></span>;
     const previewMention = (character: Character, label: React.ReactNode, spokenName: string) => (
         <button type="button" className="reader-character-mention"
@@ -188,15 +189,26 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                 const renderedText = () => domToReact(domNode.children.flatMap((child: DOMNode) => linkedSpoiler && child === linkedSpoiler ? linkedSpoiler.children : [child]) as DOMNode[], options);
                 const renderLink = (link: React.ReactElement) => linkedSpoiler ? <SpoilerReveal>{link}</SpoilerReveal> : link;
                 if (href.startsWith('#') && !href.startsWith('#/')) {
-                    return renderLink(<a {...props} onClick={event => {
+                    const ordinal = ++previewAnchorOrdinal;
+                    const missing = previewAnchorMissing === ordinal;
+                    const noticeId = 'editor-preview-missing-anchor';
+                    return <>{renderLink(<a {...props} aria-describedby={missing ? [typeof props['aria-describedby'] === 'string' ? props['aria-describedby'] : undefined, noticeId].filter(Boolean).join(' ') : typeof props['aria-describedby'] === 'string' ? props['aria-describedby'] : undefined} onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                         event.preventDefault();
+                        const showMissingAnchor = () => {
+                            const link = event.currentTarget;
+                            setPreviewAnchorMissing(ordinal);
+                            requestAnimationFrame(() => {
+                                if (!link.isConnected) return;
+                                document.getElementById(noticeId)?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                            });
+                        };
                         let targetId: string;
-                        try { targetId = decodeURIComponent(href.slice(1)); } catch { setPreviewAnchorMissing(true); return; }
+                        try { targetId = decodeURIComponent(href.slice(1)); } catch { showMissingAnchor(); return; }
                         const prose = previewProseRef.current;
                         const canvas = prose?.closest<HTMLElement>('.ww-reading-preview-canvas');
                         const target = prose && Array.from(prose.querySelectorAll('[id]')).find(element => element.id === targetId);
-                        if (!canvas || !prose || !target) { setPreviewAnchorMissing(true); return; }
+                        if (!canvas || !prose || !target) { showMissingAnchor(); return; }
                         // A native fragment jump reveals enclosing details. Match
                         // that behavior inside the preview without changing its URL.
                         for (let parent = target.parentElement; parent && parent !== prose; parent = parent.parentElement) {
@@ -204,8 +216,8 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                             const summary = Array.from(parent.children).find(child => child.tagName === 'SUMMARY');
                             if (!summary?.contains(target)) parent.open = true;
                         }
-                        if (!target.getClientRects().length) { setPreviewAnchorMissing(true); return; }
-                        setPreviewAnchorMissing(false);
+                        if (!target.getClientRects().length) { showMissingAnchor(); return; }
+                        setPreviewAnchorMissing(null);
                         canvas.scrollTop += target.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientTop;
                         if (event.detail === 0 && target instanceof HTMLElement) {
                             const temporaryTabStop = !target.hasAttribute('tabindex');
@@ -219,7 +231,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                             if (document.activeElement === target) target.addEventListener('blur', clearFocusTarget, { once: true });
                             else clearFocusTarget();
                         }
-                    }}>{renderedText()}</a>);
+                    }}>{renderedText()}</a>)}{missing && <span id={noticeId} role="status" className="mt-1 block text-sm font-semibold">This link points to a spot that isn’t in this preview.</span>}</>;
                 }
                 let destination: URL;
                 try { destination = new URL(href, window.location.href); } catch { return; }
@@ -298,7 +310,6 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                     <button type="button" onClick={onClose} aria-label="Close reader preview" className="ww-reading-preview-close"><X size={20} aria-hidden="true" /></button>
                 </div>
                 <p id="editor-preview-only-help" className="shrink-0 px-4 py-2 text-sm text-text-body dark:text-dark-text-body">Viewport and appearance change this preview only.</p>
-                {previewAnchorMissing && <p role="status" className="shrink-0 border-b border-border bg-background px-4 py-2 text-sm text-text-body dark:border-dark-border dark:bg-dark-background dark:text-dark-text-body">This link points to a spot that isn’t in this preview.</p>}
                 <p id="editor-preview-link-destination" className="sr-only">Opens in a new tab, leaving this preview open.</p>
                 <div className="ww-reading-preview-stage">
                     <div ref={previewCanvasRef} role="region" aria-label="Chapter preview" tabIndex={0} className={`ww-reading-preview-canvas reader-experience reader-v2 reader-theme-${theme} ww-reading-preview-${viewport}`} data-preview-viewport={viewport} data-preview-theme={theme}>

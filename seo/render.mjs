@@ -374,7 +374,7 @@ const publicCover = (book, { decorative = false } = {}) => {
 const authoredProseSource = value => typeof value === 'string' ? value.replace(/<(?=[\s\d=]|$)/g, '&lt;') : '';
 const cardSynopsis = book =>
   excerpt(authoredProseSource(book.summary)) || excerpt(authoredProseSource(book.description)) || 'No synopsis available.';
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const bookCards = (books, firstStoryId = '') => `<div class="seo-book-grid">${books.map((book, index) => `<article><a${index === 0 && firstStoryId ? ` id="${h(firstStoryId)}" class="scroll-mt-24"` : ''} href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
   const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;
@@ -431,8 +431,12 @@ export function renderPublicBody(route, data, { reviewsRequested = false } = {})
     const retryMissing = data.incompleteStories ? `<p id="seo-catalogue-partial" role="status">Some stories on this page could not be shown.</p><p><a class="seo-chapter-jump" href="${h(retryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories</a></p>` : '';
     // On long partial pages, don't make readers go back above the whole
     // grid to recover the missing titles after browsing to the end.
+    const resultsStart = 'seo-catalogue-first-story';
+    // Retrying from below the cards should load fresh results and let the
+    // reader start at the refreshed list, not above the catalogue intro.
+    const endRetryPath = retryPath + (data.catalogRetryQuery ? '' : (route.page > 1 ? '&retry=1' : '?retry=1')) + '#' + resultsStart;
     const retryAtEnd = data.incompleteStories && data.books.length >= 8
-      ? `<p><a class="seo-chapter-jump" href="${h(retryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories on this page</a></p>`
+      ? `<p><a class="seo-chapter-jump" href="${h(endRetryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories on this page</a></p>`
       : '';
     const isBrowseHome = route.path === '/category' && route.page === 1;
     // The HTML-first catalogue has no interactive filter menu. Provide
@@ -441,7 +445,7 @@ export function renderPublicBody(route, data, { reviewsRequested = false } = {})
     const genreShortcuts = pageGenres.length > 1
       ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
       : '';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${genreShortcuts}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${genreShortcuts}${bookCards(data.books, resultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
@@ -613,15 +617,16 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     if (route.kind === 'missing' || route.page === 0) return error(404, 'Page not found', 'This page is unavailable.');
     if (route.kind === 'static' && route.path === '/' && renderHome) {
       let groups = { stories: [], novels: [], poems: [] };
+      let featuredUnavailable = false;
       try {
         const catalog = await fetchJson('/hero');
         groups = Object.fromEntries(Object.keys(groups).map(group => [group,
           (Array.isArray(catalog?.[group]) ? catalog[group] : []).filter(isPublicBook).slice(0, 3),
         ]));
       } catch {
-        // Reading and writing entry points remain useful while the catalog is slow.
+        featuredUnavailable = true; // Entry points remain useful even if featured titles could not load.
       }
-      return { status: 200, headers, body: documentHtml(template, metadataFor(route), renderHome(groups), { noindex, persistNoindex: noindex }) };
+      return { status: 200, headers, body: documentHtml(template, metadataFor(route), renderHome(groups, featuredUnavailable), { noindex, persistNoindex: noindex }) };
     }
     if (route.kind === 'static') return { status: 200, headers: { ...headers, ...(!noindex ? { 'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' } : {}) }, body: documentHtml(template, metadataFor(route), staticBodies[route.path] || '', { noindex, persistNoindex: noindex }) };
     if (route.kind === 'private') {
@@ -703,7 +708,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       }
       const books = catalogStoryRows(data.books);
       if (data.books.length && !books.length) return error(503, 'Stories could not be loaded', 'Try loading this page again.');
-      data = { ...data, books, incompleteStories: hasIncompleteCatalogStories(data.books) };
+      data = { ...data, books, incompleteStories: hasIncompleteCatalogStories(data.books), catalogRetryQuery: url.searchParams.get('retry') === '1' };
     }
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.

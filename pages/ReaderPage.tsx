@@ -434,9 +434,11 @@ const CommentItem: React.FC<{
                 {isReplying && !onSignInToReply && (
                     <form id={`reader-reply-form-${encodeURIComponent(comment.id)}`} onSubmit={handleSubmitReply} onKeyDown={event => {
                         if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
-                            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isSubmitting) return;
+                            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
                         event.stopPropagation();
+                        // While waiting, leave the reply and its eventual receipt visible.
+                        if (isSubmitting) return;
                         restoreReplyFocus.current = true;
                         setIsReplying(false);
                     }} className="mt-3 animate-slide-in-bottom">
@@ -3598,7 +3600,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             // Nested authored blocks own their tap; don't let the enclosing passage overwrite it.
                             if (event.target instanceof Element
                                 && (event.target.closest('.reader-comment-block') !== event.currentTarget
-                                    || event.target.closest('.reader-character-mention'))) return;
+                                    || event.target.closest('.reader-character-mention')
+                                    || event.target.closest('a[href]'))) return;
                             const selection = window.getSelection();
                             if (selection && !selection.isCollapsed && selection.containsNode(event.currentTarget, true)) return;
                             setRevealedCommentIndex(current => current === index ? null : index);

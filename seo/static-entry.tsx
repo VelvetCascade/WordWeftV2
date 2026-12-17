@@ -14,12 +14,12 @@ import { landingPages } from './content.mjs';
 import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { WordWeftLogo } from '../components/icons/WordWeftLogo';
 
-export function renderHome(groups: DiscoveryHeroGroups) {
-    return renderStatic('/', groups);
+export function renderHome(groups: DiscoveryHeroGroups, featuredUnavailable = false) {
+    return renderStatic('/', groups, featuredUnavailable);
 }
 
-export function renderStatic(path: string, heroGroups?: DiscoveryHeroGroups) {
-    const home = <div className="v2-discovery"><DiscoveryHero groups={heroGroups} staticOnly /><section className="v2-discovery-section"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2>Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories →</a></div><p>Explore original fiction, poetry, and essays from independent writers. Save your favourites and continue wherever you left off.</p></section><Footer /></div>;
+export function renderStatic(path: string, heroGroups?: DiscoveryHeroGroups, featuredUnavailable = false) {
+    const home = <div className="v2-discovery"><DiscoveryHero groups={heroGroups} loadError={featuredUnavailable ? 'Featured books unavailable' : ''} staticOnly /><section className="v2-discovery-section"><div className="v2-section-heading"><div><p className="ww-page-eyebrow">Story discovery</p><h2>Find a story. Stay for a chapter.</h2></div><a href="/category">Browse stories →</a></div><p>Explore original fiction, poetry, and essays from independent writers. Save your favourites and continue wherever you left off.</p></section><Footer /></div>;
     const pages = { '/': home, '/features': <FeaturesPage staticOnly />, '/about': <AboutPage staticOnly />, '/terms': <TermsPage />, '/privacy': <PrivacyPage />, '/safety': <SafetyRulesPage />, '/contact': <ContactPage currentUser={null} staticOnly />, '/founding-writers': <FoundingWritersPage staticOnly /> };
     const page = landingPages[path] ? <DiscoveryLandingPage path={path} /> : pages[path];
     if (!page) throw new Error(`No static page for ${path}`);
