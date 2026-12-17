@@ -35,7 +35,7 @@ function CatalogByline({ book, onOpen }: {
     const author = publicBookAuthor(book);
     const id = author?.id;
     const name = author?.name && manuscriptPlainText(author.name.replaceAll('<', '&lt;')) || 'Author unavailable';
-    return id ? <a dir="auto" className="wv-catalog-author" data-catalog-author={book.id} href={authorPath(id)} onClick={onOpen}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
+    return id ? <a key={id} dir="auto" className="wv-catalog-author" data-catalog-author={book.id} href={authorPath(id)} onClick={onOpen}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
 }
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
@@ -47,7 +47,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const refreshPath = useRef<string | null>(null);
     const [jumpError, setJumpError] = useState(false);
     const [alreadyThere, setAlreadyThere] = useState(false);
-    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null; keyboard: boolean; byline?: boolean } | null>(null);
+    const [returnedStoryUnavailable, setReturnedStoryUnavailable] = useState<{ path: string; nearBookId: string | null; keyboard: boolean; byline?: boolean; bylineChanged?: boolean } | null>(null);
     const returnedStoryNotice = useRef<HTMLParagraphElement>(null);
     const keyboardPageJumpButton = useRef<HTMLButtonElement | null>(null);
     const unavailableHere = returnedStoryUnavailable?.path === path ? returnedStoryUnavailable : null;
@@ -62,7 +62,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         }
     }, [unavailableHere]);
     const renderUnavailableNotice = () => <p ref={returnedStoryNotice} tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2" role="status">{unavailableHere?.byline
-        ? data?.incompleteStories ? 'That author link isn’t in the results loaded so far.' : 'That author link is no longer shown on this page.'
+        ? unavailableHere.bylineChanged ? 'The author link for this story changed while the catalogue was refreshing.'
+            : data?.incompleteStories ? 'That author link isn’t in the results loaded so far.' : 'That author link is no longer shown on this page.'
         : data?.incompleteStories ? 'That story isn’t in the results loaded so far.' : 'That story is no longer listed on this page.'}</p>;
     const catalog = useRef<HTMLDivElement>(null);
     const catalogHeading = useRef<HTMLHeadingElement>(null);
@@ -217,19 +218,22 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 }
                 const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
                 if (restoreFocus && !visible.incompleteStories) partialRetryReturn.current = path;
-                if (preserveCards && !visible.incompleteStories) {
+                if (preserveCards) {
                     // Someone may have moved from Retry onto a card while the request was pending.
                     const active = document.activeElement;
                     if (active instanceof HTMLAnchorElement && catalog.current?.contains(active)) {
                         const bookId = active.dataset.catalogStory ?? active.dataset.catalogAuthor;
                         const byline = active.hasAttribute('data-catalog-author');
                         const refreshedBook = bookId ? books.find(book => book.id === bookId) : null;
-                        if (bookId && (!refreshedBook || (byline && !publicBookAuthor(refreshedBook)?.id))) {
+                        const refreshedAuthorId = byline && refreshedBook ? publicBookAuthor(refreshedBook)?.id : null;
+                        const bylineChanged = !!refreshedAuthorId && authorPath(refreshedAuthorId) !== active.getAttribute('href');
+                        const noLongerFocusable = refreshedBook ? byline && (!refreshedAuthorId || bylineChanged) : !visible.incompleteStories;
+                        if (bookId && noLongerFocusable) {
                             const cards = [...catalog.current.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]')];
                             const index = cards.findIndex(link => link.dataset.catalogStory === bookId);
                             setReturnedStoryUnavailable({
-                                path, keyboard: true, byline,
-                                nearBookId: books[Math.min(Math.max(0, index), books.length - 1)]?.id ?? null,
+                                path, keyboard: true, byline, bylineChanged,
+                                nearBookId: refreshedBook?.id ?? books[Math.min(Math.max(0, index), books.length - 1)]?.id ?? null,
                             });
                         }
                     }
