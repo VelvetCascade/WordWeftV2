@@ -385,3 +385,12 @@
 .seo-landing #published-chapters {
   scroll-margin-block-start: 1.5rem;
 }
+
+/* Keep the title on the first screen of short portrait phones with a cover. */
+@media (max-width: 380px) and (max-height: 640px) and (orientation: portrait) {
+  .seo-landing .seo-book-header > img {
+    width: min(100%, 148px);
+    height: auto;
+    aspect-ratio: 2 / 3;
+  }
+}
