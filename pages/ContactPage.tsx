@@ -631,7 +631,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     </section>
                     <section ref={contactSection} className="wv-contact-form" aria-labelledby="help-note">
                         <h2 id="help-note" ref={noteHeading} tabIndex={-1} className={staticOnly ? "scroll-mt-24" : undefined}>Send us a note</h2>
-                        {!currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>Sign in to use this form, or send your message by email.</p><div className="flex flex-wrap gap-2"><a href="/auth" onClick={event => {
+                        {staticOnly ? <div className="wv-notice wv-signin-notice"><Mail size={28} aria-hidden="true" /><h3>Contact support by email</h3><p>You can email support from this page. To use the online form, enable JavaScript and sign in.</p><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button wv-button-primary">Email support</a></div>
+                        : !currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>Sign in to use this form, or send your message by email.</p><div className="flex flex-wrap gap-2"><a href="/auth" onClick={event => {
                         if (!onSignIn || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
                         onSignIn();
