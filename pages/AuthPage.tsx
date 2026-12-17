@@ -263,8 +263,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [otpCodeRejected, setOtpCodeRejected] = useState(false);
     const otpInput = useRef<HTMLInputElement>(null);
     const otpRequestReceipt = useRef<HTMLParagraphElement>(null);
-    const [otpResendCooldown, setOtpResendCooldown] = useState(0);
-    const otpResendAt = useRef(0);
+    const otpResendByAddress = useRef(new Map<string, number>());
+    const otpAddress = email.trim().toLowerCase();
+    const [otpCooldownClock, setOtpCooldownClock] = useState(() => Date.now());
+    const otpResendAt = otpResendByAddress.current.get(otpAddress) ?? 0;
+    const otpResendCooldown = Math.max(0, Math.ceil((otpResendAt - otpCooldownClock) / 1000));
     const [resendingOtp, setResendingOtp] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [privacyAccepted, setPrivacyAccepted] = useState(false);
@@ -573,13 +576,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, [view]);
 
     const startOtpResendCooldown = () => {
-        otpResendAt.current = Date.now() + 60_000;
-        setOtpResendCooldown(60);
+        const now = Date.now();
+        for (const [address, deadline] of otpResendByAddress.current) {
+            if (deadline <= now) otpResendByAddress.current.delete(address);
+        }
+        otpResendByAddress.current.set(otpAddress, now + 60_000);
+        setOtpCooldownClock(now);
     };
 
     useEffect(() => {
-        if (!otpResendCooldown) return;
-        const update = () => setOtpResendCooldown(Math.max(0, Math.ceil((otpResendAt.current - Date.now()) / 1000)));
+        if (view !== 'otp' || !otpResendCooldown) return;
+        const update = () => setOtpCooldownClock(Date.now());
+        update();
         const timer = window.setInterval(update, 1000);
         window.addEventListener('focus', update);
         document.addEventListener('visibilitychange', update);
@@ -588,7 +596,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             window.removeEventListener('focus', update);
             document.removeEventListener('visibilitychange', update);
         };
-    }, [otpResendCooldown > 0]);
+    }, [view, otpAddress, otpResendCooldown > 0]);
 
     const handleGoogleProfileComplete = (user: User) => {
         setShowGoogleProfileModal(false);
@@ -836,7 +844,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [resendOtpError, setResendOtpError] = useState(false);
     const [otpPasteWarningVersion, setOtpPasteWarningVersion] = useState(0);
     const handleResendOtp = async (focusTrigger: HTMLButtonElement | null) => {
-        if (otpResendCooldown > 0 || resendingOtp || isLoading || verificationCompletedElsewhere) return;
+        if (otpResendAt > Date.now() || resendingOtp || isLoading || verificationCompletedElsewhere) return;
         const oldCode = otp;
         setResendOtpError(false);
         setResendingOtp(true);

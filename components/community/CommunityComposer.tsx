@@ -118,6 +118,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   }) ?? [];
   const attachedChapter = visibleChapterChoices.find(chapter => chapter.id === draft.chapterId);
   const attachedChapterMissing = !!chapterAttachment && !!draft.chapterId && !attachedChapter;
+  const linkedChapterMissing = attachedChapterMissing && chapterAttachment?.bookId === bookId && draft.chapterId === chapterId;
   const chapterAttachmentBlocked = !editing && (checkingSavedChapter || savedChapterCheckFailed || attachedChapterMissing);
   const chapterChoice = useRef<HTMLSelectElement>(null);
   const chapterCheckStatus = useRef<HTMLParagraphElement>(null);
@@ -412,7 +413,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             setLinkedChoice({ choice: initial, type: draft.type });
             setDraft(previous => previous.attachment ? previous : {
               ...previous, attachment: initial,
-              chapterId: initial.chapters.some(chapter => chapter.id === previous.chapterId) ? previous.chapterId : undefined,
+              // Keep the requested chapter as an unresolved choice until the writer chooses a destination.
+              chapterId: previous.chapterId,
             });
           } else setLookupError('This story is not available for this format. Choose another published story.');
         }
@@ -685,7 +687,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             if (event.detail === 0 && document.activeElement === event.currentTarget) {
               recoveredContextFocus.current = { target: 'story', id: differingLinkedChoice.bookId, trigger: event.currentTarget };
             }
-            patch({ attachment: differingLinkedChoice, chapterId: differingLinkedChoice.chapters.some(chapter => chapter.id === chapterId) ? chapterId : undefined });
+            patch({ attachment: differingLinkedChoice, chapterId: chapterId || undefined });
             setLinkedChoice(null);
           }}>Use <bdi dir="auto">{readableAttachmentTitle(differingLinkedChoice.title)}</bdi> instead</button>
         </div>}
@@ -696,7 +698,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             aria-invalid={attachedChapterMissing && !checkingSavedChapter && !savedChapterCheckFailed || undefined}
             onChange={event => patch({ attachment: chapterAttachment, chapterId: event.target.value || undefined })}>
             <option value="">Whole story</option>
-            {attachedChapterMissing && <option value={draft.chapterId} disabled>Saved chapter unavailable</option>}
+            {attachedChapterMissing && <option value={draft.chapterId} disabled>{linkedChapterMissing ? "Linked chapter unavailable" : "Saved chapter unavailable"}</option>}
             {visibleChapterChoices.map(chapter => (
               <option key={chapter.id} dir="auto" value={chapter.id}>{readAttachmentChapterLabel(chapter)}</option>
             ))}
@@ -704,6 +706,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           {chapterAttachmentBlocked
             ? <div><p id={chapterCheckNotice} ref={chapterCheckStatus} tabIndex={-1} role="status" className="community-muted rounded-sm focus-visible:outline focus-visible:outline-2">{checkingSavedChapter ? 'Checking the chapter saved in this draft…'
               : savedChapterCheckFailed ? 'WordWeft couldn’t check the chapter saved in this draft.'
+              : linkedChapterMissing ? 'The chapter in this link isn’t available. Choose another chapter or attach the whole story.'
               : 'The chapter saved in this draft is no longer available. Choose another chapter or attach the whole story.'}</p>
               {savedChapterCheckFailed && <button ref={chapterCheckRetry} type="button" className="community-button min-h-11" onClick={event => {
                 if (event.detail === 0 && document.activeElement === event.currentTarget) pendingChapterRetryFocus.current = event.currentTarget;

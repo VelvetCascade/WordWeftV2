@@ -66,6 +66,19 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string; markerId?:
             }).then(({ x, y, middlewareData }) => {
                 if (disposed) return;
                 if (middlewareData.hide?.referenceHidden) {
+                    if (!dialog && reader && popup.contains(document.activeElement)) {
+                        // An auto-dismissed note must not move a reader back to its hidden marker.
+                        const top = viewport.y + padding.top + 12;
+                        const bottom = viewport.y + viewport.height - padding.bottom;
+                        const visible = [...reader.querySelectorAll<HTMLElement>('.reader-copy .reader-comment-block')].find(block => {
+                            const bounds = block.getBoundingClientRect();
+                            return bounds.top >= top && bounds.bottom <= bottom && bounds.height > 0;
+                        });
+                        if (visible) {
+                            if (!visible.hasAttribute('tabindex')) visible.tabIndex = -1;
+                            visible.focus({ preventScroll: true });
+                        }
+                    }
                     setIsOpen(false);
                     return;
                 }

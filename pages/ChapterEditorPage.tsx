@@ -1660,7 +1660,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         <>
         <div className={`ww-editor-shell ${isFocusMode ? 'is-focus-mode' : ''}`}>
             <header className="ww-editor-topbar">
-                <div className="ww-editor-context"><a href={saveState === 'saving' ? undefined : storyStudioPath} aria-label="Back to story studio" aria-disabled={saveState === 'saving' || undefined} onClick={event => {
+                <div className="ww-editor-context"><a href={saveState === 'saving' ? undefined : storyStudioPath} role="link" tabIndex={0} aria-label="Back to story studio" aria-disabled={saveState === 'saving' || undefined} onClick={event => {
                     if (saveState === 'saving') { event.preventDefault(); return; }
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
