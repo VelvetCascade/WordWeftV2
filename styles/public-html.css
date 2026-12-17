@@ -416,3 +416,15 @@
   height: auto;
   aspect-ratio: 2 / 3;
 }
+
+/* Keep the public navigation from taking four rows in narrow reading panes. */
+@media (max-width: 280px) {
+  .seo-public-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    column-gap: .5rem;
+  }
+  .seo-public-nav a:first-child {
+    grid-column: 1 / -1;
+  }
+}
