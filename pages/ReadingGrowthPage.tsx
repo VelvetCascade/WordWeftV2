@@ -71,6 +71,13 @@ const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     if (startMonth && endMonth && endMonth < startMonth) return 'unknown';
     // Date- and month-only cutoffs are certain only once they have passed in every time zone.
     const confirmedCutoff = Number.isFinite(ends) ? ends : eventCalendarEnd(event.endAt);
+    if (Boolean(startMonth) !== Boolean(endMonth)) {
+        // Mixed precision can still prove an inversion. Allow any time zone:
+        // a calendar opening may start at midnight UTC+14; calendar cutoff is already UTC−12.
+        const earliestOpening = Number.isFinite(starts) ? starts : (startMonth
+            ? Date.parse(`${startMonth}-01T00:00:00Z`) : start.releaseCalendarDate?.getTime() ?? NaN) - 14 * 3_600_000;
+        if (Number.isFinite(earliestOpening) && Number.isFinite(confirmedCutoff) && confirmedCutoff < earliestOpening) return 'unknown';
+    }
     if (event.timing === 'ended' || Number.isFinite(confirmedCutoff) && now >= confirmedCutoff) return 'ended';
     if (event.timing === 'upcoming' || Number.isFinite(starts) && now < starts) return 'upcoming';
     return 'active';
