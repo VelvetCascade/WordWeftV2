@@ -77,6 +77,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         }
     }, [error, isOpen, isSubmitting]);
     const [confirmed, setConfirmed] = useState(false);
+    const [approvalResetByTimeEdit, setApprovalResetByTimeEdit] = useState(false);
     const dialogRef = useDialog(isOpen, onClose, !isSubmitting);
     const present = usePresence(isOpen);
 
@@ -88,6 +89,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
             setErrorDetail('');
             setTimeError('');
             setConfirmed(false);
+            setApprovalResetByTimeEdit(false);
         }
     }, [isOpen, initialScheduledAt, isRescheduling]);
 
@@ -139,6 +141,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         : nonexistentTime ? 'chapter-release-nonexistent-time' : null;
     const timeFeedbackId = timeWindowHint ? 'chapter-release-window-hint'
         : nonexistentTime && !timeError ? 'chapter-release-nonexistent-time'
+        : approvalResetByTimeEdit ? 'chapter-release-approval-reset'
         : repeated ? 'chapter-release-repeated-time' : null;
     React.useLayoutEffect(() => {
         const field = timeInput.current;
@@ -201,12 +204,13 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     aria-invalid={!!blockedTimeFeedbackId || undefined}
                     type="datetime-local"
                     value={localValue}
-                    aria-describedby={`chapter-release-zone chapter-release-window${selectedTime ? ' chapter-release-selected' : ''}${repeated ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : timeWindowHint ? ' chapter-release-window-hint' : nonexistentTime ? ' chapter-release-nonexistent-time' : ''}`}
+                    aria-describedby={`chapter-release-zone chapter-release-window${selectedTime ? ' chapter-release-selected' : ''}${repeated ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${approvalResetByTimeEdit ? ' chapter-release-approval-reset' : ''}${timeError ? ' chapter-release-time-error' : timeWindowHint ? ' chapter-release-window-hint' : nonexistentTime ? ' chapter-release-nonexistent-time' : ''}`}
                     onChange={event => {
                         const field = event.currentTarget;
                         const next = field.value;
                         if (next !== localValue) {
                             setOccurrence(null);
+                            if (confirmed) setApprovalResetByTimeEdit(true);
                             setConfirmed(false);
                             setError('');
                             setErrorDetail('');
@@ -224,6 +228,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                     required
                     disabled={isSubmitting}
                 />
+                {approvalResetByTimeEdit && <p id="chapter-release-approval-reset" role="status" className="text-sm">Changing the release time cleared your approval. Confirm the release details again before scheduling.</p>}
                 {timeError && <div ref={timeErrorNotice} id="chapter-release-time-error" className="ww-schedule-error" role="alert">{timeError}</div>}
                 <small id="chapter-release-zone">Shown in {browserTimezoneLabel()}. Readers see the time in their own timezone.</small>
                 <small id="chapter-release-window">Choose a time at least {(2).toLocaleString()} minutes from now and within the next year.</small>
@@ -248,7 +253,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 {timeWindowHint && <small id="chapter-release-window-hint" role="status">{timeWindowHint}</small>}
                 {nonexistentTime && !timeError && <small id="chapter-release-nonexistent-time" role="status">{nonexistentTimeMessage}</small>}
                 {unchangedReleaseTime && <small id="chapter-release-unchanged">{repeated ? 'Choose a different occurrence, date, or time to update this schedule.' : 'Choose a different date or time to update this schedule.'}</small>}
-                {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" aria-describedby="chapter-schedule-public-scope" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
+                {releaseSummary && <label className="ww-schedule-confirm"><input type="checkbox" aria-describedby="chapter-schedule-public-scope" checked={confirmed} onChange={event => { setConfirmed(event.target.checked); if (event.target.checked) setApprovalResetByTimeEdit(false); }} disabled={isSubmitting || !!releaseSummary.blockedReason} />I approve this release, its content warnings, and confirm the artwork is mine or used with permission.</label>}
 
                 {releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime && <small id="chapter-release-confirm-hint">Confirm the release details above to enable scheduling.</small>}
                 {isSubmitting && <p id="chapter-schedule-busy" role="status" className="text-sm">Waiting for WordWeft to confirm the schedule.</p>}

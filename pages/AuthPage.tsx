@@ -212,6 +212,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const signupEmailTooLong = view === 'signup' && email.length > signupEmailLimit;
     const authEmailInput = useRef<HTMLInputElement>(null);
     const [authEmailFormatInvalid, setAuthEmailFormatInvalid] = useState(false);
+    const [resetEmailMissing, setResetEmailMissing] = useState(false);
     const newAccountVerification = useRef<string | null>(null);
     const duplicateSignupEmail = useRef<{ address: string; message: string } | null>(null);
     const updateAuthEmail = (value: string) => {
@@ -921,6 +922,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setShowPasswordMismatch(false);
         setUsernameChecked(false);
         setAuthEmailFormatInvalid(false);
+        setResetEmailMissing(false);
         setView(newView);
         // This visit still has the confirmed reset request. Only its matching
         // email shows the receipt, and the existing cooldown expires on its own.
@@ -1019,7 +1021,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             else revealAuthEntry.current = 'login';
                             resetForm('login');
                         }}>Continue to sign in</button>
-                    ) : <form onSubmit={handleAuthAction} className={isLoading ? 'opacity-60' : ''} aria-busy={isLoading}>
+                    ) : <form onSubmit={handleAuthAction} onInvalid={event => {
+                        const field = authEmailInput.current;
+                        if (view !== 'forgot' || !field || event.target !== field || !field.validity.valueMissing) return;
+                        event.preventDefault();
+                        setResetEmailMissing(true);
+                        field.focus({ preventScroll: true });
+                        revealAuthControlStatus(field, 'email-error');
+                    }} className={isLoading ? 'opacity-60' : ''} aria-busy={isLoading}>
                         <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
                             <>
@@ -1036,9 +1045,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
                         {view !== 'otp' && (
                             <InputField id="email" label="Email Address" emailMaxLength={view === 'signup' ? signupEmailLimit : 254} extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} inputRef={authEmailInput}
-                                errorText={signupEmailTooLong ? `Use an email address with ${signupEmailLimit.toLocaleString()} characters or fewer to create an account. If this is your existing address, switch back to Sign in.` : authEmailFormatInvalid ? 'Enter an email address in the format name@example.com.' : undefined}
+                                errorText={resetEmailMissing ? 'Enter your email address to request a reset link.' : signupEmailTooLong ? `Use an email address with ${signupEmailLimit.toLocaleString()} characters or fewer to create an account. If this is your existing address, switch back to Sign in.` : authEmailFormatInvalid ? 'Enter an email address in the format name@example.com.' : undefined}
                                 onBlur={() => setAuthEmailFormatInvalid(authEmailInput.current?.validity.typeMismatch === true)}
                                 onChange={e => {
+                                    if (e.currentTarget.value) setResetEmailMissing(false);
                                     if (authEmailFormatInvalid) setAuthEmailFormatInvalid(e.currentTarget.validity.typeMismatch);
                                     updateAuthEmail(e.currentTarget.value);
                                 }} />
