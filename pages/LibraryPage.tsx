@@ -116,7 +116,12 @@ const knownLibraryTimestamp = (value: unknown): number => {
     if (!calendarDay) return NaN;
     const midnight = new Date(`${calendarDay}T00:00:00Z`);
     if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== calendarDay) return NaN;
-    if (raw === calendarDay) return midnight.getTime() <= Date.now() + 60_000 ? midnight.getTime() : NaN;
+    if (raw === calendarDay) {
+        // A date without a time describes the reader's calendar, not midnight UTC.
+        const today = new Date();
+        const localDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+        return midnight.getTime() <= localDay ? midnight.getTime() : NaN;
+    }
     const parsed = readingTimestamp(raw.replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:\d{2})/, '$1T').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
     return Number.isFinite(parsed) && parsed <= Date.now() + 60_000 ? parsed : NaN;
 };
