@@ -10,6 +10,7 @@ import { getReturnNavigation, goBackOrReplace, replaceHash, routePath } from '..
 import { ArrowRight, Check, LockKeyhole } from 'lucide-react';
 import { useRecoverableForm } from '../hooks/useRecoverableForm';
 import { isCompatibleForm } from '../utils/formDrafts';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FormDraftNotice } from '../components/FormDraftNotice';
 import { readerPassageExcerpt } from '../utils/readingTools';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
@@ -309,6 +310,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     };
 
     const returnTo = getReturnNavigation('/write', 'Back to Writer Studio');
+    const [leaveStoryAction, setLeaveStoryAction] = useState<(() => void) | null>(null);
+    const draftOnlyInTab = recovery.dirty && recovery.location !== 'browser';
+    const leaveStory = (navigate: () => void) => {
+        if (draftOnlyInTab) setLeaveStoryAction(() => navigate);
+        else navigate();
+    };
     const genreTerm = normalizeCreateGenreSearch(genreSearch);
     const filteredGenres = allGenres.filter(genre => normalizeCreateGenreSearch(genre).includes(genreTerm));
     const genreSearchNeedsRetry = !isLoadingGenres && filteredGenres.length === 0 && (!!genresError || genresIncomplete);
@@ -321,7 +328,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                     <a href={returnTo.href} className="ww-create-back" aria-label={returnTo.label} onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                         event.preventDefault();
-                        returnTo.onClick();
+                        leaveStory(() => returnTo.onClick());
                     }}>
                         <ArrowLeftIcon className="w-5 h-5" aria-hidden="true" />
                     </a>
@@ -602,9 +609,13 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                         <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" onClick={event => { keyboardDraftSubmit.current = event.detail === 0; }} disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>
-                        <button className="ww-create-cancel" type="button" onClick={() => goBackOrReplace('/write')} disabled={isSubmitting || isCoverUploading}>{recovery.dirty && recovery.location !== "none" ? "Keep draft and leave" : "Cancel"}</button>
+                        <button className="ww-create-cancel" type="button" onClick={() => leaveStory(() => goBackOrReplace('/write'))} disabled={isSubmitting || isCoverUploading}>{draftOnlyInTab ? "Leave page" : recovery.dirty ? "Keep draft and leave" : "Cancel"}</button>
                     </footer>
                 </form>
+                <ConfirmDialog isOpen={!!leaveStoryAction} title="Leave this story draft?"
+                    message="This draft isn’t saved in your browser. It may be lost if you reload or close this tab. Keep editing to save it in Studio before leaving."
+                    confirmLabel="Leave page" cancelLabel="Keep editing" tone="warning"
+                    onCancel={() => setLeaveStoryAction(null)} onConfirm={() => { setLeaveStoryAction(null); leaveStoryAction?.(); }} />
             </div>
         </div>
     );

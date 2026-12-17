@@ -14,7 +14,7 @@ export const ChapterDisclaimerModal: React.FC<{
     isOpen: boolean;
     storyTitle: string;
     chapterTitle: string;
-    rating: AgeRating;
+    rating: AgeRating | null;
     warnings: ContentWarning[];
     storyWarnings?: ContentWarning[];
     chapterWarnings?: ContentWarning[];

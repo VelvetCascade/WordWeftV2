@@ -3958,7 +3958,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 isOpen={isDisclaimerOpen}
                 storyTitle={storyDisplayTitle}
                 chapterTitle={chapterDisplayTitle}
-                rating={book.ageRating}
+                rating={book.ageRatingUnavailable ? null : book.ageRating}
                 warnings={[...(book.contentWarnings || []), ...(chapter.contentWarnings || [])].filter((warning, index, all) => all.indexOf(warning) === index)}
                 storyWarnings={book.contentWarnings || []}
                 chapterWarnings={chapter.contentWarnings || []}

@@ -72,7 +72,7 @@
   .rte-toolkit .rte-navigation-buttons button { width: 38px; padding: 0; }
   .rte-navigation-buttons button > span { display: none; }
   .rte-toolkit .rte-toolbar-pinned { gap: 0; padding-left: 2px; }
-  .rte-toolkit .rte-toolbar-pinned .rte-toolbar-btn { min-width: 36px !important; width: 36px !important; flex-basis: 36px !important; }
+  .rte-toolkit .rte-toolbar-pinned .rte-toolbar-btn { min-width: 44px !important; width: 44px !important; flex-basis: 44px !important; }
   .rte-toolkit .rte-more-trigger { padding-inline: 5px; }
   .rte-toolkit .rte-more-tools { gap: 12px; padding: 10px; }
   .rte-toolkit .rte-tool-panel { padding: 12px; }
@@ -81,6 +81,12 @@
   .rte-find-row input { min-width: 90px; }
   .rte-find-options { margin-left: 0; }
 }
+/* On the narrowest phones, widening history controls must not hide formatting. */
+@media (max-width: 340px) {
+    .rte-toolkit .rte-toolbar-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .rte-toolkit .rte-toolbar-scroll-wrap { grid-column: 1 / -1; }
+}
+
 @media (prefers-reduced-motion: reduce) { .rte-toolkit *, .rte-mood-dialog *, .rte-bubble-menu * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 .rte-content .pull-quote-text:has(> br.ProseMirror-trailingBreak:only-child)::before,
 .rte-content .pull-quote-cite:has(> br.ProseMirror-trailingBreak:only-child)::before { color:var(--studio-muted); pointer-events:none; float:left; height:0; font-style:italic; }
