@@ -17,7 +17,7 @@ import { ResilientImage } from '../components/ResilientImage';
 import { createLatestRequestGate } from '../utils/runtimeLifecycle';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
+import { normalizeDiscoveryGroups, type DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
 import { hasQuickRating, profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
 import { countLabel } from '../utils/profilePresentation';
@@ -982,7 +982,17 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     setHeroLoading(true); setHeroError('');
     api.getDiscoveryHero().then(groups => {
       if (!active) return;
-      if (!groups || ![groups.stories, groups.novels, groups.poems].some(Array.isArray)) {
+      const sections = [groups?.stories, groups?.novels, groups?.poems];
+      if (!groups || !sections.some(Array.isArray)) {
+        setHeroError('Featured books could not be loaded.');
+        return;
+      }
+      const visible = Object.values(normalizeDiscoveryGroups(groups)).some(books => books.length > 0);
+      const incomplete = sections.some(section => !Array.isArray(section) || section.some(book =>
+        !book || typeof book.id !== 'string' || !book.id.trim()
+        || typeof book.title !== 'string' || !book.title.trim()
+        || (book.publicationStatus !== 'published' && book.publicationStatus !== 'draft')));
+      if (!visible && incomplete) {
         setHeroError('Featured books could not be loaded.');
         return;
       }

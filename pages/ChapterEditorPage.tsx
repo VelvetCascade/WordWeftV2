@@ -294,6 +294,9 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                     </div>
                     <button type="button" onClick={onClose} aria-label="Close reader preview" className="ww-reading-preview-close"><X size={20} aria-hidden="true" /></button>
                 </header>
+                <div className="ww-reading-preview-sticky-close">
+                    <button type="button" onClick={onClose} aria-label="Close reader preview" className="ww-reading-preview-close"><X size={20} aria-hidden="true" /></button>
+                </div>
                 <p id="editor-preview-only-help" className="shrink-0 px-4 py-2 text-sm text-text-body dark:text-dark-text-body">Viewport and appearance change this preview only.</p>
                 {previewAnchorMissing && <p role="status" className="shrink-0 border-b border-border bg-background px-4 py-2 text-sm text-text-body dark:border-dark-border dark:bg-dark-background dark:text-dark-text-body">This link points to a spot that isn’t in this preview.</p>}
                 <p id="editor-preview-link-destination" className="sr-only">Opens in a new tab, leaving this preview open.</p>
