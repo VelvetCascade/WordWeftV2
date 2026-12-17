@@ -30,7 +30,9 @@ function readableExportText(html: string, includeSceneBreaks: boolean, preserveC
         if (!('name' in node) || !('children' in node) || ['script', 'style', 'template'].includes(node.name)) return '';
         return node.name === 'br' ? '\n' : readCode(node.children as DOMNode[]);
     }).join('');
-    const walk = (nodes: DOMNode[]) => {
+    const includesList = (nodes: DOMNode[]): boolean => nodes.some(node =>
+        'name' in node && 'children' in node && (node.name === 'ol' || node.name === 'ul' || includesList(node.children as DOMNode[])));
+    const walk = (nodes: DOMNode[], plainListMarkers = true) => {
         for (const node of nodes) {
             if (node.type === 'text') { prose += node.data; continue; }
             if (!('name' in node) || !('children' in node) || ['script', 'style', 'template'].includes(node.name)) continue;
@@ -44,9 +46,29 @@ function readableExportText(html: string, includeSceneBreaks: boolean, preserveC
                 prose = '\n\n';
                 continue;
             }
+            if (plainListMarkers && node.name === 'ol' && (!node.attribs.type || node.attribs.type === '1') && !includesList(node.children as DOMNode[])) {
+                const integer = (value?: string) => value && /^-?\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
+                const items = node.children.filter(child => 'name' in child && child.name === 'li');
+                const reversed = 'reversed' in node.attribs;
+                let ordinal = integer(node.attribs.start) ?? (reversed ? items.length : 1);
+                prose += '\n\n';
+                for (const item of items) {
+                    if (!('name' in item) || !('children' in item)) continue;
+                    ordinal = integer(item.attribs.value) ?? ordinal;
+                    prose += `${ordinal}. `;
+                    const [first, ...remaining] = item.children as DOMNode[];
+                    if (first && 'name' in first && 'children' in first && first.name === 'p') walk(first.children as DOMNode[]);
+                    else if (first) walk([first]);
+                    walk(remaining);
+                    prose += '\n';
+                    ordinal += reversed ? -1 : 1;
+                }
+                prose += '\n\n';
+                continue;
+            }
             const block = blocks.has(node.name);
             if (block) prose += '\n\n';
-            walk(node.children as DOMNode[]);
+            walk(node.children as DOMNode[], plainListMarkers && node.name !== 'ol' && node.name !== 'ul');
             if (node.name === 'li') prose += '\n';
             else if (node.name === 'td' || node.name === 'th') prose += '\t';
             else if (block) prose += '\n\n';
@@ -64,7 +86,7 @@ export function manuscriptPlainText(html: string, includeSceneBreaks = true): st
 
 /** Preserve preformatted code when a writer copies or downloads plain text. */
 export function manuscriptExportText(html: string): string {
-    return /<pre(?:\s|>)/i.test(html) ? readableExportText(html, true, true) : readableText(html, true);
+    return /<(?:pre|ol)(?:\s|>)/i.test(html) ? readableExportText(html, true, true) : readableText(html, true);
 }
 
 /** Count prose, not inline tags, annotation attributes, or scene-break decoration. */

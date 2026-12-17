@@ -540,6 +540,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         if (row.top >= bounds.top && row.bottom <= bounds.bottom) return;
         list.scrollTop += row.top - bounds.top - (list.clientHeight - row.height) / 2;
     }, [mobilePanel, mobileDialogRef]);
+    const [deviceDownloadFeedback, setDeviceDownloadFeedback] = useState<{key: string; notice: string} | null>(null);
     const [localRecovery, setLocalRecovery] = useState<{ key: string; title: string; content: string; contentWarnings: ContentWarning[]; disclaimerNote: string; baseRevision?: number } | null>(null);
     const [localDraftSaved, setLocalDraftSaved] = useState(false);
     const recoveredDraftKeyRef = useRef<string | null>(null);
@@ -1676,10 +1677,15 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                     setResolvingServerDraft(false);
                 }
             }}>{resolvingServerDraft ? 'Saving your version…' : 'Save my version over this server draft'}</button><button onClick={() => exportDraft()}>Export my draft</button></div></section>}
-            {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.{contentLoadError && <small className="block">Retry loading the chapter before recovering this copy into the editor.</small>}</span><button disabled={isLoadingContent || !!contentLoadError} onClick={event => {
+            {localRecovery && <div className="ww-editor-recovery" role="status"><span>A draft copy from this device is available.{contentLoadError && <small className="block">Retry loading the chapter before recovering this copy into the editor.</small>}{contentLoadError && deviceDownloadFeedback && deviceDownloadFeedback.key === localRecovery.key && <small id="device-recovery-download-feedback" className="block font-semibold">{deviceDownloadFeedback.notice}</small>}</span><button disabled={isLoadingContent || !!contentLoadError} onClick={event => {
                 if (isLoadingContent || contentLoadError) return;
                 if (event.detail === 0 && document.activeElement === event.currentTarget) pendingDeviceCopyFocus.current = { identity: loadIdentity, trigger: event.currentTarget };
-                recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button>{contentLoadError && <button onClick={() => exportDraft('html', localRecovery)}>Download formatted device copy</button>}<button onClick={() => { setDiscardDeviceCopyError(''); setDiscardDeviceCopyTarget(localRecovery); }}>Discard device copy</button></div>}
+                recoveredDraftKeyRef.current = localRecovery.key; setTitle(localRecovery.title); setContent(localRecovery.content); contentWarningsRef.current = localRecovery.contentWarnings || []; disclaimerNoteRef.current = localRecovery.disclaimerNote || ''; setContentWarnings(contentWarningsRef.current); setDisclaimerNote(disclaimerNoteRef.current); if (localRecovery.baseRevision !== undefined && localRecovery.baseRevision !== expectedRevisionRef.current) { conflictRef.current = true; setSessionNotice('This device draft started from an older server revision. Compare both versions before saving.'); } debouncedSave('preserve', localRecovery.content, localRecovery.title); setLocalRecovery(null); }}>Recover draft</button>{contentLoadError && <button aria-describedby={deviceDownloadFeedback?.key === localRecovery.key ? 'device-recovery-download-feedback' : undefined} onClick={() => {
+                const started = exportDraft('html', localRecovery);
+                setDeviceDownloadFeedback({key: localRecovery.key, notice: started
+                    ? 'Download requested. Check your browser’s downloads.'
+                    : 'Couldn’t start the download. Your draft copy is still on this device.'});
+            }}>Download formatted device copy</button>}<button onClick={() => { setDiscardDeviceCopyError(''); setDiscardDeviceCopyTarget(localRecovery); }}>Discard device copy</button></div>}
             <div className="ww-editor-workspace">
                 <aside className="ww-editor-chapter-rail">{chapterNavigation("desktop")}</aside>
                 <section ref={manuscriptStage} tabIndex={-1} className="ww-editor-stage focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]" aria-label="Chapter manuscript"><article className="ww-editor-paper">{isLoadingContent ? <div className="ww-editor-loading ww-editor-loading-manuscript" role="status" aria-label="Loading chapter content"><p className="text-sm font-semibold text-text-body dark:text-dark-text-body">Loading chapter content…</p>{showChapterSkeleton && <div aria-hidden="true"><div className="ww-editor-skeleton-title" />{[0, 1, 2].map(group => <div className="ww-editor-skeleton-paragraph" key={group}>{[0, 1, 2, 3].map(line => <span key={line} />)}</div>)}</div>}</div> : contentLoadError ? <div className="ww-editor-load-error" role="alert"><strong>We couldn’t load this chapter safely.</strong><p id="editor-manuscript-load-error" dir="auto" className="[overflow-wrap:anywhere]">{contentLoadError}</p><button aria-describedby="editor-manuscript-load-error" ref={retryChapterLoadButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" onClick={event => {
@@ -1905,7 +1911,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             {smartPasteContent && !showSmartPasteToast && (
                 <SmartPasteAssistant 
                     isOpen={true}
-                    suspended={isPreviewOpen || showDemoModal}
+                    suspended={isPreviewOpen || showDemoModal || isScannerOpen}
                     text={smartPasteContent}
                     existingCharacters={characters}
                     onClose={() => { setSmartPasteContent(null); requestAnimationFrame(() => document.querySelector<HTMLElement>('.rte-content[contenteditable=true]')?.focus()); }}

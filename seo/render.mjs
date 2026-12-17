@@ -88,6 +88,7 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
     node.children.forEach(collectManuscriptTargets);
   };
   if (/<a\b/i.test(source)) tree.forEach(collectManuscriptTargets);
+  const emphasisTags = new Map([['strong', 'strong'], ['b', 'b'], ['em', 'em'], ['i', 'i'], ['s', 's'], ['strike', 's'], ['del', 'del'], ['u', 'u']]);
   let passageTarget = '';
   // Only mirror the live reader’s index for a flat set of top-level paragraphs.
   // Rich/nested content may be indexed differently and should never jump to a guess.
@@ -96,8 +97,17 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
       && !(node.type === 'text' && !decodePreviewText(node.data).trim()));
     if (plainBlocks.every(node => node.type === 'tag' && node.name === 'p')) {
       const linked = plainBlocks[linkedPassageIndex];
-      if (linked && linked.children.length && linked.children.every(child => child.type === 'text')
-          && linked.children.some(child => decodePreviewText(child.data).trim())) {
+      const simpleEmphasis = node => node.type === 'text'
+        || (node.type === 'tag' && emphasisTags.has(node.name)
+          && !Object.keys(node.attribs).length && node.children.every(simpleEmphasis));
+      const inlineText = node => node.type === 'text' ? decodePreviewText(node.data)
+        : node.children.map(inlineText).join('');
+      const plain = linked && linked.children.every(child => child.type === 'text');
+      // The guest and live readers count the same paragraphs when the only
+      // nested elements are these supported inline marks. Don't guess offsets
+      // in structured or masked manuscripts.
+      const safelyFormatted = linked && plainBlocks.every(block => block.children.every(simpleEmphasis));
+      if ((plain || safelyFormatted) && linked.children.map(inlineText).join('').trim()) {
         passageTarget = manuscriptTargetByNode.get(linked) || 'preview-passage-bookmark';
         manuscriptTargetByNode.set(linked, passageTarget);
       }
@@ -172,7 +182,6 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
     const text = raw?.trim() ?? '';
     return /^-?\d{1,6}$/.test(text) ? ` ${name}="${Number(text)}"` : '';
   };
-  const emphasisTags = new Map([['strong', 'strong'], ['b', 'b'], ['em', 'em'], ['i', 'i'], ['s', 's'], ['strike', 's'], ['del', 'del'], ['u', 'u']]);
   const isFootnoteNode = node => node.type === 'tag' && node.name === 'span' && Object.hasOwn(node.attribs, 'data-footnote');
   const explicitFootnoteNumber = node => {
     const legacyMarker = node.children.filter(child => child.type === 'text').map(child => child.data).join('');
