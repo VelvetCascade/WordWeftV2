@@ -1783,6 +1783,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 isOpen={showDemoModal} 
                 onClose={handleCloseDemo} 
                 finishLabel="Return to manuscript"
+                chapterToolUnavailableReason={contentLoadError ? "Retry loading the chapter to use this tool." : isLoadingContent ? "Wait for the chapter to load to use this tool." : undefined}
                 onStartWriting={() => {
                     returnToManuscriptAfterTour.current = true;
                     void handleCloseDemo();

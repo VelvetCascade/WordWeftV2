@@ -11,6 +11,7 @@ export interface WritingDemoModalProps {
     onStartWriting?: () => void;
     finishLabel?: string;
     onOpenTool?: (tool: WritingTourTool) => void;
+    chapterToolUnavailableReason?: string;
 }
 
 const topics = [
@@ -39,7 +40,7 @@ const revealTourTopic = (list: HTMLElement, topic: HTMLButtonElement) => {
 };
 
 /** The tour describes the live studio instead of maintaining a second, simulated editor. */
-export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onClose, onStartWriting, finishLabel = 'Start writing', onOpenTool }) => {
+export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onClose, onStartWriting, finishLabel = 'Start writing', onOpenTool, chapterToolUnavailableReason }) => {
     const [step, setStep] = useState(0);
     const stepPositionId = React.useId();
     const contentRef = useRef<HTMLDivElement>(null);
@@ -67,7 +68,11 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
     if (!isOpen) return null;
     const current = topics[step];
     const TopicIcon = current.icon;
-    const openTool = (tool: WritingTourTool) => { onClose(); onOpenTool?.(tool); };
+    const chapterToolWarning = <span id={`${stepPositionId}-chapter-tool-warning`} className="text-sm">{chapterToolUnavailableReason}</span>;
+    const openTool = (tool: WritingTourTool) => {
+        if (chapterToolUnavailableReason && (tool === 'scanner' || tool === 'preview')) return;
+        onClose(); onOpenTool?.(tool);
+    };
 
     return (
         <div className="ww-writing-tour-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
@@ -105,7 +110,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                             <p>Keep characters, scenes, and private notes beside your draft. Character mentions let readers open the profiles you’ve created.</p>
                             <Location desktop="Tools below the chapter list on the left" phone="Chapters in the bottom bar → writing tools" />
                             <ol><li><strong>Story guide</strong> opens your cast, scenes, and notes. Use <strong>Manage your story guide</strong> to edit them in the studio.</li><li>Type <strong>@</strong> and a character’s name in the manuscript. Select a suggestion with a tap, or use arrow keys and Enter.</li><li><strong>Scan for characters</strong> suggests repeated names. Review the names to add, then choose whether to link them in this chapter.</li></ol>
-                            {onOpenTool && <div className="ww-writing-tour-tool-actions"><button type="button" onClick={() => openTool('guide')}><BookOpenText size={18} aria-hidden="true" />Open story guide</button><button type="button" onClick={() => openTool('scanner')}><Search size={18} aria-hidden="true" />Scan this chapter</button></div>}
+                            {onOpenTool && <div className="ww-writing-tour-tool-actions"><button type="button" onClick={() => openTool('guide')}><BookOpenText size={18} aria-hidden="true" />Open story guide</button><button type="button" aria-describedby={chapterToolUnavailableReason ? `${stepPositionId}-chapter-tool-warning` : undefined} disabled={!!chapterToolUnavailableReason} onClick={() => openTool('scanner')}><Search size={18} aria-hidden="true" />Scan this chapter</button>{chapterToolUnavailableReason && chapterToolWarning}</div>}
                         </>}
                         {step === 3 && <>
                             <p>Your planning notes and your reader disclosures have separate homes in the studio.</p>
@@ -119,7 +124,7 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                             <Location desktop="Preview and Publish in the top bar" phone="Preview and Publish in the top bar" />
                             <ol><li><strong>Preview</strong> opens your current manuscript without publishing it. Check character mentions, spoilers, and footnotes there.</li><li><strong>Publish</strong> opens a review. Approve the listed release changes and confirm you own or can use the story’s artwork. Then choose <strong>Publish this release</strong>.</li><li>Once your story is public, use <strong>Schedule chapter</strong> in Details to release a chapter later. To recover an earlier draft, use <strong>View revisions</strong>.</li></ol>
                             <div className="ww-writing-tour-tip"><Info size={18} aria-hidden="true" /><span>Published chapters open to readers immediately. The release review tells you whether WordWeft will notify followers. Sharing a community release is a separate action.</span></div>
-                            {onOpenTool && <div className="ww-writing-tour-tool-actions"><button type="button" onClick={() => openTool('preview')}><BookOpenText size={18} aria-hidden="true" />Open reader preview</button></div>}
+                            {onOpenTool && <div className="ww-writing-tour-tool-actions"><button type="button" aria-describedby={chapterToolUnavailableReason ? `${stepPositionId}-chapter-tool-warning` : undefined} disabled={!!chapterToolUnavailableReason} onClick={() => openTool('preview')}><BookOpenText size={18} aria-hidden="true" />Open reader preview</button>{chapterToolUnavailableReason && chapterToolWarning}</div>}
                         </>}
                         <p className="hidden max-[680px]:block !text-xs !leading-relaxed">Swipe topics or use Next.</p>
                     </div>

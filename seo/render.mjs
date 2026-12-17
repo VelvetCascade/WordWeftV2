@@ -321,8 +321,13 @@ const chapterPreviewParagraphs = content => {
   const chunks = tree.flatMap(node => project(node, notes));
   return changed ? renderChunks(chunks) + renderNotes(notes) : paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
 };
+const visibleCatalogLabel = value => plainText(value.replaceAll('<', '&lt;'))
+  ? catalogDisplayLabel(value).trim() : '';
 const links = (values, kind, anchorClass = '') => [...new Set(catalogTextValues(values).map(value => value.trim()))]
-  .map(value => `<a dir="auto"${anchorClass ? ` class="${h(anchorClass)}"` : ''} href="/${kind}/${segment(value)}">${h(catalogDisplayLabel(value))}</a>`).join(' ');
+  .flatMap(value => {
+    const label = visibleCatalogLabel(value);
+    return label ? [`<a dir="auto"${anchorClass ? ` class="${h(anchorClass)}"` : ''} href="/${kind}/${segment(value)}">${h(label)}</a>`] : [];
+  }).join(' ');
 const cardByline = book => {
   const author = publicBookAuthor(book);
   const id = author?.id;
@@ -408,7 +413,7 @@ export function renderPublicBody(route, data) {
     const isBrowseHome = route.path === '/category' && route.page === 1;
     // The HTML-first catalogue has no interactive filter menu. Provide
     // routes for genres represented in these results without guessing counts.
-    const pageGenres = isBrowseHome ? [...new Set(data.books.flatMap(book => catalogTextValues(book.genres)))].slice(0, 8) : [];
+    const pageGenres = isBrowseHome ? [...new Set(data.books.flatMap(book => catalogTextValues(book.genres)).filter(visibleCatalogLabel))].slice(0, 8) : [];
     const genreShortcuts = pageGenres.length > 1
       ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
       : '';
