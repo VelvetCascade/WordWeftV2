@@ -167,6 +167,10 @@ const chapterPreviewParagraphs = content => {
         changed = true;
         return [{ html: `<p class="seo-preview-illustration"><strong>Illustration:</strong> <bdi dir="auto">${h(description)}</bdi></p>` }];
       }
+      if (node.attribs.src?.trim() && !Object.hasOwn(node.attribs, 'alt')) {
+        changed = true;
+        return [{ html: '<p class="seo-preview-illustration">Illustration not shown in this preview.</p>' }];
+      }
       return [];
     }
     if (node.name === 'code' && (notes || linkLabel)) {

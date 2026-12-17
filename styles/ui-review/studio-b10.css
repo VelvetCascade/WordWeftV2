@@ -40,7 +40,7 @@
 
   .ac-shell .ac-person {
     min-width: 0;
-    max-width: clamp(74px, calc(100vw - 170px), 154px);
+    width: clamp(74px, calc(100vw - 170px), 154px);
     gap: 8px;
   }
 

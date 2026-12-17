@@ -960,6 +960,18 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     ?? (savedShelfKey && availableShelves.find(name => name.trim().normalize('NFC').toLocaleLowerCase() === savedShelfKey))
     ) || availableShelves[0];
   const selectedShelfLabel = selectedShelf ? decodeDisplayEntities(selectedShelf).trim() || selectedShelf : '';
+  const genreShelfChoices = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const rail = genreShelfChoices.current;
+    const activeChoice = rail?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (!rail || !activeChoice || rail.scrollWidth <= rail.clientWidth) return;
+    const viewport = rail.getBoundingClientRect();
+    const chip = activeChoice.getBoundingClientRect();
+    const dx = chip.left < viewport.left ? chip.left - viewport.left
+      : Math.max(0, chip.right - viewport.right);
+    if (dx) rail.scrollBy({ left: dx, behavior: 'instant' });
+  }, [selectedShelf]);
+
   useEffect(() => {
     if (genreShelvesLoading || !genreRetryFocus.current) return;
     genreRetryFocus.current = false;
@@ -1162,7 +1174,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         }}>Retry shelves</button>
       </div> : <p role="status">No genre shelves are available yet.</p>}
     </section>}
-    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading ww-home-genre-shelf-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelfLabel}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
+    {selectedShelf && <section className="v2-discovery-section"><div className="v2-section-heading ww-home-genre-shelf-heading"><h2 ref={genreShelfHeading} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">Choose a shelf.</h2><a href={`/genre/${encodeURIComponent(selectedShelf)}`}>Explore <bdi dir="auto">{selectedShelfLabel}</bdi> <ArrowRight size={18} aria-hidden="true" /></a></div><div ref={genreShelfChoices} className="v2-genre-tabs" role="group" aria-label="Explore a genre shelf" onKeyDown={event => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
         !(event.target instanceof HTMLButtonElement)) return;
       const choices = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-controls="home-genre-shelf-stories"]')];

@@ -2742,8 +2742,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             const needsSignIn = index === currentChapterIndex ? chapterContent?.access === "AUTH_REQUIRED" : !currentUser && chap.accessLabel === "SIGN_IN";
                             const previewOnly = index === currentChapterIndex ? chapterContent?.access === "PREVIEW" : chap.accessLabel === "PREVIEW";
                             const accessUnconfirmed = index !== currentChapterIndex && readerAccessUnconfirmed(chap.accessLabel);
-                            const likesLabel = released && Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
-                                ? ` · ${chap.likesCount.toLocaleString()} ${chap.likesCount === 1 ? 'like' : 'likes'}` : '';
+                            const hasInconsistentTally = Boolean(currentUser && (chap.isLiked === true || (chap.isLiked as unknown) === 'true') && chap.likesCount === 0);
+                            const likesLabel = !released ? '' : hasInconsistentTally ? ' · Like count unavailable'
+                                : Number.isSafeInteger(chap.likesCount) && chap.likesCount >= 0
+                                    ? ` · ${chap.likesCount.toLocaleString()} ${chap.likesCount === 1 ? 'like' : 'likes'}` : '';
                             const chapterWords = readWordCount(chap.wordCount);
                             const currentPreview = previewOnly && index === currentChapterIndex && chapterContent?.chapterId === chap.id;
                             const timeLabel = !released ? '' : currentPreview
@@ -2947,6 +2949,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const rawChapterLike: unknown = chapter?.isLiked;
     const chapterIsLiked = rawChapterLike === true || rawChapterLike === 'true';
+    const chapterLikeTallyUnconfirmed = Boolean(currentUser && chapterIsLiked && chapter?.likesCount === 0);
     const showChapterRetry = !chapterContent && !!book && !!chapter && retryableChapter?.bookId === book.id && retryableChapter?.chapterId === chapter.id;
     const showBookRetry = !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
     useLayoutEffect(() => {
@@ -3538,9 +3541,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {writerId && endingFollowError?.bookId === book.id && endingFollowError.chapterId === chapter.id && endingFollowError.userId === currentUser?.id && followStatusAvailable && !currentUser?.following.includes(writerId) && <p id="reader-ending-follow-error" ref={endingFollowFeedback} tabIndex={-1} role="alert" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{endingFollowError.unconfirmed ? <>WordWeft didn’t confirm this follow. <a href={`/author/${encodeURIComponent(writerId)}`} className="max-[720px]:inline-flex max-[720px]:min-h-11 max-w-full items-center [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Check the writer’s profile</a> before trying again.</> : "Could not follow this writer. Please try again."}</p>}
                     </>}</div>}
                     <div className="reader-end-secondary-actions">
-                        <button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-label={currentUser ? checkingChapterLike ? "Check chapter like" : "Like chapter" : undefined} aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${chapterIsLiked ? 'active' : ''}`}>
+                        <button onClick={handleToggleLike} aria-describedby={[chapterLikeError ? "reader-action-error-message" : null, chapterLikeTallyUnconfirmed && !checkingChapterLike ? "reader-ending-like-count-unavailable" : null].filter(Boolean).join(' ') || undefined} aria-label={currentUser ? checkingChapterLike ? "Check chapter like" : "Like chapter" : undefined} aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${chapterIsLiked ? 'active' : ''}`}>
                             {chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}
-                            <span>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}</span>{!checkingChapterLike && typeof chapter.likesCount === "number" && Number.isSafeInteger(chapter.likesCount) && chapter.likesCount >= 0 && <small>{chapter.likesCount.toLocaleString()}</small>}
+                            <span>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}</span>{!checkingChapterLike && (chapterLikeTallyUnconfirmed ? <small id="reader-ending-like-count-unavailable">Like count unavailable</small> : typeof chapter.likesCount === "number" && Number.isSafeInteger(chapter.likesCount) && chapter.likesCount >= 0 && <small>{chapter.likesCount.toLocaleString()}</small>)}
                         </button>
                         <button onClick={() => openChapterShare()} aria-haspopup="dialog" aria-controls={isShareModalOpen ? "reader-share-dialog" : undefined}><ShareIcon className="w-5 h-5" /><span>Share</span></button>
                         <button onClick={() => openCommentDrawer(null)}><ChatBubbleLeftIcon className="w-5 h-5" aria-hidden="true" /><span>Discuss</span>{discussionCountLabel && <small>{discussionCountLabel}</small>}</button>
