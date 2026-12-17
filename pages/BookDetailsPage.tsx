@@ -922,10 +922,19 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         }
         authorRetryDestination.current = null;
         if (document.activeElement !== document.body && document.activeElement !== retry.trigger && document.activeElement !== otherStoriesLoading.current) return;
-        const target = authorBooksStatus === 'error' || authorBooksStatus === 'partial' ? otherStoriesRetry.current
-            : otherStoriesShelf.current?.querySelector<HTMLAnchorElement>('.ww-book-info h3 a[href]') ?? otherStoriesHeading.current;
-        target?.focus();
-    }, [authorBooksStatus, authorBooks, bookAccessKey]);
+        const entry = readHistoryState();
+        const previous = entry.wordWeftAuthorStoryReturn;
+        const restored = isCurrentHistoryTraversal() && previous?.entryId && previous.entryId === entry.wordWeftEntryId
+            && previous.bookId === bookId && previous.viewerId === (currentUser?.id ?? null)
+            ? Array.from(otherStoriesShelf.current?.querySelectorAll<HTMLAnchorElement>('.ww-book-info h3 a[href]') ?? [])
+                .find(link => link.getAttribute('href') === previous.href) : null;
+        const target = restored ?? (authorBooksStatus === 'error' || authorBooksStatus === 'partial' ? otherStoriesRetry.current
+            : otherStoriesShelf.current?.querySelector<HTMLAnchorElement>('.ww-book-info h3 a[href]') ?? otherStoriesHeading.current);
+        if (restored) {
+            restored.focus({ preventScroll: true });
+            restored.scrollIntoView({ block: 'center', behavior: 'instant' });
+        } else target?.focus();
+    }, [authorBooksStatus, authorBooks, bookAccessKey, bookId, currentUser?.id]);
 
     useEffect(() => {
         if (!isCurrentHistoryTraversal() || isLoading || (authorBooksStatus !== 'ready' && authorBooksStatus !== 'partial') || loadedBookAccessKey !== bookAccessKey) return;
@@ -935,12 +944,14 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const link = Array.from(otherStoriesShelf.current?.querySelectorAll<HTMLAnchorElement>('.ww-book-info h3 a[href]') || [])
             .find(candidate => candidate.getAttribute('href') === destination.href);
         const frame = requestAnimationFrame(() => {
-            updateHistoryState({ wordWeftAuthorStoryReturn: null });
-            if (!link?.isConnected && authorBooksStatus === 'ready') {
-                focusMissingRecommendation.current = bookAccessKey;
-                setMissingRecommendedStoryFor(bookAccessKey);
-                return;
+            if (link?.isConnected || authorBooksStatus === 'ready') {
+                updateHistoryState({ wordWeftAuthorStoryReturn: null });
             }
+            if (!link?.isConnected) {
+                if (authorBooksStatus === 'ready') focusMissingRecommendation.current = bookAccessKey;
+                setMissingRecommendedStoryFor(bookAccessKey);
+                if (authorBooksStatus === 'ready') return;
+            } else setMissingRecommendedStoryFor(null);
             if (document.activeElement !== document.body) return;
             const target = link?.isConnected ? link : otherStoriesHeading.current;
             target?.focus({ preventScroll: true });
@@ -2693,7 +2704,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                             setRetriedAuthorBooksScope(bookAccessKey);
                             setAuthorBooksAttempt(value => value + 1);
                         }}>Retry more stories</button></div>}
-                        {missingRecommendedStoryFor === bookAccessKey && <p role="status">That story is no longer listed here.</p>}
+                        {missingRecommendedStoryFor === bookAccessKey && (authorBooksStatus === 'ready' || authorBooksStatus === 'partial') && <p role="status">{authorBooksStatus === 'partial'
+                            ? 'The story you opened couldn’t be confirmed in this partial list.'
+                            : 'That story is no longer listed here.'}</p>}
                         {authorBooksStatus === 'ready' && retriedAuthorBooksScope === bookAccessKey && <p role="status">{authorBooks.length
                             ? `Recommendations updated. ${authorBooks.length.toLocaleString()} ${authorBooks.length === 1 ? 'story is' : 'stories are'} available.`
                             : 'No other stories from this author are available yet.'}</p>}

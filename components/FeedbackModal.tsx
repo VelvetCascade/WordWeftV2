@@ -25,8 +25,8 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
     const feedbackInputId = useId();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
-    const [sendError, setSendError] = useState('');
     const [deliveryUnconfirmed, setDeliveryUnconfirmed] = useState(false);
+    const showUnconfirmed = deliveryUnconfirmed && !isSubmitting;
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const feedbackDraft = useRef<HTMLTextAreaElement>(null);
     const dismissIfIdle = () => {
@@ -43,10 +43,10 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
     const errorId = `${feedbackInputId}-send-error`;
     useLayoutEffect(() => {
         const pane = dialogRef.current;
-        if (sendError && !isSubmitting && pane && submitButton.current) {
+        if (showUnconfirmed && pane && submitButton.current) {
             revealPlanningFieldFeedback(submitButton.current, errorId, { element: pane });
         }
-    }, [dialogRef, errorId, isSubmitting, sendError]);
+    }, [dialogRef, errorId, showUnconfirmed]);
     const activeConfig = useRef(config);
     const pendingConfig = useRef<ModalConfig | null>(null);
     const confirmationText = useRef<HTMLParagraphElement>(null);
@@ -54,7 +54,6 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
 
     useEffect(() => {
         setText('');
-        setSendError('');
         setConfirmDiscard(false);
         setDeliveryUnconfirmed(false);
         setSubmitted(false);
@@ -70,7 +69,6 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
     const handleSubmit = async () => {
         if (pendingConfig.current === config || (!text.trim() && config.mode !== 'power_user')) return;
         pendingConfig.current = config;
-        setSendError('');
         setIsSubmitting(true);
         const data = config.mode === 'exit' ? { shortResponse: text } : { longResponse: text };
         try {
@@ -78,14 +76,12 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
             if (activeConfig.current !== config) return;
             if (!confirmed) {
                 setDeliveryUnconfirmed(true);
-                setSendError('WordWeft didn’t confirm your feedback. Your text is still here.');
                 return;
             }
             setSubmitted(true);
         } catch {
             if (activeConfig.current === config) {
                 setDeliveryUnconfirmed(true);
-                setSendError('WordWeft didn’t confirm your feedback. Your text is still here.');
             }
         } finally {
             if (pendingConfig.current === config) pendingConfig.current = null;
@@ -166,7 +162,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                 dir="auto"
                                 value={text}
                                 readOnly={isSubmitting}
-                                onChange={e => { setText(e.target.value); if (sendError) setSendError(''); }}
+                                onChange={e => setText(e.target.value)}
                                 rows={config.mode === 'exit' ? 3 : 5}
                                 placeholder={
                                     config.mode === 'exit'
@@ -176,7 +172,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                 className="w-full px-4 py-3 rounded-xl text-sm max-[200px]:px-2 border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface-alt text-text-rich dark:text-dark-text-rich focus:ring-2 focus:ring-accent focus:border-accent transition-all resize-none leading-relaxed"
                                 data-dialog-focus
                             />
-                            {sendError && <p id={errorId} role="alert" className="text-sm text-danger dark:text-red-300">{sendError}</p>}
+                            {showUnconfirmed && <p id={errorId} role="alert" className="text-sm text-danger dark:text-red-300">WordWeft didn’t confirm your feedback. Your text is still here. Sending again may duplicate feedback WordWeft already received.</p>}
                             <div className="flex gap-3 max-[200px]:grid max-[200px]:grid-cols-1 max-[200px]:gap-2">
                                 <button
                                     onClick={dismissIfIdle}
@@ -187,14 +183,14 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
                                 </button>
                                 <button
                                     ref={submitButton}
-                                    aria-describedby={sendError ? errorId : undefined}
+                                    aria-describedby={showUnconfirmed ? errorId : undefined}
                                     onClick={handleSubmit}
                                     disabled={!text.trim()}
                                     aria-disabled={isSubmitting || undefined}
                                     aria-busy={isSubmitting || undefined}
                                     className="min-h-11 flex-1 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 bg-accent text-white font-semibold py-2.5 rounded-xl hover:bg-primary transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500"
                                 >
-                                    {isSubmitting ? 'Sending...' : 'Submit'}
+                                    {isSubmitting ? 'Sending...' : deliveryUnconfirmed ? 'Resend feedback' : 'Submit'}
                                 </button>
                             </div>
                         </div>
