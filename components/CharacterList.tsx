@@ -111,6 +111,8 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     },[deleteTarget]);
     const editingCharacterId=editing && editing!=='new' ? editing.id : null;
     const [saveError,setSaveError]=useState('');
+    const [creationUnconfirmed,setCreationUnconfirmed]=useState(false);
+    const creationNoticeId=useId();
     const [success,setSuccess]=useState('');
     const [isImageUploading,setIsImageUploading]=useState(false);
     const [previewChapterId,setPreviewChapterId]=useState('');
@@ -137,14 +139,19 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
         api.getBookById(bookId).then(book=>{if(active){setChapters(book?.chapters||[]);setChapterCheck({bookId,attempt:chapterAttempt,result:'loaded',rosterIncomplete:!book || book.chapterRosterIncomplete});}}).catch(()=>{if(active){setChapterError('Chapter choices could not load. Your selected reveal is kept.');setChapterCheck({bookId,attempt:chapterAttempt,result:'failed'});}});
         return()=>{active=false;};
     },[bookId,chapterAttempt]);
-    useEffect(()=>{setSaveError('');},[editing]);
+    useEffect(()=>{setSaveError('');setCreationUnconfirmed(false);},[editing]);
     const save=async(draft:typeof emptyCharacter,clear:()=>void)=>{
         const aliases = parseCharacterAliases(draft.aliases);
-        if(!draft.name.trim()||aliasValidation(aliases)||busyAction||isImageUploading||!editing)return;
+        if(!draft.name.trim()||aliasValidation(aliases)||busyAction||isImageUploading||creationUnconfirmed||!editing)return;
         setBusyAction('save');setSaveError('');setSuccess('');
         try{
             const payload={...draft,aliases,name:draft.name.trim(),bookId,spoilerChapterId:draft.spoilerChapterId||null,imageFileId:draft.imageFileId||undefined};
             const saved=editing==='new'?await api.createCharacter(payload):await api.updateCharacter(editing.id,payload);
+            if (editing === 'new' && (!readableCharacter(saved) || saved.bookId !== bookId ||
+                characters.some(character => character.id === saved.id))) {
+                setCreationUnconfirmed(true);
+                return;
+            }
             if (editing !== 'new' && (!saved || saved.id !== editing.id || saved.bookId !== bookId ||
                 typeof saved.name !== 'string' || !saved.name.trim())) {
                 throw new Error('WordWeft couldn’t confirm this character update. Your edits are still here.');
@@ -266,7 +273,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                 }}>Retry chapter choices</button></div>}
                 <ImageUpload value={draft.imageUrl} onChange={(url,fileId)=>update({...draft,imageUrl:url,imageFileId:fileId||''})} label="Portrait (optional)" aspectRatio={1} cropShape="circle" disabled={!!busyAction} onBusyChange={setIsImageUploading}/>
                 <details className="ww-planning-preview"><summary>Public reader preview</summary><div className="ww-planning-field mt-3"><label htmlFor={`${prefix}-preview-chapter`}>Preview reading context</label><select id={`${prefix}-preview-chapter`} value={previewChapterId} onChange={event=>setPreviewChapterId(event.target.value)}><option value="">Before a chapter reveal</option>{chapters.map((ch,index)=>ch.status==='published'?<option key={ch.id} value={ch.id}>{characterRevealChapterLabel(ch,index,chapterOrderKnown)}</option>:null)}</select></div><h5 dir="auto">{draft.name||'Character name'}</h5><p dir="auto">{draft.role}</p>{draft.descriptionVisibility==='PUBLIC'&&draft.description&&<><h5>Background</h5><p dir="auto">{draft.description}</p></>}{draft.goalVisibility==='PUBLIC'&&draft.goal&&<><h5>Current goal</h5><p dir="auto">{draft.goal}</p></>}{draft.spoilerDetails&&(spoilerAvailable?<details><summary>Reveal spoiler details</summary><p dir="auto">{draft.spoilerDetails}</p></details>:<p>Spoiler details are hidden in this chapter context.</p>)}{draft.descriptionVisibility==='PRIVATE'&&draft.goalVisibility==='PRIVATE'&&<p>Background and goal are private.</p>}</details>
-            </div>{saveError&&<p role="alert" className="ww-studio-alert ww-character-save-error">{saveError}</p>}<div className="ww-planning-actions"><button disabled={!!busyAction||isImageUploading} onClick={event=>{restoreOnCancel.current=event.detail===0;setEditing(null);}}>Cancel</button><button className="primary" disabled={!draft.name.trim()||!!aliasError||!!busyAction||isImageUploading} onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':isImageUploading?'Uploading portrait…':'Save character'}</button></div></>;
+            </div>{saveError&&<p role="alert" className="ww-studio-alert ww-character-save-error">{saveError}</p>}{creationUnconfirmed&&<div className="ww-studio-alert ww-character-save-error"><p id={creationNoticeId} role="alert">WordWeft couldn’t confirm the new character. Your draft is still here. Check saved characters before starting again so you don’t create a duplicate.</p><button type="button" className="mt-2 min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2" aria-busy={loading || undefined} aria-disabled={loading || undefined} onClick={()=>{if(!loading)retry();}}>{loading?'Checking saved characters…':'Refresh saved characters'}</button></div>}<div className="ww-planning-actions"><button disabled={!!busyAction||isImageUploading} onClick={event=>{restoreOnCancel.current=event.detail===0;setEditing(null);}}>Cancel</button><button className="primary" disabled={!draft.name.trim()||!!aliasError||!!busyAction||isImageUploading||creationUnconfirmed} aria-describedby={creationUnconfirmed ? creationNoticeId : undefined} onClick={()=>save(draft,clear)}>{busyAction==='save'?'Saving…':isImageUploading?'Uploading portrait…':creationUnconfirmed?'Save not confirmed':'Save character'}</button></div></>;
         }}</PlanningDraftForm>}
         {!editing&&!loading&&!loadError&&!rosterIncomplete&&!characters.length&&<div className="ww-tool-empty"><span>Cast</span><h4 ref={emptyCharacterHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2">{readOnly ? 'No character profiles have been shared yet.' : 'Who carries this story?'}</h4><p>{readOnly ? 'You can still read the story without a character guide.' : 'Start with the person whose choices move the plot. Their details can evolve as you write.'}</p>{!readOnly&&ownerId&&<button ref={firstCharacterRef} onClick={()=>{editOrigin.current='empty';setEditing('new');}}>Create the first character →</button>}</div>}
         {!!characters.length&&<div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search characters<input ref={characterSearchRef} id={`${prefix}-search`} dir="auto" type="search" className="[&::-webkit-search-cancel-button]:appearance-none" value={queryComposing??query} placeholder={readOnly ? 'Name, role, or public detail' : 'Name, alias, role, or detail'}

@@ -39,6 +39,8 @@ const knownLinkIds = (value: unknown): string[] => Array.isArray(value)
     : [];
 const searchableStoryDetail = (value: string) => value.trim().toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+const isKnownBibleKind = (value: unknown): value is StoryBibleKind =>
+    typeof value === 'string' && Object.hasOwn(bibleKinds, value);
 const emptyEntry = { kind: 'CHARACTER' as StoryBibleKind, title: '', detail: '', visibility: 'PRIVATE' as 'PRIVATE' | 'PUBLIC', revealChapterId: '', characterIds: [] as string[] };
 export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapterOrderKnown = true }: { bookId: string; ownerId: string; chapters: Chapter[]; canPersist?: boolean; chapterOrderKnown?: boolean }) {
     const collection = usePlanningCollection<StoryBibleEntry>(bookId, useCallback(() => api.getStoryBibleEntries(bookId), [bookId, ownerId]));
@@ -170,7 +172,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
     const castChoicesUnverified = cast.loading || Boolean(cast.loadError) || partialCast;
     const castIds = new Set(castRecords.map(character => character.id));
     const save = async (draft: typeof emptyEntry, clear: () => void) => {
-        if (!canPersist || lock.current || !editing || (draft.visibility !== 'PRIVATE' && draft.visibility !== 'PUBLIC') || (!castChoicesUnverified && draft.characterIds.some(id => !castIds.has(id))) || draft.characterIds.length > MAX_LINKED_CHARACTERS || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)) return;
+        if (!canPersist || lock.current || !editing || !isKnownBibleKind(draft.kind) || (draft.visibility !== 'PRIVATE' && draft.visibility !== 'PUBLIC') || (!castChoicesUnverified && draft.characterIds.some(id => !castIds.has(id))) || draft.characterIds.length > MAX_LINKED_CHARACTERS || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)) return;
         lock.current = true; setBusy(true); setError(''); setSuccess('');
         try {
             const saved = await api.saveStoryBibleEntry({ ...draft, bookId, title: draft.title.trim(), detail: draft.detail.trim(), revealChapterId: draft.revealChapterId || null }, editing === 'new' ? undefined : editing.id);
@@ -207,6 +209,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
         {entryLinkUnavailable && !editing && <p className="ww-bible-help font-semibold" role="status">This Story Bible entry is no longer available. You can still browse the rest of your Story Bible.</p>}
         {error && !editing && !deleting && <p className="ww-studio-alert" role="alert">{error}</p>}{success && <p role="status">{success}</p>}
         {editing && <PlanningDraftForm ownerId={ownerId} journey={`bible:${bookId}:${editing === 'new' ? 'new' : editing.id}`} initial={initial} key={editing === 'new' ? 'new' : editing.id} disabled={busy}>{(draft, update, clear) => {
+            const needsKind = !isKnownBibleKind(draft.kind);
             const needsVisibility = draft.visibility !== 'PRIVATE' && draft.visibility !== 'PUBLIC';
             const relationshipCount = draft.kind === 'RELATIONSHIP' ? new Set(draft.characterIds).size : null;
             const overLinkLimit = draft.characterIds.length > MAX_LINKED_CHARACTERS;
@@ -220,7 +223,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
             return <>
             <h4>{editing === 'new' ? 'New Story Bible entry' : 'Edit Story Bible entry'}</h4>
             <div className="ww-planning-fields">
-                <div className="ww-planning-pair"><div className="ww-planning-field"><label htmlFor={`${prefix}-kind`}>Entry type</label><select id={`${prefix}-kind`} value={draft.kind} onChange={event => update({ ...draft, kind: event.target.value as StoryBibleKind })}>{Object.entries(bibleKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div><div className="ww-planning-field"><label htmlFor={`${prefix}-visibility`}>Who can see it?</label><select id={`${prefix}-visibility`} value={needsVisibility ? '' : draft.visibility} aria-invalid={needsVisibility || undefined} aria-describedby={needsVisibility ? `${prefix}-visibility-missing` : undefined} onChange={event => update({ ...draft, visibility: event.target.value as 'PRIVATE' | 'PUBLIC' })}>{needsVisibility && <option value="" disabled>Choose visibility</option>}<option value="PRIVATE">Private · only you</option><option value="PUBLIC">Readers · follow reveal rule</option></select>{needsVisibility && <p id={`${prefix}-visibility-missing`} className="ww-bible-help" role="status">WordWeft couldn’t confirm who can see this entry. Choose visibility before saving.</p>}</div></div>
+                <div className="ww-planning-pair"><div className="ww-planning-field"><label htmlFor={`${prefix}-kind`}>Entry type</label><select id={`${prefix}-kind`} value={needsKind ? '' : draft.kind} aria-invalid={needsKind || undefined} aria-describedby={needsKind ? `${prefix}-kind-missing` : undefined} onChange={event => update({ ...draft, kind: event.target.value as StoryBibleKind })}>{needsKind && <option value="" disabled>Choose entry type</option>}{Object.entries(bibleKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>{needsKind && <p id={`${prefix}-kind-missing`} className="ww-bible-help" role="status">The saved entry type is unavailable. Choose a type to save this entry.</p>}</div><div className="ww-planning-field"><label htmlFor={`${prefix}-visibility`}>Who can see it?</label><select id={`${prefix}-visibility`} value={needsVisibility ? '' : draft.visibility} aria-invalid={needsVisibility || undefined} aria-describedby={needsVisibility ? `${prefix}-visibility-missing` : undefined} onChange={event => update({ ...draft, visibility: event.target.value as 'PRIVATE' | 'PUBLIC' })}>{needsVisibility && <option value="" disabled>Choose visibility</option>}<option value="PRIVATE">Private · only you</option><option value="PUBLIC">Readers · follow reveal rule</option></select>{needsVisibility && <p id={`${prefix}-visibility-missing`} className="ww-bible-help" role="status">WordWeft couldn’t confirm who can see this entry. Choose visibility before saving.</p>}</div></div>
                 <div className="ww-planning-field"><div className="flex flex-wrap items-baseline justify-between gap-x-2"><label htmlFor={`${prefix}-title`}>Entry title</label><small id={`${prefix}-title-count`}>{draft.title.length.toLocaleString()} of {STORY_DETAIL_TITLE_LIMIT.toLocaleString()} characters</small></div><input dir="auto" id={`${prefix}-title`} autoFocus maxLength={STORY_DETAIL_TITLE_LIMIT} value={draft.title}
                     aria-describedby={`${prefix}-title-count${titlePasteWarning ? ` ${prefix}-title-paste-warning` : ""}`}
                     onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }}
@@ -264,7 +267,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
                     else if (editing) cancelEditReturn.current = { trigger: event.currentTarget, entryId: editing.id };
                 }
                 setEditing(null); setError('');
-            }}>Cancel</button><button type="button" className="primary" disabled={!canPersist || busy || needsVisibility || unavailableLinks || overLinkLimit || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)} onClick={event => {
+            }}>Cancel</button><button type="button" className="primary" disabled={!canPersist || busy || needsKind || needsVisibility || unavailableLinks || overLinkLimit || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)} onClick={event => {
                 if (lock.current) return;
                 keyboardSaveOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
                 void save(draft, clear);
