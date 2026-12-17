@@ -2583,6 +2583,18 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     setReviewsAttempt(value => value + 1);
                                 }}>Retry missing reviews</button>
                             </div>}
+                            {!reviewsLoading && !reviewsError && !partialReviews && allReviews.length > 0 && reviewTotal !== null && allReviews.length !== reviewTotal && (
+                                <div className="ww-section-retry">
+                                    <p id="story-reviews-count-mismatch" role="status">Showing {allReviews.length.toLocaleString()} {allReviews.length === 1 ? 'review' : 'reviews'}. The story summary lists {reviewTotal.toLocaleString()} {reviewTotal === 1 ? 'review' : 'reviews'}.</p>
+                                    <button type="button" ref={reviewRetryButton} className="v2-button secondary min-h-11" aria-describedby="story-reviews-count-mismatch" onClick={event => {
+                                        if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                                            keyboardReviewRetry.current = { bookId, viewerId: storyViewerId, trigger: event.currentTarget };
+                                        }
+                                        keepReadableReviewsOnReload.current = true;
+                                        setReviewsAttempt(value => value + 1);
+                                    }}>Retry review list</button>
+                                </div>
+                            )}
                             {!reviewsLoading && !reviewsError && !partialReviews && allReviews.length === 0 && (reviewTotal !== null && reviewTotal > 0 ? (
                                 <div className="ww-section-retry">
                                     <p id="story-reviews-empty-mismatch" role="status">No reviews are available to read right now, though the story summary lists reviews.</p>

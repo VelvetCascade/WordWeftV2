@@ -623,7 +623,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       }}>Retry genres</button></div>
     : genresStatus === 'loading'
       ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">Loading genres…</p>
-      : matchingCount === 0 ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" role="status">{(mobile ? draftGenreSearch : genreSearch).trim()
+      : matchingCount === 0 ? <p data-browse-no-genre-match tabIndex={-1} className="my-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{(mobile ? draftGenreSearch : genreSearch).trim()
         ? <>No genres match <bdi dir="auto">“{(mobile ? draftGenreSearch : genreSearch).trim()}”</bdi>{genresIncomplete ? ' among the filters that loaded' : ''}.</>
         : 'No genre filters are available.'}</p> : (mobile ? draftGenreSearch : genreSearch).trim() ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">{matchingCount.toLocaleString()} {matchingCount === 1 ? "matching genre" : "matching genres"}</p> : null;
   const partialGenreRetry = (mobile: boolean) => genresStatus === 'ready' && genresIncomplete && <div className="my-2 text-sm text-text-body dark:text-dark-text-body">
@@ -678,7 +678,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
         && composingGenreSearch.current !== mobile && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
       const group = event.currentTarget.closest(mobile ? '#browse-mobile-filters' : 'fieldset');
-      const first = group?.querySelector<HTMLElement>('[data-browse-genre-match]');
+      const first = group?.querySelector<HTMLElement>('[data-browse-genre-match]')
+        ?? (event.key === 'Enter' && genresStatus === 'ready'
+          ? group?.querySelector<HTMLElement>('[data-browse-no-genre-match]') : null);
       if (first) {
         event.preventDefault();
         if (mobile) {
@@ -761,7 +763,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             placeholder="Search genres..."
             aria-label="Search genres"
             data-dialog-focus
-            aria-keyshortcuts={draftGenreSearch ? filteredDraftGenres.length ? 'Escape ArrowDown Enter' : 'Escape' : undefined}
+            aria-keyshortcuts={draftGenreSearch ? filteredDraftGenres.length ? 'Escape ArrowDown Enter' : genresStatus === 'ready' ? 'Escape Enter' : 'Escape' : undefined}
             onKeyDown={event => clearGenreSearchOnEscape(event, true)}
             ref={draftGenreSearchRef}
             value={visibleGenreQuery(true)}
@@ -892,7 +894,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         <div className="v2-browse-layout">
           <aside className="v2-browse-filters" aria-label="Story filters">
-            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" dir="auto" aria-label="Search genres" aria-keyshortcuts={genreSearch ? filteredGenres.length ? 'Escape ArrowDown Enter' : 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget, false)} onChange={event => changeGenreInput(event, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
+            <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" dir="auto" aria-label="Search genres" aria-keyshortcuts={genreSearch ? filteredGenres.length ? 'Escape ArrowDown Enter' : genresStatus === 'ready' ? 'Escape Enter' : 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget, false)} onChange={event => changeGenreInput(event, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
               const count = genreCount(item);
               return <label key={item}><input type="radio" name="browse-genre" data-browse-genre-match checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} /><bdi dir="auto">{browseGenreLabel(item)}</bdi>{count !== undefined && <GenreStoryCount count={count} />}</label>;
             })}{genreFeedback(filteredGenres.length)}{partialGenreRetry(false)}</fieldset>
