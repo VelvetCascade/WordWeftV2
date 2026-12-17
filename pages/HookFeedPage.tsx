@@ -142,7 +142,14 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
 export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserUpdate, onSignIn }) => {
     const viewerId = currentUser?.id ?? null;
     const seenKey = viewerId === null ? SEEN_KEY : `${SEEN_KEY}:viewer:${encodeURIComponent(viewerId)}`;
-    const [initialJourney] = useState(() => readHookFeedJourney(viewerId));
+    const [guestEntryTaste] = useState(() => {
+        const saved = viewerId === null ? readHistoryState().wordWeftHookGuestTaste : undefined;
+        return Array.isArray(saved) ? displayOpeningGenres(saved).slice(0, MAX_FAVORITE_GENRES) : undefined;
+    });
+    const [initialJourney] = useState(() => {
+        const journey = readHookFeedJourney(viewerId);
+        return guestEntryTaste && journey && !sameTaste(guestEntryTaste, journey.taste) ? null : journey;
+    });
     const writeHookFeedJourney = useCallback((journey: Omit<HookFeedJourney, 'updatedAt' | 'viewerId'>) =>
         persistHookFeedJourney({ ...journey, viewerId }), [viewerId]);
     const [initialExpansion] = useState<OpeningExpansion | null>(() =>
@@ -155,7 +162,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [genresPending, setGenresPending] = useState(true);
     const [genresFailed, setGenresFailed] = useState(false);
     const [genresAttempt, setGenresAttempt] = useState(0);
-    const [appliedTaste, setAppliedTaste] = useState<string[]>(displayOpeningGenres(initialJourney?.taste ?? currentUser?.favoriteGenres).slice(0, MAX_FAVORITE_GENRES));
+    const [appliedTaste, setAppliedTaste] = useState<string[]>(guestEntryTaste ?? displayOpeningGenres(initialJourney?.taste ?? currentUser?.favoriteGenres).slice(0, MAX_FAVORITE_GENRES));
     const [taste, setTaste] = useState<string[]>(appliedTaste);
     const [genreQuery, setGenreQuery] = useState('');
     const [genrePasteTooLong, setGenrePasteTooLong] = useState(false);
@@ -583,6 +590,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const saveTaste = async () => {
         if (savingTaste || !tasteChanged) return;
         if (!currentUser) {
+            // Preferences belong to the guest's current feed, even when it has no opening to resume.
+            updateHistoryState({ wordWeftHookGuestTaste: taste });
+            flushHistoryState();
             setEditingTaste(false);
             clearPreviewsForTaste(taste);
             setAppliedTaste(taste);
