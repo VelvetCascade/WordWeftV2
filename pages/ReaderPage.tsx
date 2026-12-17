@@ -2094,9 +2094,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }, 1000);
             }
         };
-        // A larger or smaller reading window changes how much text fits
-        // without necessarily scrolling. Refresh only the visible progress.
+        // Resizing or opening an authored disclosure can change the reading
+        // length without scrolling. Refresh only the visible progress.
         const refreshDisplayedProgress = () => setScrollProgress(calculateProgress());
+        const manuscript = moodContentRef.current;
+        const size = manuscript && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(refreshDisplayedProgress) : null;
+        if (manuscript) size?.observe(manuscript);
         const flush = () => saveProgress();
         const visibility = () => { if (document.visibilityState === 'hidden') flush(); };
         window.addEventListener('scroll', handleScroll, { passive: true });
@@ -2107,6 +2110,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => {
             window.removeEventListener('scroll', handleScroll);
             window.removeEventListener('resize', refreshDisplayedProgress);
+            size?.disconnect();
             window.removeEventListener('pagehide', flush);
             window.removeEventListener('online', flush);
             document.removeEventListener('visibilitychange', visibility);

@@ -361,8 +361,11 @@ const pagination = (route, data) => {
   return `${unknownEnd}<nav class="seo-pagination" aria-label="Pagination">${previous}<strong aria-current="page">Page ${route.page.toLocaleString('en')}</strong>${next}</nav>`;
 };
 const publishedChapterAnchor = id => `published-chapter-${segment(id)}`;
-const chapterDisplayTitle = (chapter, index) =>
-  plainText(publicChapterTitle(chapter, index).replaceAll('<', '&lt;')) || `Chapter ${(index + 1).toLocaleString('en')}`;
+const chapterDisplayTitle = (chapter, index, numberUnconfirmed) => {
+  const authoredTitle = typeof chapter.title === 'string' && chapter.title.trim()
+    ? plainText(publicChapterTitle(chapter, index).replaceAll('<', '&lt;')) : '';
+  return authoredTitle || (numberUnconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString('en')}`);
+};
 const readerGate = (book, chapters, chapter, locked, previewUnavailable, listedTitle) => {
   const returnQuery = new URLSearchParams({ returnChapter: chapterPath(book.id, chapter.id) });
   const signIn = '/auth?' + returnQuery;
@@ -441,8 +444,7 @@ export function renderPublicBody(route, data) {
   const incompleteChapterList = chapters.length !== published.length || book.chapters.some(row => !row
     || typeof row.id !== 'string' || !row.id.trim()
     || !['published', 'draft', 'scheduled'].includes(row.status));
-  const listedTitle = (item, position) => incompleteChapterList &&
-    (typeof item.title !== 'string' || !item.title.trim()) ? 'Untitled chapter' : chapterDisplayTitle(item, position);
+  const listedTitle = (item, position) => chapterDisplayTitle(item, position, incompleteChapterList);
   if (route.kind === 'chapter') {
     const chapter = chapters.find(ch => ch.id === route.chapterId), index = chapters.indexOf(chapter);
     const warningRows = warningRow('Story content notes:', book.contentWarnings) + warningRow('Chapter content notes:', chapter.contentWarnings);

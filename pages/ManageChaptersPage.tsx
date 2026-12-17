@@ -920,9 +920,9 @@ const chapterWords = (raw: unknown) => {
     const count = knownChapterMetric(raw);
     return count !== null ? `${count.toLocaleString()} ${count === 1 ? 'word' : 'words'}` : 'Word count unavailable';
 };
-const chapterReads = (count: unknown) => {
+const chapterViews = (count: unknown) => {
     const value = typeof count === 'string' && /^\d+$/.test(count.trim()) ? Number(count) : count;
-    return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'read' : 'reads'}` : 'Reads unavailable';
+    return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'view' : 'views'}` : 'Views unavailable';
 };
 
 const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, chapterNumbersUnconfirmed?: boolean, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, chapterNumbersUnconfirmed = false, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
@@ -941,7 +941,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                         {chapter.status === 'draft' ? 'Private draft' : chapter.status === 'published' ? 'Published' : chapter.status === 'scheduled' ? 'Scheduled' : 'Status unavailable'}
                     </span>
                     <p className="min-w-0 text-xs text-gray-500 dark:text-gray-400 truncate max-[240px]:whitespace-normal max-[240px]:[overflow-wrap:anywhere] max-[240px]:text-clip">{chapterWords(chapter.wordCount)}</p>
-                    {chapter.status === 'published' && <p className="ww-manage-chapter-mobile-reads">{chapterReads(chapter.viewCount)}</p>}
+                    {chapter.status === 'published' && <p className="ww-manage-chapter-mobile-reads">{chapterViews(chapter.viewCount)}</p>}
                     {chapter.status === 'scheduled' && <ManagedChapterReleaseTime value={chapter.scheduledAt} />}
                     {chapter.hasUnpublishedChanges === true && <p className="min-w-0 text-xs font-semibold text-amber-700 max-[240px]:[overflow-wrap:anywhere]">Unpublished changes</p>}
                 </div>
@@ -952,7 +952,7 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
                 {rowActionError && <p role="alert" className="ww-studio-alert mt-2 text-sm">{rowActionErrorTitle && <>Could not move <bdi dir="auto">{rowActionErrorTitle}</bdi>. </>}<bdi dir="auto" className="[overflow-wrap:anywhere]">{rowActionError}</bdi></p>}
             </div>
         </div>
-        <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterReads(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
+        <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterViews(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
         <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}`}>
             <a
                 href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}
