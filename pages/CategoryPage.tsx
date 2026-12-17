@@ -883,6 +883,12 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
                 if (event.key !== 'Enter') return;
                 window.clearTimeout(composingLibraryTimer.current);
                 composingLibraryEnter.current = composingLibrarySearch.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+                // A modified Enter still triggers implicit form submission in Chromium.
+                // Do not cancel an IME's own candidate-selection Enter.
+                if (!composingLibraryEnter.current && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) {
+                  event.preventDefault();
+                  return;
+                }
                 if (composingLibraryEnter.current) composingLibraryTimer.current = window.setTimeout(() => { composingLibraryEnter.current = false; }, 0);
               }}
               onChange={event => {

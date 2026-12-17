@@ -16,6 +16,12 @@
 .ww-bible-cast button { border: 1px solid var(--ww-line); padding: 8px 12px; min-height: 44px; border-radius: 6px; font-size: 13px; }
 .ww-bible-cast button[aria-pressed="true"] { background: var(--ww-brand-soft); border-color: var(--ww-brand); }
 .ww-bible-preview { border: 1px solid var(--ww-line); border-radius: 8px; padding: 16px; margin-bottom: 24px; }
+@media (pointer: coarse), (max-width: 730px) {
+    .ww-writer-v2 details.ww-bible-preview > summary {
+        min-block-size: 44px;
+        padding-block: 10px;
+    }
+}
 .ww-bible-preview > label { display: grid; gap: 8px; max-width: 360px; font-size: 13px; margin: 16px 0; }
 .ww-bible-preview select { min-height: 44px; padding: 8px; color: var(--ww-ink); background: var(--ww-paper); border: 1px solid var(--ww-line); border-radius: 6px; }
 .ww-bible-help { font-size: 13px; line-height: 1.7; color: var(--reader-muted, var(--ww-muted)); margin: 8px 0 20px; }
