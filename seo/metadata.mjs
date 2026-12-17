@@ -35,11 +35,18 @@ export const catalogStoryRows = books => {
 };
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);
 export const publicChapters = book => (book?.chapters || []).filter(ch => ch?.status === 'published');
+// Older imported titles can store punctuation as decimal or hexadecimal character references.
+const publicTitleText = title => title.replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (reference, digits) => {
+    const hexadecimal = digits[0].toLowerCase() === 'x';
+    const point = Number.parseInt(hexadecimal ? digits.slice(1) : digits, hexadecimal ? 16 : 10);
+    return point >= 0x20 && point <= 0x10ffff && !(point >= 0x7f && point <= 0x9f) && !(point >= 0xd800 && point <= 0xdfff)
+        ? String.fromCodePoint(point) : reference;
+});
 export const publicChapterTitle = (chapter, index) =>
-  typeof chapter?.title === 'string' && chapter.title.trim() ? chapter.title : `Chapter ${index + 1}`;
+  typeof chapter?.title === 'string' && chapter.title.trim() ? publicTitleText(chapter.title) : `Chapter ${index + 1}`;
 
 export const publicBookTitle = book =>
-    typeof book?.title === 'string' && book.title.trim() ? book.title : 'Untitled story';
+    typeof book?.title === 'string' && book.title.trim() ? publicTitleText(book.title) : 'Untitled story';
 
 export const publicBookAuthor = book => {
     const name = typeof book?.author?.name === 'string' ? book.author.name.trim() : '';
