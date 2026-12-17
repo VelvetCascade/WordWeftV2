@@ -67,6 +67,8 @@ const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     if (Number.isFinite(starts) && Number.isFinite(ends) && ends < starts) return 'unknown';
     // Calendar dates can establish order without inventing a time zone or time of day.
     if (start.releaseCalendarDate && end.releaseCalendarDate && end.releaseCalendarDate < start.releaseCalendarDate) return 'unknown';
+    const startMonth = eventMonthKey(event.startAt), endMonth = eventMonthKey(event.endAt);
+    if (startMonth && endMonth && endMonth < startMonth) return 'unknown';
     // Date- and month-only cutoffs are certain only once they have passed in every time zone.
     const confirmedCutoff = Number.isFinite(ends) ? ends : eventCalendarEnd(event.endAt);
     if (event.timing === 'ended' || Number.isFinite(confirmedCutoff) && now >= confirmedCutoff) return 'ended';

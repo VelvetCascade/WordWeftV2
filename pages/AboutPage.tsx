@@ -38,7 +38,7 @@ export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = fal
                 <section className="wv-section wv-about-beginning">
                     <h2>At the beginning</h2>
                     <p className="wv-lead">WordWeft is still growing. If you want to help shape it, join the Founding Writers Programme or share what would make reading and writing here better.</p>
-                    <div className="wv-actions"><a href="/founding-writers" className="wv-button">Founding writers <ArrowRight size={18} /></a><a href="/feedback" className="wv-button wv-button-plain">Send feedback</a></div>
+                    <div className="wv-actions"><a href="/founding-writers" className="wv-button">Founding writers <ArrowRight size={18} /></a><a href={staticOnly ? "/contact#help-note" : "/feedback"} className="wv-button wv-button-plain">{staticOnly ? "Feedback contact options" : "Send feedback"}</a></div>
                 </section>
                 <details className="wv-about-origin wv-faq" open={originOpen} onKeyDown={event => {
                     if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;

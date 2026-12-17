@@ -772,6 +772,15 @@
   }
 }
 
+/* Keep a saved-date recovery button above the dock in short preferences views. */
+@media (max-height: 300px) {
+  .account-v2-settings .ww-account-content-preferences > div:has(> #saved-birthday-error) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
 /* Keep the link back to the reader easy to tap from Story preferences. */
 @media (max-width: 700px) {
   .account-v2-settings .ww-settings-reading-note > a {
