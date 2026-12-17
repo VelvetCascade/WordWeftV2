@@ -1,6 +1,7 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import type { DOMNode } from 'html-react-parser';
+import { revealReaderBlock } from '../utils/revealReaderBlock';
 
 /** Link and spoiler marks may be stored in either order. Only invert a link
  * that is entirely concealed; ordinary link text must remain reachable. */
@@ -54,7 +55,16 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
     useLayoutEffect(() => {
         if (!restoreFocus.current) return;
         restoreFocus.current = false;
-        (revealed ? hideButton.current : spoiler.current)?.focus({ preventScroll: true });
+        const trigger = spoiler.current;
+        const hide = hideButton.current;
+        const target = revealed ? hide : trigger;
+        target?.focus({ preventScroll: true });
+        // The Hide control floats above the text, so focus alone does not
+        // expose it when the spoiler is just below the pinned Reader header.
+        if (revealed && hide?.matches(':focus-visible') && trigger &&
+            trigger.closest('.reader-experience, .ww-reading-preview-canvas')) {
+            revealReaderBlock(trigger, hide);
+        }
     }, [revealed]);
 
     return (
