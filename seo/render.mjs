@@ -630,6 +630,9 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
     ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-story-reviews-heading"><h2 id="seo-story-reviews-heading">Reviews need JavaScript</h2><p>Enable JavaScript and reload this page to read reviews. You can still browse this story’s published chapters.</p><a class="seo-chapter-jump" href="${bookPath(book.id)}?tab=chapters#published-chapters">View published chapters</a></aside></noscript>`
     : '';
   const storyTags = links(book.tags, 'tag');
+  const aiDisclosure = book.isAIGenerated === true
+    ? ' <span class="age-rating-badge ml-2" title="This book contains AI-generated content or structure.">Contains AI Content</span>'
+    : '';
   const titleFrequency = new Map();
   if (!incompleteChapterList) chapters.forEach((ch, index) => {
     const label = listedTitle(ch, index);
@@ -637,7 +640,7 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
   });
   const chapterLabelPrefix = (ch, index) => titleFrequency.get(listedTitle(ch, index)) > 1
     ? [`chapter-number-${segment(ch.id)}`, `Chapter ${(index + 1).toLocaleString('en')}:`] : null;
-  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p><p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}</p>${reviewsFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${storyGuidance}${readingActions}${previewNote}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
+  return wrapPublic(`<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p><p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}${aiDisclosure}</p>${reviewsFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${storyGuidance}${readingActions}${previewNote}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
     const prefix = chapterLabelPrefix(ch, index);
     return `<li><a id="${h(publishedChapterAnchor(ch.id))}" href="${chapterPath(book.id, ch.id)}" aria-labelledby="${prefix ? h(prefix[0]) + ' ' : ''}chapter-title-${h(segment(ch.id))}" aria-describedby="chapter-access-${h(segment(ch.id))}"><span>${prefix ? `<span id="${h(prefix[0])}" class="sr-only">${h(prefix[1])}</span>` : ''}<bdi id="chapter-title-${h(segment(ch.id))}" dir="auto">${h(listedTitle(ch, index))}</bdi> <span id="chapter-access-${h(segment(ch.id))}" class="seo-chapter-access">${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></span></a></li>`;
   }).join('')}</${chapterList}></section>`);

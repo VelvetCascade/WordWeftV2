@@ -102,7 +102,7 @@ export function manuscriptLines(html: string): ManuscriptLine[] {
             if (node.name === 'blockquote') next.push('data-pullquote' in node.attribs ? 'Pull quote' : 'Quotation');
             if (node.name === 'details') next.push('Expandable section');
             if (node.name === 'ul') next.push('Bullet list');
-            if (node.name === 'ol') next.push(`Numbered list${node.attribs.start ? ` · starts at ${node.attribs.start}` : ''}`);
+            if (node.name === 'ol') next.push(`Numbered list${Object.hasOwn(node.attribs, 'reversed') ? ' · descending' : ''}${node.attribs.start ? ` · starts at ${node.attribs.start}` : ''}`);
             if (node.name === 'table') next.push('Table');
             if (node.name === 'th') next.push('Table heading');
             // The editor stores resized columns on each cell, even when the overall table width is unchanged.

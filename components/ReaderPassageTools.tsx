@@ -73,7 +73,7 @@ const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number)
 export const ReaderPassageTools: React.FC<{
     open: boolean; preferFindFocus?: boolean; preferNoteFocus?: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
     userId?: string; paragraphIndex: number | null; draftPassageText: string; isPreview?: boolean; chapterRosterIncomplete?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
-    onFind: (index: number, match: { text: string; offset: number }) => void; matchesSavedPassage: (bookmark: PassageBookmark) => boolean; findPassages: AuthoredPassage[]; onSignIn: () => void;
+    onFind: (index: number, match: { text: string; offset: number; tableCaption?: number }) => void; matchesSavedPassage: (bookmark: PassageBookmark) => boolean; findPassages: AuthoredPassage[]; onSignIn: () => void;
 }> = ({ open, preferFindFocus = false, preferNoteFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, draftPassageText, isPreview = false, chapterRosterIncomplete = false, recoveredBookmarkId, onNavigate, onFind, matchesSavedPassage, findPassages, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
     const [loadedBookmarkContext, setLoadedBookmarkContext] = useState<string | null>(null);
@@ -295,7 +295,7 @@ export const ReaderPassageTools: React.FC<{
     const indexedPassages = useMemo(() => findPassages.map(passage => indexFindText(passage.text)), [findPassages]);
     const matches = useMemo(() => {
         if (!normalizedQuery) return [];
-        return findPassages.flatMap(({ text, childRanges }, index) => {
+        return findPassages.flatMap(({ text, childRanges, tableCaption }, index) => {
             const passage = indexedPassages[index];
             let rangeIndex = 0;
             for (let match = passage.text.indexOf(normalizedQuery); match >= 0; match = passage.text.indexOf(normalizedQuery, match + 1)) {
@@ -306,7 +306,7 @@ export const ReaderPassageTools: React.FC<{
                 // results. Keep wrapper matches only for its own text or across blocks.
                 while (childRanges?.[rangeIndex] && childRanges[rangeIndex][1] <= offset) rangeIndex++;
                 const child = childRanges?.[rangeIndex];
-                if (!child || offset < child[0] || lastOffset >= child[1]) return [{ text, index, offset, lastOffset }];
+                if (!child || offset < child[0] || lastOffset >= child[1]) return [{ text, index, offset, lastOffset, tableCaption }];
             }
             return [];
         });
@@ -542,8 +542,8 @@ export const ReaderPassageTools: React.FC<{
                 </nav>}
                 <div id="reader-find-results" ref={findResultsRef} role={matches.length ? "region" : undefined} aria-label={matches.length ? "Matching passages" : undefined} className="reader-find-results">{matches.slice(firstMatch, lastMatch).map(match => {
                     const excerpt = findExcerpt(match.text, match.offset, match.lastOffset);
-                    return <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index, { text: match.text, offset: match.offset }); }}>
-                        <strong>Passage {(match.index + 1).toLocaleString()}</strong>
+                    return <button type="button" key={match.index} onClick={() => { onClose(); onFind(match.index, { text: match.text, offset: match.offset, tableCaption: match.tableCaption }); }}>
+                        <strong>{match.tableCaption === undefined ? `Passage ${(match.index + 1).toLocaleString()}` : 'Table caption'}</strong>
                         <span dir="auto" className="text-start">{excerpt.prefix}{renderHiddenSpoilers(excerpt.before)}<mark className="rounded-sm bg-[var(--reader-accent-soft)] font-semibold text-[var(--reader-ink)]">{renderHiddenSpoilers(excerpt.highlighted)}</mark>{renderHiddenSpoilers(excerpt.after)}</span>
                     </button>;
                 })}</div>

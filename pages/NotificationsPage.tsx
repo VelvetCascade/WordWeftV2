@@ -354,7 +354,9 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const normalizedSearch = normalizeNotificationSearch(searchQuery).trim();
     const searchTerms = normalizedSearch.split(/\s+/u).filter(Boolean);
     const filtered = notifications.filter(n => {
-        const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? n.read === false : getTypeCategory(n.type) === activeFilter);
+        // A release is both a story update and a conversation in its circle.
+        const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? n.read === false
+            : getTypeCategory(n.type) === activeFilter || (activeFilter === 'STORIES' && n.type === 'COMMUNITY_RELEASE'));
         if (!matchesFilter || !searchTerms.length) return matchesFilter;
         const { actor, message, bookTitle } = notificationDisplayCopy(n);
         const fields = [actor, message, bookTitle].map(normalizeNotificationSearch);

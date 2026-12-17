@@ -21,6 +21,7 @@ function chapterStatusLabel(status: Chapter['status']): string {
 
 function revealLabel(entry: StoryBibleEntry, chapter: Chapter | null): string {
     if (entry.visibility === 'PRIVATE') return 'Private Bible note';
+    if (entry.visibility !== 'PUBLIC') return 'Reader visibility unavailable';
     if (!entry.revealChapterId) return 'Reader reveal';
     if (!chapter) return 'Hidden · chapter unavailable';
     return chapter.status === 'published' ? 'Reader reveal' : 'Hidden · chapter not released';

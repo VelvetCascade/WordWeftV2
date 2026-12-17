@@ -84,7 +84,6 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         let incomplete = false;
         const entries = bible.data.flatMap(entry => {
             if (!entry || typeof entry.id !== 'string' || !entry.id.trim() || entry.bookId !== bookId ||
-                !['PUBLIC', 'PRIVATE'].includes(entry.visibility) ||
                 (entry.revealChapterId != null && typeof entry.revealChapterId !== 'string') ||
                 (entry.characterIds != null && (!Array.isArray(entry.characterIds) || !entry.characterIds.every(id => typeof id === 'string')))) {
                 incomplete = true;

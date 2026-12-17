@@ -1173,8 +1173,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [isCommentDrawerOpen, setIsCommentDrawerOpen] = useState(false);
     const needsMaskedPassages = isPassageToolsOpen || (isCommentDrawerOpen && activeParagraphIndex !== null);
     const maskedPassages = useMemo(
-        () => needsMaskedPassages ? authoredPassages(chapterContent?.content ?? '', true) : [],
-        [chapterContent?.content, needsMaskedPassages],
+        () => needsMaskedPassages ? authoredPassages(chapterContent?.content ?? '', true, isPassageToolsOpen) : [],
+        [chapterContent?.content, needsMaskedPassages, isPassageToolsOpen],
     );
 
     // Quote sharing state
@@ -2536,8 +2536,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const findHighlightedParagraph = useRef<HTMLElement | null>(null);
-    const scrollToParagraph = (index: number, match?: { text: string; offset: number }, options?: { openDisclosures?: boolean }) => {
-        const el = document.getElementById(`paragraph-${index}`);
+    const scrollToParagraph = (index: number, match?: { text: string; offset: number; tableCaption?: number }, options?: { openDisclosures?: boolean }) => {
+        const el = match?.tableCaption === undefined ? document.getElementById(`paragraph-${index}`)
+            : moodContentRef.current?.querySelectorAll<HTMLElement>('table > caption').item(match.tableCaption);
         if (el) {
             if (match || options?.openDisclosures) {
                 // Choosing a Find result or saved passage opens its authored

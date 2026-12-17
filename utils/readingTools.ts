@@ -26,12 +26,22 @@ const passageSelector = 'p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre';
 const separatedTags = new Set('address article aside blockquote br dd div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li main nav ol p pre section table tbody td tfoot th thead tr ul'.split(' '));
 // An internal delimiter cannot be produced by the HTML parser from author text.
 export const HIDDEN_SPOILER_MARKER = '\u0000';
-export type AuthoredPassage = { text: string; parentIndex: number; childRanges?: [number, number][] };
-export function authoredPassages(html: string, hideSpoilers = false): AuthoredPassage[] {
+export type AuthoredPassage = { text: string; parentIndex: number; childRanges?: [number, number][]; tableCaption?: number };
+export function authoredPassages(html: string, hideSpoilers = false, includeTableCaptions = false): AuthoredPassage[] {
     const document = new DOMParser().parseFromString(html, 'text/html');
     const blocks = Array.from(document.body.querySelectorAll(passageSelector));
     const indexes = new Map<Element, number>(blocks.map((block, index) => [block, index]));
-    return blocks.map(block => {
+    // Find-only entries follow numbered passages so bookmarks and comments
+    // still refer to exactly the original passage indexes.
+    const captionIndexes = new Map<Element, number>();
+    if (includeTableCaptions) {
+        document.body.querySelectorAll('table > caption').forEach((caption, index) => {
+            if (!caption.querySelector(passageSelector) && !caption.parentElement?.closest(passageSelector)) {
+                captionIndexes.set(caption, index);
+            }
+        });
+    }
+    return [...blocks, ...captionIndexes.keys()].map(block => {
         const pieces: string[] = [];
         const rawChildRanges: [number, number][] = [];
         let length = 0;
@@ -57,6 +67,8 @@ export function authoredPassages(html: string, hideSpoilers = false): AuthoredPa
         const raw = pieces.join('');
         const parent = block.parentElement?.closest(passageSelector);
         const passage: AuthoredPassage = { text: normalizePassage(raw), parentIndex: parent ? indexes.get(parent) ?? -1 : -1 };
+        const tableCaption = captionIndexes.get(block);
+        if (tableCaption !== undefined) passage.tableCaption = tableCaption;
         if (rawChildRanges.length) {
             // Each nested passage has a surrounding block separator. Track where its
             // words land after whitespace collapses, without losing its DOM position.
