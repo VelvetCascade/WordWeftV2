@@ -82,7 +82,11 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                     }}>
                         {topics.map((topic, index) => <button type="button" key={topic.label} aria-current={step === index ? 'step' : undefined} onClick={() => setStep(index)}><topic.icon size={18} aria-hidden="true" /><span>{topic.label}</span></button>)}
                     </nav>
-                    <div className="ww-writing-tour-content focus:outline focus:outline-2 focus:outline-inset" ref={contentRef} tabIndex={0} role="region" aria-label={`${current.label} guidance`}>
+                    <div className="ww-writing-tour-content focus:outline focus:outline-2 focus:outline-inset" ref={contentRef} tabIndex={0} role="region" aria-label={`${current.label} guidance`} onFocus={event => {
+                        if (event.target !== event.currentTarget || !topicsRef.current) return;
+                        const selected = topicsRef.current.querySelector<HTMLButtonElement>('[aria-current="step"]');
+                        if (selected) revealTourTopic(topicsRef.current, selected);
+                    }}>
                         <span className="ww-writing-tour-topic-icon"><TopicIcon size={24} aria-hidden="true" /></span>
                         <h3 aria-live="polite">{current.title}</h3>
                         {step === 0 && <>
