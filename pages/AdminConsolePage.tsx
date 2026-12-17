@@ -709,7 +709,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           </>}
         </section>}
 
-        {section === 'audit' && <section className="ac-panel ac-directory"><div className="ac-panel-heading"><div><span className="ac-kicker">Accountability</span><h2>Moderation history</h2><p>Staff actions recorded in the existing moderation audit collection. Decisions include the acting admin ID, time and reason.</p></div><span className="ac-count">{number(audit?.total)}</span></div>
+        {section === 'audit' && <section className="ac-panel ac-directory"><div className="ac-panel-heading"><div><span className="ac-kicker">Accountability</span><h2>Moderation history</h2><p>Staff actions recorded in the existing moderation audit collection. Decisions include the acting admin ID, time and reason.</p></div>{!loading && !error && auditResultKey === directoryKey && reportedAuditTotal !== null && <span className="ac-count">{number(reportedAuditTotal)}</span>}</div>
           {moderationPageSummary()}
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <><AdminTableScroll title="Moderation history"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
             {audit?.items.map((row, index) => <tr key={row.targetId + row.createdAt + index}><td><AuditTime value={row.createdAt} /></td><td><Badge text={row.action} /></td><td>{row.targetType} · {row.targetId}</td><td>{row.actorId}</td><td dir="auto" className="ac-audit-reason text-start">{typeof row.reason === 'string' && row.reason.trim() ? row.reason : 'Reason unavailable'}</td></tr>)}
