@@ -68,3 +68,27 @@
     padding-block: 4px;
   }
 }
+
+/* Let a short tour scroll rather than squeezing its lesson into one line. */
+@media (orientation: landscape) and (min-width: 280px) and (max-width: 680px) and (max-height: 230px) {
+  .ww-writing-tour-backdrop .ww-writing-tour {
+    grid-template-rows: auto minmax(112px, 1fr) auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ww-writing-tour-backdrop .ww-writing-tour-content {
+    overscroll-behavior-y: auto;
+  }
+}
+
+/* On wider phones in landscape, prefer the lesson text over its decorative icon. */
+@media (orientation: landscape) and (min-width: 681px) and (max-width: 950px) and (max-height: 420px) {
+  .ww-writing-tour .ww-writing-tour-content {
+    padding-block: 12px;
+  }
+
+  .ww-writing-tour .ww-writing-tour-topic-icon {
+    display: none;
+  }
+}
