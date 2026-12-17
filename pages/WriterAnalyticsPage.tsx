@@ -451,6 +451,17 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     };
     const funnelAvailable = funnelRecords !== null && (funnelRecords.length === 0 || chapterFunnel.length > 0);
     const funnelIncomplete = funnelAvailable && (scopedFunnel.length > readableFunnel.length || conflictingFunnelKeys.size > 0);
+    const incompleteFunnelStories = new Set<string>();
+    let funnelScopeUnknown = false;
+    for (const row of scopedFunnel) {
+        if (typeof row?.bookId !== 'string' || !row.bookId.trim()) funnelScopeUnknown = true;
+        else if (typeof row.chapterId !== 'string' || !row.chapterId.trim()) incompleteFunnelStories.add(row.bookId.trim());
+    }
+    for (const key of conflictingFunnelKeys) {
+        const row = funnelByKey.get(key);
+        if (row) incompleteFunnelStories.add(row.bookId);
+    }
+
     const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
     const readableReferrers = referrerRecords?.filter(row => row && typeof row.source === 'string' && row.source.trim()) ?? [];
     const sourcesByKey = new Map<string, { source: string; readers: unknown; views: unknown }>();
@@ -863,7 +874,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelIncomplete || !hasNumber ? 'Unavailable' : !hasNext ? (ownedStory?.studioChapterRosterIncomplete ? 'Next chapter availability unconfirmed' : hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : hasUnconfirmedLaterRelease ? 'Next release unknown' : nextIsScheduled ? 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelScopeUnknown || incompleteFunnelStories.has(row.bookId) || !hasNumber ? 'Unavailable' : !hasNext ? (ownedStory?.studioChapterRosterIncomplete ? 'Next chapter availability unconfirmed' : hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : hasUnconfirmedLaterRelease ? 'Next release unknown' : nextIsScheduled ? 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}
@@ -879,7 +890,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                     href={selectedBookId ? `/write/book/${encodeURIComponent(selectedBookId)}/manage` : '/write?view=stories'}>
                                     {selectedBookId ? 'Open this story’s chapters in Studio' : 'Open your stories in Studio'}
                                 </a>}
-                            {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">Finished isn’t calculated when no recorded readers reached the chapter. {funnelIncomplete ? ' Next-chapter comparisons are unavailable until the full chapter list loads.' : ' Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%.'}</p>}
+                            {chapterFunnel.length > 0 && <p className="mt-3 text-xs text-text-muted dark:text-dark-text-muted">Finished isn’t calculated when no recorded readers reached the chapter. {funnelIncomplete && ' Next-chapter comparisons can’t be shown for stories with incomplete chapter data.'}{' Next-chapter reach compares the unique reader counts of two chapters, not who read both. It can exceed 100%.'}</p>}
                         </section>
 
                         <aside className="ww-analytics-side">

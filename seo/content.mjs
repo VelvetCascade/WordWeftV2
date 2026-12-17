@@ -1,6 +1,7 @@
 // Shared by the visible pages, HTML renderer and sitemap. Claims describe shipped features.
 export const SITE_ORIGIN = 'https://www.wordweftstudio.com';
 export const SITE_NAME = 'WordWeft';
+export const featuredBookAnchor = (group, id) => `home-featured-${group}-${encodeURIComponent(id)}`;
 export const DEFAULT_IMAGE = `${SITE_ORIGIN}/og-banner.jpg`;
 
 export const landingPages = {

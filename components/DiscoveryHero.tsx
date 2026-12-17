@@ -3,6 +3,7 @@ import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../utils
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import type { Book } from '../types';
+import { featuredBookAnchor } from '../seo/content.mjs';
 import { ResilientImage } from './ResilientImage';
 import { DISCOVERY_HERO_GROUPS, groupDiscoveryBooks, nextDiscoveryGroup, normalizeDiscoveryGroups } from '../utils/discoveryHero';
 import type { DiscoveryHeroGroup, DiscoveryHeroGroups } from '../utils/discoveryHero';
@@ -227,7 +228,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
                 const needsByline = peerTitles.length > 0 && book.author;
                 const needsPosition = peerTitles.some(other => other.author === book.author);
                 return <li key={book.id}>
-                  <a className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={`/book/${encodeURIComponent(book.id)}`}><span><bdi dir="auto">{book.title}</bdi>{needsByline && <> by <bdi dir="auto">{book.author}</bdi></>}{needsPosition && <> (featured book {(index + 1).toLocaleString()})</>}</span></a>
+                  <a className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2 scroll-mt-24" id={featuredBookAnchor(group, book.id)} href={`/book/${encodeURIComponent(book.id)}?featuredFrom=${group}`}><span><bdi dir="auto">{book.title}</bdi>{needsByline && <> by <bdi dir="auto">{book.author}</bdi></>}{needsPosition && <> (featured book {(index + 1).toLocaleString()})</>}</span></a>
                 </li>;
               })}
             </ul>

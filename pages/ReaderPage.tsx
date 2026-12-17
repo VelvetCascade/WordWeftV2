@@ -279,7 +279,8 @@ function structurallyVisibleReaderComments(comments: Comment[]): Comment[] {
 type ReaderCommentCheck = { body: string; knownIds: Set<string>; completeBefore: boolean; paragraphIndex: number | null; parentId: string | null };
 class ReaderCommentNotConfirmed extends Error {}
 const readerCommentRefused = (error: unknown) => error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
-type ReaderReplyResult = 'posted' | 'absent';
+type ReaderReplyResult = 'posted' | 'absent' | 'reload';
+const incompleteDiscussionCheck = 'Look for your message after the discussion reloads. We couldn’t confirm whether it posted because the earlier list wasn’t complete. Your draft is still here.';
 const readableReaderComment = (comment: Comment, bookId: string, chapterId: string) =>
     !!comment && typeof comment.id === 'string' && !!comment.id.trim() && comment.bookId === bookId && comment.chapterId === chapterId && typeof comment.content === 'string';
 
@@ -356,6 +357,10 @@ const CommentItem: React.FC<{
         const attemptedBody = replyCheck?.body ?? replyContent;
         try {
             const result = await onReply(comment.id, replyContent, replyCheck);
+            if (result === 'reload') {
+                setReplyStatus(incompleteDiscussionCheck);
+                return;
+            }
             if (result === 'absent') {
                 setReplyStatus('No matching reply was found. Your draft is still here to post.');
                 return;
@@ -490,7 +495,7 @@ const CommentItem: React.FC<{
                                 aria-busy={isSubmitting || undefined}
                                 className="text-xs bg-accent text-white px-3 py-1 rounded font-semibold hover:bg-primary transition-colors disabled:opacity-50 aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                {isSubmitting ? replyCheck ? 'Checking reply…' : 'Posting reply…' : replyCheck ? 'Check reply' : 'Reply'}
+                                {isSubmitting ? replyCheck ? 'Checking reply…' : 'Posting reply…' : replyCheck ? replyCheck.completeBefore ? 'Check reply' : 'Reload discussion to check reply' : 'Reply'}
                             </button>
                         </div>
                     </form>
@@ -570,7 +575,11 @@ const CommentDrawer: React.FC<{
     const sendOrCheckReply = async (parentId: string, content: string, checking?: ReaderCommentCheck): Promise<ReaderReplyResult> => {
         const key = replyDraftKey(parentId);
         if (busyReplyKeys.current.has(key)) throw new ReaderCommentNotConfirmed();
-        const attempt = checking ?? { body: content, knownIds: new Set(comments.map(comment => comment.id)), completeBefore: commentsConfirmed, paragraphIndex, parentId };
+        if (checking && !checking.completeBefore) {
+            if (!commentsLoading) onRetryComments();
+            return 'reload';
+        }
+        const attempt = checking ?? { body: content, knownIds: new Set(comments.map(comment => comment.id)), completeBefore: commentsConfirmed && !commentsPartial, paragraphIndex, parentId };
         busyReplyKeys.current.add(key);
         setBusyReplies(new Set(busyReplyKeys.current));
         try {
@@ -709,7 +718,14 @@ const CommentDrawer: React.FC<{
         e.preventDefault();
         if (submittingRef.current || (!commentCheck && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH))) return;
         const checking = commentCheck;
-        const attempt = checking ?? { body: newComment, knownIds: new Set(comments.map(comment => comment.id)), completeBefore: commentsConfirmed, paragraphIndex, parentId: null };
+        if (checking && !checking.completeBefore) {
+            if (commentsLoading) return;
+            onRetryComments();
+            setFailedSubmit(null);
+            setCommentCheckNotice({ draftKey, text: incompleteDiscussionCheck });
+            return;
+        }
+        const attempt = checking ?? { body: newComment, knownIds: new Set(comments.map(comment => comment.id)), completeBefore: commentsConfirmed && !commentsPartial, paragraphIndex, parentId: null };
         const form = e.currentTarget;
         const submit = (e.nativeEvent as SubmitEvent).submitter;
         const keyboardSubmit = submit?.matches(':focus-visible');
@@ -827,7 +843,7 @@ const CommentDrawer: React.FC<{
                 <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt">
                     {onSignInToComment ? <div className="reader-thread-guest-prompt"><p>Join the discussion with a free account.</p><button type="button" onClick={() => onSignInToComment()}>Sign in to comment</button></div> : scope === 'passage' && paragraphIndex === null ? <p>{topLevelComments.length > 0 ? 'Select a passage thread above to reply, or open a passage in the chapter.' : 'Open a passage in the chapter to start a discussion.'}</p> : <form onSubmit={handleSubmit}>
                         {submitError && <p id="reader-new-comment-error" role="alert" className="reader-thread-error [overflow-wrap:anywhere]">{submitError}</p>}
-                        {commentCheckNotice?.draftKey === draftKey && <p role="status" className="mb-2 text-xs text-text-body dark:text-dark-text-body">{commentCheckNotice.text}</p>}
+                        {commentCheckNotice?.draftKey === draftKey && <p id="reader-comment-check-notice" role="status" className="mb-2 text-xs text-text-body dark:text-dark-text-body">{commentCheckNotice.text}</p>}
                         {postingNotice && <p role="status" className="mb-2 text-xs font-semibold text-text-body dark:text-dark-text-body">{postingNotice}</p>}
                         <label className="reader-thread-input-label" htmlFor="reader-new-comment">Your comment</label>
                         <p id="reader-new-comment-target" className="mb-2 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
@@ -846,13 +862,13 @@ const CommentDrawer: React.FC<{
                         <ReaderCommentCount id="reader-new-comment-length" value={newComment} />
                         <button
                             type="submit"
-                            aria-describedby={submitError ? 'reader-new-comment-error' : undefined}
+                            aria-describedby={submitError ? 'reader-new-comment-error' : commentCheckNotice?.draftKey === draftKey ? 'reader-comment-check-notice' : undefined}
                             disabled={!isSubmitting && !commentCheck && (!newComment.trim() || newComment.length > MAX_READER_COMMENT_LENGTH)}
-                            aria-disabled={isSubmitting || undefined}
-                            aria-busy={isSubmitting}
+                            aria-disabled={isSubmitting || (commentCheck && !commentCheck.completeBefore && commentsLoading) || undefined}
+                            aria-busy={isSubmitting || (commentCheck && !commentCheck.completeBefore && commentsLoading) || undefined}
                             className="w-full bg-accent text-white font-sans font-semibold py-2 rounded-lg hover:bg-primary transition-colors disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
-                            {isSubmitting ? commentCheck ? 'Checking comment…' : 'Posting...' : commentCheck ? 'Check comment' : 'Post Comment'}
+                            {isSubmitting ? commentCheck ? 'Checking comment…' : 'Posting...' : commentCheck ? commentCheck.completeBefore ? 'Check comment' : commentsLoading ? 'Reloading discussion…' : 'Reload discussion to check comment' : 'Post Comment'}
                         </button>
                     </form>}
                 </div>
