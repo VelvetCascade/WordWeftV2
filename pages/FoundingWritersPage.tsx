@@ -142,6 +142,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
     setPublicProfileValid(field.validity.valid);
   }, [form.instagramProfileUrl]);
   const [applicantEmailValid, setApplicantEmailValid] = useState(false);
+  const [applicantEmailChecked, setApplicantEmailChecked] = useState(false);
+  const applicantEmailMalformed = applicantEmailChecked && Boolean(form.email.trim()) && !applicantEmailValid;
   React.useLayoutEffect(() => {
     setApplicantEmailValid(applicantEmailRef.current?.validity.valid === true);
   }, [form.email, currentUser?.id]);
@@ -473,7 +475,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         if (overLimit) event.preventDefault();
                       }} />{blankText('fullName')}{fullNamePasteBlocked && <span id="fw-fullName-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use { (120).toLocaleString() } characters or fewer for your full name.</span>}</label>
                     <label className="fw-field">Pen name <small>Optional</small><input dir="auto" maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
-                    <label className="fw-field">Email address <b>*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
+                    <label className="fw-field"><span id="fw-applicant-email-label">Email address</span> <b aria-hidden="true">*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} aria-labelledby="fw-applicant-email-label" aria-invalid={applicantEmailMalformed || undefined} aria-describedby={applicantEmailMalformed ? 'fw-applicant-email-error' : undefined} onChange={event => { if (!event.currentTarget.value) setApplicantEmailChecked(false); setField('email', event.target.value); }} onBlur={event => { if (event.currentTarget.value) setApplicantEmailChecked(true); }} />{applicantEmailMalformed && <span id="fw-applicant-email-error" className="fw-form-error fw-field-error" role="status">Enter an email address in the format name@example.com.</span>}</label>
                     <label className="fw-field">Country <b>*</b><input dir="auto" {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
                     <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input ref={publicProfileRef} type="url" maxLength={500} placeholder="https://"
                       aria-invalid={profileLinkInvalid || undefined} aria-describedby={profileLinkInvalid ? 'fw-public-profile-error' : undefined}
@@ -670,6 +672,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
                   setProfileLinkInvalid(false);
+                  setApplicantEmailChecked(false);
                   setBlankField(null);
                 }} onDiscard={() => {
                   recovery.discard();
@@ -681,6 +684,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
                   setProfileLinkInvalid(false);
+                  setApplicantEmailChecked(false);
                   setBlankField(null);
                 }} guest={!currentUser} />
                 {reviewing && <div className="ww-form-review">
