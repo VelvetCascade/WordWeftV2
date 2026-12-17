@@ -1473,6 +1473,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
     const suppliedWordCount = readWordCount(chapterContent?.fullWordCount) ?? readWordCount(chapter?.wordCount);
     const suppliedPreviewWordCount = readWordCount(chapterContent?.previewWordCount);
+    // Previews keep at least one word private. An explicitly empty preview
+    // of a one-word chapter is intentional, not something Retry can repair.
+    const previewTooShortToExcerpt = isEmptyPreview && suppliedPreviewWordCount === 0
+        && readWordCount(chapterContent?.fullWordCount) === 1;
     const suppliedVisibleWordCount = chapterContent?.access === 'PREVIEW' ? suppliedPreviewWordCount : suppliedWordCount;
     // A reported zero might be a genuinely wordless chapter or an old missing count.
     const needsWordCountEstimate = (chapterContent?.access === 'PREVIEW' || chapterContent?.access === 'FULL')
@@ -3495,8 +3499,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 )}
                 {isEmptyPreview || isEmptyFullChapter ? (
                     <div className="mx-auto my-6 max-w-prose text-sm">
-                        <p id="reader-preview-unavailable">{isEmptyFullChapter ? 'No chapter content loaded. Try loading it again.' : 'No preview content is available for this chapter.'}</p>
-                        {(isEmptyFullChapter || !currentUser) && <button type="button" aria-describedby="reader-preview-unavailable"
+                        <p id="reader-preview-unavailable">{isEmptyFullChapter ? 'No chapter content loaded. Try loading it again.'
+                            : previewTooShortToExcerpt ? 'This chapter is too short to excerpt.' : 'No preview content is available for this chapter.'}</p>
+                        {(isEmptyFullChapter || (!currentUser && !previewTooShortToExcerpt)) && <button type="button" aria-describedby="reader-preview-unavailable"
                             className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             onClick={event => {
                                 if (isChapterLoading) return;

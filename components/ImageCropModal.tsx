@@ -672,12 +672,9 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
     };
 
     // ── Preview dimensions ─────────────────────────────────────────────────
-    const previewW = 170;
-    const previewH = aspectRatio
-        ? previewW / aspectRatio
-        : (crop.h / Math.max(crop.w, 1)) * previewW;
-
-    const clampedPreviewH = Math.min(previewH, 250);
+    const previewRatio = aspectRatio || Math.max(crop.w, 1) / Math.max(crop.h, 1);
+    const previewW = Math.min(170, 250 * previewRatio);
+    const previewH = Math.min(250, previewW / previewRatio);
 
     // Dimension readout in original pixels
     const isRotated90 = rotation === 90 || rotation === 270;
@@ -869,7 +866,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                                 className="crop-preview-frame"
                                 style={{
                                     width: previewW,
-                                    height: clampedPreviewH,
+                                    height: previewH,
                                     borderRadius: cropShape === 'circle' ? '50%' : 12,
                                 }}
                             >
@@ -878,7 +875,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                                     style={{
                                         width: '100%',
                                         height: '100%',
-                                        objectFit: 'cover',
+                                        objectFit: 'contain',
                                         borderRadius: cropShape === 'circle' ? '50%' : 12,
                                     }}
                                 />
