@@ -536,7 +536,14 @@ const readerAuthorNotes = (storyNote, chapterNote) => {
 
 const catalogueResultsStart = 'seo-catalogue-first-story';
 
-export function renderPublicBody(route, data, { linkedPassageIndex = null, discussionRequested = false, reviewsRequested = false, chaptersRequested = false, storyGuideTab = null, shelfPreviewRequested = false, previewRetryRequested = false } = {}) {
+const chapterPreviewRetryTail = (phase, passageIndex) => {
+  const query = new URLSearchParams();
+  if (passageIndex !== null) query.set('paragraph', String(passageIndex));
+  query.set('previewRetry', phase === '1' ? '2' : '1');
+  return '?' + query + '#chapter-preview';
+};
+
+export function renderPublicBody(route, data, { linkedPassageIndex = null, discussionRequested = false, reviewsRequested = false, chaptersRequested = false, storyGuideTab = null, shelfPreviewRequested = false, previewRetryPhase = null } = {}) {
   if (route.kind === 'catalog') {
     const genre = route.value ? `<bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi>` : '';
     const label = genre ? (route.filter === 'tag' ? `Stories tagged ${genre}` : `${genre} stories`) : 'Stories and novels';
@@ -646,12 +653,8 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const knownEmptyExcerpt = previewUnavailable && chapter.previewWordCount === 0
       && Number.isSafeInteger(chapter.fullWordCount) && chapter.fullWordCount > 1;
     const previewPath = chapterPath(book.id, chapter.id);
-    const previewRetryQuery = new URLSearchParams();
-    if (linkedPassageIndex !== null) previewRetryQuery.set('paragraph', String(linkedPassageIndex));
-    if (!previewRetryRequested) previewRetryQuery.set('previewRetry', '1');
-    const retryQueryString = previewRetryQuery.toString();
     const previewRetryPath = discussionRequested ? previewPath
-      : previewPath + (retryQueryString ? '?' + retryQueryString : '') + '#chapter-preview';
+      : previewPath + chapterPreviewRetryTail(previewRetryPhase, linkedPassageIndex);
     const previewAttrs = discussionRequested
       ? discussionReadingAttrs('seo-discussion-preview', 'seo-manuscript')
       : ' class="seo-manuscript scroll-mt-24" id="chapter-preview" tabindex="-1"';
@@ -749,6 +752,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const rawPassage = route.kind === 'chapter' && url.searchParams.get('discussion') !== 'all' ? url.searchParams.get('paragraph') : null;
   const passage = /^\d+$/.test(rawPassage ?? '') ? Number(rawPassage) : NaN;
   const linkedPassageIndex = Number.isSafeInteger(passage) ? passage : null;
+  const rawPreviewRetry = route.kind === 'chapter' && url.searchParams.get('discussion') !== 'all'
+    ? url.searchParams.get('previewRetry') : null;
+  const previewRetryPhase = rawPreviewRetry === '1' || rawPreviewRetry === '2' ? rawPreviewRetry : null;
   const error = (status, title, message, { backToFirstPage = false, chapterListPath = null, chapterPreviewPath = null, searchCollection = false, retryLabel = 'Try again' } = {}) => {
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
@@ -758,7 +764,8 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const catalogueRetryTail = resultRetry === '1' || resultRetry === '2'
       ? (route.page > 1 ? '?page=' + route.page + '&' : '?') + 'retry=' + (resultRetry === '1' ? '2' : '1') + '#' + catalogueResultsStart
       : '';
-    const retryTail = catalogueRetryTail || ( linkedPassageIndex !== null
+    const previewRetryTail = previewRetryPhase ? chapterPreviewRetryTail(previewRetryPhase, linkedPassageIndex) : '';
+    const retryTail = catalogueRetryTail || previewRetryTail || (linkedPassageIndex !== null
       ? '?paragraph=' + linkedPassageIndex
       : storyTab === 'chapters'
       ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
@@ -929,7 +936,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.
     if (route.filter === 'tag' && route.page === 1 && data.books.length < 3) meta.index = false;
-    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { linkedPassageIndex, discussionRequested: route.kind === 'chapter' && url.searchParams.get('discussion') === 'all', reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', storyGuideTab: route.kind === 'book' ? url.searchParams.get('tab') : null, chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', previewRetryRequested: route.kind === 'chapter' && url.searchParams.get('previewRetry') === '1', shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
+    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { linkedPassageIndex, discussionRequested: route.kind === 'chapter' && url.searchParams.get('discussion') === 'all', reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', storyGuideTab: route.kind === 'book' ? url.searchParams.get('tab') : null, chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', previewRetryPhase, shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
   } catch (failure) {
     if (failure?.status === 404 || failure?.status === 403) return error(404, 'Page unavailable', 'This content is not publicly available.');
     // An upstream outage does not establish that the requested content is gone.

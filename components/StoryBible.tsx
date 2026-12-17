@@ -45,9 +45,9 @@ const emptyEntry = { kind: 'CHARACTER' as StoryBibleKind, title: '', detail: '',
 export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapterOrderKnown = true }: { bookId: string; ownerId: string; chapters: Chapter[]; canPersist?: boolean; chapterOrderKnown?: boolean }) {
     const collection = usePlanningCollection<StoryBibleEntry>(bookId, useCallback(() => api.getStoryBibleEntries(bookId), [bookId, ownerId]));
     const cast = usePlanningCollection<Character>(bookId, useCallback(() => api.getCharactersByBookId(bookId), [bookId, ownerId]));
-    const entryRecords = React.useMemo(() => collection.data.filter(hasPlanningId), [collection.data]);
+    const entryRecords = React.useMemo(() => Array.isArray(collection.data) ? collection.data.filter(hasPlanningId) : [], [collection.data]);
     const castRecords = React.useMemo(() => cast.data.filter(hasPlanningId), [cast.data]);
-    const partialEntries = entryRecords.length !== collection.data.length;
+    const partialEntries = !Array.isArray(collection.data) || entryRecords.length !== collection.data.length;
     const partialCast = castRecords.length !== cast.data.length;
     const retryEntryOrigin = useRef<HTMLButtonElement | null>(null);
     const [editing, setEditing] = useState<StoryBibleEntry | 'new' | null>(null);

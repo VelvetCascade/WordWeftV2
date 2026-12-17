@@ -840,7 +840,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         const oldCode = otp;
         setResendOtpError(false);
         setResendingOtp(true);
-        setOtpCodeRejected(false);
         setError(null);
         setSuccessMsg(null);
         try {
@@ -857,6 +856,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
            const message = receipt && typeof receipt === 'object'
                ? 'message' in receipt && typeof receipt.message === 'string' && receipt.message.trim() ? receipt.message.trim() : defaultMessage
                : typeof receipt === 'string' ? receipt.trim() || defaultMessage : rawMessage.trim() || defaultMessage;
+           setOtpCodeRejected(false);
            setOtp(current => current === oldCode ? '' : current);
            setOtpPasteWarningVersion(version => version + 1);
            setSuccessMsg(message);
@@ -1070,7 +1070,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         inputRef={otpInput}
                                         invalid={otpCodeRejected}
                                         label="Verification Code"
-                                        extraDescription={["otp-email-destination", error ? "ww-auth-form-error" : undefined, successMsg ? "otp-request-receipt" : undefined].filter(Boolean).join(" ")}
+                                        extraDescription={["otp-email-destination", error ? "ww-auth-form-error" : undefined, successMsg ? "otp-request-receipt" : undefined, otpCodeRejected && (resendingOtp || resendOtpError) ? "otp-current-code-rejected" : undefined].filter(Boolean).join(" ")}
                                         helpText={`${otp.length.toLocaleString()} of ${(6).toLocaleString()} digits entered. Keep any leading zero.`}
                                         type="text"
                                         placeholder="······"
@@ -1084,6 +1084,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         required={true}
                                     />
                                 </div>
+                                {otpCodeRejected && (resendingOtp || resendOtpError) && <p id="otp-current-code-rejected" className="mb-3 text-sm text-danger dark:text-red-300">This code was already rejected. Enter a different code from your email.</p>}
                                 {successMsg && <p ref={otpRequestReceipt} id="otp-request-receipt" dir="auto" role="status" className="ww-account-message success mb-3 text-xs text-success font-sans leading-tight font-semibold [overflow-wrap:anywhere]">{successMsg}</p>}
                                 <button
                                     type="button"
