@@ -621,11 +621,13 @@ const ConfirmDialog: React.FC<{
 const PublishStoryDialog: React.FC<{
     isOpen: boolean;
     chapters: Chapter[];
+    chapterRosterIncomplete: boolean;
+    onReturnToChapterList: () => void;
     isPublishing: boolean;
     onClose: () => void;
     onPublish: (chapterIds: string[]) => void;
     resumeSelection?: string[];
-}> = ({ isOpen, chapters, isPublishing, onClose, onPublish, resumeSelection }) => {
+}> = ({ isOpen, chapters, chapterRosterIncomplete, onReturnToChapterList, isPublishing, onClose, onPublish, resumeSelection }) => {
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const dialogRef = useDialog(isOpen, onClose, !isPublishing);
 
@@ -637,6 +639,7 @@ const PublishStoryDialog: React.FC<{
 
     useEffect(() => {
         if (!isOpen) return;
+        if (chapterRosterIncomplete) { setSelectedIds([]); return; }
         const contiguous: string[] = [];
         for (const chapter of chapters) {
             if (!isComplete(chapter)) break;
@@ -645,7 +648,7 @@ const PublishStoryDialog: React.FC<{
         // An unavailable cutoff must never silently widen the reviewed release.
         const exactPrefix = resumeSelection?.every((id, index) => contiguous[index] === id);
         setSelectedIds(resumeSelection ? (exactPrefix ? resumeSelection : []) : contiguous);
-    }, [isOpen, chapters, resumeSelection]);
+    }, [isOpen, chapters, chapterRosterIncomplete, resumeSelection]);
 
     if (!isOpen) return null;
 
@@ -666,6 +669,10 @@ const PublishStoryDialog: React.FC<{
                     <h3 id="publish-story-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-xl font-bold text-text-rich dark:text-dark-text-rich">Publish story</h3>
                 </header>
                 <div role="region" aria-label="Release instructions and chapters" tabIndex={0} className="ww-publish-story-chapters max-h-[55vh] space-y-2 overflow-y-auto p-5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
+                    {chapterRosterIncomplete ? <div role="status" className="space-y-2 text-sm text-text-body dark:text-dark-text-body">
+                        <p className="font-semibold">Full chapter list unavailable</p>
+                        <p>WordWeft can’t verify which chapters belong in this release. Return to Chapters and use Retry chapter list.</p>
+                    </div> : <>
                     {chapters.length > 0 && <p className="mt-1 text-sm text-text-body dark:text-dark-text-body">Choose the last chapter in this release. New chapters and saved updates to earlier published chapters are reviewed together. Later drafts stay private.</p>}
                     <p role="status" className={selectedIds.length === 0 && chapters.length > 0 ? "mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" : "sr-only"}>{selectedIds.length === 0 && chapters.length > 0 ? firstIncompleteIndex === 0 ? (hasKnownStatus(chapters[0]) ? "Finish the first chapter before reviewing a release." : "Confirm the first chapter’s status before reviewing a release.") : "Select a chapter to review what will be released." : ""}</p>
                     <p role="status" className={selectedLast ? "pb-2 text-sm font-semibold text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedLast && <>Release ends with Chapter {selectedIds.length.toLocaleString()}: <bdi dir="auto">{releaseChapterTitle(selectedLast.title)}</bdi></>}</p>
@@ -694,10 +701,11 @@ const PublishStoryDialog: React.FC<{
                             </label>
                         );
                     })}
+                    </>}
                 </div>
                 <footer className="flex items-center justify-end gap-3 border-t p-5 dark:border-dark-border">
-                    <button type="button" onClick={onClose} disabled={isPublishing} className="rounded-lg px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-surface-alt">Cancel</button>
-                    <button type="button" onClick={() => onPublish(selectedIds)} disabled={isPublishing || selectedIds.length === 0} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                    <button type="button" onClick={chapterRosterIncomplete ? onReturnToChapterList : onClose} disabled={isPublishing} className="rounded-lg px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-surface-alt">{chapterRosterIncomplete ? "Back to chapter list" : "Cancel"}</button>
+                    <button type="button" onClick={() => onPublish(selectedIds)} disabled={isPublishing || chapterRosterIncomplete || selectedIds.length === 0} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
                         {isPublishing ? 'Publishing…' : 'Review selected release'}
                     </button>
                 </footer>
@@ -1128,6 +1136,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     latestChapterRosterContext.current = { currentUser, bookId };
     const chapterRosterRequest = useRef<object | null>(null);
     const chapterRosterRecoveryFocus = useRef<HTMLButtonElement | null>(null);
+    const chapterRosterRetryButton = useRef<HTMLButtonElement>(null);
     const [checkingChapterRoster, setCheckingChapterRoster] = useState(false);
     const [chapterRosterError, setChapterRosterError] = useState('');
     useEffect(() => {
@@ -1794,7 +1803,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                             <h3>{book.chapters.length > 0 ? 'Showing the chapters WordWeft could load.' : 'WordWeft couldn’t load your chapter list.'}</h3>
                             <p>This doesn’t mean any chapters were deleted. Check again for the saved list.</p>
                             {chapterRosterError && <p role="status">{chapterRosterError}</p>}
-                            <button type="button" aria-disabled={checkingChapterRoster || !!pendingAction || isImporting || undefined} aria-busy={checkingChapterRoster || undefined}
+                            <button ref={chapterRosterRetryButton} type="button" aria-disabled={checkingChapterRoster || !!pendingAction || isImporting || undefined} aria-busy={checkingChapterRoster || undefined}
                                 onClick={event => void retryChapterRoster(event)}>{checkingChapterRoster ? 'Checking chapter list…' : 'Retry chapter list'}</button>
                         </div>}
                         {book.chapters.length > 0 && <div className="ww-manage-chapter-filters"><div className="flex min-w-0 grow basis-[200px] items-center gap-2 max-[640px]:basis-full"><Search size={17} aria-hidden="true" className="shrink-0" /><input ref={chapterSearchInput} type="search" dir="auto" className="min-w-0 [&::-webkit-search-cancel-button]:appearance-none" aria-label="Search chapters" maxLength={chapterSearchLimit} aria-describedby={[chapterSearch.trim() && visibleChapters.length && "studio-chapter-search-keys",
@@ -1978,6 +1987,17 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             <PublishStoryDialog
                 isOpen={showPublishStoryDialog}
                 chapters={book.chapters}
+                chapterRosterIncomplete={chapterRosterIncomplete}
+                onReturnToChapterList={() => {
+                    setShowPublishStoryDialog(false);
+                    if (activeTab !== 'chapters') navigatePath(`/write/book/${encodeURIComponent(bookId)}/manage`);
+                    requestAnimationFrame(() => {
+                        const retry = chapterRosterRetryButton.current;
+                        if (!retry) return;
+                        retry.focus({ preventScroll: true });
+                        retry.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    });
+                }}
                 resumeSelection={resumeReleaseSelection}
                 isPublishing={pendingAction === 'book-status'}
                 onClose={() => setShowPublishStoryDialog(false)}
