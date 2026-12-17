@@ -151,6 +151,24 @@ const chapterPreviewParagraphs = content => {
   };
   const emphasisTags = new Map([['strong', 'strong'], ['b', 'b'], ['em', 'em'], ['i', 'i'], ['s', 's'], ['strike', 's'], ['del', 'del'], ['u', 'u']]);
   const isFootnoteNode = node => node.type === 'tag' && node.name === 'span' && Object.hasOwn(node.attribs, 'data-footnote');
+  const explicitFootnoteNumber = node => {
+    const legacyMarker = node.children.filter(child => child.type === 'text').map(child => child.data).join('');
+    return [node.attribs['data-footnote-index'], legacyMarker].map(value => {
+      const marker = value?.trim() ?? '';
+      return /^\d+$/.test(marker) ? Number(marker) : NaN;
+    }).find(value => Number.isSafeInteger(value) && value > 0);
+  };
+  const authoredFootnoteNumbers = new Set();
+  const fallbackFootnoteNumbers = new Set();
+  const reserveFootnoteNumbers = node => {
+    if (node.type !== 'tag' || isInlineSpoiler(node)) return;
+    if (isFootnoteNode(node) && decodePreviewText(node.attribs['data-footnote']).trim()) {
+      const number = explicitFootnoteNumber(node);
+      if (number) authoredFootnoteNumbers.add(number);
+    }
+    node.children.forEach(reserveFootnoteNumbers);
+  };
+  if (/data-footnote/i.test(source)) tree.forEach(reserveFootnoteNumbers);
   const linkedFootnotes = node => node.type !== 'tag' ? [] : isFootnoteNode(node) ? [node] : node.children.flatMap(linkedFootnotes);
   const project = (node, notes, linkLabel = false) => {
     if (node.type === 'text') return [node.data.replaceAll('<', '&lt;')];
@@ -166,11 +184,12 @@ const chapterPreviewParagraphs = content => {
       if (note) {
         changed = true;
         const id = ++noteOrdinal;
-        const legacyMarker = node.children.filter(child => child.type === 'text').map(child => child.data).join('');
-        const number = [node.attribs['data-footnote-index'], legacyMarker].map(value => {
-          const marker = value?.trim() ?? '';
-          return /^\d+$/.test(marker) ? Number(marker) : NaN;
-        }).find(value => Number.isSafeInteger(value) && value > 0) ?? id;
+        const authoredNumber = explicitFootnoteNumber(node);
+        let number = authoredNumber ?? id;
+        if (!authoredNumber) {
+          while (authoredFootnoteNumbers.has(number) || fallbackFootnoteNumbers.has(number)) number++;
+          fallbackFootnoteNumbers.add(number);
+        }
         notes.push({ id, number, note });
         return [registerInlineLink(`<sup><a id="preview-note-ref-${id}" href="#preview-footnote-${id}" aria-label="Footnote ${number}">${number}</a></sup>`)];
       }

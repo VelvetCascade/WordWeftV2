@@ -750,7 +750,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         }
     };
 
-    const catalog = useMemo(() => searchGenreCatalog(genres, taste, genreQuery, { foldLatinAccents: true, matchWordsInAnyOrder: true, identityKey: hookGenreKey }), [genres, taste, genreQuery]);
+    const catalog = useMemo(() => searchGenreCatalog(genres, taste, genreQuery, { foldLatinAccents: true, matchWordsInAnyOrder: true, identityKey: hookGenreKey, displayLabel: hookDisplayText }), [genres, taste, genreQuery]);
     const tasteLimitReached = taste.length >= MAX_FAVORITE_GENRES;
     const allGenreMatchesAtLimit = !!genreQuery.trim() && tasteLimitReached && catalog.length > 0 &&
         catalog.every(genre => !taste.some(value => hookGenreKey(value) === hookGenreKey(genre)));
@@ -826,7 +826,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 </header>
                 {appliedTaste.length > 0 && <p role="status" className="wv-hint mb-3 [overflow-wrap:anywhere]">
                     <span className="font-semibold">Preferred genres:</span>{' '}
-                    {appliedTaste.map((genre, position) => <React.Fragment key={genre}>{position > 0 && ', '}<bdi dir="auto">{genre}</bdi></React.Fragment>)}
+                    {appliedTaste.map((genre, position) => <React.Fragment key={genre}>{position > 0 && ', '}<bdi dir="auto">{hookDisplayText(genre) || genre}</bdi></React.Fragment>)}
                 </p>}
                 {editingTaste && <dialog ref={tasteDialog} className="wv-taste-dialog" aria-labelledby="taste-heading" role="dialog" aria-modal="true" onFocusCapture={event => {
                     const dialog = event.currentTarget;
@@ -909,7 +909,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         }}>Clear genre search</button>}<div className="wv-taste-selected" role="group" aria-label="Selected genres">{taste.map((genre, index) => <button type="button" key={genre} disabled={savingTaste} onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) removedTasteChip.current = { index, trigger: event.currentTarget };
                             setTaste(previous => toggleTasteGenre(previous, genre));
-                        }} aria-label={`Remove ${genre}`}><bdi dir="auto">{genre}</bdi> <X size={13} /></button>)}</div><div className="wv-taste-genres" ref={tasteGenreResults}>{catalog.map(genre => { const selected = taste.some(value => hookGenreKey(value) === hookGenreKey(genre)); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60"><bdi dir="auto">{genre}</bdi></button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
+                        }} aria-label={`Remove ${hookDisplayText(genre) || genre}`}><bdi dir="auto">{hookDisplayText(genre) || genre}</bdi> <X size={13} /></button>)}</div><div className="wv-taste-genres" ref={tasteGenreResults}>{catalog.map(genre => { const selected = taste.some(value => hookGenreKey(value) === hookGenreKey(genre)); return <button type="button" key={genre} onClick={() => setTaste(previous => toggleTasteGenre(previous, genre))} aria-pressed={selected} disabled={savingTaste || (tasteLimitReached && !selected)} className="disabled:cursor-not-allowed disabled:opacity-60"><bdi dir="auto">{hookDisplayText(genre) || genre}</bdi></button>; })}</div>{genresPending && <p role="status">Loading the genre list…</p>}
                         {genresFailed && <div role="status" className="wv-error">
                             <p>The full genre list couldn’t be loaded. You can still use the genres shown here.</p>
                             {!genresPending && !!genreQuery.trim() && catalog.length === 0 && <p ref={emptyTasteGenreResults} role="status" tabIndex={-1} className="wv-hint shrink-0 rounded-sm focus-visible:outline focus-visible:outline-2">No matches in the genres loaded so far.</p>}
