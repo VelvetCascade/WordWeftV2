@@ -231,8 +231,12 @@ const libraryChapterListUnconfirmed = (chapterRows: LibraryBook['chapters']) => 
     || !['published', 'draft', 'scheduled'].includes(chapter.status),
 );
 
+// Completion and resume links must agree on the same chapter IDs.
+const hasFinishedKnownLibraryChapters = (book: LibraryBook, progress?: BookProgress) =>
+    isReadingFinished(libraryChapterRows(book.chapters).map(row => row.chapter), progress);
+
 const libraryCompletion = (book: LibraryBook, progress?: BookProgress) =>
-    !isReadingFinished(book.chapters, progress) ? 'unfinished'
+    !hasFinishedKnownLibraryChapters(book, progress) ? 'unfinished'
         : libraryChapterListUnconfirmed(book.chapters) ? 'unconfirmed' : 'finished';
 
 const libraryDisplayProgress = (book: LibraryBook, progress?: BookProgress): number | null => {
@@ -1246,7 +1250,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const searchViewLabel: Record<LibraryView, string> = { all: 'All stories', reading: 'Reading', saved: 'Saved', finished: 'Finished', caughtup: 'Caught up', updates: 'New chapters' };
     const searchMatchesOtherStatuses = activeView !== 'all' && filteredBooks.length === 0 && !!matchingShelfIds?.size;
     // If all identifiable chapters are read, don’t guess a resume target for an unconfirmed list.
-    const resumeBook = !loadError && !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, allProgress[book.id]) && !isReadingFinished(book.chapters, allProgress[book.id])).sort((left, right) => {
+    const resumeBook = !loadError && !isOrganizing && !hasSearchQuery && (activeView === 'reading' || activeView === 'all') ? [...filteredBooks].filter(book => !isUnavailableSavedDraft(book, user.id) && hasStartedReleasedChapter(book, allProgress[book.id]) && !hasFinishedKnownLibraryChapters(book, allProgress[book.id])).sort((left, right) => {
         const leftRead = knownLibraryReadTime(allProgress[left.id]?.lastReadTimestamp);
         const rightRead = knownLibraryReadTime(allProgress[right.id]?.lastReadTimestamp);
         const leftKnown = Number.isFinite(leftRead);
