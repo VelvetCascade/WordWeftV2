@@ -260,14 +260,25 @@ const chapterPreviewParagraphs = content => {
     }
     if (node.name === 'br') return ['<br>'];
     const chunks = node.children.flatMap(child => project(child, notes, linkLabel));
-    if (node.name === 'p' && notes && chunks.every(chunk => typeof chunk === 'string')) {
+    if (node.name === 'p' && notes) {
       const direction = node.attribs.dir?.trim().toLowerCase();
       const anchor = manuscriptTargetByNode.get(node);
-      if (anchor || direction === 'rtl' || direction === 'ltr') {
-        const html = paragraphs(chunks.join(''), { ...paragraphOptions, direction });
+      if (chunks.every(chunk => typeof chunk === 'string')) {
+        if (anchor || direction === 'rtl' || direction === 'ltr') {
+          const html = paragraphs(chunks.join(''), { ...paragraphOptions, direction });
+          if (html) {
+            changed = true;
+            return [{ html: anchor ? html.replace('>', ` id="${anchor}" tabindex="-1">`) : html }];
+          }
+        }
+      } else if (anchor) {
+        // An illustrated paragraph becomes several blocks in the preview. Keep
+        // the jump target on their wrapper instead of dropping it.
+        const html = renderChunks(chunks);
+        const dir = direction === 'rtl' || direction === 'ltr' ? ` dir="${direction}"` : '';
         if (html) {
           changed = true;
-          return [{ html: anchor ? html.replace('>', ` id="${anchor}" tabindex="-1">`) : html }];
+          return [{ html: `<div id="${anchor}" tabindex="-1"${dir}>${html}</div>` }];
         }
       }
     }
