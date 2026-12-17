@@ -805,11 +805,13 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                         <tbody>
                                             {chapterFunnel.map(row => {
                                                 const hasNumber = isAnalyticsCount(row.chapterNumber) && row.chapterNumber > 0;
-                                                const title = analyticsReadableTitle(row.title) || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
                                                 const ownedStory = ownedBooks?.find(book => book.id === row.bookId);
                                                 const ownedTitle = ownedStory?.title;
                                                 const ownedChapters = Array.isArray(ownedStory?.chapters) ? ownedStory.chapters : [];
                                                 const knownPosition = ownedChapters.findIndex(chapter => chapter.id === row.chapterId);
+                                                const title = analyticsReadableTitle(row.title)
+                                                    || analyticsReadableTitle(ownedChapters[knownPosition]?.title)
+                                                    || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
                                                 const laterOwnedChapters = knownPosition >= 0 ? ownedChapters.slice(knownPosition + 1) : [];
                                                 const hasUnmeasuredLaterRelease = laterOwnedChapters.some(chapter => chapter.status === 'published');
                                                 const hasUnconfirmedLaterRelease = laterOwnedChapters.some(chapter =>

@@ -458,6 +458,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   const nameField = useRef<HTMLInputElement>(null);
   const [nameError, setNameError] = useState(false);
+  const nameLengthLimit = 50;
+  const nameLengthExcess = name.length - nameLengthLimit;
+  const nameTooLong = nameLengthExcess > 0;
 
   const locationTooLong = location.length > 100;
   const bioLimit = 500;
@@ -470,7 +473,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const section = activeSection;
 
     // Story preferences do not validate or submit another tab’s unfinished profile.
-    if (section === 'profile' && (locationTooLong || bioTooLong)) return;
+    if (section === 'profile' && (locationTooLong || bioTooLong || nameTooLong)) return;
 
     const twErr = validateUrl(twitter, 'twitter');
     const igErr = validateUrl(instagram, 'instagram');
@@ -863,8 +866,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 dir="auto"
                 ref={nameField}
                 value={name}
-                aria-invalid={nameError || undefined}
-                aria-describedby={nameError ? 'ww-settings-name-error' : undefined}
+                aria-invalid={nameError || nameTooLong || undefined}
+                aria-describedby={nameTooLong ? 'settings-name-length' : nameError ? 'ww-settings-name-error' : undefined}
                 onInvalid={() => setNameError(true)}
                 onChange={e => {
                   setName(e.target.value);
@@ -874,7 +877,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 className="w-full h-11 px-4 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                 required
               />
-              {nameError && <p id="ww-settings-name-error" role="alert" className="mt-1 text-sm text-danger">Enter a display name.</p>}
+              {nameTooLong ? <p id="settings-name-length" role="status" className="mt-1 text-sm text-danger dark:text-red-300">Display names can be up to {nameLengthLimit.toLocaleString()} characters. Remove {nameLengthExcess.toLocaleString()} {nameLengthExcess === 1 ? 'character' : 'characters'} before saving.</p> : nameError && <p id="ww-settings-name-error" role="alert" className="mt-1 text-sm text-danger">Enter a display name.</p>}
             </div>
 
             <div>
@@ -1180,8 +1183,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type="submit"
                   aria-disabled={isSaving || undefined}
                   aria-busy={isSaving || undefined}
-                  aria-describedby={[activeSection === 'profile' && locationTooLong ? "settings-location-limit" : '', activeSection === 'profile' && bioTooLong ? "settings-bio-limit" : '', saveError ? "settings-profile-save-error" : ''].filter(Boolean).join(' ') || undefined}
-                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors || locationTooLong || bioTooLong))}
+                  aria-describedby={[activeSection === 'profile' && locationTooLong ? "settings-location-limit" : '', activeSection === 'profile' && bioTooLong ? "settings-bio-limit" : '', activeSection === 'profile' && nameTooLong ? "settings-name-length" : '', saveError ? "settings-profile-save-error" : ''].filter(Boolean).join(' ') || undefined}
+                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors || locationTooLong || bioTooLong || nameTooLong))}
                   className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:cursor-wait aria-disabled:opacity-70"
                 >
                   {activeSection === 'profile' && isAvatarUploading ? 'Uploading avatar…' : isSaving ? 'Saving…' : activeSection === 'preferences' ? 'Save story preferences' : 'Save Changes'}
