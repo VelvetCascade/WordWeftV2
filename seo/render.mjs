@@ -337,7 +337,7 @@ const cardByline = book => {
 };
 const storyByline = (book, prefix = 'By ') => {
   const author = publicBookAuthor(book);
-  const name = author && plainText(author.name.replaceAll('<', '&lt;'));
+  const name = publicAuthorProfileName(author, '');
   if (!name) return 'Author unavailable';
   return prefix + (author.id ? `<a dir="auto" href="${authorPath(author.id)}">${h(name)}</a>` : `<bdi dir="auto">${h(name)}</bdi>`);
 };

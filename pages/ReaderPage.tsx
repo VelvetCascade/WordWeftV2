@@ -859,6 +859,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const missingChapterHeading = useRef<HTMLHeadingElement>(null);
     const [retryableChapter, setRetryableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
     const chapterRetryButton = useRef<HTMLButtonElement>(null);
+    const retryBackFocus = useRef<string | null>(null);
+    const readerHeaderBackLink = useRef<HTMLAnchorElement>(null);
     const chapterRetryHeading = useRef<HTMLHeadingElement>(null);
     const storyEntryErrorHeading = useRef<HTMLHeadingElement>(null);
     const [unavailableChapter, setUnavailableChapter] = useState<{ bookId: string; chapterId: string } | null>(null);
@@ -3037,6 +3039,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         if (!keyboardChapterTarget.current || isChapterLoading || isLoading || keyboardChapterTarget.current !== chapterContent?.chapterId) return;
         keyboardChapterTarget.current = null;
+        const keepBackFocus = retryBackFocus.current === chapterContent?.chapterId;
+        retryBackFocus.current = null;
         if (keyboardAccessCheckChapter.current === chapterContent?.chapterId) {
             keyboardAccessCheckChapter.current = null;
             const target = accessCheckButton.current;
@@ -3053,7 +3057,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
         }
         if (!disclaimerRequired || readOptionalSessionValue(disclaimerKey) === 'accepted') {
-            focusChapterHeading();
+            const back = keepBackFocus ? readerHeaderBackLink.current : null;
+            if (back?.getClientRects().length && getComputedStyle(back).visibility === 'visible') back.focus({ preventScroll: true });
+            else focusChapterHeading();
         }
     }, [chapterContent?.chapterId, chapterContent?.access, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
 
@@ -3176,10 +3182,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <button type="button" ref={chapterRetryButton} aria-describedby="reader-retry-chapter-context reader-retry-state" aria-busy={isChapterLoading || undefined} aria-disabled={isChapterLoading || undefined} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         if (isChapterLoading) return;
                         keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
+                        retryBackFocus.current = null;
                         setIsChapterLoading(true);
                         setChapterContentAttempt(value => value + 1);
                     }}>{isChapterLoading ? 'Retrying chapter…' : 'Retry chapter'}</button>
-                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-preview-link inline-flex items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-preview-link inline-flex items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        onFocus={() => { if (isChapterLoading) retryBackFocus.current = chapter.id; }}
+                        onBlur={event => { if (event.relatedTarget instanceof HTMLElement && event.relatedTarget !== document.body) retryBackFocus.current = null; }}
+                        onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
                         event.preventDefault();
                         returnToStory(book.id);
@@ -3575,7 +3585,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {/* Header */}
             <header className="reader-header reader-header-visible fixed top-0 left-0 right-0 z-20">
                 <div className="reader-header-inner">
-                    <div className="reader-context-left"><a className="reader-brand-v2" href="/"><WordWeftLogo className="reader-brand-symbol" />WordWeft</a><a href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
+                    <div className="reader-context-left"><a className="reader-brand-v2" href="/"><WordWeftLogo className="reader-brand-symbol" />WordWeft</a><a ref={readerHeaderBackLink} href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
                         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
                         event.preventDefault();
                         handleReturnToStory();
