@@ -73,9 +73,9 @@ export function parseRoute(input) {
     const path = url.pathname.replace(/\/+$/, '') || '/';
     const rawParts = path.split('/').slice(1);
     const parts = rawParts.map(decodeURIComponent);
-    // A tag is a data value, not a route segment after decoding.
-    const singleTag = rawParts.length === 2 && rawParts[0] === 'tag';
-    if (parts.some((p, index) => /[\\\u0000-\u001f]/.test(p) || (p.includes('/') && !(singleTag && index === 1)))) return { kind: 'missing', path };
+    // A genre or tag is a data value, not a route segment after decoding.
+    const singleCollection = rawParts.length === 2 && ['tag', 'genre'].includes(rawParts[0]);
+    if (parts.some((p, index) => /[\\\u0000-\u001f]/.test(p) || (p.includes('/') && !(singleCollection && index === 1)))) return { kind: 'missing', path };
     const rawPage = url.searchParams.get('page') || '1';
     const page = /^[1-9]\d{0,5}$/.test(rawPage) && Number(rawPage) <= 100000 ? Number(rawPage) : 0;
     if (staticPages[path]) return { kind: 'static', path };

@@ -36,7 +36,7 @@ export const ModernBirthdaySelector: React.FC<{ value: string; onChange: (value:
             const dialog = trigger.closest<HTMLElement>('[role="dialog"]');
             revealPlanningFieldFeedback(trigger, `${id}-choose-day`, dialog ? { element: dialog } : undefined);
         }
-        setDayNeedsChoice(invalidDay);
+        setDayNeedsChoice(previous => invalidDay || (previous && !nextDay));
         setYear(nextYear); setMonth(nextMonth); setDay(nextDay);
         if (nextYear && nextMonth && nextDay) onChange(`${nextYear}-${nextMonth.padStart(2, '0')}-${nextDay.padStart(2, '0')}`);
     };

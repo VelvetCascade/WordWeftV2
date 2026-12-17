@@ -12,6 +12,9 @@ const response = (url, options = {}) => buildResponse({ url, template, host: 'ww
 
 test('public URLs preserve meaningful queries and reject malformed routes', () => {
   assert.equal(parseRoute('/genre/Fantasy?page=2').page, 2);
+  assert.equal(parseRoute('/genre/Mystery%20%2F%20Thriller').kind, 'catalog');
+  assert.equal(parseRoute('/genre/Mystery%20%2F%20Thriller').value, 'Mystery / Thriller');
+  assert.equal(parseRoute('/genre/Mystery/Thriller').kind, 'missing');
   assert.equal(parseRoute('/genre/Fantasy?page=-1').page, 0);
   assert.equal(parseRoute('/genre/Fantasy?page=100001').page, 0);
   assert.equal(parseRoute('/book/a/chapter/stable-id').chapterId, 'stable-id');
