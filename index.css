@@ -9584,7 +9584,8 @@ body {
 
 .ww-page-reader div:where(.reader-surface-content) { max-width: 760px !important; padding-inline: clamp(24px, 5vw, 64px) !important; }
 .ww-page-reader div:where(.reader-surface-content) > h1 { font-size: clamp(2.8rem, 6vw, 4.4rem) !important; font-weight: 600 !important; line-height: 1.02 !important; }
-.ww-page-reader .ww-prose { font-size: 1.08rem; line-height: 1.92 !important; }
+/* Use the reader's selected inline line height when available. */
+.ww-page-reader .ww-prose { font-size: 1.08rem; line-height: 1.92; }
 
 /* Footer */
 .ww-footer {
