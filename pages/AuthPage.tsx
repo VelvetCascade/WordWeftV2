@@ -1081,12 +1081,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 <InputField
                                     id="confirmPassword"
                                     inputRef={confirmationPasswordInput}
-                                    errorText={showPasswordMismatch && password !== confirmPassword ? 'Passwords do not match.' : undefined}
+                                    errorText={showPasswordMismatch && password && confirmPassword && password !== confirmPassword ? 'Passwords do not match.' : undefined}
                                     label="Confirm Password"
                                     type="password"
                                     placeholder="Re-enter password"
                                     value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    onChange={(event) => {
+                                        setConfirmPassword(event.target.value);
+                                        if (!event.target.value || event.target.value === password) setShowPasswordMismatch(false);
+                                    }}
+                                    onBlur={() => {
+                                        if (confirmPassword && validatePassword(password) && password !== confirmPassword) setShowPasswordMismatch(true);
+                                    }}
                                     required={true}
                                     showToggle={true}
                                     isPasswordVisible={showConfirmPassword}

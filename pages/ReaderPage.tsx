@@ -1475,6 +1475,24 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!chapterContent || chapterContent.access === 'AUTH_REQUIRED') return false;
         return visibleChapterNodes(htmlToDOM(chapterContent.content));
     }, [chapterContent]);
+    const explicitFootnoteNumbers = useMemo(() => {
+        const used = new Set<number>();
+        const content = chapterContent?.content;
+        if (!content || !/data-footnote/i.test(content)) return used;
+        const visit = (nodes: DOMNode[]) => {
+            for (const node of nodes) {
+                if (!('children' in node)) continue;
+                if (node.type === 'tag' && node.name === 'span' && Object.hasOwn(node.attribs, 'data-footnote')) {
+                    const legacy = node.children.map(child => child.type === 'text' ? child.data : '').join('');
+                    const explicit = readerFootnoteNumber(node.attribs['data-footnote-index'], legacy, 0);
+                    if (explicit) used.add(explicit);
+                }
+                visit(node.children as DOMNode[]);
+            }
+        };
+        visit(htmlToDOM(content));
+        return used;
+    }, [chapterContent?.content]);
     const isEmptyPreview = chapterContent?.access === 'PREVIEW' && !chapterHasVisibleContent;
     const isEmptyFullChapter = chapterContent?.access === 'FULL' && !chapterHasVisibleContent;
     const isWordCount = (value: unknown): value is number =>
@@ -3206,6 +3224,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     let blockIndex = 0;
     let footnoteOrdinal = 0;
+    const fallbackFootnoteNumbers = new Set<number>();
     let tableOrdinal = 0;
 
     const passageBlockTags = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'pre'];
@@ -3292,7 +3311,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 footnoteOrdinal += 1;
                 const storedMarker = domNode.attribs['data-footnote-index'];
                 const legacyMarker = domNode.children.map(child => child.type === 'text' ? child.data : '').join('');
-                const index = readerFootnoteNumber(storedMarker, legacyMarker, footnoteOrdinal);
+                const explicit = readerFootnoteNumber(storedMarker, legacyMarker, 0);
+                let index = explicit || footnoteOrdinal;
+                // Leave authored numbers untouched, including later notes.
+                if (!explicit) {
+                    while (explicitFootnoteNumbers.has(index) || fallbackFootnoteNumbers.has(index)) index++;
+                    fallbackFootnoteNumbers.add(index);
+                }
                 return (
                     <FootnoteTooltip
                         index={index}
