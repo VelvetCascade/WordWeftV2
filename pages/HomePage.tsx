@@ -723,6 +723,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const initialRetryButton = useRef<HTMLButtonElement>(null);
   const firstRecoveredStory = useRef<HTMLAnchorElement>(null);
   const focusAfterInitialRetry = useRef(false);
+  const homeSortResult = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const trigger = keyboardMissingStoryRetry.current;
     if (!trigger || isLoading) return;
@@ -749,7 +750,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     restoreSortRetryFocus.current = false;
     if (document.activeElement !== shelfHeading.current) return;
     const destination = loadError ? sortRetryButton.current
-      : sortedStories.current?.querySelector<HTMLAnchorElement>('h3 a') ?? firstRecoveredStory.current;
+      : sortedStories.current?.querySelector<HTMLAnchorElement>('h3 a') ?? firstRecoveredStory.current ?? homeSortResult.current;
     destination?.focus();
   }, [isLoading, loadError, books]);
   const rememberRankedStory = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -1147,7 +1148,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
           setAttempt(value => value + 1);
         }}>Retry sort</button></div>
         : isLoading ? <p role="status" className="mb-3">Loading “{requestedOrder}”.{books.length > 0 && <> Still showing “{loadedOrder}”.</>}</p>
-        : books.length <= 3 && <p role="status" className="wv-hint">{books.length ? `${loadedSortComplete ? 'All ' : ''}${books.length === 1 ? `${books.length.toLocaleString()} story` : `${books.length.toLocaleString()} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.${loadedSortComplete ? '' : ' The full total isn’t confirmed.'}` : loadedSortComplete ? `No stories are available for “${loadedOrder}”.` : `No stories were returned for “${loadedOrder}”.`} Try another sort to see more.</p>}
+        : books.length <= 3 && <p ref={homeSortResult} role="status" tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{books.length ? `${loadedSortComplete ? 'All ' : ''}${books.length === 1 ? `${books.length.toLocaleString()} story` : `${books.length.toLocaleString()} stories`} for “${loadedOrder}” ${books.length === 1 ? 'is' : 'are'} shown above.${loadedSortComplete ? '' : ' The full total isn’t confirmed.'}` : loadedSortComplete ? `No stories are available for “${loadedOrder}”.` : `No stories were returned for “${loadedOrder}”.`} Try another sort to see more.</p>}
       <div className="v2-shelf-grid" ref={sortedStories} aria-busy={isLoading} onClickCapture={rememberRankedStory}>{books.slice(3,7).map(book => <BookCard book={book} key={book.id} coverTabStop={false} mobileGenreBelowCover onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
     <div ref={genreShelfRef} aria-hidden="true" />
     {!availableShelves.length && (genreShelvesLoading || genreShelvesError || genreShelvesAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="home-genre-shelves-heading">

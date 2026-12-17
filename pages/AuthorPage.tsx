@@ -223,6 +223,25 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         const saved = readHistoryState()?.wordWeftAuthor;
         return saved?.authorId === authorId && ['published', 'about', 'posts'].includes(saved.tab) ? saved.tab : 'published';
     });
+    const favoriteGenreList = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (isLoading || author?.id !== authorId || activeTab !== 'about' || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftAuthorGenreReturn;
+        if (!saved || saved.authorId !== authorId || saved.viewerId !== (currentUser?.id ?? null)
+            || !state.wordWeftEntryId || saved.entryId !== state.wordWeftEntryId || typeof saved.href !== 'string') return;
+        const frame = requestAnimationFrame(() => {
+            if (!isCurrentHistoryTraversal() || readHistoryState().wordWeftEntryId !== saved.entryId) return;
+            updateHistoryState({ wordWeftAuthorGenreReturn: undefined });
+            if (document.activeElement !== document.body) return;
+            const target = Array.from(favoriteGenreList.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+                .find(link => link.getAttribute('href') === saved.href);
+            if (!target) return;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [activeTab, author, authorId, currentUser?.id, isLoading]);
     const [focusedTab, setFocusedTab] = useState<typeof activeTab | null>(null);
     const [stackAuthorTabs, setStackAuthorTabs] = useState(false);
     const authorTablist = useRef<HTMLDivElement>(null);
@@ -1192,15 +1211,22 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                 <h2 tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 font-sans tracking-[-0.015em] text-lg font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-center gap-2">
                                     <BookOpenIcon className="w-5 h-5 text-accent" /> Favorite Genres
                                 </h2>
-                                <div className="flex flex-wrap gap-2.5">
+                                <div ref={favoriteGenreList} className="flex flex-wrap gap-2.5">
                                     {favoriteGenres.map(genre => (
                                         <a
                                             key={genre.label} dir="auto"
                                             href={`/genre/${encodeURIComponent(genre.value)}`}
                                             onClick={event => {
                                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                                const link = event.currentTarget;
+                                                const href = link.getAttribute('href');
+                                                if (event.defaultPrevented || !href) return;
                                                 event.preventDefault();
-                                                navigatePath(event.currentTarget.getAttribute('href')!);
+                                                const entryId = readHistoryState().wordWeftEntryId;
+                                                updateHistoryState({ wordWeftAuthorGenreReturn: entryId && event.detail === 0 && document.activeElement === link
+                                                    ? { authorId, viewerId: currentUser?.id ?? null, entryId, href } : undefined });
+                                                flushHistoryState();
+                                                navigatePath(href);
                                             }}
                                             className="inline-flex min-h-11 items-center min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] px-4 py-2 bg-accent/8 dark:bg-accent/15 text-accent font-sans font-semibold text-sm rounded-xl border border-accent/15 dark:border-accent/25"
                                         >
