@@ -1,6 +1,6 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Heart, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import type { HookCard, User } from '../types';
@@ -749,9 +749,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         };
     }, [editingTaste]);
 
-    const openTasteSettings = (event: React.MouseEvent<HTMLButtonElement>) => {
-        tasteReturnFocus.current = event.currentTarget;
-        focusTasteSearchOnOpen.current = event.detail === 0;
+    const beginTasteSettings = useCallback((trigger: HTMLButtonElement | null, keyboard: boolean) => {
+        tasteReturnFocus.current = trigger;
+        focusTasteSearchOnOpen.current = keyboard;
         setTaste(appliedTaste);
         setGenreQuery('');
         setGenrePasteTooLong(false);
@@ -759,7 +759,20 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         composingGenre.current = false;
         setTasteFailure(null);
         setEditingTaste(true);
-    };
+    }, [appliedTaste]);
+    const openTasteSettings = (event: React.MouseEvent<HTMLButtonElement>) =>
+        beginTasteSettings(event.currentTarget, event.detail === 0);
+
+    useEffect(() => {
+        const tuneFromNavigation = () => beginTasteSettings(tasteTrigger.current, true);
+        if (readHistoryState().wordWeftTuneHookFeed === true) {
+            updateHistoryState({ wordWeftTuneHookFeed: undefined });
+            flushHistoryState();
+            tuneFromNavigation();
+        }
+        window.addEventListener('wordweft:tune-hook-feed', tuneFromNavigation);
+        return () => window.removeEventListener('wordweft:tune-hook-feed', tuneFromNavigation);
+    }, [beginTasteSettings]);
 
     const reshuffle = (event: React.MouseEvent<HTMLButtonElement>) => {
         feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;

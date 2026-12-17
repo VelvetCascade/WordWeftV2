@@ -875,7 +875,16 @@ const App: React.FC = () => {
               />
             ) : undefined
           }
-          onForYouClick={() => navigateTo({ name: 'hook-feed' })}
+          onForYouClick={() => {
+            if (window.location.pathname === '/hooks') {
+              requestAnimationFrame(() => window.dispatchEvent(new Event('wordweft:tune-hook-feed')));
+            } else {
+              navigatePath('/hooks', false, () => {
+                updateHistoryState({ wordWeftTuneHookFeed: true });
+                flushHistoryState();
+              });
+            }
+          }}
           unreadCount={notif.unreadCount}
           currentUser={currentUser}
         />}

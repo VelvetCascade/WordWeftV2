@@ -206,6 +206,9 @@ function ReaderCommentDate({ value, className }: { value: unknown; className: st
 }
 
 
+const hasReaderPassageIndex = (value: unknown): value is number =>
+    typeof value === 'number' && value >= 0 && Number.isSafeInteger(value) && Number.isSafeInteger(value + 1);
+
 // Older comment records may omit a chapter-level index or store a passage index as text.
 const normalizeReaderComment = (comment: Comment): Comment => {
     const rawIndex: unknown = comment.paragraphIndex;
@@ -740,13 +743,13 @@ const CommentDrawer: React.FC<{
                     ) : (
                         topLevelComments.map(c => (
                             <div key={c.id} className="reader-thread-comment ww-arrive-quiet">
-                            {c.paragraphIndex !== null && <>
+                            {hasReaderPassageIndex(c.paragraphIndex) ? <>
                                 <button type="button" className="reader-return-passage" onClick={() => {
                                     const index = c.paragraphIndex!;
                                     if (!onReturnToPassage(index)) setMissingPassageCommentId(c.id);
                                 }}>Return to passage {(c.paragraphIndex + 1).toLocaleString()}</button>
                                 {missingPassageCommentId === c.id && <p role="alert" className="reader-thread-error">This passage is no longer available. You can still read its discussion.</p>}
-                            </>}
+                            </> : c.paragraphIndex !== null && <p className="text-sm">Passage location unavailable.</p>}
                             <CommentItem
                                 comment={c}
                                 allComments={scopedComments}
@@ -3654,8 +3657,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     ) : (
                         previewDiscussionRoots.slice(0, 3).map(comment => {
                             const identity = readerCommentIdentity(comment);
-                            const openLabel = comment.paragraphIndex === null ? 'Open chapter discussion'
-                                : `Open paragraph ${(comment.paragraphIndex + 1).toLocaleString()} discussion`;
+                            const passageIndex = hasReaderPassageIndex(comment.paragraphIndex) ? comment.paragraphIndex : null;
+                            const openLabel = comment.paragraphIndex === null ? 'Open chapter discussion' : passageIndex === null
+                                ? 'Open discussion'
+                                : `Open paragraph ${(passageIndex + 1).toLocaleString()} discussion`;
                             const portrait = <ResilientImage src={comment.user?.avatarUrl} alt="" fallbackLabel={identity.name} className="w-10 h-10 rounded-full flex-shrink-0" />;
                             return (
                                 <div
@@ -3665,7 +3670,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                         if (event.target instanceof Element && event.target.closest('a[href], button')) return;
                                         const selection = window.getSelection();
                                         if (selection && !selection.isCollapsed && selection.containsNode(event.currentTarget, true)) return;
-                                        openCommentDrawer(comment.paragraphIndex, undefined, comment.id);
+                                        openCommentDrawer(passageIndex, undefined, comment.id);
                                     }}
                                 >
                                     <div className="flex items-start gap-4">
@@ -3679,11 +3684,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                 <ReaderCommentDate className="reader-discussion-date min-w-0 max-w-full shrink-0 text-xs [overflow-wrap:anywhere]" value={comment.createdAt} />
                                             </div>
 
-                                            {comment.paragraphIndex !== null && (
+                                            {passageIndex !== null ? (
                                                 <button
                                                     onClick={event => {
                                                         event.stopPropagation();
-                                                        const index = comment.paragraphIndex!;
+                                                        const index = passageIndex;
                                                         if (!document.getElementById(`paragraph-${index}`)) {
                                                             setUnavailableDiscussionPassage({ bookId: book.id, chapterId: chapter.id, commentId: comment.id });
                                                             return;
@@ -3694,11 +3699,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                     className="reader-passage-context w-full text-left mt-2 mb-3 border-l-4 p-3 rounded-r-lg transition-colors group"
                                                 >
                                                     <p className="reader-passage-context-label text-xs font-bold uppercase mb-1 flex items-center gap-2">
-                                                        In response to paragraph #{(comment.paragraphIndex + 1).toLocaleString()}
+                                                        In response to paragraph #{(passageIndex + 1).toLocaleString()}
                                                         <span className="opacity-0 group-hover:opacity-100 transition-opacity text-accent">Jump to paragraph ↗</span>
                                                     </p>
                                                 </button>
-                                            )}
+                                            ) : comment.paragraphIndex !== null && <p className="reader-passage-context mt-2 mb-3 p-3 text-sm">Passage location unavailable.</p>}
 
                                             {unavailableDiscussionPassage?.bookId === book.id && unavailableDiscussionPassage.chapterId === chapter.id && unavailableDiscussionPassage.commentId === comment.id && (
                                                 <p role="alert" className="reader-thread-error">This passage is no longer available. You can still open its discussion below.</p>
@@ -3716,7 +3721,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                                 type="button"
                                                 className="reader-discussion-open mt-3 inline-flex items-center rounded-sm text-xs font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[640px]:min-h-11 [@media(pointer:coarse)]:min-h-11"
                                                 aria-label={`${openLabel} from ${identity.name}`}
-                                                onClick={(event) => { event.stopPropagation(); openCommentDrawer(comment.paragraphIndex, undefined, comment.id); }}
+                                                onClick={(event) => { event.stopPropagation(); openCommentDrawer(passageIndex, undefined, comment.id); }}
                                             >
                                                 {openLabel}
                                             </button>
