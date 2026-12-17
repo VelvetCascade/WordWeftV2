@@ -1893,7 +1893,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
 
             {/* Smart Paste Toast */}
             {showSmartPasteToast && (
-                <div className="fixed top-20 left-1/2 -translate-x-1/2 z-40 w-[90%] max-w-lg animate-in slide-in-from-top-10 fade-in duration-300">
+                <div className="ww-editor-smart-paste-toast fixed top-20 left-1/2 -translate-x-1/2 z-40 w-[90%] max-w-lg animate-in slide-in-from-top-10 fade-in duration-300">
                     <div className="bg-white/95 dark:bg-dark-surface/95 backdrop-blur-md p-4 rounded-2xl shadow-2xl border-2 border-accent/40 flex items-center justify-between gap-4">
                         <button type="button" aria-label="Review pasted characters"
                             className="flex items-center gap-4 cursor-pointer flex-1 group" 

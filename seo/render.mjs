@@ -466,11 +466,12 @@ const cardByline = (book, currentAuthorId) => {
   const name = publicAuthorProfileName(author);
   return id && id !== currentAuthorId ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name)}</span>`;
 };
-const storyByline = (book, prefix = 'By ') => {
+const storyByline = (book, prefix = 'By ', keepStoryContext = false) => {
   const author = publicBookAuthor(book);
   const name = publicAuthorProfileName(author, '');
   if (!name) return 'Author unavailable';
-  return prefix + (author.id ? `<a dir="auto" href="${authorPath(author.id)}">${h(name)}</a>` : `<bdi dir="auto">${h(name)}</bdi>`);
+  const storyContext = keepStoryContext ? '?' + new URLSearchParams({ fromStory: book.id }) : '';
+  return prefix + (author.id ? `<a dir="auto" href="${h(authorPath(author.id) + storyContext)}">${h(name)}</a>` : `<bdi dir="auto">${h(name)}</bdi>`);
 };
 const bookDisplayTitle = book => plainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story';
 const publicCover = (book, { decorative = false } = {}) => {
@@ -736,7 +737,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
   const featuredReturn = featuredOrigin === 'novels' || featuredOrigin === 'poems' || featuredOrigin === 'stories'
     ? `<noscript><p><a class="seo-chapter-jump" href="/#${segment(featuredBookAnchor(featuredOrigin, book.id))}">Back to featured ${featuredOrigin}</a></p></noscript>`
     : '';
-  return wrapPublic(`${featuredReturn}<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book)}</p>${overviewReadingShortcut}<p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}${aiDisclosure}</p>${reviewsFallback}${storyGuideFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${overviewReadingOptions}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
+  return wrapPublic(`${featuredReturn}<header class="seo-book-header">${publicCover(book)}<div><p class="ww-page-eyebrow" dir="auto">${h(categoryLabel)}</p><h1 dir="auto">${h(bookDisplayTitle(book))}</h1><p>${storyByline(book, 'By ', true)}</p>${overviewReadingShortcut}<p>${statusLabel} · ${chapterCount}</p><p>${h(book.ageRating === 'ALL_AGES' ? 'All ages' : book.ageRating === 'TEEN_13' ? 'Teen 13+' : 'Age rating unavailable')}${aiDisclosure}</p>${reviewsFallback}${storyGuideFallback}${jumpToRequestedChapters}<div class="seo-tags">${links(book.genres, 'genre')}</div>${synopsis}${noSynopsis}${overviewReadingOptions}</div></header>${about}${storyTags ? `<section class="seo-tags"><h2>Story tags</h2>${storyTags}</section>` : ''}<section><h2 id="published-chapters" tabindex="-1">Published chapters</h2>${chapterListNotice}<${chapterList} class="seo-chapters">${chapters.map((ch, index) => {
     const prefix = chapterLabelPrefix(ch, index);
     return `<li><a id="${h(publishedChapterAnchor(ch.id))}" href="${chapterPath(book.id, ch.id)}" aria-labelledby="${prefix ? h(prefix[0]) + ' ' : ''}chapter-title-${h(segment(ch.id))}" aria-describedby="chapter-access-${h(segment(ch.id))}"><span>${prefix ? `<span id="${h(prefix[0])}" class="sr-only">${h(prefix[1])}</span>` : ''}<bdi id="chapter-title-${h(segment(ch.id))}" dir="auto">${h(listedTitle(ch, index))}</bdi> <span id="chapter-access-${h(segment(ch.id))}" class="seo-chapter-access">${ch.access === 'PREVIEW' ? 'Preview' : 'Sign in to read'}</span></span></a></li>`;
   }).join('')}</${chapterList}></section>`);
@@ -793,8 +794,13 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const collectionSearch = searchCollection && route.value
       ? `<a class="seo-recovery-browse" href="/search?q=${h(encodeURIComponent(catalogDisplayLabel(route.value)))}"><span>Search for <bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi><noscript> (needs JavaScript)</noscript></span></a>` : '';
     const previewLink = chapterPreviewPath ? `<a class="seo-recovery-browse" href="${h(chapterPreviewPath)}">Read an available preview</a>` : '';
+    const sourceStoryId = status === 404 && route.kind === 'author' && !firstPageLink
+      ? url.searchParams.get('fromStory') : null;
+    const sourceStory = sourceStoryId ? parseRoute(bookPath(sourceStoryId)) : null;
+    const backToStory = sourceStory?.kind === 'book'
+      ? `<a class="seo-recovery-browse" href="${h(sourceStory.path)}">Back to this story</a>` : '';
     const recoveryLinks = status === 404
-      ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${previewLink}${actionPath === '/category' ? '' : browseLink}${collectionSearch}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
+      ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${previewLink}${backToStory}${actionPath === '/category' ? '' : browseLink}${collectionSearch}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
       : status === 503 && route.kind === 'catalog' && ['/category', '/home'].includes(route.path) && route.page === 1
         ? '<nav class="seo-story-actions" aria-label="Other ways to recover"><a class="seo-recovery-browse" href="/read-online">Open the reading guide</a><a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>'
       : canRecoverPrevious

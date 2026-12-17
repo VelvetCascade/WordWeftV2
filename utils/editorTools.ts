@@ -4,17 +4,41 @@ import { closeHistory } from '@tiptap/pm/history';
 
 export interface EditorMatch { from: number; to: number }
 export interface OutlineEntry { position: number; label: string; kind: 'heading' | 'scene'; level?: number }
+const editorSearchGraphemes = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+
 export function findEditorMatches(doc: ProseNode, query: string, caseSensitive = false): EditorMatch[] {
     if (!query) return [];
     const matches: EditorMatch[] = [];
     // Unicode-aware regex retains original UTF-16 positions even when a character's
     // lower-case representation has a different length. The query is always literal.
-    const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), caseSensitive ? 'gu' : 'giu');
+    const pattern = new RegExp((editorSearchGraphemes ? query.normalize('NFC') : query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), caseSensitive ? 'gu' : 'giu');
     doc.descendants((node, position) => {
         if (!node.isTextblock) return;
         const text = node.textBetween(0, node.content.size, '', '\uFFFC');
-        for (const match of text.matchAll(pattern)) {
-            matches.push({ from: position + 1 + match.index!, to: position + 1 + match.index! + match[0].length });
+        const normalized = editorSearchGraphemes ? text.normalize('NFC') : text;
+        let originalOffsets: Map<number, number> | undefined;
+        if (normalized !== text && editorSearchGraphemes) {
+            // Keep ProseMirror coordinates in the original manuscript. Don't
+            // cut through a cluster that changed length during normalization.
+            originalOffsets = new Map([[0, 0]]);
+            let normalizedOffset = 0;
+            for (const { index, segment } of editorSearchGraphemes.segment(text)) {
+                const folded = segment.normalize('NFC');
+                if (segment === folded) {
+                    for (let i = 1; i < segment.length; i++) originalOffsets.set(normalizedOffset + i, index + i);
+                }
+                normalizedOffset += folded.length;
+                originalOffsets.set(normalizedOffset, index + segment.length);
+            }
+        }
+        for (const match of normalized.matchAll(pattern)) {
+            const start = match.index!;
+            const end = start + match[0].length;
+            const from = originalOffsets ? originalOffsets.get(start) : start;
+            const to = originalOffsets ? originalOffsets.get(end) : end;
+            if (from !== undefined && to !== undefined) matches.push({ from: position + 1 + from, to: position + 1 + to });
         }
         return false;
     });

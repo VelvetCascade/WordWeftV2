@@ -129,6 +129,32 @@ export const ReaderPassageTools: React.FC<{
     const [attempt, setAttempt] = useState(0);
     const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement; destination?: 'note' } | null>(null);
     const ref = useDialog(open, onClose, !busy);
+    const overlayRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const overlay = overlayRef.current;
+        const viewport = window.visualViewport;
+        if (!open || !overlay || !viewport) return;
+        const compact = window.matchMedia('(max-width: 720px)');
+        const fitVisualViewport = () => {
+            const top = Math.max(0, viewport.offsetTop);
+            const left = Math.max(0, viewport.offsetLeft);
+            const right = Math.max(0, window.innerWidth - viewport.width - left);
+            const bottom = Math.max(0, window.innerHeight - viewport.height - top);
+            const largestInset = Math.max(top, right, bottom, left);
+            overlay.style.padding = compact.matches && largestInset > 2
+                ? `${top}px ${right}px ${bottom}px ${left}px` : '';
+        };
+        fitVisualViewport();
+        viewport.addEventListener('resize', fitVisualViewport);
+        viewport.addEventListener('scroll', fitVisualViewport);
+        window.addEventListener('resize', fitVisualViewport);
+        return () => {
+            viewport.removeEventListener('resize', fitVisualViewport);
+            viewport.removeEventListener('scroll', fitVisualViewport);
+            window.removeEventListener('resize', fitVisualViewport);
+            overlay.style.padding = '';
+        };
+    }, [open]);
     useLayoutEffect(() => {
         const panel = ref.current;
         if (!open || !panel || !openError) return;
@@ -439,7 +465,7 @@ export const ReaderPassageTools: React.FC<{
         }
         finally { setBusy(false); setKeyboardRemovalId(null); }
     };
-    return <div className="reader-tools-overlay"
+    return <div ref={overlayRef} className="reader-tools-overlay"
         onPointerDown={event => { event.currentTarget.dataset.backdropPress = event.target === event.currentTarget ? "direct" : ""; }}
         onPointerCancel={event => { delete event.currentTarget.dataset.backdropPress; }}
         onClick={event => {

@@ -1803,3 +1803,11 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     max-height: calc(100dvh - 88px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px));
   }
 }
+
+/* Keep a non-modal paste suggestion clear of the phone's writing toolbar and dock. */
+@media (max-width: 640px) {
+  .ww-editor-shell .ww-editor-smart-paste-toast {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
