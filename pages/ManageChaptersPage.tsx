@@ -791,10 +791,20 @@ const ImportCharacterReviewDialog: React.FC<{
     );
 };
 
-const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean; onClose: () => void; onConfirm: () => void; onRetry: () => void; onChooseFile: () => void }> = ({ file, preview, error, needsAnotherFile, onClose, onConfirm, onRetry, onChooseFile }) => {
+type RejectedManuscriptReplacement = { name: string; reason: string };
+const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptPreflight | null; error: string; replacementError?: RejectedManuscriptReplacement; needsAnotherFile: boolean; onClose: () => void; onConfirm: () => void; onRetry: () => void; onChooseFile: () => void }> = ({ file, preview, error, replacementError, needsAnotherFile, onClose, onConfirm, onRetry, onChooseFile }) => {
     const dialogRef = useDialog(true, onClose);
     const headingRef = React.useRef<HTMLHeadingElement>(null);
     const currentFile = React.useRef(file);
+    const replacementPicker = React.useRef<HTMLButtonElement>(null);
+    React.useLayoutEffect(() => {
+        const picker = replacementPicker.current;
+        if (replacementError && picker && dialogRef.current) {
+            revealPlanningFieldFeedback(picker, 'import-preview-replacement-error', {
+                element: dialogRef.current, stickyEnd: '.ww-import-preview-actions',
+            });
+        }
+    }, [replacementError, dialogRef]);
     React.useLayoutEffect(() => {
         const replacedFile = currentFile.current !== file;
         currentFile.current = file;
@@ -834,7 +844,8 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
                 {error && <p role="alert"><span id="import-preview-error" dir="auto" className="[overflow-wrap:anywhere]">{error}</span> <button ref={retryButton} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={needsAnotherFile ? "import-preview-error" : "import-preview-error import-preview-file"} onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
                 {preview && <>
-                    <button type="button" onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
+                    {replacementError && <p id="import-preview-replacement-error" role="alert" className="ww-studio-alert !block [overflow-wrap:anywhere]">Couldn’t switch to <bdi dir="auto">{replacementError.name}</bdi>. <span dir="auto">{replacementError.reason}</span> Still reviewing <bdi dir="auto">{file.name}</bdi>.</p>}
+                    <button ref={replacementPicker} type="button" aria-describedby={replacementError ? 'import-preview-replacement-error' : undefined} onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>
                     <p id="import-preview-chapter-total">{preview.chapters.length.toLocaleString()} {preview.chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCountLabel}{preview.embeddedImages == null || embeddedImageCount === 0 ? '' : embeddedImageCount !== null
                         ? ` · ${embeddedImageCount.toLocaleString()} embedded ${embeddedImageCount === 1 ? 'image' : 'images'}` : ' · Image count unavailable'}</p>
                     {preview.chapters.length > 0 ? <p id="import-preview-draft-scope">These chapters will be added after your existing manuscript as private drafts. Your current chapters stay saved.</p> : <p role="status">No chapters were found. Choose another manuscript to continue; your current chapters stay saved.</p>}
@@ -861,7 +872,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 </>}
                 <div className="ww-import-preview-actions sticky bottom-0 z-10 mt-6 flex flex-wrap justify-end gap-3 border-t border-gray-200 bg-white py-3 dark:border-dark-border dark:bg-dark-surface">
                     <button className="min-h-11 px-4 py-2" onClick={onClose}>Cancel import</button>
-                    <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} aria-describedby={preview && preview.chapters.length > 0 ? "import-preview-chapter-total import-preview-draft-scope" : undefined} onClick={onConfirm}>{preview?.chapters.length ? `Import ${preview.chapters.length.toLocaleString()} private ${preview.chapters.length === 1 ? 'draft' : 'drafts'}` : 'Import private drafts'}</button>
+                    <button className="ww-studio-primary" disabled={!preview || preview.chapters.length === 0} aria-describedby={preview && preview.chapters.length > 0 ? `import-preview-file import-preview-chapter-total import-preview-draft-scope${replacementError ? ' import-preview-replacement-error' : ''}` : undefined} onClick={onConfirm}>{preview?.chapters.length ? `Import ${preview.chapters.length.toLocaleString()} private ${preview.chapters.length === 1 ? 'draft' : 'drafts'}` : 'Import private drafts'}</button>
                 </div>
             </div>
         </div>
@@ -1048,7 +1059,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     }, [isImporting, importReview]);
     const [isCreatingImportedCharacters, setIsCreatingImportedCharacters] = useState(false);
     const importInputRef = useRef<HTMLInputElement>(null);
-    const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean } | null>(null);
+    const [stagedImport, setStagedImport] = useState<{ file: File; preview: api.ManuscriptPreflight | null; error: string; replacementError?: RejectedManuscriptReplacement; needsAnotherFile: boolean } | null>(null);
     const [failedImport, setFailedImport] = useState<{ scope: string; file: File; reason: string; priorChapterIds?: Set<string> } | null>(null);
     const [checkingFailedImport, setCheckingFailedImport] = useState(false);
     const importCheckInFlight = useRef(false);
@@ -1549,7 +1560,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             validateManuscriptFile(file.name, file.size);
         } catch (failure) {
             const error = failure instanceof Error ? failure.message : 'Choose a supported manuscript.';
-            setStagedImport({ file, preview: null, error, needsAnotherFile: true });
+            setStagedImport(current => current?.preview?.chapters.length
+                ? { ...current, replacementError: { name: file.name, reason: error } }
+                : { file, preview: null, error, needsAnotherFile: true });
             return;
         }
         setStagedImport({ file, preview: null, error: '', needsAnotherFile: false });
@@ -2071,7 +2084,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 onPublish={confirmStoryPublication}
             />
 
-            {stagedImport && <ManuscriptPreflightDialog file={stagedImport.file} preview={stagedImport.preview} error={stagedImport.error} needsAnotherFile={stagedImport.needsAnotherFile} onChooseFile={() => importInputRef.current?.click()} onClose={cancelPreflight} onRetry={() => prepareManuscriptImport(stagedImport.file)} onConfirm={() => { const file = stagedImport.file; cancelPreflight(); void handleManuscriptImport(file); }} />}
+            {stagedImport && <ManuscriptPreflightDialog file={stagedImport.file} preview={stagedImport.preview} error={stagedImport.error} replacementError={stagedImport.replacementError} needsAnotherFile={stagedImport.needsAnotherFile} onChooseFile={() => importInputRef.current?.click()} onClose={cancelPreflight} onRetry={() => prepareManuscriptImport(stagedImport.file)} onConfirm={() => { const file = stagedImport.file; cancelPreflight(); void handleManuscriptImport(file); }} />}
             <ConfirmDialog isOpen={showUndoImport} title="Undo imported chapters?" message={`Remove ${(undoImport?.count ?? 0).toLocaleString()} imported ${undoImport?.count === 1 ? 'chapter' : 'chapters'}? This only succeeds while every imported chapter is unchanged and private. Characters you added separately stay in your story bible.`} confirmLabel="Undo chapter import" processingLabel="Undoing import…" isProcessing={pendingAction === 'undo-import'} error={undoImportError} onConfirm={undoManuscript} onCancel={() => { setUndoImportError(''); setShowUndoImport(false); }} />
             {importReview && (
                 <ImportCharacterReviewDialog

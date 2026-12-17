@@ -539,3 +539,13 @@ ol.seo-preview-list.seo-preview-list-lower-roman { list-style-type: lower-roman;
     overflow-wrap: anywhere;
   }
 }
+
+/* Keep a long, unbroken featured title and its focus ring inside the native list. */
+.ww-app .v2-hero-showcase details li > a {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ww-app .v2-hero-showcase details li > a > span {
+  min-inline-size: 0;
+}

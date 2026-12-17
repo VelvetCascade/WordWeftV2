@@ -5,7 +5,7 @@ import { Footer } from '../components/Footer';
 import { ResilientImage } from '../components/ResilientImage';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { WritingDemoModal } from '../components/WritingDemoModal';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import '../styles/support-v2.css';
 
@@ -229,6 +229,22 @@ const SearchDemo = () => {
     const canOpenLiveQuery = meetsMinimumSearchLength(liveQuery);
     const liveQueryTooShort = Boolean(liveQuery) && !canOpenLiveQuery;
     const liveSearchUrl = canOpenLiveQuery ? `/search?${new URLSearchParams({ q: liveQuery })}` : '/search';
+    const liveSearchLink = useRef<HTMLAnchorElement>(null);
+    useEffect(() => {
+        if (!isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftFeaturesLiveSearchReturn;
+        if (!saved || saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href || saved.href !== liveSearchUrl) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftFeaturesLiveSearchReturn: undefined });
+            const link = liveSearchLink.current;
+            const active = document.activeElement;
+            if (!link || link.getAttribute('href') !== saved.href || (active !== document.body && active?.id !== 'main-content')) return;
+            link.focus({ preventScroll: true });
+            revealFeatureRegion(link);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [liveSearchUrl]);
     const examples: [title: string, type: string, author?: string][] = [
         ['Midnight Garden', 'Story', 'Luna Evergreen'],
         ['The Midnight Express', 'Story', 'Jack Thorne'],
@@ -264,7 +280,13 @@ const SearchDemo = () => {
     }} placeholder="Try midnight" /></label>{(composition ?? query) && <button type="button" aria-label="Clear sample search" className="min-h-11 min-w-11 shrink-0 rounded px-2 text-xs font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={() => resetSample('')}>Clear</button>}</div>{matches.length > 0 && <p role="status" className="wv-demo-hint">{matches.length.toLocaleString()} sample {matches.length === 1 ? 'match' : 'matches'}</p>}<span id="feature-sample-search-keyboard" className="sr-only">Press Enter to go to the sample results.</span><div ref={sampleResults} role="region" aria-label="Sample search results" tabIndex={-1} className="wv-world-list rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-live={matches.length ? "off" : "polite"}>{matches.map(([title, type, author]) => <div key={title}><h3>{title}</h3><p>{author ? `${type} · ${author}` : type}</p></div>)}{!matches.length && <p className="wv-demo-hint">{query.trim() ? 'No sample results for that term.' : 'Type a title or writer name.'}</p>}</div>{!matches.length && <div className="flex flex-wrap gap-2">{query.trim() && <button type="button" className="wv-demo-control min-h-11" onClick={() => {
         demoInput.current?.focus();
         demoInput.current?.select();
-    }}>Edit sample search</button>}<button type="button" className="wv-demo-control min-h-11" onClick={() => resetSample('midnight')}>Show sample results</button></div>}{composition !== null && <p role="status" className="wv-demo-hint">The sample and live search still use the last completed term while you type.</p>}{liveQueryTooLong ? <p id="feature-live-search-limit" role="status" className="wv-demo-hint">Shorten this to 200 characters or fewer to search WordWeft.</p> : liveQueryTooShort ? <p id="feature-live-search-minimum" role="status" className="wv-demo-hint">Enter at least {(2).toLocaleString()} characters to search WordWeft.</p> : <a className="wv-demo-link" href={liveSearchUrl}>{canOpenLiveQuery ? <span className="min-w-0 [overflow-wrap:anywhere]">Search WordWeft for “<bdi dir="auto">{liveQuery}</bdi>”</span> : 'Open WordWeft search'} <ArrowRight size={15} /></a>}</div>;
+    }}>Edit sample search</button>}<button type="button" className="wv-demo-control min-h-11" onClick={() => resetSample('midnight')}>Show sample results</button></div>}{composition !== null && <p role="status" className="wv-demo-hint">The sample and live search still use the last completed term while you type.</p>}{liveQueryTooLong ? <p id="feature-live-search-limit" role="status" className="wv-demo-hint">Shorten this to 200 characters or fewer to search WordWeft.</p> : liveQueryTooShort ? <p id="feature-live-search-minimum" role="status" className="wv-demo-hint">Enter at least {(2).toLocaleString()} characters to search WordWeft.</p> : <a ref={liveSearchLink} className="wv-demo-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={liveSearchUrl} onClick={event => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftFeaturesLiveSearchReturn: entryId && event.detail === 0 && document.activeElement === event.currentTarget
+            ? { entryId, url: window.location.href, href: liveSearchUrl } : undefined });
+        flushHistoryState();
+    }}>{canOpenLiveQuery ? <span className="min-w-0 [overflow-wrap:anywhere]">Search WordWeft for “<bdi dir="auto">{liveQuery}</bdi>”</span> : 'Open WordWeft search'} <ArrowRight size={15} /></a>}</div>;
 };
 
 const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2 id={`feature-${id}-heading`} tabIndex={-1} className="scroll-mt-24 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
