@@ -80,6 +80,7 @@ const InputField: React.FC<{
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     required?: boolean;
     autoComplete?: string;
+    emailMaxLength?: number;
     extraDescription?: string;
     min?: string;
     max?: string;
@@ -93,10 +94,11 @@ const InputField: React.FC<{
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
+}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, emailMaxLength, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
     const [capsLock, setCapsLock] = useState(false);
     const [pasteWarning, setPasteWarning] = useState(false);
-    const maxLength = id === 'username' ? 20 : id === 'email' ? 50 : id.toLowerCase().includes('password') ? 64 : undefined;
+    const maxLength = id === 'username' ? 20 : id === 'email' ? emailMaxLength : id.toLowerCase().includes('password') ? 64 : undefined;
+    useEffect(() => { setPasteWarning(false); }, [maxLength]);
     const describe = [extraDescription, helpText ? `${id}-help` : undefined, errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
     const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => {
         const on = event.getModifierState('CapsLock');
@@ -1011,7 +1013,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {view !== 'otp' && (
-                            <InputField id="email" label="Email Address" extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} onChange={e => updateAuthEmail(e.target.value)} />
+                            <InputField id="email" label="Email Address" emailMaxLength={view === 'signup' ? 50 : 254} extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} onChange={e => updateAuthEmail(e.target.value)} />
                         )}
 
                         {view === 'otp' && (

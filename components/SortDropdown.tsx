@@ -91,6 +91,16 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({ options, value, onCh
             menu.style.bottom = opensUp ? 'calc(100% + 8px)' : 'auto';
             menu.style.marginTop = '0';
             menu.style.maxHeight = `${Math.max(0, overlap ? bottom - top : opensUp ? above : below)}px`;
+            // On phones the trigger can wrap left or remain at the right edge.
+            // Measure the actual anchor instead of assuming which layout is active.
+            const visual = window.visualViewport;
+            const viewportLeft = visual?.offsetLeft ?? 0;
+            const viewportRight = viewportLeft + (visual?.width ?? window.innerWidth);
+            menu.style.translate = '';
+            const panel = menu.getBoundingClientRect();
+            const bringInside = panel.left < viewportLeft + 8 ? viewportLeft + 8 - panel.left
+                : Math.min(0, viewportRight - 8 - panel.right);
+            if (bringInside) menu.style.translate = `${bringInside}px 0`;
             if (document.activeElement instanceof HTMLElement && menu.contains(document.activeElement)) {
                 focusSortOption(document.activeElement);
             }
