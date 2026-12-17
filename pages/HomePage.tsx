@@ -166,7 +166,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
     }
   }, []);
 
-  const [missingReturnQuery, setMissingReturnQuery] = useState<string | null>(null);
+  const [missingReturn, setMissingReturn] = useState<{ query: string; unconfirmed: boolean } | null>(null);
   const revealInlineSearchField = () => {
     if (suggestionsRef.current?.dataset.heroPlacement !== 'inline') return;
     const input = inputRef.current;
@@ -179,7 +179,7 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   const updateQuery = (val: string) => {
     if (returnSuggestion.current?.query !== val) forgetReturnedSuggestion();
     revealInlineSearchField();
-    setMissingReturnQuery(null);
+    setMissingReturn(null);
     setPasteTooLong(false);
     setPartialRetry('idle');
     requestGateRef.current.invalidate();
@@ -276,21 +276,27 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
   useEffect(() => {
     const saved = returnSuggestion.current;
     if (!saved) return;
-    // A temporary error has not established that the prior suggestion is gone.
-    if (saved.query === query && (!hasCurrentResults || searchError)) return;
-    forgetReturnedSuggestion();
-    if (saved.query !== query || !hasCurrentResults || document.activeElement !== inputRef.current) return;
+    // A partial result can’t establish that the prior suggestion is gone.
+    if (saved.query === query && (!hasCurrentResults || searchError || partialRetry === 'pending' || partialRetry === 'failed')) return;
+    if (saved.query !== query || !hasCurrentResults) { forgetReturnedSuggestion(); return; }
     const index = saved.kind === 'book'
       ? books.findIndex(book => book.id === saved.id)
       : authors.findIndex(author => author.id === saved.id);
-    if (index < 0) { setMissingReturnQuery(query); return; }
+    if (index < 0) {
+      setMissingReturn({ query, unconfirmed: incompleteSuggestions });
+      if (!incompleteSuggestions) forgetReturnedSuggestion();
+      return;
+    }
+    forgetReturnedSuggestion();
+    setMissingReturn(null);
+    if (document.activeElement !== inputRef.current) return;
     const absoluteIndex = saved.kind === 'book' ? index : index + books.length;
     if (saved.fromLink) {
       const link = suggestionsRef.current?.querySelectorAll<HTMLAnchorElement>('.hero-search-item')[absoluteIndex];
       if (link) { link.focus({ preventScroll: true }); link.scrollIntoView({ block: 'nearest', behavior: 'instant' }); return; }
     }
     moveKeyboardSelection(absoluteIndex);
-  }, [authors, books, hasCurrentResults, query, searchError]);
+  }, [authors, books, hasCurrentResults, query, searchError, incompleteSuggestions, partialRetry]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // IME uses Enter and arrows to pick a candidate before text is committed.
@@ -489,7 +495,9 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
               <p role="status" aria-atomic="true" className={selectedResult ? "my-2 px-3 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]" : "sr-only"}>{selectedResult ? <>{(selectedIndex + 1).toLocaleString()} of {totalResults.toLocaleString()} · {selectedResult.kind}: <bdi>{selectedResult.name}</bdi></>
                   : totalResults ? countLabel(totalResults, 'quick suggestion') + ' available' : ''}</p>
 
-              {missingReturnQuery === query && <p role="status" className="my-2 px-3 text-sm [overflow-wrap:anywhere]">The suggestion you opened isn’t in these results. Your search is still here.</p>}
+              {missingReturn?.query === query && <p role="status" className="my-2 px-3 text-sm [overflow-wrap:anywhere]">{missingReturn.unconfirmed
+                ? 'WordWeft couldn’t confirm the suggestion you opened. Your search is still here.'
+                : 'The suggestion you opened isn’t in these results. Your search is still here.'}</p>}
 
               {/* Books */}
               {hasCurrentResults && books.length > 0 && (

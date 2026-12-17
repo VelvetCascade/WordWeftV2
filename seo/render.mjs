@@ -376,7 +376,7 @@ const readerAuthorNotes = (storyNote, chapterNote) => {
 export function renderPublicBody(route, data) {
   if (route.kind === 'catalog') {
     const genre = route.value ? `<bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi>` : '';
-    const label = genre ? `${genre} stories` : 'Stories and novels';
+    const label = genre ? (route.filter === 'tag' ? `Stories tagged ${genre}` : `${genre} stories`) : 'Stories and novels';
     const lead = genre
       ? route.filter === 'tag' ? `Explore published stories tagged ${genre} on WordWeft.` : `Read stories in ${genre} on WordWeft.`
       : h(metadataFor(route, data).description);
