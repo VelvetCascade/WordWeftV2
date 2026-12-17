@@ -1,8 +1,3 @@
-/* Pending counts stay visible on their light review-queue badges in dark mode. */
-.dark .ac-shell .ac-queue-row > b {
-  color: #59473c;
-}
-
 /* Allow a long checkpoint label to wrap without pushing its date out of view. */
 .ww-writer-v2 .ww-version-list {
   grid-template-columns: minmax(0, 1fr);
