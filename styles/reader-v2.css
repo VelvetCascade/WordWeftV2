@@ -907,7 +907,7 @@
 
 @media (hover: none), (pointer: coarse) {
   /* Touchscreen devices can still be operated with a physical keyboard. */
-  .reader-experience.reader-v2 .reader-dock a[data-chapter-destination]:focus-visible::after {
+  .reader-experience.reader-v2 .reader-dock :is(button, a)[data-label]:focus-visible::after {
     display: block;
   }
 }

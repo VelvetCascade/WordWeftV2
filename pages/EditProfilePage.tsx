@@ -213,6 +213,18 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }
   };
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [passwordPasteLimitField, setPasswordPasteLimitField] = useState<'newPassword' | 'confirmPassword' | null>(null);
+  const guardNewPasswordPaste = (event: React.ClipboardEvent<HTMLInputElement>, field: 'newPassword' | 'confirmPassword') => {
+    const input = event.currentTarget;
+    const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+    const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
+    if (input.value.length - selected + pasted.length <= 64) { setPasswordPasteLimitField(null); return; }
+    event.preventDefault();
+    setPasswordPasteLimitField(field);
+    revealPlanningFieldFeedback(input, `${field}-paste-limit`);
+  };
+  const passwordPasteLimitNotice = (field: 'newPassword' | 'confirmPassword') => passwordPasteLimitField === field &&
+    <p id={`${field}-paste-limit`} role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Nothing was pasted. Use up to 64 characters.</p>;
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   useEffect(() => {
@@ -282,6 +294,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   }, [activeSection]);
   useEffect(() => {
     if (activeSection === 'security') return;
+    setPasswordPasteLimitField(null);
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
@@ -1242,12 +1255,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     type={showNewPassword ? "text" : "password"}
                     id="newPassword" aria-keyshortcuts={showNewPassword ? "Escape" : undefined} autoComplete="new-password" name="new-password"
                     value={newPassword}
-                    onChange={e => { setNewPassword(e.target.value); clearPasswordFieldError('newPassword'); }}
+                    onPaste={event => guardNewPasswordPaste(event, 'newPassword')}
+                    onChange={e => { setPasswordPasteLimitField(null); setNewPassword(e.target.value); clearPasswordFieldError('newPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'newPassword' || undefined}
                     aria-describedby={[
                       passwordFieldError?.field === 'newPassword' ? 'newPassword-error' : '',
                       showNewPasswordRequirements ? 'new-password-requirements' : '',
                       capsLockPasswordField === 'newPassword' ? 'newPassword-caps-lock' : '',
+                      passwordPasteLimitField === 'newPassword' ? 'newPassword-paste-limit' : '',
                     ].filter(Boolean).join(' ') || undefined}
                     onFocus={() => setIsNewPasswordFocused(true)}
                     onBlur={() => setIsNewPasswordFocused(false)}
@@ -1267,6 +1282,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 </div>
                 {passwordCapsNotice('newPassword')}
                 {passwordFieldMessage('newPassword')}
+                {passwordPasteLimitNotice('newPassword')}
                 <PasswordRequirements password={newPassword} isVisible={showNewPasswordRequirements} />
               </div>
               <div onBlur={event => {
@@ -1282,9 +1298,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     type={showConfirmPassword ? "text" : "password"}
                     id="confirmPassword" aria-keyshortcuts={showConfirmPassword ? "Escape" : undefined} ref={confirmPasswordInput} autoComplete="new-password" name="confirm-new-password"
                     value={confirmPassword}
-                    onChange={e => { setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
+                    onPaste={event => guardNewPasswordPaste(event, 'confirmPassword')}
+                    onChange={e => { setPasswordPasteLimitField(null); setConfirmPassword(e.target.value); clearPasswordFieldError('confirmPassword'); }}
                     aria-invalid={passwordFieldError?.field === 'confirmPassword' || showConfirmationMismatch || undefined}
-                    aria-describedby={[passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : showConfirmationMismatch ? 'settings-confirm-password-mismatch' : '', capsLockPasswordField === 'confirmPassword' && 'confirmPassword-caps-lock'].filter(Boolean).join(' ') || undefined}
+                    aria-describedby={[passwordFieldError?.field === 'confirmPassword' ? 'confirmPassword-error' : showConfirmationMismatch ? 'settings-confirm-password-mismatch' : '', capsLockPasswordField === 'confirmPassword' && 'confirmPassword-caps-lock', passwordPasteLimitField === 'confirmPassword' && 'confirmPassword-paste-limit'].filter(Boolean).join(' ') || undefined}
                     placeholder="Confirm new password"
                     className="w-full h-11 px-4 pr-16 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                   />
@@ -1301,6 +1318,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 </div>
                 {passwordCapsNotice('confirmPassword')}
                 {passwordFieldMessage('confirmPassword')}
+                {passwordPasteLimitNotice('confirmPassword')}
                 {showConfirmationMismatch && <p id="settings-confirm-password-mismatch" role="status" className="text-sm text-danger">The confirmation doesn’t match your new password yet.</p>}
               </div>
             </fieldset>
