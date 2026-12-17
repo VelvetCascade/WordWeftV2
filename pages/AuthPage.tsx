@@ -208,6 +208,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return requestedView === 'login' || requestedView === 'signup' || requestedView === 'forgot' ? requestedView : initialView;
     });
     const [email, setEmail] = useState('');
+    const authEmailInput = useRef<HTMLInputElement>(null);
+    const [authEmailFormatInvalid, setAuthEmailFormatInvalid] = useState(false);
     const newAccountVerification = useRef<string | null>(null);
     const duplicateSignupEmail = useRef<{ address: string; message: string } | null>(null);
     const updateAuthEmail = (value: string) => {
@@ -900,6 +902,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setShowPasswordRequirementsError(false);
         setShowPasswordMismatch(false);
         setUsernameChecked(false);
+        setAuthEmailFormatInvalid(false);
         setView(newView);
         // This visit still has the confirmed reset request. Only its matching
         // email shows the receipt, and the existing cooldown expires on its own.
@@ -1013,7 +1016,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {view !== 'otp' && (
-                            <InputField id="email" label="Email Address" emailMaxLength={view === 'signup' ? 50 : 254} extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} onChange={e => updateAuthEmail(e.target.value)} />
+                            <InputField id="email" label="Email Address" emailMaxLength={view === 'signup' ? 50 : 254} extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} inputRef={authEmailInput}
+                                errorText={authEmailFormatInvalid ? 'Enter an email address in the format name@example.com.' : undefined}
+                                onBlur={() => setAuthEmailFormatInvalid(authEmailInput.current?.validity.typeMismatch === true)}
+                                onChange={e => {
+                                    if (authEmailFormatInvalid) setAuthEmailFormatInvalid(e.currentTarget.validity.typeMismatch);
+                                    updateAuthEmail(e.currentTarget.value);
+                                }} />
                         )}
 
                         {view === 'otp' && (

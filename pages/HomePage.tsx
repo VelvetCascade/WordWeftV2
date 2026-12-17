@@ -21,6 +21,7 @@ import type { DiscoveryHeroGroups } from '../utils/discoveryHero';
 import { getGenreArtwork } from '../utils/genreArtwork';
 import { hasQuickRating, profilePreviewText, quickRatingText } from '../utils/searchSuggestionText';
 import { countLabel } from '../utils/profilePresentation';
+import { formatAuthorBio } from '../utils/authorBio';
 import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import '../styles/discovery-v2.css';
 
@@ -1109,7 +1110,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const spotlight = books[0]?.author;
   const spotlightName = typeof spotlight?.name === 'string' ? decodeDisplayEntities(spotlight.name).trim() : '';
   const spotlightId = typeof spotlight?.id === 'string' ? spotlight.id.trim() : '';
-  const spotlightBio = typeof spotlight?.bio === 'string' ? spotlight.bio.trim() : '';
+  const spotlightBio = formatAuthorBio(spotlight?.bio).trim();
   return <div className="v2-discovery">
     <DiscoveryHero groups={heroGroups} isLoading={heroLoading} loadError={heroError} onRetry={() => setHeroAttempt(value => value + 1)} onRead={() => trackEvent('navigation', 'hero_cta_click', 'Start Reading')} onWrite={() => trackEvent('navigation', 'hero_cta_click', 'Start Writing')} />
     <div className="v2-home-search"><HeroSearch key={viewerId || 'guest'} viewerId={viewerId} onScrolledPast={() => {}} /></div>
