@@ -2,6 +2,7 @@ import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Upload } from 'lucide-react';
 import { Footer } from '../components/Footer';
+import { ResilientImage } from '../components/ResilientImage';
 import { submitFoundingWriterApplication } from '../api/client';
 import { analytics } from '../utils/analyticsService';
 import type { User, FoundingWriterApplicationSubmission, FoundingWriterCompletionPeriod } from '../types';
@@ -354,7 +355,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
             <p className="fw-intro-note">Stories are free to read at this stage. Paid publishing has not launched and readers or earnings are not guaranteed.</p>
             {staticOnly ? <a className="fw-secondary-button fw-mobile-apply" href="#founding-application-heading">How to apply <ArrowRight size={17} aria-hidden="true" /></a>
               : <button className="fw-secondary-button fw-mobile-apply" type="button" onClick={jumpToApplication}>Go to application <ArrowRight size={17} /></button>}
-            <img className="fw-founder-art" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
+            <ResilientImage className="fw-founder-art" variant="cover" fallbackMessage="Artwork unavailable" loading="eager" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
           </div>
         </header>
 
