@@ -114,6 +114,7 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
     const [success,setSuccess]=useState('');
     const [isImageUploading,setIsImageUploading]=useState(false);
     const [previewChapterId,setPreviewChapterId]=useState('');
+    useEffect(() => { setPreviewChapterId(''); }, [editing]);
     const [rosterPreviewChapterId,setRosterPreviewChapterId]=useState('');
     const prefix=useId();
     const checkProsePaste=(event:React.ClipboardEvent<HTMLTextAreaElement>,key:CharacterProseField)=>{

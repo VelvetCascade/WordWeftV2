@@ -543,7 +543,12 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
     const jumpToStories = longBio && (data.portfolioUnavailable || data.books.length)
       ? `<a class="seo-chapter-jump" href="#author-published-stories">${data.portfolioUnavailable ? 'Jump to story loading options' : 'Jump to published stories'}</a>`
       : '';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p><h1><bdi dir="auto">${h(publicAuthorProfileName(data.author))}</bdi></h1>${jumpToStories}${paragraphs(bioSource, { preserveLines: true })}</header><h2 id="author-published-stories" class="scroll-mt-24" tabindex="-1">Published stories${route.page > 1 || (!data.portfolioUnavailable && (data.hasMore === true || data.hasMore === 'true')) ? ` · Page ${route.page.toLocaleString('en')}` : ''}</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
+    const authorHeading = `<h1><bdi dir="auto">${h(publicAuthorProfileName(data.author))}</bdi></h1>`;
+    const portraitValue = typeof data.author.avatarUrl === 'string' ? data.author.avatarUrl.trim() : '';
+    const portraitSource = /^(?:https?:\/\/|\/(?!\/))/i.test(portraitValue) ? safeImage(portraitValue) : DEFAULT_IMAGE;
+    const identity = portraitSource === DEFAULT_IMAGE ? authorHeading
+      : `<div class="seo-author-identity"><img src="${h(portraitSource)}" alt="" width="56" height="56" decoding="async" referrerpolicy="no-referrer">${authorHeading}</div>`;
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Author on WordWeft</p>${identity}${jumpToStories}${paragraphs(bioSource, { preserveLines: true })}</header><h2 id="author-published-stories" class="scroll-mt-24" tabindex="-1">Published stories${route.page > 1 || (!data.portfolioUnavailable && (data.hasMore === true || data.hasMore === 'true')) ? ` · Page ${route.page.toLocaleString('en')}` : ''}</h2>${portfolio}${data.portfolioUnavailable ? '' : pagination(route, data)}`);
   }
   const book = data;
   const published = publicChapters(book).filter(item => typeof item.id === 'string' && item.id.trim());

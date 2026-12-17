@@ -503,3 +503,24 @@ ol.seo-preview-list.seo-preview-list-upper-alpha { list-style-type: upper-alpha;
 ol.seo-preview-list.seo-preview-list-lower-alpha { list-style-type: lower-alpha; }
 ol.seo-preview-list.seo-preview-list-upper-roman { list-style-type: upper-roman; }
 ol.seo-preview-list.seo-preview-list-lower-roman { list-style-type: lower-roman; }
+
+/* Show an existing portrait alongside its author on HTML-first profiles. */
+.seo-author-identity {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.seo-author-identity > img {
+  flex: none;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border: 1px solid var(--ww-line);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.seo-author-identity > h1 {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

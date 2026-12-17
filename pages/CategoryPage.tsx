@@ -967,7 +967,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             {selectedGenres.length > 0 && <button type="button" onClick={event => {
               setSelectedGenres([]);
               if (event.detail === 0 && document.activeElement === event.currentTarget) allGenresRadioRef.current?.focus();
-            }}>Clear filters</button>}
+            }}>Clear genre filter</button>}
           </aside>
           <div className="v2-browse-results">
         {/* Sticky Filter Bar */}

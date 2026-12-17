@@ -104,6 +104,23 @@
   }
 }
 
+/* The preview sidebar is absent here: retain keyboard help at the crop. */
+.crop-compact-keys { display: none; }
+@media (min-height: 320px) and (max-height: 420px) and (max-width: 500px) {
+  .crop-modal-container:has([data-crop-position]:focus-visible) .crop-compact-keys {
+    display: block;
+    pointer-events: none;
+    flex: 0 0 auto;
+    margin: 0 auto 2px;
+    border-radius: 4px;
+    background: #111;
+    color: #fff;
+    padding: 2px 6px;
+    font: 600 12px/1.2 system-ui, sans-serif;
+    text-align: center;
+  }
+}
+
 /* A second toolbar row can consume the entire crop canvas in short windows. */
 @media (max-width: 500px) and (max-height: 250px) {
   .crop-modal-container .crop-modal-footer {

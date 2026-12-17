@@ -827,7 +827,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                                 )}
 
                                 {/* Crop border */}
-                                <div tabIndex={0} role="group" aria-label="Crop position" aria-describedby={cropHelpId}
+                                <div data-crop-position tabIndex={0} role="group" aria-label="Crop position" aria-describedby={cropHelpId}
                                     aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown"
                                     onKeyDown={nudgeCrop}
                                     className="focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-white"
@@ -911,6 +911,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     </div>
                 </div>
 
+                {loaded && <p aria-hidden="true" className="crop-compact-keys">Arrows move · Page Up/Down resize</p>}
                 {/* ── Footer toolbar ────────────────────────────────────── */}
                 <p role="status" aria-atomic="true" data-crop-keyboard-status className="sr-only">{cropKeyboardStatus}</p>
                 {loaded && <div className="crop-modal-footer" role="group" aria-label="Crop tools" inert={isExporting}>
