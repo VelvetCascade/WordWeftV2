@@ -1042,9 +1042,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         return () => cancelAnimationFrame(frame);
     }, [book, bookAccessKey, bookId, isLoading, loadedBookAccessKey, storyViewerId]);
     const initialStoryTab = (): typeof storyTabs[number] => {
-        if (requestedGuideTab) return requestedGuideTab;
+        // A fresh link opens its requested tab; Back reopens the tab actually used on that visit.
+        if (requestedGuideTab && (!isCurrentHistoryTraversal() || window.location.hash === '#published-chapters')) return requestedGuideTab;
         const saved = readHistoryState().wordWeftStoryTab;
-        return saved?.bookId === bookId && saved.viewerId === storyViewerId && storyTabs.includes(saved.tab) ? saved.tab : 'Chapters';
+        return saved?.bookId === bookId && saved.viewerId === storyViewerId && storyTabs.includes(saved.tab)
+            ? saved.tab : requestedGuideTab ?? 'Chapters';
     };
     const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(initialStoryTab);
     type StorySignInOrigin = 'library' | 'review' | 'bookmark-header';
