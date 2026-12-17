@@ -276,6 +276,14 @@
   }
 }
 
+/* Adjacent superscript notes need distinct touch targets in public previews. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-manuscript sup > a[id^="preview-note-ref-"] {
+    padding-block: 4px;
+    padding-inline: 9px;
+  }
+}
+
 /* Keep the target of the no-script preview shortcut clear of the top navigation. */
 .seo-landing #reader-sign-in-heading { scroll-margin-block-start: 6rem; }
 .seo-landing .seo-preview-sign-in-shortcut { margin-block: 0; }
