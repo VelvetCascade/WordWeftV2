@@ -390,8 +390,13 @@ export function renderPublicBody(route, data) {
       : h(metadataFor(route, data).description);
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
     const retryMissing = data.incompleteStories ? `<p id="seo-catalogue-partial" role="status">Some stories on this page could not be shown.</p><p><a class="seo-chapter-jump" href="${h(retryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories</a></p>` : '';
+    // On long partial pages, don't make readers go back above the whole
+    // grid to recover the missing titles after browsing to the end.
+    const retryAtEnd = data.incompleteStories && data.books.length >= 8
+      ? `<p><a class="seo-chapter-jump" href="${h(retryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories on this page</a></p>`
+      : '';
     const isBrowseHome = route.path === '/category' && route.page === 1;
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');

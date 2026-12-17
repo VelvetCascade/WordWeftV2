@@ -2339,6 +2339,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const scrollToParagraph = (index: number, match?: { text: string; offset: number }) => {
         const el = document.getElementById(`paragraph-${index}`);
         if (el) {
+            if (match) {
+                // Choosing a Find result also opens the authored disclosure
+                // containing it. A result in the summary is already visible.
+                for (let disclosure = el.closest('details'); disclosure; disclosure = disclosure.parentElement?.closest('details') ?? null) {
+                    if (!disclosure.open && !disclosure.querySelector(':scope > summary')?.contains(el)) disclosure.open = true;
+                }
+            }
             const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
             const bounds = el.getBoundingClientRect();
             const viewport = window.visualViewport;
