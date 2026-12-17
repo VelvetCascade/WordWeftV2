@@ -2125,7 +2125,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (event.key.toLowerCase() === 'f') {
                 if (event.repeat) return;
                 if (!isFocusMode && target instanceof HTMLElement &&
-                    target.closest('.reader-experience.reader-v2 :is(.reader-header, .reader-dock)')) {
+                    target.closest('.reader-experience.reader-v2 :is(.reader-header, .reader-dock, .reader-outline-rail, .reader-conversation-rail)')) {
                     focusModeReturnRef.current = target;
                 }
                 setIsFocusMode(!isFocusMode);
