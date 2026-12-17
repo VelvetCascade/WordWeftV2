@@ -1094,7 +1094,19 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 {(genreLoad === 'error' || genreLoad === 'partial') && <div className="flex flex-wrap items-center gap-2 text-sm py-2"><p id={failedMoreGenres ? "settings-genre-retry-error" : undefined} role="alert" className="text-danger">{genreLoad === 'partial' ? 'Some genres are unavailable. You can keep using the choices shown here.' : failedMoreGenres ? 'More genres could not be loaded. You can keep using the choices shown here.' : 'Genres could not be loaded.'}</p><button type="button" className="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" ref={genreRetryButton} onClick={event => {
                   if (event.detail === 0 && document.activeElement === event.currentTarget) {
                     pendingGenreFocus.current = true;
-                    genreHeading.current?.focus({ preventScroll: true });
+                    const heading = genreHeading.current;
+                    heading?.focus({ preventScroll: true });
+                    if (heading) {
+                      const viewport = window.visualViewport;
+                      const offset = viewport?.offsetTop ?? 0;
+                      const end = offset + (viewport?.height ?? window.innerHeight);
+                      const nav = document.querySelector('.v2-nav-wrap');
+                      const dock = document.querySelector('.v2-bottom-nav');
+                      const top = Math.max(offset, nav?.getClientRects().length ? nav.getBoundingClientRect().bottom : offset);
+                      const bottom = Math.min(end, dock?.getClientRects().length ? dock.getBoundingClientRect().top : end);
+                      const bounds = heading.getBoundingClientRect();
+                      if (bounds.top < top || bounds.bottom > bottom) heading.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    }
                   }
                   setGenreLoadAttempt(attempt => attempt + 1);
                 }}>Retry genres</button></div>}
