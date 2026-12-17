@@ -134,6 +134,9 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         try { validatedReleaseTime(); }
         catch (reason) { timeWindowHint = reason instanceof Error ? reason.message : 'Choose a time within the release window.'; }
     }
+    const blockedTimeFeedbackId = timeError ? 'chapter-release-time-error'
+        : timeWindowHint ? 'chapter-release-window-hint'
+        : nonexistentTime ? 'chapter-release-nonexistent-time' : null;
     const timeFeedbackId = timeWindowHint ? 'chapter-release-window-hint'
         : nonexistentTime && !timeError ? 'chapter-release-nonexistent-time'
         : repeated ? 'chapter-release-repeated-time' : null;
@@ -195,7 +198,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 <input
                     id="chapter-release-time"
                     ref={timeInput}
-                    aria-invalid={!!timeError || nonexistentTime || undefined}
+                    aria-invalid={!!blockedTimeFeedbackId || undefined}
                     type="datetime-local"
                     value={localValue}
                     aria-describedby={`chapter-release-zone chapter-release-window${selectedTime ? ' chapter-release-selected' : ''}${repeated ? ' chapter-release-repeated-time' : ''}${unchangedReleaseTime ? ' chapter-release-unchanged' : ''}${timeError ? ' chapter-release-time-error' : timeWindowHint ? ' chapter-release-window-hint' : nonexistentTime ? ' chapter-release-nonexistent-time' : ''}`}
@@ -245,7 +248,7 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 {error && <div id="chapter-schedule-save-error" dir="auto" className="ww-schedule-error text-start [overflow-wrap:anywhere]" role="alert">{error}{errorDetail && <span dir="auto" className="mt-1 block text-start">{errorDetail}</span>}</div>}
                 <div className="ww-schedule-actions">
                     <button type="button" onClick={onClose} disabled={isSubmitting}>Keep editing</button>
-                    <button ref={scheduleAction} type="submit" aria-describedby={isSubmitting ? "chapter-schedule-busy" : releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime ? "chapter-release-confirm-hint" : error ? "chapter-schedule-save-error" : undefined} disabled={unchangedReleaseTime || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70">{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
+                    <button ref={scheduleAction} type="submit" aria-describedby={isSubmitting ? "chapter-schedule-busy" : blockedTimeFeedbackId ?? (releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime ? "chapter-release-confirm-hint" : error ? "chapter-schedule-save-error" : undefined)} disabled={unchangedReleaseTime || !!blockedTimeFeedbackId || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70">{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
                 </div>
             </form>
         </div>
