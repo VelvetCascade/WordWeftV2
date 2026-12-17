@@ -10,7 +10,7 @@ export const contentWarningLabels = Object.freeze({
 export const plainText = value => String(value ?? '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, ' ').trim();
 // Route values remain untouched for API filters and navigation. Only the display label is decoded.
 export const catalogDisplayLabel = value =>
-    typeof value === 'string' ? plainText(value.replaceAll('<', '&lt;')) || value : '';
+    typeof value === 'string' ? publicTitleText(plainText(value.replaceAll('<', '&lt;')) || value) : '';
 const excerptSegments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export const excerpt = (value, max = 160) => {
     const text = plainText(value);
@@ -47,7 +47,7 @@ export const catalogStoryRows = books => {
 };
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);
 export const publicChapters = book => (book?.chapters || []).filter(ch => ch?.status === 'published');
-// Older imported titles can store punctuation as decimal or hexadecimal character references.
+// Older imported titles and labels can store punctuation as decimal or hexadecimal character references.
 const publicTitleText = title => title.replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (reference, digits) => {
     const hexadecimal = digits[0].toLowerCase() === 'x';
     const point = Number.parseInt(hexadecimal ? digits.slice(1) : digits, hexadecimal ? 16 : 10);

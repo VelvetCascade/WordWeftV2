@@ -57,11 +57,18 @@ type ReaderWidth = 'narrow' | 'standard' | 'wide';
 const handleChapterListKeys = (event: React.KeyboardEvent<HTMLElement>) => {
             if (!['Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key) || event.altKey || event.ctrlKey || event.shiftKey
                 || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented
-                || !(event.target instanceof Element) || !event.target.closest('a[data-contents-chapter-id]')) return;
-            const links = event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter-id][href]');
-            const focused = Array.from(links).indexOf(event.target.closest<HTMLAnchorElement>('a[data-contents-chapter-id]')!);
-            const targetIndex = event.key === 'Home' ? 0 : event.key === 'End' ? links.length - 1 : Math.min(links.length - 1, Math.max(0, focused + (event.key === 'ArrowDown' ? 1 : -1)));
-            const target = links[targetIndex];
+                || !(event.target instanceof Element)) return;
+            const source = event.target.closest('a[data-contents-chapter-id], [data-reader-current-row]');
+            if (!source || !event.currentTarget.contains(source)) return;
+            const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-contents-chapter-id][href]'));
+            const focused = links.findIndex(link => link === source);
+            const down = event.key === 'ArrowDown';
+            const target = event.key === 'Home' ? links[0] : event.key === 'End' ? links[links.length - 1]
+                : focused >= 0 ? links[Math.min(links.length - 1, Math.max(0, focused + (down ? 1 : -1)))]
+                // Jump to current can focus an unavailable row that isn't a link.
+                // Continue from its actual position, skipping unavailable rows.
+                : (down ? links : [...links].reverse()).find(link => Boolean(source.compareDocumentPosition(link)
+                    & (down ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING)));
             if (!target) return;
             event.preventDefault();
             target.focus({ preventScroll: true });
