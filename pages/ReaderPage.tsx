@@ -3150,7 +3150,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     // Older story responses may omit access labels. In that case the first
     // released chapter remains the legacy preview, not the first draft row.
     const openChapter = releasedChapters.find(item => item.id !== chapter.id && item.accessLabel === 'FULL');
-    const alternateChapter = labeledPreview ?? openChapter ?? (releasedChapters[0]?.accessLabel == null ? releasedChapters[0] : undefined);
+    // Prefer a chapter readers can finish without another sign-in prompt.
+    const alternateChapter = openChapter ?? labeledPreview ?? (releasedChapters[0]?.accessLabel == null ? releasedChapters[0] : undefined);
     const alternateChapterIndex = alternateChapter && alternateChapter.id !== chapter.id
         ? book.chapters.findIndex(item => item.id === alternateChapter.id) : -1;
     const dockChapterPosition = releasedPosition < 0 ? currentChapterIndex + 1 : releasedPosition + 1;
