@@ -38,7 +38,7 @@ const Group: React.FC<{ number: number; title: string; subtitle?: string; childr
 
 const ideaKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
 
-const revealFeedbackFocus = (target: HTMLElement) => {
+const revealFeedbackFocus = (target: HTMLElement, label?: HTMLElement) => {
     const viewport = window.visualViewport;
     const offset = viewport?.offsetTop ?? 0;
     const end = offset + (viewport?.height ?? window.innerHeight);
@@ -47,9 +47,11 @@ const revealFeedbackFocus = (target: HTMLElement) => {
     const top = Math.max(offset, nav?.getClientRects().length ? nav.getBoundingClientRect().bottom : offset);
     const bottom = Math.min(end, dock?.getClientRects().length ? dock.getBoundingClientRect().top : end);
     const bounds = target.getBoundingClientRect();
-    if (bounds.top < top || bounds.bottom > bottom) {
-        const visibleTop = top + Math.max(0, (bottom - top - bounds.height) / 2);
-        window.scrollBy({ top: bounds.top - visibleTop, behavior: 'instant' });
+    const labelTop = label?.getBoundingClientRect().top ?? bounds.top;
+    const start = bounds.bottom - labelTop <= bottom - top ? Math.min(labelTop, bounds.top) : bounds.top;
+    if (start < top || bounds.bottom > bottom) {
+        const visibleTop = top + Math.max(0, (bottom - top - (bounds.bottom - start)) / 2);
+        window.scrollBy({ top: start - visibleTop, behavior: 'instant' });
     }
 };
 
@@ -109,7 +111,11 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         if (node) removeButtons.current.set(tag, node);
         else removeButtons.current.delete(tag);
     }} className="shrink-0 gap-1 px-2" onClick={event => remove(tag, index, event)}><X size={14} aria-hidden="true" /><span>Remove</span></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input dir="auto" ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={[missingIdea && "feedback-feature-unsaved", alreadyAdded && matchesExistingTag && "feedback-feature-duplicate"].filter(Boolean).join(" ") || undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); add(true); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={event => add(event.detail === 0 && document.activeElement === event.currentTarget)} disabled={!input.trim()} className="wv-button shrink-0 whitespace-nowrap disabled:!cursor-not-allowed"><Plus size={16} aria-hidden="true" /> Add idea</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add idea to include this idea, or clear the field before sending.</p>}{input && <button type="button" aria-label="Clear feature idea" className="!min-h-[44px] !min-w-[44px] rounded px-1 text-xs font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
-        setInput(''); setAlreadyAdded(false); inputRef.current?.focus({ preventScroll: true });
+        const field = inputRef.current;
+        setInput(''); setAlreadyAdded(false); field?.focus({ preventScroll: true });
+        if (field) requestAnimationFrame(() => {
+            if (field.isConnected && document.activeElement === field) revealFeedbackFocus(field, field.labels?.[0]);
+        });
     }}>Clear idea</button>}<p id="feedback-ideas-update" role="status" className="wv-hint [overflow-wrap:anywhere]">{ideaUpdate && <><bdi dir="auto">{ideaUpdate.name}</bdi>{ideaUpdate.action === "added" ? " added to your ideas." : " removed from your ideas."}</>}</p>{alreadyAdded && matchesExistingTag && <p id="feedback-feature-duplicate" role="status" className="wv-hint mt-2">That idea is already in your list.</p>}</div>;
 };
 
