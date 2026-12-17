@@ -688,7 +688,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               const decisionKnown = report.status === 'RESOLVED' || report.status === 'DISMISSED';
               const statusKnown = report.status === 'PENDING' || decisionKnown;
               return <article key={report.id} className="ac-report">
-              <div className="ac-report-head"><span className="ac-kicker">{report.ticketNumber} · {date(report.createdAt)}</span><Badge text={statusKnown ? report.status : 'Decision status unavailable'} tone={statusKnown ? undefined : 'neutral'} /></div>
+              <div className="ac-report-head"><span className="ac-kicker"><bdi dir="auto">{ticket || "Report reference unavailable"}</bdi> · {date(report.createdAt)}</span><Badge text={statusKnown ? report.status : 'Decision status unavailable'} tone={statusKnown ? undefined : 'neutral'} /></div>
               <h3 dir="auto" className="[overflow-wrap:anywhere]">{title || report.targetType}</h3>
               <p className="[overflow-wrap:anywhere]">{report.category} · Reported member: <bdi dir="auto">{reportedName || 'Unknown'}</bdi> · Submitted by <bdi dir="auto">{reporterName || 'Unknown'}</bdi></p>
               <blockquote dir="auto" className="text-start [unicode-bidi:plaintext]">{report.description || 'No additional details provided.'}</blockquote>

@@ -386,6 +386,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     } | null>(null);
     const [entry] = useState(() => readLibraryEntry(user));
     const [returnedOrganization] = useState(() => readLibraryOrganization(user, entry));
+    const [returnedShelfToolsOpen] = useState(() => {
+        if (!entry || entry.shelfUnavailable || !isCurrentHistoryTraversal()) return false;
+        const state = readHistoryState();
+        const saved = state.wordWeftLibraryReturn;
+        return saved?.shelfToolsOpen === true && !!state.wordWeftEntryId && saved.entryId === state.wordWeftEntryId
+            && saved.userId === user.id && saved.shelfId === entry.shelfId && saved.view === entry.view && saved.query === entry.query;
+    });
     useEffect(() => {
         if (!returnedOrganization || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
@@ -1377,6 +1384,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftLibraryReturn: entryId
             ? { entryId, userId: user.id, bookId, chapterId: link.dataset.libraryChapter, resumeAction: link.dataset.libraryResumeAction, shelfId: activeShelf.id, view: activeView, query, keyboard: event.detail === 0 && document.activeElement === link,
+                shelfToolsOpen: shelfToolsRef.current?.open === true,
                 ...(isOrganizing ? { organization: { selectedIds: [...selectedBooks], review: reviewingSelection, toolsOpen: shelfToolsRef.current?.open === true } } : {}) } : null });
     };
     useEffect(() => {
@@ -1688,7 +1696,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         }}>Edit shelf search</button>
                     </div>}
                 </>}
-                <details ref={shelfToolsRef} open={returnedOrganization?.toolsOpen || undefined} className="ww-library-section-tools group/shelf-tools" onKeyDown={event => {
+                <details ref={shelfToolsRef} open={returnedShelfToolsOpen || returnedOrganization?.toolsOpen || undefined} className="ww-library-section-tools group/shelf-tools" onKeyDown={event => {
                     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                     event.preventDefault();
                     event.currentTarget.open = false;
