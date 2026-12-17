@@ -761,6 +761,15 @@ const ImportCharacterReviewDialog: React.FC<{
 const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptPreflight | null; error: string; needsAnotherFile: boolean; onClose: () => void; onConfirm: () => void; onRetry: () => void; onChooseFile: () => void }> = ({ file, preview, error, needsAnotherFile, onClose, onConfirm, onRetry, onChooseFile }) => {
     const dialogRef = useDialog(true, onClose);
     const headingRef = React.useRef<HTMLHeadingElement>(null);
+    const currentFile = React.useRef(file);
+    React.useLayoutEffect(() => {
+        const replacedFile = currentFile.current !== file;
+        currentFile.current = file;
+        if (replacedFile && document.activeElement === document.body) {
+            headingRef.current?.focus({ preventScroll: true });
+            headingRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+    }, [file]);
     const retryFocus = React.useRef(false);
     const retryButton = React.useRef<HTMLButtonElement>(null);
     React.useEffect(() => {
@@ -786,7 +795,7 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
     return (
         <div className="ww-studio-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="import-preview-title" className="ww-import-preview bg-white dark:bg-dark-surface rounded-2xl p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto">
-                <h2 ref={headingRef} id="import-preview-title" tabIndex={-1} data-dialog-focus className="text-xl font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review manuscript import</h2>
+                <h2 ref={headingRef} id="import-preview-title" tabIndex={-1} data-dialog-focus aria-describedby="import-preview-file" className="text-xl font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Review manuscript import</h2>
                 <p id="import-preview-file" className="[overflow-wrap:anywhere]"><bdi dir="auto">{file.name}</bdi> · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
                     : `${(file.size / 1024).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`}</p>
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
