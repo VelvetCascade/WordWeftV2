@@ -272,11 +272,16 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         const nextCursor = readableFeedCursor(page.nextCursor);
         const canContinue = nextCursor !== null && nextCursor !== cursor && !loadedCursors.current.has(nextCursor);
         const { readable, incomplete } = readableFeedItems(page.items, canContinue);
-        if (incomplete) setIncompleteFeed(true);
         const pageItems = mode === 'saved' ? readable.filter(post => !confirmedRemovals.current.has(post.id)) : readable;
         const previousIds = new Set(renderedPosts.current.map(existing => existing.id));
         const newCount = new Set(pageItems.filter(post => !previousIds.has(post.id)).map(post => post.id)).size;
         const hasNewPosts = newCount > 0;
+        if (incomplete && !nextCursor && !hasNewPosts && renderedPosts.current.length > 0) {
+          // An unreadable final response cannot establish the end of this feed.
+          // Keep its cursor so Retry checks just this page without replacing the existing cards.
+          throw new Error('The last page of conversations couldn’t be checked. The conversations already here haven’t changed.');
+        }
+        if (incomplete) setIncompleteFeed(true);
         if (!hasNewPosts && nextCursor === cursor) {
           throw new Error('The next page of conversations didn’t load. The conversations already here haven’t changed.');
         }

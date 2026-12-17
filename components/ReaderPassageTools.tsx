@@ -126,7 +126,7 @@ export const ReaderPassageTools: React.FC<{
     const [savingPassage, setSavingPassage] = useState(false);
     const [loading, setLoading] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement } | null>(null);
+    const keyboardReload = useRef<{ context: string; trigger: HTMLButtonElement; destination?: 'note' } | null>(null);
     const ref = useDialog(open, onClose, !busy);
     useLayoutEffect(() => {
         const button = noteSaveButton.current;
@@ -183,6 +183,10 @@ export const ReaderPassageTools: React.FC<{
         if (loading) return;
         keyboardReload.current = null;
         if (!loadError && !partialBookmarks && (document.activeElement === reload.trigger || document.activeElement === document.body)) {
+            if (reload.destination === 'note' && privateNoteRef.current) {
+                privateNoteRef.current.focus();
+                return;
+            }
             const firstPassage = ref.current?.querySelector<HTMLButtonElement>('[data-saved-passage-open]');
             (firstPassage ?? savedPassagesHeading.current)?.focus();
         }
@@ -534,7 +538,11 @@ export const ReaderPassageTools: React.FC<{
                         target?.focus({ preventScroll: true });
                         target?.scrollIntoView({ block: 'center' });
                     }}>View the original saved passage</button>
-                </div>}{bookmarkWriteBlocked && !conflictingNote && <p id="reader-note-readiness" role="status">{savedNoteNeedsReload ? 'Reload saved passages before saving, so WordWeft can check for an existing note. Your draft stays here.' : 'Checking for an existing private note. You can keep editing while it loads.'}</p>}<button ref={noteSaveButton} type="button" className="reader-tools-primary aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!busy && !!userId && note.length > PRIVATE_NOTE_LIMIT} aria-disabled={busy || bookmarkWriteBlocked || undefined} aria-busy={savingPassage || (bookmarkWriteBlocked && !savedNoteNeedsReload && !conflictingNote) || undefined} aria-describedby={[savingPassage && "reader-passage-status", error && "reader-passage-save-error", conflictingNote && "reader-note-conflict", bookmarkWriteBlocked && !conflictingNote && "reader-note-readiness"].filter(Boolean).join(" ") || undefined} onClick={save}>{savingPassage ? 'Saving…' : conflictingNote ? 'Saving unavailable for this passage' : bookmarkWriteBlocked ? savedNoteNeedsReload ? 'Check saved passages first' : 'Checking saved note…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
+                </div>}{bookmarkWriteBlocked && !conflictingNote && <p id="reader-note-readiness" role="status">{savedNoteNeedsReload ? 'Reload saved passages before saving, so WordWeft can check for an existing note. Your draft stays here.' : 'Checking for an existing private note. You can keep editing while it loads.'}</p>}{userId && savedNoteNeedsReload && !conflictingNote && <button type="button" className="underline underline-offset-4 focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" aria-describedby="reader-note-readiness" aria-disabled={loading || busy || undefined} aria-busy={loading || undefined} onClick={event => {
+                if (loading || busy) return;
+                if (event.detail === 0) keyboardReload.current = { context: bookmarkContext, trigger: event.currentTarget, destination: 'note' };
+                setAttempt(value => value + 1);
+            }}>{loading ? 'Reloading saved passages…' : 'Reload saved passages'}</button>}<button ref={noteSaveButton} type="button" className="reader-tools-primary aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={!busy && !!userId && note.length > PRIVATE_NOTE_LIMIT} aria-disabled={busy || bookmarkWriteBlocked || undefined} aria-busy={savingPassage || (bookmarkWriteBlocked && !savedNoteNeedsReload && !conflictingNote) || undefined} aria-describedby={[savingPassage && "reader-passage-status", error && "reader-passage-save-error", conflictingNote && "reader-note-conflict", bookmarkWriteBlocked && !conflictingNote && "reader-note-readiness"].filter(Boolean).join(" ") || undefined} onClick={save}>{savingPassage ? 'Saving…' : conflictingNote ? 'Saving unavailable for this passage' : bookmarkWriteBlocked ? savedNoteNeedsReload ? 'Check saved passages first' : 'Checking saved note…' : userId ? existing ? 'Update saved passage' : 'Save passage online' : 'Sign in to save passage'}</button></section>}
             {status && <p id="reader-passage-status" role="status">{status}</p>}{error && <p ref={noteSaveError} id="reader-passage-save-error" role="alert">{error}</p>}
             <section><h3 ref={savedPassagesHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your saved passages</h3>{!userId ? <p><button type="button" onClick={onSignIn}>Sign in</button> to keep passages and private notes across devices.</p> : <>{loadError || (loadedBookmarkContext === bookmarkContext && partialBookmarks) ? <div><p id="reader-reload-bookmark-message" role={loading || !loadError ? 'status' : 'alert'}>{loading ? 'Loading your private passages…' : !loadError ? 'Some saved passages could not be shown. Your other saved passages are still here.' : visibleBookmarks.length ? 'Saved passages could not be loaded. Showing passages already loaded here. Your unsaved note stays here.' : 'Saved passages could not be loaded. Your unsaved note stays here.'}</p><button type="button" aria-describedby="reader-reload-bookmark-message" aria-disabled={loading || undefined} aria-busy={loading} className="aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                 if (loading) return;
