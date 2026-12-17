@@ -390,14 +390,19 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
       const summaryAnchors = child => child.type !== 'tag' || isInlineSpoiler(child) ? []
         : child.name === 'a' ? (previewLinkHref(child.attribs.href) && !child.children.some(containsSpoiler) ? [child] : [])
         : child.children.flatMap(summaryAnchors);
+      const projectedSummaryAnchors = new Set();
       const summaryLinks = summary ? renderChunks(summary.children.flatMap(summaryAnchors).flatMap(child => {
         const label = plainText(child.children.flatMap(item => project(item, undefined, true)).filter(part => typeof part === 'string').join(''));
-        return label ? project(child, sectionNotes) : [];
+        if (!label) return [];
+        projectedSummaryAnchors.add(child);
+        return project(child, sectionNotes);
       })) : '';
       const references = summaryLinks ? `<div><p>Links from this section heading:</p>${summaryLinks}</div>` : '';
-      // Footnote controls must not sit inside the summary toggle. Capture
-      // standalone notes here; links above already project their own notes.
-      const summaryFootnotes = child => child.type !== 'tag' || isInlineSpoiler(child) || child.name === 'a'
+      // Footnote controls must not sit inside the summary toggle. Keep
+      // visible notes even if their surrounding link points beyond the
+      // excerpt, but don't duplicate notes from projected links.
+      const summaryFootnotes = child => child.type !== 'tag' || isInlineSpoiler(child)
+        || projectedSummaryAnchors.has(child) || (child.name === 'a' && child.children.some(containsSpoiler))
         ? [] : isFootnoteNode(child) ? [child] : child.children.flatMap(summaryFootnotes);
       const summaryNoteRefs = summary ? summary.children.flatMap(summaryFootnotes)
         .flatMap(child => project(child, sectionNotes)).filter(part => typeof part === 'string') : [];

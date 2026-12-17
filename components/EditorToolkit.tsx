@@ -361,7 +361,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     }, [panel]);
     useEffect(() => {
         const keydown = (event: KeyboardEvent) => {
-            if (editor.isDestroyed) return;
+            if (editor.isDestroyed || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
             const target = event.target as HTMLElement;
             if (!editor.view.dom.closest('.rte-wrapper')?.contains(target)) return;
             if ((event.ctrlKey || event.metaKey) && !event.altKey) {
