@@ -813,6 +813,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         revealInSharePanel(receipt);
     }, [activeTab, imageExportError, imageExportNotice, isOpen, revealInSharePanel]);
     const chapterId = chapter?.status === 'published' ? chapter.id : '';
+    // An excerpt may still credit the source chapter even when the only
+    // verified destination for a quick share is the public story.
+    const linkChapter = chapterId ? chapter : undefined;
+    const displayedChapter = activeTab === 'quote' ? chapter : linkChapter;
     const storyLink = storyShareUrl(book.id);
     const publicUrl = url || (chapterId ? new URL(chapterPath(book.id, chapterId), storyLink).href : storyLink);
     const linkLabel = chapterId ? 'Chapter link' : 'Story link';
@@ -831,9 +835,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             const excerpt = quoteCharacters.slice(0, 200).join('');
             return `"${excerpt}${quoteCharacters.length > 200 ? '...' : ''}" — ${storyTitle} by ${authorName} #WordWeft #BookQuotes`;
         }
-        if (chapter) {
+        if (linkChapter) {
             const chapterIndex = !book.chapterRosterIncomplete && Array.isArray(book.chapters)
-                ? book.chapters.findIndex(item => item?.id === chapter.id) : -1;
+                ? book.chapters.findIndex(item => item?.id === linkChapter.id) : -1;
             return chapterIndex < 0 ? `Reading '${chapterTitle}' from '${storyTitle}'. #WordWeft`
                 : `Reading Chapter ${(chapterIndex + 1).toLocaleString()}: '${chapterTitle}' from '${storyTitle}'. #WordWeft`;
         }
@@ -941,7 +945,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         setNativeSharePending(true);
         setNativeShareError('');
         try {
-            await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
+            await navigator.share({ title: linkChapter ? shareTitle : storyTitle, text: shareText, url: publicUrl });
         } catch (error) {
             if (attempt === nativeShareAttempt.current && (error as { name?: string } | null)?.name !== 'AbortError') {
                 setNativeShareError('Couldn’t share.');
@@ -1027,16 +1031,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             onClick={onClose}
         >
             <div
-                ref={dialogRef} id={dialogId} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${storyTitle}`} aria-describedby={chapter ? `${shareLinkId}-chapter` : undefined}
+                ref={dialogRef} id={dialogId} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${storyTitle}`} aria-describedby={displayedChapter ? `${shareLinkId}-chapter` : undefined}
                 className={`ww-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all ${activeTab === 'story' ? 'ww-share-dialog-poster' : ''}`}
                 onClick={(e) => e.stopPropagation()}
             >
-                {chapter && <p id={`${shareLinkId}-chapter`} className="sr-only">Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>}
+                {displayedChapter && <p id={`${shareLinkId}-chapter`} className="sr-only">Chapter: <bdi dir="auto">{chapterTitle}</bdi></p>}
                 {/* Header */}
                 <div className="ww-share-heading flex justify-between items-center p-6 pb-4 border-b border-gray-200/50 dark:border-dark-border/50">
                     <h3 className="font-sans font-bold text-xl flex items-center gap-2 text-text-rich dark:text-dark-text-rich">
                         <ShareIcon className="w-5 h-5 text-accent" />
-                        {chapter ? 'Share Chapter' : 'Share Book'}
+                        {displayedChapter ? 'Share Chapter' : 'Share Book'}
                     </h3>
                     <button onClick={onClose} aria-label="Close share dialog" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-rich dark:text-dark-text-rich">
                         <XMarkIcon className="w-6 h-6" />
@@ -1084,7 +1088,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             <div className="ww-share-summary flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl max-[480px]:gap-[12px] max-[480px]:p-[12px]">
                                 <ResilientImage src={book.coverUrl} className="ww-share-summary-cover w-16 h-24 shrink-0 object-cover rounded-lg shadow-sm max-[480px]:w-[56px] max-[480px]:h-[84px]" alt="" variant="cover" fallbackLabel={book.title} />
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{storyTitle}</bdi>{chapter ? <> · <bdi dir="auto">{chapterTitle}</bdi></> : null}</h4>
+                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich whitespace-normal [overflow-wrap:anywhere]"><bdi dir="auto">{storyTitle}</bdi>{linkChapter ? <> · <bdi dir="auto">{chapterTitle}</bdi></> : null}</h4>
                                     <p className="text-sm text-text-body dark:text-dark-text-body mt-1 line-clamp-2">{realAuthorName ? <>By <bdi dir="auto">{realAuthorName}</bdi></> : 'Author unavailable'}</p>
                                 </div>
                             </div>

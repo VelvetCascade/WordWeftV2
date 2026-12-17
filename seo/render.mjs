@@ -265,7 +265,12 @@ const chapterPreviewParagraphs = content => {
       if (!items) return [];
       const start = tag === 'ol' ? authoredOrdinal(node.attribs.start, 'start') : '';
       const reversed = tag === 'ol' && Object.hasOwn(node.attribs, 'reversed') ? ' reversed' : '';
-      return [{ html: `<${tag} class="seo-preview-list"${dir}${start}${reversed}>${items}</${tag}>` }];
+      const markerTypes = { A: 'upper-alpha', a: 'lower-alpha', I: 'upper-roman', i: 'lower-roman' };
+      const type = node.attribs.type;
+      const hasMarkerType = tag === 'ol' && Object.hasOwn(markerTypes, type);
+      const markerClass = hasMarkerType ? ' seo-preview-list-' + markerTypes[type] : '';
+      const markerAttribute = hasMarkerType ? ` type="${type}"` : '';
+      return [{ html: `<${tag} class="seo-preview-list${markerClass}"${dir}${markerAttribute}${start}${reversed}>${items}</${tag}>` }];
     }
     if (node.name === 'table') {
       changed = true;

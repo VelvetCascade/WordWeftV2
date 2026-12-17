@@ -697,7 +697,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           });
         }}>Allow another publish attempt</button>
       </div> : error && <p className="community-error [overflow-wrap:anywhere]" role="alert"><strong>{editing ? "Changes weren’t confirmed." : "Publication wasn’t confirmed."}</strong><span dir="auto" className="mt-1 block text-start">{error}</span></p>}
-      <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
+      <FormDraftNotice {...recovery} onDiscard={() => { setErrors({}); recovery.discard(); }} />
       {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>{editing ? 'Changes weren’t saved. Your original post wasn’t changed.' : 'Not published.'} {['circleId', 'title', 'body', 'pollOptions', 'attachment', 'type'].map(key => key === 'pollOptions' ? pollOptionsFeedback : errors[key]).find(Boolean) ?? Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
       <p id={audienceId} className="community-publish-audience">{selectedCircle && !draftCircleBlocked
         ? editing ? <>This updates the post already visible in <bdi dir="auto">{selectedCircle.name}</bdi>.</>

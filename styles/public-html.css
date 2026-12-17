@@ -497,3 +497,9 @@
     inline-size: fit-content;
   }
 }
+
+/* Honor the author's case-sensitive marker type in public ordered lists. */
+ol.seo-preview-list.seo-preview-list-upper-alpha { list-style-type: upper-alpha; }
+ol.seo-preview-list.seo-preview-list-lower-alpha { list-style-type: lower-alpha; }
+ol.seo-preview-list.seo-preview-list-upper-roman { list-style-type: upper-roman; }
+ol.seo-preview-list.seo-preview-list-lower-roman { list-style-type: lower-roman; }

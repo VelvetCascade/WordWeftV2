@@ -57,7 +57,7 @@ const normalizeLibrarySearch = (value: string) => normalizeDecimalDigits(value)
     .replace(/[\u2010-\u2014\u2212]/gu, '-')
     .replace(/[\u2018\u2019]/gu, "'")
     .toLocaleLowerCase().normalize('NFD')
-    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ');
 
 const bookMatchesLibrarySearch = (book: LibraryBook, words: string[]) => {
     const searchable = normalizeLibrarySearch([libraryStoryTitle(book.title), knownLibraryTitle(book.author?.name), ...(book.genres ?? []).map(knownLibraryTitle)].join(' '));
