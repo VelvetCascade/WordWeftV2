@@ -482,6 +482,9 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     const [imageUploading, setImageUploading] = useState(false);
     const [imageUploadProgress, setImageUploadProgress] = useState(0);
     const [imageUploadError, setImageUploadError] = useState('');
+    const [imageNeedsReplacement, setImageNeedsReplacement] = useState(false);
+    const imageReplacement = useRef<HTMLButtonElement>(null);
+    const imageErrorId = useId();
     const [retryImageFile, setRetryImageFile] = useState<File | null>(null);
     const imageUploadingRef = useRef(false);
     const imageInsertRef = useRef<number | null>(null);
@@ -687,19 +690,22 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 setImageUploadError('');
                 // A new file selection supersedes the previous upload, even if validation fails.
                 setRetryImageFile(null);
-                imageInsertRef.current = null;
-                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-                    setRteCropFile(null);
-                    setImageUploadError('Choose a JPG, PNG, or WEBP image.');
-                    return;
-                }
-                if (file.size > 5 * 1024 * 1024) {
-                    setRteCropFile(null);
-                    setImageUploadError('This image is over 5 MB. Choose a smaller file and try again.');
-                    return;
-                }
-                // Only an actual new image replaces the insertion point.
                 imageInsertRef.current = position;
+                const validationError = !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+                    ? 'Choose a JPG, PNG, or WEBP image.'
+                    : file.size > 5 * 1024 * 1024 ? 'This image is over 5 MB. Choose a smaller file and try again.' : '';
+                setImageNeedsReplacement(Boolean(validationError));
+                if (validationError) {
+                    setRteCropFile(null);
+                    setImageUploadError(validationError);
+                    requestAnimationFrame(() => {
+                        const replacement = imageReplacement.current;
+                        if (!replacement || (document.activeElement !== document.body && document.activeElement !== replacement)) return;
+                        replacement.focus({ preventScroll: true });
+                        replacement.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    });
+                    return;
+                }
                 setRteCropFile(file);
             }
         };
@@ -789,7 +795,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             )}
             {!readOnly && imageUploadError && (
                 <div className="rte-image-upload-error" role="alert">
-                    <span>{imageUploadError}</span>
+                    <span id={imageErrorId}>{imageUploadError}</span>
+                    {imageNeedsReplacement && <button type="button" ref={imageReplacement} aria-describedby={imageErrorId}
+                        className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        onClick={() => pickChapterImage(imageInsertRef.current)}>Choose another image</button>}
                     {retryImageFile && (
                         <button type="button" onClick={() => handleRteCropConfirm(retryImageFile)} disabled={imageUploading}>
                             Retry image upload

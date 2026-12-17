@@ -337,11 +337,13 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     pointerShareOrigin.current = null;
     copyResultOrigin.current = null;
     const url = `${window.location.origin}/community/post/${encodeURIComponent(post.id)}`;
-    setManualShareUrl('');
     try {
-      if (navigator.share) await navigator.share({ title: postTitle || (authorName ? `Conversation by ${authorName}` : 'Community discussion'), url });
-      else {
+      if (navigator.share) {
+        await navigator.share({ title: postTitle || (authorName ? `Conversation by ${authorName}` : 'Community discussion'), url });
+        setManualShareUrl('');
+      } else {
         await navigator.clipboard.writeText(url);
+        setManualShareUrl('');
         copyResultOrigin.current = shareOrigin;
         setShared(true);
         copyReceiptTimer.current = window.setTimeout(() => setShared(false), 2500);
@@ -564,7 +566,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       hideManualShare('keyboard');
     }}>
       <label className="community-field">
-        <span role="status">Couldn’t share automatically. Copy this discussion link manually.</span>
+        <span role="status">{sharing ? 'Trying to share again. You can still copy this link manually.' : 'Couldn’t share automatically. Copy this discussion link manually.'}</span>
         <textarea ref={manualShareLink} aria-label="Discussion link" readOnly rows={2} wrap="soft" dir="ltr" value={manualShareUrl} onFocus={event => event.currentTarget.select()} className="!min-h-11 !resize-none max-h-[min(50dvh,12rem)] [field-sizing:content] [overflow-wrap:anywhere] max-[245px]:!px-2" />
       </label>
       <button type="button" className="community-button min-h-11" onClick={event => hideManualShare(event.detail === 0 ? 'keyboard' : 'pointer')}>Hide link</button>
