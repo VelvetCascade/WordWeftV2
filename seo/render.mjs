@@ -274,8 +274,14 @@ const chapterPreviewParagraphs = content => {
       const formattedLabel = label && paragraphOptions.formatText(label);
       const sectionNotes = [];
       const body = node.children.filter(child => child !== summary).flatMap(child => project(child, sectionNotes));
+      const hasLabel = formattedLabel && plainText(formattedLabel);
+      const renderedBody = renderChunks(body) + renderNotes(sectionNotes);
+      // The excerpt can end after a summary, before its collapsible body.
+      if (!renderedBody) return hasLabel
+        ? [{ html: `<p><strong><bdi dir="auto">${formattedLabel}</bdi></strong><br>This section isn’t included in the preview.</p>` }]
+        : [];
       const open = Object.hasOwn(node.attribs, 'open') ? ' open' : '';
-      return [{ html: `<details${open}><summary dir="auto">${formattedLabel && plainText(formattedLabel) ? formattedLabel : 'More details'}</summary>${renderChunks(body)}${renderNotes(sectionNotes)}</details>` }];
+      return [{ html: `<details${open}><summary dir="auto">${hasLabel ? formattedLabel : 'More details'}</summary>${renderedBody}</details>` }];
     }
     if (node.name === 'br') return ['<br>'];
     const chunks = node.children.flatMap(child => project(child, notes, linkLabel));

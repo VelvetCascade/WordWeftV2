@@ -460,6 +460,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [nameError, setNameError] = useState(false);
 
   const locationTooLong = location.length > 100;
+  const bioLimit = 500;
+  const excessBio = bio.length - bioLimit;
+  const bioTooLong = excessBio > 0;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -467,7 +470,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const section = activeSection;
 
     // Story preferences do not validate or submit another tab’s unfinished profile.
-    if (section === 'profile' && locationTooLong) return;
+    if (section === 'profile' && (locationTooLong || bioTooLong)) return;
 
     const twErr = validateUrl(twitter, 'twitter');
     const igErr = validateUrl(instagram, 'instagram');
@@ -881,12 +884,16 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <textarea
                 id="bio"
                 dir="auto"
+                aria-invalid={bioTooLong || undefined}
+                aria-describedby={bioTooLong ? 'settings-bio-count settings-bio-limit' : 'settings-bio-count'}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Tell us a bit about yourself..."
                 rows={3}
                 className="w-full p-4 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich resize-none text-start [unicode-bidi:plaintext]"
               />
+              <p id="settings-bio-count" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{bio.length.toLocaleString()} / {bioLimit.toLocaleString()} characters</p>
+              {bioTooLong && <p id="settings-bio-limit" role="status" className="mt-1 text-sm text-danger dark:text-red-300">Your bio is still here. Remove {excessBio.toLocaleString()} {excessBio === 1 ? 'character' : 'characters'} before saving.</p>}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1173,8 +1180,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type="submit"
                   aria-disabled={isSaving || undefined}
                   aria-busy={isSaving || undefined}
-                  aria-describedby={[activeSection === 'profile' && locationTooLong ? "settings-location-limit" : '', saveError ? "settings-profile-save-error" : ''].filter(Boolean).join(' ') || undefined}
-                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors || locationTooLong))}
+                  aria-describedby={[activeSection === 'profile' && locationTooLong ? "settings-location-limit" : '', activeSection === 'profile' && bioTooLong ? "settings-bio-limit" : '', saveError ? "settings-profile-save-error" : ''].filter(Boolean).join(' ') || undefined}
+                  disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors || locationTooLong || bioTooLong))}
                   className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:cursor-wait aria-disabled:opacity-70"
                 >
                   {activeSection === 'profile' && isAvatarUploading ? 'Uploading avatar…' : isSaving ? 'Saving…' : activeSection === 'preferences' ? 'Save story preferences' : 'Save Changes'}

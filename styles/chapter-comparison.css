@@ -45,6 +45,14 @@
 .ww-release-dialog { width: min(880px,100%); }.ww-release-impact-list li { min-width: 0; }
 .ww-editor-conflict-comparison .ww-server-draft-copy { max-height: none; overflow: visible; white-space: normal; padding: 0; background: transparent; }
 .ww-release-dialog > header > button { width: 44px; height: 44px; display: grid; place-items: center; flex-shrink: 0; }
+@media (pointer: coarse), (max-width: 730px) {
+    .ww-version-dialog[aria-labelledby="published-comparison-title"] > header > button {
+        min-inline-size: 48px;
+        min-block-size: 48px;
+        flex-shrink: 0;
+        border-radius: 6px;
+    }
+}
 .ww-version-comparison-selectors { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-bottom: 12px; }
 .ww-version-comparison-selectors label { display: grid; gap: 5px; font-size: 12px; min-width: 0; }
 .ww-version-comparison-selectors select { min-height: 44px; width: 100%; padding: 8px; background: var(--ww-paper); color: var(--ww-ink); border: 1px solid var(--ww-line); border-radius: 7px; }

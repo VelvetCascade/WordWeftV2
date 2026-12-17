@@ -2913,10 +2913,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => { active = false; };
     }, [book?.id, selectedChapterId, characterContext, characterLoadAttempt]);
     useEffect(() => {
-        if (chapterContent?.access !== 'FULL' || isDisclaimerOpen
+        if (!chapterContent || chapterContent.access === 'AUTH_REQUIRED' || isDisclaimerOpen
             || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
         const query = readerEntryQueryRef.current;
         if (!query) return;
+        if (chapterContent.access === 'PREVIEW') {
+            // A guest can follow a public passage only when it exists in the
+            // delivered preview. Keep the link reference for sign-in to resume.
+            const value = query.get('paragraph');
+            const index = Number(value);
+            if (query.get('discussion') === 'all' || value === null || !/^\d+$/.test(value) || !Number.isSafeInteger(index)) return;
+            const timer = window.setTimeout(() => {
+                const active = document.activeElement;
+                if ((active === document.body || active === chapterHeadingRef.current) && index < getParagraphs().length) scrollToParagraph(index);
+            }, 180);
+            return () => window.clearTimeout(timer);
+        }
         if (query.get('discussion') === 'all') {
             const comment = query.get('comment');
             setDiscussionCommentId(comment);
