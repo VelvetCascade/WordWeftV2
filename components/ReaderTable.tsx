@@ -73,8 +73,8 @@ export function ReaderTable({ children, hasPassageActions = false, ...props }: R
         if (keyboard) table.focus({ preventScroll: true });
         table.scrollBy({ left: Math.max(44, table.clientWidth - 32) * direction * (later ? 1 : -1), behavior: 'instant' });
         updateEdges(table);
-        if (keyboard) requestAnimationFrame(() => {
-            if (table.isConnected && document.activeElement === table) revealReaderBlock(table);
+        requestAnimationFrame(() => {
+            if (table.isConnected && (!keyboard || document.activeElement === table)) revealReaderBlock(table);
         });
     };
     const describedBy = [props['aria-describedby'], scrollable ? hintId : null].filter(Boolean).join(' ') || undefined;
