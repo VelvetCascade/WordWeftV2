@@ -1,4 +1,6 @@
 import { revealPlanningFieldFeedback } from '../../utils/planningTools';
+import { readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
+import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../../utils/navigation';
 import { manuscriptPlainText } from '../../utils/manuscriptText';
 import { releaseRatingLabel } from '../../utils/publishing';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -414,6 +416,30 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     && conflictingOptionIds.size === 0 && readablePollOptions.every(option => optionCounts.has(option.id));
   const attachedBookId = typeof post.attachment?.bookId === 'string' && post.attachment.bookId.trim() ? post.attachment.bookId.trim() : null;
   const attachedChapterId = typeof post.attachment?.chapterId === 'string' && post.attachment.chapterId.trim() ? post.attachment.chapterId.trim() : null;
+  const attachmentHref = !attachedBookId ? null
+    : attachedChapterId && !attachedChapterUnavailable ? chapterPath(attachedBookId, attachedChapterId) : bookPath(attachedBookId);
+  const detailAttachment = useRef<HTMLAnchorElement>(null);
+  const rememberDetailAttachment = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!detail || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const { wordWeftEntryId: entryId } = readHistoryState();
+    updateHistoryState({ wordWeftCommunityAttachmentReturn: entryId && event.detail === 0 && document.activeElement === event.currentTarget
+      ? { entryId, path: window.location.href, href: attachmentHref, postId: post.id } : undefined });
+  };
+  useEffect(() => {
+    if (!detail || !isCurrentHistoryTraversal()) return;
+    const { wordWeftEntryId: entryId, wordWeftCommunityAttachmentReturn: target } = readHistoryState();
+    if (!entryId || target?.entryId !== entryId || target.path !== window.location.href || target.postId !== post.id) return;
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftCommunityAttachmentReturn: undefined });
+      const link = detailAttachment.current;
+      const active = document.activeElement;
+      const heading = link?.closest("article")?.querySelector(".community-post-title");
+      if (!link || target.href !== attachmentHref || (active !== document.body && active !== heading)) return;
+      link.focus({ preventScroll: true });
+      revealNavigationResultLabel(link, link, true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [attachmentHref, detail, post.id]);
   const attachedStoryTitle = communityCardLabel(post.attachment?.title) || "Untitled story";
   const attachedAuthorName = communityCardLabel(post.attachment?.authorName);
   const postActionTitleId = React.useId();
@@ -505,7 +531,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         <p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{readableBody}</p>
         {post.type === 'WORKSHOP' && <p className="community-workshop-context">Workshop · Be generous and specific with your feedback.</p>}
         {post.attachment && !attachedBookId && <p className="community-muted">Attached story unavailable.</p>}
-        {post.attachment && attachedBookId && <a className="community-book-attachment" href={attachedChapterId && !attachedChapterUnavailable ? chapterPath(attachedBookId, attachedChapterId) : bookPath(attachedBookId)}>
+        {post.attachment && attachmentHref && <a className="community-book-attachment" href={attachmentHref} ref={detailAttachment} onClick={rememberDetailAttachment}>
           <ResilientImage src={post.attachment.coverUrl} alt="" fallbackLabel={attachedStoryTitle} variant="cover" className="community-book-placeholder" />
           <span><small>{post.type === 'RELEASE' ? 'New release' : post.type === 'RECOMMENDATION' ? 'Recommended reading' : attachedChapterLabel ? 'Chapter conversation' : 'On the bookshelf'} · {(['ALL_AGES', 'TEEN_13', 'MATURE_18', 'ADULT_21'].includes(post.attachment.ageRating ?? '') ? releaseRatingLabel(post.attachment.ageRating!) : 'Rating unavailable')}</small><strong><bdi dir="auto">{attachedStoryTitle}</bdi></strong><span>{attachedChapterUnavailable ? 'Attached chapter unavailable · Open story' : attachedChapterLabel || (attachedAuthorName ? <>by <bdi dir="auto">{attachedAuthorName}</bdi></> : "Author unavailable")}</span></span><ArrowUpRight size={18} aria-hidden="true" />
         </a>}

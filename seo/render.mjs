@@ -536,7 +536,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   if (url.pathname === '/index.html') return redirect('/' + url.search);
   if (url.pathname === '/challenges') return redirect('/events' + url.search);
   const share = url.pathname.match(/^\/share\/(book|author)\/([^/]+)$/);
-  if (share) return redirect(`/${share[1]}/${share[2]}`);
+  if (share) return redirect(`/${share[1]}/${share[2]}${url.search}`);
   try {
     if (url.pathname === '/sitemap.xml') {
       const counts = await fetchJson('/sitemap');
