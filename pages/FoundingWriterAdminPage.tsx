@@ -201,6 +201,7 @@ const ReviewCard: React.FC<{
   };
 
   const submittedAt = submissionDate(application.createdAt);
+  const applicantEmail = typeof application.email === 'string' ? application.email.trim() : '';
   const estimate = Object.prototype.hasOwnProperty.call(completionLabels, application.expectedCompletionPeriod)
     ? completionLabels[application.expectedCompletionPeriod] : 'Completion estimate unavailable';
   return (
@@ -225,7 +226,7 @@ const ReviewCard: React.FC<{
             : submittedAt.precision !== "instant" ? { dateStyle: "medium", timeZone: "UTC" }
             : { dateStyle: "medium", timeStyle: "short" }).format(submittedAt.date)}</time>{submittedAt.precision === "month" ? <> · Day and time not recorded</> : submittedAt.precision === "day" ? <> · Time not recorded</> : submittedAt.precision === "zone-less" ? <> · Time zone not recorded</> : null}</> : "Submission date unavailable"}</span>
           <h2 id={`${reviewNotesId}-story`} dir="auto" className="[overflow-wrap:anywhere]">{applicationStoryTitle(application.storyTitle)}</h2>
-          <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null} · <bdi dir="ltr">{application.email}</bdi></p>
+          <p><bdi dir="auto">{application.fullName}</bdi>{application.penName ? <> · writing as <bdi dir="auto">{application.penName}</bdi></> : null}{applicantEmail && <> · <bdi dir="ltr">{applicantEmail}</bdi></>}</p>
         </div>
         <span className={`fw-admin-status ${application.status.toLowerCase()}`}>{statusLabels[application.status]}</span>
         <ChevronDown className="fw-admin-expand" size={18} aria-hidden="true" />
@@ -238,7 +239,7 @@ const ReviewCard: React.FC<{
           <div className="fw-admin-detail"><dt>Applicant</dt><dd><bdi dir="auto">{application.fullName}</bdi></dd></div>
           <div className="fw-admin-detail"><dt>Pen name</dt><dd><bdi dir="auto">{application.penName || 'Not provided'}</bdi></dd></div>
           <div className="fw-admin-detail"><dt>Country</dt><dd><bdi dir="auto">{application.country}</bdi></dd></div>
-          <div className="fw-admin-detail"><dt>Email</dt><dd><a href={`mailto:${application.email}`}>{application.email}</a></dd></div>
+          <div className="fw-admin-detail"><dt>Email</dt><dd>{applicantEmail ? <a href={`mailto:${applicantEmail}`}><bdi dir="ltr">{applicantEmail}</bdi></a> : "Email address unavailable"}</dd></div>
           <div className="fw-admin-detail"><dt>Public profile</dt><dd><ExternalLink href={application.instagramProfileUrl}>{application.instagramProfileUrl || 'Not provided'}</ExternalLink></dd></div>
           <div className="fw-admin-detail"><dt>Currently publishes</dt><dd><bdi dir="auto">{application.existingPublishingPlatform || 'Not provided'}</bdi></dd></div>
           <div className="fw-admin-detail"><dt>Genre</dt><dd><bdi dir="auto">{application.genre}</bdi></dd></div>

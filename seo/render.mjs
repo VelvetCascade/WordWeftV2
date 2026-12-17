@@ -87,6 +87,9 @@ const chapterPreviewParagraphs = content => {
   if (/<a\b/i.test(source)) tree.forEach(collectManuscriptTargets);
   const previewLinkHref = rawValue => {
     const href = decodePreviewText(rawValue ?? '').trim();
+    // The editor supports plain email links. Do not carry prefilled headers,
+    // multiple recipients, or escaped control characters into public previews.
+    if (/^mailto:/i.test(href)) return /^mailto:[a-z0-9._+!$&'*=^~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(href) ? href : '';
     if (!/^(?:https?:\/\/|\/(?!\/)|#)/i.test(href) || /[\\\u0000-\u0020\u007f]/.test(href)) return '';
     if (href.startsWith('#')) {
       try {

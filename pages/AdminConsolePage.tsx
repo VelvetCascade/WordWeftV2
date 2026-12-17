@@ -315,6 +315,7 @@ function Directory<T>({ heading, description, placeholder, filterOptions, filter
 export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [section, setSection] = useState<Section>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [pendingReportsCount, setPendingReportsCount] = useState<number | null>(null);
   const [users, setUsers] = useState<AdminPage<AdminUser> | null>(null);
   const [stories, setStories] = useState<AdminPage<AdminStory> | null>(null);
   const [reports, setReports] = useState<AdminPage<AdminReport> | null>(null);
@@ -505,11 +506,21 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           throw new Error(`WordWeft returned a different page. Try again to load page ${(page + 1).toLocaleString()}.`);
         }
       }
-      if (section === 'overview') setOverview(result as AdminOverview);
+      if (section === 'overview') {
+        const next = result as AdminOverview;
+        setOverview(next);
+        setPendingReportsCount(overviewCount(next?.pendingReports));
+      }
       if (section === 'members') setUsers(result as AdminPage<AdminUser>);
       if (section === 'stories') setStories(result as AdminPage<AdminStory>);
       if (section === 'members' || section === 'stories') setDirectoryResultKey(directoryKey);
-      if (section === 'reports') { setReports(result as AdminPage<AdminReport>); setReportResultKey(directoryKey); }
+      if (section === 'reports') {
+        const next = result as AdminPage<AdminReport>;
+        setReports(next);
+        setReportResultKey(directoryKey);
+        // All or resolved reports are not a count of the pending queue.
+        if (filter === 'PENDING') setPendingReportsCount(overviewCount(next.total));
+      }
       if (section === 'audit') { setAudit(result as AdminAuditPage); setAuditResultKey(directoryKey); }
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load the data.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -541,7 +552,6 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     setReload(value => value + 1);
   };
 
-  const pendingReportsCount = overviewCount(overview?.pendingReports);
   if (!isAdmin) return <div className="ac-denied"><LockKeyhole size={32} /><h1>Administrator access required</h1><p>This private area is only available to WordWeft administrators.</p><a href="/">Return to WordWeft</a></div>;
 
   return <div className="ac-shell">

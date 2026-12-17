@@ -105,6 +105,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const draftSaveFeedback = useRef<HTMLParagraphElement>(null);
     const [notePasteWarning, setNotePasteWarning] = useState(0);
     const contentNoteLimit = 1000;
+    const contentNoteInput = useRef<HTMLTextAreaElement>(null);
     const [titlePasteWarning, setTitlePasteWarning] = useState(0);
     const titleInput = useRef<HTMLInputElement>(null);
     const titleOverLimit = title.length > STORY_TITLE_LIMIT;
@@ -522,7 +523,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="customDisclaimer">Author’s content note <span className="text-text-body dark:text-dark-text-body">(optional)</span></label>
-                                <textarea id="customDisclaimer" dir="auto" rows={3} maxLength={contentNoteLimit} value={customDisclaimer} aria-describedby={notePasteWarning ? 'content-note-limit content-note-paste' : 'content-note-limit'} onChange={event => { setNotePasteWarning(0); setCustomDisclaimer(event.target.value); }} onPaste={event => {
+                                <textarea id="customDisclaimer" ref={contentNoteInput} dir="auto" aria-keyshortcuts={notePasteWarning > 0 ? "Escape" : undefined} onKeyDown={event => {
+                                    if (event.key !== 'Escape' || !notePasteWarning || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setNotePasteWarning(0);
+                                }} rows={3} maxLength={contentNoteLimit} value={customDisclaimer} aria-describedby={notePasteWarning ? 'content-note-limit content-note-paste' : 'content-note-limit'} onChange={event => { setNotePasteWarning(0); setCustomDisclaimer(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
                                     const pasted = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
                                     const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
@@ -535,6 +541,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 }} placeholder="Add context without spoiling the story." />
                                 <p id="content-note-limit" className="mt-1 text-xs text-text-body dark:text-dark-text-body">{customDisclaimer.length.toLocaleString()}/{contentNoteLimit.toLocaleString()} characters</p>
                                 {notePasteWarning > 0 && <p id="content-note-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Remove {notePasteWarning.toLocaleString()} {notePasteWarning === 1 ? 'character' : 'characters'} from the copied text or make that much room in your content note.</p>}
+                                {notePasteWarning > 0 && <button type="button" aria-label="Dismiss content note paste warning" className="w-fit min-h-11 rounded-sm px-2 text-sm font-semibold text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                    setNotePasteWarning(0);
+                                    const field = contentNoteInput.current;
+                                    if (event.detail === 0 && field) {
+                                        field.focus({ preventScroll: true });
+                                        revealStoryFieldNotice(field, 'content-note-limit');
+                                    }
+                                }}>Dismiss paste warning</button>}
                             </div>
                         </section>
                     </div>
