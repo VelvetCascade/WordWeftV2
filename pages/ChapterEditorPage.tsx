@@ -1720,7 +1720,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 chapterTitle={title}
                 initialScheduledAt={chapter?.scheduledAt}
                 isRescheduling={chapter?.status === 'scheduled'}
-                releaseSummary={{ bookTitle: storyPresentationTitle, chapterNumber, wordCount, contentWarnings: contentWarnings.map(warning => warningLabels[warning]), authorNote: disclaimerNote, blockedReason: scheduleBlockedReason, blockedAction: scheduleBlockedAction }}
+                releaseSummary={{ bookTitle: storyPresentationTitle, chapterNumber, wordCount, contentWarnings: contentWarnings.map(warning => Object.hasOwn(warningLabels, warning) ? warningLabels[warning] : 'Unrecognized saved warning'), authorNote: disclaimerNote, blockedReason: scheduleBlockedReason, blockedAction: scheduleBlockedAction }}
                 onConfirm={handleSchedule}
                 onClose={closeSchedule}
             />

@@ -71,9 +71,9 @@ const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number)
 
 export const ReaderPassageTools: React.FC<{
     open: boolean; preferFindFocus?: boolean; preferNoteFocus?: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
-    userId?: string; paragraphIndex: number | null; isPreview?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
+    userId?: string; paragraphIndex: number | null; isPreview?: boolean; chapterRosterIncomplete?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
     onFind: (index: number, match: { text: string; offset: number }) => void; matchesSavedPassage: (bookmark: PassageBookmark) => boolean; findPassages: AuthoredPassage[]; onSignIn: () => void;
-}> = ({ open, preferFindFocus = false, preferNoteFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, isPreview = false, recoveredBookmarkId, onNavigate, onFind, matchesSavedPassage, findPassages, onSignIn }) => {
+}> = ({ open, preferFindFocus = false, preferNoteFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, isPreview = false, chapterRosterIncomplete = false, recoveredBookmarkId, onNavigate, onFind, matchesSavedPassage, findPassages, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
     const [loadedBookmarkContext, setLoadedBookmarkContext] = useState<string | null>(null);
     const [removeTarget, setRemoveTarget] = useState<PassageBookmark | null>(null);
@@ -266,7 +266,7 @@ export const ReaderPassageTools: React.FC<{
         const index = chapters.findIndex(chapter => chapter.id === id);
         if (index < 0) return 'Unavailable chapter';
         const title = chapters[index].title;
-        return (typeof title === 'string' && manuscriptPlainText(title.replaceAll('<', '&lt;'))) || `Chapter ${(index + 1).toLocaleString()}`;
+        return (typeof title === 'string' && manuscriptPlainText(title.replaceAll('<', '&lt;'))) || (chapterRosterIncomplete ? "Untitled chapter" : `Chapter ${(index + 1).toLocaleString()}`);
     };
     const bookmarkChapterTitle = (bookmark: PassageBookmark) => chapterTitleFor(bookmark.chapterId);
     // The same bookmark can acquire a newer saved note on another device.
