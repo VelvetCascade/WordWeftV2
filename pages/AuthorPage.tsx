@@ -142,15 +142,26 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                 if (document.activeElement === trigger) focusRemovedShelfFor.current = authorId;
                 setRemovedShelfNotice({ authorId, name: publicShelfLabel(removed?.name) });
             }
-            if (replacement?.booksUnavailable || replacement?.books.some(book =>
-                !book || typeof book.id !== 'string' || !book.id.trim()
-                || (book.publicationStatus !== 'published' && book.publicationStatus !== 'draft'),
-            )) throw new Error('Shelf still unavailable');
-            if (replacement && document.activeElement === trigger) {
+            const readable = (book: Book) => book && typeof book.id === 'string' && book.id.trim()
+                && (book.publicationStatus === 'published' || book.publicationStatus === 'draft');
+            const incomplete = replacement?.books.some(book => !readable(book));
+            if (replacement?.booksUnavailable || (incomplete && !replacement?.books.some(readable))) {
+                throw new Error('Shelf still unavailable');
+            }
+            if (replacement && !incomplete && document.activeElement === trigger) {
                 recoverShelfFocus.current = { authorId, headingId: publicShelfHeadingId(shelfId), trigger };
             }
             setAuthor(previous => previous?.id === authorId ? { ...previous, publicShelves: previous.publicShelves
-                ?.flatMap(shelf => shelf.id !== shelfId ? [shelf] : replacement ? [replacement] : []) } : previous);
+                ?.flatMap(shelf => {
+                    if (shelf.id !== shelfId) return [shelf];
+                    if (!replacement) return [];
+                    if (!incomplete) return [replacement];
+                    const refreshedIds = new Set(replacement.books.map(book => book?.id));
+                    // Partial results can recover stories without proving that other stories are gone.
+                    // Any returned record still wins, including an explicit change to draft.
+                    return [{ ...replacement, books: [...replacement.books,
+                        ...shelf.books.filter(book => readable(book) && !refreshedIds.has(book.id))] }];
+                }) } : previous);
             setShelfRefresh(null);
         } catch {
             if (shelfRefreshRequest.current === request) setShelfRefresh({ authorId, shelfId, failed: true });

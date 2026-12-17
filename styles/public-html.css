@@ -435,3 +435,8 @@
     display: none;
   }
 }
+
+/* Cards without any genre links don't need a reserved chip row. */
+.seo-book-grid .seo-tags:empty {
+  display: none;
+}
