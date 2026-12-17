@@ -2378,12 +2378,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const findHighlightedParagraph = useRef<HTMLElement | null>(null);
-    const scrollToParagraph = (index: number, match?: { text: string; offset: number }) => {
+    const scrollToParagraph = (index: number, match?: { text: string; offset: number }, options?: { openDisclosures?: boolean }) => {
         const el = document.getElementById(`paragraph-${index}`);
         if (el) {
-            if (match) {
-                // Choosing a Find result also opens the authored disclosure
-                // containing it. A result in the summary is already visible.
+            if (match || options?.openDisclosures) {
+                // Choosing a Find result or saved passage opens its authored
+                // disclosure. A result in the summary is already visible.
                 for (let disclosure = el.closest('details'); disclosure; disclosure = disclosure.parentElement?.closest('details') ?? null) {
                     if (!disclosure.open && !disclosure.querySelector(':scope > summary')?.contains(el)) disclosure.open = true;
                 }
@@ -3031,7 +3031,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 setIsPassageToolsOpen(true);
                 return;
             }
-            scrollToParagraph(index); setResumeAnnouncement(`Returned to saved passage ${index + 1}.`);
+            scrollToParagraph(index, undefined, { openDisclosures: true }); setResumeAnnouncement(`Returned to saved passage ${index + 1}.`);
         }, 180);
         return () => window.clearTimeout(timer);
     }, [bookId, currentUser?.id, chapterContent?.chapterId, chapterContent?.access, isChapterLoading, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
@@ -4077,7 +4077,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     if (resolved === null) { finish('This passage has changed. Your saved excerpt stays here.'); return; }
                     pendingPassageRef.current = null;
                     finish(null);
-                    scrollToParagraph(resolved);
+                    scrollToParagraph(resolved, undefined, { openDisclosures: true });
                 } else {
                     pendingPassageRef.current = { bookmark, userId: currentUser?.id };
                     finish(null);
