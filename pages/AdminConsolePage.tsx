@@ -639,7 +639,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                 <td><Badge text={isAdmin ? 'Admin' : !roles?.length ? 'Access unavailable' : roles.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
                 <td>{date(user.joinedAt)}</td><td><Badge text={user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Unverified' : 'Verification unavailable'} /></td>
                 <td>{storyCount(user.publishedStories)}</td><td><Badge text={suspended === null ? 'Status unavailable' : suspended ? 'Suspended' : 'Active'} /></td>
-                <td>{isAdmin ? <span className="ac-muted">Protected admin</span> : !roles || suspended === null ? <span className="ac-muted">Action unavailable</span>
+                <td>{isAdmin ? <span className="ac-muted">Protected admin</span> : !roles?.length || suspended === null ? <span className="ac-muted">Action unavailable</span>
                   : <button className="ac-table-action" type="button" aria-label={`${suspended ? 'Reinstate' : 'Suspend'} ${memberLabel}`} onClick={() => setDecisionTarget({ kind: 'USER', id: user.id, label: memberLabel, memberEmail, action: suspended ? 'REINSTATE' : 'SUSPEND' })}>
                     {suspended ? 'Reinstate' : 'Suspend'}</button>}</td></tr>;
             })}
