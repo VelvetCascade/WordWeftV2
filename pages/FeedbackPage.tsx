@@ -265,7 +265,12 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
         if (!hasFeedback) {
             setError('');
             setShowMinimumResponse(true);
-            if (trigger) requestAnimationFrame(() => minimumResponseNotice.current?.focus());
+            requestAnimationFrame(() => {
+                const notice = minimumResponseNotice.current;
+                if (!notice) return;
+                if (trigger) notice.focus();
+                else revealFeedbackFocus(notice);
+            });
             return;
         }
         setShowMinimumResponse(false);
