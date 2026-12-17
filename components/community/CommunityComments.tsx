@@ -1,5 +1,7 @@
 import { revealPlanningFieldFeedback } from '../../utils/planningTools';
 import { manuscriptPlainText } from '../../utils/manuscriptText';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
+import { isCurrentHistoryTraversal } from '../../utils/navigation';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Heart } from 'lucide-react';
 import * as api from '../../api/community';
@@ -150,7 +152,7 @@ const readLinkedComment = () => {
 };
 
 const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; knownCommentIds: ReadonlySet<string>; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean; linked?: boolean; loadingEarlier?: boolean; onLookForParent?: (trigger?: HTMLButtonElement) => void }> = ({ comment, post, knownCommentIds, onUpdate, onAdded, orphan, parentLoaded, hasMore, linked, loadingEarlier, onLookForParent }) => {
-  const { user, requireAuth } = useCommunitySession();
+  const { user, requireAuth, requireAuthWithReturn } = useCommunitySession();
   const [reply, setReply] = useState(false);
   const [replyPending, setReplyPending] = useState(false);
   const [draft, setDraft] = useState<{ viewerId?: string; text: string } | null>(null);
@@ -200,6 +202,34 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
   const postLocked = rawLock === true || rawLock === 'true';
   const commentLiked = comment.liked === true;
   const canReply = active && post.status === 'ACTIVE' && !postLocked;
+  useEffect(() => {
+    if (user || !canReply || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftCommunityReplySignIn;
+    if (!saved || saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href
+      || saved.postId !== post.id || saved.commentId !== comment.id) return;
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftCommunityReplySignIn: undefined });
+      const button = replyButton.current;
+      if (!button || document.activeElement !== document.body) return;
+      focusReplyButton();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [user, canReply, post.id, comment.id]);
+  const openReply = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (replyPending) return;
+    const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+    const allowed = keyboard && !user ? requireAuthWithReturn(() => {
+      const entryId = readHistoryState().wordWeftEntryId;
+      if (!entryId) return;
+      updateHistoryState({ wordWeftCommunityReplySignIn: { entryId, url: window.location.href, postId: post.id, commentId: comment.id } });
+      flushHistoryState();
+    }) : requireAuth();
+    if (allowed) {
+      if (reply) closeReply();
+      else setReply(true);
+    }
+  };
   const showContent = canShowCommunityContent(comment.status, comment.canModerate);
   const isOwnComment = !!user?.id && comment.author?.id === user.id;
   const replyAuthorName = readableCommentText(comment.author?.name);
@@ -246,7 +276,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
       if (!loadingEarlier) onLookForParent(event.detail === 0 ? event.currentTarget : undefined);
     }}>{loadingEarlier ? 'Looking for the parent comment…' : 'Look for the parent comment'}</button></> : hasMore ? ' · Load more to find the full thread.' : ' · The parent comment is not available.'}</p>}
     {showContent ? <><CommunityAuthor author={comment.author} date={comment.createdAt ?? ''} />{!active && <p className="community-moderation-preview">Removed comment · visible to moderators only</p>}<p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{readableCommentText(comment.body) || "Comment text unavailable."}</p></> : <p className="community-tombstone">{comment.status === 'DELETED' ? 'This comment was deleted by its author.' : comment.status === 'REMOVED' ? 'This comment was removed by moderation.' : 'This comment is unavailable.'}</p>}
-    <div className="community-comment-actions">{active && <><button aria-label={commentLiked ? 'Unlike comment' : 'Like comment'} aria-pressed={commentLiked} aria-describedby={error && !action ? `${likeCountId} ${likeErrorId}` : likeCountId} disabled={isOwnComment} aria-disabled={pending || undefined} aria-busy={pending && pendingLike.current || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={like}><Heart size={14} fill={commentLiked ? 'currentColor' : 'none'} aria-hidden="true" />{formattedLikes ?? '—'}</button><span id={likeCountId} className="sr-only">{formattedLikes === null ? 'Like count unavailable' : `${formattedLikes} ${likes === 1 ? 'like' : 'likes'}`}</span>{canReply && <button ref={replyButton} aria-label={replyAuthorName ? (reply ? `Hide reply form for ${replyAuthorName}` : user ? `Reply to ${replyAuthorName}` : `Sign in to reply to ${replyAuthorName}`) : (reply ? 'Hide reply form' : user ? 'Reply to this comment' : 'Sign in to reply')} aria-expanded={reply} disabled={pending} aria-disabled={replyPending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={() => { if (!replyPending && requireAuth()) { if (reply) closeReply(); else setReply(true); } }}>{reply ? "Hide reply form" : "Reply"}</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{!isOwnComment && <button aria-label={replyAuthorName ? `Report comment by ${replyAuthorName}` : 'Report comment'} onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && (active || comment.status === 'REMOVED') && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
+    <div className="community-comment-actions">{active && <><button aria-label={commentLiked ? 'Unlike comment' : 'Like comment'} aria-pressed={commentLiked} aria-describedby={error && !action ? `${likeCountId} ${likeErrorId}` : likeCountId} disabled={isOwnComment} aria-disabled={pending || undefined} aria-busy={pending && pendingLike.current || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={like}><Heart size={14} fill={commentLiked ? 'currentColor' : 'none'} aria-hidden="true" />{formattedLikes ?? '—'}</button><span id={likeCountId} className="sr-only">{formattedLikes === null ? 'Like count unavailable' : `${formattedLikes} ${likes === 1 ? 'like' : 'likes'}`}</span>{canReply && <button ref={replyButton} aria-label={replyAuthorName ? (reply ? `Hide reply form for ${replyAuthorName}` : user ? `Reply to ${replyAuthorName}` : `Sign in to reply to ${replyAuthorName}`) : (reply ? 'Hide reply form' : user ? 'Reply to this comment' : 'Sign in to reply')} aria-expanded={reply} disabled={pending} aria-disabled={replyPending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-60" onClick={openReply}>{reply ? "Hide reply form" : "Reply"}</button>}{comment.canEdit && <button disabled={pending} onClick={() => setAction('DELETE')}>Delete</button>}{!isOwnComment && <button aria-label={replyAuthorName ? `Report comment by ${replyAuthorName}` : 'Report comment'} onClick={() => { if (requireAuth()) setReport(true); }}>Report</button>}</>}{comment.canModerate && (active || comment.status === 'REMOVED') && <button disabled={pending} onClick={() => setAction(active ? 'REMOVE' : 'RESTORE')}>{active ? 'Remove' : 'Restore'}</button>}</div>
     {error && !action && <p id={likeErrorId} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{error}</p>}
     {!reply && !!ownDraft.trim() && <div>
       <p role="status" className="community-muted">Unsent reply kept on this page.</p>

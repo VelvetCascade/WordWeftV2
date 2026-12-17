@@ -108,6 +108,7 @@ export const SafetyRulesPage: React.FC = () => {
             {/* Content */}
             <div className="wv-support-shell wv-legal-layout">
                 <aside id="safety-rule-contents" className="wv-policy-nav scroll-mt-28">
+                    <a href="#safety-contact-heading" className="mb-3 inline-flex min-h-11 items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Report content or appeal a decision</a>
                     <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
                     <details className="wv-policy-mobile" onKeyDown={event => {
                         if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open ||
@@ -347,7 +348,7 @@ export const SafetyRulesPage: React.FC = () => {
 
                 {/* Contact Section */}
                 <section className="mt-12 pt-8 border-t border-gray-200 dark:border-dark-border">
-                    <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Contact</h2>
+                    <h2 id="safety-contact-heading" tabIndex={-1} className="scroll-mt-28 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2">Contact</h2>
                     <div className="bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl p-5 space-y-2">
                         <p id="safety-contact-address" className="font-medium text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">Support address: wordweftstudio@gmail.com</p>
                         <div className="flex flex-wrap gap-x-4">

@@ -1654,7 +1654,7 @@ export const submitFeedback = async (feedbackData: Record<string, unknown>): Pro
     });
     if (!response.ok) {
         const err = await response.json().catch(() => ({ error: 'Failed to submit feedback' }));
-        throw new Error(err.error || 'Failed to submit feedback');
+        throw new ApiError(err.error || 'Failed to submit feedback', response.status);
     }
     return response.json();
 };

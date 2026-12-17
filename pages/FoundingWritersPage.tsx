@@ -396,7 +396,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
             <div className="fw-intro-point"><h2>Your story stays yours.</h2><p>Publishing is non-exclusive. You keep ownership of your work and can publish elsewhere.</p></div>
             <div className="fw-intro-point"><h2>Start with three chapters.</h2><p>Send us a sample, tell us what you are writing, and share honest feedback as the platform grows.</p></div>
             <p className="fw-intro-note">Stories are free to read at this stage. Paid publishing has not launched and readers or earnings are not guaranteed.</p>
-            {staticOnly ? <a className="fw-secondary-button fw-mobile-apply" href="#founding-application-heading">How to apply <ArrowRight size={17} aria-hidden="true" /></a>
+            {staticOnly ? <a className="fw-secondary-button fw-mobile-apply" href="#founding-application-requirements">How to apply <ArrowRight size={17} aria-hidden="true" /></a>
               : <button className="fw-secondary-button fw-mobile-apply" type="button" onClick={jumpToApplication}>Go to application <ArrowRight size={17} /></button>}
             <ResilientImage className="fw-founder-art" variant="cover" fallbackMessage="Artwork unavailable" loading="eager" src="/design-v2/assets/met-45294.jpg" alt="A Japanese woodblock print of boats beneath a bridge at sunset" />
           </div>
@@ -418,7 +418,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
             </section>
 
             <section className="fw-program-block">
-              <h3>What you need to apply</h3>
+              <h3 id={staticOnly ? "founding-application-requirements" : undefined} tabIndex={staticOnly ? -1 : undefined} className={staticOnly ? "scroll-mt-28" : undefined}>What you need to apply</h3>
               <ul>{eligibility.map(item => <li key={item}>{item}</li>)}</ul>
               <p>The application asks for your basic information, story title, genre, description, current draft progress and expected completion period. We will notify you by email after review.</p>
             </section>

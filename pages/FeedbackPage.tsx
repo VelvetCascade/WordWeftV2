@@ -334,7 +334,10 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             if (receiptKey) updateFeedbackReceipt(receiptKey, 'sent');
             else setLocalSubmitted(true);
         } catch (failure) {
-            const unconfirmed = failure instanceof TypeError || failure instanceof SyntaxError ||
+            // A server or timeout response does not establish whether feedback
+            // was stored before its receipt became unavailable.
+            const uncertainApiReply = failure instanceof api.ApiError && (failure.status === 408 || failure.status >= 500);
+            const unconfirmed = uncertainApiReply || failure instanceof TypeError || failure instanceof SyntaxError ||
                 (failure instanceof Error && failure.message === unconfirmedFeedback);
             if (receiptKey) updateFeedbackReceipt(receiptKey, unconfirmed ? 'unconfirmed' : 'failed');
             else setLocalDeliveryUnconfirmed(unconfirmed);
