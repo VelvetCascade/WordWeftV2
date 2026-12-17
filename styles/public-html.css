@@ -440,3 +440,10 @@
 .seo-book-grid .seo-tags:empty {
   display: none;
 }
+
+/* Leave room for authored nested list text in narrow reading panes. */
+@media (max-width: 320px) {
+  .seo-manuscript .seo-preview-list .seo-preview-list {
+    padding-inline-start: 1rem;
+  }
+}

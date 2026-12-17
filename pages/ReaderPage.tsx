@@ -3428,6 +3428,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <FootnoteTooltip
                         index={index}
                         note={domNode.attribs['data-footnote']}
+                        markerId={domNode.attribs.id}
                     />
                 );
             }

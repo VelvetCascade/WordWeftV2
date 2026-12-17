@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useId } from 'react';
 import { autoUpdate, computePosition, flip, hide, offset, shift, size } from '@floating-ui/dom';
 
 /** A reader note anchored to its marker and kept inside the reading surface. */
-export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ index, note }) => {
+export const FootnoteTooltip: React.FC<{ index: number; note: string; markerId?: string }> = ({ index, note, markerId }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
     const markerRef = useRef<HTMLSpanElement>(null);
@@ -163,6 +163,7 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string }> = ({ ind
         <span className="footnote-wrapper" ref={markerRef}>
             <button
                 type="button"
+                id={markerId || undefined}
                 className={`footnote-marker${isOpen ? ' active' : ''}`}
                 onClick={event => { event.stopPropagation(); toggle(event.detail === 0); }}
                 aria-label={`Footnote ${displayIndex}`}
