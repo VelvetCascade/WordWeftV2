@@ -1,5 +1,5 @@
 /* Expose all reading states rather than hiding new chapters off to the right. */
-@media (max-width: 480px) {
+@media (max-width: 550px) {
   .ww-app .ww-library-v2 .ww-library-status-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
