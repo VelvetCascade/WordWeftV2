@@ -62,8 +62,11 @@ const parseEventTime = (value: unknown, allowDateOnly = false): number => {
 };
 const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     if (event.timing !== 'active' && event.timing !== 'ended' && event.timing !== 'upcoming') return 'unknown';
-    const starts = parseEventTime(event.startAt), ends = parseEventTime(event.endAt);
+    const start = storyReleasePresentation(event.startAt), end = storyReleasePresentation(event.endAt);
+    const starts = start.nextReleaseTime, ends = end.nextReleaseTime;
     if (Number.isFinite(starts) && Number.isFinite(ends) && ends < starts) return 'unknown';
+    // Calendar dates can establish order without inventing a time zone or time of day.
+    if (start.releaseCalendarDate && end.releaseCalendarDate && end.releaseCalendarDate < start.releaseCalendarDate) return 'unknown';
     if (event.timing === 'ended' || Number.isFinite(ends) && now >= ends) return 'ended';
     if (event.timing === 'upcoming' || Number.isFinite(starts) && now < starts) return 'upcoming';
     return 'active';
