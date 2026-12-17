@@ -107,6 +107,21 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             !(document.activeElement === document.body && formerNotice && !formerNotice.isConnected)) return;
         const destination = catalog.current?.querySelector<HTMLElement>(error ? '[data-catalog-retry]' : '.wv-catalog-story-link, [data-catalog-empty]');
         destination?.focus();
+        if (error && destination) {
+            const explanation = document.getElementById('public-catalogue-load-explanation');
+            const viewport = window.visualViewport;
+            const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0) + 4;
+            const viewportBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+            const dock = document.querySelector('.v2-bottom-nav');
+            const bottom = (dock?.getClientRects().length ? Math.min(viewportBottom, dock.getBoundingClientRect().top) : viewportBottom) - 4;
+            const button = destination.getBoundingClientRect();
+            const explanationTop = explanation?.getBoundingClientRect().top ?? button.top;
+            // Keep both the reason and the focused action visible when they fit.
+            const start = button.bottom - explanationTop <= bottom - top ? explanationTop : button.top;
+            const shift = start < top ? start - top : Math.max(0, button.bottom - bottom);
+            if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+            return;
+        }
         // The story link includes the entire cover. On short screens native
         // focus can stop inside the cover with the actual title below the dock.
         const title = destination?.querySelector<HTMLElement>('h2');
@@ -270,7 +285,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
                 <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
-            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the catalogue"}.</h2><p>{error === 'wrong-page' ? 'WordWeft returned the wrong page. Try again to load the requested results.' : error === 'unconfirmed-empty' ? 'WordWeft couldn’t confirm whether there are stories on this page.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error" data-catalog-retry onClick={event => { focusedRetryMessage.current = null;
+            </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the catalogue"}.</h2><p id="public-catalogue-load-explanation" className="max-[480px]:!mb-1">{error === 'wrong-page' ? 'WordWeft returned the wrong page. Try again to load the requested results.' : error === 'unconfirmed-empty' ? 'WordWeft couldn’t confirm whether there are stories on this page.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error public-catalogue-load-explanation" data-catalog-retry onClick={event => { focusedRetryMessage.current = null;
                     retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p ref={catalogueLoadingMessage} tabIndex={-1} className="wv-hint [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Loading page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
