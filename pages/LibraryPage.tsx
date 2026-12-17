@@ -104,7 +104,7 @@ const startedReleasedLibraryChapter = (chapter: LibraryBook['chapters'][number],
     if (chapter.status !== 'published' || !hasLibraryChapterId(chapter)) return false;
     const row = progress?.chapters?.[chapter.id.trim()];
     const percent = knownChapterProgress(row?.progress);
-    return (percent !== null && percent > 0) || (percent === 0 && hasSavedOffset(row));
+    return (percent !== null && percent > 0) || hasSavedOffset(row);
 };
 const hasStartedReleasedChapter = (book: LibraryBook, progress?: BookProgress) =>
     book.chapters.some(chapter => startedReleasedLibraryChapter(chapter, progress));

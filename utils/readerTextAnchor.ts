@@ -45,12 +45,16 @@ export function readerTextOffset(paragraph: HTMLElement, anchor: ReaderTextAncho
     return range.toString().length;
 }
 
-export function readerTextTopAtOffset(paragraph: HTMLElement, offset: number): number | null {
+export function readerTextRectAtOffset(paragraph: HTMLElement, offset: number): DOMRect | null {
     if (!Number.isSafeInteger(offset) || offset < 0) return null;
     const walker = paragraph.ownerDocument.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-        if (offset < node.length) return textRectAt(node, offset)?.top ?? null;
+        if (offset < node.length) return textRectAt(node, offset);
         offset -= node.length;
     }
     return null;
+}
+
+export function readerTextTopAtOffset(paragraph: HTMLElement, offset: number): number | null {
+    return readerTextRectAtOffset(paragraph, offset)?.top ?? null;
 }

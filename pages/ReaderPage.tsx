@@ -46,7 +46,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReaderCodeBlock } from '../components/ReaderCodeBlock';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
-import { captureReaderTextAnchor, currentReaderTextTop, readerTextOffset, readerTextTopAtOffset, type ReaderTextAnchor } from '../utils/readerTextAnchor';
+import { captureReaderTextAnchor, currentReaderTextTop, readerTextOffset, readerTextRectAtOffset, readerTextTopAtOffset, type ReaderTextAnchor } from '../utils/readerTextAnchor';
 import { ReaderTable, ReaderTablePassageActions } from '../components/ReaderTable';
 import { authoredPassages, authoredPassageTexts, discussionComments, HIDDEN_SPOILER_MARKER, normalizePassage, readerPassageExcerpt, resolvePassageIndex, type DiscussionScope } from '../utils/readingTools';
 import { readOptionalValue, readOptionalSessionValue, writeOptionalSessionValue } from '../utils/optionalStorage';
@@ -2551,7 +2551,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     if (local >= 0 && local < token[0].length) {
                         const textOffset = (token.index ?? 0) + local;
                         const actualOffset = textOffset - hardBreaks.filter(breakAt => breakAt < textOffset).length;
-                        matchTop = readerTextTopAtOffset(passage, actualOffset);
+                        const matchRect = readerTextRectAtOffset(passage, actualOffset);
+                        matchTop = matchRect?.top ?? null;
+                        if (table && matchRect && (height <= 300 || bounds.height > Math.max(120, height - start - 80))) {
+                            // A cell can overlap the table viewport while the
+                            // exact matched line remains across its clipped edge.
+                            const left = table.getBoundingClientRect().left + table.clientLeft;
+                            const right = left + table.clientWidth;
+                            const margin = Math.min(12, table.clientWidth / 4);
+                            const delta = matchRect.left < left ? matchRect.left - left - margin
+                                : matchRect.right > right ? matchRect.right - right + margin : 0;
+                            if (delta) table.scrollBy({ left: delta, behavior: 'instant' });
+                        }
                         break;
                     }
                     normalizedStart += token[0].length + 1;

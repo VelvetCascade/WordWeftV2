@@ -330,7 +330,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return () => cancelAnimationFrame(frame);
     }, [view]);
     const verificationFocusTrigger = useRef<Element | null>(null);
-    const signInRetryTrigger = useRef<HTMLElement | null>(null);
+    const accountFormRetryTrigger = useRef<HTMLElement | null>(null);
     const authFormErrorNotice = useRef<HTMLParagraphElement>(null);
     const otpRetry = useRef<{ trigger: HTMLElement; replaceCode: boolean } | null>(null);
     useEffect(() => {
@@ -348,9 +348,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, [error, isLoading, view]);
     useEffect(() => {
         if (isLoading) return;
-        const trigger = signInRetryTrigger.current;
-        signInRetryTrigger.current = null;
-        if (view === 'login' && error && trigger?.isConnected &&
+        const trigger = accountFormRetryTrigger.current;
+        accountFormRetryTrigger.current = null;
+        if ((view === 'login' || view === 'signup') && error && trigger?.isConnected &&
             (document.activeElement === document.body || document.activeElement === trigger)) {
             trigger.focus({ preventScroll: true });
             revealAuthControlStatus(trigger, 'ww-auth-form-error');
@@ -818,8 +818,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                  verificationFocusTrigger.current = submitTrigger;
                  setView('otp');
                  setSuccessMsg("Please check your email for the verification code. You can request a new one below.");
-             } else if (view === 'login' && submitTrigger instanceof HTMLElement) {
-                 signInRetryTrigger.current = submitTrigger;
+             } else if ((view === 'login' || view === 'signup') && submitTrigger instanceof HTMLElement) {
+                 accountFormRetryTrigger.current = submitTrigger;
              } else if (view === 'forgot' && submitTrigger instanceof HTMLElement) {
                  resetRetryTrigger.current = submitTrigger;
              } else if (view === 'otp' && submitTrigger instanceof HTMLElement) {
