@@ -5,10 +5,11 @@ import type { Character, Chapter, StoryBibleEntry } from '../types';
 import { bibleKinds } from '../utils/storyBible';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
-export function storyBibleChapterLabel(chapter: Chapter, index: number) {
+export function storyBibleChapterLabel(chapter: Chapter, index: number, chapterOrderKnown = true) {
     const canonical = `Chapter ${index + 1}`;
     const fallback = `Chapter ${(index + 1).toLocaleString()}`;
     const title = typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '';
+    if (!chapterOrderKnown) return title || 'Untitled chapter';
     return title && title !== canonical && title !== fallback ? `${fallback}: ${title}` : fallback;
 }
 
@@ -17,12 +18,12 @@ export function storyBibleRevealStatusSuffix(status: Chapter['status']) {
     return status === 'draft' || status === 'scheduled' ? ' · not released' : ' · release unknown';
 }
 
-function revealGateLabel(chapters: Chapter[], id: StoryBibleEntry['revealChapterId']) {
+function revealGateLabel(chapters: Chapter[], id: StoryBibleEntry['revealChapterId'], chapterOrderKnown: boolean) {
     if (!id) return 'No chapter gate';
     const index = chapters.findIndex(chapter => chapter.id === id);
     if (index < 0) return 'Reveal chapter unavailable';
     const chapter = chapters[index];
-    return `After ${storyBibleChapterLabel(chapter, index)}${storyBibleRevealStatusSuffix(chapter.status)}`;
+    return `After ${storyBibleChapterLabel(chapter, index, chapterOrderKnown)}${storyBibleRevealStatusSuffix(chapter.status)}`;
 }
 
 const revealDetailOpening = revealDisclosureOpening('.ww-bible-panel');
@@ -48,8 +49,8 @@ const storyDetailTitle = (title: unknown) => typeof title === 'string' && title.
 
 export const storyBibleCharacterName = (name: unknown): string => typeof name === 'string' ? decodeStoryBibleText(name).trim() : '';
 
-export function StoryBibleEntries({ entries, characters = [], chapters = [], onEdit, onDelete, busy = false, showUnavailableCast = false, listRef }: {
-    entries: StoryBibleEntry[]; listRef?: React.Ref<HTMLDivElement>; characters?: Character[]; chapters?: Chapter[]; showUnavailableCast?: boolean;
+export function StoryBibleEntries({ entries, characters = [], chapters = [], onEdit, onDelete, busy = false, showUnavailableCast = false, chapterOrderKnown = true, listRef }: {
+    entries: StoryBibleEntry[]; listRef?: React.Ref<HTMLDivElement>; characters?: Character[]; chapters?: Chapter[]; showUnavailableCast?: boolean; chapterOrderKnown?: boolean;
     onEdit?: (entry: StoryBibleEntry, source: HTMLButtonElement) => void; onDelete?: (entry: StoryBibleEntry) => void; busy?: boolean;
 }) {
     const idPrefix = React.useId();
@@ -82,6 +83,6 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
                 }}>Show less</button>
         </details> : <p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>}</>}
         {(entry.kind !== "SECRET" || onEdit) && linkedCast}
-        {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId)}</small><div><button type="button" data-story-bible-edit-id={entry.id} aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy} onClick={event => onEdit(entry, event.currentTarget)}>Edit entry</button><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
+        {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId, chapterOrderKnown)}</small><div><button type="button" data-story-bible-edit-id={entry.id} aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy} onClick={event => onEdit(entry, event.currentTarget)}>Edit entry</button><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
     </article>; })}</div>;
 }
