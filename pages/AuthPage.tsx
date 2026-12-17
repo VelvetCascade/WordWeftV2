@@ -208,6 +208,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return requestedView === 'login' || requestedView === 'signup' || requestedView === 'forgot' ? requestedView : initialView;
     });
     const [email, setEmail] = useState('');
+    const signupEmailLimit = 50;
+    const signupEmailTooLong = view === 'signup' && email.length > signupEmailLimit;
     const authEmailInput = useRef<HTMLInputElement>(null);
     const [authEmailFormatInvalid, setAuthEmailFormatInvalid] = useState(false);
     const newAccountVerification = useRef<string | null>(null);
@@ -700,6 +702,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         duplicateSignupEmail.current = null;
         setError(null);
         setSuccessMsg(null);
+        if (signupEmailTooLong) {
+            const field = authEmailInput.current;
+            field?.focus({ preventScroll: true });
+            if (field) revealAuthControlStatus(field, 'email-error');
+            return;
+        }
         if (view === 'signup' && !username.trim()) {
             setUsernameChecked(true);
             const field = usernameInput.current;
@@ -1027,8 +1035,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         )}
 
                         {view !== 'otp' && (
-                            <InputField id="email" label="Email Address" emailMaxLength={view === 'signup' ? 50 : 254} extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} inputRef={authEmailInput}
-                                errorText={authEmailFormatInvalid ? 'Enter an email address in the format name@example.com.' : undefined}
+                            <InputField id="email" label="Email Address" emailMaxLength={view === 'signup' ? signupEmailLimit : 254} extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} inputRef={authEmailInput}
+                                errorText={signupEmailTooLong ? `Use an email address with ${signupEmailLimit.toLocaleString()} characters or fewer to create an account. If this is your existing address, switch back to Sign in.` : authEmailFormatInvalid ? 'Enter an email address in the format name@example.com.' : undefined}
                                 onBlur={() => setAuthEmailFormatInvalid(authEmailInput.current?.validity.typeMismatch === true)}
                                 onChange={e => {
                                     if (authEmailFormatInvalid) setAuthEmailFormatInvalid(e.currentTarget.validity.typeMismatch);

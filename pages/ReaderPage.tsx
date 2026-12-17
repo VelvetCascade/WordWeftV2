@@ -3543,6 +3543,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         : authoredType === 'I' ? 'upper-roman' : authoredType === 'i' ? 'lower-roman' : null;
                     if (marker) blockProps.style = { ...blockProps.style, listStyleType: marker };
                 }
+                // Preserved verse and letters can use HTML's natural text direction.
+                // Code keeps its existing left-to-right default unless the author set one.
+                if (domNode.name === 'pre' && !blockProps.dir && !blockProps.style?.direction
+                    && !domNode.attribs['data-language']
+                    && !/(?:^|\s)(?:language-|lang-|code-block(?:\s|$)|hljs(?:\s|$)|shiki(?:\s|$))/.test(domNode.attribs.class ?? '')
+                    && !domNode.children.some((child: DOMNode) => child.type === 'tag' && child.name === 'code')) {
+                    blockProps.dir = 'auto';
+                }
                 // Set directions on prose, not the surrounding controls. An
                 // unmarked quote can use its first paragraph to place its accent.
                 if (/^(p|h[1-6]|blockquote)$/.test(domNode.name) && !blockProps.dir && !blockProps.style?.direction) {

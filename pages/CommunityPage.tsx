@@ -191,15 +191,18 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     } });
   };
   useLayoutEffect(() => {
-    if (!directoryConfirmed || !isCurrentHistoryTraversal()) return;
+    if (!directoryConfirmed || partialDirectoryStatus === 'checking' || !isCurrentHistoryTraversal()) return;
     const state = readHistoryState();
     const saved = state.wordWeftCommunityCirclePickerReturn;
     if (!saved || saved.entryId !== state.wordWeftEntryId || saved.path !== communityJourneyPath()
       || saved.viewerId !== (viewerId ?? null) || saved.from !== currentPickerSlug || typeof saved.slug !== 'string') return;
-    updateHistoryState({ wordWeftCommunityCirclePickerReturn: undefined });
+    const choiceAvailable = !saved.slug || circles.some(item => item.slug === saved.slug);
+    // An incomplete directory cannot disprove the exact returned choice.
+    if (choiceAvailable || partialDirectoryStatus === 'none') {
+      updateHistoryState({ wordWeftCommunityCirclePickerReturn: undefined });
+    }
     const picker = mobileCirclePicker.current;
     if (!picker?.getClientRects().length) return;
-    const choiceAvailable = !saved.slug || circles.some(item => item.slug === saved.slug);
     if (choiceAvailable) setPickerChoice({ from: currentPickerSlug, slug: saved.slug });
     if (saved.keyboard) requestAnimationFrame(() => {
       if (saved.path !== communityJourneyPath() || saved.entryId !== readHistoryState().wordWeftEntryId
@@ -210,7 +213,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
-  }, [circles, currentPickerSlug, directoryConfirmed, query, viewerId]);
+  }, [circles, currentPickerSlug, directoryConfirmed, partialDirectoryStatus, query, viewerId]);
   const displayedCircleName = circleDisplayText(circle?.name);
   const pickerName = circleDisplayText(circles.find(item => item.slug === pickerSlug)?.name);
   const circleNameFirstLetter = pickerName.match(/\p{L}/u)?.[0] ?? '';
@@ -407,7 +410,10 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         }}>Explore circles <ArrowUpRight size={15} /></button><a href="/safety">Community guidelines <ArrowUpRight size={13} /></a><p>A little kindness makes a better story.</p></div>
       </aside>
       <div className="community-main">
-        <div className="community-mobile-circles"><label>Explore a circle<select ref={mobileCirclePicker} dir={circlePickerDirection} aria-describedby={!directoryConfirmed ? error ? "community-mobile-directory-error" : loadingCircles ? "community-mobile-directory-loading" : undefined : undefined} value={pickerSlug} onChange={event => setPickerChoice({ from: currentPickerSlug, slug: event.target.value })}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : circleUnconfirmed ? 'Circle not confirmed' : 'Circle unavailable'}</option>}{memberCircles.length > 0 && <optgroup label="Your circles">{memberCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}{explorableCircles.length > 0 && <optgroup label="Explore circles">{explorableCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}{directoryMembershipIncomplete && <optgroup label="Membership not confirmed">{unconfirmedCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}</select></label>{pickerSlug !== currentPickerSlug && <a ref={pickerOpenLink} href={pickerHref} onClick={rememberPickerReturn} className="community-button mt-2 min-h-11 focus-visible:outline focus-visible:outline-2">{pickerSlug ? 'Open selected circle' : 'Show all conversations'}</a>}{loadingCircles && !directoryConfirmed && <p id="community-mobile-directory-loading" className="community-muted" role="status">Loading circles… You can still browse all conversations.</p>}{error && !directoryConfirmed && <div><p id="community-mobile-directory-error" className="community-muted">Circles couldn’t load.</p><button type="button" className="community-button min-h-11" aria-describedby="community-mobile-directory-error" onClick={event => {
+        <div className="community-mobile-circles"><label>Explore a circle<select ref={mobileCirclePicker} dir={circlePickerDirection} aria-describedby={!directoryConfirmed ? error ? "community-mobile-directory-error" : loadingCircles ? "community-mobile-directory-loading" : undefined : undefined} value={pickerSlug} onChange={event => {
+          updateHistoryState({ wordWeftCommunityCirclePickerReturn: undefined });
+          setPickerChoice({ from: currentPickerSlug, slug: event.target.value });
+        }}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : circleUnconfirmed ? 'Circle not confirmed' : 'Circle unavailable'}</option>}{memberCircles.length > 0 && <optgroup label="Your circles">{memberCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}{explorableCircles.length > 0 && <optgroup label="Explore circles">{explorableCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}{directoryMembershipIncomplete && <optgroup label="Membership not confirmed">{unconfirmedCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}</select></label>{pickerSlug !== currentPickerSlug && <a ref={pickerOpenLink} href={pickerHref} onClick={rememberPickerReturn} className="community-button mt-2 min-h-11 focus-visible:outline focus-visible:outline-2">{pickerSlug ? 'Open selected circle' : 'Show all conversations'}</a>}{loadingCircles && !directoryConfirmed && <p id="community-mobile-directory-loading" className="community-muted" role="status">Loading circles… You can still browse all conversations.</p>}{error && !directoryConfirmed && <div><p id="community-mobile-directory-error" className="community-muted">Circles couldn’t load.</p><button type="button" className="community-button min-h-11" aria-describedby="community-mobile-directory-error" onClick={event => {
           if (event.detail === 0) {
             const picker = event.currentTarget.closest('.community-mobile-circles')?.querySelector('select');
             picker?.focus({ preventScroll: true });

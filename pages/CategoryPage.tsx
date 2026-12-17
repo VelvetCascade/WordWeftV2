@@ -265,10 +265,15 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     if (active !== requested.trigger && active !== catalogSummary.current && !lostTrigger) return;
     if (requested.bookId === null) { endOfCatalog.current?.focus(); return; }
     const href = '/book/' + encodeURIComponent(requested.bookId);
-    const destination = Array.from(catalogResults.current?.querySelectorAll<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') || [])
-      .find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
+    const links = Array.from(catalogResults.current?.querySelectorAll<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') || []);
+    const state = readHistoryState();
+    const saved = state.wordWeftBrowseStoryReturn;
+    const returning = isCurrentHistoryTraversal() && saved?.keyboard && saved.entryId === state.wordWeftEntryId
+      && saved.path === window.location.pathname && (!saved.sort || (saved.sort === sortOption && saved.genre === selectedGenres[0]));
+    const exact = returning ? links.find(node => node.getAttribute('href') === saved.href) : null;
+    const destination = exact ?? links.find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
     destination?.focus();
-  }, [books, isLoadingMore]);
+  }, [books, isLoadingMore, selectedGenres, sortOption]);
   const rememberVisitedStory = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="/book/"]') : null;
@@ -277,6 +282,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     if (!link || !href || !entryId) return;
     updateHistoryState({ wordWeftBrowseStoryReturn: {
       entryId, href, path: window.location.pathname, keyboard: event.detail === 0 && document.activeElement === link,
+      sort: sortOption, genre: selectedGenres[0],
     } });
   };
   useEffect(() => {
@@ -285,7 +291,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const saved = state.wordWeftBrowseStoryReturn;
     if (!saved || saved.entryId !== state.wordWeftEntryId || saved.path !== window.location.pathname) return;
     const links = catalogResults.current?.querySelectorAll<HTMLAnchorElement>('.ww-book-info h3 a[href], [data-catalog-open]');
-    const title = Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href);
+    const sameCollection = !saved.sort || (saved.sort === sortOption && saved.genre === selectedGenres[0]);
+    const title = sameCollection ? Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href) : undefined;
+    // A failed restore of a later page leaves its exact Back target unresolved.
+    if (!title && sameCollection && (loadMoreFailed || catalogPartial || hasMore || pagingUnconfirmed)) return;
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftBrowseStoryReturn: null });
       if (!title?.isConnected || document.activeElement !== document.body) return;
@@ -294,7 +303,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) title.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [books, isLoading, loadError, viewMode]);
+  }, [books, isLoading, loadError, viewMode, loadMoreFailed, catalogPartial, hasMore, pagingUnconfirmed, selectedGenres, sortOption]);
   const requestSequenceRef = useRef(0);
   const journeyPathRef = useRef(window.location.pathname);
   const initialFiltersRef = useRef({ genre: selectedGenres[0], sort: sortOption });
