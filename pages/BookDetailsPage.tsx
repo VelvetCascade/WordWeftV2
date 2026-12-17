@@ -702,7 +702,7 @@ function StorySynopsis({ summary, bookId, viewerId }: { summary: string; bookId:
         chooseExpansion(false);
     }}>
         <h2 id="story-synopsis-heading" className="mb-2 text-sm font-semibold text-text-rich dark:text-dark-text-rich">Synopsis</h2>
-        <p id={synopsisId} dir="auto" ref={paragraph} tabIndex={-1} className="scroll-mt-24 whitespace-pre-line [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{summary}</p>
+        <p id={synopsisId} dir="auto" ref={paragraph} tabIndex={-1} className="scroll-mt-24 whitespace-pre-line [overflow-wrap:anywhere] [unicode-bidi:plaintext] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{summary}</p>
         {hasHiddenLines && <button ref={synopsisToggle} type="button" aria-controls={synopsisId} aria-expanded={expanded} onClick={event => {
             if (expanded) collapseTrigger.current = event.currentTarget;
             else moveToExpandedSynopsis.current = event.detail === 0 && document.activeElement === event.currentTarget;
