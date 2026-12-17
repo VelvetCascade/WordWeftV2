@@ -1,3 +1,5 @@
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../utils/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import type { Book } from '../types';
@@ -76,6 +78,45 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
     }
   }, [isLoading, loadError, retryRequested, activeGroup, availableKey, catalog]);
   const section = useRef<HTMLElement>(null);
+  const rememberFeaturedBook = (event: React.MouseEvent<HTMLAnchorElement>, bookId: string) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const state = readHistoryState();
+    const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+    updateHistoryState({ wordWeftFeaturedBookReturn: keyboard && state.wordWeftEntryId
+      ? { entryId: state.wordWeftEntryId, path: window.location.pathname + window.location.search, group: activeGroup, bookId }
+      : undefined });
+    flushHistoryState();
+  };
+  useEffect(() => {
+    if (staticOnly || isLoading || loadError || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftFeaturedBookReturn;
+    if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId
+      || saved.path !== window.location.pathname + window.location.search) return;
+    const group = DISCOVERY_HERO_GROUPS.find(value => value === saved.group);
+    if (!group || !catalog[group].some(book => book.id === saved.bookId)) {
+      updateHistoryState({ wordWeftFeaturedBookReturn: undefined });
+      return;
+    }
+    if (group !== activeGroup) {
+      setActiveGroup(group);
+      setPendingGroup(null);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      updateHistoryState({ wordWeftFeaturedBookReturn: undefined });
+      if (active !== document.body && active?.id !== 'main-content') return;
+      const href = '/book/' + encodeURIComponent(saved.bookId);
+      const target = Array.from(section.current?.querySelectorAll<HTMLAnchorElement>('.v2-hero-book[href]') ?? [])
+        .find(link => link.getAttribute('href') === href);
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      revealNavigationResultLabel(target, target.querySelector<HTMLElement>('.v2-hero-book-caption') ?? target, true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeGroup, catalog, isLoading, loadError, staticOnly]);
+
   const currentBooks = catalog[activeGroup].map(book => ({
     ...book,
     displayTitle: getStoryDisplayTitle(book),
@@ -158,7 +199,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
       <div id="home-featured-books" role="region" className="v2-hero-books" data-count={currentBooks.length} aria-label={`Featured published ${activeGroup}`} aria-busy={isLoading}
         onPointerDown={() => setPressed(true)} onPointerUp={() => requestAnimationFrame(() => setPressed(false))} onPointerCancel={() => setPressed(false)}
         onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true); }} onPointerLeave={() => setHovered(false)}>
-        {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} aria-label={coverLabels.filter(label => label === coverLabels[index]).length > 1
+        {currentBooks.length ? currentBooks.map((book, index) => <a className={`v2-hero-book v2-hero-book-${index + 1}`} href={`/book/${encodeURIComponent(book.id)}`} key={book.id} onClick={event => rememberFeaturedBook(event, book.id)} aria-label={coverLabels.filter(label => label === coverLabels[index]).length > 1
           ? `${coverLabels[index]} (featured book ${new Intl.NumberFormat().format(index + 1)})` : coverLabels[index]}>
           <div className="v2-hero-cover"><ResilientImage src={book.coverUrl} alt={`Cover of ${book.displayTitle}`} fallbackLabel={book.displayTitle} variant="cover" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} /><span className="v2-hero-book-caption" aria-hidden="true"><strong dir="auto">{book.displayTitle}</strong><span dir="auto">{book.displayAuthor || 'Author unavailable'}</span></span></div>
         </a>) : isLoading && !retryRequested ? <div className="v2-hero-cover-skeletons" aria-hidden="true">{[1, 2, 3].map(index => <span className={`v2-hero-book v2-hero-book-${index}`} key={index} />)}</div> : <div className="v2-hero-catalog-state"><BookOpen size={38} aria-hidden="true" /><p tabIndex={-1} data-hero-empty-focus>{loadError ? 'The books are taking a moment.' : 'New stories are on their way.'}</p><span>{loadError ? 'Explore the shelves, or try the featured books again.' : 'Browse the shelves or begin a story of your own.'}</span>{(loadError || retryRequested) && onRetry && <button type="button" aria-disabled={retryRequested || undefined} aria-busy={retryRequested || undefined} onClick={event => {

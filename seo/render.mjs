@@ -246,10 +246,11 @@ const chapterPreviewParagraphs = content => {
     }
     if (/^h[1-6]$/.test(node.name)) {
       changed = true;
-      // A heading can contain the editor’s inline footnotes just like a paragraph.
-      // Keep the note controls while flattening other heading markup as before.
+      // Keep author links and note controls in headings just as in prose.
+      const footnote = child => child.type === 'tag' && child.name === 'span' && Object.hasOwn(child.attribs, 'data-footnote');
+      const hasFootnote = child => child.type === 'tag' && (footnote(child) || child.children.some(hasFootnote));
       const headingText = child => child.type !== 'tag' || isInlineSpoiler(child)
-          || child.name === 'br' || (child.name === 'span' && Object.hasOwn(child.attribs, 'data-footnote'))
+          || child.name === 'br' || footnote(child) || (child.name === 'a' && !hasFootnote(child))
         ? project(child, notes) : child.children.flatMap(headingText);
       const label = plainText(node.children.flatMap(headingText).filter(part => typeof part === 'string').join(''));
       if (!label) return [];
@@ -539,7 +540,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         ? `<h1>${authTask[0]}</h1><p>Enable JavaScript in your browser to ${authTask[1]}. You can still browse published stories without signing in.</p><div class="seo-related">${chapterLink}<a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
         : route.path === '/search'
           ? '<h1>Search needs JavaScript</h1><p>Enable JavaScript to search for stories and authors. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
-          : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
+          : route.path === '/write' || route.path.startsWith('/write/')
+            ? '<h1>Writing Studio needs JavaScript</h1><p>Enable JavaScript to open the Writing Studio. You can read the writing guides without signing in.</p><div class="seo-related"><a href="/writing-tools">Explore the writing guide</a><a href="/contact">Get help</a></div>'
+            : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
       return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic(body), { noindex: true, persistNoindex: noindex }) };
     }
     let data;

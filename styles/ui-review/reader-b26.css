@@ -28,3 +28,8 @@
   padding-inline-start: 1.5em;
   padding-inline-end: 0;
 }
+
+/* Keep native manuscript fragment destinations below the fixed Reader header. */
+.reader-experience.reader-v2:not(.ww-reading-preview-canvas, .reader-focus-mode, .reader-quiet-hidden) .reader-copy :target {
+  scroll-margin-block-start: 104px;
+}

@@ -1,7 +1,8 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { flushHistoryState } from '../utils/historyEntryState';
+import { navigatePath } from '../utils/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, RefreshCw, ShieldAlert } from 'lucide-react';
 import { ApiError, downloadFoundingWriterChapters, getFoundingWriterApplications, updateFoundingWriterApplication } from '../api/client';
 import type { FoundingWriterApplication, FoundingWriterApplicationStatus } from '../types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -311,7 +312,7 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
     const status = new URLSearchParams(window.location.search).get('status');
     return status === 'PENDING' || status === 'ACCEPTED' || status === 'REJECTED' ? status : 'ALL';
   });
-  const [requestedChange, setRequestedChange] = useState<{ kind: 'filter'; value: typeof filter } | { kind: 'refresh' } | null>(null);
+  const [requestedChange, setRequestedChange] = useState<{ kind: 'filter'; value: typeof filter } | { kind: 'refresh' } | { kind: 'leave' } | null>(null);
   const dirtyReviews = useRef(new Set<string>());
   const onDirty = useCallback((id: string, dirty: boolean) => {
     if (dirty) dirtyReviews.current.add(id);
@@ -462,6 +463,13 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
   return (
     <section className="fw-admin-page wv-support">
       <div className="fw-shell">
+        <a href="/admin" className="fw-secondary-button mb-4 max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+          if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (dirtyReviews.current.size > 0) {
+            event.preventDefault();
+            setRequestedChange({ kind: 'leave' });
+          }
+        }}><ArrowLeft size={16} aria-hidden="true" />Back to admin workspace</a>
         <header className="fw-admin-header">
           <div><p className="fw-eyebrow">WordWeft administration</p><h1>Founding Writer applications</h1><p>Review each story proposal, keep private notes and move the application to Pending, Accepted or Rejected.</p></div>
           <button className="fw-secondary-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" type="button" aria-disabled={loading || refreshingFromHeader || undefined} aria-busy={loading || refreshingFromHeader || undefined} onClick={chooseRefresh}><RefreshCw size={16} aria-hidden="true" /> {refreshingFromHeader ? 'Refreshing…' : 'Refresh'}</button>
@@ -498,14 +506,17 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
           <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
         </div>}
         <ConfirmDialog isOpen={requestedChange !== null}
-          title={requestedChange?.kind === 'refresh' ? 'Refresh with unsaved review edits?' : 'Discard unsaved review edits?'}
+          title={requestedChange?.kind === 'refresh' ? 'Refresh with unsaved review edits?'
+            : requestedChange?.kind === 'leave' ? 'Leave with unsaved review edits?' : 'Discard unsaved review edits?'}
           message={requestedChange?.kind === 'refresh'
             ? 'If a review is no longer in this list after refreshing, its unsaved edits will be lost. Keep editing if you want to save first.'
+            : requestedChange?.kind === 'leave' ? 'Returning to the admin workspace will discard unsaved review notes and status selections. Keep editing if you want to save first.'
             : `Changing the filter will discard unsaved notes and status selections in this list. ${dirtyReviews.current.size.toLocaleString()} ${dirtyReviews.current.size === 1 ? "review has" : "reviews have"} unsaved changes. Save a review first if you want to keep those changes.`}
-          cancelLabel="Keep editing" confirmLabel={requestedChange?.kind === 'refresh' ? 'Refresh anyway' : 'Discard and switch'} tone={requestedChange?.kind === 'refresh' ? 'primary' : 'warning'}
+          cancelLabel="Keep editing" confirmLabel={requestedChange?.kind === 'refresh' ? 'Refresh anyway' : requestedChange?.kind === 'leave' ? 'Discard and leave' : 'Discard and switch'} tone={requestedChange?.kind === 'refresh' ? 'primary' : 'warning'}
           onCancel={() => setRequestedChange(null)} onConfirm={() => {
             if (requestedChange?.kind === 'filter') applyFilter(requestedChange.value);
             else if (requestedChange?.kind === 'refresh') refreshApplications();
+            else if (requestedChange?.kind === 'leave') navigatePath('/admin');
             setRequestedChange(null);
           }} />
       </div>
