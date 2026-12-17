@@ -778,8 +778,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                 const knownPosition = ownedChapters.findIndex(chapter => chapter.id === row.chapterId);
                                                 const hasUnmeasuredLaterRelease = knownPosition >= 0
                                                     && ownedChapters.slice(knownPosition + 1).some(chapter => chapter.status === 'published');
-                                                const storyTitle = storyOptions.find(story => story.bookId === row.bookId)?.title
-                                                    || (typeof ownedTitle === 'string' && ownedTitle.trim()) || 'Story unavailable';
+                                                const storyTitle = analyticsReadableTitle(storyOptions.find(story => story.bookId === row.bookId)?.title)
+                                                    || analyticsReadableTitle(ownedTitle) || 'Story unavailable';
                                                 const nextChapter = knownPosition >= 0 ? ownedChapters[knownPosition + 1] : undefined;
                                                 const nextIsPrivate = nextChapter?.status === 'draft';
                                                 const nextIsScheduled = nextChapter?.status === 'scheduled';
