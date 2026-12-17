@@ -1310,6 +1310,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         (shelf.visibility === 'PUBLIC' && book?.publicationStatus === 'published');
     const newlySelectedPublicShelves = customShelves.filter(shelf => shelf.visibility === 'PUBLIC'
         && selectedShelfIds.has(shelf.id) && !shelf.books.some(book => book.id === bookId));
+    const newlySelectedPublicShelfIds = new Set(newlySelectedPublicShelves.map(shelf => shelf.id));
     const normalizeShelfSearch = (value: string) => value
         .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
         .toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
@@ -2776,7 +2777,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                                     />
                                     <span className="font-sans font-medium text-text-rich dark:text-dark-text-rich flex-1"><bdi dir="auto" className="[overflow-wrap:anywhere]">{shelf.name}</bdi><small className="block text-xs">{shelf.visibility === 'PUBLIC' ? (canAddStoryToShelf(shelf) ? 'Public · On your profile' : 'Public · Only published stories can be added')
                                         : shelf.visibility === 'PRIVATE' ? 'Private · Only you'
-                                        : canAddStoryToShelf(shelf) ? 'Visibility unavailable' : 'Visibility unavailable · Can’t add this story'}</small>{shelf.id === revealedCreatedShelfId && <small className="block text-xs text-accent">New shelf · Shown outside your search</small>}</span>
+                                        : canAddStoryToShelf(shelf) ? 'Visibility unavailable' : 'Visibility unavailable · Can’t add this story'}</small>{shelf.id === revealedCreatedShelfId && <small className="block text-xs text-accent">New shelf · Shown outside your search</small>}{newlySelectedPublicShelfIds.has(shelf.id) && <small className="block text-xs font-semibold text-text-body dark:text-dark-text-body">This story will appear on your public profile after you save.</small>}</span>
                                     <span className="text-xs text-gray-400 bg-gray-100 dark:bg-dark-border px-2 py-0.5 rounded-full">{distinctShelfBookCount(shelf).toLocaleString()} {distinctShelfBookCount(shelf) === 1 ? 'book' : 'books'}</span>
                                 </label>
                             ))}

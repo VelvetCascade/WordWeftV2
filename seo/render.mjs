@@ -488,6 +488,8 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       ? `<a class="seo-recovery-browse" href="/search?q=${h(encodeURIComponent(catalogDisplayLabel(route.value)))}"><span>Search for <bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi></span></a>` : '';
     const recoveryLinks = status === 404
       ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${browseLink}${collectionSearch}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
+      : status === 503 && route.kind === 'catalog' && route.path === '/category' && route.page === 1
+        ? '<nav class="seo-story-actions" aria-label="Other ways to recover"><a class="seo-recovery-browse" href="/read-online">Open the reading guide</a><a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>'
       : canRetry && chapterListPath
         ? `<nav class="seo-story-actions" aria-label="Other ways to recover"><a class="seo-recovery-browse" href="${h(chapterListPath)}">View published chapters</a>${browseLink}</nav>`
         : browseLink;
