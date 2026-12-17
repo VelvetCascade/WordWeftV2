@@ -39,6 +39,7 @@ function CatalogByline({ book, onOpen }: {
 }
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
+    const route = parseRoute(path);
     const [data, setData] = useState<any>(null);
     const [error, setError] = useState<false | "load" | "wrong-page" | "unconfirmed-empty">(false);
     const [retry, setRetry] = useState(0);
@@ -160,7 +161,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         return () => cancelAnimationFrame(frame);
     }, [data, path]);
     useEffect(() => {
-        if (data?.loadedCatalogPath !== path || !isCurrentHistoryTraversal()) return;
+        if ((route.page !== 0 && data?.loadedCatalogPath !== path) || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftCatalogPaginationReturn;
         if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || (saved.control !== 'page-number' && saved.control !== 'page-submit' && typeof saved.href !== 'string')) return;
@@ -183,8 +184,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             }
         });
         return () => cancelAnimationFrame(frame);
-    }, [data, path]);
-    const route = parseRoute(path);
+    }, [data, path, route.page]);
     useEffect(() => {
         if (route.page === 0) return;
         const controller = new AbortController();
@@ -288,7 +288,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             {route.page === 0 ? <section className="wv-empty wv-catalog-invalid-page"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
-                <a href={route.path} className="wv-button wv-button-primary">Go to first page <ArrowRight size={18} /></a>
+                <a href={route.path} data-catalog-recovery-link onClick={rememberEmptyRecoveryLink} className="wv-button wv-button-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Go to first page <ArrowRight size={18} /></a>
             </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the catalogue"}.</h2><p id="public-catalogue-load-explanation" className="max-[480px]:!mb-1">{error === 'wrong-page' ? 'WordWeft returned the wrong page. Try again to load the requested results.' : error === 'unconfirmed-empty' ? 'WordWeft couldn’t confirm whether there are stories on this page.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error public-catalogue-load-explanation" data-catalog-retry onClick={event => { focusedRetryMessage.current = null;
                     retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
