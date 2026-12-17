@@ -931,11 +931,11 @@ const chapterViews = (count: unknown) => {
     return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'view' : 'views'}` : 'Views unavailable';
 };
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, chapterNumbersUnconfirmed?: boolean, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, chapterNumbersUnconfirmed = false, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
-    typeof chapter.id !== 'string' || !chapter.id.trim() ? <div className="ww-manage-chapter-card rounded-lg border p-4">
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, chapterNumbersUnconfirmed?: boolean, hasAmbiguousAddress?: boolean, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, chapterNumbersUnconfirmed = false, hasAmbiguousAddress = false, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
+    hasAmbiguousAddress || typeof chapter.id !== 'string' || !chapter.id.trim() ? <div className="ww-manage-chapter-card rounded-lg border p-4">
         <p className="text-xs text-text-body dark:text-dark-text-body">{chapterNumbersUnconfirmed ? 'Chapter number unavailable' : `Chapter ${(index + 1).toLocaleString()}`}</p>
         <h4 dir="auto" tabIndex={-1} data-unopenable-chapter-result aria-describedby={`studio-chapter-no-address-${index}`} className="my-1 rounded-sm font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</h4>
-        <p id={`studio-chapter-no-address-${index}`} className="text-sm text-text-body dark:text-dark-text-body">Chapter address unavailable. This chapter can’t be opened or changed here.</p>
+        <p id={`studio-chapter-no-address-${index}`} className="text-sm text-text-body dark:text-dark-text-body">{hasAmbiguousAddress ? 'More than one chapter uses this address. This chapter can’t be opened or changed here.' : 'Chapter address unavailable. This chapter can’t be opened or changed here.'}</p>
     </div> :
     <div className="ww-manage-chapter-card ww-arrive-quiet flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-dark-surface rounded-lg border dark:border-dark-border group hover:border-accent/30 transition-colors gap-4">
         <div className="ww-manage-chapter-main flex items-center gap-4">
@@ -1280,7 +1280,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
     // Derived state
     const listedChapterAddresses = book?.chapters.map(chapter => typeof chapter.id === 'string' ? chapter.id.trim() : '') ?? [];
-    const canVerifyChapterOrder = !chapterRosterIncomplete && listedChapterAddresses.every(Boolean) && new Set(listedChapterAddresses).size === listedChapterAddresses.length;
+    const seenChapterAddresses = new Set<string>();
+    const duplicateChapterAddresses = new Set<string>();
+    for (const address of listedChapterAddresses) {
+        if (!address) continue;
+        if (seenChapterAddresses.has(address)) duplicateChapterAddresses.add(address);
+        seenChapterAddresses.add(address);
+    }
+    const canVerifyChapterOrder = !chapterRosterIncomplete && listedChapterAddresses.every(Boolean) && duplicateChapterAddresses.size === 0;
     const publishedChapterCount = book?.chapters.filter(c => c.status === 'published').length || 0;
     const isBookPublished = book?.publicationStatus === 'published';
     const hasConfirmedStoryStatus = isBookPublished || book?.publicationStatus === 'draft';
@@ -1963,10 +1970,12 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         }}>
                             {book.chapters.length > 0 ? visibleChapters.map((chapter) => {
                                 const index = book.chapters.indexOf(chapter);
+                                const hasAmbiguousAddress = duplicateChapterAddresses.has(listedChapterAddresses[index]);
                                 return (
                                 <ChapterListItem
-                                    key={chapter.id}
+                                    key={hasAmbiguousAddress ? `ambiguous:${index}` : `chapter:${chapter.id}`}
                                     chapter={chapter}
+                                    hasAmbiguousAddress={hasAmbiguousAddress}
                                     bookId={book.id}
                                     canSharePublicly={isBookPublished}
                                     index={index} chapterNumbersUnconfirmed={!canVerifyChapterOrder}

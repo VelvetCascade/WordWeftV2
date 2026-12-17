@@ -211,16 +211,28 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
       </div>
       {isLoading && !currentBooks.length && !retryRequested && <p role="status" className="mt-2 text-center text-xs text-[var(--ww-muted)]">Loading featured books…</p>}
       {staticOnly && available.length > 1 && <div className="mt-2 text-start">
-        {available.filter(group => group !== activeGroup).map(group => <details key={group}>
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
-            Featured {group}
-          </summary>
-          <ul className="mb-2 ps-5">
-            {catalog[group].map(book => <li key={book.id}>
-              <a className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={`/book/${encodeURIComponent(book.id)}`}><bdi dir="auto">{getStoryDisplayTitle(book)}</bdi></a>
-            </li>)}
-          </ul>
-        </details>)}
+        {available.filter(group => group !== activeGroup).map(group => {
+          const rows = catalog[group].map(book => ({
+            id: book.id,
+            title: getStoryDisplayTitle(book),
+            author: typeof book.author?.name === 'string' ? decodeDisplayEntities(book.author.name).trim() : '',
+          }));
+          return <details key={group}>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2">
+              Featured {group}
+            </summary>
+            <ul className="mb-2 ps-5">
+              {rows.map((book, index) => {
+                const peerTitles = rows.filter(other => other.id !== book.id && other.title === book.title);
+                const needsByline = peerTitles.length > 0 && book.author;
+                const needsPosition = peerTitles.some(other => other.author === book.author);
+                return <li key={book.id}>
+                  <a className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={`/book/${encodeURIComponent(book.id)}`}><span><bdi dir="auto">{book.title}</bdi>{needsByline && <> by <bdi dir="auto">{book.author}</bdi></>}{needsPosition && <> (featured book {(index + 1).toLocaleString()})</>}</span></a>
+                </li>;
+              })}
+            </ul>
+          </details>;
+        })}
       </div>}
       {!staticOnly && !isLoading && available.length > 1 && (
         <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1" onKeyDown={event => {
