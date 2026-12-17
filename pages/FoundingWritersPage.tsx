@@ -444,7 +444,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
               {!staticOnly && <p>Complete the form below. Fields marked <span aria-hidden="true">*</span><span className="sr-only">with an asterisk</span> are required.</p>}
             </div>
 
-            {staticOnly ? <p>Enable JavaScript to fill in, review and send your application.</p> : submitted ? (
+            {staticOnly ? <div><p>Enable JavaScript to fill in, review and send your application.</p><a className="fw-secondary-button mt-3" href="#founding-writers-questions">Get help with applying</a></div> : submitted ? (
               <div className="fw-success" role="status" aria-live="polite">
                 <span className="fw-success-icon"><Check size={26} /></span>
                 <h3 ref={receiptHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Application received</h3>
@@ -730,7 +730,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
 
         <section className="fw-contact-section">
           <div className="fw-content-shell">
-            <h2>Questions or writer referrals</h2>
+            <h2 id="founding-writers-questions" tabIndex={-1} className="scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Questions or writer referrals</h2>
             <p>Email us if you have a question or know another writer who may be interested. Suggestions about the platform are welcome.</p>
             <a className="block w-fit max-w-full min-h-[44px] content-center [overflow-wrap:anywhere]" href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com<span className="sr-only"> (Founding Writers questions)</span></a>
           </div>
