@@ -48,7 +48,15 @@ export function removeEditorBlockFormatting(state: EditorState, name: string) {
     let position = from;
     const collect = (node: ProseNode, oldPosition: number) => {
         if (node.isTextblock && (node.type.name === name || !node.type.isInGroup('block'))) {
-            const paragraph = state.schema.nodes.paragraph.create(null, node.content);
+            const hardBreak = state.schema.nodes.hardBreak;
+            const lines = node.type.name === 'codeBlock' && hardBreak ? node.textContent.split('\n') : null;
+            // A normal paragraph folds raw newlines in reader HTML. Explicit breaks
+            // preserve the intended lines and occupy the same document positions.
+            const content = lines ? lines.flatMap((line, index) => [
+                ...(index ? [hardBreak.create()] : []),
+                ...(line ? [state.schema.text(line)] : []),
+            ]) : node.content;
+            const paragraph = state.schema.nodes.paragraph.create(null, content);
             parts.push({ node: paragraph, oldPosition, newPosition: position }); position += paragraph.nodeSize;
         } else if (node.type.isInGroup('block') && (node.type.name !== name || (name === 'blockquote' && oldPosition !== from))) {
             // Unwrap the selected quote, not separate quotes nested within it.

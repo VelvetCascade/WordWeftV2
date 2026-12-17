@@ -139,6 +139,14 @@
   column-gap: 6px;
 }
 
+/* The HTML-first WordWeft home link should have the same mobile height as its neighbors. */
+@media (max-width: 700px), (pointer: coarse) {
+  .ww-app > .seo-static-nav > .v2-brand {
+    min-block-size: 44px;
+  }
+}
+
+
 .ww-app > .seo-static-menu {
   display: none;
 }

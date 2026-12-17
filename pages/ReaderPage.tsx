@@ -1523,6 +1523,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const storyDisplayTitle = getStoryDisplayTitle(book);
     const chapter = book?.chapters[currentChapterIndex];
+    const chapterProgressSyncAvailable = chapter?.status === 'published';
     const quoteChapterId = chapter?.id;
     const updateQuoteSelection = useCallback(() => {
         if (!quoteChapterId || !contentRef.current) return;
@@ -2157,7 +2158,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const saveProgress = useCallback((observe = true) => {
         if (!currentUser || !book || !chapter || chapterContent?.access !== 'FULL') return;
         if (observe && activeChapterRef.current === chapter.id) observeProgress();
-        if (pauseProgressWrites.current.has(chapter.id)) return;
+        if (chapter.status !== 'published' || pauseProgressWrites.current.has(chapter.id)) return;
         const observation = observedProgressRef.current.get(chapter.id);
         if (!observation?.dirty) return;
         const { progress, scrollPosition, revision } = observation;
@@ -2196,7 +2197,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (latest) latest.dirty = true;
             if (stillHere()) setProgressSaveState('error');
         });
-    }, [currentUser?.id, book, chapter?.id, currentChapterIndex, chapterContent?.access, observeProgress, onUserUpdate, readingProfileScope]);
+    }, [currentUser?.id, book, chapter?.id, currentChapterIndex, chapterContent?.access, chapter?.status, observeProgress, onUserUpdate, readingProfileScope]);
 
     useEffect(() => {
         const updated = (event: Event) => {
@@ -4026,12 +4027,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <p className="reader-copyright">{writerName ? <>Story by <bdi dir="auto" className="[overflow-wrap:anywhere]">{writerName}</bdi>.</> : 'Author unavailable.'}</p>
                     <a href={discussLink(book.id, chapter.id, Boolean(writerId && currentUser?.id === writerId))} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline max-[720px]:min-h-11 max-[720px]:underline max-[720px]:underline-offset-4"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                 </section> : null}
-                {chapterContent.access === 'FULL' && <div className="reader-save-status" onFocusCapture={revealFocusedReaderAction}>{!currentUser ? <button type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => handleAuthenticate('login')}>Sign in to save your reading place</button> : <span id="reader-saved-place-status" role="status" aria-atomic="true" ref={progressStatusLabel} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(progressLoadState === 'loading' || progressLoadState === 'retrying') ? 'Checking your saved reading place…' : progressLoadState !== 'idle' ? 'Your saved place couldn’t load. Reading stays available here.' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Your place hasn’t synced yet.' : 'Your reading place syncs as you read'}</span>}{(progressLoadState === 'error' || progressLoadState === 'retrying') ? <button type="button" aria-describedby="reader-saved-place-status" aria-busy={progressLoadState === 'retrying' || undefined} aria-disabled={progressLoadState === 'retrying' || undefined} onClick={event => {
+                {chapterContent.access === 'FULL' && <div className="reader-save-status" onFocusCapture={revealFocusedReaderAction}>{!currentUser ? <button type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => handleAuthenticate('login')}>Sign in to save your reading place</button> : <span id="reader-saved-place-status" role="status" aria-atomic="true" ref={progressStatusLabel} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(progressLoadState === 'loading' || progressLoadState === 'retrying') ? 'Checking your saved reading place…' : progressLoadState !== 'idle' ? 'Your saved place couldn’t load. Reading stays available here.' : !chapterProgressSyncAvailable ? 'Your reading place won’t sync until this chapter’s release is confirmed.' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Your place hasn’t synced yet.' : 'Your reading place syncs as you read'}</span>}{(progressLoadState === 'error' || progressLoadState === 'retrying') ? <button type="button" aria-describedby="reader-saved-place-status" aria-busy={progressLoadState === 'retrying' || undefined} aria-disabled={progressLoadState === 'retrying' || undefined} onClick={event => {
                     if (!retryLoadProgress.current || progressLoadState === 'retrying') return;
                     keyboardProgressRetry.current = event.detail === 0 ? event.currentTarget : null;
                     setProgressLoadState('retrying');
                     void retryLoadProgress.current();
-                }}>{progressLoadState === 'retrying' ? 'Loading saved place…' : 'Retry loading saved place'}</button> : progressSaveState === 'error' && <button type="button" aria-describedby="reader-saved-place-status" onClick={event => {
+                }}>{progressLoadState === 'retrying' ? 'Loading saved place…' : 'Retry loading saved place'}</button> : chapterProgressSyncAvailable && progressSaveState === 'error' && <button type="button" aria-describedby="reader-saved-place-status" onClick={event => {
                     const observation = observedProgressRef.current.get(chapter.id);
                     if (observation) observation.dirty = true;
                     if (event.detail === 0 && document.activeElement === event.currentTarget) progressStatusLabel.current?.focus({ preventScroll: true });

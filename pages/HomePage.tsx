@@ -661,6 +661,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const [rankedGenresError, setRankedGenresError] = useState('');
   const [genresAttempt, setGenresAttempt] = useState(0);
   const [unavailableGenreArt, setUnavailableGenreArt] = useState<Set<string>>(() => new Set());
+  const [retryingGenreArt, setRetryingGenreArt] = useState<ReadonlySet<string>>(new Set());
   const [genreArtworkAttempts, setGenreArtworkAttempts] = useState<Record<string, number>>({});
   const genresHeading = useRef<HTMLHeadingElement>(null);
   const rankedGenreRetryButton = useRef<HTMLButtonElement>(null);
@@ -1133,7 +1134,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   })).values());
   const failedGenreArtwork = featuredArtwork.filter(artwork => unavailableGenreArt.has(artwork.file));
   const retryGenreArtwork = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (!failedGenreArtwork.length) return;
+    if (!failedGenreArtwork.length || retryingGenreArt.size) return;
     const files = new Set(failedGenreArtwork.map(artwork => artwork.file));
     if (event.detail === 0 && document.activeElement === event.currentTarget) {
       const firstAffected = featuredGenres.findIndex(genre => {
@@ -1149,7 +1150,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       for (const file of files) versions[file] = (versions[file] ?? 0) + 1;
       return versions;
     });
-    setUnavailableGenreArt(current => new Set([...current].filter(file => !files.has(file))));
+    setRetryingGenreArt(files);
   };
   const spotlight = books[0]?.author;
   const spotlightName = typeof spotlight?.name === 'string' ? decodeDisplayEntities(spotlight.name).trim() : '';
@@ -1207,20 +1208,31 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       {genresAttempt > 0 && !rankedGenresLoading && !rankedGenresError && !featuredGenres.length && <p role="status">No featured genres yet.</p>}
       <div ref={genreStrip} className="v2-genre-strip">{featuredGenres.map((genre, index) => {
         const preferredArt = getGenreArtwork(genre.readableName);
-        const art = preferredArt && !unavailableGenreArt.has(preferredArt.file) ? preferredArt : null;
-        return <a ref={index === 0 ? firstRecoveredGenre : undefined} className={`v2-genre-tile ww-arrive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${art ? '' : 'v2-genre-tile-unillustrated'}`} data-home-genre={genre.name} href={`/genre/${encodeURIComponent(genre.name)}`} key={genre.name} onClick={event => {
+        const retryingArt = !!preferredArt && retryingGenreArt.has(preferredArt.file);
+        const fallbackArt = !preferredArt || unavailableGenreArt.has(preferredArt.file);
+        const art = preferredArt && (!fallbackArt || retryingArt) ? preferredArt : null;
+        const finishArtworkRetry = () => {
+          if (retryingArt && art) setRetryingGenreArt(current => new Set([...current].filter(file => file !== art.file)));
+        };
+        return <a ref={index === 0 ? firstRecoveredGenre : undefined} className={`v2-genre-tile ww-arrive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${fallbackArt ? 'v2-genre-tile-unillustrated' : ''}`} data-home-genre={genre.name} href={`/genre/${encodeURIComponent(genre.name)}`} key={genre.name} onClick={event => {
           rememberGenreTile(event, genre.name);
           trackEvent('navigation','genre_card_click',genre.name);
         }}>
-          {art ? <img src={genreArtworkAttempts[art.file] ? `${art.file}?retry=${genreArtworkAttempts[art.file]}` : art.file} alt="" loading="lazy" onError={() => {
+          {art ? <img src={genreArtworkAttempts[art.file] ? `${art.file}?retry=${genreArtworkAttempts[art.file]}` : art.file} alt="" loading={retryingArt ? 'eager' : 'lazy'} className={retryingArt ? 'opacity-0' : undefined} onLoad={() => {
+            if (!retryingArt) return;
+            setUnavailableGenreArt(current => new Set([...current].filter(file => file !== art.file)));
+            finishArtworkRetry();
+          }} onError={() => {
             setUnavailableGenreArt(previous => previous.has(art.file) ? previous : new Set(previous).add(art.file));
-          }} style={art.position ? { objectPosition: art.position } : undefined} /> : <i aria-hidden="true">{firstGenreSymbol(genre.readableName)}</i>}
+            finishArtworkRetry();
+          }} style={art.position ? { objectPosition: art.position } : undefined} /> : null}
+          {fallbackArt && <i aria-hidden="true">{firstGenreSymbol(genre.readableName)}</i>}
           <span><bdi dir="auto">{genre.readableName}</bdi><small>{Number.isSafeInteger(genre.bookCount) && genre.bookCount >= 0 ? `${genre.bookCount.toLocaleString()} ${genre.bookCount === 1 ? 'story' : 'stories'}` : 'Story count unavailable'}</small></span>
         </a>;
       })}</div>
       {!!failedGenreArtwork.length && <div className="mt-3 flex flex-wrap items-center gap-2">
-        <p id="home-genre-art-unavailable" className="text-sm text-text-body dark:text-dark-text-body" role="status">Some genre artwork couldn’t load. You can still browse the genres.</p>
-        <button type="button" className="v2-button secondary min-h-11" aria-describedby="home-genre-art-unavailable" onClick={retryGenreArtwork}>Retry genre artwork</button>
+        <p id="home-genre-art-unavailable" className="text-sm text-text-body dark:text-dark-text-body" role="status">{retryingGenreArt.size ? "Retrying genre artwork. You can still browse the genres." : "Some genre artwork couldn’t load. You can still browse the genres."}</p>
+        <button type="button" className="v2-button secondary min-h-11" aria-describedby="home-genre-art-unavailable" aria-disabled={retryingGenreArt.size > 0 || undefined} aria-busy={retryingGenreArt.size > 0 || undefined} onClick={retryGenreArtwork}>{retryingGenreArt.size ? "Retrying genre artwork…" : "Retry genre artwork"}</button>
       </div>}
       {!!featuredArtwork.length && <details className="v2-artwork-credits" onKeyDown={event => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;

@@ -289,6 +289,20 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     : draftCircleUnconfirmed ? 'Previous circle not confirmed'
     : directoryState === 'loading' ? 'Checking your draft’s circle…' : 'Couldn’t check your draft’s circle';
   const circlePicker = useRef<HTMLSelectElement>(null);
+  const circleFormatNoticeId = useId();
+  const [circleFormatProposal, setCircleFormatProposal] = useState<{ circleId: string; type: PostType } | null>(null);
+  const proposedCircle = circles.find(circle => circle.id === circleFormatProposal?.circleId);
+  const pendingCircleFormat = proposedCircle && circleFormatProposal && selectedCircle && !draftCircleBlocked
+    ? circleFormatProposal : null;
+  const focusCirclePicker = () => {
+    const picker = circlePicker.current;
+    picker?.focus({ preventScroll: true });
+    if (picker) {
+      const pane = picker.closest<HTMLElement>('.community-modal');
+      if (pane) revealPlanningFieldFeedback(picker, picker.id,
+        { element: pane, stickyStart: '.community-modal-header' });
+    }
+  };
   const circleCheckStatus = useRef<HTMLDivElement>(null);
   const circleRetryButton = useRef<HTMLButtonElement>(null);
   const pendingCircleRetryFocus = useRef<{ trigger: HTMLButtonElement; waiting: boolean } | null>(null);
@@ -318,6 +332,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   };
   const changeFormat = (type: PostType, circleId = draft.circleId) => {
     if (draftCircleUnverified) return;
+    setCircleFormatProposal(null);
     if (type !== draft.type) {
       setLinkedChoice(null);
       setPollPasteWarningIndex(null);
@@ -406,7 +421,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     return () => { controller.abort(); window.clearTimeout(timeout); };
   }, [query, draft.type, bookId, editing, lookupAttempt, lookupOverLimit]);
   const submit = async (event: React.FormEvent) => {
-    event.preventDefault(); if (pending || draftCircleBlocked || chapterAttachmentBlocked || unconfirmedCircleId) return;
+    event.preventDefault(); if (pending || draftCircleBlocked || chapterAttachmentBlocked || unconfirmedCircleId || pendingCircleFormat) return;
     const keyboard = (event.nativeEvent as SubmitEvent).submitter?.matches(':focus-visible') ?? false;
     const validation = validatePost(editing ? { ...draft, attachment: { owned: draft.type === 'RELEASE' } as AttachmentChoice } : draft);
     // Editing changes text and warnings, not the published poll options or attachment.
@@ -462,7 +477,23 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           onRetryDirectory();
         }}>Retry circles</button>}
       </div>}
-      {!editing && <><label className="community-field">Circle<select ref={circlePicker} aria-label="Circle" aria-describedby={draftCircleBlocked ? draftCircleNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE'; changeFormat(type, event.target.value); setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
+      {!editing && <><label className="community-field">Circle<select ref={circlePicker} id={`${circleFormatNoticeId}-picker`} aria-label="Circle" aria-describedby={draftCircleBlocked ? draftCircleNoticeId : pendingCircleFormat ? circleFormatNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE';
+        if (circle && selectedCircle && !draftCircleBlocked && type !== draft.type) {
+          setCircleFormatProposal({ circleId: circle.id, type });
+          const picker = event.currentTarget;
+          const pane = picker.closest<HTMLElement>('.community-modal');
+          if (pane) revealPlanningFieldFeedback(picker, circleFormatNoticeId, { element: pane, stickyStart: '.community-modal-header' });
+        } else {
+          changeFormat(type, event.target.value);
+        }
+        setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
+      {pendingCircleFormat && proposedCircle && <div className="community-publish-audience">
+        <p id={circleFormatNoticeId} role="status">Moving to <bdi dir="auto">{proposedCircle.name}</bdi> changes this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]}.{draft.type === 'POLL' && ' This format won’t post your poll options.'}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="community-button min-h-11" onClick={() => { setCircleFormatProposal(null); focusCirclePicker(); }}>Keep current circle and format</button>
+          <button type="button" aria-describedby={circleFormatNoticeId} className="community-button min-h-11" onClick={() => { changeFormat(pendingCircleFormat.type, pendingCircleFormat.circleId); focusCirclePicker(); }}>Move and use {POST_LABELS[pendingCircleFormat.type]}</button>
+        </div>
+      </div>}
       <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" data-post-format={type} aria-pressed={draft.type === type} className="inline-flex items-center gap-1.5" data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={event => {
         if (!allowed.includes(type)) {
           setFormatHelp(type);
@@ -707,10 +738,10 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         : editing ? 'The original circle is unavailable.' : 'Choose where your conversation belongs before publishing.'}</p>
       </fieldset>
       <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button ref={publishButton} type="submit" onClick={event => {
-        if (pending || unconfirmedCircleId) { event.preventDefault(); return; }
+        if (pending || unconfirmedCircleId || pendingCircleFormat) { event.preventDefault(); return; }
         const active = document.activeElement;
         if (event.detail === 0 && active instanceof HTMLInputElement && active.form === event.currentTarget.form) event.preventDefault();
-      }} className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={pending || !!unconfirmedCircleId || undefined} aria-busy={pending || undefined} aria-describedby={[audienceId, chapterAttachmentBlocked ? chapterCheckNotice : undefined, unconfirmedCircleId ? unconfirmedNoticeId : undefined].filter(Boolean).join(' ')} disabled={bodyOverLimit > 0 || draftCircleBlocked || chapterAttachmentBlocked}>{pending ? editing ? 'Saving changes…' : 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
+      }} className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={pending || !!unconfirmedCircleId || !!pendingCircleFormat || undefined} aria-busy={pending || undefined} aria-describedby={[audienceId, chapterAttachmentBlocked ? chapterCheckNotice : undefined, unconfirmedCircleId ? unconfirmedNoticeId : undefined, pendingCircleFormat ? circleFormatNoticeId : undefined].filter(Boolean).join(' ')} disabled={bodyOverLimit > 0 || draftCircleBlocked || chapterAttachmentBlocked}>{pending ? editing ? 'Saving changes…' : 'Publishing…' : editing ? 'Save changes' : 'Publish post'}</button></div>
     </form>
   </CommunityModal>;
 };

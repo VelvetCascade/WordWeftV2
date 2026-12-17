@@ -543,9 +543,11 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         render: () => {
             let component: any;
             let popup: any;
+            let dismissed = false;
 
             return {
                 onStart: (props: any) => {
+                    dismissed = false;
                     component = new ReactRenderer(MentionList, {
                         props,
                         editor: props.editor,
@@ -568,9 +570,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 },
                 onKeyDown(props: any) {
                     if (props.event.key === 'Escape') {
-                        popup[0].hide();
+                        dismissed = true;
+                        popup?.[0]?.hide();
                         return true;
                     }
+                    // An explicitly dismissed picker must never consume writing keys.
+                    if (dismissed) return false;
                     return component.ref?.onKeyDown(props);
                 },
                 onExit() {
