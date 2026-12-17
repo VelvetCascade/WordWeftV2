@@ -172,7 +172,7 @@ ul.seo-preview-list { list-style:disc; }
 .report-notes > span small { margin-left: 5px; font-weight: 500; }
 .report-notes textarea { width: 100%; padding: 12px; color: var(--ww-ink); background: var(--ww-canvas); border: 1px solid var(--ww-line); border-radius: 11px; resize: vertical; }
 .report-notes > small { margin-top: 5px; text-align: right; }
-.report-privacy { margin-top: 15px; color: var(--ww-muted); font-family: 'Rubik', sans-serif; font-size: 0.58rem; line-height: 1.6; }
+.report-privacy { margin-top: 15px; color: var(--ww-muted); font-family: 'Rubik', sans-serif; font-size: 0.8125rem; line-height: 1.6; }
 .report-error { margin-top: 12px; color: #a13737; font-size: 0.7rem; }
 .report-modal .report-error:focus { outline: 2px solid currentColor; outline-offset: 3px; }
 .report-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
