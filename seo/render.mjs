@@ -321,8 +321,8 @@ const chapterPreviewParagraphs = content => {
   const chunks = tree.flatMap(node => project(node, notes));
   return changed ? renderChunks(chunks) + renderNotes(notes) : paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
 };
-const links = (values, kind) => [...new Set(catalogTextValues(values).map(value => value.trim()))]
-  .map(value => `<a dir="auto" href="/${kind}/${segment(value)}">${h(catalogDisplayLabel(value))}</a>`).join(' ');
+const links = (values, kind, anchorClass = '') => [...new Set(catalogTextValues(values).map(value => value.trim()))]
+  .map(value => `<a dir="auto"${anchorClass ? ` class="${h(anchorClass)}"` : ''} href="/${kind}/${segment(value)}">${h(catalogDisplayLabel(value))}</a>`).join(' ');
 const cardByline = book => {
   const author = publicBookAuthor(book);
   const id = author?.id;
@@ -403,7 +403,13 @@ export function renderPublicBody(route, data) {
       ? `<p><a class="seo-chapter-jump" href="${h(retryPath)}" aria-describedby="seo-catalogue-partial">Retry missing stories on this page</a></p>`
       : '';
     const isBrowseHome = route.path === '/category' && route.page === 1;
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
+    // The HTML-first catalogue has no interactive filter menu. Provide
+    // routes for genres represented in these results without guessing counts.
+    const pageGenres = isBrowseHome ? [...new Set(data.books.flatMap(book => catalogTextValues(book.genres)))].slice(0, 8) : [];
+    const genreShortcuts = pageGenres.length > 1
+      ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
+      : '';
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p></header>${retryMissing}${genreShortcuts}${bookCards(data.books)}${data.books.length ? '' : '<p>There are no published stories here yet.</p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');

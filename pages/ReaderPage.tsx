@@ -75,7 +75,7 @@ const handleChapterListKeys = (event: React.KeyboardEvent<HTMLElement>) => {
             target.scrollIntoView({ block: 'nearest' });
         };
 const knownChapterTitle = (title: unknown) => typeof title === 'string' ? decodeDisplayEntities(title).trim() : '';
-const contentsChapterTitle = (title: unknown) => knownChapterTitle(title) || 'Untitled chapter';
+const contentsChapterTitle = (title: unknown, activeTitle?: unknown) => knownChapterTitle(title) || knownChapterTitle(activeTitle) || 'Untitled chapter';
 const readerAccessUnconfirmed = (value: unknown) => value !== undefined && value !== 'FULL' && value !== 'PREVIEW' && value !== 'SIGN_IN';
 const visibleChapterNodes = (nodes: DOMNode[]): boolean => nodes.some(node => {
     if (node.type === 'text') return Boolean(node.data.replace(/[\u200B\uFEFF]/gu, '').trim());
@@ -1558,6 +1558,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const chapterDisplayTitle = knownChapterTitle(chapter?.title)
         || (chapter && chapterContent?.chapterId === chapter.id ? knownChapterTitle(chapterContent.chapterTitle) : '')
         || (chapter ? (book?.chapterRosterIncomplete ? 'Untitled chapter' : `Chapter ${(currentChapterIndex + 1).toLocaleString()}`) : '');
+    const readerContentsTitle = (entry: Pick<Chapter, 'id' | 'title'>) => contentsChapterTitle(entry.title,
+        chapterContent?.chapterId === entry.id ? chapterContent.chapterTitle : undefined);
     const outlineChapterList = useRef<HTMLElement>(null);
     const outlineJumpButton = useRef<HTMLButtonElement>(null);
     const [outlineOverflows, setOutlineOverflows] = useState(false);
@@ -2604,7 +2606,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const missingExplicitOrdinal = explicitOrdinal && !book.chapterRosterIncomplete && !Number.isNaN(chapterNumber) && !exactOrdinal;
         const matches = book.chapters.map((chapter, index) => ({ chapter, index })).filter(({chapter, index}) => {
             if (!query) return true;
-            const title = normalize(contentsChapterTitle(chapter.title));
+            const title = normalize(readerContentsTitle(chapter));
             const equivalentNumericTitle = !explicitOrdinal && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title)
                 && chapterSearchNumber(title, groupedChapterNumbers) === chapterNumber;
             if (missingExplicitOrdinal) return title === query;
@@ -2858,14 +2860,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             const ordinal = book.chapterRosterIncomplete ? null : chapterOrdinal.format(index + 1);
                             const label = <>
                                     <span className="reader-toc-number" aria-hidden="true">{completed ? '✓' : index === currentChapterIndex ? '•' : ordinal === null ? '—' : (index + 1).toLocaleString()}</span>
-                                    <span className="reader-toc-title"><span className="reader-toc-kicker">{ordinal === null ? "Chapter number unavailable" : `Chapter ${ordinal}`}</span><strong dir="auto">{contentsChapterTitle(chap.title)}</strong><small>{chap.status === 'published' && accessUnconfirmed && 'Access unconfirmed · '}{chap.status !== 'published' ? releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollPercent} read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? `Less than ${onePercent} read` : chapterProgress >= 89.5 ? `More than ${scrollPercentFormat.format(.89)} read` : `${scrollPercentFormat.format(chapterProgress / 100)} read` : !currentUser ? 'Progress not tracked' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unknown' : hasSavedPlace ? 'Saved place in this chapter' : invalidProgress ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
+                                    <span className="reader-toc-title"><span className="reader-toc-kicker">{ordinal === null ? "Chapter number unavailable" : `Chapter ${ordinal}`}</span><strong dir="auto">{readerContentsTitle(chap)}</strong><small>{chap.status === 'published' && accessUnconfirmed && 'Access unconfirmed · '}{chap.status !== 'published' ? releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released' : needsSignIn ? index === currentChapterIndex ? 'Sign in to read · You’re here' : 'Sign in to read' : previewOnly ? index === currentChapterIndex ? 'Preview · You’re here' : 'Preview' : index === currentChapterIndex ? `Continue here · ${displayScrollPercent} read` : completed ? 'Finished' : chapterProgress > 0 ? chapterProgress < 1 ? `Less than ${onePercent} read` : chapterProgress >= 89.5 ? `More than ${scrollPercentFormat.format(.89)} read` : `${scrollPercentFormat.format(chapterProgress / 100)} read` : !currentUser ? 'Progress not tracked' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unknown' : hasSavedPlace ? 'Saved place in this chapter' : invalidProgress ? 'Saved progress unknown' : 'Unread'}{likesLabel}{timeLabel}</small></span>
                                     <ChevronRightIcon className="w-4 h-4" />
                             </>;
                             const isCurrentUnreleased = !released && index === currentChapterIndex;
                             const unavailableStatus = releaseStatusUnknown(chap.status) ? 'Release status unavailable' : 'Not released';
                             return <li key={chap.id} data-reader-current-row={isCurrentUnreleased || undefined}
                                 tabIndex={isCurrentUnreleased ? -1 : undefined}
-                                aria-label={isCurrentUnreleased ? `Current chapter${ordinal === null ? '' : ` ${ordinal}`}: ${contentsChapterTitle(chap.title)}. ${unavailableStatus}.` : undefined}
+                                aria-label={isCurrentUnreleased ? `Current chapter${ordinal === null ? '' : ` ${ordinal}`}: ${readerContentsTitle(chap)}. ${unavailableStatus}.` : undefined}
                                 className={isCurrentUnreleased ? 'rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]' : undefined}>{released ? (
                                 <a {...item} href={readerChapterPath(book.id, chap.id)} onClick={event => {
                                     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
@@ -3765,12 +3767,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     const needsSignIn = index === currentChapterIndex ? chapterContent.access === 'AUTH_REQUIRED' : !currentUser && item.accessLabel === 'SIGN_IN';
                     const previewOnly = index === currentChapterIndex ? chapterContent.access === 'PREVIEW' : item.accessLabel === 'PREVIEW';
                     const accessUnconfirmed = index !== currentChapterIndex && readerAccessUnconfirmed(item.accessLabel);
-                    const row = <><span>{book.chapterRosterIncomplete ? 'LISTED CHAPTER' : `CHAPTER ${(index + 1).toLocaleString()}`}{!released ? (item.status === 'draft' || item.status === 'scheduled' ? ' · NOT RELEASED' : ' · RELEASE STATUS UNAVAILABLE') : needsSignIn ? ' · SIGN IN TO READ' : previewOnly ? ' · PREVIEW' : accessUnconfirmed ? ' · ACCESS UNCONFIRMED' : ''}</span><strong dir="auto">{contentsChapterTitle(item.title)}</strong></>;
+                    const row = <><span>{book.chapterRosterIncomplete ? 'LISTED CHAPTER' : `CHAPTER ${(index + 1).toLocaleString()}`}{!released ? (item.status === 'draft' || item.status === 'scheduled' ? ' · NOT RELEASED' : ' · RELEASE STATUS UNAVAILABLE') : needsSignIn ? ' · SIGN IN TO READ' : previewOnly ? ' · PREVIEW' : accessUnconfirmed ? ' · ACCESS UNCONFIRMED' : ''}</span><strong dir="auto">{readerContentsTitle(item)}</strong></>;
                     const unavailable = <button key={item.id} type="button" disabled aria-current={current}>{row}</button>;
                     if (!released && current) {
                         const status = item.status === 'draft' || item.status === 'scheduled' ? 'Not released' : 'Release status unavailable';
                         return <div key={item.id} role="group" data-reader-current-row tabIndex={-1}
-                            aria-label={`Current chapter${book.chapterRosterIncomplete ? '' : ' ' + (index + 1).toLocaleString()}: ${contentsChapterTitle(item.title)}. ${status}.`}
+                            aria-label={`Current chapter${book.chapterRosterIncomplete ? '' : ' ' + (index + 1).toLocaleString()}: ${readerContentsTitle(item)}. ${status}.`}
                             className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--reader-accent)]">{unavailable}</div>;
                     }
                     return released ? <a key={item.id} data-contents-chapter-id={item.id} href={readerChapterPath(book.id, item.id)} aria-current={current} onClick={event => {

@@ -154,6 +154,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     const [retryingDestination, setRetryingDestination] = useState(false);
     const destinationRetryOrigin = useRef<HTMLButtonElement | null>(null);
     const destinationSelect = useRef<HTMLSelectElement>(null);
+    const sourceSelect = useRef<HTMLSelectElement>(null);
     const [comparison, setComparison] = useState<ChapterRevision | null>(null);
     const comparisonHeading = useRef<HTMLHeadingElement>(null);
     const comparisonOpener = useRef<string | null>(null);
@@ -187,7 +188,14 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     };
     const dialogRef = useDialog(isOpen, dismissHistory, canDismiss);
     useLayoutEffect(() => {
-        if (!isOpen || comparison || !compareErrorId || !error || busy) return;
+        if (!isOpen || !compareErrorId || !error || busy) return;
+        if (comparison) {
+            const picker = sourceSelect.current;
+            const section = picker?.closest<HTMLElement>('.ww-version-comparison');
+            const container = section && getComputedStyle(section).overflowY === 'auto' ? section : dialogRef.current;
+            if (picker && container) revealPlanningFieldFeedback(picker, 'version-history-source-error', { element: container });
+            return;
+        }
         const list = versionList.current;
         const button = Array.from(list?.querySelectorAll<HTMLButtonElement>('button[data-version-compare]') ?? [])
             .find(control => control.dataset.versionCompare === compareErrorId);
@@ -403,7 +411,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 <header><div><span>Recovery</span><h2 id="version-history-title">Version history</h2>{currentChapterLabel && <p id="version-history-chapter" className="[overflow-wrap:anywhere]">Chapter: <bdi dir="auto">{currentChapterLabel}</bdi></p>}</div><button onClick={dismissHistory} disabled={!canDismiss} aria-label="Close version history" className="max-[640px]:!min-h-11 max-[640px]:min-w-11 focus-visible:outline focus-visible:outline-2"><X size={20} /></button></header>
                 <p>Up to 50 recent recovery points. Restoring the working draft leaves the published release unchanged.</p>
                 {canWithdrawRelease && <p>To make released chapters private, use the separate withdrawal option under Publication changes.</p>}
-                {error && (comparison || !compareErrorId) && <div id="version-history-action-error" className="ww-version-error [overflow-wrap:anywhere]" role="alert">{error}</div>}
+                {error && !compareErrorId && <div id="version-history-action-error" className="ww-version-error [overflow-wrap:anywhere]" role="alert">{error}</div>}
                 {(listError || retryingList) && <div className={retryingList ? 'ww-version-empty' : 'ww-version-error'}>
                     {retryingList ? <p role="status">Loading recovery points…</p> : <p id="version-list-load-error" role="alert" className="[overflow-wrap:anywhere]">{listError}{canModifyHistory && ' Load the recovery points before saving a new checkpoint.'}</p>}
                     <button type="button" className="min-h-11 font-semibold underline aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2"
@@ -415,7 +423,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 <small id="checkpoint-save-receipt" role="status" className="[overflow-wrap:anywhere]">{notice && <>Checkpoint saved: “<bdi dir="auto">{notice}</bdi>”. Your chapter and live release are unchanged.</>}</small>
                 {!comparison && !isLoading && !listError && revisions.length > 0 && <p role="status">{revisions.length.toLocaleString()} {revisions.length === 1 ? "recovery point" : "recovery points"}</p>}
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3 ref={comparisonHeading} dir="auto" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{recoveryPointLabel(comparison)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
-                    <label>Compare from<select aria-label="Compare from" {...comparisonSelectBusyProps} value={comparison.id} onChange={event => { if (busy) return; const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option dir="auto" key={revision.id} value={revision.id}>{recoveryPointLabel(revision)} · {revisionDate(revision.createdAt).label}</option>)}</select></label>
+                    <label>Compare from<select ref={sourceSelect} aria-label="Compare from" aria-describedby={error && compareErrorId ? "version-history-source-error" : undefined} {...comparisonSelectBusyProps} value={comparison.id} onChange={event => { if (busy) return; const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option dir="auto" key={revision.id} value={revision.id}>{recoveryPointLabel(revision)} · {revisionDate(revision.createdAt).label}</option>)}</select>{error && compareErrorId && <span id="version-history-source-error" className="ww-version-error [overflow-wrap:anywhere]" dir="auto" role="alert">{error}</span>}</label>
                     <label>Compare to<select ref={destinationSelect} aria-label="Compare to" {...comparisonSelectBusyProps} value={compareTo} onChange={event => {
                         if (busy) return;
                         destinationRetryOrigin.current = null;
