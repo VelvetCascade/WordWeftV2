@@ -132,9 +132,12 @@ const inboxCommentContextId = (comment: Pick<ReaderComment, 'bookId' | 'chapterI
 const studioReaderName = (comment: ReaderComment): string =>
     studioReadableLabel(comment.user?.name) || 'Reader unavailable';
 
+const studioInitialSegments = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const studioReaderInitials = (comment: ReaderComment): string => {
-    const label = studioReaderName(comment);
-    return label === 'Reader unavailable' ? 'R' : label.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('');
+    const label = studioReaderName(comment).normalize('NFC');
+    return label === 'Reader unavailable' ? 'R' : label.split(/\s+/).slice(0, 2)
+        .map(word => studioInitialSegments?.segment(word).containing(0)?.segment ?? Array.from(word)[0]).join('');
 };
 
 const studioReadableLabel = (value: unknown) => typeof value === 'string'

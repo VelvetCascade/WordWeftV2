@@ -268,8 +268,9 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         });
         return () => cancelAnimationFrame(frame);
     }, [current, loading, openingAuthorId, viewerId]);
+    // Decode only the card labels; the saved tastes and request values still use catalogue identities.
     const matchedOpeningGenres = displayOpeningGenres(current?.matchedGenres);
-    const previewOpeningGenres = displayOpeningGenres(current?.genres).slice(0, 3);
+    const previewOpeningGenres = displayOpeningGenres(openingGenres(current?.genres).map(hookDisplayText)).slice(0, 3);
     const openingAuthor = hookDisplayText(current?.authorName) || null;
     const openingTitle = hookDisplayText(current?.title) || 'Untitled story';
     const openingChapterTitle = hookDisplayText(current?.chapterTitle) || 'Untitled chapter';
