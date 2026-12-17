@@ -519,7 +519,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         ? `<a href="${h(chapterPath(returnRoute.id, returnRoute.chapterId))}">Back to the chapter</a>` : '';
       const body = route.path === '/auth'
         ? `<h1>${authTask[0]}</h1><p>Enable JavaScript in your browser to ${authTask[1]}. You can still browse published stories without signing in.</p><div class="seo-related">${chapterLink}<a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
-        : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
+        : route.path === '/search'
+          ? '<h1>Search needs JavaScript</h1><p>Enable JavaScript to search for stories and authors. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
+          : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
       return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic(body), { noindex: true, persistNoindex: noindex }) };
     }
     let data;
