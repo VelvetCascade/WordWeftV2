@@ -11,7 +11,19 @@ export const plainText = value => String(value ?? '').replace(/<script\b[^>]*>[\
 // Route values remain untouched for API filters and navigation. Only the display label is decoded.
 export const catalogDisplayLabel = value =>
     typeof value === 'string' ? plainText(value.replaceAll('<', '&lt;')) || value : '';
-export const excerpt = (value, max = 160) => { const text = plainText(value); return text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`; };
+const excerptSegments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+export const excerpt = (value, max = 160) => {
+    const text = plainText(value);
+    if (text.length <= max) return text;
+    const budget = Math.max(0, max - 1);
+    let end = 0;
+    for (const { segment, index } of excerptSegments.segment(text)) {
+        const next = index + segment.length;
+        if (next > budget) break;
+        end = next;
+    }
+    return `${text.slice(0, end).replace(/\s+\S*$/, '')}…`;
+};
 export const safeImage = value => { if (typeof value !== 'string' || !value.trim()) return DEFAULT_IMAGE; try { const url = new URL(value, SITE_ORIGIN); return ['https:', 'http:'].includes(url.protocol) ? url.href : DEFAULT_IMAGE; } catch { return DEFAULT_IMAGE; } };
 export const serializeJson = data => JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 export const segment = value => encodeURIComponent(String(value));

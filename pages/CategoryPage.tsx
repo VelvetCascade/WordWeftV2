@@ -100,7 +100,8 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
     ? `Almost ${(5).toLocaleString()}` : rating.toLocaleString(undefined, { maximumFractionDigits: 2 });
   return (
   <div className="v2-story-list-item ww-arrive flex flex-col sm:flex-row gap-6 p-4 bg-white dark:bg-dark-surface rounded-2xl shadow-soft hover:shadow-lifted cursor-pointer transition-all duration-300 hover:-translate-y-1" onClick={event => {
-    if (event.target instanceof Element && event.target.closest('a,button')) return;
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        (event.target instanceof Element && event.target.closest('a,button'))) return;
     if (!window.getSelection()?.toString()) onClick();
   }}>
     <a className="ww-list-cover-link rounded-xl" href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true">

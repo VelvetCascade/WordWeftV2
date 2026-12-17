@@ -449,8 +449,13 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     if (loading) { pending.sawLoading = true; return; }
     if (!pending.sawLoading) return;
     pendingKeyboardRetry.current = null;
-    if (error && (document.activeElement === sectionHeading.current || document.activeElement === document.body)) {
+    if (document.activeElement !== sectionHeading.current && document.activeElement !== document.body) return;
+    if (error) {
       sectionContent.current?.querySelector<HTMLButtonElement>('[data-admin-section-retry]')?.focus();
+    } else {
+      const retry = sectionContent.current?.querySelector<HTMLButtonElement>('[data-admin-incomplete-retry]');
+      retry?.focus({ preventScroll: true });
+      retry?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   }, [directoryKey, error, isAdmin, loading]);
 
@@ -713,7 +718,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               {!reports?.items.length && <div className="ac-empty">
                 <p role="status">{reportPageIncomplete ? 'This page didn’t return any reports, but the queue isn’t empty.'
                   : reportsPastEnd ? 'There are no reports on this page anymore.' : 'No reports in this queue.'}</p>
-                {reportPageIncomplete && <button type="button" className="ac-outline mt-2" onClick={retrySection}>Retry this page</button>}
+                {reportPageIncomplete && <button type="button" className="ac-outline mt-2" data-admin-incomplete-retry onClick={retrySection}>Retry this page</button>}
               </div>}
             </div>
             {reports && <Pager page={page} total={reports.total} size={reports.size} countSummary={moderationCountSummary(reportedQueueTotal, reports.size, reports.items.length, 'report', 'reports')} onChange={goToModerationPage} />}
@@ -736,7 +741,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
             {!audit?.items.length && <tr><td colSpan={5} className="ac-empty">
               <p role="status">{auditPageIncomplete ? 'This page didn’t return any activity, but the log isn’t empty.'
                 : auditPastEnd ? 'There are no records on this page anymore.' : 'No moderation actions recorded.'}</p>
-              {auditPageIncomplete && <button type="button" className="ac-outline mt-2" onClick={retrySection}>Retry this page</button>}
+              {auditPageIncomplete && <button type="button" className="ac-outline mt-2" data-admin-incomplete-retry onClick={retrySection}>Retry this page</button>}
             </td></tr>}
           </tbody></table></AdminTableScroll>
           {audit && <Pager page={page} total={audit.total} size={30} countSummary={moderationCountSummary(reportedAuditTotal, 30, audit.items.length, 'record', 'records')} onChange={goToModerationPage} />}

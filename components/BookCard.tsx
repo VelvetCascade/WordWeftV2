@@ -71,7 +71,8 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
     <article
       className="ww-book-card ww-arrive group"
       onClick={event => {
-        if (event.target instanceof Element && event.target.closest('a,button')) return;
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          (event.target instanceof Element && event.target.closest('a,button'))) return;
         const selection = window.getSelection();
         if (selection && !selection.isCollapsed && selection.toString() && selection.containsNode(event.currentTarget, true)) return;
         onClick();
