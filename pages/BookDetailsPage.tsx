@@ -168,7 +168,9 @@ const ChapterItem: React.FC<{ bookId: string; chapter: Book['chapters'][0]; inde
             }
         }
     }, [likeError]);
-    const likeCount = isStoryCounter(chapter.likesCount) ? chapter.likesCount.toLocaleString() : null;
+    // A saved like and a total of zero cannot both describe this chapter.
+    const inconsistentLikeCount = signedIn && chapter.isLiked === true && chapter.likesCount === 0;
+    const likeCount = !inconsistentLikeCount && isStoryCounter(chapter.likesCount) ? chapter.likesCount.toLocaleString() : null;
     const viewCount = isStoryCounter(chapter.viewCount) ? chapter.viewCount : null;
     const commentCount = isStoryCounter(chapter.commentCount) ? chapter.commentCount : null;
     const chapterProgressText = progressValue > 0 && progressValue < 1 ? `Less than ${(1).toLocaleString()}% read`
