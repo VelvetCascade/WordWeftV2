@@ -322,10 +322,10 @@ const publicCover = (book, { decorative = false } = {}) => {
   if (source === DEFAULT_IMAGE) return `<span class="seo-missing-cover"${decorative ? ' aria-hidden="true"' : ''}>No cover available</span>`;
   return `<img src="${h(source)}" alt="${decorative ? '' : h(`Cover of ${bookDisplayTitle(book)}`)}" width="${decorative ? 200 : 240}" height="${decorative ? 300 : 360}"${decorative ? ' loading="lazy"' : ''}>`;
 };
-// A comparison such as 3 < 5 is plain synopsis text, not an HTML tag.
-const synopsisSource = value => typeof value === 'string' ? value.replace(/<(?=[\s\d=]|$)/g, '&lt;') : '';
+// A comparison such as 3 < 5 is plain authored prose, not an HTML tag.
+const authoredProseSource = value => typeof value === 'string' ? value.replace(/<(?=[\s\d=]|$)/g, '&lt;') : '';
 const cardSynopsis = book =>
-  excerpt(synopsisSource(book.summary)) || excerpt(synopsisSource(book.description)) || 'No synopsis available.';
+  excerpt(authoredProseSource(book.summary)) || excerpt(authoredProseSource(book.description)) || 'No synopsis available.';
 const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
@@ -360,8 +360,8 @@ const warningRow = (label, values) => {
   return warnings.length ? `<div><strong>${label}</strong> ${warnings.map(warning => `<bdi dir="auto">${h(warning)}</bdi>`).join(', ')}</div>` : '';
 };
 const readerAuthorNotes = (storyNote, chapterNote) => {
-  const story = paragraphs(typeof storyNote === 'string' ? storyNote : '', { preserveLines: true });
-  const chapter = paragraphs(typeof chapterNote === 'string' ? chapterNote : '', { preserveLines: true });
+  const story = paragraphs(authoredProseSource(storyNote), { preserveLines: true });
+  const chapter = paragraphs(authoredProseSource(chapterNote), { preserveLines: true });
   const note = (label, content) => content ? `<div><strong>${label}</strong>${content}</div>` : '';
   if (story && story === chapter) return note('Story and chapter note', story);
   return note('Story note', story) + note('Chapter note', chapter);
@@ -423,7 +423,7 @@ export function renderPublicBody(route, data) {
     return wrapPublic(`<a class="seo-reader-story-link" href="${bookPath(book.id)}"><bdi dir="auto">${h(bookDisplayTitle(book))}</bdi></a><header class="seo-hero"><p>${incompleteChapterList ? 'Chapter number unconfirmed' : `Chapter ${(index + 1).toLocaleString('en')}`} · ${storyByline(book, 'by ')}</p><h1 dir="auto">${h(listedTitle(chapter, index))}</h1></header>${previewText && Number.isSafeInteger(chapter.previewWordCount) && chapter.previewWordCount >= 120 ? '<noscript><p class="seo-preview-sign-in-shortcut"><a class="seo-chapter-jump" href="#reader-sign-in-heading">Jump to sign in for this chapter</a></p></noscript>' : ''}${chapters.length > 1 ? '<p><a class="seo-chapter-jump" href="#chapter-links">Jump to chapter links</a></p>' : ''}${contentNotes ? `<aside class="seo-content-notes" aria-label="Content notes">${contentNotes}</aside>` : ''}${preview ? `<article class="seo-manuscript">${previewText || emptyPreview}</article>` : ''}${readerGate(book, chapters, chapter, !preview, previewUnavailable, listedTitle)}<nav id="chapter-links" tabindex="-1" class="seo-pagination" aria-label="Chapters">${incompleteChapterList ? '<p class="seo-reader-chapter-list-status">The chapter list is incomplete. The links below skip any chapters WordWeft couldn’t confirm.</p>' : ''}${jump(index - 1, incompleteChapterList ? 'Previous listed chapter' : 'Previous chapter')}<a href="${bookPath(book.id)}?tab=chapters#published-chapters">All chapters</a>${locateChapter}${jump(index + 1, incompleteChapterList ? 'Next listed chapter' : 'Next chapter')}</nav>`);
   }
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
-  const storyDisclaimer = paragraphs(book.customDisclaimer, { preserveLines: true });
+  const storyDisclaimer = paragraphs(authoredProseSource(book.customDisclaimer), { preserveLines: true });
   const storyGuidance = storyWarning || storyDisclaimer
     ? `<aside class="seo-content-notes" aria-label="Story guidance">${storyWarning}${storyDisclaimer ? `<div>${storyDisclaimer}</div>` : ''}</aside>`
     : '';
@@ -444,8 +444,8 @@ export function renderPublicBody(route, data) {
     : startReading;
   const status = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
   const statusLabel = status === 'ongoing' ? 'Ongoing' : status === 'hiatus' ? 'Hiatus' : status === 'completed' ? 'Completed' : 'Status unavailable';
-  const summarySource = synopsisSource(book.summary);
-  const descriptionSource = synopsisSource(book.description);
+  const summarySource = authoredProseSource(book.summary);
+  const descriptionSource = authoredProseSource(book.description);
   const summary = paragraphs(summarySource, { preserveLines: true });
   const description = plainText(descriptionSource) !== plainText(summarySource) ? paragraphs(descriptionSource, { preserveLines: true }) : '';
   const about = description ? `<section><h2>About this story</h2>${description}</section>` : '';

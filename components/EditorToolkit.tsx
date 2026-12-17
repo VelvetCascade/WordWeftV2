@@ -291,6 +291,23 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         lastHighlights.current = signature;
         const decorations = panel === 'find' ? matches.map((match, i) => Decoration.inline(match.from, match.to, { class: i === index ? 'rte-find-match rte-find-current' : 'rte-find-match' })) : [];
         editor.view.dispatch(editor.state.tr.setMeta(highlightKey, DecorationSet.create(editor.state.doc, decorations)).setMeta('addToHistory', false));
+        if (panel !== 'find' || !matches.length) return;
+        const frame = requestAnimationFrame(() => {
+            if (editor.isDestroyed) return;
+            const stage = editor.view.dom.closest<HTMLElement>('.ww-editor-stage');
+            const match = editor.view.dom.querySelector<HTMLElement>('.rte-find-current');
+            if (!stage || !match?.getClientRects().length) return;
+            const viewport = stage.getBoundingClientRect();
+            const bounds = match.getBoundingClientRect();
+            const top = Math.max(viewport.top, region.current?.getBoundingClientRect().bottom ?? viewport.top) + 8;
+            const dock = stage.closest('.ww-editor-shell')?.querySelector<HTMLElement>('.ww-editor-mobile-tools');
+            const dockTop = dock?.getClientRects().length ? dock.getBoundingClientRect().top : Infinity;
+            const bottom = Math.min(viewport.bottom, window.innerHeight, dockTop) - 8;
+            if (bottom <= top) return;
+            const shift = bounds.top < top ? bounds.top - top : Math.max(0, bounds.bottom - bottom);
+            if (shift) stage.scrollBy({ top: shift, behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
     }, [editor, highlightKey, matches, current, panel]);
     const showFindMatch = useCallback((match: ReturnType<typeof findEditorMatches>[number]) => {
         const summary = collapsedEditorSummary(editor, match.from);
@@ -376,7 +393,9 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             if (keyboard && destination instanceof HTMLElement) destination.focus({ preventScroll: true });
             return;
         }
+        // Once the jump succeeds, uncover the destination and return to writing.
         setOutlineNotice('');
+        setPanel(null);
         const selection = TextSelection.near(editor.state.doc.resolve(item.position));
         editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
         editor.commands.focus();

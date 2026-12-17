@@ -912,13 +912,17 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
     const rawAuthorName = typeof book.author?.name === 'string' ? book.author.name : '';
     const authorName = (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(rawAuthorName) ? decodeSearchText(rawAuthorName) : rawAuthorName).trim();
     const seenGenres = new Set<string>();
-    const displayGenres = (book.genres ?? []).flatMap(genre => {
+    const allDisplayGenres = (book.genres ?? []).flatMap(genre => {
         const label = (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(genre) ? decodeSearchText(genre) : genre).trim().normalize('NFC');
         const key = label.toLocaleLowerCase();
         if (!label || seenGenres.has(key)) return [];
         seenGenres.add(key);
         return [label];
-    }).slice(0, 3);
+    });
+    const displayGenres = allDisplayGenres.slice(0, 3);
+    const additionalMatchingGenre = [title, authorName, excerpt, ...displayGenres].some(label => searchMatchRanges(label, query).length)
+        ? undefined : allDisplayGenres.slice(3).find(label => searchMatchRanges(label, query).length);
+    if (additionalMatchingGenre) displayGenres[2] = additionalMatchingGenre;
     const matchingTags: string[] = [];
     if (![title, authorName, excerpt, ...displayGenres].some(label => searchMatchRanges(label, query).length)) {
         const seen = new Set<string>();
@@ -939,7 +943,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
     const ratingUnavailable = book.reviewsCount !== undefined
         && hasConflictingStoryRating({ rating: book.rating, reviewsCount: book.reviewsCount });
     const descriptionIds = [hasRating ? `${metadataId}-rating` : '', statusLabel ? `${metadataId}-status` : '',
-        matchingTags.length ? `${metadataId}-matching-tags` : ''].filter(Boolean).join(' ');
+        matchingTags.length ? `${metadataId}-matching-tags` : '', additionalMatchingGenre ? `${metadataId}-matching-genre` : ''].filter(Boolean).join(' ');
     return <a
         href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
@@ -986,7 +990,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             {displayGenres.length > 0 && (
                 <div className="search-book-card-genres">
                     {displayGenres.map((g) => (
-                        <span key={g} dir="auto" className="search-genre-pill text-start min-w-0 max-w-full [overflow-wrap:anywhere]">{g}</span>
+                        <span key={g} dir="auto" id={g === additionalMatchingGenre ? `${metadataId}-matching-genre` : undefined} className="search-genre-pill text-start min-w-0 max-w-full [overflow-wrap:anywhere]">{g === additionalMatchingGenre ? <><span className="sr-only">Matching genre: </span>{highlightBookSearchMatch(g, query)}</> : g}</span>
                     ))}
                 </div>
             )}
