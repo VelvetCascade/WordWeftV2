@@ -30,6 +30,20 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     const submissionRef = useRef(false);
     const stepHeading = useRef<HTMLHeadingElement>(null);
     const stepContent = useRef<HTMLDivElement>(null);
+    const addError = useRef<HTMLParagraphElement>(null);
+    React.useLayoutEffect(() => {
+        if (!isOpen || !error) return;
+        const pane = stepContent.current;
+        const notice = addError.current;
+        if (!pane || !notice) return;
+        const frame = pane.getBoundingClientRect();
+        const bounds = notice.getBoundingClientRect();
+        const top = frame.top + 8, bottom = frame.bottom - 8;
+        if (bounds.top < top || bounds.bottom > bottom) {
+            const shift = bounds.height > bottom - top || bounds.top < top ? bounds.top - top : bounds.bottom - bottom;
+            pane.scrollBy({ top: shift, behavior: 'instant' });
+        }
+    }, [isOpen, error]);
     const stepFocusRequested = useRef(false);
     const changeStep = (next: 1 | 2) => {
         stepFocusRequested.current = true;
@@ -133,7 +147,7 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
                     <span className="ww-editor-scanner-step">Step {step.toLocaleString()} of {(2).toLocaleString()}</span>
                     <h3 ref={stepHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current">{step === 1 ? 'Review suggested characters' : 'Link character names'}</h3>
                     {isProcessing && <p role="status" className="my-2 text-sm font-semibold">Waiting for WordWeft to confirm the selected characters.</p>}
-                    {error && <p id="character-scan-add-error" className="ww-editor-scanner-error [overflow-wrap:anywhere]" role="alert"><AlertTriangle size={18} aria-hidden="true" />{error}</p>}
+                    {error && <p ref={addError} id="character-scan-add-error" className="ww-editor-scanner-error [overflow-wrap:anywhere]" role="alert"><AlertTriangle size={18} aria-hidden="true" />{error}</p>}
                     {(castAvailability === 'failed' || retryingCast) && <div className="ww-editor-scanner-empty">
                         {retryingCast ? <p role="status">Loading this story’s cast…</p> : <p role="alert">Could not load this story’s cast. Retry before adding or linking characters.</p>}
                         <button type="button" aria-disabled={retryingCast || undefined} aria-busy={retryingCast || undefined}

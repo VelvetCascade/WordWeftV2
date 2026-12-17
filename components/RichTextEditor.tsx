@@ -202,7 +202,9 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
     };
 
     const setBlockStyle = (style: string) => {
-        const chain = editor.chain().focus();
+        // Apply to the retained manuscript selection without moving focus out
+        // of the native select between consecutive keyboard choices.
+        const chain = editor.chain();
         if (style === 'heading-1') chain.setHeading({ level: 1 }).run();
         else if (style === 'heading-2') chain.setHeading({ level: 2 }).run();
         else if (style === 'heading-3') chain.setHeading({ level: 3 }).run();

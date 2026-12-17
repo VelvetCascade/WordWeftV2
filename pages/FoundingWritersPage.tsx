@@ -41,14 +41,15 @@ const benefits = [
   'A direct channel for feedback on the tools we build for writers',
 ];
 
+const eligibilityPolicyLinkClass = "text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2";
 const eligibility = [
-  'You are at least 18 years old.',
-  'The story is your original work and is not plagiarized or AI-generated.',
-  'Any proposed book cover is original or properly licensed and is not AI-generated.',
-  'You can submit at least the first three chapters in one PDF, DOCX or TXT file under 5 MB.',
-  'The story and cover comply with WordWeft’s Terms and Safety & Content Rules, including age ratings and content warnings.',
-  'You genuinely intend to complete the story and provide honest feedback about publishing on WordWeft.',
-];
+  ['age', 'You are at least 18 years old.'],
+  ['original-story', 'The story is your original work and is not plagiarized or AI-generated.'],
+  ['cover-rights', 'Any proposed book cover is original or properly licensed and is not AI-generated.'],
+  ['sample', 'You can submit at least the first three chapters in one PDF, DOCX or TXT file under 5 MB.'],
+  ['policies', <>The story and cover comply with WordWeft’s <a className={eligibilityPolicyLinkClass} href="/terms">Terms</a> and <a className={eligibilityPolicyLinkClass} href="/safety">Safety &amp; Content Rules</a>, including age ratings and content warnings.</>],
+  ['completion', 'You genuinely intend to complete the story and provide honest feedback about publishing on WordWeft.'],
+] as const;
 
 const STORY_TITLE_LIMIT = 200;
 
@@ -419,7 +420,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
 
             <section className="fw-program-block">
               <h3 id={staticOnly ? "founding-application-requirements" : undefined} tabIndex={staticOnly ? -1 : undefined} className={staticOnly ? "scroll-mt-28" : undefined}>What you need to apply</h3>
-              <ul>{eligibility.map(item => <li key={item}>{item}</li>)}</ul>
+              <ul>{eligibility.map(([id, requirement]) => <li key={id}>{requirement}</li>)}</ul>
               <p>The application asks for your basic information, story title, genre, description, current draft progress and expected completion period. We will notify you by email after review.</p>
             </section>
 

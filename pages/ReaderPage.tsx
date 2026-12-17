@@ -201,8 +201,9 @@ function revealFocusedReaderAction(event: React.FocusEvent<HTMLElement>) {
         const viewportTop = window.visualViewport?.offsetTop ?? 0;
         const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
         const box = action.getBoundingClientRect();
+        const besideDock = dock && (box.right <= dock.left || box.left >= dock.right);
         const usableTop = Math.max(viewportTop, header?.bottom ?? viewportTop);
-        const usableBottom = dock?.height ? Math.min(viewportBottom, dock.top) : viewportBottom;
+        const usableBottom = dock?.height && !besideDock ? Math.min(viewportBottom, dock.top) : viewportBottom;
         const inset = Math.max(0, Math.min(8, (usableBottom - usableTop - box.height) / 2));
         const safeTop = usableTop + inset;
         const safeBottom = usableBottom - inset;
