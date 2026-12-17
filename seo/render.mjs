@@ -287,8 +287,10 @@ const chapterPreviewParagraphs = content => {
       const footnote = child => child.type === 'tag' && child.name === 'span' && Object.hasOwn(child.attribs, 'data-footnote');
       const hasFootnote = child => child.type === 'tag' && (footnote(child) || child.children.some(hasFootnote));
       const headingText = child => {
+        // Carry hard breaks through the plain-text label normalization.
+        if (child.type === 'tag' && child.name === 'br') return [registerInlineLink('<br>')];
         if (child.type !== 'tag' || isInlineSpoiler(child)
-            || child.name === 'br' || footnote(child) || (child.name === 'a' && !hasFootnote(child))) return project(child, notes);
+            || footnote(child) || (child.name === 'a' && !hasFootnote(child))) return project(child, notes);
         const parts = child.children.flatMap(headingText);
         const mark = emphasisTags.get(child.name);
         return mark && parts.length && parts.every(part => typeof part === 'string')
@@ -296,11 +298,12 @@ const chapterPreviewParagraphs = content => {
           : parts;
       };
       const label = plainText(node.children.flatMap(headingText).filter(part => typeof part === 'string').join(''));
-      if (!label) return [];
+      const formattedHeading = paragraphOptions.formatText(label);
+      if (!plainText(formattedHeading)) return [];
       const heading = node.name === 'h1' ? 'h2' : node.name;
       const anchor = manuscriptTargetByNode.get(node);
       const focusTarget = anchor ? ` id="${anchor}" tabindex="-1"` : '';
-      return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto"${focusTarget}>${paragraphOptions.formatText(label)}</${heading}>` }];
+      return [{ html: `<${heading} class="seo-manuscript-heading" dir="auto"${focusTarget}>${formattedHeading}</${heading}>` }];
     }
     if (node.name === 'details') {
       changed = true;
@@ -634,6 +637,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       const entries = await fetchJson(`/sitemap/${sitemap[1]}?page=${sitemap[2]}`);
       if (!entries?.length) return error(404, 'Sitemap not found', 'This sitemap page does not exist.');
       return { status: 200, headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8' }, body: xml(entries) };
+    }
+    if (route.kind === 'catalog' && route.filter && !visibleCatalogLabel(route.value)) {
+      return error(404, 'This collection link has no name', 'Browse published stories to find a genre or tag.');
     }
     if (route.kind === 'catalog' && route.page === 0) return error(404, 'This catalogue page number is invalid.', 'Open the first page to browse this collection.');
     if (route.kind === 'author' && route.page === 0) return error(404, 'This author page number is invalid.', 'Open the first page to see this author’s published stories.', { backToFirstPage: true });

@@ -817,6 +817,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const favoriteGenreLabel = (genre: string) => decodeDisplayEntities(genre).trim() || genre;
   const filteredGenres = searchGenreCatalog(allGenres, [], genreSearch, { foldLatinAccents: true, displayLabel: favoriteGenreLabel });
   const favoritesFull = selectedGenres.length >= MAX_FAVORITE_GENRES;
+  const noLoadedGenreMatch = Boolean(genreSearch.trim()) && filteredGenres.length === 0 && (genreLoad === 'partial' || genreLoad === 'error');
   const showNewPasswordRequirements = isNewPasswordFocused || newPassword.length > 0;
   const showConfirmationMismatch = confirmPasswordChecked && !!newPassword && !!confirmPassword && newPassword !== confirmPassword && passwordFieldError?.field !== 'confirmPassword';
   const confirmPasswordInput = useRef<HTMLInputElement>(null);
@@ -1092,7 +1093,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   type="search"
                   ref={genreSearchInput}
                   aria-label="Search favorite genres"
-                  aria-describedby={checkingMoreGenres ? "settings-genre-retry-progress" : failedMoreGenres ? "settings-genre-retry-error" : undefined}
+                  aria-describedby={[checkingMoreGenres ? "settings-genre-retry-progress" : failedMoreGenres ? "settings-genre-retry-error" : "", noLoadedGenreMatch && "settings-genre-search-retry-shortcut"].filter(Boolean).join(" ") || undefined}
                   dir="auto"
                   placeholder="Search genres..."
                   value={genreSearchDraft ?? genreSearch}
@@ -1111,6 +1112,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                     const form = event.currentTarget.form;
                     const options = form?.querySelector('#profile-favorite-genre-options');
                     const target = options?.querySelector<HTMLElement>('[data-profile-genre-choice]:not(:disabled):not([aria-disabled="true"])')
+                      ?? (noLoadedGenreMatch ? genreRetryButton.current : null)
                       ?? options?.querySelector<HTMLElement>('[data-profile-genre-no-match]')
                       ?? form?.querySelector<HTMLElement>('#favorite-genre-limit');
                     if (!target) return;
@@ -1133,6 +1135,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 }}>Clear</button>}
               </div>
               {genreChoicesReady && genreSearch.trim() && !genreSearchComposing.current && filteredGenres.length > 0 && <p role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{filteredGenres.length.toLocaleString()} {filteredGenres.length === 1 ? 'match' : 'matches'} in the genres shown.</p>}
+              {noLoadedGenreMatch && genreSearchDraft === null && <p id="settings-genre-search-retry-shortcut" className="mb-2 text-sm">Press Enter in search to go to Retry genres.</p>}
               <p id={favoritesFull ? "favorite-genre-limit" : undefined} tabIndex={favoritesFull ? -1 : undefined} role="status" className="mb-2 text-xs font-medium text-text-body dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">{selectedGenres.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} favorites selected.{favoritesFull && ` ${genreLimitRecovery}`}</p>
               <div id="profile-favorite-genre-options" className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
                 {filteredGenres.map(genre => (

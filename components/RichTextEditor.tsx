@@ -290,6 +290,25 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                 const tools = scrollRef.current;
                 if (!tools) return;
                 if (!scrollEnd) {
+                    if (event.detail === 0) {
+                        const frame = tools.getBoundingClientRect();
+                        const left = frame.left + 4;
+                        const right = Math.min(frame.right, event.currentTarget.getBoundingClientRect().left) - 4;
+                        const next = Array.from(tools.querySelectorAll<HTMLElement>('select:not(:disabled), button:not(:disabled)'))
+                            .find(control => {
+                                const bounds = control.getBoundingClientRect();
+                                return bounds.width > 0 && bounds.left + bounds.width / 2 > right;
+                            });
+                        if (next && right > left) {
+                            const bounds = next.getBoundingClientRect();
+                            const shift = bounds.width <= right - left
+                                ? bounds.right - right
+                                : (bounds.left + bounds.right - left - right) / 2;
+                            tools.scrollBy({ left: shift, behavior: 'instant' });
+                            next.focus({ preventScroll: true });
+                            return;
+                        }
+                    }
                     tools.scrollBy({ left: 180, behavior: 'auto' });
                     return;
                 }
