@@ -11,6 +11,7 @@ import { CommunityComposer } from '../components/community/CommunityComposer';
 import { CommunitySettings } from '../components/community/CommunitySettings';
 import { CommunityModeration } from '../components/community/CommunityModeration';
 import { ResilientImage } from '../components/ResilientImage';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 interface Props { currentUser: User | null; onSignIn: () => void; circleSlug?: string; query?: string }
 const readableSavedInterests = (value: CommunityMe | null | undefined) =>
@@ -25,6 +26,7 @@ const normalizeCircleCount = (circle: Circle): Circle => {
   const count = Number(raw);
   return hasCircleMemberCount(count) ? { ...circle, memberCount: count } : circle;
 };
+const circleDisplayText = (value: unknown) => typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
 const circleMemberLabel = (value: unknown) =>
   hasCircleMemberCount(value) ? `${value.toLocaleString()} ${value === 1 ? 'member' : 'members'}` : 'Member count unavailable';
 const hideMobileCircleRules = (details: HTMLDetailsElement) => {
@@ -172,17 +174,18 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   }, [circleSlug, error, feedDirectoryRetry, loadingCircles, partialDirectoryStatus, viewerId]);
-  const circleNameFirstLetter = (typeof circle?.name === 'string' ? circle.name.match(/\p{L}/u)?.[0] : '') ?? '';
+  const displayedCircleName = circleDisplayText(circle?.name);
+  const circleNameFirstLetter = displayedCircleName.match(/\p{L}/u)?.[0] ?? '';
   const circlePickerDirection = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u.test(circleNameFirstLetter) ? 'rtl' : 'ltr';
   const canComposeInContext = !circleSlug || !!circle;
-  const circleHeader = circle?.name || (circleSlug
+  const circleHeader = displayedCircleName || (circleSlug
     ? loadingCircles ? 'Loading circle details…' : error ? 'Circle details couldn’t be loaded.' : 'Community circle'
     : 'Between the chapters.');
-  const circleDescription = circle?.description || (circleSlug
+  const circleDescription = circleDisplayText(circle?.description) || (circleSlug
     ? loadingCircles || error ? 'Any conversations shown below are still from the circle in this link.' : 'Choose another circle to keep exploring.'
     : 'Updates, conversations, and company for the writing life.');
   const suppliedRules = Array.isArray(circle?.rules) ? circle.rules : [];
-  const readableRules = suppliedRules.map((text, index) => ({ text, number: index + 1 })).filter(({ text }) => typeof text === 'string' && text.trim());
+  const readableRules = suppliedRules.map((text, index) => ({ text: circleDisplayText(text), number: index + 1 })).filter(({ text }) => text);
   const fallbackRules = ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.'];
   const displayedRules = readableRules.length ? readableRules : fallbackRules.map((text, index) => ({ text, number: index + 1 }));
   const circleHasUnreadableRules = suppliedRules.length > readableRules.length;
@@ -347,17 +350,17 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     <div className="community-layout">
       <aside className="community-left">
         {user && <><div className="community-side-heading"><h2>Your circles</h2>{directoryConfirmed && !directoryMembershipIncomplete && partialDirectoryStatus === 'none' && <span>{memberCircles.length.toLocaleString()}</span>}</div>
-        <nav className="community-circle-nav" aria-label="Your circles">{directoryConfirmed && memberCircles.map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{item.name}</bdi><small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}{directoryConfirmed && (directoryMembershipIncomplete
+        <nav className="community-circle-nav" aria-label="Your circles">{directoryConfirmed && memberCircles.map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{circleDisplayText(item.name) || "Unnamed circle"}</bdi><small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}{directoryConfirmed && (directoryMembershipIncomplete
           ? <p className="community-muted">Some memberships haven’t been confirmed yet.</p>
           : !memberCircles.length && <p className="community-muted">Join a circle to make its conversations part of your feed.</p>)}</nav></>}
         <div className="community-side-heading"><h2>Explore circles</h2>{directoryConfirmed && partialDirectoryStatus === 'none' && <span>{explorableCircles.length.toLocaleString()}</span>}</div>
         <nav ref={exploreCircles} tabIndex={-1} className="community-circle-nav scroll-mt-[128px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore circles">{!directoryConfirmed ? <p className="community-muted">{error ? 'Circle list unavailable. Use Try again beside the feed.' : 'Loading circles…'}</p>
           : circles.length === 0 ? <p className="community-muted">No circles are listed yet.</p>
           : explorableCircles.length === 0 ? <p className="community-muted">{directoryMembershipIncomplete ? "No circles are confirmed as available to join." : "You’ve joined every circle listed here."}</p>
-          : explorableCircles.map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{item.name}</bdi><small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}</nav>
+          : explorableCircles.map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{circleDisplayText(item.name) || "Unnamed circle"}</bdi><small>{circleMemberLabel(item.memberCount)}</small></span><ArrowUpRight size={13} /></a>)}</nav>
         {directoryConfirmed && directoryMembershipIncomplete && <>
           <div className="community-side-heading"><h2>Membership not confirmed</h2></div>
-          <nav className="community-circle-nav" aria-label="Membership not confirmed">{unconfirmedCircles.map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{item.name}</bdi><small>Open this circle to check</small></span><ArrowUpRight size={13} /></a>)}</nav>
+          <nav className="community-circle-nav" aria-label="Membership not confirmed">{unconfirmedCircles.map(item => <a key={item.id} href={`/community/circle/${encodeURIComponent(item.slug)}`} aria-current={circleSlug === item.slug ? 'page' : undefined}><span><bdi dir="auto">{circleDisplayText(item.name) || "Unnamed circle"}</bdi><small>Open this circle to check</small></span><ArrowUpRight size={13} /></a>)}</nav>
         </>}
         <div className="community-sidebar-footer"><button type="button" onClick={event => {
           const list = exploreCircles.current;
@@ -366,7 +369,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         }}>Explore circles <ArrowUpRight size={15} /></button><a href="/safety">Community guidelines <ArrowUpRight size={13} /></a><p>A little kindness makes a better story.</p></div>
       </aside>
       <div className="community-main">
-        <div className="community-mobile-circles"><label>Explore a circle<select ref={mobileCirclePicker} dir={circlePickerDirection} aria-describedby={!directoryConfirmed ? error ? "community-mobile-directory-error" : loadingCircles ? "community-mobile-directory-loading" : undefined : undefined} value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : circleUnconfirmed ? 'Circle not confirmed' : 'Circle unavailable'}</option>}{memberCircles.length > 0 && <optgroup label="Your circles">{memberCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}{explorableCircles.length > 0 && <optgroup label="Explore circles">{explorableCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}{directoryMembershipIncomplete && <optgroup label="Membership not confirmed">{unconfirmedCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{item.name}</option>)}</optgroup>}</select></label>{loadingCircles && !directoryConfirmed && <p id="community-mobile-directory-loading" className="community-muted" role="status">Loading circles… You can still browse all conversations.</p>}{error && !directoryConfirmed && <div><p id="community-mobile-directory-error" className="community-muted">Circles couldn’t load.</p><button type="button" className="community-button min-h-11" aria-describedby="community-mobile-directory-error" onClick={event => {
+        <div className="community-mobile-circles"><label>Explore a circle<select ref={mobileCirclePicker} dir={circlePickerDirection} aria-describedby={!directoryConfirmed ? error ? "community-mobile-directory-error" : loadingCircles ? "community-mobile-directory-loading" : undefined : undefined} value={circleSlug || ''} onChange={event => { window.location.hash = event.target.value ? `/community/circle/${encodeURIComponent(event.target.value)}` : '/community'; }}><option value="">All conversations</option>{circleSlug && !circle && <option value={circleSlug} disabled>{loadingCircles ? 'Loading circle…' : error ? 'Circle could not load' : circleUnconfirmed ? 'Circle not confirmed' : 'Circle unavailable'}</option>}{memberCircles.length > 0 && <optgroup label="Your circles">{memberCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}{explorableCircles.length > 0 && <optgroup label="Explore circles">{explorableCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}{directoryMembershipIncomplete && <optgroup label="Membership not confirmed">{unconfirmedCircles.map(item => <option dir="auto" key={item.id} value={item.slug}>{circleDisplayText(item.name) || "Unnamed circle"}</option>)}</optgroup>}</select></label>{loadingCircles && !directoryConfirmed && <p id="community-mobile-directory-loading" className="community-muted" role="status">Loading circles… You can still browse all conversations.</p>}{error && !directoryConfirmed && <div><p id="community-mobile-directory-error" className="community-muted">Circles couldn’t load.</p><button type="button" className="community-button min-h-11" aria-describedby="community-mobile-directory-error" onClick={event => {
           if (event.detail === 0) {
             const picker = event.currentTarget.closest('.community-mobile-circles')?.querySelector('select');
             picker?.focus({ preventScroll: true });
@@ -420,16 +423,16 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: type || undefined }} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); setType(''); }} />}
         </>}
       </div>
-      <aside className="community-right"><div className="community-right-heading"><h2>Around the stories</h2><p>Find company for the writing life.</p></div><section className="community-welcome-note"><p className="community-eyebrow">{circle ? 'IN THIS CIRCLE' : 'CIRCLES TO EXPLORE'}</p><h2 dir="auto" className="text-start [overflow-wrap:anywhere]">{circle ? circle.name : 'Your kind of company.'}</h2><p>{circle ? (hasCircleMemberCount(circle.memberCount) ? `${circleMemberLabel(circle.memberCount)} in this circle.` : 'Member count unavailable.') : 'From new releases to the craft of writing. Find a conversation that feels like home.'}</p>{canComposeInContext ? <button className="community-button" onClick={compose}><Plus size={16} /> Start a conversation</button> : <a href="/community" className="community-button">Browse all conversations</a>}</section>
+      <aside className="community-right"><div className="community-right-heading"><h2>Around the stories</h2><p>Find company for the writing life.</p></div><section className="community-welcome-note"><p className="community-eyebrow">{circle ? 'IN THIS CIRCLE' : 'CIRCLES TO EXPLORE'}</p><h2 dir="auto" className="text-start [overflow-wrap:anywhere]">{circle ? displayedCircleName || 'Unnamed circle' : 'Your kind of company.'}</h2><p>{circle ? (hasCircleMemberCount(circle.memberCount) ? `${circleMemberLabel(circle.memberCount)} in this circle.` : 'Member count unavailable.') : 'From new releases to the craft of writing. Find a conversation that feels like home.'}</p>{canComposeInContext ? <button className="community-button" onClick={compose}><Plus size={16} /> Start a conversation</button> : <a href="/community" className="community-button">Browse all conversations</a>}</section>
         <section className="community-rules"><h2>{circle ? 'Circle notes' : 'Good conversations start here'}</h2>{localRules}</section>
-        {!circle && suggestedCircles.map(item => <div key={item.id} className="community-suggested-circle"><div><a id={`suggested-circle-name-${encodeURIComponent(item.id)}`} href={`/community/circle/${encodeURIComponent(item.slug)}`} dir="auto">{item.name}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{membershipErrors[item.id]}</p>}{membershipNotices[membershipKey(item.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(item.id)]}</p>}</div><button className="community-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-busy={joining.includes(item.id) || undefined} aria-disabled={joining.includes(item.id) || undefined} aria-describedby={`suggested-circle-name-${encodeURIComponent(item.id)}${membershipErrors[item.id] ? ` suggested-circle-error-${item.id}` : ""}`} aria-pressed={needsMembershipCheck(item.id) ? undefined : item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? needsMembershipCheck(item.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(item.id) ? 'Check circle membership' : item.joined ? 'Leave circle' : user ? 'Join' : 'Sign in to join'}</button></div>)}
+        {!circle && suggestedCircles.map(item => <div key={item.id} className="community-suggested-circle"><div><a id={`suggested-circle-name-${encodeURIComponent(item.id)}`} href={`/community/circle/${encodeURIComponent(item.slug)}`} dir="auto">{circleDisplayText(item.name) || "Unnamed circle"}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{membershipErrors[item.id]}</p>}{membershipNotices[membershipKey(item.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(item.id)]}</p>}</div><button className="community-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-busy={joining.includes(item.id) || undefined} aria-disabled={joining.includes(item.id) || undefined} aria-describedby={`suggested-circle-name-${encodeURIComponent(item.id)}${membershipErrors[item.id] ? ` suggested-circle-error-${item.id}` : ""}`} aria-pressed={needsMembershipCheck(item.id) ? undefined : item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? needsMembershipCheck(item.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(item.id) ? 'Check circle membership' : item.joined ? 'Leave circle' : user ? 'Join' : 'Sign in to join'}</button></div>)}
       </aside>
     </div>
     {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles || partialDirectoryStatus === 'checking' ? 'loading' : error ? 'error' : partialDirectoryStatus !== 'none' ? 'partial' : 'ready'} onRetryDirectory={() => retryCircleDirectory(partialDirectoryStatus !== 'none', null)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => {
-      const confirmedName = typeof post.circle?.name === 'string' ? post.circle.name.trim() : '';
+      const confirmedName = circleDisplayText(post.circle?.name);
       const knownCircle = circles.find(item => item.id === post.circle?.id);
       focusPublishedReceipt.current = keyboard;
-      setPublishedPost({ id: post.id, circleName: confirmedName || knownCircle?.name?.trim() });
+      setPublishedPost({ id: post.id, circleName: confirmedName || circleDisplayText(knownCircle?.name) });
       setRefreshKey(value => value + 1);
       changeDesk(false);
     }} />}
