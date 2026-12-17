@@ -952,6 +952,9 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
     const additionalMatchingGenre = [title, authorName, excerpt, ...displayGenres].some(label => searchMatchRanges(label, query).length)
         ? undefined : allDisplayGenres.slice(3).find(label => searchMatchRanges(label, query).length);
     if (additionalMatchingGenre) displayGenres[2] = additionalMatchingGenre;
+    // The query may use the same optional hashtag prefix as the stored tag.
+    // Other fields still match and highlight the exact original search text.
+    const tagQuery = query.trim().replace(/^#\s*/u, '');
     const matchingTags: string[] = [];
     if (![title, authorName, excerpt, ...displayGenres].some(label => searchMatchRanges(label, query).length)) {
         const seen = new Set<string>();
@@ -959,7 +962,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             if (typeof tag !== 'string') continue;
             const label = decodeSearchText(tag).trim().replace(/^#\s*/u, '').normalize('NFC');
             const key = label.toLowerCase();
-            if (seen.has(key) || !searchMatchRanges(label, query).length) continue;
+            if (seen.has(key) || !searchMatchRanges(label, tagQuery).length) continue;
             seen.add(key);
             matchingTags.push(label);
             if (matchingTags.length === 2) break;
@@ -1023,7 +1026,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                     ))}
                 </div>
             )}
-            {matchingTags.length > 0 && <p id={`${metadataId}-matching-tags`} className="search-book-card-summary [overflow-wrap:anywhere]">{matchingTags.length === 1 ? 'Matching tag: ' : 'Matching tags: '}{matchingTags.map((tag, index) => <React.Fragment key={tag}>{index > 0 && ', '}<bdi dir="auto">{highlightBookSearchMatch(tag, query)}</bdi></React.Fragment>)}</p>}
+            {matchingTags.length > 0 && <p id={`${metadataId}-matching-tags`} className="search-book-card-summary [overflow-wrap:anywhere]">{matchingTags.length === 1 ? 'Matching tag: ' : 'Matching tags: '}{matchingTags.map((tag, index) => <React.Fragment key={tag}>{index > 0 && ', '}<bdi dir="auto">{highlightBookSearchMatch(tag, tagQuery)}</bdi></React.Fragment>)}</p>}
             {excerpt && <p dir="auto" className="search-book-card-summary text-start">{highlightBookSearchMatch(excerpt, query)}</p>}
         </div>
     </a>;

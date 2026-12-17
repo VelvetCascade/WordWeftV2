@@ -349,12 +349,11 @@ export const SafetyRulesPage: React.FC = () => {
                 <section className="mt-12 pt-8 border-t border-gray-200 dark:border-dark-border">
                     <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4">Contact</h2>
                     <div className="bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl p-5 space-y-2">
-                        <p className="font-medium text-text-rich dark:text-dark-text-rich">
-                            🛡️ Report content: <a aria-label="Report content by email: wordweftstudio@gmail.com" href="mailto:wordweftstudio@gmail.com" className="inline-flex min-h-11 max-w-full items-center text-accent [overflow-wrap:anywhere] hover:underline focus-visible:outline focus-visible:outline-2">wordweftstudio@gmail.com</a>
-                        </p>
-                        <p className="font-medium text-text-rich dark:text-dark-text-rich">
-                            📩 Appeals: <a aria-label="Appeal by email: wordweftstudio@gmail.com" href="mailto:wordweftstudio@gmail.com" className="inline-flex min-h-11 max-w-full items-center text-accent [overflow-wrap:anywhere] hover:underline focus-visible:outline focus-visible:outline-2">wordweftstudio@gmail.com</a>
-                        </p>
+                        <p id="safety-contact-address" className="font-medium text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">Support address: wordweftstudio@gmail.com</p>
+                        <div className="flex flex-wrap gap-x-4">
+                            <a href="mailto:wordweftstudio@gmail.com?subject=Report%20content%20on%20WordWeft" aria-describedby="safety-contact-address" className="inline-flex min-h-11 max-w-full items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Email a content report</a>
+                            <a href="mailto:wordweftstudio@gmail.com?subject=Appeal%20a%20WordWeft%20moderation%20decision" aria-describedby="safety-contact-address" className="inline-flex min-h-11 max-w-full items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Email a moderation appeal</a>
+                        </div>
                     </div>
                 </section>
 
