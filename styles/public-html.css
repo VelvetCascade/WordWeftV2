@@ -394,3 +394,9 @@
     aspect-ratio: 2 / 3;
   }
 }
+
+/* Mark public genre and tag filters as links even on touchscreens. */
+.seo-landing .seo-tags > a {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
