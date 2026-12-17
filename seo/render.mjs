@@ -296,13 +296,23 @@ const chapterPreviewParagraphs = content => {
       const sectionNotes = [];
       const body = node.children.filter(child => child !== summary).flatMap(child => project(child, sectionNotes));
       const hasLabel = formattedLabel && plainText(formattedLabel);
-      const renderedBody = renderChunks(body) + renderNotes(sectionNotes);
+      const renderedBody = renderChunks(body);
       // The excerpt can end after a summary, before its collapsible body.
       if (!renderedBody) return hasLabel
         ? [{ html: `<p><strong><bdi dir="auto">${formattedLabel}</bdi></strong><br>This section isn’t included in the preview.</p>` }]
         : [];
       const open = Object.hasOwn(node.attribs, 'open') ? ' open' : '';
-      return [{ html: `<details${open}><summary dir="auto">${hasLabel ? formattedLabel : 'More details'}</summary>${renderedBody}</details>` }];
+      // The summary remains a single native toggle. Preserve its authored
+      // destinations as separate links once the disclosure is opened.
+      const summaryAnchors = child => child.type !== 'tag' || isInlineSpoiler(child) ? []
+        : child.name === 'a' ? (previewLinkHref(child.attribs.href) && !child.children.some(containsSpoiler) ? [child] : [])
+        : child.children.flatMap(summaryAnchors);
+      const summaryLinks = summary ? renderChunks(summary.children.flatMap(summaryAnchors).flatMap(child => {
+        const label = plainText(child.children.flatMap(item => project(item, undefined, true)).filter(part => typeof part === 'string').join(''));
+        return label ? project(child, sectionNotes) : [];
+      })) : '';
+      const references = summaryLinks ? `<div><p>Links from this section heading:</p>${summaryLinks}</div>` : '';
+      return [{ html: `<details${open}><summary dir="auto">${hasLabel ? formattedLabel : 'More details'}</summary>${references}${renderedBody}${renderNotes(sectionNotes)}</details>` }];
     }
     if (node.name === 'br') return ['<br>'];
     const chunks = node.children.flatMap(child => project(child, notes, linkLabel));
@@ -632,7 +642,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
               ? '<h1>Community discussions need JavaScript</h1><p>Enable JavaScript to browse conversations or take part. You can still open published stories and chapter previews without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/features#reader">See what readers can do</a></div>'
               : route.path === '/library'
                 ? '<h1>Your library needs JavaScript</h1><p>Enable JavaScript and reload this page to open your saved stories and shelves. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
-                : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
+                : route.path === '/events'
+                  ? '<h1>Reading events and challenges need JavaScript</h1><p>Enable JavaScript and reload this page to see WordWeft’s reading challenges and genre events. You can still discover published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
+                  : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
       return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic(body), { noindex: true, persistNoindex: noindex }) };
     }
     let data;

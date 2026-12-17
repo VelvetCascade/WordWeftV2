@@ -1999,7 +1999,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 )}
 
                 {activeTab === 'characters' && <CharacterList bookId={bookId} ownerId={currentUser.id} compact />}
-                {activeTab === 'scenes' && <SceneList key={bookId} bookId={bookId} ownerId={currentUser.id} chapters={book.chapters} compact />}
+                {activeTab === 'scenes' && <SceneList key={bookId} bookId={bookId} ownerId={currentUser.id} chapters={book.chapters} chapterOrderKnown={canVerifyChapterOrder} compact />}
                 {activeTab === 'bible' && <StoryBible key={bookId} bookId={bookId} ownerId={currentUser.id} chapters={book.chapters} chapterOrderKnown={canVerifyChapterOrder} />}
                 {activeTab === 'notes' && <NoteList key={notebookEntryId} searchEntryId={notebookEntryId} bookId={bookId} ownerId={currentUser.id} compact />}
             </div>
