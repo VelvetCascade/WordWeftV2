@@ -296,6 +296,7 @@ const CommentItem: React.FC<{
     const [confirmDiscardReply, setConfirmDiscardReply] = useState(false);
     const [discardedReply, setDiscardedReply] = useState(false);
     const keepReply = useRef<HTMLButtonElement>(null);
+    const discardReplyTrigger = useRef<HTMLButtonElement>(null);
     useEffect(() => { if (confirmDiscardReply) keepReply.current?.focus({ preventScroll: true }); }, [confirmDiscardReply]);
     const [replyPosted, setReplyPosted] = useState(false);
     const replyTriggerRef = useRef<HTMLButtonElement>(null);
@@ -407,8 +408,24 @@ const CommentItem: React.FC<{
                 <span id={`reader-reply-context-${encodeURIComponent(comment.id)}`} className="sr-only">Reply to <bdi dir="auto">{identity.name}</bdi></span>
                 {!isReplying && !onSignInToReply && replyCheck && <p className="mt-2 text-xs font-semibold">Earlier reply not confirmed. Open Reply to check.</p>}
                 {!isReplying && !onSignInToReply && !replyCheck && replyContent.trim() && <p className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Unsent reply draft kept.</p>}
-                {!isReplying && !onSignInToReply && !replyCheck && replyContent.trim() && (!confirmDiscardReply ? <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => setConfirmDiscardReply(true)}>Discard reply draft</button>
-                    : <div className="mt-2"><p className="text-xs" role="status">Discard this unsent reply?</p><div className="flex flex-wrap gap-2">
+                {!isReplying && !onSignInToReply && !replyCheck && replyContent.trim() && (!confirmDiscardReply ? <button ref={discardReplyTrigger} type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => setConfirmDiscardReply(true)}>Discard reply draft</button>
+                    : <div className="mt-2" onKeyDown={event => {
+                        if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (event.repeat) return;
+                        setConfirmDiscardReply(false);
+                        requestAnimationFrame(() => {
+                            const trigger = discardReplyTrigger.current;
+                            if (!trigger?.isConnected) return;
+                            trigger.focus({ preventScroll: true });
+                            const bounds = trigger.getBoundingClientRect();
+                            if (!trigger.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))) {
+                                trigger.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                            }
+                        });
+                    }}><p className="text-xs" role="status">Discard this unsent reply?</p><div className="flex flex-wrap gap-2">
                         <button type="button" ref={keepReply} className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); returnToReplyButton(); }}>Keep reply draft</button>
                         <button type="button" className="min-h-11 text-xs font-semibold underline" onClick={() => { setConfirmDiscardReply(false); setDiscardedReply(true); setReplyError(""); onReplyDraftChange(comment.id, ''); returnToReplyButton(); }}>Discard unsent reply</button>
                     </div></div>)}
@@ -4204,7 +4221,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setResumedChapterId(bookmark.chapterId);
                 }
             }} />}
-            <ReaderStoryBibleDialog storyTitle={storyDisplayTitle} isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} chapterRosterIncomplete={book.chapterRosterIncomplete} refreshKey={knownBibleRevision} onClose={() => {
+            <ReaderStoryBibleDialog storyTitle={storyDisplayTitle} isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} chapterRosterIncomplete={book.chapterRosterIncomplete} refreshKey={knownBibleRevision} parentCast={{
+                loading: currentCharacterLoadIssue?.retrying ?? characterSnapshot?.context !== characterContext,
+                failed: !!currentCharacterLoadIssue && !currentCharacterLoadIssue.retrying,
+                partial: !!partialCharacterGuide,
+                retry: () => {
+                    if (currentCharacterLoadIssue?.retrying) return;
+                    setCharacterLoadIssue({ context: characterContext, retrying: true });
+                    setCharacterLoadAttempt(value => value + 1);
+                },
+            }} onClose={() => {
                 setIsStoryBibleOpen(false);
                 setContentsReturnedFromBible(true);
                 requestAnimationFrame(() => setIsTocVisible(true));

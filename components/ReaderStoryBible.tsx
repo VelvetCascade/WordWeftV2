@@ -9,7 +9,9 @@ import { usePresence } from '../hooks/usePresence';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import '../styles/story-planning.css';
 
-export function ReaderStoryBible({ bookId, chapterId, characterId, characters, chapters = [], refreshKey = '' }: { bookId: string; chapterId?: string; characterId?: string; characters?: Character[]; chapters?: Chapter[]; refreshKey?: string }) {
+type ParentCast = { loading: boolean; failed: boolean; partial: boolean; retry: () => void };
+
+export function ReaderStoryBible({ bookId, chapterId, characterId, characters, parentCast, chapters = [], refreshKey = '' }: { bookId: string; chapterId?: string; characterId?: string; characters?: Character[]; parentCast?: ParentCast; chapters?: Chapter[]; refreshKey?: string }) {
     const collection = usePlanningCollection<StoryBibleEntry>(`${bookId}:${chapterId || ''}:${characterId || ''}:${refreshKey}`, useCallback(async () => {
         const entries = await api.getStoryBibleEntries(bookId, { chapterId, characterId, readerView: true });
         if (!Array.isArray(entries)) throw new Error('WordWeft couldn’t read the story details. Please try again.');
@@ -35,11 +37,16 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
         seenDetails.add(entry.id.trim());
         return true;
     });
-    const localCast = cast.data.filter(character => character && typeof character.id === 'string' && character.id.trim()
+    const currentCast = characters ?? cast.data;
+    const castLoading = parentCast?.loading ?? cast.loading;
+    const castFailure = parentCast
+        ? parentCast.failed ? 'The linked characters couldn’t load. Try again.' : ''
+        : cast.loadError;
+    const localCast = currentCast.filter(character => character && typeof character.id === 'string' && character.id.trim()
         && storyBibleCharacterName(character.name)
         && (typeof character.bookId !== 'string' || !character.bookId.trim() || character.bookId.trim() === bookId));
-    const partialCast = localCast.length !== cast.data.length;
-    const canRetryCast = characters === undefined;
+    const partialCast = !!parentCast?.partial || localCast.length !== currentCast.length;
+    const canRetryCast = !!parentCast || characters === undefined;
     const partialEntries = !Array.isArray(collection.data) || readableEntries.length !== rawEntries.length;
     useLayoutEffect(() => {
         const pending = retry.current;
@@ -58,11 +65,11 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
     useLayoutEffect(() => {
         const pending = castRetry.current;
         if (!pending) return;
-        if (cast.loading) { pending.started = true; return; }
+        if (castLoading) { pending.started = true; return; }
         if (!pending.started) return;
         castRetry.current = null;
-        if (!cast.loadError && !partialCast && (document.activeElement === pending.trigger || document.activeElement === document.body)) detailsHeading.current?.focus();
-    }, [cast.loading, cast.loadError, partialCast]);
+        if (!castFailure && !partialCast && (document.activeElement === pending.trigger || document.activeElement === document.body)) detailsHeading.current?.focus();
+    }, [castLoading, castFailure, partialCast]);
     return <section className="ww-bible-reader" aria-label="Known story details">
         <h3 ref={detailsHeading} tabIndex={-1} className="font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Story details</h3>
         <p className="ww-bible-help">Starting details and reveals from chapters you’ve completed. Future reveals stay hidden.</p>
@@ -83,18 +90,18 @@ export function ReaderStoryBible({ bookId, chapterId, characterId, characters, c
             {readableEntries.length.toLocaleString()} {readableEntries.length === 1 ? "story detail" : "story details"}
             {collection.loading || collection.loadError ? " from before the retry" : " available"}
         </p>}
-        {cast.loading && <p role="status" className="ww-planning-load">Loading linked characters…</p>}
-        {(cast.loadError || !cast.loading && partialCast || cast.loading && (partialCast || castRetry.current)) && <div className="ww-studio-alert ww-planning-load">
-            {cast.loadError ? <p id={castRetryMessageId} role="alert" dir="auto" className="[overflow-wrap:anywhere]">{cast.loadError}</p>
-                : !cast.loading && partialCast && <p id={castRetryMessageId} role="status">Some linked characters couldn’t be shown.</p>}
+        {castLoading && <p role="status" className="ww-planning-load">Loading linked characters…</p>}
+        {(castFailure || !castLoading && partialCast || castLoading && (partialCast || castRetry.current)) && <div className="ww-studio-alert ww-planning-load">
+            {castFailure ? <p id={castRetryMessageId} role="alert" dir="auto" className="[overflow-wrap:anywhere]">{castFailure}</p>
+                : !castLoading && partialCast && <p id={castRetryMessageId} role="status">Some linked characters couldn’t be shown.</p>}
             {canRetryCast && <button type="button" className="ww-bible-retry rounded underline underline-offset-2 focus-visible:outline focus-visible:outline-2"
-                aria-describedby={cast.loadError || !cast.loading && partialCast ? castRetryMessageId : undefined} aria-disabled={cast.loading || undefined} aria-busy={cast.loading || undefined} onClick={event => {
-                    if (cast.loading) return;
+                aria-describedby={castFailure || !castLoading && partialCast ? castRetryMessageId : undefined} aria-disabled={castLoading || undefined} aria-busy={castLoading || undefined} onClick={event => {
+                    if (castLoading) return;
                     if (event.detail === 0) castRetry.current = { trigger: event.currentTarget, started: false };
-                    cast.retry();
-                }}>{cast.loading ? 'Retrying linked characters…' : 'Retry linked characters'}</button>}
+                    if (parentCast) parentCast.retry(); else cast.retry();
+                }}>{castLoading ? 'Retrying linked characters…' : 'Retry linked characters'}</button>}
         </div>}
-        <StoryBibleEntries entries={readableEntries} characters={localCast} chapters={chapters} showUnavailableCast={!cast.loading && !cast.loadError} />
+        <StoryBibleEntries entries={readableEntries} characters={localCast} chapters={chapters} showUnavailableCast={!castLoading && !castFailure} />
     </section>;
 }
 export function ReaderStoryBibleDialog({ onClose, isOpen, storyTitle, chapterRosterIncomplete = false, ...props }: React.ComponentProps<typeof ReaderStoryBible> & { isOpen: boolean; storyTitle?: string; chapterRosterIncomplete?: boolean; onClose: () => void }) {
