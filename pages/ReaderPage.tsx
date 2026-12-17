@@ -3613,7 +3613,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         Chapter Discussion {discussionHeadingCount && <span className="text-base font-normal text-gray-500">({discussionHeadingCount})</span>}
                     </h2>
                     <button
-                        onClick={() => openCommentDrawer(null, 'chapter')}
+                        onClick={() => currentUser ? openCommentDrawer(null, 'chapter') : handleAuthenticate('login')}
                         className="bg-accent text-white font-sans font-semibold px-4 py-2 rounded-lg hover:bg-primary transition-colors text-sm"
                     >
                         {currentUser ? 'Add General Comment' : 'Sign in to comment'}
