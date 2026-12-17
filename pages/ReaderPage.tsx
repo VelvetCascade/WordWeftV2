@@ -2052,7 +2052,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             setIsToolbarVisible(true);
             if (event.ctrlKey || event.metaKey || event.altKey) return;
             if (event.defaultPrevented || target.closest('input, textarea, select, [contenteditable="true"]')) return;
-            const dialog = target.closest('[role="dialog"]');
+            const dialog = target.closest('[role="dialog"], [role="alertdialog"]');
             const isAppearanceSizeShortcut = dialog === preferencesDialogRef.current && (event.key === '[' || event.key === ']');
             if (dialog && !isAppearanceSizeShortcut) return;
 
