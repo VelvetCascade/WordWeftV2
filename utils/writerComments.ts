@@ -18,7 +18,7 @@ export function writerCommentTargets(books: readonly Book[], includeReportedEmpt
             bookId: book.id,
             bookTitle: label(book.title, 'Untitled story'),
             chapterId: chapter.id,
-            chapterTitle: label(chapter.title, `Chapter ${index + 1}`),
+            chapterTitle: label(chapter.title, book.studioChapterRosterIncomplete ? '' : `Chapter ${index + 1}`),
             commentCount: knownCount(chapter.commentCount),
         }] : []),
     );

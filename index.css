@@ -11405,6 +11405,7 @@ body {
 .image-upload-error > span, .image-upload-error > button { display: flex; align-items: center; gap: 5px; }
 .image-upload-error small { color: var(--ww-muted); font-size: .65rem; }
 .image-upload-error button { width: fit-content; min-height: 30px; padding: 0 9px; color: #9d3c35; border: 1px solid currentColor; border-radius: 7px; font-weight: 700; }
+.dark .image-upload-error button { color: #f7aaa2; }
 
 .ww-author-eyebrow { margin-bottom: 7px; color: var(--ww-brand); font: 800 .66rem/1 'Rubik', sans-serif; letter-spacing: .13em; text-transform: uppercase; }
 .ww-author-share-action { display: inline-flex; align-items: center; gap: 7px; }

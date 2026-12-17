@@ -147,6 +147,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
 
     const previewNodes = htmlToDOM(content);
     const isBlankPreview = previewNodes.every(isBlankPreviewNode);
+    const previewWordCount = isBlankPreview ? 0 : wordCount;
     let footnoteOrdinal = 0;
     const authoredFootnoteNumbers = new Set<number>();
     const fallbackFootnoteNumbers = new Set<number>();
@@ -339,9 +340,9 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                     <div ref={previewCanvasRef} role="region" aria-label="Chapter preview" tabIndex={0} className={`ww-reading-preview-canvas reader-experience reader-v2 reader-theme-${theme} ww-reading-preview-${viewport}`} data-preview-viewport={viewport} data-preview-theme={theme}>
                         <MoodAtmosphere contentRef={previewProseRef} active={true} />
                         <div className="reader-manuscript reader-width-standard"><div className="reader-chapter-intro">
-                            <span>{chapterNumber === null ? 'Chapter number unconfirmed' : `Chapter ${chapterNumber.toLocaleString()}`}{chapterReadingTimeSuffix(wordCount)}</span>
+                            <span>{chapterNumber === null ? 'Chapter number unconfirmed' : `Chapter ${chapterNumber.toLocaleString()}`}{chapterReadingTimeSuffix(previewWordCount)}</span>
                             <h1 dir="auto">{decodeDisplayEntities(title).trim() || (chapterNumber === null ? 'Untitled chapter' : `Chapter ${chapterNumber.toLocaleString()}`)}</h1>
-                            <div className="reader-chapter-meta"><span>{approximateWordCount ? "About " : ""}{chapterWordCountLabel(wordCount)}</span></div>
+                            <div className="reader-chapter-meta"><span>{approximateWordCount && !isBlankPreview ? "About " : ""}{chapterWordCountLabel(previewWordCount)}</span></div>
                             </div>
                             {(notice.rating || notice.warnings.length > 0 || notes.length > 0) && <section aria-label="Preview of the reader notice" className="mx-auto my-5 max-w-prose rounded-lg border border-current px-4 py-3 text-sm">
                                 <p className="font-semibold">Reader notice preview</p>

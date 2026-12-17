@@ -749,7 +749,17 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   };
   // Ranked rows split case variants, but the shelf filter matches them together.
   const seenQuickGenres = new Set<string>();
-  const quickGenres = availableGenreShortcuts(rankedGenres, favoriteGenres, rankedGenres.length).filter(item => {
+  const shortcutFavorites = favoriteGenres.flatMap(favorite => {
+    if (typeof favorite !== 'string') return [];
+    const key = browseGenreFilterKey(favorite);
+    if (rankedGenres.some(item => browseGenreFilterKey(item.name) === key)) return [favorite];
+    // Translate a legacy saved label only when it identifies one actual
+    // catalog choice. Keep that choice's real spelling for the filter.
+    const displayKey = browseGenreFilterKey(browseGenreLabel(favorite));
+    const matches = rankedGenres.filter(item => browseGenreFilterKey(browseGenreLabel(item.name)) === displayKey);
+    return matches.length === 1 ? [matches[0].name] : [];
+  });
+  const quickGenres = availableGenreShortcuts(rankedGenres, shortcutFavorites, rankedGenres.length).filter(item => {
     const key = browseGenreFilterKey(item.name);
     if (seenQuickGenres.has(key)) return false;
     seenQuickGenres.add(key);
