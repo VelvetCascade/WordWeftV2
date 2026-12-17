@@ -94,7 +94,7 @@ export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, o
                 {index > 0 && ' · '}<bdi dir="auto" className="[overflow-wrap:anywhere]">{characters.find(character => character.id === id)?.name
                     || (castStatus === 'loading' ? 'Loading character name…' : castStatus === 'failed' ? 'Character name not loaded' : 'Character unavailable')}</bdi>
             </React.Fragment>)}</p>}
-            {order === 'chronology' && <small dir="auto">{scene.chapterId ? (linkedChapterLabels.get(scene.chapterId) ?? 'Linked chapter unavailable') : 'No chapter linked'}</small>}
+            {(order === 'chronology' || !scene.chapterId || !linkedChapterLabels.has(scene.chapterId)) && <small dir="auto">{scene.chapterId ? (linkedChapterLabels.get(scene.chapterId) ?? 'Linked chapter unavailable') : 'No chapter linked'}</small>}
             <button type="button" aria-label={`Edit ${kind}: ${title}`} disabled={busy} onClick={() => onEdit(scene)}>Edit {kind}</button>
         </article>;
     };

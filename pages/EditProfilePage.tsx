@@ -445,7 +445,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
 
   const favoriteGenreIdentity = (value: unknown) =>
-    typeof value === 'string' ? value.trim().normalize('NFC').toLocaleLowerCase() : '';
+    typeof value === 'string' ? decodeDisplayEntities(value).trim().normalize('NFC').toLocaleLowerCase() : '';
   const isFavoriteGenre = (genre: string) =>
     selectedGenres.some(value => favoriteGenreIdentity(value) === favoriteGenreIdentity(genre));
 
