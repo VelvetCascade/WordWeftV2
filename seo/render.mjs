@@ -204,14 +204,24 @@ const chapterPreviewParagraphs = content => {
     if (node.name === 'ol' || node.name === 'ul') {
       changed = true;
       const tag = node.name;
+      let direction = '';
+      for (let list = node; list; list = list.parent) {
+        if (list.name !== 'ol' && list.name !== 'ul') continue;
+        const authored = list.attribs.dir?.trim().toLowerCase();
+        if (authored === 'rtl' || authored === 'ltr') {
+          direction = authored;
+          break;
+        }
+      }
+      const dir = direction ? ` dir="${direction}"` : '';
       const items = node.children.filter(child => child.type === 'tag' && child.name === 'li').map(child => {
         const value = tag === 'ol' ? authoredOrdinal(child.attribs.value, 'value') : '';
-        return `<li${value} dir="auto">${renderChunks(child.children.flatMap(part => project(part, notes)))}</li>`;
+        return `<li${value}${dir ? '' : ' dir="auto"'}>${renderChunks(child.children.flatMap(part => project(part, notes)))}</li>`;
       }).join('');
       if (!items) return [];
       const start = tag === 'ol' ? authoredOrdinal(node.attribs.start, 'start') : '';
       const reversed = tag === 'ol' && Object.hasOwn(node.attribs, 'reversed') ? ' reversed' : '';
-      return [{ html: `<${tag} class="seo-preview-list"${start}${reversed}>${items}</${tag}>` }];
+      return [{ html: `<${tag} class="seo-preview-list"${dir}${start}${reversed}>${items}</${tag}>` }];
     }
     if (node.name === 'table') {
       changed = true;
