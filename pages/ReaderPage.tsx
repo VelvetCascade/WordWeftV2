@@ -2503,7 +2503,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             .replace(/[\u2010-\u2013\u2212]/gu, '-')
             .toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
         const query = searchable ? normalize(contentsQuery) : '';
-        const chapterNumber = chapterSearchNumber(query);
+        const groupedChapterNumbers = new Intl.NumberFormat();
+        const chapterNumber = chapterSearchNumber(query, groupedChapterNumbers);
         const explicitOrdinal = /^(?:chapter\s+|#\s*)/u.test(query);
         const exactOrdinal = !book.chapterRosterIncomplete && chapterNumber >= 1 && chapterNumber <= book.chapters.length;
         const missingExplicitOrdinal = explicitOrdinal && !book.chapterRosterIncomplete && !Number.isNaN(chapterNumber) && !exactOrdinal;
@@ -2511,7 +2512,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (!query) return true;
             const title = normalize(contentsChapterTitle(chapter.title));
             const equivalentNumericTitle = !explicitOrdinal && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title)
-                && chapterSearchNumber(title) === chapterNumber;
+                && chapterSearchNumber(title, groupedChapterNumbers) === chapterNumber;
             if (missingExplicitOrdinal) return title === query;
             if (!exactOrdinal) return title.includes(query) || equivalentNumericTitle;
             // An explicit chapter number must jump to that position, not to an

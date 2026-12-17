@@ -187,6 +187,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const [deleteTarget, setDeleteTarget] = useState<Scene | null>(null);
     const [busyAction, setBusyAction] = useState<string | null>(null);
     const [error, setError] = useState('');
+    const [saveError, setSaveError] = useState('');
+    const saveErrorOrigin = useRef<HTMLButtonElement | null>(null);
     const [positionError, setPositionError] = useState('');
     const positionRef = useRef<HTMLInputElement>(null);
     const [success, setSuccess] = useState('');
@@ -203,7 +205,13 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [success]);
     const prefix = useId();
-    useEffect(()=>{setPositionError('');},[editing]);
+    useEffect(()=>{setPositionError('');setSaveError('');saveErrorOrigin.current=null;},[editing]);
+    useLayoutEffect(() => {
+        const trigger = saveErrorOrigin.current;
+        if (!saveError || busyAction || !trigger) return;
+        saveErrorOrigin.current = null;
+        revealPlanningFieldFeedback(trigger, `${prefix}-save-error`);
+    }, [busyAction, saveError, prefix]);
     useEffect(()=>{setEditing(null);setDeleteTarget(null);setError('');setSuccess('');},[bookId,ownerId]);
     const save = async (draft: typeof emptyScene, clear: ()=>void, keyboardTrigger: HTMLButtonElement | null) => {
         if (!draft.title.trim() || actionLock.current || !editing) return;
@@ -211,13 +219,13 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         // A partially typed number (e.g. "-") looks empty in .value, but is
         // not an intentional request to clear the saved chronology position.
         if(positionRef.current?.validity.badInput || (position!==null&&(!Number.isInteger(position)||position < -100000 || position > 100000))){
-            setError('');
+            setSaveError('');
             setPositionError('Story time position must be a whole number between −100000 and 100000.');
             positionRef.current?.focus();
             return;
         }
         actionLock.current=true;
-        setBusyAction('save'); setError(''); setSuccess('');
+        setBusyAction('save'); setSaveError(''); setSuccess('');
         try {
             const payload = { ...draft, title: draft.title.trim(), chronologyOrder: position, chapterId: draft.chapterId || null, bookId };
             const saved = editing === 'new' ? await api.createScene(payload) : await api.updateScene(editing.id, payload);
@@ -232,7 +240,10 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
             });
             pendingSceneSaveFocus.current = keyboardTrigger;
             clear(); setEditing(null); setSuccess(`${draft.kind==='EVENT'?'Event':'Scene'} saved online.`); notifyPlanningUpdated(bookId);
-        } catch(failure) { setError(failure instanceof Error ? failure.message : 'The scene could not be saved. Your draft is kept here.'); }
+        } catch(failure) {
+            saveErrorOrigin.current = keyboardTrigger;
+            setSaveError(failure instanceof Error ? failure.message : 'The scene could not be saved. Your draft is kept here.');
+        }
         finally { actionLock.current=false; setBusyAction(null); }
     };
     const remove = async () => {
@@ -306,9 +317,12 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                 }}>Retry missing scenes</button>
         </div>}
         {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p ref={sceneSaveReceipt} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{success}</p>}
-        {editing && <PlanningDraftForm disabled={busyAction==='save'} renderActions={(draft, _update, clear) => <div className="ww-planning-actions"><button disabled={!!busyAction} onClick={cancelEditing}>Cancel</button><button className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2"
+        {editing && <PlanningDraftForm disabled={busyAction==='save'} renderActions={(draft, _update, clear) => <div className="ww-planning-actions">
+            {saveError && <p id={`${prefix}-save-error`} role="alert" dir="auto" className="ww-studio-alert basis-full [overflow-wrap:anywhere]">{saveError}</p>}
+            <button disabled={!!busyAction} onClick={cancelEditing}>Cancel</button><button className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2"
                 disabled={!draft.title.trim() || (!!busyAction && busyAction !== 'save')}
                 aria-disabled={busyAction === 'save' || undefined} aria-busy={busyAction === 'save' || undefined}
+                aria-describedby={saveError ? `${prefix}-save-error` : undefined}
                 onClick={event=>save(draft,clear,event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null)}>{busyAction==='save'?'Saving…':draft.kind==='EVENT'?'Save event':'Save scene'}</button></div>} optionalFields={['kind','chronologyOrder']} key={editing==='new'?`new:${newKind}${newChapterScope}`:editing.id} ownerId={ownerId} journey={`scene:${bookId}:${editing==='new'?newDraftJourney:editing.id}`} initial={initial}>{(draft,update)=><>
             <h4 ref={sceneFormHeading} tabIndex={-1} className="font-bold mb-4 scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{editing==='new'?'New moment':'Edit moment'}</h4><div className="ww-planning-fields">
                 <div className="ww-planning-field"><label htmlFor={`${prefix}-kind`}>Moment type</label><select id={`${prefix}-kind`} value={draft.kind} onChange={event=>update({...draft,kind:event.target.value as 'SCENE'|'EVENT'})}><option value="SCENE">Scene</option><option value="EVENT">Important event</option></select></div>

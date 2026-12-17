@@ -307,6 +307,14 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       }
     } finally { if (current === generation.current) setLoadingMore(false); }
   };
+  const feedEmptyUnconfirmed = !posts.length && !cursor && !error && incompleteFeed;
+  const retryInitialFeed = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0 && document.activeElement === event.currentTarget) {
+      initialRetryGeneration.current = generation.current + 1;
+      feed.current?.focus({ preventScroll: true });
+    }
+    setRetry(value => value + 1);
+  };
   const currentGeneration = generation.current;
   const confirmedUnsave = (id: string, trigger?: HTMLButtonElement) => {
     if (generation.current !== currentGeneration) return;
@@ -323,19 +331,18 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     </p>}
     {loading ? <CommunityLoading /> : <>{posts.map(post => <CommunityPostCard key={post.id} post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
         ? previous.map(item => item.id === updated.id ? updated : item)
-        : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
-    {incompleteFeed && !loading && <p role="status" className="community-muted mt-4">{!posts.length && cursor ? 'No readable conversations on this page. You can check the next page.' : 'Some conversations couldn’t be shown.'}</p>}
+        : previous.filter(item => item.id !== updated.id))} onDelete={id => setPosts(previous => previous.filter(item => item.id !== id))} />)}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? feedEmptyUnconfirmed ? 'Saved conversations not confirmed' : 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{feedEmptyUnconfirmed ? <CommunityEmpty headingRef={emptyHeading} title="We couldn’t confirm this conversation list.">
+      Some conversations couldn’t be shown. Try loading this feed again.
+      <button type="button" className="community-button" onClick={retryInitialFeed}>Retry conversations</button>
+    </CommunityEmpty> : type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>Try another format or see all posts in this feed.<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
+    {incompleteFeed && !loading && !feedEmptyUnconfirmed && <p role="status" className="community-muted mt-4">{!posts.length && cursor ? 'No readable conversations on this page. You can check the next page.' : 'Some conversations couldn’t be shown.'}</p>}
     {error && <CommunityError message={error} retryLabel={cursor ? "Retry more conversations" : undefined} retryPending={!!cursor && loadingMore} onRetry={event => {
       if (cursor) {
         const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined;
         void loadMore(trigger, true);
         return;
       }
-      if (event.detail === 0 && document.activeElement === event.currentTarget) {
-        initialRetryGeneration.current = generation.current + 1;
-        feed.current?.focus({ preventScroll: true });
-      }
-      setRetry(value => value + 1);
+      retryInitialFeed(event);
     }} />}
     {addedConversations !== null && <p role="status" className="community-muted mt-4">{addedConversations === 0
       ? 'No new conversations appeared on that page. You can load the next page.'

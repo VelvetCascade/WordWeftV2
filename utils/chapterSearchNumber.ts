@@ -10,14 +10,20 @@ export function normalizeDecimalDigits(value: string): string {
     });
 }
 
-export function chapterSearchNumber(query: string): number {
+export function chapterSearchNumber(query: string, localeNumbers?: Intl.NumberFormat): number {
     const digits = normalizeDecimalDigits(query.replace(/^(?:chapter\s+|#\s*)/u, ''));
     const plain = /^\d+$/u.test(digits);
     const commaGrouped = /^(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})$/u.test(digits);
     // Accept matching thousands separators copied from Arabic or French labels.
     // Keep grouping strict so a decimal or a mixed separator isn't read as an ordinal.
     const localizedGrouped = /^\d{1,3}([\u066C\u00A0\u202F])\d{3}(?:\1\d{3})*$/u.test(digits);
-    return plain || commaGrouped || localizedGrouped
-        ? Number(digits.replace(/[,\u066C\u00A0\u202F]/gu, ''))
-        : NaN;
+    if (plain || commaGrouped || localizedGrouped) return Number(digits.replace(/[,\u066C\u00A0\u202F]/gu, ''));
+    if (!localeNumbers || !/^\d.*\d$/u.test(digits)) return NaN;
+    const group = localeNumbers.formatToParts(1000000).find(part => part.type === 'group')?.value;
+    if (!group || !digits.includes(group)) return NaN;
+    const ungrouped = digits.split(group).join('');
+    if (!/^\d+$/u.test(ungrouped)) return NaN;
+    const value = Number(ungrouped);
+    // Accept only the exact pattern the Reader itself displays in this locale.
+    return Number.isSafeInteger(value) && normalizeDecimalDigits(localeNumbers.format(value)) === digits ? value : NaN;
 }
