@@ -69,7 +69,7 @@
 .seo-preview-table { margin:0 0 1.25rem; overflow:auto; max-inline-size:100%; }
 .seo-preview-table:focus-visible { outline:2px solid var(--ww-brand-strong); outline-offset:2px; }
 .seo-preview-table table { inline-size:100%; border-collapse:collapse; background:var(--ww-paper); color:var(--ww-ink); font-size:.9em; }
-.seo-preview-table :is(th,td) { min-inline-size:2.5rem; padding:.375rem .625rem; border:1px solid var(--ww-line); text-align:start; vertical-align:top; }
+.seo-preview-table :is(th,td) { min-inline-size:2.5rem; max-inline-size:18rem; padding:.375rem .625rem; border:1px solid var(--ww-line); text-align:start; vertical-align:top; overflow-wrap:break-word; }
 .seo-preview-table th { background:var(--ww-brand-soft); font-weight:700; }
 .seo-preview-table caption { padding-block-end:.375rem; text-align:start; font-weight:700; }
 .seo-preview-table :is(caption,th,td) p { margin:0; line-height:1.5; }
