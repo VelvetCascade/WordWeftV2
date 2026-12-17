@@ -6,6 +6,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Search, ListTree, Link as LinkIcon, NotebookPen, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { useDialog } from '../hooks/useDialog';
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { ConfirmDialog } from './ConfirmDialog';
 import { editorOutline, findEditorMatches, replaceEditorMatches, removeEditorBlockFormatting, continueAfterEditorBlock } from '../utils/editorTools';
 import { useWriterEditorState } from '../hooks/useWriterEditorState';
@@ -59,9 +60,12 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     const dialog = useDialog(open, close);
     useLayoutEffect(() => {
         if (open && feedback?.kind === 'input') {
-            dialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+            const pane = dialog.current;
+            const input = pane?.querySelector<HTMLElement>('[aria-invalid="true"]');
+            input?.focus();
+            if (kind === 'link' && pane && input) revealPlanningFieldFeedback(input, `${id}-error`, { element: pane, stickyStart: ':scope > header', inset: 4 });
         }
-    }, [dialog, feedback, open]);
+    }, [dialog, feedback, id, kind, open]);
     const start = () => {
         const selected = editor.state.selection;
         const note = kind === 'footnote' && selected instanceof NodeSelection && selected.node.type.name === 'footnote' ? selected.node : null;
@@ -134,7 +138,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
             {children || (kind === 'link' ? <LinkIcon size={16} /> : <NotebookPen size={16} />)}
         </button>
         {open && createPortal(<div className="rte-mood-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}>
-            <div ref={dialog} className="rte-mood-dialog rte-entry-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}>
+            <div ref={dialog} className={`rte-mood-dialog rte-entry-dialog${kind === 'link' ? ' rte-link-entry-dialog' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}>
                 <header><h2 id={`${id}-title`}>{kind === 'link' ? editingLink ? 'Edit link' : 'Add a link' : editingNote ? 'Edit footnote' : 'Add a footnote'}</h2><button type="button" onClick={close} aria-label="Close"><X size={20} /></button></header>
                 {needsLinkSelection ? <>
                     <p>Select the words you want to link before adding an address.</p>

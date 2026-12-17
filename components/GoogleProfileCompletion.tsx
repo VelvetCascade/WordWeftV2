@@ -1,5 +1,6 @@
 import '../styles/account-v2.css';
 import { useDialog } from '../hooks/useDialog';
+import { revealPlanningFieldFeedback } from '../utils/planningTools';
 import { ModernBirthdaySelector } from './ModernBirthdaySelector';
 import React, { useState } from 'react';
 import * as api from '../api/client';
@@ -29,6 +30,7 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
     const [birthdayError, setBirthdayError] = useState('');
     const birthdayGroup = React.useRef<HTMLDivElement>(null);
     const [accepted, setAccepted] = useState(false);
+    const [agreementMissing, setAgreementMissing] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const profileSaveOrigin = React.useRef<Element | null>(null);
@@ -200,7 +202,19 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
                     <div ref={birthdayGroup}>
                         <ModernBirthdaySelector value={birthday} onChange={date => { setBirthday(date); setBirthdayError(''); }} yearError={birthdayError || undefined} />
                     </div>
-                    <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={accepted} onChange={event => setAccepted(event.target.checked)} className="mt-1" /><span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" aria-describedby="google-profile-policy-new-tab" className="rounded-sm underline focus-visible:outline focus-visible:outline-2">Terms <ExternalLink size={12} aria-hidden="true" data-policy-new-tab className="inline-block align-middle" /></a> and <a href="/privacy" target="_blank" rel="noreferrer" aria-describedby="google-profile-policy-new-tab" className="rounded-sm underline focus-visible:outline focus-visible:outline-2">Privacy Policy <ExternalLink size={12} aria-hidden="true" data-policy-new-tab className="inline-block align-middle" /></a>.</span></label>
+                    <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={accepted} aria-invalid={agreementMissing || undefined}
+                      aria-describedby={agreementMissing ? 'google-profile-agreement-required' : undefined}
+                      onInvalid={event => {
+                          const field = event.currentTarget;
+                          if (field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
+                          event.preventDefault();
+                          setAgreementMissing(true);
+                          field.focus({ preventScroll: true });
+                          const label = field.closest('label');
+                          if (dialogRef.current && label) revealPlanningFieldFeedback(label, 'google-profile-agreement-required', { element: dialogRef.current }, field);
+                      }}
+                      onChange={event => { setAgreementMissing(false); setAccepted(event.target.checked); }} className="mt-1" /><span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" aria-describedby="google-profile-policy-new-tab" className="rounded-sm underline focus-visible:outline focus-visible:outline-2">Terms <ExternalLink size={12} aria-hidden="true" data-policy-new-tab className="inline-block align-middle" /></a> and <a href="/privacy" target="_blank" rel="noreferrer" aria-describedby="google-profile-policy-new-tab" className="rounded-sm underline focus-visible:outline focus-visible:outline-2">Privacy Policy <ExternalLink size={12} aria-hidden="true" data-policy-new-tab className="inline-block align-middle" /></a>.</span></label>
+                    {agreementMissing && <p id="google-profile-agreement-required" role="alert" className="text-sm text-danger dark:text-red-300">Accept the Terms and Privacy Policy to complete your profile.</p>}
                     <p id="google-profile-policy-new-tab" className="text-sm text-text-body dark:text-dark-text-body">The Terms and Privacy Policy open in a new tab.</p>
                     </fieldset>
                     {isLoading && <p role="status" className="text-sm text-text-body dark:text-dark-text-body">Saving your profile. You can edit it again if saving fails.</p>}

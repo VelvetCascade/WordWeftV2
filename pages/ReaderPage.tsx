@@ -2013,13 +2013,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const pending = pendingDiscussionResume.current;
                 if (pending?.chapterId === chapter.id) {
                     pendingDiscussionResume.current = null;
-                    if (byId.has(pending.commentId)) {
-                        setDiscussionScope('all');
-                        setActiveParagraphIndex(null);
-                        setDiscussionOriginPassage(null);
-                        setDiscussionCommentId(pending.commentId);
-                        setIsCommentDrawerOpen(true);
-                    }
+                    // The comment may have disappeared during sign-in. Open
+                    // the discussion so the existing missing-link notice can explain.
+                    setDiscussionScope('all');
+                    setActiveParagraphIndex(null);
+                    setDiscussionOriginPassage(null);
+                    setDiscussionCommentId(pending.commentId);
+                    setIsCommentDrawerOpen(true);
                 }
             })
             .catch(error => { if (active) setCommentsError(error instanceof Error ? error.message : 'Comments could not load. Please try again.'); })

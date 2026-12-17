@@ -67,6 +67,9 @@
 .rte-content .rte-find-match { background: #e3bd5838; border-bottom: 1px solid #ba8c38; }
 .rte-content .rte-find-current { background: #e3bd5870; outline: 1px solid #ba8c38; }
 .rte-entry-dialog form { display: grid; gap: 9px; }
+@media (max-height: 220px) {
+  .rte-mood-dialog.rte-link-entry-dialog { padding-block: 8px; }
+}
 .rte-entry-dialog form > label { color: var(--mood-ink); font-size: 13px; }
 .rte-entry-dialog input, .rte-entry-dialog textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--mood-line); border-radius: 6px; background: var(--mood-surface); color: var(--mood-ink); font-size: 14px; resize: vertical; }
 .rte-entry-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
