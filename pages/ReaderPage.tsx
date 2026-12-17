@@ -2229,7 +2229,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         });
     };
 
-    const handleAuthenticate = (authView: ReaderAuthView, discussionCommentId?: string) => {
+    const handleAuthenticate = (authView: ReaderAuthView, discussionCommentId?: string, discussionPassage?: number) => {
         if (!book || !chapter) return;
         trackEvent('reader_gate', 'reader_gate_auth_clicked', undefined, undefined, {
             bookId: book.id,
@@ -2241,7 +2241,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const linkedPassage = readerEntryQueryRef.current?.get('paragraph');
         const intent = saveReaderAuthIntent({
             returnPath: readerChapterPath(book.id, chapter.id),
-            passageIndex: linkedPassage && /^\d+$/.test(linkedPassage) ? Number(linkedPassage) : undefined,
+            passageIndex: discussionPassage ?? (linkedPassage && /^\d+$/.test(linkedPassage) ? Number(linkedPassage) : undefined),
             bookId: book.id,
             chapterId: chapter.id,
             chapterIndex: currentChapterIndex,
@@ -4017,7 +4017,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 paragraphText={activeParagraphIndex !== null ? maskedPassages[activeParagraphIndex]?.text.replaceAll(HIDDEN_SPOILER_MARKER, '[spoiler hidden]') : undefined}
                 onAddComment={handleAddComment}
                 onCheckComment={checkReaderComment}
-                onSignInToComment={currentUser ? undefined : commentId => handleAuthenticate('login', commentId)}
+                onSignInToComment={currentUser ? undefined : commentId => handleAuthenticate('login', commentId, commentId ? undefined : activeParagraphIndex ?? undefined)}
                 onReportComment={(comment) => currentUser ? setReportTarget({ type: 'COMMENT', id: comment.id, title: `Comment by ${readerCommentIdentity(comment).name}` }) : handleAuthenticate('login', comment.id)}
             /> : null}
 

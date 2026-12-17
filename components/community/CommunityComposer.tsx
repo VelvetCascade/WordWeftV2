@@ -567,10 +567,17 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             if (composingAttachmentQuery.current) setAttachmentComposition(event.currentTarget.value);
             else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = query;
             else setQuery(event.currentTarget.value);
-          }} aria-keyshortcuts="ArrowDown Enter" aria-invalid={lookupOverLimit > 0 || !!errors.attachment || undefined}
+          }} aria-keyshortcuts={query ? "ArrowDown Enter Escape" : "ArrowDown Enter"} aria-invalid={lookupOverLimit > 0 || !!errors.attachment || undefined}
             aria-describedby={[lookupOverLimit > 0 && lookupLimitId, errors.attachment && attachmentErrorId].filter(Boolean).join(' ') || undefined} onKeyDown={event => {
             if (composingAttachmentQuery.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
             if (event.defaultPrevented) return;
+            if (event.key === 'Escape' && query && !event.repeat &&
+                !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+              event.preventDefault();
+              event.stopPropagation();
+              setQuery('');
+              return;
+            }
             const enter = event.key === 'Enter';
             // Searching for an optional attachment must never submit the post.
             if (enter) event.preventDefault();
