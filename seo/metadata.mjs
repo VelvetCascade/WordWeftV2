@@ -19,7 +19,7 @@ export const bookPath = id => `/book/${segment(id)}`;
 export const chapterPath = (bookId, chapterId) => `${bookPath(bookId)}/chapter/${segment(chapterId)}`;
 export const authorPath = id => `/author/${segment(id)}`;
 export const publicAuthorProfileName = author =>
-    (typeof author?.name === 'string' ? plainText(author.name.replaceAll('<', '&lt;')) : '') || 'Author unavailable';
+    (typeof author?.name === 'string' ? publicTitleText(plainText(author.name.replaceAll('<', '&lt;'))).trim() : '') || 'Author unavailable';
 export const catalogTextValues = values =>
   (Array.isArray(values) ? values : [values]).filter(value => typeof value === 'string' && value.trim()).map(value => value.trim());
 const validCatalogStory = book => typeof book?.id === 'string' && Boolean(book.id.trim());
