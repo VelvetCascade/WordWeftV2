@@ -1134,11 +1134,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerAccountActionPending = readerAccountAction !== null;
     const [readerLibraryRemoval, setReaderLibraryRemoval] = useState<{ bookId: string; userId: string } | null>(null);
     const [readerLibraryRemovalError, setReaderLibraryRemovalError] = useState('');
-    const readerLibraryRemovalTrigger = useRef<HTMLButtonElement | null>(null);
+    const readerLibraryRemovalTrigger = useRef<{ button: HTMLButtonElement | null; scope: string; chapterId?: string } | null>(null);
+    const readerLibraryHeaderTrigger = useRef<HTMLButtonElement>(null);
     const dismissReaderLibraryRemoval = () => {
+        const origin = readerLibraryRemovalTrigger.current;
+        readerLibraryRemovalTrigger.current = null;
         setReaderLibraryRemoval(null);
         setReaderLibraryRemovalError('');
-        requestAnimationFrame(() => readerLibraryRemovalTrigger.current?.focus({ preventScroll: true }));
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (!origin || !readerMountedRef.current || readingProfileScopeRef.current !== origin.scope ||
+                activeChapterRef.current !== origin.chapterId ||
+                (active !== document.body && !active?.closest('[data-state="closed"][inert]'))) return;
+            const target = [origin.button, readerLibraryHeaderTrigger.current, moreActionsTriggerRef.current]
+                .find(button => button?.isConnected && button.getClientRects().length && getComputedStyle(button).visibility === 'visible');
+            target?.focus({ preventScroll: true });
+        }));
     };
     const [chapterLikeSaving, setChapterLikeSaving] = useState(false);
     const savingChapterLike = useRef(false);
@@ -2734,7 +2745,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (readerAccountActionPending || readerBookmarkInFlight.current) return;
         const previous = bookmarkNeedsCheck ? bookmarkVerification : null;
         if (isBookmarked && !removalConfirmed && !previous) {
-            readerLibraryRemovalTrigger.current = opener ?? null;
+            readerLibraryRemovalTrigger.current = { button: opener ?? null, scope: readingProfileScopeRef.current, chapterId: activeChapterRef.current };
             setReaderLibraryRemovalError('');
             setReaderLibraryRemoval({ bookId: book.id, userId: currentUser.id });
             return;
@@ -3833,7 +3844,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <strong dir="auto" title={chapterDisplayTitle}>{chapterDisplayTitle}</strong>
                     </div>
                     <div className="reader-header-actions">
-                        <button onClick={event => void handleToggleBookmark(event.currentTarget)} aria-disabled={readerAccountActionPending || undefined} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-70 ${isBookmarked ? 'reader-action-active' : ''}`} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : bookmarkNeedsCheck ? 'Check library bookmark' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
+                        <button ref={readerLibraryHeaderTrigger} onClick={event => void handleToggleBookmark(event.currentTarget)} aria-disabled={readerAccountActionPending || undefined} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-70 ${isBookmarked ? 'reader-action-active' : ''}`} aria-busy={!!bookmarkPendingLabel} aria-label={bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save story to library' : bookmarkNeedsCheck ? 'Check library bookmark' : isBookmarked ? 'Remove story from library' : 'Save story to library')}>
                             {isBookmarked ? <BookmarkIconSolid className="w-5 h-5 text-accent" /> : <BookmarkIcon className="w-5 h-5" />}
                         </button>
                         <button ref={appearanceTriggerRef} onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'reader-action-active reader-appearance-button' : 'reader-appearance-button'} aria-label="Reading appearance and themes" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined}><span className="reader-aa">Aa</span></button>

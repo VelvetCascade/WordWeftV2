@@ -142,6 +142,12 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                 editor.chain().focus().setNodeSelection(position).command(({ tr }) => { closeHistory(tr); return true; }).updateAttributes('footnote', { note: input }).setNodeSelection(position).run();
             } else {
                 // A footnote belongs after the selected words; it never replaces them.
+                const end = editor.state.doc.resolve(selection.current.to);
+                const marker = editor.schema.nodes.footnote;
+                if (!marker || !end.parent.canReplaceWith(end.index(), end.index(), marker)) {
+                    setFeedback({ kind: 'selection', message: 'No footnote was added. This part of the manuscript doesn’t support footnotes. Copy your note, then choose regular manuscript text.' });
+                    return;
+                }
                 editor.chain().focus().setTextSelection(selection.current.to).insertFootnote({ note: input }).run();
             }
         }

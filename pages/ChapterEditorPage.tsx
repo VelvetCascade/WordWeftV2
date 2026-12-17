@@ -73,6 +73,8 @@ const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SE
 const editorChapterName = (value: unknown, index: number, unconfirmed: boolean) =>
     (typeof value === 'string' ? decodeDisplayEntities(value).trim() : '') || (unconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
 
+const PREVIEW_PASSAGE_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,hr,pre';
+
 const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`;
 
 const chapterReadingTimeSuffix = (wordCount: number) =>
@@ -109,7 +111,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
         if (prose && canvas && canvas.scrollTop > 1) {
             const top = canvas.getBoundingClientRect().top + canvas.clientTop;
             const bottom = top + canvas.clientHeight;
-            for (const block of prose.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr,pre')) {
+            for (const block of prose.querySelectorAll(PREVIEW_PASSAGE_SELECTOR)) {
                 if (block.closest('details:not([open]) [data-details-content]')) continue;
                 const rect = block.getBoundingClientRect();
                 if (!rect.height || rect.bottom <= top || rect.top >= bottom) continue;
@@ -138,7 +140,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
             // Near the first passage, start at the chapter heading and notice.
             canvas.scrollTop = 0;
             if (passageIndex === undefined || passageIndex <= 0) return;
-            const passage = previewProseRef.current?.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr')[passageIndex];
+            const passage = previewProseRef.current?.querySelectorAll(PREVIEW_PASSAGE_SELECTOR)[passageIndex];
             if (passage) canvas.scrollTop = passage.getBoundingClientRect().top - canvas.getBoundingClientRect().top - canvas.clientHeight * .25;
         });
         return () => cancelAnimationFrame(frame);
@@ -668,8 +670,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const selection = window.getSelection();
         const prose = document.querySelector('.rte-content');
         const anchor = selection?.anchorNode;
-        const current = anchor instanceof Element ? anchor.closest('p,h1,h2,h3,h4,h5,h6,hr') : anchor?.parentElement?.closest('p,h1,h2,h3,h4,h5,h6,hr');
-        const passages = Array.from(prose?.querySelectorAll('p,h1,h2,h3,h4,h5,h6,hr') || []);
+        const current = anchor instanceof Element ? anchor.closest(PREVIEW_PASSAGE_SELECTOR) : anchor?.parentElement?.closest(PREVIEW_PASSAGE_SELECTOR);
+        const passages = Array.from(prose?.querySelectorAll(PREVIEW_PASSAGE_SELECTOR) || []);
         const stage = prose?.closest('.ww-editor-stage');
         const stageBounds = stage?.getBoundingClientRect();
         const toolbarBounds = stage?.querySelector('.rte-toolbar')?.getBoundingClientRect();
