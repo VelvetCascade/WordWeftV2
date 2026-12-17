@@ -172,6 +172,15 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const [loading, setLoading] = useState(true);
     const [savingTaste, setSavingTaste] = useState(false);
     const [error, setError] = useState('');
+    const [alternativeAfterBack, setAlternativeAfterBack] = useState<{ keyboard: boolean } | null>(null);
+    const alternativeNotice = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const notice = alternativeNotice.current;
+        if (loading || !alternativeAfterBack?.keyboard || !notice
+            || (document.activeElement !== document.body && document.activeElement?.id !== 'main-content')) return;
+        notice.focus({ preventScroll: true });
+        notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [loading, alternativeAfterBack]);
     const [feedIncomplete, setFeedIncomplete] = useState(false);
     const [partialRetry, setPartialRetry] = useState<'idle' | 'pending' | 'failed' | 'no-additional-openings'>('idle');
     const partialRequest = useRef<symbol | null>(null);
@@ -355,6 +364,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
         setPartialRetry('idle');
         setLoading(true);
         setError('');
+        setAlternativeAfterBack(null);
         setFeedIncomplete(false);
         try {
             const result = await api.getHookFeed(resume ? excluded.filter(id => id !== resume.card.bookId) : excluded, requestedTaste, 10);
@@ -382,10 +392,21 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                 if (!book || book.publicationStatus !== 'published' || !chapter) {
                     journeyRef.current = null;
                     clearHookFeedJourney();
-                    setCards([]);
-                    throw new Error('The opening you selected is no longer available. Try again to discover other stories.');
+                    const state = readHistoryState();
+                    const saved = state.wordWeftHookReturn;
+                    const exactKeyboardReturn = !!saved?.entryId && saved.entryId === state.wordWeftEntryId
+                        && saved.viewerId === viewerId && saved.bookId === resume.card.bookId && saved.chapterId === resume.card.chapterId;
+                    if (!isCurrentHistoryTraversal()
+                        || !available.some(card => card.bookId !== resume.card.bookId && !excluded.includes(card.bookId))) {
+                        setCards([]);
+                        throw new Error('The opening you selected is no longer available. Try again to discover other stories.');
+                    }
+                    // An unavailable Back target cannot invalidate newly loaded, readable openings.
+                    if (exactKeyboardReturn) updateHistoryState({ wordWeftHookReturn: undefined });
+                    setAlternativeAfterBack({ keyboard: exactKeyboardReturn });
+                } else {
+                    opening = { ...resume.card, title: book.title, chapterTitle: chapter.title, authorId: typeof book.author?.id === 'string' ? book.author.id : '', authorName: typeof book.author?.name === 'string' ? book.author.name : '', coverUrl: book.coverUrl, genres: book.genres, matchedGenres: book.genres.filter(genre => requestedTaste.some(tasteGenre => hookGenreKey(tasteGenre) === hookGenreKey(genre))), likesCount: chapter.likesCount, liked: chapter.isLiked };
                 }
-                opening = { ...resume.card, title: book.title, chapterTitle: chapter.title, authorId: typeof book.author?.id === 'string' ? book.author.id : '', authorName: typeof book.author?.name === 'string' ? book.author.name : '', coverUrl: book.coverUrl, genres: book.genres, matchedGenres: book.genres.filter(genre => requestedTaste.some(tasteGenre => hookGenreKey(tasteGenre) === hookGenreKey(genre))), likesCount: chapter.likesCount, liked: chapter.isLiked };
             }
             const storiesInBatch = new Set<string>();
             const excludedStories = new Set(excluded);
@@ -543,6 +564,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const advance = useCallback(() => {
         if (!current) return;
         setError('');
+        setAlternativeAfterBack(null);
         journeyRef.current = null;
         clearHookFeedJourney();
         rememberSeen(current.bookId);
@@ -905,6 +927,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                         <div className="wv-taste-footer"><span role="status">{savingTaste && <span className="mb-1 block">Wait for your genres to save before making more changes.</span>}{taste.length.toLocaleString()} of {MAX_FAVORITE_GENRES.toLocaleString()} genres selected{tasteLimitReached && !allGenreMatchesAtLimit && <span className="mt-1 block">Remove a genre to add another.</span>}{clearingTaste && <span className="mt-1 block">Show openings without a genre preference.</span>}{!tasteChanged && !savingTaste && <span className="mt-1 block">No genre changes to save.</span>}</span><button type="button" disabled={!tasteChanged} aria-describedby={tasteError ? "hook-taste-save-error" : undefined} aria-disabled={savingTaste || undefined} aria-busy={savingTaste || undefined} onClick={() => void saveTaste()} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70">{savingTaste ? 'Saving…' : clearingTaste ? (currentUser ? 'Clear saved genres' : 'Use all genres') : currentUser ? 'Save my taste' : 'Use these genres'}</button></div>
                     </section>
                 </dialog>}
+                {alternativeAfterBack && !loading && !error && current && <p ref={alternativeNotice} tabIndex={-1} role="status" className="wv-hint mb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your previous opening couldn’t be restored. Another opening is ready below.</p>}
                 {error && <div role="alert" className="wv-error wv-hook-error"><span id="hook-load-error" dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{error}</span><button aria-describedby="hook-load-error" ref={retryOpeningButton} type="button" className="wv-button" onClick={event => {
                     feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
                     void loadFeed();

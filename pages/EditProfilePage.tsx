@@ -267,6 +267,31 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       revealPlanningFieldFeedback(field, 'future-birthday-error');
     }
   }, [activeSection, futureBirthday]);
+  const showMaturePreferenceReset = canChooseMatureStories === true && maturePreferenceReset;
+  useLayoutEffect(() => {
+    const field = birthDateInput.current;
+    if (activeSection !== 'preferences' || !showMaturePreferenceReset || !field || document.activeElement !== field) return;
+    const frame = requestAnimationFrame(() => {
+      const notice = document.getElementById('mature-preference-reset');
+      if (!field.isConnected || document.activeElement !== field || !notice) return;
+      const viewport = window.visualViewport;
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const top = Math.max(viewportTop, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? viewportTop) + 8;
+      const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+      const dock = document.querySelector('.v2-bottom-nav');
+      const saveBar = field.form?.querySelector('.ww-settings-savebar.is-dirty');
+      const bottom = Math.min(viewportBottom,
+        dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportBottom,
+        saveBar?.getClientRects().length ? saveBar.getBoundingClientRect().top : viewportBottom) - 8;
+      const groupTop = field.getBoundingClientRect().top;
+      const message = notice.getBoundingClientRect();
+      const shift = message.bottom - groupTop <= bottom - top
+        ? groupTop < top ? groupTop - top : Math.max(0, message.bottom - bottom)
+        : message.top < top || message.bottom > bottom ? (message.top + message.bottom - top - bottom) / 2 : 0;
+      if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeSection, showMaturePreferenceReset]);
   useEffect(() => {
     if (activeSection !== 'preferences' || initialBirthdayFocus.current) return;
     const params = new URLSearchParams(window.location.search);
@@ -1148,7 +1173,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <h3 ref={birthdaySettingsHeading} tabIndex={-1} className="rounded-sm font-sans font-bold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Content preferences</h3>
               <p id="birthday-privacy-help" className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
-              <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'birthday-privacy-help future-birthday-error' : birthDateError ? 'birthday-privacy-help saved-birthday-error' : 'birthday-privacy-help'} onChange={e => {
+              <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'birthday-privacy-help future-birthday-error' : birthDateError ? 'birthday-privacy-help saved-birthday-error' : showMaturePreferenceReset ? 'birthday-privacy-help mature-preference-reset' : 'birthday-privacy-help'} onChange={e => {
                 if (allowMatureContent && e.target.value !== dateOfBirth) setMaturePreferenceReset(true);
                 setDateOfBirth(e.target.value);
                 setBirthDateError(false);
@@ -1171,7 +1196,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <input type="checkbox" className="mt-1" checked={allowMatureContent} disabled={canChooseMatureStories !== true} aria-describedby={canChooseMatureStories !== true ? 'mature-preference-eligibility' : maturePreferenceReset ? 'mature-preference-reset' : undefined} onChange={e => { setAllowMatureContent(e.target.checked); setMaturePreferenceReset(false); }} />
                 <span><strong className="block text-sm text-text-rich dark:text-dark-text-rich">Include mature stories</strong><small className="text-xs text-text-body dark:text-dark-text-body">Show 18+/21+ stories in discovery when your age permits. You’ll still see chapter-specific warnings.</small></span>
               </label>
-              {canChooseMatureStories === true && maturePreferenceReset && <p id="mature-preference-reset" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Changing your date of birth turned this off. Turn it on again if you still want to include mature stories.</p>}
+              {showMaturePreferenceReset && <p id="mature-preference-reset" role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Changing your date of birth turned this off. Turn it on again if you still want to include mature stories.</p>}
               {canChooseMatureStories !== true && <p id="mature-preference-eligibility" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{canChooseMatureStories === null ? 'Enter a valid date of birth to check this setting.' : 'Available from your 18th birthday.'}</p>}
             </section>
             </>}

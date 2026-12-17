@@ -3527,6 +3527,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const count = paragraphCommentCount(index);
                 const discussionLabel = count > 0 ? `Open ${count.toLocaleString()} paragraph ${count === 1 ? 'comment' : 'comments'}` : 'Comment on this paragraph';
                 const blockProps = attributesToProps(domNode.attribs);
+                // Manuscript defaults otherwise override HTML's case-sensitive list types.
+                if (domNode.name === 'ol' && !blockProps.style?.listStyle && !blockProps.style?.listStyleType) {
+                    const authoredType = domNode.attribs.type;
+                    const marker = authoredType === 'A' ? 'upper-alpha' : authoredType === 'a' ? 'lower-alpha'
+                        : authoredType === 'I' ? 'upper-roman' : authoredType === 'i' ? 'lower-roman' : null;
+                    if (marker) blockProps.style = { ...blockProps.style, listStyleType: marker };
+                }
                 // Set directions on prose, not the surrounding controls. An
                 // unmarked quote can use its first paragraph to place its accent.
                 if (/^(p|h[1-6]|blockquote)$/.test(domNode.name) && !blockProps.dir && !blockProps.style?.direction) {
