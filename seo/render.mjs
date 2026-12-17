@@ -548,8 +548,10 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const canRetry = status === 503 && ['catalog', 'book', 'author', 'chapter', 'legacy-chapter'].includes(route.kind);
     const firstPageLink = backToFirstPage || (status === 404 && route.kind === 'catalog' && route.page === 0);
     // Change the query on retries so browsers make a request rather than only following the same fragment.
-    const retryTail = route.kind === 'book' && url.searchParams.get('tab') === 'chapters'
+    const storyTab = route.kind === 'book' ? url.searchParams.get('tab') : null;
+    const retryTail = storyTab === 'chapters'
       ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
+      : storyTab === 'reviews' ? '?tab=reviews'
       : route.page > 1 ? `?page=${route.page}` : '';
     const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path : chapterListPath || '';
     const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath && !canRetry ? 'View published chapters' : retryLabel;

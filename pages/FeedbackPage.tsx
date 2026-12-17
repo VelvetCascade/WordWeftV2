@@ -207,13 +207,14 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
     const [openThoughts, setOpenThoughts] = useState(() => textDraft('openThoughts'));
     const [contactPermission, setContactPermission] = useState(initialDraft.contactPermission === true);
     const contactPrompt = useRef<HTMLParagraphElement>(null);
+    const [contactEmail, setContactEmail] = useState(() => textDraft('contactEmail'));
+    const retainedContactEmail = !contactPermission && Boolean(contactEmail.trim());
     useLayoutEffect(() => {
         const active = document.activeElement;
-        if (contactPermission && active instanceof HTMLInputElement && active.id === 'feedback-follow-up-choice') {
-            revealPlanningFieldFeedback(active.closest('label') ?? active, 'feedback-follow-up-address', undefined, active);
-        }
-    }, [contactPermission]);
-    const [contactEmail, setContactEmail] = useState(() => textDraft('contactEmail'));
+        if (!(active instanceof HTMLInputElement) || active.id !== 'feedback-follow-up-choice') return;
+        const noticeId = contactPermission ? 'feedback-follow-up-address' : retainedContactEmail ? 'feedback-follow-up-off' : null;
+        if (noticeId) revealPlanningFieldFeedback(active.closest('label') ?? active, noticeId, undefined, active);
+    }, [contactPermission, retainedContactEmail]);
     const [contactEmailError, setContactEmailError] = useState('');
     const contactEmailFormatHelp = 'Enter an email address in the format name@example.com.';
     const [localSubmitting, setLocalSubmitting] = useState(false);
@@ -383,7 +384,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                         setContactEmailError(field.validity.valueMissing ? 'Enter an email address for follow-up.' : contactEmailFormatHelp);
                         field.focus({ preventScroll: true });
                         revealPlanningFieldFeedback(field, 'feedback-follow-up-error');
-                    }} placeholder="you@example.com" aria-invalid={!!contactEmailError || undefined} aria-describedby={contactEmailError ? 'feedback-follow-up-email feedback-follow-up-error' : 'feedback-follow-up-email'} required /><span className="wv-hint" id="feedback-follow-up-email">Required only if you allow follow-up.</span>{contactEmailError && <span id="feedback-follow-up-error" className="wv-error mt-2 block" role="status">{contactEmailError}</span>}</label>}{!contactPermission && <div><p ref={contactPrompt} tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{contactEmail.trim() ? "Your email stays in this draft but won’t be sent while follow-up is off." : "Follow-up is off."}</p>{contactEmail.trim() && <button type="button" className="wv-button" onClick={event => {
+                    }} placeholder="you@example.com" aria-invalid={!!contactEmailError || undefined} aria-describedby={contactEmailError ? 'feedback-follow-up-email feedback-follow-up-error' : 'feedback-follow-up-email'} required /><span className="wv-hint" id="feedback-follow-up-email">Required only if you allow follow-up.</span>{contactEmailError && <span id="feedback-follow-up-error" className="wv-error mt-2 block" role="status">{contactEmailError}</span>}</label>}{!contactPermission && <div><p ref={contactPrompt} id="feedback-follow-up-off" tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{contactEmail.trim() ? "Your email stays in this draft but won’t be sent while follow-up is off." : "Follow-up is off."}</p>{contactEmail.trim() && <button type="button" className="wv-button" onClick={event => {
                         const status = contactPrompt.current;
                         if (event.detail === 0 && document.activeElement === event.currentTarget && status) {
                             status.focus({ preventScroll: true });
