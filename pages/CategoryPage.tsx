@@ -130,7 +130,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
             : <span>{reviewCount.toLocaleString()} {reviewCount === 1 ? 'review' : 'reviews'}</span>}
         </>}
       </div>
-      <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].map(value => typeof value === "string" ? plainText(value) : "").find(Boolean) || "No synopsis available."}</p>
+      <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].map(value => typeof value === "string" ? plainText(value.replace(/<(?=[\s\d=]|$)/g, '&lt;')) : "").find(Boolean) || "No synopsis available."}</p>
       <a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true" className="font-sans font-semibold text-sm text-accent dark:text-[var(--ww-brand)] hover:underline">Open story <span aria-hidden="true">→</span></a>
     </div>
   </div>
