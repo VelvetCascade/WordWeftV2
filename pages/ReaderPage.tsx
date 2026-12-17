@@ -1137,8 +1137,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     // Quote sharing state
     const [selectedQuote, setSelectedQuote] = useState('');
-    const quoteSelectionAnchorRef = useRef<HTMLElement | null>(null);
-    const quoteCardReturnRef = useRef<HTMLElement | null>(null);
+    const quoteSelectionAnchorRef = useRef<{ element: HTMLElement; range: Range } | null>(null);
+    const quoteCardReturnRef = useRef<typeof quoteSelectionAnchorRef.current>(null);
     const [quoteLimitChapter, setQuoteLimitChapter] = useState<string | null>(null);
     const [quoteSpoilerChapter, setQuoteSpoilerChapter] = useState<string | null>(null);
     useEffect(() => {
@@ -1465,7 +1465,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!hiddenSpoiler && range && text.length >= 10 && text.length <= MAX_READER_QUOTE_LENGTH) {
             const start = range.startContainer;
             const element = start instanceof Element ? start : start.parentElement;
-            quoteSelectionAnchorRef.current = element?.closest<HTMLElement>('.reader-comment-block') ?? contentRef.current;
+            quoteSelectionAnchorRef.current = {
+                element: element?.closest<HTMLElement>('.reader-comment-block') ?? contentRef.current,
+                range: range.cloneRange(),
+            };
             const rect = range.getBoundingClientRect();
             setSelectedQuote(text);
             setQuoteTooltipPos(quoteActionPosition(rect, contentRef.current?.closest('.reader-experience')));
@@ -2243,7 +2246,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }
                 setIsFocusMode(!isFocusMode);
             } else if (event.key === 'Escape') {
-                const quoteAnchor = quoteSelectionAnchorRef.current;
+                const quoteAnchor = quoteSelectionAnchorRef.current?.element;
                 const quoteWarning = chapter?.id != null && (quoteLimitChapter === chapter.id || quoteSpoilerChapter === chapter.id);
                 if (quoteAnchor || quoteWarning) {
                     const focusedQuoteButton = document.activeElement?.classList.contains('ww-reader-quote-action');
@@ -4233,10 +4236,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 isOpen={isShareModalOpen} 
                 onClose={() => {
                     setIsShareModalOpen(false);
-                    const target = quoteCardReturnRef.current;
+                    const quoteReturn = quoteCardReturnRef.current;
                     quoteCardReturnRef.current = null;
-                    if (!target) restoreReaderHeaderActionFocus('share');
-                    if (target) requestAnimationFrame(() => {
+                    if (!quoteReturn) restoreReaderHeaderActionFocus('share');
+                    if (quoteReturn) requestAnimationFrame(() => {
+                        const { element: target, range } = quoteReturn;
                         if (!target.isConnected) return;
                         target.tabIndex = -1;
                         target.dataset.quoteReturnFocus = 'true';
@@ -4249,7 +4253,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             ? header.getBoundingClientRect().bottom : 0;
                         const dockTop = dock?.getClientRects().length && getComputedStyle(dock).visibility === 'visible'
                             ? dock.getBoundingClientRect().top : window.innerHeight;
-                        const bounds = target.getBoundingClientRect();
+                        const selectedLine = target.contains(range.startContainer) && !range.collapsed
+                            ? Array.from(range.getClientRects()).find(rect => rect.width > 0 && rect.height > 0) : null;
+                        const bounds = selectedLine ?? target.getBoundingClientRect();
                         const safeTop = Math.max(8, headerBottom + 8);
                         const safeBottom = Math.min(window.innerHeight, dockTop) - 8;
                         if (safeBottom > safeTop && (bounds.top < safeTop || bounds.top + Math.min(24, bounds.height) > safeBottom)) {

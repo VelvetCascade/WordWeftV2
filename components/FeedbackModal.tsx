@@ -26,6 +26,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
     const [sendError, setSendError] = useState('');
+    const [deliveryUnconfirmed, setDeliveryUnconfirmed] = useState(false);
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const feedbackDraft = useRef<HTMLTextAreaElement>(null);
     const dismissIfIdle = () => {
@@ -55,6 +56,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
         setText('');
         setSendError('');
         setConfirmDiscard(false);
+        setDeliveryUnconfirmed(false);
         setSubmitted(false);
         setIsSubmitting(false);
     }, [config]);
@@ -75,12 +77,16 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
             const confirmed = await onSubmit(config.feedbackType, data);
             if (activeConfig.current !== config) return;
             if (!confirmed) {
+                setDeliveryUnconfirmed(true);
                 setSendError('WordWeft didn’t confirm your feedback. Your text is still here.');
                 return;
             }
             setSubmitted(true);
         } catch {
-            if (activeConfig.current === config) setSendError('Your feedback wasn’t sent. Your text is still here. Try again when you’re ready.');
+            if (activeConfig.current === config) {
+                setDeliveryUnconfirmed(true);
+                setSendError('WordWeft didn’t confirm your feedback. Your text is still here.');
+            }
         } finally {
             if (pendingConfig.current === config) pendingConfig.current = null;
             if (activeConfig.current === config) setIsSubmitting(false);
@@ -197,7 +203,7 @@ export const FeedbackModal: React.FC<Props> = ({ config, onSubmit, onDismiss, on
             </div>
         </div>
         <ConfirmDialog isOpen={confirmDiscard} title="Discard your feedback draft?"
-            message="Your feedback hasn’t been sent. Keep editing or discard the draft."
+            message={deliveryUnconfirmed ? "WordWeft couldn’t confirm delivery. Discarding removes only the draft here." : "Your feedback hasn’t been sent. Keep editing or discard the draft."}
             cancelLabel="Keep editing" confirmLabel="Discard draft" onCancel={keepEditing}
             onConfirm={() => { setConfirmDiscard(false); onDismiss(); }} />
     </>;

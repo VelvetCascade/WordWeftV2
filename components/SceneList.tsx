@@ -188,6 +188,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const [pasteWarning, setPasteWarning] = useState<'title' | 'setting' | 'time' | 'description' | null>(null);
     useEffect(() => setPasteWarning(null), [editing]);
     const sceneFormHeading = useRef<HTMLHeadingElement>(null);
+    const sceneTitleInput = useRef<HTMLInputElement>(null);
     useLayoutEffect(() => { if (editing) sceneFormHeading.current?.focus(); }, [editing]);
     const editingSceneId = editing && editing !== 'new' ? editing.id : null;
     const [deleteTarget, setDeleteTarget] = useState<Scene | null>(null);
@@ -328,6 +329,11 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p ref={sceneSaveReceipt} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{success}</p>}
         {editing && <PlanningDraftForm disabled={busyAction==='save'} renderActions={(draft, _update, clear) => <div className="ww-planning-actions">
             {saveError && <p id={`${prefix}-save-error`} role="alert" dir="auto" className="ww-studio-alert basis-full [overflow-wrap:anywhere]">{saveError}</p>}
+            {!draft.title.trim() && !busyAction && <button type="button" className="min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                const field = sceneTitleInput.current;
+                field?.focus({ preventScroll: true });
+                field?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }}>{draft.kind === 'EVENT' ? 'Add an event title' : 'Add a scene title'}</button>}
             <button disabled={!!busyAction} onClick={cancelEditing}>Cancel</button><button className="primary aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2"
                 disabled={!draft.title.trim() || (!!busyAction && busyAction !== 'save')}
                 aria-disabled={busyAction === 'save' || undefined} aria-busy={busyAction === 'save' || undefined}
@@ -358,8 +364,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                         },
                     };
                     return <div className="ww-planning-field" key={field}>
-                        <label htmlFor={id}>{field==='title'?(draft.kind==='EVENT'?'Event title':'Scene title'):field==='description'?'Description':field==='setting'?'Setting':'Time'}</label>
-                        {field==='description'?<textarea {...inputProps}/>:<input {...inputProps} autoFocus={field==='title'}/>}
+                        <label htmlFor={id}>{field==='title'?(draft.kind==='EVENT'?'Event title':'Scene title'):field==='description'?'Description':field==='setting'?'Setting':'Time'}{field==='title' && <small> (required)</small>}</label>
+                        {field==='description'?<textarea {...inputProps}/>:<input {...inputProps} ref={field==='title' ? sceneTitleInput : undefined} aria-required={field==='title' || undefined} autoFocus={field==='title'}/>}
                         {pasteWarning===field&&<p id={`${id}-paste`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten your text to fit {limit.toLocaleString()} characters.</p>}
                     </div>;
                 })}
