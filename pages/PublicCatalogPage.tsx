@@ -151,7 +151,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             updateHistoryState({ wordWeftCatalogReturn: null });
             const keyboard = destination.keyboard !== false;
             if (!target) {
-                setReturnedStoryUnavailable({ path, nearBookId: storyTarget?.dataset.catalogStory ?? fallbackCard?.dataset.catalogStory ?? null, keyboard, byline });
+                setReturnedStoryUnavailable({ path, nearBookId: storyTarget?.dataset.catalogStory ?? fallbackCard?.dataset.catalogStory ?? null,
+                    keyboard, byline, bylineChanged: Boolean(authorTarget) });
                 return;
             }
             if (!target.isConnected || document.activeElement !== document.body) return;

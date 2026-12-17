@@ -456,6 +456,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                                 id="story-details-genres"
                                 ref={genreSearchInput}
                                 type="text"
+                                dir="auto"
                                 placeholder="Search genres..."
                                 value={genreSearchDraft ?? genreSearch}
                                 onCompositionStart={event => {

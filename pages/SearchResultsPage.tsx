@@ -298,6 +298,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             if (!loadingRef.current) void fetchResults(nextQuery, activeTab, 0);
             return;
         }
+        // Equivalent URLs can encode spaces as "+" or "%20". Re-submitting
+        // the same term should not create a second entry or reload its results.
+        if (nextQuery && nextQuery === query.trim()) return;
         restorePageRef.current = 0;
         setQuery(nextQuery);
         const destination = `/search${nextQuery ? `?q=${encodeURIComponent(nextQuery)}` : ''}`;

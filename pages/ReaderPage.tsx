@@ -3207,6 +3207,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (domNode.type === 'tag' && domNode.name === 'img' && domNode.attribs) {
                 return <ChapterIllustration {...attributesToProps(domNode.attribs)} />;
             }
+            if (domNode.type === 'tag' && domNode.name === 'figcaption') {
+                let directed = domNode;
+                while (directed && !directed.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(directed.attribs?.style ?? '')) {
+                    directed = directed.parent;
+                }
+                if (!directed) return <figcaption {...attributesToProps(domNode.attribs)} dir="auto">{domToReact(domNode.children, parseOptions)}</figcaption>;
+            }
             // Handle Mentions
             if (domNode.type === 'tag' && domNode.name === 'span' && domNode.attribs && domNode.attribs['data-type'] === 'mention') {
                 const id = domNode.attribs['data-id'];
