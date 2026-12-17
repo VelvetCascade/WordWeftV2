@@ -15,6 +15,7 @@ export function PublishedComparisonDialog({ open, bookId, chapterId, draft, onCl
     const heading = useRef<HTMLHeadingElement>(null);
     const retryButton = useRef<HTMLButtonElement>(null);
     const keyboardRetry = useRef(false);
+    const backdropPress = useRef<{ pointerId: number; releasedOnBackdrop: boolean } | null>(null);
     useLayoutEffect(() => {
         if (!open) { keyboardRetry.current = false; return; }
         if (loading || !keyboardRetry.current || (!error && !comparison)) return;
@@ -39,7 +40,18 @@ export function PublishedComparisonDialog({ open, bookId, chapterId, draft, onCl
         return () => { active = false; };
     }, [open, bookId, chapterId, attempt]);
     if (!present) return null;
-    return <div className="ww-presence ww-version-backdrop" data-state={open ? 'open' : 'closed'} inert={!open} aria-hidden={!open || undefined} onMouseDown={event => event.target === event.currentTarget && onClose()}>
+    return <div className="ww-presence ww-version-backdrop" data-state={open ? 'open' : 'closed'} inert={!open} aria-hidden={!open || undefined} onPointerDown={event => {
+        backdropPress.current = event.button === 0 && event.target === event.currentTarget
+            ? { pointerId: event.pointerId, releasedOnBackdrop: false } : null;
+    }} onPointerUp={event => {
+        if (backdropPress.current?.pointerId === event.pointerId) {
+            backdropPress.current.releasedOnBackdrop = document.elementFromPoint(event.clientX, event.clientY) === event.currentTarget;
+        }
+    }} onPointerCancel={() => { backdropPress.current = null; }} onClick={event => {
+        const dismiss = backdropPress.current?.releasedOnBackdrop && event.target === event.currentTarget;
+        backdropPress.current = null;
+        if (dismiss) onClose();
+    }}>
         <div ref={dialog} className="ww-version-dialog" role="dialog" aria-modal="true" aria-labelledby="published-comparison-title" aria-describedby="published-comparison-chapter" tabIndex={-1}>
             <header><div><span>Publication</span><h2 id="published-comparison-title" ref={heading} tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Changes since publication</h2></div><button aria-label="Close published comparison" onClick={onClose}><X size={20} /></button></header>
             <p id="published-comparison-chapter" className="[overflow-wrap:anywhere]">Comparing chapter: <bdi dir="auto">{draft.title.trim() || 'Untitled chapter'}</bdi></p>

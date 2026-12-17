@@ -511,7 +511,11 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                     aria-invalid={submitError.startsWith('Add your date of birth') || undefined}
                                     aria-describedby={!currentUser.dateOfBirth && (ageRating === 'MATURE_18' || ageRating === 'ADULT_21') ? 'create-story-age-guidance create-story-birthday-guidance' : 'create-story-age-guidance'}
                                     onChange={event => {
-                                        setAgeRating(event.target.value as AgeRating);
+                                        const rating = event.currentTarget.value as AgeRating;
+                                        setAgeRating(rating);
+                                        if (!currentUser.dateOfBirth && (rating === 'MATURE_18' || rating === 'ADULT_21')) {
+                                            revealStoryFieldNotice(event.currentTarget, 'create-story-birthday-guidance');
+                                        }
                                         if (submitError.startsWith('Add your date of birth')) setSubmitError('');
                                     }}>
                                     <option value="ALL_AGES">Everyone — suitable for all ages</option>

@@ -566,7 +566,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
             ? '<h1>Writing Studio needs JavaScript</h1><p>Enable JavaScript to open the Writing Studio. You can read the writing guides without signing in.</p><div class="seo-related"><a href="/writing-tools">Explore the writing guide</a><a href="/contact">Get help</a></div>'
             : route.path === '/community' || route.path.startsWith('/community/')
               ? '<h1>Community discussions need JavaScript</h1><p>Enable JavaScript to browse conversations or take part. You can still open published stories and chapter previews without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/features#reader">See what readers can do</a></div>'
-              : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
+              : route.path === '/library'
+                ? '<h1>Your library needs JavaScript</h1><p>Enable JavaScript and reload this page to open your saved stories and shelves. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
+                : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
       return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic(body), { noindex: true, persistNoindex: noindex }) };
     }
     let data;
