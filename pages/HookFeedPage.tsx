@@ -268,7 +268,10 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     const openingChapterTitle = hookDisplayText(current?.chapterTitle) || 'Untitled chapter';
     // The feed already returns plain text; angle brackets can be part of the prose.
     const openingExcerpt = hookDisplayText(current?.excerpt);
-    const numericOpeningLikeCount = hookLikeCount(current?.likesCount);
+    const reportedOpeningLikeCount = hookLikeCount(current?.likesCount);
+    // A confirmed viewer like means a reported zero cannot be reliable.
+    const numericOpeningLikeCount = reportedOpeningLikeCount === 0 && currentUser && liked.has(currentOpeningKey)
+        ? null : reportedOpeningLikeCount;
     const openingLikeCount = numericOpeningLikeCount?.toLocaleString() ?? null;
     const rawMinutes: unknown = current?.readingMinutes;
     const minutes = typeof rawMinutes === 'string' && /^\d+(?:\.\d+)?$/.test(rawMinutes.trim()) ? Number(rawMinutes) : rawMinutes;
