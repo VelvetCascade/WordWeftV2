@@ -316,12 +316,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                     <button type="button" onClick={onClose} className="search-overlay-close-btn" aria-label="Close search">
                         <X size={20} aria-hidden="true" />
                     </button>
-                    <button type="submit" className="ww-overlay-submit" disabled={!meetsMinimumSearchLength(query)}>Search</button>
+                    <button type="submit" className="ww-overlay-submit" disabled={queryDraft !== null || !meetsMinimumSearchLength(query)} aria-describedby={queryDraft !== null ? "quick-search-composition" : undefined}>Search</button>
                 </form>
                 {shortQuery && <p id="quick-query-length" role="status" className="px-4 text-sm text-text-body dark:text-dark-text-body">Enter at least two characters to search.</p>}
                 {pasteWarning && <p id="quick-search-paste-warning" role="status" className="px-4 text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Quick Search accepts up to {QUICK_SEARCH_LIMIT} characters.</p>}
                 <p className="ww-search-scope">Quick suggestions: story titles and usernames. Full search also checks genres, tags, summaries and descriptions, plus people’s bios.</p>
-                <div className="ww-search-progress" role="status">{queryDraft !== null ? <span>Finish typing to update suggestions.</span> : showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span className="min-w-0 truncate">Searching for <bdi dir="auto">“{query.trim()}”</bdi>…</span></>}</div>
+                <div className="ww-search-progress" role="status">{queryDraft !== null ? <span id="quick-search-composition">Finish typing to search and update suggestions.</span> : showLoading && <><span className="search-overlay-spinner" aria-hidden="true" /><span className="min-w-0 truncate">Searching for <bdi dir="auto">“{query.trim()}”</bdi>…</span></>}</div>
 
                 <p role="status" aria-atomic="true" className="px-4 text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
                     {selectedSuggestion ? <>{(selectedIndex + 1).toLocaleString()} of {totalResults.toLocaleString()} · {selectedSuggestion.kind}: <bdi dir="auto">{selectedSuggestion.title}</bdi></>
