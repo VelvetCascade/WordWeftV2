@@ -15,10 +15,11 @@
   font: inherit;
 }
 
-/* The quote accent belongs where an explicitly right-to-left quote starts. */
-.reader-experience.reader-v2 .reader-copy blockquote:dir(rtl) {
+/* Move the accent without changing the directions of mixed-language paragraphs. */
+.reader-experience.reader-v2 .reader-copy blockquote:dir(rtl),
+.reader-experience.reader-v2 .reader-copy blockquote[data-reader-auto-quote-accent]:has(> .reader-comment-block:first-child > p:dir(rtl)) {
   border-left: 0;
-  border-inline-start: 4px solid #8D6E63;
+  border-right: 4px solid #8D6E63;
   border-radius: 8px 0 0 8px;
 }
 

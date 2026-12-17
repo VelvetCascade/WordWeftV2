@@ -183,7 +183,7 @@ const chapterPreviewParagraphs = content => {
     if (emphasisTag && (notes || linkLabel)) {
       const children = node.children.flatMap(child => project(child, notes, linkLabel));
       if (!children.length || !children.every(part => typeof part === 'string') ||
-          /<\/?(?:p|h[1-6]|div|li|blockquote)\b|<br\b|\n\s*\n/i.test(children.join(''))) return children;
+          /<\/?(?:p|h[1-6]|div|li|blockquote)\b|\n\s*\n/i.test(children.join(''))) return children;
       changed = true;
       return [registerInlineLink(`<${emphasisTag}>`), ...children, registerInlineLink(`</${emphasisTag}>`)];
     }
@@ -322,7 +322,7 @@ const cardSynopsis = book => {
   const summary = typeof book.summary === 'string' ? excerpt(book.summary) : '';
   return summary || (typeof book.description === 'string' ? excerpt(book.description) : '') || 'No synopsis available.';
 };
-const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
+const bookCards = books => `<div class="seo-book-grid">${books.map(book => `<article><a href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre')}</div></article>`).join('')}</div>`;
 const pagination = (route, data) => {
   const hasPrevious = route.page > 1;
   const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;

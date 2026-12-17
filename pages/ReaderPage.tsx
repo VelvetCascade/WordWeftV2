@@ -3263,14 +3263,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const count = paragraphCommentCount(index);
                 const discussionLabel = count > 0 ? `Open ${count.toLocaleString()} paragraph ${count === 1 ? 'comment' : 'comments'}` : 'Comment on this paragraph';
                 const blockProps = attributesToProps(domNode.attribs);
-                // Set direction on prose and headings, not on the surrounding controls.
-                // The author's explicit direction on the block or one of its parents wins.
-                if (/^(p|h[1-6])$/.test(domNode.name) && !blockProps.dir && !blockProps.style?.direction) {
+                // Set directions on prose, not the surrounding controls. An
+                // unmarked quote can use its first paragraph to place its accent.
+                if (/^(p|h[1-6]|blockquote)$/.test(domNode.name) && !blockProps.dir && !blockProps.style?.direction) {
                     let ancestor = domNode.parent;
                     while (ancestor && !ancestor.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(ancestor.attribs?.style ?? '')) {
                         ancestor = ancestor.parent;
                     }
-                    if (!ancestor) blockProps.dir = 'auto';
+                    if (!ancestor) {
+                        if (domNode.name === 'blockquote') blockProps['data-reader-auto-quote-accent'] = 'true';
+                        else blockProps.dir = 'auto';
+                    }
                 }
 
                 return (
