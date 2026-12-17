@@ -269,11 +269,13 @@ const chapterPreviewParagraphs = content => {
     if (node.name === 'details') {
       changed = true;
       const summary = node.children.find(child => child.type === 'tag' && child.name === 'summary');
-      const label = summary && plainText(summary.children.flatMap(child => project(child)).filter(part => typeof part === 'string').join(''));
+      // Keep inline emphasis without putting nested links or controls inside the toggle.
+      const label = summary && plainText(summary.children.flatMap(child => project(child, undefined, true)).filter(part => typeof part === 'string').join(''));
+      const formattedLabel = label && paragraphOptions.formatText(label);
       const sectionNotes = [];
       const body = node.children.filter(child => child !== summary).flatMap(child => project(child, sectionNotes));
       const open = Object.hasOwn(node.attribs, 'open') ? ' open' : '';
-      return [{ html: `<details${open}><summary dir="auto">${h(label || 'More details')}</summary>${renderChunks(body)}${renderNotes(sectionNotes)}</details>` }];
+      return [{ html: `<details${open}><summary dir="auto">${formattedLabel && plainText(formattedLabel) ? formattedLabel : 'More details'}</summary>${renderChunks(body)}${renderNotes(sectionNotes)}</details>` }];
     }
     if (node.name === 'br') return ['<br>'];
     const chunks = node.children.flatMap(child => project(child, notes, linkLabel));
