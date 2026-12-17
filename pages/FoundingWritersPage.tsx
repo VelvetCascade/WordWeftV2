@@ -191,6 +191,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
     setChapterCountRangeErrors(previous => previous[field] === message ? previous : { ...previous, [field]: message });
   };
   const [profileLinkInvalid, setProfileLinkInvalid] = useState(false);
+  const [fullNamePasteBlocked, setFullNamePasteBlocked] = useState(false);
   const [storyTitlePasteBlocked, setStoryTitlePasteBlocked] = useState(false);
   const [blankField, setBlankField] = useState<RequiredTextField | null>(null);
   const blankText = (field: RequiredTextField) => blankField === field && <span id={`fw-${field}-blank`} className="fw-form-error fw-field-error" role="alert">Enter a {textFieldLabels[field]}, not just spaces.</span>;
@@ -460,7 +461,17 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                 <fieldset>
                   <legend>Personal information</legend>
                   <div className="fw-field-grid">
-                    <label className="fw-field">Full name <b>*</b><input dir="auto" {...blankProps('fullName')} ref={applicantNameRef} required maxLength={120} autoComplete="name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} />{blankText('fullName')}</label>
+                    <label className="fw-field"><span id="fw-full-name-label">Full name</span> <b aria-hidden="true">*</b><input aria-labelledby="fw-full-name-label" dir="auto" {...blankProps('fullName')} ref={applicantNameRef} required maxLength={120} autoComplete="name" value={form.fullName}
+                      aria-describedby={[blankField === 'fullName' && 'fw-fullName-blank', fullNamePasteBlocked && 'fw-fullName-paste'].filter(Boolean).join(' ') || undefined}
+                      onChange={event => { setFullNamePasteBlocked(false); setField('fullName', event.target.value); }}
+                      onPaste={event => {
+                        const field = event.currentTarget;
+                        const text = event.clipboardData.getData('text/plain').replace(/[\r\n]+/g, ' ');
+                        const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                        const overLimit = field.value.length - selected + text.length > field.maxLength;
+                        setFullNamePasteBlocked(overLimit);
+                        if (overLimit) event.preventDefault();
+                      }} />{blankText('fullName')}{fullNamePasteBlocked && <span id="fw-fullName-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use { (120).toLocaleString() } characters or fewer for your full name.</span>}</label>
                     <label className="fw-field">Pen name <small>Optional</small><input dir="auto" maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
                     <label className="fw-field">Email address <b>*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={event => setField('email', event.target.value)} /></label>
                     <label className="fw-field">Country <b>*</b><input dir="auto" {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
