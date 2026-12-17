@@ -535,7 +535,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
             setPrivacyToCheck(null);
             if (document.activeElement === trigger) requestAnimationFrame(() => actionStatusRef.current?.focus());
         } catch {
-            setActionError('The shelf’s visibility still couldn’t be checked. Try again before relying on the change.');
+            setActionError('The shelf’s visibility still couldn’t be checked. Try again before relying on the change.',
+                trigger.hasAttribute('data-inline-visibility-check') ? { userId, shelfId, trigger } : null);
         } finally {
             shelfMutationInFlight.current = false;
             setCheckingPrivacy(false);
@@ -965,6 +966,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
 
     const selectedShelf = navigationShelves.find(shelf => shelf.id === activeShelfId);
     const activeShelf = selectedShelf ?? navigationShelves[0];
+    const showShelfVisibilityRetryNote = !checkingPrivacy && !!actionError
+        && actionErrorOrigin.current?.userId === user.id && actionErrorOrigin.current.shelfId === activeShelfId
+        && actionErrorOrigin.current.trigger.hasAttribute('data-inline-visibility-check');
     const selectedShelfStoriesHidden = activeShelf.id !== 'all' && activeShelf.books.length === 0 && shelvesWithHiddenStories.has(activeShelf.id);
     const shelfHasHiddenStories = (shelf: Shelf) => shelf.id === 'all' ? hasHiddenMatureStories : shelvesWithHiddenStories.has(shelf.id);
     const shelfStillAvailable = Boolean(selectedShelf);
@@ -1695,7 +1699,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         summary.scrollIntoView({ block: 'center', behavior: 'instant' });
                     }
                 }}><summary>Shelf tools{isOrganizing && <span className="ml-2 font-semibold group-open/shelf-tools:hidden">{" · "}{selectedBooks.size ? `${selectedBooks.size.toLocaleString()} selected` : 'Organizing'}</span>}</summary>
-                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : activeShelf.visibility === 'PRIVATE' ? 'Private shelf · Visible only to you.' : 'Shelf visibility unavailable. Check it before adding stories or changing visibility.'}</p>{!hasKnownShelfVisibility(activeShelf.visibility) && <button type="button" className="min-h-11 underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-disabled={checkingPrivacy || bulkBusy || undefined} aria-busy={checkingPrivacy || undefined} onClick={event => void verifyShelfVisibility(event.currentTarget, { shelfId: activeShelf.id, userId: user.id })}>{checkingPrivacy ? 'Checking visibility…' : 'Check shelf visibility'}</button>}{hasKnownShelfVisibility(activeShelf.visibility) && <button type="button" aria-disabled={bulkBusy || undefined} aria-busy={bulkAction?.shelfId === activeShelf.id && (bulkAction.kind === 'PUBLIC' || bulkAction.kind === 'PRIVATE') || undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                {customShelves.some(shelf => shelf.id === activeShelfId) && <div className="ww-library-visibility"><p>{activeShelf.visibility === 'PUBLIC' ? 'Public shelf · Visible on your public profile.' : activeShelf.visibility === 'PRIVATE' ? 'Private shelf · Visible only to you.' : 'Shelf visibility unavailable. Check it before adding stories or changing visibility.'}</p>{!hasKnownShelfVisibility(activeShelf.visibility) && <><button type="button" data-inline-visibility-check aria-describedby={showShelfVisibilityRetryNote ? 'library-shelf-visibility-retry-note' : undefined} className="min-h-11 underline underline-offset-2 focus-visible:outline focus-visible:outline-2" aria-disabled={checkingPrivacy || bulkBusy || undefined} aria-busy={checkingPrivacy || undefined} onClick={event => void verifyShelfVisibility(event.currentTarget, { shelfId: activeShelf.id, userId: user.id })}>{checkingPrivacy ? 'Checking visibility…' : 'Check shelf visibility'}</button>{showShelfVisibilityRetryNote && <p id="library-shelf-visibility-retry-note" className="mt-2 text-sm font-semibold text-danger dark:text-red-300">Couldn’t check this shelf. Try again before adding stories.</p>}</>}{hasKnownShelfVisibility(activeShelf.visibility) && <button type="button" aria-disabled={bulkBusy || undefined} aria-busy={bulkAction?.shelfId === activeShelf.id && (bulkAction.kind === 'PUBLIC' || bulkAction.kind === 'PRIVATE') || undefined} className="aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                     if (bulkBusy) return;
                     if (activeShelf.visibility === 'PUBLIC') void changeShelfVisibility(activeShelf.id, 'PRIVATE', event.currentTarget);
                     else { setPublicShelfError(''); setPendingPublicShelfId(activeShelf.id); }

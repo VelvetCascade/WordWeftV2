@@ -738,7 +738,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     if (activeTab !== 'all') restorePageRef.current = currentPage;
                                     void fetchResults(query, activeTab, 0, true);
                                 }}>Retry missing results</button></div>}
-                        {inlineRetry && !isLoading && !searchError && !results.unavailable && !results.books?.incompleteItems && !results.authors?.incompleteItems &&
+                        {inlineRetry && !isLoading && !searchError && !emptyResults && !results.unavailable && !results.books?.incompleteItems && !results.authors?.incompleteItems &&
                             <p ref={inlineRetryReceipt} role="status" tabIndex={-1} className="wv-hint mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The missing search results are now available.</p>}
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
