@@ -817,7 +817,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
                 ? '<h1>Your library needs JavaScript</h1><p>Enable JavaScript and reload this page to open your saved stories and shelves. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
                 : route.path === '/events'
                   ? '<h1>Reading events and challenges need JavaScript</h1><p>Enable JavaScript and reload this page to see WordWeft’s reading challenges and genre events. You can still discover published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
-                  : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
+                  : route.path === '/hooks'
+                    ? '<h1>Hook Feed needs JavaScript</h1><p>Enable JavaScript and reload to explore story openings in Hook Feed. You can still browse published stories and open chapter previews without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/read-online">Open the reading guide</a></div>'
+                    : '<h1>WordWeft</h1><p>Open the reading and writing community, or sign in to your account.</p><a href="/auth">Sign in</a>';
       return { status: 200, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow' }, body: documentHtml(template, metadataFor(route), wrapPublic(body), { noindex: true, persistNoindex: noindex }) };
     }
     let data;

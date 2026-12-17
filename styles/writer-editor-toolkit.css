@@ -157,6 +157,11 @@
     color: #efebe9;
 }
 
+/* Keep the focused footnote field and its correction visible in a short window. */
+@media (max-height: 300px) {
+    .rte-entry-dialog textarea[aria-invalid="true"] { height: 64px; }
+}
+
 /* Keep both actions reachable in the link and footnote dialogs at high zoom. */
 @media (max-width: 240px) {
     .rte-entry-dialog form {

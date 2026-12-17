@@ -63,7 +63,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
             const pane = dialog.current;
             const input = pane?.querySelector<HTMLElement>('[aria-invalid="true"]');
             input?.focus();
-            if (kind === 'link' && pane && input) revealPlanningFieldFeedback(input, `${id}-error`, { element: pane, stickyStart: ':scope > header', inset: 4 });
+            if (pane && input) revealPlanningFieldFeedback(input, `${id}-error`, { element: pane, stickyStart: ':scope > header', inset: 4 });
         }
     }, [dialog, feedback, id, kind, open]);
     const start = () => {
