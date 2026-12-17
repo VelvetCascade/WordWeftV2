@@ -267,13 +267,13 @@ const SearchDemo = () => {
     }}>Edit sample search</button>}<button type="button" className="wv-demo-control min-h-11" onClick={() => resetSample('midnight')}>Show sample results</button></div>}{composition !== null && <p role="status" className="wv-demo-hint">The sample and live search still use the last completed term while you type.</p>}{liveQueryTooLong ? <p id="feature-live-search-limit" role="status" className="wv-demo-hint">Shorten this to 200 characters or fewer to search WordWeft.</p> : liveQueryTooShort ? <p id="feature-live-search-minimum" role="status" className="wv-demo-hint">Enter at least {(2).toLocaleString()} characters to search WordWeft.</p> : <a className="wv-demo-link" href={liveSearchUrl}>{canOpenLiveQuery ? <span className="min-w-0 [overflow-wrap:anywhere]">Search WordWeft for “<bdi dir="auto">{liveQuery}</bdi>”</span> : 'Open WordWeft search'} <ArrowRight size={15} /></a>}</div>;
 };
 
-const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2 id={`feature-${id}-heading`} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
+const Feature: React.FC<{ id: string; eyebrow: string; title: string; description: string; bullets: string[]; children: React.ReactNode }> = ({ id, eyebrow, title, description, bullets, children }) => <section id={id} className="wv-feature-section"><div><p className="wv-eyebrow">{eyebrow}</p><h2 id={`feature-${id}-heading`} tabIndex={-1} className="scroll-mt-24 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</h2><p>{description}</p><ul>{bullets.map(item => <li key={item}>{item}</li>)}</ul></div>{children}</section>;
 
 const featureLinks = [['reader', 'Reading'], ['worldbuilding', 'Writing'], ['characters', 'Characters'], ['spoiler', 'Spoilers'], ['mood', 'Atmosphere'], ['search', 'Search']] as const;
 
 const currentFeatureFragment = () => {
     const fragment = typeof window === 'undefined' ? '' : window.location.hash.slice(1);
-    return featureLinks.some(([id]) => id === fragment) ? fragment : '';
+    return featureLinks.find(([id]) => id === fragment || `feature-${id}-heading` === fragment)?.[0] ?? '';
 };
 
 const StaticFeaturePreview: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) =>
@@ -297,13 +297,14 @@ export const FeaturesPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = 
     useEffect(() => {
         const fragment = window.location.hash.slice(1);
         const navigationFragment = fragment === 'feature-section-navigation';
-        if ((!navigationFragment && !featureLinks.some(([id]) => id === fragment)) || isCurrentHistoryTraversal()) return;
+        const feature = currentFeatureFragment();
+        if ((!navigationFragment && !feature) || isCurrentHistoryTraversal()) return;
         const frame = requestAnimationFrame(() => {
             if (window.location.hash !== `#${fragment}`) return;
             const active = document.activeElement;
             if (active !== document.body && active !== pageHeading.current) return;
-            const section = document.getElementById(fragment);
-            const heading = navigationFragment ? section : document.getElementById(`feature-${fragment}-heading`);
+            const section = document.getElementById(navigationFragment ? fragment : feature);
+            const heading = navigationFragment ? section : document.getElementById(`feature-${feature}-heading`);
             if (!section || !heading) return;
             const top = heading.getBoundingClientRect().top;
             if (top < 65 || top > window.innerHeight - 80) section.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -318,7 +319,7 @@ export const FeaturesPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = 
                 ? <a href="/writing-tools" className="wv-button wv-button-primary"><PenLine size={17} aria-hidden="true" /> Read the writing workspace guide</a>
                 : <button type="button" aria-haspopup="dialog" aria-expanded={demoOpen} onClick={() => setDemoOpen(true)} className="wv-button wv-button-primary"><PenLine size={17} /> See the writing workspace</button>}<a href="/category" className="wv-button"><BookOpen size={17} /> Browse stories</a></div><p className="wv-feature-note">Free to begin. You keep ownership of your work.</p></div><ResilientImage variant="cover" fallbackMessage="Artwork unavailable" src="/design-v2/assets/met-436535.jpg" alt="Wheat Field with Cypresses, a painting by Vincent van Gogh" className="wv-feature-art" /></header>
             {staticOnly && <p className="wv-hint">The interactive demos need JavaScript. You can read examples and use the guides below.</p>}
-            <nav id="feature-section-navigation" tabIndex={-1} className="wv-feature-nav scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore features">{featureLinks.map(([id, label]) => <a href={`#${id}`} key={id} aria-current={id === currentFeature ? "location" : undefined} onClick={event => {
+            <nav id="feature-section-navigation" tabIndex={-1} className="wv-feature-nav scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore features">{featureLinks.map(([id, label]) => <a href={staticOnly ? `#feature-${id}-heading` : `#${id}`} key={id} aria-current={id === currentFeature ? "location" : undefined} onClick={event => {
                 if (event.detail !== 0 || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                 requestAnimationFrame(() => {
                     if (window.location.hash === `#${id}`) document.getElementById(`feature-${id}-heading`)?.focus({ preventScroll: true });

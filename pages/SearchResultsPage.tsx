@@ -108,6 +108,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
     const [inputValue, setInputValue] = useState(typeof journey?.input === 'string' ? journey.input : searchQuery);
     const [searchError, setSearchError] = useState('');
     const [inlineRetry, setInlineRetry] = useState(false);
+    const [inlineRetryHasNewResults, setInlineRetryHasNewResults] = useState(false);
     const inlineRetryButton = React.useRef<HTMLButtonElement>(null);
     const inlineRetryReceipt = React.useRef<HTMLParagraphElement>(null);
     const [searchPasteWarning, setSearchPasteWarning] = useState(false);
@@ -150,6 +151,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
 
     const fetchResults = useCallback(async (q: string, tab: SearchTab, page: number, keepReadable = false) => {
         setInlineRetry(keepReadable);
+        setInlineRetryHasNewResults(false);
         setNewPageCount(null);
         if (!canRunSearch(q)) { requestGateRef.current.invalidate(); setResults({}); setSearchError(''); setIsLoading(false); loadingRef.current = false; return; }
         if (loadingRef.current && page > 0) return;
@@ -213,6 +215,15 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 ...(data.authors ? { authors: verifiedTotal(data.authors, visibleAuthorCount) } : data.unavailable === 'authors' ? { authors: undefined } : {}),
             }));
             if (page === 0) {
+                if (keepReadable) {
+                    const earlier = displayedResults.current;
+                    const isNew = (fresh?: { id: string }[], previous?: { id: string }[]) => {
+                        const seen = new Set(previous?.map(item => item.id));
+                        return fresh?.some(item => !seen.has(item.id)) ?? false;
+                    };
+                    setInlineRetryHasNewResults(isNew(data.books?.items, earlier.books?.items)
+                        || isNew(data.authors?.items, earlier.authors?.items));
+                }
                 if (keepReadable && data.unavailable) {
                     const earlier = displayedResults.current;
                     setResults({
@@ -739,7 +750,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                     void fetchResults(query, activeTab, 0, true);
                                 }}>Retry missing results</button></div>}
                         {inlineRetry && !isLoading && !searchError && !emptyResults && !results.unavailable && !results.books?.incompleteItems && !results.authors?.incompleteItems &&
-                            <p ref={inlineRetryReceipt} role="status" tabIndex={-1} className="wv-hint mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The missing search results are now available.</p>}
+                            <p ref={inlineRetryReceipt} role="status" tabIndex={-1} className="wv-hint mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{inlineRetryHasNewResults ? "The missing search results are now available." : "Search results updated. No additional results were found."}</p>}
                         {/* Book Results */}
                         {(activeTab === 'all' || activeTab === 'books') && bookResults.length > 0 && (
                             <div className="search-results-section">
