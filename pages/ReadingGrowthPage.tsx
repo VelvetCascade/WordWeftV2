@@ -67,7 +67,9 @@ const eventTimingAt = (event: GenreEvent, now: number): DisplayEventTiming => {
     if (Number.isFinite(starts) && Number.isFinite(ends) && ends < starts) return 'unknown';
     // Calendar dates can establish order without inventing a time zone or time of day.
     if (start.releaseCalendarDate && end.releaseCalendarDate && end.releaseCalendarDate < start.releaseCalendarDate) return 'unknown';
-    if (event.timing === 'ended' || Number.isFinite(ends) && now >= ends) return 'ended';
+    // Date- and month-only cutoffs are certain only once they have passed in every time zone.
+    const confirmedCutoff = Number.isFinite(ends) ? ends : eventCalendarEnd(event.endAt);
+    if (event.timing === 'ended' || Number.isFinite(confirmedCutoff) && now >= confirmedCutoff) return 'ended';
     if (event.timing === 'upcoming' || Number.isFinite(starts) && now < starts) return 'upcoming';
     return 'active';
 };
@@ -197,7 +199,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         const boundaries = events.flatMap(event => [
             parseEventTime(event.startAt),
             parseEventTime(event.endAt) + 1,
-            event.timing === 'ended' ? eventCalendarEnd(event.endAt) : NaN,
+            eventCalendarEnd(event.endAt),
         ]);
         const next = Math.min(...boundaries.filter(value => Number.isFinite(value) && value > eventClock));
         const updateClock = () => {
