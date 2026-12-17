@@ -314,6 +314,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         }
     }, [error, isSubmitting, receipt]);
     const [nameError, setNameError] = useState('');
+    const [emailError, setEmailError] = useState('');
+    const emailInput = useRef<HTMLInputElement>(null);
     const longName = formData.name.length > 100;
     const nameInput = useRef<HTMLInputElement>(null);
     const nameLengthWarning = useRef<HTMLParagraphElement>(null);
@@ -337,7 +339,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     useLayoutEffect(() => {
         const active = document.activeElement;
         const field = active === nameInput.current && nameError ? nameInput.current
-            : active === subjectInput.current && subjectError ? subjectInput.current : null;
+            : active === subjectInput.current && subjectError ? subjectInput.current
+                : active === emailInput.current && emailError ? emailInput.current : null;
         const notice = field && document.getElementById(`${field.id}-error`);
         if (!field || !notice) return;
         const frame = requestAnimationFrame(() => {
@@ -358,7 +361,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
-    }, [nameError, subjectError, textValidationAttempt]);
+    }, [nameError, emailError, subjectError, textValidationAttempt]);
     const messageToSend = `${formData.message}${includeIncident && incidentId ? `\n\nIncident reference: ${incidentId}` : ''}`;
     const messageTooLong = messageToSend.length > MESSAGE_LIMIT;
     const [messageError, setMessageError] = useState('');
@@ -414,6 +417,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             && document.activeElement === event.currentTarget) focusTopicGuidance.current = event.currentTarget;
         setFormData(previous => ({ ...previous, [event.target.name]: event.target.value }));
         if (event.target.name === 'name') setNameError('');
+        if (event.currentTarget === emailInput.current && (emailInput.current.validity.valid || !emailInput.current.value)) setEmailError('');
         if (event.target.name === 'subject') setSubjectError('');
         if (event.target.name === 'message') setMessageError('');
         // Editing prepares a correction, but cannot confirm an earlier delivery.
@@ -642,12 +646,21 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                   }}><label className="wv-field mt-2">Copy the reference from this field
                                     <textarea ref={manualReferenceField} readOnly dir="auto" rows={2} wrap="soft" value={contactReference} className="!min-h-11 !resize-none [field-sizing:content] [overflow-wrap:anywhere]" onFocus={event => event.currentTarget.select()} />
                                   </label><button type="button" className="wv-button mt-2 min-h-11" onClick={dismissManualReference}>Hide manual reference</button></div>)}
-                        </div>}{!contactReference && <p id="contact-sent-reference">No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} className="wv-form" aria-busy={isSubmitting}>
+                        </div>}{!contactReference && <p id="contact-sent-reference">No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} onInvalid={event => {
+                                const field = emailInput.current;
+                                const firstInvalid = Array.from(event.currentTarget.elements).find(item => (item instanceof HTMLInputElement || item instanceof HTMLSelectElement || item instanceof HTMLTextAreaElement) && item.willValidate && !item.validity.valid);
+                                if (!field || firstInvalid !== field) return;
+                                event.preventDefault();
+                                if (event.target !== field) return;
+                                setEmailError(field.validity.valueMissing ? 'Enter an email address where support can reply.' : 'Enter an email address in the format name@example.com.');
+                                field.focus({ preventScroll: true });
+                                setTextValidationAttempt(attempt => attempt + 1);
+                            }} className="wv-form" aria-busy={isSubmitting}>
                             <p className="wv-hint">{incidentId ? 'Fields marked * are required. The incident reference is optional.' : 'Fields marked * are required.'}</p>
                             <fieldset disabled={isSubmitting} className="m-0 grid min-w-0 gap-[21px] border-0 p-0">
                             <div className="wv-field-pair">
                                 <div><label className="wv-field" htmlFor="contact-name"><span id="contact-name-label">Full name</span> <span aria-hidden="true">*</span>{nameError && <span id="contact-name-error" className="wv-error mt-2 block [@media(max-height:340px)]:!px-2 [@media(max-height:340px)]:!py-1" role="alert">{nameError}</span>}<input aria-labelledby="contact-name-label" ref={nameInput} dir="auto" id="contact-name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required placeholder="Your name" aria-invalid={!!nameError || longName || undefined} aria-describedby={nameError || longName ? 'contact-name-error' : undefined} /></label>{!nameError && longName && <p ref={nameLengthWarning} id="contact-name-error" className="wv-error mt-2" role="status">{`Your name has ${formData.name.length.toLocaleString()} characters. Shorten it to ${(100).toLocaleString()} or fewer.`}</p>}</div>
-                                <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span><input id="contact-email" name="email" type="email" autoComplete="email" value={accountEmail || formData.email} onChange={handleChange} required readOnly={!!accountEmail} aria-describedby="contact-email-note" /></label><span className="wv-contact-email-note" id="contact-email-note">{accountEmail ? "Uses the email on your account." : "Enter an email address where support can reply."}</span></div>
+                                <div><label className="wv-field" htmlFor="contact-email">Email <span aria-hidden="true">*</span>{emailError && <span id="contact-email-error" className="wv-error mt-2 block [@media(max-height:340px)]:!px-2 [@media(max-height:340px)]:!py-1" role="alert">{emailError}</span>}<input ref={emailInput} id="contact-email" name="email" type="email" autoComplete="email" value={accountEmail || formData.email} onChange={handleChange} required readOnly={!!accountEmail} aria-invalid={!!emailError || undefined} aria-describedby={emailError ? "contact-email-error contact-email-note" : "contact-email-note"} /></label><span className="wv-contact-email-note" id="contact-email-note">{accountEmail ? "Uses the email on your account." : "Enter an email address where support can reply."}</span></div>
                             </div>
                             <label className="wv-field" htmlFor="contact-category">What is this about? <span aria-hidden="true">*</span><select id="contact-category" name="category" aria-describedby={(formData.category === "privacy" || formData.category === "safety" || formData.category === "appeal" || formData.category === "copyright") ? "contact-topic-guidance" : undefined} value={formData.category} onChange={handleChange} required><option value="" disabled>Choose a topic</option>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{formData.category === "privacy" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Describe the privacy request without adding passwords, payment details, or identity documents.</p>}{formData.category === "safety" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Share the link and explain what happened. Leave out private information about yourself or anyone else.</p>}{formData.category === "copyright" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Include the WordWeft story link and identify the original work. A public link to it helps if you have one.</p>}{formData.category === "appeal" && <p id="contact-topic-guidance" role="status" className="wv-hint"><strong>What to include: </strong>Include the decision or its reference, if you have one, and explain what you’d like us to reconsider.</p>}
                             <label className="wv-field" htmlFor="contact-subject"><span id="contact-subject-label">Subject</span> <span aria-hidden="true">*</span>{subjectError && <span id="contact-subject-error" className="wv-error mt-2 block [@media(max-height:340px)]:!px-2 [@media(max-height:340px)]:!py-1" role="alert">{subjectError}</span>}<input ref={subjectInput} dir="auto" id="contact-subject" aria-labelledby="contact-subject-label" name="subject" aria-invalid={!!subjectError || subjectTooLong || undefined} aria-describedby={subjectError ? "contact-subject-length contact-subject-error" : "contact-subject-length"} value={formData.subject} onChange={handleChange} required placeholder="A short description" /><span id="contact-subject-length" className="wv-hint">{formData.subject.length.toLocaleString()} of {SUBJECT_LIMIT.toLocaleString()} characters{subjectTooLong && !subjectError && <span ref={subjectLengthWarning} role="status" className="block font-semibold">{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, "subject")}</span>}</span></label>

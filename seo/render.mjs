@@ -457,16 +457,18 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
       : route.page > 1 ? `?page=${route.page}` : '';
     const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path : chapterListPath || '';
-    const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath ? 'View published chapters' : retryLabel;
+    const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath && !canRetry ? 'View published chapters' : retryLabel;
     const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${h(actionLabel)}</a></p>` : '';
     const previousPage = firstPageLink && ['catalog', 'author'].includes(route.kind) && route.page > 2 ? route.page - 1 : null;
     const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + '?page=' + previousPage)}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
     const collectionSearch = searchCollection && route.value
-      ? `<a class="seo-recovery-browse" href="/search?q=${h(encodeURIComponent(route.value))}"><span>Search for <bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi></span></a>` : '';
+      ? `<a class="seo-recovery-browse" href="/search?q=${h(encodeURIComponent(catalogDisplayLabel(route.value)))}"><span>Search for <bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi></span></a>` : '';
     const recoveryLinks = status === 404
       ? `<nav class="seo-story-actions" aria-label="Other ways to recover">${previousLink}${browseLink}${collectionSearch}<a class="seo-recovery-browse" href="/contact">Help and contact</a></nav>`
-      : browseLink;
+      : canRetry && chapterListPath
+        ? `<nav class="seo-story-actions" aria-label="Other ways to recover"><a class="seo-recovery-browse" href="${h(chapterListPath)}">View published chapters</a>${browseLink}</nav>`
+        : browseLink;
     return { status, headers: { ...headers, 'X-Robots-Tag': 'noindex, follow', ...(status === 503 ? { 'Retry-After': '60' } : {}) }, body: documentHtml(template, { ...metadataFor({ kind: 'missing', path: route.path }), title }, wrapPublic(`<h1>${h(title)}</h1><p>${h(message)}</p>${actionLink}${recoveryLinks}`), { noindex: true, persistNoindex: noindex }) };
   };
   if (!['http:', 'https:'].includes(url.protocol)) return error(404, 'Page not found', 'This address is unavailable.');
@@ -591,6 +593,10 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     });
     if (route.kind === 'author') return error(503, 'This author profile couldn’t be loaded', 'Try loading the same author page again in a moment.', {
       retryLabel: 'Retry this author profile',
+    });
+    if (route.kind === 'chapter') return error(503, 'This chapter couldn’t be loaded', 'Retry the chapter, or open this story’s published chapter list.', {
+      retryLabel: 'Retry this chapter',
+      chapterListPath: bookPath(route.id) + '?tab=chapters#published-chapters',
     });
     return error(503, 'WordWeft is temporarily unavailable', 'Please try again shortly. Your story may still be available.');
   }

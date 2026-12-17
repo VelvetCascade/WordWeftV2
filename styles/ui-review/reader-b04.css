@@ -96,6 +96,24 @@
   overflow-wrap: anywhere;
 }
 
+/* Mobile readers should not need to tap exactly on a tiny hashtag label. */
+@media (max-width: 640px) {
+  .ww-story-page.ww-story-v2 .ww-story-tag-list > a {
+    display: inline-flex;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 8px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+  }
+  .ww-story-page.ww-story-v2 .ww-story-tag-list > a:focus-visible {
+    outline: 2px solid;
+    outline-offset: 2px;
+  }
+}
+
 /* On short portrait screens, leave room for a result beneath the search. */
 @media (max-height: 480px) and (orientation: portrait) {
   html .reader-experience.reader-v2 .reader-toc-panel {
