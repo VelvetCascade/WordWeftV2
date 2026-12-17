@@ -139,7 +139,8 @@ function compareLibraryReleasesAfter(lastReadValue: unknown) {
             // A calendar date doesn’t establish which event happened first on that day.
             const readDay = calendarDay.exec(lastReadText)?.[0];
             const releaseDay = calendarDay.exec(releaseText)?.[0];
-            return readDay && releaseDay && releaseDay > readDay ? 'newer' : 'not-newer';
+            if (!readDay || !releaseDay || readDay === releaseDay) return 'unknown';
+            return releaseDay > readDay ? 'newer' : 'not-newer';
         }
         return releasedAt > lastRead ? 'newer' : 'not-newer';
     };
