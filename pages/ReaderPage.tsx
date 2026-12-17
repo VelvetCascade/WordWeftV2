@@ -380,12 +380,12 @@ const CommentItem: React.FC<{
     };
 
     return (
-        <div data-comment-id={comment.id} className={`relative ${depth === 0 ? 'mt-4' : depth <= MAX_READER_THREAD_INDENT ? '[margin-inline-start:clamp(8px,3vw,24px)] mt-3' : 'mt-3'}`}>
+        <div className={`relative ${depth === 0 ? 'mt-4' : depth <= MAX_READER_THREAD_INDENT ? '[margin-inline-start:clamp(8px,3vw,24px)] mt-3' : 'mt-3'}`}>
             {depth > 0 && depth <= MAX_READER_THREAD_INDENT && (
                 <div className="absolute [inset-inline-start:calc(-1*clamp(8px,3vw,24px))] top-4 [inline-size:clamp(8px,3vw,24px)] h-px bg-gray-300 dark:bg-dark-border" aria-hidden="true"></div>
             )}
 
-            <div className={`bg-gray-50 dark:bg-dark-surface-alt p-[clamp(10px,3.2vw,12px)] rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
+            <div data-comment-id={comment.id} className={`bg-gray-50 dark:bg-dark-surface-alt p-[clamp(10px,3.2vw,12px)] rounded-xl border border-transparent ${isReplying ? 'border-accent/50' : ''}`}>
                 <div className="relative flex items-start gap-2 mb-1">
                     <div className="reader-comment-avatar flex-shrink-0 size-[24px] max-[220px]:hidden" aria-hidden="true">
                         <ResilientImage

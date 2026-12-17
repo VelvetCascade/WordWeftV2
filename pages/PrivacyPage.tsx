@@ -343,6 +343,7 @@ export const PrivacyPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = f
                     <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
                         Some data may be retained for fraud prevention and legal compliance.
                     </p>
+                    <p className="mt-1"><a href="#privacy-14-heading" className="inline-flex min-h-11 items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Contact us about account deletion</a></p>
                 </Section>
 
                 <Section number="9" title="Security Measures">

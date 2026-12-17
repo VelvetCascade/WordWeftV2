@@ -103,6 +103,10 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                 setFeedback({ kind: 'input', message: 'This link type isn’t supported. Use an HTTP or HTTPS address, or enter an email link, phone link, or page anchor.' });
                 return;
             }
+            if (input === '#') {
+                setFeedback({ kind: 'input', message: 'Add a section name after #, such as #next-section. A number sign by itself does not point to a section.' });
+                return;
+            }
             const bareEmail = /^[a-z\d.!'+_-]+@(?:[a-z\d-]+\.)+[a-z\d-]+$/i.test(input);
             const candidate = /^(https?:|mailto:|tel:|\/|#)/i.test(input) ? input
                 : bareEmail ? `mailto:${input}` : `https://${input}`;

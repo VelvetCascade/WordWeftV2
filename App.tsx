@@ -760,7 +760,7 @@ const App: React.FC = () => {
           openScopedSignIn({ ...page, returnContext: { tab, pageNumber } });
         }} />;
       case 'community':
-        return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
+        return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={destination => { setIntendedPage(destination ?? page); window.location.hash = '/auth'; }} />;
       case 'community-post':
         return <CommunityPostPage postId={page.postId} currentUser={currentUser} onSignIn={() => {
           const prefix = '#comment-';

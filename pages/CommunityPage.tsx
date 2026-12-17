@@ -3,9 +3,10 @@ import { isCurrentHistoryTraversal } from '../utils/navigation';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark, Compass, Feather, MessageCircle, Plus, Settings2, ShieldCheck, Users } from 'lucide-react';
 import type { User } from '../types';
+import type { Page } from '../App';
 import type { Circle, CommunityMe, FeedMode, PostType } from '../types/community';
 import * as api from '../api/community';
-import { communityComposeLink, communityError, communityFeedLink, communityFeedMode, POST_LABELS } from '../utils/community';
+import { communityError, communityFeedLink, communityFeedMode, POST_LABELS } from '../utils/community';
 import { CommunityEmpty, CommunityError, CommunitySession, useCommunitySession } from '../components/community/CommunityShared';
 import { CommunityFeed } from '../components/community/CommunityFeed';
 import { CommunityComposer } from '../components/community/CommunityComposer';
@@ -14,7 +15,7 @@ import { CommunityModeration } from '../components/community/CommunityModeration
 import { ResilientImage } from '../components/ResilientImage';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
-interface Props { currentUser: User | null; onSignIn: () => void; circleSlug?: string; query?: string }
+interface Props { currentUser: User | null; onSignIn: (destination?: Page) => void; circleSlug?: string; query?: string }
 const readableSavedInterests = (value: CommunityMe | null | undefined) =>
   Array.isArray(value?.interests) && value.interests.every(interest => typeof interest === 'string' && Boolean(interest.trim()));
 const circleMembershipValue = (value: unknown): boolean | null =>
@@ -49,7 +50,7 @@ const readCommunityFormat = (): PostType | '' => {
   return saved?.path === communityJourneyPath() && Object.prototype.hasOwnProperty.call(POST_LABELS, saved.type) ? saved.type : '';
 };
 const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circleSlug, query = '' }) => {
-  const { user, requireAuth } = useCommunitySession();
+  const { user, requireAuth, requireAuthWithReturn } = useCommunitySession();
   const [circles, setCircles] = useState<Circle[]>([]);
   const [directoryViewer, setDirectoryViewer] = useState<string | null | undefined>(undefined);
   const [loadingCircles, setLoadingCircles] = useState(true);
@@ -424,7 +425,12 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   };
   const compose = () => {
     if (!canComposeInContext) return;
-    if (!user) { window.location.hash = communityComposeLink(circleSlug, query); requireAuth(); return; }
+    if (!user) {
+      const destination = new URLSearchParams(query);
+      destination.set('compose', '1');
+      requireAuthWithReturn(() => ({ name: 'community', circleSlug, query: destination.toString() }));
+      return;
+    }
     publishOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setComposer(true);
   };
