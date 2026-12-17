@@ -473,3 +473,18 @@
     }
   }
 }
+
+/* A static local cue keeps authored atmosphere passages distinguishable. */
+@media (scripting: none) {
+  .seo-manuscript .seo-preview-mood {
+    border-inline-start: 2px solid var(--seo-preview-mood-accent);
+    padding-inline-start: .75rem;
+  }
+
+  .seo-preview-mood[data-mood="romantic"] { --seo-preview-mood-accent: #ae5675; }
+  .seo-preview-mood[data-mood="tense"] { --seo-preview-mood-accent: #b95f3f; }
+  .seo-preview-mood[data-mood="melancholy"] { --seo-preview-mood-accent: #657a85; }
+  .seo-preview-mood[data-mood="triumphant"] { --seo-preview-mood-accent: #9c731f; }
+  .seo-preview-mood[data-mood="eerie"] { --seo-preview-mood-accent: #8365a9; }
+  .seo-preview-mood[data-mood="serene"] { --seo-preview-mood-accent: #56815a; }
+}

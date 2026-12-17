@@ -222,6 +222,15 @@ const chapterPreviewParagraphs = content => {
         return [registerInlineLink(`<a class="seo-preview-inline-link" href="${h(href)}" dir="auto"${newTabAttrs}>${paragraphOptions.formatText(label)}${newTabNote}</a>`), ...noteRefs];
       }
     }
+    // Preserve the editor's known atmosphere boundaries without applying
+    // the scripted, page-wide mood effect to the public HTML fallback.
+    const mood = node.name === 'div' && node.attribs['data-mood'];
+    if (['romantic', 'tense', 'melancholy', 'triumphant', 'eerie', 'serene'].includes(mood)) {
+      const body = renderChunks(node.children.flatMap(child => project(child, notes)));
+      if (!body) return [];
+      changed = true;
+      return [{ html: `<div class="seo-preview-mood" data-mood="${mood}">${body}</div>` }];
+    }
     if (node.name === 'blockquote') {
       changed = true;
       const citation = Object.hasOwn(node.attribs, 'data-pullquote')

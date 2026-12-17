@@ -40,9 +40,37 @@ export function groupComments(comments: CommunityComment[]) {
   };
   const ordered = [...comments].sort(chronological);
   const roots = ordered.filter(comment => !comment.parentCommentId);
-  const rootsById = new Set(roots.map(comment => comment.id));
-  const groups = roots.map(root => ({ root, replies: ordered.filter(comment => comment.parentCommentId === root.id), orphan: false }));
-  return [...groups, ...ordered.filter(comment => comment.parentCommentId && !rootsById.has(comment.parentCommentId)).map(root => ({ root, replies: [] as CommunityComment[], orphan: true }))].sort((left, right) => chronological(left.root, right.root));
+  const groups = new Map(roots.map(root => [root.id, { root, replies: [] as CommunityComment[], orphan: false }]));
+  const children = new Map<string, CommunityComment[]>();
+  for (const comment of ordered) {
+    const parentId = comment.parentCommentId;
+    if (!parentId) continue;
+    const siblings = children.get(parentId);
+    if (siblings) siblings.push(comment);
+    else children.set(parentId, [comment]);
+  }
+  // Keep loaded descendants in their original thread without nesting the UI.
+  // A loaded root is required; leave detached or cyclic reply chains recoverable.
+  const rootByReply = new Map<string, string>();
+  for (const root of roots) {
+    const pending = [root.id];
+    while (pending.length) {
+      const parent = pending.pop()!;
+      for (const reply of children.get(parent) ?? []) {
+        if (rootByReply.has(reply.id) || groups.has(reply.id)) continue;
+        rootByReply.set(reply.id, root.id);
+        pending.push(reply.id);
+      }
+    }
+  }
+  const orphanGroups = [];
+  for (const comment of ordered) {
+    if (!comment.parentCommentId) continue;
+    const rootId = rootByReply.get(comment.id);
+    if (rootId) groups.get(rootId)?.replies.push(comment);
+    else orphanGroups.push({ root: comment, replies: [] as CommunityComment[], orphan: true });
+  }
+  return [...groups.values(), ...orphanGroups].sort((left, right) => chronological(left.root, right.root));
 }
 export function commentVisibilityDelta(before: Pick<CommunityComment, 'status'> | undefined, after: Pick<CommunityComment, 'status'> | undefined): number {
   return Number(after?.status === 'ACTIVE') - Number(before?.status === 'ACTIVE');
