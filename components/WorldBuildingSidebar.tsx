@@ -72,6 +72,18 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     const [sceneCharacter,setSceneCharacter]=useState('');
     const prefix=useId();
     const dialogRef=useDialog(isOpen,onClose);
+    const guideSearch=React.useRef<HTMLInputElement>(null);
+    const guideRetry=React.useRef<HTMLButtonElement>(null);
+    const retryFromKeyboard=React.useRef<{tab:Tab;field:HTMLInputElement}|null>(null);
+    React.useLayoutEffect(()=>{
+        const pending=retryFromKeyboard.current;
+        if(!pending)return;
+        if(!isOpen||managing||pending.tab!==activeTab){retryFromKeyboard.current=null;return;}
+        if(loading)return;
+        retryFromKeyboard.current=null;
+        if(error&&document.activeElement===pending.field)guideRetry.current?.focus();
+    },[isOpen,activeTab,managing,loading,error]);
+
     // Invalidate a previous Bible open before painting the next chapter/tab scope.
     React.useLayoutEffect(()=>{setBibleRoster(null);},[isOpen,activeTab,bookId,chapterId]);
     useEffect(()=>{
@@ -144,7 +156,14 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
         <div className="p-4 border-b dark:border-dark-border flex justify-between items-center bg-gray-50 dark:bg-dark-surface-alt"><h3 className="font-bold">Story guide</h3><button onClick={onClose} aria-label="Close story guide" className="p-3"><X size={20}/></button></div>
         <nav aria-label="Story guide sections" className="flex border-b dark:border-dark-border">{(['characters','bible','scenes','notes'] as Tab[]).map(tab=><button key={tab} aria-pressed={activeTab===tab} onClick={()=>{if(tab==='bible'&&activeTab!=='bible')refreshBibleAttempt.current++;setActiveTab(tab);clearGuideSearch();}} className={`flex-1 py-3 text-sm font-medium capitalize ${activeTab===tab?'text-primary border-b-2 border-primary bg-primary/5':'text-text-muted'}`}>{tab==='bible'?'Story Bible':tab}</button>)}</nav>
         <div className="flex-1 overflow-y-auto p-4">
-            {activeTab!=='bible'&&!managing&&error&&<div className="ww-studio-alert" role="alert">{error}<button onClick={()=>setRefresh(value=>value+1)}>Try again</button></div>}
+            {activeTab!=='bible'&&!managing&&error&&<div className="ww-studio-alert" role="alert">{error}<button ref={guideRetry} onClick={event=>{
+                const field=guideSearch.current;
+                if(event.detail===0&&event.currentTarget===document.activeElement&&field){
+                    retryFromKeyboard.current={tab:activeTab,field};
+                    field.focus();
+                }
+                setRefresh(value=>value+1);
+            }}>Try again</button></div>}
             {activeTab==='notes'&&<p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private notes · only visible to you</p>}
             {activeTab==='bible'&&ownerId?<><p className="ww-editor-note-privacy"><LockKeyhole size={16}/>Private entries and reader reveals · you control visibility</p><PlanningLoadState loading={loading} error={error} label="chapter choices"
                     retryLabel={bibleChapters ? 'Retry chapter choices' : 'Try again'}
@@ -157,7 +176,7 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
 
             </>:<>
                 {activeTab==='notes'&&<div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={!chapterNotes} onClick={()=>{setChapterNotes(false);clearGuideSearch();}}>Story-wide notes</button>{chapterId&&chapterId!=='new'&&<button aria-pressed={chapterNotes} onClick={()=>{setChapterNotes(true);clearGuideSearch();}}>This chapter</button>}</div>}
-                <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search {activeTab}<input id={`${prefix}-search`} type="search" dir="auto" className="text-start" value={compositionDraft??query} placeholder={activeTab==='characters'?'Name, alias, or detail':activeTab==='scenes'?'Scene, chapter, or character':'Title or content'}
+                <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search {activeTab}<input ref={guideSearch} id={`${prefix}-search`} type="search" dir="auto" className="text-start" value={compositionDraft??query} placeholder={activeTab==='characters'?'Name, alias, or detail':activeTab==='scenes'?'Scene, chapter, or character':'Title or content'}
                     onCompositionStart={event=>{composingGuideSearch.current=true;setCompositionDraft(event.currentTarget.value);}}
                     onCompositionEnd={event=>{if(!composingGuideSearch.current)return;composingGuideSearch.current=false;setCompositionDraft(null);setQuery(event.currentTarget.value);}}
                     onChange={event=>{if(composingGuideSearch.current)setCompositionDraft(event.currentTarget.value);else setQuery(event.currentTarget.value);}}/></label>{activeTab==='scenes'&&<><label htmlFor={`${prefix}-chapter`}>Chapter<select id={`${prefix}-chapter`} value={sceneChapter} onChange={event=>setSceneChapter(event.target.value)}><option value="">All chapters</option><option value="unlinked">Unlinked scenes</option>{sceneChapters.map(ch=><option key={ch.id} value={ch.id}>{sceneChapterLabels.get(ch.id)}</option>)}</select></label><label htmlFor={`${prefix}-character`}>Character<select id={`${prefix}-character`} disabled={sceneCastState!=='ready'&&!characters.length} value={sceneCharacter} onChange={event=>setSceneCharacter(event.target.value)}><option value="">All characters</option>{characters.map(char=><option key={char.id} value={char.id}>{char.name}</option>)}</select></label></>}</div>

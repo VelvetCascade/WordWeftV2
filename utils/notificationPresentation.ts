@@ -72,7 +72,14 @@ export function groupNotificationDays<T extends {createdAt: string}>(notificatio
         if (existing) existing.items.push(notification);
         else groups.set(key, { day, items: [notification] });
     }
-    return [...groups.entries()].sort(([left], [right]) => right - left).map(([, group]) => group);
+    const knownClock = (notice: T) => !notificationCalendarMonth(notice.createdAt)
+        && !notificationCalendarDay(notice.createdAt) && !notificationFloatingDay(notice.createdAt)
+        && Number.isFinite(notificationTimestamp(notice.createdAt));
+    // Within a displayed day, put items with real times first. A date-only
+    // notice does not have a midnight UTC timestamp that can outrank them.
+    return [...groups.entries()].sort(([left], [right]) => right - left).map(([, group]) => ({
+        ...group, items: group.items.sort((left, right) => Number(knownClock(right)) - Number(knownClock(left))),
+    }));
 }
 export function notificationAction(rawType: unknown): string {
     const type = typeof rawType === 'string' ? rawType : '';
