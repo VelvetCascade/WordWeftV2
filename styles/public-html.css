@@ -290,6 +290,21 @@
   }
 }
 
+/* Ten minimum-width table cells cannot all fit in a narrow preview. */
+@media (max-width: 420px) {
+  .seo-manuscript .seo-preview-table:has(> table > :is(thead, tbody, tfoot) > tr > :nth-child(10))::before {
+    content: "Scroll sideways to see all columns.";
+    display: block;
+    position: sticky;
+    inset-inline-start: 0;
+    margin-block-end: .4rem;
+    padding-inline: .45rem;
+    color: var(--ww-ink);
+    font-family: Rubik, sans-serif;
+    font-size: .75rem;
+  }
+}
+
 /* Adjacent superscript notes need distinct touch targets in public previews. */
 @media (max-width: 700px), (pointer: coarse) {
   .seo-manuscript sup > a[id^="preview-note-ref-"] {
@@ -333,3 +348,18 @@
 /* When every item opens in RTL, keep outside markers on the same side as their text. */
 .seo-preview-list:not([dir]):has(> li > p:first-child:dir(rtl)):not(:has(> li > p:first-child:dir(ltr), > li > :first-child:not(p))) { direction:rtl; }
 .seo-preview-list:not([dir]):has(> li > p:first-child:dir(rtl)):not(:has(> li > p:first-child:dir(ltr), > li > :first-child:not(p))) > li { direction:inherit; }
+
+/* Mark the exact authored passage reached by an in-preview link. */
+.seo-manuscript [id^="preview-passage-"] {
+  scroll-margin-block-start: 1.5rem;
+}
+.seo-manuscript [id^="preview-passage-"]:target {
+  outline: 2px solid var(--ww-brand-strong);
+  outline-offset: .25rem;
+  border-radius: .2rem;
+  background: var(--ww-brand-soft);
+}
+
+/* Keep nested bullet levels visually distinct in chapter previews. */
+.seo-manuscript ul.seo-preview-list ul.seo-preview-list { list-style-type: circle; }
+.seo-manuscript ul.seo-preview-list ul.seo-preview-list ul.seo-preview-list { list-style-type: square; }

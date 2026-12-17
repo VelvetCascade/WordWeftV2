@@ -314,6 +314,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-writer-v2 .ww-editor-shell.is-focus-mode .ww-editor-workspace { grid-template-columns: 1fr; }
 .ww-writer-v2 .is-focus-mode .ww-editor-chapter-rail, .ww-writer-v2 .is-focus-mode .ww-editor-details-rail { display: none; }
 .ww-writer-v2 .is-focus-mode .ww-editor-stage { padding-inline: max(20px,calc((100vw - 880px)/2)); }
+.ww-writer-v2 .ww-editor-world-guide-scrim { position: fixed; inset: 0; z-index: 84; background: #17203155; touch-action: none; }
 .ww-writer-v2 .ww-editor-world-guide { z-index: 85; width: min(350px,100vw); background: var(--studio-paper); border-color: var(--studio-line); }
 .ww-editor-world-guide button[aria-label='Close story guide'] { width: 44px; height: 44px; display: grid; place-items: center; }
 .ww-writer-v2 .ww-editor-reader-preview { background: var(--studio-paper); border-radius: 12px; }

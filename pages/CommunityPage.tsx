@@ -442,8 +442,9 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         </details>}
         {circleSlug && !circle && !loadingCircles && !error ? <CommunityEmpty title={circleUnconfirmed ? 'This circle couldn’t be confirmed.' : 'This circle isn’t available.'}>{circleUnconfirmed ? 'Retry the missing circles above, or choose another circle.' : 'Choose another circle to find a conversation.'}<a href="/community" className="community-button">Explore conversations</a></CommunityEmpty> : <>
           <nav className="community-feed-tabs" aria-label="Community feeds">{MODES.map(item => <a key={item.mode} href={communityFeedLink(item.mode).slice(1)} aria-current={mode === item.mode && !moderating && !circleSlug ? 'page' : undefined} onClick={event => {
-            if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             event.preventDefault();
+            if (mode === item.mode && !moderating && !circleSlug) return;
             navigateFeed(item.mode);
           }}>{item.label}</a>)}</nav>
           {canComposeInContext && <button className="community-compose-invitation" onClick={compose}><span className="community-compose-avatar">{user ? <ResilientImage src={user.avatarUrl} alt="" fallbackLabel={user.name} className="community-avatar-image" /> : <Feather size={22} />}</span><span><strong>What are you reading or writing?</strong><small>Share an update, ask a question, or recommend a story.</small></span><span className="community-compose-post">Post <Plus size={18} /></span></button>}
