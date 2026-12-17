@@ -10,7 +10,8 @@ import { useDialog } from '../hooks/useDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { XMarkIcon } from './icons/Icons';
 
-const unsavedNotes = new Map<string, string>();
+// Drafts are scoped to the displayed position and the actual authored text.
+const unsavedNotes = new Map<string, Map<string, string>>();
 const FIND_PAGE_SIZE = 50;
 const FIND_QUERY_LIMIT = 200;
 const PRIVATE_NOTE_LIMIT = 4000;
@@ -71,9 +72,9 @@ const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number)
 
 export const ReaderPassageTools: React.FC<{
     open: boolean; preferFindFocus?: boolean; preferNoteFocus?: boolean; onClose: () => void; bookId: string; chapterId: string; chapters: Chapter[];
-    userId?: string; paragraphIndex: number | null; isPreview?: boolean; chapterRosterIncomplete?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
+    userId?: string; paragraphIndex: number | null; draftPassageText: string; isPreview?: boolean; chapterRosterIncomplete?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
     onFind: (index: number, match: { text: string; offset: number }) => void; matchesSavedPassage: (bookmark: PassageBookmark) => boolean; findPassages: AuthoredPassage[]; onSignIn: () => void;
-}> = ({ open, preferFindFocus = false, preferNoteFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, isPreview = false, chapterRosterIncomplete = false, recoveredBookmarkId, onNavigate, onFind, matchesSavedPassage, findPassages, onSignIn }) => {
+}> = ({ open, preferFindFocus = false, preferNoteFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, draftPassageText, isPreview = false, chapterRosterIncomplete = false, recoveredBookmarkId, onNavigate, onFind, matchesSavedPassage, findPassages, onSignIn }) => {
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
     const [loadedBookmarkContext, setLoadedBookmarkContext] = useState<string | null>(null);
     const [removeTarget, setRemoveTarget] = useState<PassageBookmark | null>(null);
@@ -211,7 +212,17 @@ export const ReaderPassageTools: React.FC<{
         (rowButton ?? savedPassagesHeading.current)?.focus();
     }, [bookmarks, bookmarkContext, open, ref]);
     const bookmarkRead = useRef<{ context: string; saves: Map<string, PassageBookmark>; removals: Set<string> } | null>(null);
-    const draftKey = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
+    const draftLocation = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
+    const draftPassage = normalizePassage(draftPassageText);
+    const draftKey = JSON.stringify([draftLocation, draftPassage]);
+    const draftsAtLocation = unsavedNotes.get(draftLocation);
+    const earlierDrafts = [...(draftsAtLocation?.entries() ?? [])]
+        .filter(([text, draft]) => text !== draftPassage && draft.trim());
+    const removeLocalDraft = () => {
+        const drafts = unsavedNotes.get(draftLocation);
+        drafts?.delete(draftPassage);
+        if (drafts?.size === 0) unsavedNotes.delete(draftLocation);
+    };
     const draftVersion = useRef({ key: draftKey, version: 0 });
     if (draftVersion.current.key !== draftKey) draftVersion.current = { key: draftKey, version: draftVersion.current.version + 1 };
     useEffect(() => { setBookmarks([]); setLoadedBookmarkContext(null); setNote(''); setStatus(''); setError(''); setLoadError(false); setPartialBookmarks(false); setRowRemovalErrors({}); }, [bookId, userId]);
@@ -278,8 +289,8 @@ export const ReaderPassageTools: React.FC<{
     const bookmarkChapterTitle = (bookmark: PassageBookmark) => chapterTitleFor(bookmark.chapterId);
     // The same bookmark can acquire a newer saved note on another device.
     // An open, unsaved local draft still takes precedence over that snapshot.
-    useEffect(() => { setNote(unsavedNotes.get(draftKey) ?? existing?.note ?? ''); }, [draftKey, existing?.id, existing?.note]);
-    useEffect(() => { setStatus(unsavedNotes.has(draftKey) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
+    useEffect(() => { setNote(unsavedNotes.get(draftLocation)?.get(draftPassage) ?? existing?.note ?? ''); }, [draftKey, existing?.id, existing?.note]);
+    useEffect(() => { setStatus(unsavedNotes.get(draftLocation)?.has(draftPassage) ? 'Unsaved note retained in this tab' : ''); }, [draftKey]);
     const normalizedQuery = indexFindText(normalizePassage(query)).text;
     const indexedPassages = useMemo(() => findPassages.map(passage => indexFindText(passage.text)), [findPassages]);
     const matches = useMemo(() => {
@@ -346,17 +357,19 @@ export const ReaderPassageTools: React.FC<{
         // draft that hides a later change made on another device.
         const saved = (existing?.note ?? '').replace(/\r\n?/g, '\n');
         if (!busy && !bookmarkWriteBlocked && value === saved) {
-            unsavedNotes.delete(draftKey);
+            removeLocalDraft();
             setStatus('');
         } else {
-            unsavedNotes.set(draftKey, value);
+            const drafts = unsavedNotes.get(draftLocation) ?? new Map<string, string>();
+            drafts.set(draftPassage, value);
+            unsavedNotes.set(draftLocation, drafts);
             setStatus('Unsaved note retained in this tab');
         }
     };
     const save = async () => {
         if (paragraphIndex === null || busy || bookmarkWriteBlocked) return;
         if (!userId) { onSignIn(); return; }
-        const submittedNote = unsavedNotes.get(draftKey) ?? existing?.note ?? '';
+        const submittedNote = unsavedNotes.get(draftLocation)?.get(draftPassage) ?? existing?.note ?? '';
         if (submittedNote.length > PRIVATE_NOTE_LIMIT) return;
         const submittedVersion = draftVersion.current.version;
         setBusy(true); setSavingPassage(true); setError(''); setStatus(savingPrivateNote);
@@ -379,7 +392,7 @@ export const ReaderPassageTools: React.FC<{
                 inFlightRead.saves.set(saved.id, saved);
             }
             const unchanged = draftVersion.current.key === draftKey && draftVersion.current.version === submittedVersion;
-            if (unchanged) unsavedNotes.delete(draftKey);
+            if (unchanged) removeLocalDraft();
             setBookmarks(items => [saved, ...items.filter(item => item.id !== saved.id && item.id !== replacedId)]);
             setLoadedBookmarkContext(bookmarkContext);
             setStatus(unchanged ? savedPrivateNote : savedEarlierPrivateNote);
@@ -535,7 +548,13 @@ export const ReaderPassageTools: React.FC<{
                     </button>;
                 })}</div>
             </>}
-            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {(paragraphIndex + 1).toLocaleString()}</h3><p className="[overflow-wrap:anywhere]">In chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p><blockquote dir="auto" className="text-start [overflow-wrap:anywhere]">{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <><label htmlFor="reader-private-note">Private note (optional)</label><textarea ref={privateNoteRef} className="scroll-mt-[36px]" dir="auto" id="reader-private-note" data-dialog-focus={preferNoteFocus || undefined} aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => changePrivateNote(event.target.value)} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab until you reload or close it. Save online before leaving.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}{conflictingNote && <div className="reader-saved-passage-error">
+            {paragraphIndex !== null && <section className="reader-private-note"><h3>Keep passage {(paragraphIndex + 1).toLocaleString()}</h3><p className="[overflow-wrap:anywhere]">In chapter: <bdi dir="auto">{chapterTitleFor(chapterId)}</bdi></p><blockquote dir="auto" className="text-start [overflow-wrap:anywhere]">{renderHiddenSpoilers(findPassages[paragraphIndex]?.text ?? '')}</blockquote>{userId ? <>{earlierDrafts.length > 0 && <div className="reader-saved-passage-error">
+                <p>This passage changed. Your earlier note draft is still in this tab, but it hasn’t been added to this passage.</p>
+                <details key={draftKey}>
+                    <summary className="min-h-11 cursor-pointer content-center underline focus-visible:outline focus-visible:outline-2">View your earlier note draft{earlierDrafts.length > 1 ? 's' : ''}</summary>
+                    {earlierDrafts.map(([text, draft]) => <p key={text} dir="auto" className="my-2 whitespace-pre-wrap text-start [overflow-wrap:anywhere]">{draft}</p>)}
+                </details>
+            </div>}<label htmlFor="reader-private-note">Private note (optional)</label><textarea ref={privateNoteRef} className="scroll-mt-[36px]" dir="auto" id="reader-private-note" data-dialog-focus={preferNoteFocus || undefined} aria-describedby="reader-note-length" aria-invalid={note.length > PRIVATE_NOTE_LIMIT || undefined} rows={4} value={note} onChange={event => changePrivateNote(event.target.value)} /><p id="reader-note-length">{note.length.toLocaleString()} of {PRIVATE_NOTE_LIMIT.toLocaleString()} characters{note.length > PRIVATE_NOTE_LIMIT ? <span role="status"> · Remove {(note.length - PRIVATE_NOTE_LIMIT).toLocaleString()} {note.length - PRIVATE_NOTE_LIMIT === 1 ? 'character' : 'characters'} to save.</span> : note.length === PRIVATE_NOTE_LIMIT && <span role="status"> · Limit reached</span>}</p> <p>Private to your account. Notes are never posted as comments. Unsaved notes stay in this tab until you reload or close it. Save online before leaving.</p></> : <p>Sign in before writing a private note. Saved passages and notes stay private to your account.</p>}{conflictingNote && <div className="reader-saved-passage-error">
                     <p id="reader-note-conflict" role="status">{hasSavedExcerpt(conflictingNote.quote)
                         ? 'A saved note belongs to a different passage at this position. Saving here could replace that note.'
                         : 'The earlier passage excerpt is unavailable. Saving here could replace its private note.'}</p>

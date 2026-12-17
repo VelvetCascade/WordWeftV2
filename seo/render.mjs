@@ -318,7 +318,14 @@ const chapterPreviewParagraphs = content => {
         return label ? project(child, sectionNotes) : [];
       })) : '';
       const references = summaryLinks ? `<div><p>Links from this section heading:</p>${summaryLinks}</div>` : '';
-      return [{ html: `<details${open}><summary dir="auto">${hasLabel ? formattedLabel : 'More details'}</summary>${references}${renderedBody}${renderNotes(sectionNotes)}</details>` }];
+      // Footnote controls must not sit inside the summary toggle. Capture
+      // standalone notes here; links above already project their own notes.
+      const summaryFootnotes = child => child.type !== 'tag' || isInlineSpoiler(child) || child.name === 'a'
+        ? [] : isFootnoteNode(child) ? [child] : child.children.flatMap(summaryFootnotes);
+      const summaryNoteRefs = summary ? summary.children.flatMap(summaryFootnotes)
+        .flatMap(child => project(child, sectionNotes)).filter(part => typeof part === 'string') : [];
+      const headingNotes = summaryNoteRefs.length ? renderChunks(['Footnotes for this heading: ', ...summaryNoteRefs]) : '';
+      return [{ html: `<details${open}><summary dir="auto">${hasLabel ? formattedLabel : 'More details'}</summary>${references}${headingNotes}${renderedBody}${renderNotes(sectionNotes)}</details>` }];
     }
     if (node.name === 'br') return ['<br>'];
     const chunks = node.children.flatMap(child => project(child, notes, linkLabel));

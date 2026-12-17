@@ -5,7 +5,7 @@ import * as api from '../api/client';
 import type { Book, WriterAnalytics, WriterStoryAnalytics } from '../types';
 import { formatRate, normalizeDailyTrend } from '../utils/writerAnalytics';
 import { isCurrentHistoryTraversal, navigatePath, routePath } from '../utils/navigation';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/writer-experience.css';
 
 const isAnalyticsCount = (value: unknown): value is number =>
@@ -421,6 +421,33 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const chapterOrder = (number: unknown) => isAnalyticsCount(number) && number > 0 ? number : Number.MAX_SAFE_INTEGER;
     chapterFunnel.sort((left, right) => (storyOrder.get(left.bookId)! - storyOrder.get(right.bookId)!)
         || (chapterOrder(left.chapterNumber) - chapterOrder(right.chapterNumber)));
+    const chapterJourney = React.useRef<HTMLElement>(null);
+    React.useLayoutEffect(() => {
+        if (isLoading || loadedBookId !== selectedBookId || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftAnalyticsChapterReturn;
+        if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.path !== routePath() || typeof saved.href !== 'string') return;
+        const link = Array.from(chapterJourney.current?.querySelectorAll<HTMLAnchorElement>('a[data-analytics-chapter-link]') ?? [])
+            .find(item => item.getAttribute('href') === saved.href);
+        if (!link) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftAnalyticsChapterReturn: undefined });
+            const active = document.activeElement;
+            if (!link.isConnected || (active !== document.body && active !== link && active?.id !== 'main-content')) return;
+            link.focus({ preventScroll: true });
+            link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [chapterFunnel.length, isLoading, loadedBookId, selectedBookId]);
+    const rememberAnalyticsChapter = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (event.defaultPrevented || event.detail !== 0 || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+            event.currentTarget !== document.activeElement) return;
+        const entryId = readHistoryState().wordWeftEntryId;
+        const href = event.currentTarget.getAttribute('href');
+        if (!entryId || !href) return;
+        updateHistoryState({ wordWeftAnalyticsChapterReturn: { entryId, path: routePath(), href } });
+        flushHistoryState();
+    };
     const funnelAvailable = funnelRecords !== null && (funnelRecords.length === 0 || chapterFunnel.length > 0);
     const funnelIncomplete = funnelAvailable && (scopedFunnel.length > readableFunnel.length || conflictingFunnelKeys.size > 0);
     const referrerRecords = Array.isArray(analytics.referrers) ? analytics.referrers : null;
@@ -796,7 +823,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     </section>
 
                     <div className="ww-analytics-grid">
-                        <section className="ww-analytics-panel ww-funnel-panel">
+                        <section ref={chapterJourney} className="ww-analytics-panel ww-funnel-panel">
                             <div className="ww-analytics-panel-head"><div><span>Chapter journey</span><h2 id="chapter-journey-heading" tabIndex={-1} className="scroll-mt-24 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">How far readers reach</h2></div></div>
                             {funnelIncomplete && <p className="ww-analytics-honest-empty" role="status">Some chapter journey rows couldn’t be shown.</p>}
                             {!funnelAvailable ? <p className="ww-analytics-honest-empty" role="status">Chapter journey data unavailable.</p> : chapterFunnel.length ? (
@@ -827,7 +854,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
-                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : <><span aria-hidden="true">—</span><span className="sr-only">Chapter number unavailable</span></>}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyTitle}>{storyTitle}</small>}</span></div></th>
+                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : <><span aria-hidden="true">—</span><span className="sr-only">Chapter number unavailable</span></>}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a data-analytics-chapter-link onClick={rememberAnalyticsChapter} href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyTitle}>{storyTitle}</small>}</span></div></th>
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>

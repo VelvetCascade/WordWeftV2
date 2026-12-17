@@ -681,6 +681,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   }, [passwordFieldError]);
   const passwordSubmitRef = useRef<HTMLButtonElement>(null);
   const passwordReceiptRef = useRef<HTMLParagraphElement>(null);
+  const returnToCurrentPassword = useRef(false);
+  useLayoutEffect(() => {
+    if (isPasswordSaving || !returnToCurrentPassword.current) return;
+    returnToCurrentPassword.current = false;
+    if (document.activeElement !== passwordSubmitRef.current && document.activeElement !== document.body) return;
+    const field = passwordFormRef.current?.querySelector<HTMLInputElement>('#currentPassword');
+    if (!field) return;
+    setPasswordError(null);
+    setPasswordFieldError({ field: 'currentPassword', message: 'That current password didn’t match. Check it and try again.' });
+    field.focus({ preventScroll: true });
+  }, [isPasswordSaving]);
   const revealPasswordReceipt = useRef(false);
   useLayoutEffect(() => {
     const button = passwordSubmitRef.current;
@@ -737,9 +748,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       return;
     }
 
+    const active = document.activeElement;
+    const keyboardSubmission = active?.matches(':focus-visible') && passwordFormRef.current?.contains(active);
     try {
-      const active = document.activeElement;
-      const keyboardSubmission = active?.matches(':focus-visible') && passwordFormRef.current?.contains(active);
       if (active instanceof HTMLInputElement && passwordFormRef.current?.contains(active)) {
         passwordSubmitRef.current?.focus({ preventScroll: true });
       }
@@ -755,6 +766,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setConfirmPassword('');
       setConfirmPasswordChecked(false);
     } catch (err: any) {
+      returnToCurrentPassword.current = !!keyboardSubmission && err instanceof api.ApiError && err.status === 400
+        && /^(?:Error:\s*)?Old password does not match\.?$/i.test(err.message.trim());
       setPasswordError(err.message || "Failed to update password.");
     } finally {
       setIsPasswordSaving(false);
