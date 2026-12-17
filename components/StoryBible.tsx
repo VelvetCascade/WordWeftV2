@@ -75,6 +75,18 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
     const [preview, setPreview] = useState(false);
     const previewToggle = useRef<HTMLButtonElement>(null);
     const [previewChapter, setPreviewChapter] = useState('');
+    const previewChapterPicker = useRef<HTMLSelectElement>(null);
+    const previewRetryOrigin = useRef<HTMLButtonElement | null>(null);
+    React.useLayoutEffect(() => {
+        if (!preview) { previewRetryOrigin.current = null; return; }
+        const origin = previewRetryOrigin.current;
+        if (!origin || collection.loading || partialEntries || collection.loadError) return;
+        previewRetryOrigin.current = null;
+        if (document.activeElement !== origin && document.activeElement !== document.body) return;
+        const picker = previewChapterPicker.current;
+        picker?.focus({ preventScroll: true });
+        picker?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [collection.loading, collection.loadError, partialEntries, preview]);
     const [entryPreviewChapter, setEntryPreviewChapter] = useState('');
     const [titlePasteWarning, setTitlePasteWarning] = useState(false);
     const [detailPasteWarning, setDetailPasteWarning] = useState(false);
@@ -274,7 +286,14 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
                     toggle?.focus({ preventScroll: true });
                     toggle?.scrollIntoView({ block: 'center', behavior: 'instant' });
                 });
-            }}><p className="ww-bible-help">This preview shows public details through the selected chapter. Private entries stay hidden.</p><label>Completed through<select value={previewChapter} onChange={event => setPreviewChapter(event.target.value)}><option value="">Before the first chapter</option>{releasedChapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></label>{previewChapter && <p className="ww-bible-help [overflow-wrap:anywhere]">Preview through: <bdi dir="auto">{releasedChapterChoices.find(chapter => chapter.id === previewChapter)?.label || "Chapter unavailable"}</bdi></p>}<StoryBibleEntries entries={previewBibleEntries(entryRecords, chapters, previewChapter)} characters={castRecords} />{previewBibleEntries(entryRecords, chapters, previewChapter).length === 0 && <p className="ww-bible-help">No entries are revealed in this context.</p>}</section>}
+            }}><p className="ww-bible-help">This preview shows public details through the selected chapter. Private entries stay hidden.</p><label>Completed through<select ref={previewChapterPicker} value={previewChapter} onChange={event => setPreviewChapter(event.target.value)}><option value="">Before the first chapter</option>{releasedChapterChoices.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.label}</option>)}</select></label>{previewChapter && <p className="ww-bible-help [overflow-wrap:anywhere]">Preview through: <bdi dir="auto">{releasedChapterChoices.find(chapter => chapter.id === previewChapter)?.label || "Chapter unavailable"}</bdi></p>}{(partialEntries || collection.loadError) && <div className="ww-studio-alert">
+                <p role="status">{collection.loading ? 'Checking for missing preview entries…' : 'Some entries could not be checked. This preview may be incomplete.'}</p>
+                <button type="button" className="min-h-11" aria-disabled={collection.loading || undefined} onClick={event => {
+                    if (collection.loading) return;
+                    previewRetryOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+                    collection.retry();
+                }}>Retry preview entries</button>
+            </div>}<StoryBibleEntries entries={previewBibleEntries(entryRecords, chapters, previewChapter)} characters={castRecords} />{!partialEntries && !collection.loadError && previewBibleEntries(entryRecords, chapters, previewChapter).length === 0 && <p className="ww-bible-help">No entries are revealed in this context.</p>}</section>}
             {chapterFilter && <p className="ww-bible-help [overflow-wrap:anywhere]">Reveal chapter: <bdi dir="auto">{chapterChoices.find(chapter => chapter.id === chapterFilter)?.label || "Chapter unavailable"}</bdi></p>}
             {!searchComposition && (searchTerm || kind || chapterFilter) && entries.length > 0 && <button type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={event => { setQuery(""); setKind(""); setChapterFilter(""); if (event.detail === 0) searchInput.current?.focus(); }}>Clear all Story Bible filters</button>}
             <div role="status" aria-atomic="true" className="ww-bible-help">

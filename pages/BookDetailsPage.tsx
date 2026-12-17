@@ -546,7 +546,8 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                         )}
                     </div>
 
-                    {!isReplying && !!replyContent.trim() && <div className="mt-2 text-sm text-text-body dark:text-dark-text-body">
+                    {!isReplying && replyCheck && <p role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Earlier reply delivery wasn’t confirmed. Open Reply to check the saved thread.</p>}
+                    {!isReplying && !replyCheck && !!replyContent.trim() && <div className="mt-2 text-sm text-text-body dark:text-dark-text-body">
                         <p role="status">Unsent reply kept on this page.</p>
                         <button type="button" className="min-h-11 underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                             updateReplyContent(''); setReplyDiscarded(true); replyTrigger.current?.focus({ preventScroll: true });
@@ -584,6 +585,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                         autoFocus
                                     />
                                     {replyError && <p id={`${repliesId}-reply-error`} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300 [overflow-wrap:anywhere]">{replyError}{replyErrorDetail && <span dir="auto" className="mt-1 block text-start">{replyErrorDetail}</span>}</p>}
+                                    {replyCheck && !replyError && !isReplySending && <p id={`${repliesId}-reply-check-hint`} role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">Earlier reply delivery wasn’t confirmed. Check the saved thread before posting again.</p>}
                                     {replyCheckNotice && <p id={`${repliesId}-reply-check-result`} role="status" className="mt-2 text-sm text-text-body dark:text-dark-text-body">{replyCheckNotice}</p>}
                                     <div className="flex justify-end gap-2 mt-2">
                                         <button type="button" disabled={isReplySending} onClick={event => {
@@ -591,7 +593,7 @@ const ReviewItem: React.FC<{ review: Review, currentUser: User | null, onReply: 
                                             setReplyError('');
                                             setIsReplying(false);
                                         }} className="px-3 py-1.5 text-sm font-semibold text-gray-500 dark:text-dark-text-body hover:bg-gray-100 dark:hover:bg-dark-surface-alt rounded-lg disabled:opacity-50">{replyContent.trim() ? "Keep draft" : "Cancel"}</button>
-                                        <button type="submit" onClick={event => { replyKeyboardSubmit.current = event.detail === 0; }} disabled={!replyCheck && !replyContent.trim()} aria-describedby={replyError ? `${repliesId}-reply-error` : undefined} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? replyCheck ? 'Checking reply…' : 'Posting reply…' : replyCheck ? 'Check reply' : 'Post Reply'}</button>
+                                        <button type="submit" onClick={event => { replyKeyboardSubmit.current = event.detail === 0; }} disabled={!replyCheck && !replyContent.trim()} aria-describedby={replyError ? `${repliesId}-reply-error` : replyCheck && !isReplySending ? `${repliesId}-reply-check-hint` : undefined} aria-disabled={isReplySending || undefined} aria-busy={isReplySending || undefined} className="px-3 py-1.5 text-sm font-semibold text-white bg-accent rounded-lg hover:bg-primary disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isReplySending ? replyCheck ? 'Checking reply…' : 'Posting reply…' : replyCheck ? 'Check reply' : 'Post Reply'}</button>
                                     </div>
                                 </div>
                             </div>

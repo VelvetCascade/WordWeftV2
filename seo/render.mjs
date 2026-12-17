@@ -30,7 +30,7 @@ const paragraphs = (text, { preserveLines = false, preserveHardBreaks = false, d
 };
 const chapterPreviewParagraphs = content => {
   const source = String(content ?? '');
-  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code|u)\b/i.test(source) && !/<p\b[^>]*\sdir\s*=/i.test(source)) {
+  if (!/<(?:span|details|pre|table|ol|ul|a|img|blockquote|hr|h[1-6]|strong|b|em|i|s|strike|del|code|u)\b/i.test(source) && !/<p\b[^>]*\sdir\s*=/i.test(source) && !/<div\b[^>]*\sdata-mood\s*=/i.test(source)) {
     return paragraphs(source, { preserveLines: true, preserveHardBreaks: true });
   }
 
@@ -132,7 +132,8 @@ const chapterPreviewParagraphs = content => {
     const span = /^\d{1,3}$/.test(value) ? Number(value) : 0;
     return span > 1 && span <= 100 ? ` ${name}="${span}"` : '';
   };
-  const tableMarkup = (node, notes) => {
+  let captionSequence = 0;
+  const tableMarkup = (node, notes, captionId = '') => {
     if (node.type !== 'tag') return '';
     const tag = node.name;
     if (tag === 'td' || tag === 'th') {
@@ -140,7 +141,7 @@ const chapterPreviewParagraphs = content => {
       const spans = tableCellSpan(node.attribs, 'colspan') + tableCellSpan(node.attribs, 'rowspan');
       return `<${tag}${scope}${spans} dir="auto">${renderChunks(node.children.flatMap(child => project(child, notes)))}</${tag}>`;
     }
-    if (tag === 'caption') return `<caption dir="auto">${renderChunks(node.children.flatMap(child => project(child, notes)))}</caption>`;
+    if (tag === 'caption') return `<caption${captionId ? ` id="${captionId}"` : ''} dir="auto">${renderChunks(node.children.flatMap(child => project(child, notes)))}</caption>`;
     if (['thead', 'tbody', 'tfoot', 'tr'].includes(tag)) return `<${tag}>${node.children.map(child => tableMarkup(child, notes)).join('')}</${tag}>`;
     return '';
   };
@@ -268,13 +269,16 @@ const chapterPreviewParagraphs = content => {
     }
     if (node.name === 'table') {
       changed = true;
-      const content = node.children.map(child => tableMarkup(child, notes)).join('');
+      const caption = node.children.find(child => child.type === 'tag' && child.name === 'caption');
+      const captionId = caption && caption.children.map(codeText).join('').trim() ? `preview-table-caption-${++captionSequence}` : '';
+      const content = node.children.map(child => tableMarkup(child, notes, child === caption ? captionId : '')).join('');
       if (!content) return [];
-      const label = node.children.some(child => child.type === 'tag' && child.name === 'caption') ? '' : ' aria-label="Chapter table"';
+      const label = caption ? '' : ' aria-label="Chapter table"';
+      const regionLabel = captionId ? ` aria-labelledby="${captionId}"` : ' aria-label="Table in chapter preview"';
       const direction = node.attribs.dir?.trim().toLowerCase();
       // The scrollport and its table must start from the same reading edge.
       const dir = direction === 'rtl' || direction === 'ltr' ? ` dir="${direction}"` : '';
-      return [{ html: `<div class="seo-preview-table"${dir} tabindex="0" role="region" aria-label="Table in chapter preview"><table${label}>${content}</table></div>` }];
+      return [{ html: `<div class="seo-preview-table"${dir} tabindex="0" role="region"${regionLabel}><table${label}>${content}</table></div>` }];
     }
     if (node.name === 'pre') {
       changed = true;
