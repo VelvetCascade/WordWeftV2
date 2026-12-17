@@ -285,7 +285,9 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const planningSearchHint = canJumpToPlanningMatch && <p id={`${prefix}-search-keys`} className="ww-planning-help">{
         canJumpToRevealMatch && visibleReveals.length ? 'Press Enter in search to go to the first matching reveal.'
             : canJumpToSceneMatch && visibleScenes.length ? 'Press Enter in search to go to the first matching scene.'
-                : 'Press Enter in search to go to the results message.'
+                : view === 'timeline' && visibleReveals.length
+                    ? 'Press Enter in search to go to the first matching reveal in Chapter map, or to the results message in Story chronology.'
+                    : 'Press Enter in search to go to the results message.'
     }</p>;
     const planningFilters = <div className="ww-planning-controls"><div className="flex min-w-0 grow basis-[190px] items-end gap-2 max-[760px]:basis-full"><label htmlFor={`${prefix}-search`}>{revealOnlyFilters ? 'Search reveals' : 'Search scenes'}<input ref={sceneSearchInput} id={`${prefix}-search`} type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" value={sceneSearchDraft ?? query} placeholder={revealOnlyFilters ? "Reveal title or detail" : "Title, setting, chapter, or character"}
             aria-describedby={canJumpToPlanningMatch ? `${prefix}-search-keys` : undefined}
@@ -295,7 +297,11 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                     || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                 const resultRoot = view === 'list' ? sceneSearchResults.current : timelineSearchResults.current;
                 const matchSelector = canJumpToRevealMatch ? '[data-timeline-reveal-heading]' : '[data-scene-search-match]';
-                const target = resultRoot?.querySelector<HTMLElement>(matchSelector) ?? sceneSearchEmpty.current;
+                const primary = resultRoot?.querySelector<HTMLElement>(matchSelector);
+                const reveal = view === 'timeline'
+                    ? resultRoot?.querySelector<HTMLElement>('[data-timeline-reveal-heading]')
+                    : null;
+                const target = primary ?? reveal ?? sceneSearchEmpty.current;
                 if (!target) return;
                 event.preventDefault();
                 target.focus({ preventScroll: true });

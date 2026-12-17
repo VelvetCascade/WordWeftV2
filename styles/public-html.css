@@ -400,3 +400,13 @@
   text-decoration: underline;
   text-underline-offset: .18em;
 }
+
+/* Keep the lightweight story card's cover and title in one visible focus box. */
+.seo-book-grid article > a:first-child {
+  display: block;
+}
+.seo-book-grid article > a:first-child:focus-visible {
+  outline: 2px solid var(--ww-brand-strong);
+  outline-offset: 4px;
+  border-radius: 10px;
+}

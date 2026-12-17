@@ -88,7 +88,7 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         setIdeaUpdate({ action: "removed", name: tag });
     };
     const matchesExistingTag = tags.some(tag => ideaKey(tag) === ideaKey(input));
-    const add = (returnToInput = false) => {
+    const add = (returnToInput = false, keepTypingAfterAdd = false) => {
         const value = input.trim();
         if (!value) return;
         if (matchesExistingTag) {
@@ -108,7 +108,7 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         }
         onChange([...tags, value]); setInput(''); setAlreadyAdded(false);
         setIdeaUpdate({ action: "added", name: value });
-        if (returnToInput) {
+        if (returnToInput || keepTypingAfterAdd) {
             revealInputAfterAdd.current = true;
             inputRef.current?.focus({ preventScroll: true });
         }
@@ -116,7 +116,11 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
     return <div><div className="wv-feedback-tags">{tags.map((tag, index) => <span key={tag} className="max-w-full"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{tag}</bdi><button type="button" aria-label={`Remove ${tag}`} ref={node => {
         if (node) removeButtons.current.set(tag, node);
         else removeButtons.current.delete(tag);
-    }} className="shrink-0 gap-1 px-2" onClick={event => remove(tag, index, event)}><X size={14} aria-hidden="true" /><span>Remove</span></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input dir="auto" ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={[missingIdea && "feedback-feature-unsaved", alreadyAdded && matchesExistingTag && "feedback-feature-duplicate"].filter(Boolean).join(" ") || undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); add(true); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={event => add(event.detail === 0 && document.activeElement === event.currentTarget)} disabled={!input.trim()} className="wv-button shrink-0 whitespace-nowrap disabled:!cursor-not-allowed"><Plus size={16} aria-hidden="true" /> Add idea</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add idea to include this idea, or clear the field before sending.</p>}{input && <button type="button" aria-label="Clear feature idea" className="!min-h-[44px] !min-w-[44px] rounded px-1 text-xs font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+    }} className="shrink-0 gap-1 px-2" onClick={event => remove(tag, index, event)}><X size={14} aria-hidden="true" /><span>Remove</span></button></span>)}</div><label htmlFor="feedback-feature" className="wv-field">Feature idea</label><div className="wv-feedback-tag-input"><input dir="auto" ref={inputRef} id="feedback-feature" aria-invalid={missingIdea || undefined} aria-describedby={[missingIdea && "feedback-feature-unsaved", alreadyAdded && matchesExistingTag && "feedback-feature-duplicate"].filter(Boolean).join(" ") || undefined} value={input} onChange={event => { setInput(event.target.value); setAlreadyAdded(false); }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); add(true); } }} placeholder="Type a feature and press Enter" /><button type="button" onClick={event => {
+        const isMouse = 'pointerType' in event.nativeEvent
+            ? event.nativeEvent.pointerType === 'mouse' : window.matchMedia('(pointer: fine)').matches;
+        add(event.detail === 0 && document.activeElement === event.currentTarget, event.detail > 0 && isMouse);
+    }} disabled={!input.trim()} className="wv-button shrink-0 whitespace-nowrap disabled:!cursor-not-allowed"><Plus size={16} aria-hidden="true" /> Add idea</button></div>{missingIdea && <p id="feedback-feature-unsaved" className="wv-error" role="alert">Select Add idea to include this idea, or clear the field before sending.</p>}{input && <button type="button" aria-label="Clear feature idea" className="!min-h-[44px] !min-w-[44px] rounded px-1 text-xs font-semibold text-accent underline focus-visible:outline focus-visible:outline-2" onClick={() => {
         const field = inputRef.current;
         setInput(''); setAlreadyAdded(false); field?.focus({ preventScroll: true });
         if (field) requestAnimationFrame(() => {
