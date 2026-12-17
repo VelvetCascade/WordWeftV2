@@ -70,9 +70,20 @@ export const WriterLayout: React.FC<WriterLayoutProps> = ({ children, currentUse
     const syncViewport = () => {
       if (mobile.matches) return;
       setMoreOpen(false);
-      if (moreDialogRef.current?.contains(document.activeElement)) {
-        const active = desktopSidebar.current?.querySelector<HTMLElement>('[aria-current="page"]');
-        active?.focus({ preventScroll: true });
+      const focused = document.activeElement;
+      if (focused && moreDialogRef.current?.contains(focused)) {
+        const href = focused.closest('a[href]')?.getAttribute('href');
+        const sidebar = desktopSidebar.current;
+        const matching = href
+          ? Array.from(sidebar?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+            .find(link => link.getAttribute('href') === href)
+          : undefined;
+        const target = matching ?? sidebar?.querySelector<HTMLElement>('[aria-current="page"]');
+        target?.focus({ preventScroll: true });
+        const bounds = target?.getBoundingClientRect();
+        if (bounds && (bounds.top < 76 || bounds.bottom > window.innerHeight - 12)) {
+          target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
       }
     };
     syncViewport();
