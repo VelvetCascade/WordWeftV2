@@ -90,6 +90,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-breakdown span { font-size:10px; color:var(--ac-copy); }
 .ac-text-button { display:inline-flex; gap:8px; align-items:center; background:none; border:0; padding:10px 0; color:#77523f; cursor:pointer; font-size:11px; font-weight:750; text-decoration:none; }
 .ac-text-button:hover { text-decoration:underline; }
+.dark .ac-text-button { color:var(--ac-accent); }
 .ac-directory { padding:27px; }
 .ac-directory .ac-panel-heading { align-items:center; margin-bottom:25px; }
 .ac-count { color:#77523f; background:#f3e9df; font-size:13px; font-weight:750; border-radius:9px; padding:8px 11px; min-width:32px; text-align:center; }
