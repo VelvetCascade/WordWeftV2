@@ -124,8 +124,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const firstHelpQuestion = useRef<HTMLElement>(null);
     const noHelpResults = useRef<HTMLHeadingElement>(null);
     const jumpToNote = () => {
-        noteHeading.current?.focus({ preventScroll: true });
-        noteHeading.current?.scrollIntoView({ block: 'start' });
+        const heading = noteHeading.current;
+        if (!heading) return;
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+        // Pointer jumps can land above the sticky navigation's visible edge.
+        revealBelowFocusedControl(heading, heading);
     };
     useEffect(() => { trackEvent('support', 'contact_form_view'); }, []);
     const [initialDraft] = useState(() => {
