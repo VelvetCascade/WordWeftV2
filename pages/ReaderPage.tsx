@@ -3421,6 +3421,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         node.type === 'tag' && node.name !== 'table'
             && (!!node.name && passageBlockTags.includes(node.name) || !!node.children?.some(hasTablePassage));
 
+    const visibleMentionText = (nodes: DOMNode[]): string => nodes.map(node => {
+        if (node.type === 'text') return node.data;
+        if (node.type !== 'tag' || !['b', 'strong', 'i', 'em', 'u', 'bdi', 'span'].includes(node.name)) return '';
+        const attrs = node.attribs;
+        if (Object.hasOwn(attrs, 'data-spoiler') || Object.hasOwn(attrs, 'hidden')
+            || attrs['aria-hidden'] === 'true' || attrs.style || attrs['data-type']) return '';
+        return visibleMentionText(node.children as DOMNode[]);
+    }).join('');
+
     const characterGuideName = (character?: Character) =>
         (typeof character?.name === 'string' && decodeDisplayEntities(character.name).trim()) || 'Unknown character';
     const parseOptions = {
@@ -3440,7 +3449,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 const id = domNode.attribs['data-id'];
                 const label = domNode.attribs['data-label'];
                 const character = characters.find(c => c.id === id);
-                const mentionLabel = typeof label === 'string' && label.trim() ? label : characterGuideName(character);
+                const mentionLabel = typeof label === 'string' && label.trim() ? label : visibleMentionText(domNode.children as DOMNode[]).trim() || characterGuideName(character);
                 if (!character && characterSnapshot?.context === characterContext) return <span dir="auto"><bdi>{mentionLabel}</bdi> <small className="opacity-80">(guide entry unavailable)</small></span>;
                 return (
                     <button type="button"

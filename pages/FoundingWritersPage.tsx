@@ -195,6 +195,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   };
   const [profileLinkInvalid, setProfileLinkInvalid] = useState(false);
   const [fullNamePasteBlocked, setFullNamePasteBlocked] = useState(false);
+  const [penNamePasteBlocked, setPenNamePasteBlocked] = useState(false);
   const [storyTitlePasteBlocked, setStoryTitlePasteBlocked] = useState(false);
   const [blankField, setBlankField] = useState<RequiredTextField | null>(null);
   const blankText = (field: RequiredTextField) => blankField === field && <span id={`fw-${field}-blank`} className="fw-form-error fw-field-error" role="alert">Enter a {textFieldLabels[field]}, not just spaces.</span>;
@@ -476,7 +477,20 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         setFullNamePasteBlocked(overLimit);
                         if (overLimit) event.preventDefault();
                       }} />{blankText('fullName')}{fullNamePasteBlocked && <span id="fw-fullName-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use { (120).toLocaleString() } characters or fewer for your full name.</span>}</label>
-                    <label className="fw-field">Pen name <small>Optional</small><input dir="auto" maxLength={120} value={form.penName} onChange={event => setField('penName', event.target.value)} /></label>
+                    <label className="fw-field">Pen name <small>Optional</small><input dir="auto" maxLength={120} value={form.penName}
+                      aria-describedby={penNamePasteBlocked ? 'fw-pen-name-paste' : undefined}
+                      onChange={event => { setPenNamePasteBlocked(false); setField('penName', event.target.value); }}
+                      onPaste={event => {
+                        const field = event.currentTarget;
+                        const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+                        const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+                        const overLimit = field.value.length - selected + text.length > field.maxLength;
+                        setPenNamePasteBlocked(overLimit);
+                        if (overLimit) {
+                          event.preventDefault();
+                          revealFoundingFormFeedback(field, 'fw-pen-name-paste');
+                        }
+                      }} />{penNamePasteBlocked && <span id="fw-pen-name-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use {(120).toLocaleString()} characters or fewer for your pen name.</span>}</label>
                     <label className="fw-field"><span id="fw-applicant-email-label">Email address</span> <b aria-hidden="true">*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} aria-labelledby="fw-applicant-email-label" aria-invalid={applicantEmailMalformed || undefined} aria-describedby={applicantEmailMalformed ? 'fw-applicant-email-error' : undefined} onChange={event => { if (!event.currentTarget.value) setApplicantEmailChecked(false); setField('email', event.target.value); }} onBlur={event => { if (event.currentTarget.value) setApplicantEmailChecked(true); }} />{applicantEmailMalformed && <span id="fw-applicant-email-error" className="fw-form-error fw-field-error" role="status">Enter an email address in the format name@example.com.</span>}</label>
                     <label className="fw-field">Country <b>*</b><input dir="auto" {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
                     <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input ref={publicProfileRef} type="url" maxLength={500} placeholder="https://"
@@ -687,6 +701,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
                   setFullNamePasteBlocked(false);
+                  setPenNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
                   setBlankField(null);
@@ -700,6 +715,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPlannedChapterCountError(false);
                   setStoryTitlePasteBlocked(false);
                   setFullNamePasteBlocked(false);
+                  setPenNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
                   setBlankField(null);

@@ -563,12 +563,14 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
       : storyTab === 'reviews' ? '?tab=reviews'
       : route.page > 1 ? `?page=${route.page}` : '';
-    const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path : chapterListPath || '';
+    // Author recovery should return to the same list as ordinary portfolio pagination.
+    const portfolioTarget = firstPageLink && route.kind === 'author' ? '#author-published-stories' : '';
+    const actionPath = canRetry ? route.path + retryTail : firstPageLink ? route.path + portfolioTarget : chapterListPath || '';
     const actionLabel = firstPageLink ? 'Go to first page' : chapterListPath && !canRetry ? 'View published chapters' : retryLabel;
     const actionLink = actionPath ? `<p><a class="seo-cta" href="${h(actionPath)}">${h(actionLabel)}</a></p>` : '';
     const canRecoverPrevious = status === 503 && route.kind === 'catalog' && (route.page > 2 || (route.page === 2 && route.path !== '/category'));
     const previousPage = (firstPageLink && ['catalog', 'author'].includes(route.kind) && route.page > 2) || canRecoverPrevious ? route.page - 1 : null;
-    const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + (previousPage === 1 ? '' : '?page=' + previousPage))}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
+    const previousLink = previousPage === null ? '' : `<a class="seo-recovery-browse" rel="prev" href="${h(route.path + (previousPage === 1 ? '' : '?page=' + previousPage) + portfolioTarget)}">Previous: page ${previousPage.toLocaleString('en')}</a>`;
     const browseLink = '<a class="seo-recovery-browse" href="/category">Browse stories</a>';
     const collectionSearch = searchCollection && route.value
       ? `<a class="seo-recovery-browse" href="/search?q=${h(encodeURIComponent(catalogDisplayLabel(route.value)))}"><span>Search for <bdi dir="auto">${h(catalogDisplayLabel(route.value))}</bdi></span></a>` : '';
