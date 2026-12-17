@@ -172,7 +172,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const completionNote = completedCountDisagrees ? 'Completed-reader count exceeds the reader total.' : readerCount === null ? 'Reader count unavailable.'
         : readerCount === 0 ? 'No recorded readers to calculate a completion rate.'
         : isAnalyticsCount(summary.completedReaders)
-            ? `${summary.completedReaders.toLocaleString()} distinct readers reached 90% of a story`
+            ? `${formatCountLabel(summary.completedReaders, 'distinct reader')} reached 90% of a story`
             : 'Completed-reader count unavailable.';
     const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
     const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
