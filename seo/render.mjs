@@ -431,7 +431,7 @@ export function renderPublicBody(route, data) {
   const storyWarning = warningRow('Story content notes:', book.contentWarnings);
   const storyDisclaimer = paragraphs(authoredProseSource(book.customDisclaimer), { preserveLines: true });
   const storyGuidance = storyWarning || storyDisclaimer
-    ? `<aside class="seo-content-notes" aria-label="Story guidance">${storyWarning}${storyDisclaimer ? `<div>${storyDisclaimer}</div>` : ''}</aside>`
+    ? `<aside class="seo-content-notes" aria-label="Story guidance">${storyWarning}${storyDisclaimer ? `<div><strong>Note from the author</strong>${storyDisclaimer}</div>` : ''}</aside>`
     : '';
   const startsWithPreview = chapters[0]?.access === 'PREVIEW';
   const openPreview = startsWithPreview ? undefined : chapters.find(chapter => chapter.access === 'PREVIEW');
