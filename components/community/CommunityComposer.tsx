@@ -203,14 +203,19 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     setRetryingLookup(false);
   }, [retryingLookup, lookupLoading, lookupFailed]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const pollOptionValues = new Set<string>();
-  const invalidPollOption = errors.pollOptions ? draft.pollOptions?.findIndex(option => {
+  const pollOptionValues = new Map<string, number>();
+  let repeatedPollOption: number | undefined;
+  const invalidPollOption = errors.pollOptions ? draft.pollOptions?.findIndex((option, index) => {
     const trimmed = option.trim();
     const text = pollChoiceKey(trimmed);
-    if (!trimmed || trimmed.length > 100 || pollOptionValues.has(text)) return true;
-    pollOptionValues.add(text);
+    if (!trimmed || trimmed.length > 100) return true;
+    repeatedPollOption = pollOptionValues.get(text);
+    if (repeatedPollOption !== undefined) return true;
+    pollOptionValues.set(text, index);
     return false;
   }) ?? -1 : -1;
+  const pollOptionsFeedback = repeatedPollOption === undefined ? errors.pollOptions
+    : `Option ${(invalidPollOption + 1).toLocaleString()} repeats option ${(repeatedPollOption + 1).toLocaleString()}. Enter a different choice.`;
   const formRef = useRef<HTMLFormElement>(null);
   const pollOptionFocus = useRef<{ index: number; trigger: HTMLButtonElement } | null>(null);
   useLayoutEffect(() => {
@@ -540,7 +545,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           pollOptionFocus.current = { index: draft.pollOptions!.length, trigger: event.currentTarget };
         }
         patch({ pollOptions: [...draft.pollOptions!, ''] });
-      }}><Plus size={15} /> Add option</button>}{errors.pollOptions && <small id={pollOptionsErrorId} className="community-field-error">{errors.pollOptions}</small>}<small role="status" className="community-muted">{draft.pollOptions!.length.toLocaleString()} of {(6).toLocaleString()} options.{draft.pollOptions!.length === 6 ? ' Remove one to add another.' : ''}</small><small>One vote per person. Votes cannot be changed.</small></fieldset>}
+      }}><Plus size={15} /> Add option</button>}{pollOptionsFeedback && <small id={pollOptionsErrorId} className="community-field-error">{pollOptionsFeedback}</small>}<small role="status" className="community-muted">{draft.pollOptions!.length.toLocaleString()} of {(6).toLocaleString()} options.{draft.pollOptions!.length === 6 ? ' Remove one to add another.' : ''}</small><small>One vote per person. Votes cannot be changed.</small></fieldset>}
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
         <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={attachmentSearch} value={attachmentComposition ?? query}
           onPaste={event => {
@@ -686,7 +691,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         }}>Allow another publish attempt</button>
       </div> : error && <p className="community-error [overflow-wrap:anywhere]" role="alert"><strong>{editing ? "Changes weren’t confirmed." : "Publication wasn’t confirmed."}</strong><span dir="auto" className="mt-1 block text-start">{error}</span></p>}
       <FormDraftNotice {...recovery} onDiscard={recovery.discard} />
-      {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>{editing ? 'Changes weren’t saved. Your original post wasn’t changed.' : 'Not published.'} {['circleId', 'title', 'body', 'pollOptions', 'attachment', 'type'].map(key => errors[key]).find(Boolean) ?? Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
+      {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>{editing ? 'Changes weren’t saved. Your original post wasn’t changed.' : 'Not published.'} {['circleId', 'title', 'body', 'pollOptions', 'attachment', 'type'].map(key => key === 'pollOptions' ? pollOptionsFeedback : errors[key]).find(Boolean) ?? Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
       <p id={audienceId} className="community-publish-audience">{selectedCircle && !draftCircleBlocked
         ? editing ? <>This updates the post already visible in <bdi dir="auto">{selectedCircle.name}</bdi>.</>
           : <>Publishing to <bdi dir="auto">{selectedCircle.name}</bdi> · Visible to the community</>

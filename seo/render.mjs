@@ -401,13 +401,15 @@ export function renderPublicBody(route, data) {
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
     const retryPortfolio = `<a class="seo-chapter-jump" href="${h(retryPath)}">Retry published stories</a>`;
+    // Keep a partial-list retry at the list while forcing a new request.
+    const retryPartialPath = retryPath + (data.portfolioRetryQuery ? '' : (route.page > 1 ? '&retry=1' : '?retry=1')) + '#author-published-stories';
     const recoveryActions = route.page > 1
       ? `<div class="seo-story-actions">${retryPortfolio}<a class="seo-chapter-jump" href="${h(route.path)}#author-published-stories">Go to first page of stories</a></div>`
       : retryPortfolio;
     const portfolio = data.portfolioUnavailable
       ? `<p>${data.portfolioWrongPage ? 'WordWeft returned a different page. Retry to load the requested stories.' : data.portfolioEmptyUnconfirmed ? 'WordWeft couldn’t confirm whether this page has published stories.' : 'Published stories couldn’t be loaded.'}</p>${recoveryActions}`
       : data.books.length
-        ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPath)}">Retry missing stories</a>` : '') + bookCards(data.books)
+        ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPartialPath)}">Retry missing stories</a>` : '') + bookCards(data.books)
         : '<p>No published stories are visible here.</p><p>This view only shows stories with chapters available to guest readers.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
     const bioSource = authoredProseSource(data.author.bio);
     const jumpToStories = !data.portfolioUnavailable && data.books.length && plainText(bioSource).length > 300
@@ -627,7 +629,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         }
         const books = catalogStoryRows(data.books);
         const incompleteStories = hasIncompleteCatalogStories(data.books);
-        data = { ...data, books, incompleteStories, portfolioUnavailable: incompleteStories && !books.length };
+        data = { ...data, books, incompleteStories, portfolioRetryQuery: url.searchParams.get('retry') === '1', portfolioUnavailable: incompleteStories && !books.length };
       }
     } else {
       data = await fetchJson(`/catalog?page=${route.page}${route.filter ? `&${route.filter}=${segment(route.value)}` : ''}`);

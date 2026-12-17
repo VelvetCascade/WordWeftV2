@@ -47,8 +47,13 @@ function InboxReaderMessage({ text, context }: { text: string; context: string }
         keyboardToggle.current = toggle;
         setExpanded(false);
     };
-    const shortened = text.length > 1200;
-    const displayText = shortened && !expanded ? readerPassageExcerpt(text, 1199) : text;
+    const lines = text.split(/\r\n?|[\n\u2028\u2029]/u);
+    const manyLines = lines.length > 8;
+    const shortened = text.length > 1200 || manyLines;
+    const linePreview = manyLines ? lines.slice(0, 6).join('\n').trimEnd() : '';
+    const displayText = shortened && !expanded
+        ? manyLines && linePreview.length < 1200 ? linePreview + '…' : readerPassageExcerpt(text, 1199)
+        : text;
     useLayoutEffect(() => {
         const trigger = keyboardToggle.current;
         keyboardToggle.current = null;
