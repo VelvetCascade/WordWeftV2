@@ -81,6 +81,7 @@ const InputField: React.FC<{
     required?: boolean;
     autoComplete?: string;
     emailMaxLength?: number;
+    pasteWarningVersion?: number;
     extraDescription?: string;
     min?: string;
     max?: string;
@@ -94,11 +95,11 @@ const InputField: React.FC<{
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, emailMaxLength, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
+}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, emailMaxLength, pasteWarningVersion, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
     const [capsLock, setCapsLock] = useState(false);
     const [pasteWarning, setPasteWarning] = useState<false | 'limit' | 'otp-no-digits'>(false);
     const maxLength = id === 'username' ? 20 : id === 'email' ? emailMaxLength : id.toLowerCase().includes('password') ? 64 : undefined;
-    useEffect(() => { setPasteWarning(false); }, [maxLength]);
+    useEffect(() => { setPasteWarning(false); }, [maxLength, pasteWarningVersion]);
     const describe = [extraDescription, helpText ? `${id}-help` : undefined, errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
     const checkCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => {
         const on = event.getModifierState('CapsLock');
@@ -833,6 +834,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     };
 
     const [resendOtpError, setResendOtpError] = useState(false);
+    const [otpPasteWarningVersion, setOtpPasteWarningVersion] = useState(0);
     const handleResendOtp = async (focusTrigger: HTMLButtonElement | null) => {
         if (otpResendCooldown > 0 || resendingOtp || isLoading || verificationCompletedElsewhere) return;
         const oldCode = otp;
@@ -853,6 +855,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                ? 'message' in receipt && typeof receipt.message === 'string' && receipt.message.trim() ? receipt.message.trim() : defaultMessage
                : typeof receipt === 'string' ? receipt.trim() || defaultMessage : rawMessage.trim() || defaultMessage;
            setOtp(current => current === oldCode ? '' : current);
+           setOtpPasteWarningVersion(version => version + 1);
            setSuccessMsg(message);
            if (focusTrigger && document.activeElement === focusTrigger) {
                const field = otpInput.current;
@@ -1060,6 +1063,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 <div className="w-full flex justify-center mb-4">
                                      <InputField
                                         id="otp"
+                                        pasteWarningVersion={otpPasteWarningVersion}
                                         inputRef={otpInput}
                                         invalid={otpCodeRejected}
                                         label="Verification Code"

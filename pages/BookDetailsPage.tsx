@@ -2202,7 +2202,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         if (!chapterQuery) return true;
         // On a complete list, an explicitly numbered query must not find a
         // different chapter by matching a prefix of that chapter's title.
-        const title = normalizeChapterTitle(chapter.title || '').trim();
+        const displayTitle = chapterRosterIncomplete ? chapterTitleForDisplay(chapter, index, true) : chapter.title || '';
+        const title = normalizeChapterTitle(displayTitle).trim();
         if (exactChapterNumber) return hasChapterNumber ? index + 1 === chapterNumber : title === chapterQuery;
         const equivalentNumericTitle = !explicitChapterNumber && Number.isFinite(chapterNumber) && !/^(?:chapter\s+|#\s*)/u.test(title) && chapterSearchNumber(title) === chapterNumber;
         return hasChapterNumber

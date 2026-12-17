@@ -520,10 +520,12 @@ export function renderPublicBody(route, data, { reviewsRequested = false, chapte
     // The HTML-first catalogue has no interactive filter menu. Provide
     // routes for genres represented in these results without guessing counts.
     const pageGenres = isBrowseHome ? [...new Set(data.books.flatMap(book => catalogTextValues(book.genres)).filter(visibleCatalogLabel))].slice(0, 8) : [];
+    const backToGenres = pageGenres.length > 1 && data.books.length >= 8 && !data.incompleteStories
+      ? '<p><a class="seo-chapter-jump" href="#seo-catalogue-genres">Back to genres on this page</a></p>' : '';
     const genreShortcuts = pageGenres.length > 1
-      ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
+      ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres" tabindex="-1" class="scroll-mt-24">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
       : '';
-    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, resultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p><p><a class="seo-chapter-jump" href="/features#feature-reader-heading">See a reading example</a></p>'}${retryAtEnd}${pagination(route, data)}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
+    return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, resultsStart)}${data.books.length ? '' : '<p>There are no published stories here yet.</p><p><a class="seo-chapter-jump" href="/features#feature-reader-heading">See a reading example</a></p>'}${retryAtEnd}${pagination(route, data)}${backToGenres}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
     const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');

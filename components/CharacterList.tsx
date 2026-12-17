@@ -222,7 +222,10 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                                 const selection=(input.selectionEnd??0)-(input.selectionStart??0);
                                 const exceeds=input.value.length-selection+text.length>CHARACTER_IDENTITY_LIMIT;
                                 setIdentityPasteWarnings(previous=>({...previous,[field]:exceeds}));
-                                if(exceeds)event.preventDefault();
+                                if(exceeds){
+                                    event.preventDefault();
+                                    revealPlanningFieldFeedback(input,`${inputId}-paste`);
+                                }
                             }}/>
                         {warning&&<p id={`${inputId}-paste`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">Nothing was pasted. Shorten the text to fit this {CHARACTER_IDENTITY_LIMIT}-character field.</p>}
                     </div>;
