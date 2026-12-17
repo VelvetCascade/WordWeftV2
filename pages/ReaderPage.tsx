@@ -1061,6 +1061,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const pendingPassageRef = useRef<{ bookmark: PassageBookmark; userId?: string } | null>(null);
     const [failedCrossChapterPassage, setFailedCrossChapterPassage] = useState<string | null>(null);
     const readerEntryQueryRef = useRef<URLSearchParams | null>(null);
+    const entrySection = useRef<{ chapterId: string; hash: string; initialY: number; handled: boolean; revealed: boolean } | null>(null);
     const pendingDiscussionResume = useRef<{ chapterId: string; commentId: string } | null>(null);
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
     const getParagraphs = useCallback(() => passageTexts, [passageTexts]);
@@ -1688,6 +1689,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         startReadingTimer();
         readerEntryQueryRef.current = new URLSearchParams(window.location.hash.includes('?') ? window.location.hash.split('?')[1] : window.location.search);
         if (readerEntryQueryRef.current.has('paragraph')) setResumedChapterId(chapterId ?? null);
+        const hash = window.location.hash;
+        const sectionHash = !!chapterId && window.location.pathname === readerChapterPath(bookId, chapterId)
+            && hash.length > 1 && !hash.startsWith('#/') && hash.toLowerCase() !== '#top' && !hash.includes(':~:text=')
+            && !readerEntryQueryRef.current.has('paragraph') && !readerEntryQueryRef.current.has('discussion');
+        if (entrySection.current?.chapterId !== chapterId || entrySection.current?.hash !== hash) {
+            entrySection.current = sectionHash && chapterId
+                ? { chapterId, hash, initialY: window.scrollY, handled: false, revealed: false } : null;
+        }
         const bookRequest = api.getBookById(bookId).then(fetchedBook => {
             if (!active) return;
             if (fetchedBook === null) {
@@ -1718,7 +1727,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     keyboardChapterTarget.current = selected.id;
                     bookRetryFocus.current = null;
                 }
-                replaceReaderChapter(bookId, resolvedIndex, selected.id);
+                // A canonical chapter already has the correct path. Keep a
+                // copied manuscript fragment until its target is rendered.
+                if (!sectionHash || selected.id !== chapterId || window.location.hash !== hash
+                    || window.location.pathname !== readerChapterPath(bookId, selected.id)) {
+                    replaceReaderChapter(bookId, resolvedIndex, selected.id);
+                }
             } else {
                 bookRetryFocus.current = null;
             }
@@ -1881,6 +1895,57 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         });
         return () => cancelAnimationFrame(frame);
     }, [chapterContent?.chapterId, chapterContent?.access, isLoading, isChapterLoading, isDisclaimerOpen, disclaimerRequired, disclaimerKey, readerHistoryLayout]);
+
+    useLayoutEffect(() => {
+        const entry = entrySection.current;
+        if (!entry || entry.handled || entry.chapterId !== chapterContent?.chapterId
+            || window.location.hash !== entry.hash || window.location.pathname !== readerChapterPath(bookId, entry.chapterId)
+            || historyReadingPlace.current?.path === routePath() || isLoading || isChapterLoading
+            || chapterContent.access === 'AUTH_REQUIRED' || isDisclaimerOpen
+            || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
+        if (readerEntryQueryRef.current?.has('paragraph') || pendingDiscussionResume.current?.chapterId === entry.chapterId) return;
+        const stillWaiting = () => {
+            const active = document.activeElement;
+            return active === document.body || active === chapterHeadingRef.current || active?.id === 'main-content';
+        };
+        if (!stillWaiting()) { entry.handled = true; return; }
+        let name: string;
+        try { name = decodeURIComponent(entry.hash.slice(1)); }
+        catch { name = entry.hash.slice(1); }
+        const target = document.getElementById(name)
+            || Array.from(document.getElementsByName(name)).find(element => element instanceof HTMLAnchorElement);
+        if (!target || !moodContentRef.current?.contains(target) || !target.getClientRects().length
+            || target.closest('[inert],[hidden]')) return;
+        for (let closed = target.closest('details:not([open])'); closed;
+            closed = closed.parentElement?.closest('details:not([open])') ?? null) {
+            if (!closed.querySelector(':scope > summary')?.contains(target)) return;
+        }
+        const header = readerHeaderBackLink.current?.closest<HTMLElement>('.reader-header');
+        const start = () => Math.max(16, (header?.getClientRects().length ? header.getBoundingClientRect().bottom : 0) + 16);
+        const nearNativeTarget = () => {
+            const y = target.getBoundingClientRect().top;
+            return y >= -2 && y <= start() + 20;
+        };
+        const canPlace = () => Math.abs(window.scrollY - entry.initialY) < 3 || nearNativeTarget();
+        if (!canPlace()) { entry.handled = true; return; }
+        // The browser may perform its own delayed fragment jump as the
+        // chapter hydrates. Align the result below the actual pinned header.
+        entry.revealed = true;
+        let interrupted = false;
+        const interrupt = () => { interrupted = true; };
+        const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+        events.forEach(event => window.addEventListener(event, interrupt, { capture: true, passive: true }));
+        const timer = window.setTimeout(() => {
+            entry.handled = true;
+            if (interrupted || !target.isConnected || !stillWaiting() || !canPlace() || window.location.hash !== entry.hash
+                || window.location.pathname !== readerChapterPath(bookId, entry.chapterId)) return;
+            window.scrollBy({ top: target.getBoundingClientRect().top - start(), behavior: 'instant' });
+        }, 100);
+        return () => {
+            window.clearTimeout(timer);
+            events.forEach(event => window.removeEventListener(event, interrupt, true));
+        };
+    }, [bookId, chapterContent?.chapterId, chapterContent?.access, isLoading, isChapterLoading, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
 
     useEffect(() => {
         if (!chapter || chapterContent?.access !== 'FULL') return;
@@ -2049,7 +2114,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 // Resume action, but don't override movement on this visit.
                 const alreadyMoved = request ? observation.revision !== entryRevision : observation.revision > 0;
                 observation.progress = Math.max(observation.progress, savedChapter?.progress ?? 0);
-                if (restoreScroll && !alreadyMoved && resumedChapterId !== id && historyReadingPlace.current?.path !== routePath()) {
+                const revealedSection = entrySection.current?.revealed && entrySection.current.chapterId === id
+                    && entrySection.current.hash === window.location.hash;
+                if (restoreScroll && !alreadyMoved && !revealedSection && resumedChapterId !== id && historyReadingPlace.current?.path !== routePath()) {
                     observation.scrollPosition = (savedChapter?.progress ?? 0) >= 90 ? 0 : savedChapter?.scrollPosition ?? 0;
                     window.scrollTo({ top: observation.scrollPosition, behavior: 'instant' });
                     if (request?.keyboard && observation.scrollPosition > 0) requestAnimationFrame(() => {
