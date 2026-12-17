@@ -93,6 +93,13 @@ const chapterPreviewParagraphs = content => {
     // The editor supports plain email links. Do not carry prefilled headers,
     // multiple recipients, or escaped control characters into public previews.
     if (/^mailto:/i.test(href)) return /^mailto:[a-z0-9._+!$&'*=^~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(href) ? href : '';
+    // Preserve plain phone numbers supported by the editor, without URI options.
+    if (/^tel:/i.test(href)) {
+      const number = href.slice(4);
+      if (!/^\+?[0-9(). -]+$/.test(number)) return '';
+      const dial = number.replace(/[(). -]/g, '');
+      return /^\+?[0-9]{3,15}$/.test(dial) ? `tel:${dial}` : '';
+    }
     if (!/^(?:https?:\/\/|\/(?!\/)|#)/i.test(href) || /[\\\u0000-\u0020\u007f]/.test(href)) return '';
     if (href.startsWith('#')) {
       try {

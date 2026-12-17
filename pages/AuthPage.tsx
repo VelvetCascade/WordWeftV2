@@ -263,6 +263,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [resendingOtp, setResendingOtp] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [privacyAccepted, setPrivacyAccepted] = useState(false);
+    const [missingAgreement, setMissingAgreement] = useState<'terms' | 'privacy' | null>(null);
+    const showMissingAgreement = (agreement: 'terms' | 'privacy') => (event: React.InvalidEvent<HTMLInputElement>) => {
+        const field = event.currentTarget;
+        const firstInvalid = field.form?.querySelector('input:invalid, select:invalid, textarea:invalid');
+        if (firstInvalid !== field) return;
+        event.preventDefault();
+        setMissingAgreement(agreement);
+        field.focus({ preventScroll: true });
+        revealAuthControlStatus(field, `signup-${agreement}-missing`);
+    };
     const [error, setError] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
     const [resetRequestedEmail, setResetRequestedEmail] = useState<string | null>(null);
@@ -921,6 +931,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setBirthdayError('');
         setTermsAccepted(false);
         setPrivacyAccepted(false);
+        setMissingAgreement(null);
     };
 
     return (
@@ -1123,19 +1134,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     <p id="signup-required-agreements" className="text-sm font-semibold text-text-body dark:text-dark-text-body">Both agreements are required to create an account.</p>
                                     <div className="flex flex-wrap items-baseline gap-x-2">
                                         <label className="flex items-start gap-3 cursor-pointer">
-                                            <input type="checkbox" aria-describedby="signup-required-agreements" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)}
+                                            <input type="checkbox" aria-describedby={missingAgreement === 'terms' ? 'signup-required-agreements signup-terms-missing' : 'signup-required-agreements'} aria-invalid={missingAgreement === 'terms' || undefined} checked={termsAccepted} onInvalid={showMissingAgreement('terms')} onChange={event => { setTermsAccepted(event.target.checked); if (missingAgreement === 'terms') setMissingAgreement(null); }}
                                                 className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-accent focus:ring-accent" required />
                                             <span className="text-sm text-text-body dark:text-dark-text-body">I agree to the Terms and Conditions.</span>
                                         </label>
                                         <button type="button" onClick={showTerms} className="inline-flex !min-h-[44px] !min-w-[44px] items-center rounded px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2">Read terms</button>
+                                        {missingAgreement === 'terms' && <p id="signup-terms-missing" role="alert" className="w-full text-sm font-medium text-danger dark:text-red-300">Accept the Terms and Conditions to create an account.</p>}
                                     </div>
                                     <div className="flex flex-wrap items-baseline gap-x-2">
                                         <label className="flex items-start gap-3 cursor-pointer">
-                                            <input type="checkbox" aria-describedby="signup-required-agreements" checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)}
+                                            <input type="checkbox" aria-describedby={missingAgreement === 'privacy' ? 'signup-required-agreements signup-privacy-missing' : 'signup-required-agreements'} aria-invalid={missingAgreement === 'privacy' || undefined} checked={privacyAccepted} onInvalid={showMissingAgreement('privacy')} onChange={event => { setPrivacyAccepted(event.target.checked); if (missingAgreement === 'privacy') setMissingAgreement(null); }}
                                                 className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-accent focus:ring-accent" required />
                                             <span className="text-sm text-text-body dark:text-dark-text-body">I accept the Privacy Policy.</span>
                                         </label>
                                         <button type="button" onClick={showPrivacy} className="inline-flex !min-h-[44px] !min-w-[44px] items-center rounded px-2 text-sm font-semibold text-accent underline focus-visible:outline focus-visible:outline-2">Read Privacy Policy</button>
+                                        {missingAgreement === 'privacy' && <p id="signup-privacy-missing" role="alert" className="w-full text-sm font-medium text-danger dark:text-red-300">Accept the Privacy Policy to create an account.</p>}
                                     </div>
                                 </div>
                             </>

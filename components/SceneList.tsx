@@ -179,6 +179,11 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         target?.focus({preventScroll:true});
         target?.scrollIntoView({block:'center',behavior:'instant'});
     },[loading,loadError,sceneRowsIncomplete]);
+    const retryMissingScenes = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (loading) return;
+        partialSceneRetry.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+        retry();
+    };
     const [editing, setEditing] = useState<Scene | 'new' | null>(null);
     const [pasteWarning, setPasteWarning] = useState<'title' | 'setting' | 'time' | 'description' | null>(null);
     useEffect(() => setPasteWarning(null), [editing]);
@@ -318,11 +323,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         {sceneRowsIncomplete&&!loadError&&<div className="ww-studio-alert">
             <p id={`${prefix}-partial-scenes`} role="status">{loading?'Retrying scenes…':scenes.length?'Some scenes couldn’t be shown. Available scenes are still listed.':'The scene list couldn’t be read.'}</p>
             <button type="button" className="min-h-11 focus-visible:outline focus-visible:outline-2" aria-describedby={`${prefix}-partial-scenes`}
-                aria-disabled={loading||undefined} aria-busy={loading||undefined} onClick={event=>{
-                    if(loading)return;
-                    partialSceneRetry.current=event.detail===0&&document.activeElement===event.currentTarget?event.currentTarget:null;
-                    retry();
-                }}>Retry missing scenes</button>
+                aria-disabled={loading||undefined} aria-busy={loading||undefined} onClick={retryMissingScenes}>Retry missing scenes</button>
         </div>}
         {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p ref={sceneSaveReceipt} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{success}</p>}
         {editing && <PlanningDraftForm disabled={busyAction==='save'} renderActions={(draft, _update, clear) => <div className="ww-planning-actions">
@@ -371,7 +372,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         {view==='list' && !editing && !loading && !loadError && !sceneRowsIncomplete && !scenes.length && <div className="ww-tool-empty"><span>Sequence</span><h4>Map the moments that matter.</h4><p>Capture a setting, conflict, or reveal. Link it to a chapter whenever you’re ready.</p><button ref={firstSceneTrigger} onClick={()=>openNew()}>Plan the first scene →</button></div>}
         {!!scenes.length && planningFilters}
         {canJumpToSceneMatch && planningSearchHint}
-        {!loading&&!loadError&&!!scenes.length&&!visibleScenes.length&&<p ref={sceneSearchEmpty} tabIndex={-1} className="ww-planning-no-results focus-visible:outline focus-visible:outline-2" role="status">No scenes match these filters. {view === 'timeline' && visibleReveals.length > 0 && 'Matching Story Bible entries are in Chapter map. '}<button type="button" onClick={clearPlanningFilters}>Clear filters</button></p>}
+        {!loading&&!loadError&&!!scenes.length&&!visibleScenes.length&&<p ref={sceneSearchEmpty} tabIndex={-1} className="ww-planning-no-results focus-visible:outline focus-visible:outline-2" role="status">{sceneRowsIncomplete ? 'None of the scenes loaded so far match these filters. ' : 'No scenes match these filters. '}{view === 'timeline' && visibleReveals.length > 0 && 'Matching Story Bible entries are in Chapter map. '}{sceneRowsIncomplete && <button type="button" onClick={retryMissingScenes}>Check remaining scenes</button>}<button type="button" onClick={clearPlanningFilters}>Clear filters</button></p>}
         {view==='timeline'&&!loading&&!loadError&&<><PlanningLoadState loading={bible.loading} error={revealLoadError} retry={bible.retry} label="Story Bible reveals"/>{!editing && <PlanningLoadState loading={characterData.loading} error={characterLoadError} retry={characterData.retry} label="character names"/>}<div ref={timelineSearchResults}><StoryTimeline hasPositionedMoments={scenes.some(scene => storyChronologyPosition(scene.chronologyOrder) !== null)} castStatus={characterData.loading ? 'loading' : characterLoadError ? 'failed' : undefined} filteredChapterIds={filteredChapterIds} chapterMapControls={revealOnlyFilters ? <>{planningFilters}{planningSearchHint}{!visibleReveals.length && <p ref={sceneSearchEmpty} tabIndex={-1} className="ww-planning-no-results focus-visible:outline focus-visible:outline-2" role="status">No reveals match these filters. <button type="button" onClick={clearPlanningFilters}>Clear filters</button></p>}</> : undefined} scenes={visibleScenes} chapters={chapters} characters={characters} entries={visibleReveals} onEdit={openExisting} onAdd={chapterId=>openNew(chapterId)} busy={!!editing||!!busyAction}/></div></>}
         {view==='list' && !editing && (characterListIncomplete || visibleScenes.some(scene => scene.characterIds?.length > 0)) &&
             <PlanningLoadState loading={characterData.loading} error={characterLoadError} retry={characterData.retry} label="character list" />}

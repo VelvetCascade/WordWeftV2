@@ -163,6 +163,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const partialRetryRequest = useRef<{ genre?: string; sort: SortOption; page: number } | null>(null);
   const partialReloadInFlight = useRef<symbol | null>(null);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
+  const [repeatedPage, setRepeatedPage] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [genresStatus, setGenresStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [genreAttempt, setGenreAttempt] = useState(0);
@@ -388,6 +389,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       setPage(0);
     }
     setIsLoadingMore(false);
+    setRepeatedPage(false);
     setLoadError(null);
     const load = async () => {
       let res = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: 0, size: 20 });
@@ -489,7 +491,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       if (response.content.length && !available.length) throw new Error('This page of stories could not be loaded.');
       const currentIds = new Set(books.map(book => book.id));
       const appended = available.find(book => !currentIds.has(book.id));
-      if (!appended && browseMore(response.hasMore) !== false) throw new Error("The next page didn’t add any stories.");
+      const confirmedRepeat = !appended && available.length > 0 && available.length === response.content.length
+        && browsePageNumber(response.page) === nextPage && browseMore(response.hasMore) === true;
+      if (!appended && browseMore(response.hasMore) !== false && !confirmedRepeat) throw new Error("The next page didn’t add any stories.");
+      setRepeatedPage(confirmedRepeat);
       if (keyboardTrigger) {
         if (appended || browseMore(response.hasMore) !== true) keyboardAppend.current = { bookId: appended?.id ?? null, trigger: keyboardTrigger };
       }
@@ -512,13 +517,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   useEffect(() => {
     const target = loadMoreRef.current;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (!target || !hasMore || isLoading || loadMoreFailed || connection?.saveData === true) return;
+    if (!target || !hasMore || isLoading || loadMoreFailed || repeatedPage || connection?.saveData === true) return;
     const observer = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting) void loadNextPage();
     }, { rootMargin: '500px 0px' });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, isLoadingMore, loadMoreFailed, page, selectedGenres, sortOption]);
+  }, [hasMore, isLoading, isLoadingMore, loadMoreFailed, repeatedPage, page, selectedGenres, sortOption]);
 
   const sortViewport = () => {
     const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
@@ -1043,9 +1048,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         {!isLoading && !loadError && books.length > 0 && (
           <div ref={loadMoreRef} className="flex min-h-28 flex-col items-center justify-center gap-3 py-8" aria-live={loadMoreFailed ? undefined : "polite"}>
             {loadMoreFailed && <p id="browse-load-more-error" role="alert" className="text-center text-sm text-text-body dark:text-dark-text-body">More stories couldn’t be loaded. Your current results are still here.</p>}
+            {repeatedPage && !loadMoreFailed && !isLoadingMore && <p id="browse-repeated-page" className="text-center text-sm">This page repeated stories you’ve already seen. You can load the next page.</p>}
             {pagingUnconfirmed && !loadMoreFailed && <p id="browse-paging-uncertainty" className="text-center text-sm">WordWeft didn’t say whether more stories are available.</p>}
             {hasMore || pagingUnconfirmed ? (
-              <button type="button" aria-describedby={loadMoreFailed ? "browse-load-more-error" : pagingUnconfirmed ? "browse-paging-uncertainty" : undefined} onClick={event => void loadNextPage(event.detail === 0 ? event.currentTarget : undefined)} aria-disabled={isLoadingMore || undefined} aria-busy={isLoadingMore || undefined} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 aria-disabled:opacity-60 aria-disabled:cursor-wait focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 dark:bg-dark-surface">
+              <button type="button" aria-describedby={loadMoreFailed ? "browse-load-more-error" : pagingUnconfirmed ? "browse-paging-uncertainty" : repeatedPage && !isLoadingMore ? "browse-repeated-page" : undefined} onClick={event => void loadNextPage(event.detail === 0 ? event.currentTarget : undefined)} aria-disabled={isLoadingMore || undefined} aria-busy={isLoadingMore || undefined} className="rounded-xl border border-accent/25 bg-white px-6 py-3 text-sm font-bold text-accent shadow-sm hover:bg-accent/5 aria-disabled:opacity-60 aria-disabled:cursor-wait focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 dark:bg-dark-surface">
                 {isLoadingMore ? 'Loading more stories…' : loadMoreFailed ? 'Retry loading more stories' : pagingUnconfirmed ? 'Check for more stories' : 'Load more stories'}
               </button>
             ) : (
