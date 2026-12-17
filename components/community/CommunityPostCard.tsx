@@ -452,7 +452,14 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       event.preventDefault();
       event.stopPropagation();
       setMenuOpen(false);
-      menuTrigger.current?.focus({ preventScroll: true });
+      const trigger = menuTrigger.current;
+      trigger?.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        if (!trigger?.isConnected || document.activeElement !== trigger) return;
+        const box = trigger.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        if (!trigger.contains(hit)) trigger.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      });
     }} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}><button ref={menuTrigger} type="button" className="community-icon-button" aria-label="Post actions" aria-describedby={visiblePostTitleId ?? postActionAuthorId} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><MoreHorizontal size={20} /></button>{postActionAuthorId && <span id={postActionAuthorId} className="sr-only">{postActionAuthorLabel}</span>}{menuOpen && <div ref={menuPanel} className="community-menu max-w-[calc(100vw-32px)] overscroll-contain overflow-y-auto" style={menuPosition} onFocus={event => {
       if (!(event.target instanceof HTMLElement) || event.target === event.currentTarget) return;
       const item = event.target.getBoundingClientRect();

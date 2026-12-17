@@ -16,13 +16,14 @@ interface CharacterPreviewProps {
     isOpen: boolean;
     onClose: () => void;
     previewChapterId?: string;
+    onPreviewChapterChange?: (chapterId: string) => void;
     chapters?: Chapter[];
     chapterRosterIncomplete?: boolean;
     characters?: Character[];
     knownRevision?: string;
 }
 
-export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, isOpen, onClose, previewChapterId, chapters, chapterRosterIncomplete = false, characters, knownRevision }) => {
+export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, isOpen, onClose, previewChapterId, onPreviewChapterChange, chapters, chapterRosterIncomplete = false, characters, knownRevision }) => {
     const publicCharacter = character ? privateCharacterPreview(character) : null;
     const dialogRef = useDialog(isOpen, onClose);
     const previewHeader = useRef<HTMLElement>(null);
@@ -73,6 +74,17 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
             <div className="ww-character-preview-panel" ref={dialogRef} onScroll={syncStickyName} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="character-preview-name">
                 <header ref={previewHeader}><span className="min-w-0 truncate pe-2" aria-hidden={showStickyName || undefined}>{showStickyName ? <bdi dir="auto">{displayName}</bdi> : "Story guide"}</span><button type="button" onClick={onClose} className="shrink-0" aria-label="Close character guide"><XMarkIcon className="w-5 h-5" /></button></header>
                 <div className="ww-character-preview-identity"><ResilientImage src={character.imageUrl} alt="" aria-hidden="true" fallbackLabel={displayName} className="ww-character-preview-avatar" /><div>{hasText(character.role) && <span><bdi dir="auto">{character.role}</bdi></span>}<h2 ref={identityHeading} id="character-preview-name" dir="auto" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayName}</h2></div></div>
+                {onPreviewChapterChange && released.some(chapter => typeof chapter.id === 'string' && chapter.id.trim()) && <section>
+                    <label className="grid gap-2 text-sm font-semibold">Preview as a reader
+                        <select className="min-h-11 min-w-0 rounded-md border border-current bg-transparent px-2 focus-visible:outline focus-visible:outline-2"
+                            value={previewChapterId ?? ''} onChange={event => onPreviewChapterChange(event.currentTarget.value)}>
+                            <option value="">Before the first chapter</option>
+                            {(chapters ?? []).map((chapter, index) => chapter.status === 'published' && typeof chapter.id === 'string' && chapter.id.trim() ? <option key={chapter.id} value={chapter.id} dir="auto">
+                                Chapter {(index + 1).toLocaleString()}: {(typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || 'Untitled chapter'}
+                            </option> : null)}
+                        </select>
+                    </label>
+                </section>}
                 {hasBackground && <section><h3>Background</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.description}</p></section>}
                 {hasGoal && <section className="ww-character-preview-goal"><h3>Current goal</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.goal}</p></section>}
                 {hasSpoiler && spoilerPermitted ? <section><details className="ww-character-preview-spoiler" onKeyDown={event => {

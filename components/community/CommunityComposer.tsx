@@ -110,7 +110,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const checkingSavedChapter = !!restoredChapterKey && !currentChapterCheck;
   const savedChapterCheckFailed = !!currentChapterCheck && !currentChapterCheck.choice;
   const chapterAttachment = currentChapterCheck?.choice ?? draft.attachment;
-  const attachedChapter = chapterAttachment?.chapters.find(chapter => chapter?.id === draft.chapterId);
+  const seenChapterChoices = new Set<string>();
+  const visibleChapterChoices = chapterAttachment?.chapters.filter(chapter => {
+    if (!chapter || typeof chapter.id !== 'string' || !chapter.id.trim() || seenChapterChoices.has(chapter.id)) return false;
+    seenChapterChoices.add(chapter.id);
+    return true;
+  }) ?? [];
+  const attachedChapter = visibleChapterChoices.find(chapter => chapter.id === draft.chapterId);
   const attachedChapterMissing = !!chapterAttachment && !!draft.chapterId && !attachedChapter;
   const chapterAttachmentBlocked = !editing && (checkingSavedChapter || savedChapterCheckFailed || attachedChapterMissing);
   const chapterChoice = useRef<HTMLSelectElement>(null);
@@ -646,7 +652,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             onChange={event => patch({ attachment: chapterAttachment, chapterId: event.target.value || undefined })}>
             <option value="">Whole story</option>
             {attachedChapterMissing && <option value={draft.chapterId} disabled>Saved chapter unavailable</option>}
-            {chapterAttachment.chapters.filter(chapter => chapter && typeof chapter.id === 'string' && chapter.id.trim()).map(chapter => (
+            {visibleChapterChoices.map(chapter => (
               <option key={chapter.id} dir="auto" value={chapter.id}>{readAttachmentChapterLabel(chapter)}</option>
             ))}
           </select></label>

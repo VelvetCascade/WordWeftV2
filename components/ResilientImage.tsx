@@ -51,6 +51,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
         const decorative = !message && !readable(alt) && !requestedLabel && !labelledBy;
         return (
             <span
+                id={props.id}
                 className={`${className} resilient-image-fallback resilient-image-fallback-${variant}`}
                 role="img"
                 aria-hidden={props['aria-hidden'] ?? (decorative || undefined)}
