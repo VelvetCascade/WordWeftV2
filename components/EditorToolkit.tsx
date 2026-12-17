@@ -457,6 +457,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             event.stopPropagation();
             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
             event.preventDefault();
+            if (event.repeat) return;
             if (panel === 'find' && confirmAll) cancelReplaceAll(true);
             else close();
         }}>
