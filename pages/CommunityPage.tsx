@@ -181,7 +181,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const circleHeader = displayedCircleName || (circleSlug
     ? loadingCircles ? 'Loading circle details…' : error ? 'Circle details couldn’t be loaded.' : 'Community circle'
     : 'Between the chapters.');
-  const circleDescription = circleDisplayText(circle?.description) || (circleSlug
+  const circleDescription = circleDisplayText(circle?.description) || (circle ? 'No circle description yet.' : circleSlug
     ? loadingCircles || error ? 'Any conversations shown below are still from the circle in this link.' : 'Choose another circle to keep exploring.'
     : 'Updates, conversations, and company for the writing life.');
   const suppliedRules = Array.isArray(circle?.rules) ? circle.rules : [];
