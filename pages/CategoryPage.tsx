@@ -950,13 +950,10 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             </div>
 
             {/* Mobile Filter Button */}
-            <div className="min-w-0 max-w-full md:hidden">
+            <div className="md:hidden">
               <button ref={mobileFiltersTrigger} type="button" aria-haspopup="dialog" aria-expanded={isFilterOpen} aria-controls={isFilterOpen ? "browse-mobile-filters" : undefined} onClick={openFilters} className="flex min-h-11 min-w-11 items-center gap-2 rounded-lg bg-gray-100 p-2 font-sans text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-dark-surface-alt">
                 <FunnelIcon className="w-4 h-4" aria-hidden="true" /> Filters{selectedGenres.length > 0 && <><span aria-hidden="true" className="rounded-full bg-accent/10 px-2 font-semibold text-accent">{selectedGenres.length.toLocaleString()}</span><span className="sr-only">{selectedGenres.length.toLocaleString()} {selectedGenres.length === 1 ? "filter applied" : "filters applied"}</span></>}
               </button>
-              {sortOption !== 'most_read' && <span className="mt-1 block text-xs font-medium text-text-body [overflow-wrap:anywhere] dark:text-dark-text-body" role="status">
-                Sort: {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}
-              </span>}
             </div>
 
             <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-lg bg-gray-100 p-1 dark:bg-dark-surface-alt">

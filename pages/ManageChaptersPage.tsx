@@ -1275,8 +1275,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     const normalizeChapterSearchText = (text: string) => text.trim().replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC')).toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[‐‑‒–−]/gu, '-');
     const chapterQuery = normalizeChapterSearchText(chapterSearch);
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
+    // Explicit chapter ordinals refer to the draft at that position, not
+    // an earlier draft whose title happens to include the same phrase.
+    const explicitChapterNumber = canVerifyChapterOrder && Number.isFinite(searchedChapterNumber)
+        && /^(?:chapter\s+|#\s*)/u.test(chapterQuery);
     const chaptersMatchingSearch = (book?.chapters || []).filter((chapter, index) =>
-        normalizeChapterSearchText(chapterRowTitle(chapter, index, !canVerifyChapterOrder)).includes(chapterQuery) || (canVerifyChapterOrder && searchedChapterNumber === index + 1));
+        explicitChapterNumber ? searchedChapterNumber === index + 1
+            : normalizeChapterSearchText(chapterRowTitle(chapter, index, !canVerifyChapterOrder)).includes(chapterQuery)
+                || (canVerifyChapterOrder && searchedChapterNumber === index + 1));
     const chapterStatusUnavailable = (chapter: Chapter) => chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled';
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
