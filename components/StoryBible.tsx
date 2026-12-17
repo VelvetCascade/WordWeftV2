@@ -90,15 +90,23 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
     const newEntryOrigin = useRef<'toolbar' | 'empty'>('toolbar');
     const cancelNewEntryFocus = useRef<HTMLButtonElement | null>(null);
     const editEntryOrigin = useRef<HTMLButtonElement | null>(null);
-    const cancelEditReturn = useRef<HTMLButtonElement | null>(null);
+    const cancelEditReturn = useRef<{ trigger: HTMLButtonElement; entryId: string } | null>(null);
     React.useLayoutEffect(() => {
         const cancelled = cancelEditReturn.current;
         if (!cancelled || editing) return;
         const source = editEntryOrigin.current;
         editEntryOrigin.current = null;
         cancelEditReturn.current = null;
-        if (document.activeElement !== document.body && document.activeElement !== cancelled) return;
-        (source?.isConnected && !source.disabled ? source : searchInput.current)?.focus();
+        if (document.activeElement !== document.body && document.activeElement !== cancelled.trigger) return;
+        if (source?.isConnected && !source.disabled) {
+            source.focus();
+            return;
+        }
+        const matchingEdit = Array.from(searchEntryList.current?.querySelectorAll<HTMLButtonElement>('[data-story-bible-edit-id]') ?? [])
+            .find(button => button.dataset.storyBibleEditId === cancelled.entryId && !button.disabled);
+        const target = matchingEdit ?? searchInput.current;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [editing]);
     React.useLayoutEffect(() => {
         const trigger = cancelNewEntryFocus.current;
@@ -227,7 +235,7 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true }: { b
             </div>{(!draft.title.trim() || !draft.detail.trim()) && <p className="ww-bible-help">Enter a title and detail before saving.</p>}{error && <p className="ww-studio-alert" role="alert">{error}</p>}<div className="ww-planning-actions"><button type="button" disabled={busy} onClick={event => {
                 if (event.detail === 0 && document.activeElement === event.currentTarget) {
                     if (editing === 'new') cancelNewEntryFocus.current = event.currentTarget;
-                    else cancelEditReturn.current = event.currentTarget;
+                    else if (editing) cancelEditReturn.current = { trigger: event.currentTarget, entryId: editing.id };
                 }
                 setEditing(null); setError('');
             }}>Cancel</button><button type="button" className="primary" disabled={!canPersist || busy || needsVisibility || unavailableLinks || overLinkLimit || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)} onClick={() => save(draft, clear)}>{busy ? 'Saving…' : 'Save entry'}</button></div>

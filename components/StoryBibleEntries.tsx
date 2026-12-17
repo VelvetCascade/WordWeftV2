@@ -82,6 +82,6 @@ export function StoryBibleEntries({ entries, characters = [], chapters = [], onE
                 }}>Show less</button>
         </details> : <p dir="auto" className="[unicode-bidi:plaintext]">{readableDetail(entry.detail)}</p>}</>}
         {(entry.kind !== "SECRET" || onEdit) && linkedCast}
-        {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId)}</small><div><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy} onClick={event => onEdit(entry, event.currentTarget)}>Edit entry</button><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
+        {onEdit && <div className="ww-bible-entry-footer"><small>{revealGateLabel(chapters, entry.revealChapterId)}</small><div><button type="button" data-story-bible-edit-id={entry.id} aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy} onClick={event => onEdit(entry, event.currentTarget)}>Edit entry</button><button type="button" aria-describedby={`${idPrefix}-${encodeURIComponent(entry.id)}`} disabled={busy || !onDelete} onClick={() => onDelete?.(entry)}>Delete entry</button></div></div>}
     </article>; })}</div>;
 }

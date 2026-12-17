@@ -214,6 +214,13 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                         setLocalValue(next);
                         setTimeError('');
                     }}
+                    onInvalid={event => {
+                        const field = event.currentTarget;
+                        if (!field.validity.badInput && !field.validity.valueMissing) return;
+                        event.preventDefault();
+                        setTimeError('Choose a release date and time before scheduling.');
+                        field.focus({ preventScroll: true });
+                    }}
                     required
                     disabled={isSubmitting}
                 />
