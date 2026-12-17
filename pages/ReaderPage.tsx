@@ -3928,6 +3928,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 isOpen={!!activeViewingCharacter}
                 onClose={() => setViewingCharacter(null)}
                 chapters={book.chapters}
+                chapterRosterIncomplete={book.chapterRosterIncomplete}
                 previewChapterId={chapter.id}
                 characters={characters}
                 knownRevision={knownBibleRevision}

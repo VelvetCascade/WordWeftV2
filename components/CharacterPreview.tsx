@@ -17,11 +17,12 @@ interface CharacterPreviewProps {
     onClose: () => void;
     previewChapterId?: string;
     chapters?: Chapter[];
+    chapterRosterIncomplete?: boolean;
     characters?: Character[];
     knownRevision?: string;
 }
 
-export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, isOpen, onClose, previewChapterId, chapters, characters, knownRevision }) => {
+export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, isOpen, onClose, previewChapterId, chapters, chapterRosterIncomplete = false, characters, knownRevision }) => {
     const publicCharacter = character ? privateCharacterPreview(character) : null;
     const dialogRef = useDialog(isOpen, onClose);
     const previewHeader = useRef<HTMLElement>(null);
@@ -83,7 +84,7 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
                     <button type="button" className="mt-2 min-h-11 rounded px-2 underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                         const details = event.currentTarget.closest('details');
                         if (details) hideSpoiler(details);
-                    }}>Hide these spoiler details</button>}</details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>{revealIndex >= 0 && currentIndex >= 0 && revealPosition >= 0 && currentIndex < revealIndex
+                    }}>Hide these spoiler details</button>}</details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>{!chapterRosterIncomplete && revealIndex >= 0 && currentIndex >= 0 && revealPosition >= 0 && currentIndex < revealIndex
                     ? `More details become available in Chapter ${(revealPosition + 1).toLocaleString()}.`
                     : 'More details become available later in the story.'}</p></section> : null}
                 <ReaderStoryBible key={character.id} bookId={character.bookId} chapterId={previewChapterId} characterId={character.id} characters={characters} chapters={chapters} refreshKey={knownRevision} />
