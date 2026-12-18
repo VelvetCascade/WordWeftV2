@@ -217,7 +217,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const enteredTags = tags.split(/[,،，、]/u).map(tag => tag.trim()).filter(Boolean);
     const tagKeys = new Set<string>();
     const parsedTags = enteredTags.filter(tag => {
-        const key = tag.normalize('NFC');
+        const key = tag.normalize('NFC').toLocaleLowerCase();
         if (tagKeys.has(key)) return false;
         tagKeys.add(key);
         return true;

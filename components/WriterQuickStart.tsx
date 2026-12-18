@@ -3,7 +3,7 @@ import { readOptionalValue, removeOptionalValue, writeOptionalValue } from '../u
 import '../styles/writer-experience.css';
 import { writerMilestones, type WriterGuideProgress } from '../utils/writerExperience';
 import * as api from '../api/client';
-import type { User } from '../types';
+import type { Book, User } from '../types';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import {
     BookOpenIcon,
@@ -128,27 +128,34 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
 
     const guideBook = currentUser.writtenBooks?.find(candidate => candidate.chapters.some(chapter => chapter.status === 'draft'))
         || currentUser.writtenBooks?.[0];
-    const guideBookTitle = (typeof guideBook?.title === 'string' ? decodeDisplayEntities(guideBook.title).trim() : '') || 'Untitled story';
     const chapterAddress = (value: unknown) => typeof value === 'string' && value.trim() !== 'new' ? value.trim() : '';
-    const chapterAddresses = new Map<string, number>();
-    for (const chapter of guideBook?.chapters ?? []) {
-        const address = chapterAddress(chapter?.id);
-        if (address) chapterAddresses.set(address, (chapterAddresses.get(address) ?? 0) + 1);
-    }
-    const linkedChapters = (guideBook?.chapters ?? []).filter(chapter => chapterAddresses.get(chapterAddress(chapter?.id)) === 1);
-    const guideChapter = linkedChapters.find(chapter => chapter.status === 'draft')
-        || linkedChapters.find(chapter => chapter.status === 'published') || linkedChapters[0];
-    const guideChapterLinkUnavailable = !!guideBook?.chapters.length && !guideChapter;
-    const needsChapterLinkRecovery = (step: QuickStartStep) =>
-        guideChapterLinkUnavailable && (step.id === 'use-mentions' || step.id === 'set-mood');
+    const linkedChaptersFor = (book?: Book) => {
+        const chapters = book?.chapters ?? [];
+        const addresses = new Map<string, number>();
+        for (const chapter of chapters) {
+            const address = chapterAddress(chapter?.id);
+            if (address) addresses.set(address, (addresses.get(address) ?? 0) + 1);
+        }
+        return chapters.filter(chapter => addresses.get(chapterAddress(chapter?.id)) === 1);
+    };
+    const editorGuideBook = currentUser.writtenBooks?.find(book => linkedChaptersFor(book).some(chapter => chapter.status === 'draft'));
+    const isEditorStep = (step: QuickStartStep) => step.id === 'use-mentions' || step.id === 'set-mood';
+    const storyForStep = (step: QuickStartStep) => isEditorStep(step) ? editorGuideBook ?? guideBook : guideBook;
+    const needsChapterLinkRecovery = (step: QuickStartStep) => {
+        const book = storyForStep(step);
+        return isEditorStep(step) && !!book?.chapters.length && !linkedChaptersFor(book).length;
+    };
     const stepDestination = (step: QuickStartStep) => {
-        const book = guideBook;
+        const book = storyForStep(step);
         if (!book || step.id === 'create-book') { return '/write/book/create'; }
         if (step.id === 'add-characters') { return `/write/book/${book.id}/manage?tab=characters`; }
         if (step.id === 'world-building') { return `/write/book/${book.id}/manage?tab=scenes`; }
         if (step.id === 'publish-chapter') { return `/write/book/${book.id}/manage`; }
         const bookPath = `/write/book/${encodeURIComponent(book.id)}`;
         if (needsChapterLinkRecovery(step)) return `${bookPath}/manage`;
+        const linkedChapters = linkedChaptersFor(book);
+        const guideChapter = linkedChapters.find(chapter => chapter.status === 'draft')
+            || linkedChapters.find(chapter => chapter.status === 'published') || linkedChapters[0];
         return `${bookPath}/chapter/${guideChapter ? encodeURIComponent(guideChapter.id.trim()) : 'new'}/edit`;
     };
 
@@ -216,6 +223,8 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
 
                 {nextStep && (() => {
                     const NextIcon = nextStep.icon;
+                    const nextStory = storyForStep(nextStep);
+                    const nextStoryTitle = (typeof nextStory?.title === 'string' ? decodeDisplayEntities(nextStory.title).trim() : '') || 'Untitled story';
                     return (
                         <article key={nextStep.id} className="writer-qs-next">
                             <span className="writer-qs-next-icon"><NextIcon /></span>
@@ -224,9 +233,9 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
                                 <h4>{nextStep.title}</h4>
                                 <p>{nextStep.description}</p>
                                 {needsChapterLinkRecovery(nextStep) && <p>The guide couldn’t confirm a chapter link. Open the chapter list to check your drafts.</p>}
-                                {guideBook && nextStep.id !== 'create-book' && <p id="writer-qs-next-story" className="[overflow-wrap:anywhere]">For your story: <bdi dir="auto">{guideBookTitle}</bdi></p>}
+                                {nextStory && nextStep.id !== 'create-book' && <p id="writer-qs-next-story" className="[overflow-wrap:anywhere]">For your story: <bdi dir="auto">{nextStoryTitle}</bdi></p>}
                             </div>
-                            <a className="writer-qs-next-link max-md:!min-h-11" href={stepDestination(nextStep)} aria-describedby={guideBook && nextStep.id !== 'create-book' ? "writer-qs-next-story" : undefined}>
+                            <a className="writer-qs-next-link max-md:!min-h-11" href={stepDestination(nextStep)} aria-describedby={nextStory && nextStep.id !== 'create-book' ? "writer-qs-next-story" : undefined}>
                                 {needsChapterLinkRecovery(nextStep) ? 'Open chapter list' : nextStep.ctaLabel.replace(' →', '')}<ChevronRightIcon />
                             </a>
                         </article>

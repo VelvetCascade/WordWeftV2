@@ -134,7 +134,10 @@ export const WritingDemoModal: React.FC<WritingDemoModalProps> = ({ isOpen, onCl
                     <div><button type="button" className="ww-writing-tour-back" aria-describedby={stepPositionId} disabled={step === 0} onClick={event => {
                         firstStepKeyboardBack.current = step === 1 && event.detail === 0;
                         setStep(value => Math.max(0, value - 1));
-                    }}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-writing-tour-next" aria-describedby={stepPositionId} onClick={() => step < topics.length - 1 ? setStep(step + 1) : (onStartWriting || onClose)()}>{step === topics.length - 1 ? finishLabel : 'Next'}<ArrowRight size={17} aria-hidden="true" /></button></div>
+                    }}><ArrowLeft size={17} aria-hidden="true" />Back</button><button type="button" className="ww-writing-tour-next" aria-describedby={stepPositionId} onKeyDown={event => {
+                        // One held key must not skip the tour or activate its final link.
+                        if (event.key === 'Enter' && event.repeat) event.preventDefault();
+                    }} onClick={() => step < topics.length - 1 ? setStep(step + 1) : (onStartWriting || onClose)()}>{step === topics.length - 1 ? finishLabel : 'Next'}<ArrowRight size={17} aria-hidden="true" /></button></div>
                 </footer>
             </div>
         </div>
