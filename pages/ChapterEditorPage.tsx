@@ -228,10 +228,14 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
                         try { targetId = decodeURIComponent(href.slice(1)); } catch { showMissingAnchor(); return; }
                         const prose = previewProseRef.current;
                         const canvas = prose?.closest<HTMLElement>('.ww-reading-preview-canvas');
-                        // A bare fragment is the browser's top-of-document link.
-                        // Keep that behavior inside the self-contained preview.
-                        const topHeading = targetId === '' ? canvas?.querySelector<HTMLElement>('.reader-chapter-intro > h1') : undefined;
-                        const target = topHeading ?? (prose && Array.from(prose.querySelectorAll('[id]')).find(element => element.id === targetId));
+                        const authoredTarget = targetId && prose
+                            ? Array.from(prose.querySelectorAll('[id]')).find(element => element.id === targetId)
+                            : undefined;
+                        // Treat #top like the live reader, unless the manuscript has
+                        // an exact matching destination. Stay in the preview.
+                        const topHeading = !authoredTarget && (targetId === '' || targetId.toLowerCase() === 'top')
+                            ? canvas?.querySelector<HTMLElement>('.reader-chapter-intro > h1') : undefined;
+                        const target = authoredTarget ?? topHeading;
                         if (!canvas || !prose || !target) { showMissingAnchor(); return; }
                         // A native fragment jump reveals enclosing details. Match
                         // that behavior inside the preview without changing its URL.

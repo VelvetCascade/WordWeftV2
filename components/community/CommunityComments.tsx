@@ -258,9 +258,8 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
   const formattedLikes = likes?.toLocaleString() ?? null;
   const active = comment.status === 'ACTIVE';
   const rawLock: unknown = post.locked;
-  const postLocked = rawLock === true || rawLock === 'true';
   const commentLiked = comment.liked === true;
-  const canReply = active && post.status === 'ACTIVE' && !postLocked;
+  const canReply = active && post.status === 'ACTIVE' && (rawLock === false || rawLock === 'false');
   useEffect(() => {
     if (user || !canReply || !isCurrentHistoryTraversal()) return;
     const state = readHistoryState();
@@ -383,10 +382,44 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
 const atLinkedCommentEntry = (active: Element | null) => !active || active === document.body || active.id === 'main-content'
   || active.matches('.community-post-page article h1, .community-post-page button.community-warning-toggle[aria-expanded="true"]');
 
-export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (delta: number) => void; hiddenReplyDrafts?: Map<string, string> }> = ({ post, onCountChange, hiddenReplyDrafts }) => {
+export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (delta: number) => void; hiddenReplyDrafts?: Map<string, string>; onPostingStatusChecked: (locked: boolean) => void }> = ({ post, onCountChange, hiddenReplyDrafts, onPostingStatusChecked }) => {
   const rawLock: unknown = post.locked;
   const postLocked = rawLock === true || rawLock === 'true';
+  const postingStatusUnknown = !postLocked && rawLock !== false && rawLock !== 'false';
   const { user } = useCommunitySession();
+  const postingCheck = useRef<AbortController | null>(null);
+  const postingCheckOrigin = useRef<HTMLButtonElement | null>(null);
+  const [postingCheckState, setPostingCheckState] = useState<'idle' | 'checking' | 'unconfirmed'>('idle');
+  useEffect(() => () => {
+    postingCheck.current?.abort();
+    postingCheck.current = null;
+    postingCheckOrigin.current = null;
+  }, [post.id, user?.id]);
+  const retryPostingStatus = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (postingCheck.current || !postingStatusUnknown) return;
+    const controller = new AbortController();
+    postingCheck.current = controller;
+    postingCheckOrigin.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+    setPostingCheckState('checking');
+    try {
+      const latest = await api.getPost(post.id, controller.signal);
+      if (controller.signal.aborted) return;
+      const lock: unknown = latest?.locked;
+      const locked = lock === true || lock === 'true';
+      if (latest?.id !== post.id || latest.status !== 'ACTIVE' || (!locked && lock !== false && lock !== 'false')) {
+        throw new Error('Commenting status could not be verified.');
+      }
+      onPostingStatusChecked(locked);
+      setPostingCheckState('idle');
+    } catch {
+      if (!controller.signal.aborted) {
+        postingCheckOrigin.current = null;
+        setPostingCheckState('unconfirmed');
+      }
+    } finally {
+      if (postingCheck.current === controller) postingCheck.current = null;
+    }
+  };
   const firstVisitId = readHistoryState().wordWeftEntryId;
   const discussionDraftKey = user?.id && firstVisitId ? JSON.stringify([firstVisitId, user.id, post.id]) : null;
   const [comments, setComments] = useState<CommunityComment[]>([]);
@@ -576,6 +609,15 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const [linkedId, setLinkedId] = useState(readLinkedComment);
   const [commentLinkInvalid, setCommentLinkInvalid] = useState(malformedCommentFragment);
   const commentSection = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const trigger = postingCheckOrigin.current;
+    if (!trigger || postingStatusUnknown) return;
+    postingCheckOrigin.current = null;
+    if (document.activeElement !== trigger && document.activeElement !== document.body) return;
+    const heading = commentSection.current?.querySelector<HTMLElement>('#community-conversation');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [postingStatusUnknown]);
   const rememberAuthorReturn = (event: React.MouseEvent<HTMLElement>) => {
     if (event.detail !== 0 || event.button !== 0 || event.defaultPrevented || event.altKey || event.ctrlKey
         || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
@@ -720,7 +762,14 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const conversationCount = knownListShortfall ? `${shownCommentLabel} · ${replyCount.toLocaleString()} reported`
     : replyCount !== null && replyCount >= shownActiveCount ? `${replyCount.toLocaleString()} ${replyCount === 1 ? 'comment' : 'comments'}`
     : shownActiveCount ? `${shownCommentLabel} · Total unavailable` : 'Comment count unavailable';
-  return <section ref={commentSection} onClickCapture={rememberAuthorReturn} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : postLocked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={JSON.stringify([post.id, user?.id, firstVisitId])} postId={post.id} knownCommentIds={loadedCommentIds} onAdded={added}
+  return <section ref={commentSection} onClickCapture={rememberAuthorReturn} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : postLocked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p>
+      : postingStatusUnknown ? <div className="community-locked-note">
+        <p role="status">{postingCheckState === 'checking' ? 'Checking whether this discussion accepts comments…'
+          : postingCheckState === 'unconfirmed' ? 'Commenting is still unconfirmed. You can keep reading or check again.'
+          : 'WordWeft couldn’t confirm whether this discussion accepts comments. You can still read the conversation.'}</p>
+        <button type="button" className="community-button min-h-11" aria-disabled={postingCheckState === 'checking' || undefined}
+          aria-busy={postingCheckState === 'checking' || undefined} onClick={retryPostingStatus}>{postingCheckState === 'checking' ? 'Checking commenting status…' : 'Check commenting status'}</button>
+      </div> : <CommentForm key={JSON.stringify([post.id, user?.id, firstVisitId])} postId={post.id} knownCommentIds={loadedCommentIds} onAdded={added}
       replyDraft={discussionDraftKey ? discussionDrafts.get(discussionDraftKey) : undefined}
       onReplyDraftChange={(text, canRestore) => writeDiscussionDraft(discussionDraftKey, canRestore === false ? '' : text)}
       onPendingChange={pending => { if (pending) writeDiscussionDraft(discussionDraftKey, ''); }} />}
@@ -757,7 +806,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
           if (event.detail === 0) firstRetryFocus.current = { trigger: event.currentTarget, postId: post.id, userId: user?.id, linkedId: readLinkedComment() };
           setRetry(value => value + 1);
         }}>Reload comments</button></CommunityEmpty>
-        : post.status !== 'ACTIVE' || postLocked
+        : post.status !== 'ACTIVE' || postLocked || postingStatusUnknown
           ? <p className="community-muted">No comments have been posted.</p>
           : <CommunityEmpty title="The conversation starts here.">Leave the first thoughtful response.</CommunityEmpty>
     )}
