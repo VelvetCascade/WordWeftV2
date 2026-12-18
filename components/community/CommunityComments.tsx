@@ -93,7 +93,11 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: 
     setValidationError(validation);
     if (validation) {
       const submitter = (event.nativeEvent as SubmitEvent).submitter;
-      if (submitter?.matches(':focus-visible')) field.current?.focus();
+      if (field.current && submitter instanceof HTMLElement) {
+        const keyboard = submitter.matches(':focus-visible');
+        if (keyboard) field.current.focus({ preventScroll: true });
+        revealPlanningFieldFeedback(field.current, validationId, undefined, keyboard ? field.current : submitter);
+      }
       return;
     }
     const submittedText = recovery?.body ?? body.trim();

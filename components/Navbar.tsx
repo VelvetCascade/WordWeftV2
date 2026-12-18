@@ -20,6 +20,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuPresent = usePresence(menuOpen);
+  const menuBackdropPress = useRef(false);
   const { theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance } = useTheme();
   const menuRef = useDialog(menuOpen, () => setMenuOpen(false));
   const signOutButton = useRef<HTMLButtonElement>(null);
@@ -140,7 +141,18 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
     <nav className="v2-bottom-nav" aria-label="Mobile navigation">
       {[primary[0], { label: 'Library', href: '/library', icon: Library, active: path === '/library' }, primary[2], primary[1]].map(item => <a key={item.label} href={item.href} aria-current={item.active ? path === item.href ? 'page' : 'location' : undefined} className={item.active ? 'active' : ''}><item.icon size={20} /><span>{item.label === 'Read' ? 'Explore' : item.label}</span></a>)}
     </nav>
-    {menuPresent && <div className="v2-menu-scrim ww-presence" data-state={menuOpen ? 'open' : 'closed'} inert={!menuOpen} aria-hidden={!menuOpen || undefined} onClick={event => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
+    {menuPresent && <div className="v2-menu-scrim ww-presence" data-state={menuOpen ? 'open' : 'closed'} inert={!menuOpen} aria-hidden={!menuOpen || undefined} onPointerDown={event => { menuBackdropPress.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget; }}
+      onPointerUp={event => {
+        if (event.target !== event.currentTarget || document.elementFromPoint(event.clientX, event.clientY) !== event.currentTarget) {
+          menuBackdropPress.current = false;
+        }
+      }}
+      onPointerCancel={() => { menuBackdropPress.current = false; }}
+      onClick={event => {
+        const dismiss = menuBackdropPress.current && event.target === event.currentTarget;
+        menuBackdropPress.current = false;
+        if (dismiss) setMenuOpen(false);
+      }}>
       <div className="v2-account-menu" ref={menuRef} onFocusCapture={revealMenuFocus} onClick={closeForCurrentDestination} role="dialog" aria-modal="true" aria-labelledby="navigation-title" tabIndex={-1}>
         <div className="v2-menu-heading"><div className="min-w-0"><small>{isAuthenticated ? 'YOUR ACCOUNT' : 'FIND YOUR NEXT CHAPTER'}</small><h2 id="navigation-title" dir="auto" className="[overflow-wrap:anywhere]">{isAuthenticated ? accountName || 'Your account' : 'Explore WordWeft'}</h2></div><button className="v2-icon-button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X size={20} /></button></div>
         {isAuthenticated && <div className="v2-menu-group">{account.map(item => <a key={item.href} href={item.href} aria-current={path === item.href ? 'page' : undefined}

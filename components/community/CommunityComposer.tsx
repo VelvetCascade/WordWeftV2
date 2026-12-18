@@ -677,7 +677,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         }
         setPollPasteWarningIndex(null);
         patch({ pollOptions: options.filter((_, i) => i !== index) });
-      }}><Trash2 size={16} /></button>}</div>)}{draft.pollOptions!.length < 6 && <button type="button" className="community-text-button" onClick={event => {
+      }}><Trash2 size={16} /></button>}</div>)}{draft.pollOptions!.length < 6 && <button type="button" className="community-text-button min-h-11 px-2" onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           pollOptionFocus.current = { index: draft.pollOptions!.length, trigger: event.currentTarget };
         }
