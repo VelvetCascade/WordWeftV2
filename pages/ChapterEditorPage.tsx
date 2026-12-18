@@ -1538,8 +1538,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             if (event.key === 'Escape' && (chapterSearch || chapterSearchPasteWarning)) {
                 event.preventDefault();
                 event.stopPropagation();
-                setChapterSearchPasteWarning(false);
-                setChapterSearch('');
+                if (event.repeat) return;
+                if (chapterSearchPasteWarning) setChapterSearchPasteWarning(false);
+                else setChapterSearch('');
                 return;
             }
             if (event.key === 'Escape' && pane === 'desktop' && desktopChapterSearchOrigin.current?.isConnected) {

@@ -1281,7 +1281,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicMinutesRead, publicWordsRead)}</p>
-                                        <p className="text-xs text-gray-500 mt-1 font-medium">Time Reading</p>
+                                        <p className="text-xs text-gray-500 mt-1 font-medium">Estimated reading time</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
                                         <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingCount(publicBooksRead)}</p>

@@ -552,6 +552,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         const recovery = topics.findIndex(([, , link]) => link?.href === '/auth?view=forgot');
         if (recovery > 0) topics.unshift(...topics.splice(recovery, 1));
     }
+    const manualSupportAddress = <label className="mt-4 block text-sm"><span>No mail app? Copy the support address</span><textarea readOnly rows={2} wrap="soft" dir="ltr" spellCheck={false} aria-label="Support email address" value={SUPPORT_EMAIL} onFocus={event => event.currentTarget.select()} className="mt-1 block w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" /></label>;
+
     return (
         <div className="wv-support">
             <div className="wv-support-shell">
@@ -684,12 +686,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     </section>
                     <section ref={contactSection} className="wv-contact-form" aria-labelledby="help-note">
                         <h2 id="help-note" ref={noteHeading} tabIndex={-1} className={staticOnly ? "scroll-mt-24" : undefined}>Send us a note</h2>
-                        {staticOnly ? <div className="wv-notice wv-signin-notice"><Mail size={28} aria-hidden="true" /><h3>Contact support by email</h3><p>You can email support from this page. To use the online form, enable JavaScript and sign in.</p><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button wv-button-primary">Email support</a><label className="mt-4 block text-sm"><span>No mail app? Copy the support address</span><textarea readOnly rows={2} wrap="soft" dir="ltr" spellCheck={false} aria-label="Support email address" value={SUPPORT_EMAIL} className="mt-1 block w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm [overflow-wrap:anywhere]" /></label></div>
+                        {staticOnly ? <div className="wv-notice wv-signin-notice"><Mail size={28} aria-hidden="true" /><h3>Contact support by email</h3><p>You can email support from this page. To use the online form, enable JavaScript and sign in.</p><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button wv-button-primary">Email support</a>{manualSupportAddress}</div>
                         : !currentUser ? <div className="wv-notice wv-signin-notice"><LockKeyhole size={28} aria-hidden="true" /><h3>Sign in to send a message</h3><p>Sign in to use this form, or send your message by email.</p><div className="flex flex-wrap gap-2"><a href="/auth" onClick={event => {
                         if (!onSignIn || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                         event.preventDefault();
                         onSignIn();
-                    }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button">Email support instead</a></div></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1} aria-describedby="contact-sent-next contact-sent-reference">Message sent</h3><p id="contact-sent-next">Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p>{contactReference && <div>
+                    }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button">Email support instead</a></div>{manualSupportAddress}</div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1} aria-describedby="contact-sent-next contact-sent-reference">Message sent</h3><p id="contact-sent-next">Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p>{contactReference && <div>
                             <p id="contact-sent-reference" className="[overflow-wrap:anywhere]"><strong>Support reference:</strong> <bdi>{contactReference}</bdi></p>
                             <button ref={referenceCopyButton} type="button" className="wv-button mt-2 min-h-11" aria-disabled={copyingReference === contactReference || undefined} onClick={() => void copyReference(contactReference)}>Copy reference</button>
                             {copyingReference === contactReference && <p ref={referenceCopyPendingNotice} role="status">Copying reference…</p>}

@@ -450,7 +450,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           return [{ ...item, title, authorName, chapters }];
         });
         if (items.length && !readable.length) throw new Error('WordWeft couldn’t read the story results. Try loading them again.');
-        const eligible = draft.type === 'RECOMMENDATION' ? readable.filter(item => !item.owned) : readable;
+        const eligible = draft.type === 'RELEASE' ? readable.filter(item => item.owned)
+          : draft.type === 'RECOMMENDATION' ? readable.filter(item => !item.owned) : readable;
         setAttachmentOption(0);
         setLookupPartial(partial);
         setChoices(eligible);

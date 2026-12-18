@@ -3579,7 +3579,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const showBookRetry = !book && bookEntryFailure?.bookId === bookId && bookEntryFailure.retryable;
     useLayoutEffect(() => {
         if (document.activeElement !== document.body) return;
-        const heading = missingChapterHeading.current ?? unavailableChapterHeading.current ?? unclassifiedChapterHeading.current ?? chapterRetryHeading.current
+        const heading = missingChapterHeading.current ?? unavailableChapterHeading.current ?? restrictedChapterHeading.current
+            ?? unclassifiedChapterHeading.current ?? chapterRetryHeading.current
             ?? (!isLoading ? storyEntryErrorHeading.current : null);
         heading?.focus();
     }, [book?.id, chapter?.id, isLoading, isChapterLoading, chapterContent, showChapterRetry, restrictedChapterId, unavailableChapter, bookEntryFailure]);
