@@ -272,6 +272,12 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 {releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime && <small id="chapter-release-confirm-hint">Confirm the release details above to enable scheduling.</small>}
                 {isSubmitting && <p id="chapter-schedule-busy" role="status" className="text-sm">Waiting for WordWeft to confirm the schedule.</p>}
                 {error && <div id="chapter-schedule-save-error" dir="auto" className="ww-schedule-error text-start [overflow-wrap:anywhere]" role="alert">{error}{errorDetail && <span dir="auto" className="mt-1 block text-start">{errorDetail}</span>}</div>}
+                {timeWindowHint && <button type="button" className="min-h-11 rounded-sm text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby="chapter-release-window-hint" onClick={() => {
+                    const field = timeInput.current;
+                    const pane = field?.closest('form');
+                    field?.focus({ preventScroll: true });
+                    if (field && pane) revealPlanningFieldFeedback(field, 'chapter-release-window-hint', { element: pane });
+                }}>Change the release time to continue</button>}
                 <div className="ww-schedule-actions">
                     <button type="button" onClick={onClose} disabled={isSubmitting}>Keep editing</button>
                     <button ref={scheduleAction} type="submit" aria-describedby={isSubmitting ? "chapter-schedule-busy" : blockedTimeFeedbackId ?? (releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime ? "chapter-release-confirm-hint" : error ? "chapter-schedule-save-error" : undefined)} disabled={unchangedReleaseTime || !!blockedTimeFeedbackId || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70">{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
