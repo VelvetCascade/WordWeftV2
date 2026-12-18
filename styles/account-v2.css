@@ -838,6 +838,16 @@
   }
 }
 
+/* Give mouse and trackpad users room to hit the profile photo's small removal icon. */
+@media (hover: hover) and (pointer: fine) {
+  .account-v2-settings .ww-settings-upload button[aria-label="Remove portrait"] {
+    display: grid;
+    min-block-size: 32px;
+    min-inline-size: 32px;
+    place-items: center;
+  }
+}
+
 /* The phone portrait rises into the eyebrow row. Give the label its own space. */
 @media (max-width: 767px) {
   .account-v2-profile .ww-profile-hero-inner > .ww-page-eyebrow { margin-inline-start: 112px; }

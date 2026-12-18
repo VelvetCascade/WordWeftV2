@@ -2153,15 +2153,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         catch { name = entry.hash.slice(1); }
         const target = document.getElementById(name)
             || Array.from(document.getElementsByName(name)).find(element => element instanceof HTMLAnchorElement);
-        if (!target || !moodContentRef.current?.contains(target) || !target.getClientRects().length
-            || target.closest('[inert],[hidden]')) return;
-        for (let closed = target.closest('details:not([open])'); closed;
-            closed = closed.parentElement?.closest('details:not([open])') ?? null) {
-            if (!closed.querySelector(':scope > summary')?.contains(target)) return;
-        }
+        if (!target || !moodContentRef.current?.contains(target) || target.closest('[inert],[hidden]')) return;
+        const closedTrail = readingDetailsTrail(target).filter(detail => !detail.open);
+        if (!target.getClientRects().length && !closedTrail.length) return;
         const header = readerHeaderBackLink.current?.closest<HTMLElement>('.reader-header');
         const start = () => Math.max(16, (header?.getClientRects().length ? header.getBoundingClientRect().bottom : 0) + 16);
         const nearNativeTarget = () => {
+            if (!target.getClientRects().length) return false;
             const y = target.getBoundingClientRect().top;
             return y >= -2 && y <= start() + 20;
         };
@@ -2178,6 +2176,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             entry.handled = true;
             if (interrupted || !target.isConnected || !stillWaiting() || !canPlace() || window.location.hash !== entry.hash
                 || window.location.pathname !== readerChapterPath(bookId, entry.chapterId)) return;
+            const opening = closedTrail.filter(detail => !detail.open);
+            opening.forEach(detail => { detail.open = true; });
+            if (!target.getClientRects().length || target.closest('[inert],[hidden]')) {
+                opening.reverse().forEach(detail => { detail.open = false; });
+                return;
+            }
             window.scrollBy({ top: target.getBoundingClientRect().top - start(), behavior: 'instant' });
             if (target instanceof HTMLElement) {
                 // A delayed fragment may only have scrolled, without establishing where Tab starts.
