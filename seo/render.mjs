@@ -566,6 +566,7 @@ const readerAuthorNotes = (storyNote, chapterNote) => {
 
 
 const catalogueResultsStart = 'seo-catalogue-first-story';
+const searchGraphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 const chapterPreviewRetryTail = (phase, passageIndex) => {
   const query = new URLSearchParams();
@@ -906,6 +907,13 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     if (route.kind === 'private') {
       const authView = url.searchParams.get('view');
       const searchTerm = route.path === '/search' ? (url.searchParams.get('q') || '').trim() : '';
+      const searchParts = searchGraphemes.segment(searchTerm)[Symbol.iterator]();
+      const searchTooShort = searchTerm && !searchParts.next().done && searchParts.next().done;
+      const searchHelp = searchTerm.length > 200
+        ? 'This search is too long. Enable JavaScript, then shorten the search to 200 characters or fewer.'
+        : searchTooShort ? 'This search uses fewer than two characters. Enable JavaScript, then enter at least two characters to search.'
+        : searchTerm ? `Enable JavaScript and reload this page to search for <strong><bdi dir="auto">${h(searchTerm)}</bdi></strong>.`
+        : 'Enable JavaScript to search for stories and authors.';
       const authTask = authView === 'signup' ? ['Creating an account needs JavaScript', 'create an account']
         : authView === 'forgot' ? ['Resetting a password needs JavaScript', 'request a password reset']
         : ['Sign-in needs JavaScript', 'sign in'];
@@ -922,7 +930,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         : route.path === '/reset-password'
           ? '<h1>Resetting your password needs JavaScript</h1><p>Enable JavaScript in your browser and reload this reset link. If the link has expired, you can request a new one.</p><div class="seo-related"><a href="/auth?view=forgot">Request a new reset link</a><a href="/contact">Get help</a></div>'
         : route.path === '/search'
-          ? `<h1>Search needs JavaScript</h1><p>${searchTerm && searchTerm.length <= 200 ? `Enable JavaScript and reload this page to search for <strong><bdi dir="auto">${h(searchTerm)}</bdi></strong>.` : 'Enable JavaScript to search for stories and authors.'} You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
+          ? `<h1>Search needs JavaScript</h1><p>${searchHelp} You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
           : route.path === '/feedback'
             ? '<h1>The feedback form needs JavaScript</h1><p>Enable JavaScript and reload to use the feedback form. You can still contact WordWeft without it.</p><div class="seo-related"><a href="/contact#help-note">Open contact options</a><a href="/category">Browse stories</a></div>'
             : route.path === '/write' || route.path.startsWith('/write/')

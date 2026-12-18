@@ -691,13 +691,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles: rawCircles, direct
           event.stopPropagation();
           setPollPasteWarningIndex(null);
         }}
-        onChange={event => { setPollPasteWarningIndex(null); patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) }); }}
+        onChange={event => { if (pollPasteWarningIndex === index) setPollPasteWarningIndex(null); patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? event.target.value : text) }); }}
         onPaste={event => {
           const excess = pasteSingleLineWithinLimit(event, 100, value => {
             patch({ pollOptions: draft.pollOptions?.map((text, i) => i === index ? value : text) });
           });
-          setPollPasteExcess(excess);
-          setPollPasteWarningIndex(excess > 0 ? index : null);
+          if (excess > 0) setPollPasteExcess(excess);
+          if (excess > 0) setPollPasteWarningIndex(index);
+          else if (pollPasteWarningIndex === index) setPollPasteWarningIndex(null);
           const field = event.currentTarget;
           const panel = field.closest<HTMLElement>('.community-modal');
           if (excess > 0 && panel) {

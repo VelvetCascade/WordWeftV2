@@ -240,7 +240,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             // A transport error can arrive after the server has used the one-time link.
             const deliveryUncertain = failure instanceof TypeError
                 || (failure instanceof api.ApiError
-                    && (failure.code === 'request_timeout' || failure.status === 502 || failure.status === 504));
+                    && (failure.code === 'request_timeout' || failure.status === 502 || failure.status === 503 || failure.status === 504));
             const message = unreadableReceipt || deliveryUncertain
                 ? UNCONFIRMED_RESET : failure instanceof Error ? failure.message : '';
             const linkExpired = (failure instanceof api.ApiError && failure.status === 410) || message === EXPIRED_RESET_LINK ||

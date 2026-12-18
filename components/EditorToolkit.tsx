@@ -162,7 +162,11 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                     setFeedback({ kind: 'selection', message: 'No footnote was added. This part of the manuscript doesn’t support footnotes. Copy your note, then choose regular manuscript text.' });
                     return;
                 }
-                editor.chain().focus().setTextSelection(selection.current.to).insertFootnote({ note: input }).run();
+                const added = editor.chain().focus().setTextSelection(selection.current.to)
+                    .command(({ tr }) => { closeHistory(tr); return true; })
+                    .insertFootnote({ note: input }).run();
+                // Keep the next typed words separate as well, so Undo does not remove the note.
+                if (added) editor.view.dispatch(closeHistory(editor.state.tr));
             }
         }
         close(); requestAnimationFrame(() => editor.commands.focus());

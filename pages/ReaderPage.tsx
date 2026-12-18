@@ -3057,6 +3057,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         const chapterOrdinal = new Intl.NumberFormat(undefined, { minimumIntegerDigits: 2, useGrouping: false });
         const normalize = (value: string) => value.trim()
             .replace(/[\u3000\uFF01-\uFF9F]+/gu, part => part.normalize('NFKC'))
+            .replace(/\s+/gu, ' ')
             .replace(/[\u2010-\u2013\u2212]/gu, '-')
             // The title keeps its authored vowels; readers can search without
             // typing those optional marks. Hamza and base letters stay distinct.
