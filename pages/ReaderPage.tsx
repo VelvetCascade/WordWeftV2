@@ -245,6 +245,10 @@ function ReaderCommentDate({ value, className }: { value: unknown; className: st
 const hasReaderPassageIndex = (value: unknown): value is number =>
     typeof value === 'number' && value >= 0 && Number.isSafeInteger(value) && Number.isSafeInteger(value + 1);
 
+// A numbered location can outlive the passage after a chapter revision.
+const hasReaderPassageDestination = (index: unknown, passageCount?: number): index is number =>
+    hasReaderPassageIndex(index) && (passageCount === undefined || index < passageCount);
+
 // Older comment records may omit a chapter-level index or store a passage index as text.
 const normalizeReaderComment = (comment: Comment): Comment => {
     const rawIndex: unknown = comment.paragraphIndex;
@@ -540,6 +544,7 @@ const CommentDrawer: React.FC<{
     onRetryComments: () => void;
     chapterKey: string;
     chapterTitle: string;
+    passageCount?: number;
     paragraphIndex: number | null;
     originParagraphIndex: number | null;
     paragraphText?: string;
@@ -552,7 +557,7 @@ const CommentDrawer: React.FC<{
     initialCommentId?: string | null;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsPartial, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsPartial, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, passageCount, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
     const [missingPassageCommentId, setMissingPassageCommentId] = useState<string | null>(null);
     useEffect(() => { setMissingPassageCommentId(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -818,7 +823,7 @@ const CommentDrawer: React.FC<{
                     ) : (
                         topLevelComments.map(c => (
                             <div key={c.id} className="reader-thread-comment ww-arrive-quiet">
-                            {hasReaderPassageIndex(c.paragraphIndex) ? <>
+                            {hasReaderPassageDestination(c.paragraphIndex, passageCount) ? <>
                                 <button type="button" className="reader-return-passage" onClick={() => {
                                     const index = c.paragraphIndex!;
                                     if (!onReturnToPassage(index)) setMissingPassageCommentId(c.id);
@@ -4195,7 +4200,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     ) : (
                         previewDiscussionRoots.slice(0, 3).map(comment => {
                             const identity = readerCommentIdentity(comment);
-                            const passageIndex = hasReaderPassageIndex(comment.paragraphIndex) ? comment.paragraphIndex : null;
+                            const passageIndex = hasReaderPassageDestination(comment.paragraphIndex, isEmptyFullChapter ? undefined : passageTexts.length) ? comment.paragraphIndex : null;
                             const openLabel = comment.paragraphIndex === null ? 'Open chapter discussion' : passageIndex === null
                                 ? 'Open discussion'
                                 : `Open paragraph ${(passageIndex + 1).toLocaleString()} discussion`;
@@ -4388,6 +4393,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onClose={() => { setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null); }}
                 comments={comments}
                 visibleComments={visibleComments}
+                passageCount={isEmptyFullChapter ? undefined : passageTexts.length}
                 viewerId={currentUser?.id}
                 scope={discussionScope}
                 initialCommentId={discussionCommentId}

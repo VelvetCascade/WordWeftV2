@@ -43,6 +43,16 @@ const number = (value: number | null | undefined) => adminNumberFormat.format(va
 const isKnownCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const storyCount = (value: unknown) => isKnownCount(value) ? number(value) : 'Unavailable';
 const reportTicketLabel = (report?: AdminReport) => typeof report?.ticketNumber === 'string' ? report.ticketNumber.trim() : '';
+const reportCategoryLabels = new Map([
+  ['SPAM', 'Spam or scam'], ['HARASSMENT', 'Harassment'], ['PLAGIARISM', 'Plagiarism'],
+  ['COPYRIGHT', 'Copyright violation'], ['SEXUAL_CONTENT', 'Undisclosed sexual content'],
+  ['VIOLENCE', 'Graphic violence'], ['HATE_SPEECH', 'Hate speech'],
+  ['MISINFORMATION', 'Dangerous misinformation'], ['OTHER', 'Something else'],
+]);
+const reportCategoryLabel = (value: unknown) => {
+  const category = typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
+  return (reportCategoryLabels.get(category) ?? category) || 'Report category unavailable';
+};
 const calendarOnlyDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 const recordedDate = (value: unknown) => {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -721,7 +731,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               return <article key={report.id} className="ac-report">
               <div className="ac-report-head"><span className="ac-kicker"><bdi dir="auto">{ticket || "Report reference unavailable"}</bdi> · {date(report.createdAt)}</span><Badge text={statusKnown ? report.status : 'Decision status unavailable'} tone={statusKnown ? undefined : 'neutral'} /></div>
               <h3 dir="auto" className="[overflow-wrap:anywhere]">{title || report.targetType}</h3>
-              <p className="[overflow-wrap:anywhere]">{report.category} · Reported member: <bdi dir="auto">{reportedName || 'Unknown'}</bdi> · Submitted by <bdi dir="auto">{reporterName || 'Unknown'}</bdi></p>
+              <p className="[overflow-wrap:anywhere]"><bdi dir="auto">{reportCategoryLabel(report.category)}</bdi> · Reported member: <bdi dir="auto">{reportedName || 'Unknown'}</bdi> · Submitted by <bdi dir="auto">{reporterName || 'Unknown'}</bdi></p>
               <blockquote dir="auto" className="text-start [unicode-bidi:plaintext]">{report.description || 'No additional details provided.'}</blockquote>
               {report.status === 'PENDING' && (report.targetType === 'COMMUNITY_POST' || report.targetType === 'COMMUNITY_COMMENT') ? <div className="ac-community-handoff"><p>Community posts and comments are handled by the existing moderation workflow, which records content actions and audit history.</p><a className="ac-text-button" href="/community">Open Community, then select the Moderation desk shield icon <ArrowRight size={16} /></a></div> : report.status === 'PENDING' ? <>
                 {hasDirectTargetAction && !reportTargetKnown && <p className="ac-muted">

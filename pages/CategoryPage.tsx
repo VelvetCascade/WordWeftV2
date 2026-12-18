@@ -100,6 +100,10 @@ const listCardGenreNames = (genres: Book['genres']) =>
 const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onClick }) => {
   const rawRating: unknown = book.rating;
   const reviewCount = browseCount(book.reviewsCount);
+  const statusKey = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
+  const storyStatus = statusKey === 'completed' ? 'Completed'
+    : statusKey === 'hiatus' ? 'Hiatus'
+    : statusKey === 'ongoing' ? 'Ongoing' : 'Story status unavailable';
   const numericRating = typeof rawRating === 'number' ? rawRating : typeof rawRating === 'string' && /^\s*\d+(?:\.\d+)?\s*$/.test(rawRating) ? Number(rawRating) : NaN;
   const rating = Number.isFinite(numericRating) && numericRating >= 1 && numericRating <= 5 ? numericRating : null;
   const ratingLabel = rating === null ? null : rating >= 4.995 && rating < 5
@@ -121,6 +125,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
       <p className="text-sm font-medium text-text-body dark:text-dark-text-body mb-2"><StoryCardAuthor author={book.author} prefix linkClassName="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[760px]:inline-flex max-[760px]:min-h-11 max-[760px]:min-w-11 max-[760px]:max-w-full max-[760px]:items-center max-[760px]:underline" /></p>
       <div className="mb-3 flex items-center gap-x-2 gap-y-1 text-sm text-gray-600 [flex-wrap:wrap] dark:text-gray-400">
         <AgeRatingBadge rating={book.ageRating} compact />
+        <span className="min-w-0 rounded-full border border-[var(--ww-line)] px-2 py-0.5 text-xs font-semibold text-[var(--ww-copy)] [overflow-wrap:anywhere]">{storyStatus}</span>
         {reviewCount === 0 ? <span>{rating !== null ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
           {rating !== null ? <span className="inline-flex items-center gap-1">
             <StarIcon className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
