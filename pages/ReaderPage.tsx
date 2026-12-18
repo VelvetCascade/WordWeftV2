@@ -3265,7 +3265,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             if (query.get('discussion') === 'all' || value === null || !/^\d+$/.test(value) || !Number.isSafeInteger(index)) return;
             const timer = window.setTimeout(() => {
                 const active = document.activeElement;
-                if ((active === document.body || active === chapterHeadingRef.current) && index < getParagraphs().length) scrollToParagraph(index);
+                if ((active === document.body || active === chapterHeadingRef.current) && index < getParagraphs().length) scrollToParagraph(index, undefined, { openDisclosures: true });
             }, 180);
             return () => window.clearTimeout(timer);
         }
@@ -3299,7 +3299,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 // Leave both focus and scroll in their hands in that case.
                 const active = document.activeElement;
                 if (active !== document.body && active !== chapterHeadingRef.current) return;
-                scrollToParagraph(index);
+                scrollToParagraph(index, undefined, { openDisclosures: true });
             }, 180);
             readerEntryQueryRef.current = null;
             return () => window.clearTimeout(timer);

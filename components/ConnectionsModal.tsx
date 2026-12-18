@@ -39,6 +39,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     const listScope = JSON.stringify([userId, type, viewerId ?? null]);
     const [loadedScope, setLoadedScope] = useState<string | null>(null);
     const connectionNamePrefix = React.useId();
+    const latestReportedTotal = useRef(reportedTotal);
+    latestReportedTotal.current = reportedTotal;
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const showLoading = isLoading || (loadedScope !== listScope && !error);
@@ -117,7 +119,13 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                     return name ? [{ ...user, id: user.id.trim(), name }] : [];
                 });
                 if (data.length && !readable.length) throw new Error('These connections could not be loaded.');
-                const incomplete = readable.length < data.length;
+                const uniqueLoadedCount = new Set(readable.map(profile => profile.id)).size;
+                const total = latestReportedTotal.current;
+                // The count and the profiles are fetched separately. A nonempty
+                // shortfall still leaves some connections unconfirmed.
+                const fewerThanReported = uniqueLoadedCount > 0 && typeof total === 'number'
+                    && Number.isSafeInteger(total) && total > uniqueLoadedCount;
+                const incomplete = readable.length < data.length || fewerThanReported;
                 setPartialConnections(incomplete);
                 setUsers(previous => {
                     const seen = new Set<string>();

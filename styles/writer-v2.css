@@ -1825,3 +1825,14 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
     font-size: clamp(18px, 2.75vw, 29px);
   }
 }
+
+/* Keep a two-line story identifier in the manuscript editor on larger screens. */
+@media (min-width: 761px) {
+  .ww-writer-v2 .ww-editor-context strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

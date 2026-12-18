@@ -940,7 +940,7 @@ const ManagedChapterReleaseTime: React.FC<{ value?: string | null }> = ({ value 
     if (!validCalendar || !Number.isFinite(when)) return <span className="ww-manage-scheduled-time">Release time unavailable</span>;
     return <span className="ww-manage-scheduled-time">{passed && <>Scheduled time passed: </>}<time dateTime={new Date(when).toISOString()}>{new Date(when).toLocaleString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
-    })}</time></span>;
+    })}</time>{passed && ' · Publication not confirmed'}</span>;
 };
 
 const isChapterMetric = (value: unknown): value is number =>
