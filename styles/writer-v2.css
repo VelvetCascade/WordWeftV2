@@ -167,7 +167,7 @@
 .ww-writer-v2 .ww-create-submit-error { flex-basis: 100%; order: -2; font-size: 14px; }
 .ww-writer-v2 .ww-manage-book-page { padding: 46px 52px 70px; min-height: calc(100dvh - 136px); }
 .ww-writer-v2 .ww-manage-workspace { width: 100%; max-width: none; padding: 0; }
-.ww-writer-v2 .ww-manage-tabs { width: 100%; flex-wrap: nowrap; margin: 0 0 22px; padding: 0 !important; display: flex !important; align-items: center; gap: 27px; overflow-x: auto !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--studio-line) !important; border-radius: 0 !important; box-shadow: none !important; scroll-padding-inline: 4px; }
+.ww-writer-v2 .ww-manage-tabs { width: 100%; flex-wrap: wrap; margin: 0 0 22px; padding: 0 !important; display: flex !important; align-items: center; gap: 0 27px; overflow-x: auto !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--studio-line) !important; border-radius: 0 !important; box-shadow: none !important; scroll-padding-inline: 4px; }
 .ww-writer-v2 .ww-manage-tabs :is(button, a) { flex: 0 0 auto; min-width: max-content !important; min-height: 50px; padding: 0 !important; background: transparent !important; border: 0; border-bottom: 2px solid transparent; border-radius: 0 !important; font-size: 14px; font-weight: 400; color: var(--studio-muted); white-space: nowrap; text-transform: capitalize; }
 .ww-writer-v2 .ww-manage-tabs :is(button, a).active { color: var(--studio-ink); border-color: var(--studio-ink); font-weight: 600; }
 .ww-writer-v2 .ww-manage-tabs a { display: inline-flex; align-items: center; text-decoration: none; }

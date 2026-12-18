@@ -994,7 +994,17 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         </div>
 
         <div className="v2-browse-layout">
-          <aside className="v2-browse-filters" aria-label="Story filters">
+          <aside className="v2-browse-filters" aria-label="Story filters" onBlur={event => {
+            const sidebar = event.currentTarget;
+            if (event.relatedTarget || sidebar.getClientRects().length) return;
+            // A narrow layout hides the whole desktop filter sidebar.
+            requestAnimationFrame(() => {
+              const compact = mobileFiltersTrigger.current;
+              if (document.activeElement !== document.body || !compact?.getClientRects().length) return;
+              compact.focus({ preventScroll: true });
+              revealSortTrigger(compact);
+            });
+          }}>
             <fieldset><legend>Genre</legend><input ref={sidebarGenreSearchRef} type="search" dir="auto" aria-label="Search genres" aria-keyshortcuts={genreSearch ? filteredGenres.length ? 'Escape ArrowDown Enter' : genresStatus === 'ready' ? 'Escape Enter' : 'Escape' : undefined} onKeyDown={event => clearGenreSearchOnEscape(event)} placeholder="Find a genre" value={visibleGenreQuery(false)} onCompositionStart={event => beginGenreComposition(event.currentTarget.value, false)} onCompositionEnd={event => finishGenreComposition(event.currentTarget, false)} onChange={event => changeGenreInput(event, false)} className="ww-genre-search [&::-webkit-search-cancel-button]:hidden" />{clearGenreButton(false)}<label><input ref={allGenresRadioRef} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" type="radio" name="browse-genre" checked={!selectedGenres.length} onChange={() => setSelectedGenres([])} />All stories</label>{filteredGenres.map(item => {
               const count = genreCount(item);
               return <label key={item}><input type="radio" name="browse-genre" data-browse-genre-match checked={selectedGenres.includes(item)} onChange={() => setSelectedGenres([item])} /><bdi dir="auto">{browseGenreLabel(item)}</bdi>{count !== undefined && <GenreStoryCount count={count} />}</label>;

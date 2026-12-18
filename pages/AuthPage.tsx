@@ -256,6 +256,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             birthdayGroup.current?.scrollIntoView({ block: 'center' });
             const control = birthdayGroup.current?.querySelector<HTMLSelectElement>(focusYear ? 'select[id$="-year"]' : 'select:invalid') || birthdayGroup.current?.querySelector('select');
             control?.focus({ preventScroll: true });
+            const notice = focusYear && control?.getAttribute('aria-describedby')?.split(' ').find(id => id.endsWith('-year-error'));
+            if (control && notice) revealAuthControlStatus(control, notice);
         });
     };
     const [otp, setOtp] = useState('');
@@ -1061,8 +1063,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                     <ModernBirthdaySelector
                                         value={birthday}
                                         onChange={(newVal: string) => { setBirthday(newVal); setBirthdayError(''); }}
+                                        yearError={birthday ? birthdayError || undefined : undefined}
                                     />
-                                    {birthdayError && <p role="alert" className="ww-account-message error mt-2 text-sm text-danger">{birthdayError}</p>}
+                                    {!birthday && birthdayError && <p role="alert" className="ww-account-message error mt-2 text-sm text-danger">{birthdayError}</p>}
                                 </div>
                             </>
                         )}

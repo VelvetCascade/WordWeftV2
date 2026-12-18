@@ -190,7 +190,7 @@
 .community-attachment-results > button:hover, .community-attachment-results > button[aria-selected="true"] { border-color: var(--ww-brand); background: var(--ww-brand-soft); }
 .community-attachment-results img, .community-attachment-cover { width: 42px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--ww-canvas); display: grid; place-items: center; color: var(--ww-brand); }
 .community-attachment-results > button > span:nth-child(2), .community-attached-summary > span { min-width: 0; display: grid; gap: 3px; }
-.community-attachment-results strong, .community-attached-summary strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.community-attachment-results strong, .community-attached-summary strong { overflow-wrap: anywhere; white-space: normal; font-size: 14px; }
 .community-attachment-results small, .community-attached-summary small { color: var(--ww-muted); font-size: 11px; }
 .community-attachment-results i { color: var(--ww-brand); font-size: 11px; font-style: normal; font-weight: 700; }
 .community-attached-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--ww-brand-soft); }
