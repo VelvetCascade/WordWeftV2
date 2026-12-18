@@ -2452,6 +2452,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (!heading) return;
         heading.dataset.keyboardEntry = 'true';
         heading.focus({ preventScroll: true });
+        // A compact window can place the chapter title under the fixed dock even at the page top.
+        revealReaderBlock(heading);
     }, []);
     const goToChapter = (index: number, focusHeading = false, resumeSavedPlace = false) => {
         if (!book || index === currentChapterIndex || index < 0 || index >= book.chapters.length) return;
