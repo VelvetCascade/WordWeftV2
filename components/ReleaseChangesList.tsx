@@ -5,6 +5,7 @@ import { displayContentWarning } from './ChapterDisclaimerModal';
 import { isReadableChapterSnapshot } from '../utils/chapterComparison';
 import { publicationStatusLabel } from '../utils/publishing';
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePublishedUpdates, chapter, disabled, initiallyOpen, onStale }: {
     bookId: string; releaseChapterId: string; reviewToken: string; includePublishedUpdates: boolean;
@@ -77,7 +78,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
         return () => { active = false; };
     }, [open, comparison, attempt, bookId, chapter.id, changeType, releaseChapterId, reviewToken, includePublishedUpdates]);
     return <li className={chapter.contentWarnings.some(warning => ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(warning)) ? 'is-mature' : chapter.contentWarnings.length ? 'has-warnings' : ''}>
-        <strong id={`${reviewId}-chapter`}>Chapter {chapter.number.toLocaleString()}: <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
+        <strong id={`${reviewId}-chapter`}>Chapter {chapter.number.toLocaleString()}: <bdi dir="auto">{decodeDisplayEntities(chapter.title).trim() || 'Untitled chapter'}</bdi></strong>
         <span>{changeType === 'NEW' ? 'New release' : changeType === 'UPDATE' ? 'Publish updated version' : 'Published · No changes'} · {Number.isSafeInteger(chapter.wordCount) && chapter.wordCount >= 0 ? `${chapter.wordCount.toLocaleString()} ${chapter.wordCount === 1 ? "word" : "words"}` : "Word count unavailable"}</span>
         <span>Content warnings: {chapter.contentWarnings.length ? [...new Set(chapter.contentWarnings.map(displayContentWarning))].join(', ') : 'None'}</span>
         {chapter.disclaimerNote && <span className="[overflow-wrap:anywhere]">Reader-visible author note: <bdi dir="auto" className="[unicode-bidi:plaintext]">{chapter.disclaimerNote}</bdi></span>}
