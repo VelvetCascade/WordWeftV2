@@ -21,7 +21,8 @@ function catalogSynopsis(book: { summary?: unknown; description?: unknown }) {
     const summary = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawSummary) ? manuscriptPlainText(rawSummary)
         : /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(rawSummary) ? manuscriptPlainText(rawSummary.replaceAll('<', '&lt;')) : rawSummary;
     if (summary) return summary;
-    return typeof book.description === 'string' ? excerpt(book.description) : '';
+    // Treat mathematical comparisons as prose while still removing actual formatting.
+    return typeof book.description === 'string' ? excerpt(book.description.replace(/<(?=[\s\d=]|$)/g, '&lt;')) : '';
 }
 
 function catalogDisplayTitle(book: { title?: unknown }) {
