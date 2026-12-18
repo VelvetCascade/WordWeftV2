@@ -98,7 +98,7 @@ const InputField: React.FC<{
     onToggleVisibility?: () => void;
 }> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, emailMaxLength, pasteWarningVersion, onCompleteCodePaste, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
     const [capsLock, setCapsLock] = useState(false);
-    const [pasteWarning, setPasteWarning] = useState<false | 'limit' | 'otp-no-digits'>(false);
+    const [pasteWarning, setPasteWarning] = useState<false | 'limit' | 'otp-no-digits' | 'email-limit'>(false);
     const maxLength = id === 'username' ? 20 : id === 'email' ? emailMaxLength : id.toLowerCase().includes('password') ? 64 : undefined;
     useEffect(() => { setPasteWarning(false); }, [maxLength, pasteWarningVersion]);
     const describe = [extraDescription, helpText ? `${id}-help` : undefined, errorText ? `${id}-error` : '', capsLock && showToggle ? `${id}-caps-lock` : '', pasteWarning ? `${id}-paste-warning` : ''].filter(Boolean).join(' ') || undefined;
@@ -134,11 +134,22 @@ const InputField: React.FC<{
                 className={`w-full h-11 px-4 ${showToggle ? 'pr-16' : ''} rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich`}
                 required={required}
                 minLength={id === 'username' ? 3 : undefined}
-                maxLength={maxLength}
+                maxLength={id === 'email' ? undefined : maxLength}
                 autoComplete={autoComplete ?? (id === 'email' ? 'email' : id === 'username' ? 'username' : id === 'otp' ? 'one-time-code' : id === 'confirmPassword' ? 'new-password' : undefined)}
                 inputMode={id === 'otp' ? 'numeric' : undefined}
                 value={value}
-                onChange={event => { setPasteWarning(false); onChange(event); }}
+                onChange={event => {
+                    const field = event.currentTarget;
+                    // Native email fields hide their selection and otherwise truncate a partial paste.
+                    // Check the complete edit instead, allowing a retained longer address to be shortened.
+                    if (id === 'email' && typeof maxLength === 'number' && field.value.length > maxLength && field.value.length >= value.length) {
+                        setPasteWarning('email-limit');
+                        revealAuthControlStatus(field, `${id}-paste-warning`);
+                        return;
+                    }
+                    setPasteWarning(false);
+                    onChange(event);
+                }}
                 onPaste={id === 'email' || id === 'username' || id === 'otp' || showToggle ? event => {
                     const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
                     // Email inputs do not expose selectionStart on all browsers.
@@ -184,7 +195,7 @@ const InputField: React.FC<{
         {showToggle && <p id={`${id}-caps-lock`} role="status" className={capsLock ? "mt-1 text-sm font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{capsLock ? "Caps Lock is on." : ""}</p>}
         {helpText && <p id={`${id}-help`} className="mt-1 text-xs font-sans leading-relaxed text-text-body dark:text-dark-text-body">{helpText}</p>}
         {errorText && <p id={`${id}-error`} className="ww-account-message error mt-2" role="alert">{errorText}</p>}
-        {pasteWarning && <p id={`${id}-paste-warning`} className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">{pasteWarning === 'otp-no-digits' ? 'Clipboard text has no digits. Your code is unchanged.' : <>Nothing was pasted. {id === 'otp' ? 'Verification codes have six digits.' : `This field allows up to ${maxLength} characters.`}</>}</p>}
+        {pasteWarning && <p id={`${id}-paste-warning`} className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body" role="status">{pasteWarning === 'otp-no-digits' ? 'Clipboard text has no digits. Your code is unchanged.' : pasteWarning === 'email-limit' ? `Email addresses can be up to ${maxLength} characters here. Your email is unchanged.` : <>Nothing was pasted. {id === 'otp' ? 'Verification codes have six digits.' : `This field allows up to ${maxLength} characters.`}</>}</p>}
     </div>
     );
 };

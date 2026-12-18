@@ -689,7 +689,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const unavailableDraftGenre = genresStatus === 'ready' && !genresIncomplete && draftGenre[0] && draftGenre[0] !== selectedGenres[0]
     && !allGenres.some(genre => browseGenreFilterKey(genre) === browseGenreFilterKey(draftGenre[0])) ? draftGenre[0] : '';
   const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreSearchLabels });
-  const genreFeedback = (matchingCount: number, mobile = false) => genresStatus === 'error'
+  const genreListUnavailable = genresStatus === 'error' || (genresStatus === 'ready' && genresIncomplete && !allGenres.length);
+  const genreFeedback = (matchingCount: number, mobile = false) => genreListUnavailable
     ? <div className="my-2"><p role="status" id={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} className="mb-2 text-sm text-text-body dark:text-dark-text-body">{allGenres.length ? 'Missing genres couldn’t be loaded. You can still use the ones shown.' : 'Genre filters couldn’t be loaded.'}</p><button className="ww-recovery-action" type="button" aria-describedby={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} onClick={event => {
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           (mobile ? draftGenreSearchRef.current : sidebarGenreSearchRef.current)?.focus();
@@ -701,7 +702,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       : matchingCount === 0 ? <p data-browse-no-genre-match tabIndex={-1} className="my-2 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{(mobile ? draftGenreSearch : genreSearch).trim()
         ? <>No genres match <bdi dir="auto">“{(mobile ? draftGenreSearch : genreSearch).trim()}”</bdi>{genresIncomplete ? ' among the filters that loaded' : ''}.</>
         : 'No genre filters are available.'}</p> : (mobile ? draftGenreSearch : genreSearch).trim() ? <p className="my-2 text-sm text-text-body dark:text-dark-text-body" role="status">{matchingCount.toLocaleString()} {matchingCount === 1 ? "matching genre" : "matching genres"}</p> : null;
-  const partialGenreRetry = (mobile: boolean) => genresStatus === 'ready' && genresIncomplete && <div className="my-2 text-sm text-text-body dark:text-dark-text-body">
+  const partialGenreRetry = (mobile: boolean) => genresStatus === 'ready' && genresIncomplete && !genreListUnavailable && <div className="my-2 text-sm text-text-body dark:text-dark-text-body">
     <p role="status" id={mobile ? 'browse-mobile-genres-partial' : 'browse-sidebar-genres-partial'}>Some genres couldn’t be shown. You can still select the ones shown.</p>
     <button type="button" className="ww-recovery-action" aria-describedby={mobile ? 'browse-mobile-genres-partial' : 'browse-sidebar-genres-partial'} onClick={event => {
       if (event.detail === 0 && document.activeElement === event.currentTarget) (mobile ? draftGenreSearchRef.current : sidebarGenreSearchRef.current)?.focus({ preventScroll: true });

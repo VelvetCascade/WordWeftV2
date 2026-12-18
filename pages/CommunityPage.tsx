@@ -222,6 +222,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     }
   }, [visibleSuggestedJoin, joining]);
   const membershipRequests = useRef(new Set<string>());
+  const membershipRequestVersions = useRef(new Map<string, number>());
   const membershipViewer = useRef(viewerId);
   const membershipKey = (circleId: string) => JSON.stringify([viewerId ?? null, circleId]);
   const needsMembershipCheck = (circleId: string) => !!membershipChecks[membershipKey(circleId)];
@@ -449,6 +450,8 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   useEffect(() => {
     const controller = new AbortController();
     const keepVisible = feedDirectoryRetry?.partial && feedDirectoryRetry.viewerId === viewerId;
+    const pendingAtStart = new Set(membershipRequests.current);
+    const versionsAtStart = new Map(membershipRequestVersions.current);
     if (!keepVisible) { setLoadingCircles(true); setPartialDirectoryStatus('none'); }
     setError('');
     api.getCircles(controller.signal).then(result => {
@@ -474,6 +477,31 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         return [...retained.values()];
       });
       if (viewerId) {
+        const confirmed = readable.filter(item => {
+          const key = membershipKey(item.id);
+          return membershipChecks[key] && circleMembershipValue(item.joined) !== null
+            && !pendingAtStart.has(key) && !membershipRequests.current.has(key)
+            && versionsAtStart.get(key) === membershipRequestVersions.current.get(key);
+        });
+        if (confirmed.length) {
+          setMembershipChecks(previous => {
+            const next = { ...previous };
+            for (const item of confirmed) delete next[membershipKey(item.id)];
+            return next;
+          });
+          setMembershipErrors(previous => {
+            const next = { ...previous };
+            for (const item of confirmed) delete next[item.id];
+            return next;
+          });
+          setMembershipNotices(previous => {
+            const next = { ...previous };
+            for (const item of confirmed) next[membershipKey(item.id)] = circleMembershipValue(item.joined)
+              ? "Membership refreshed. You’re in this circle."
+              : "Membership refreshed. You’re not in this circle.";
+            return next;
+          });
+        }
         const unchecked = readable.filter(item => circleMembershipValue(item.joined) === null);
         if (unchecked.length) setMembershipChecks(previous => {
           const next = { ...previous };
@@ -543,6 +571,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     const checking = needsMembershipCheck(target.id);
     const requested = !target.joined;
     membershipRequests.current.add(key);
+    membershipRequestVersions.current.set(key, (membershipRequestVersions.current.get(key) ?? 0) + 1);
     if (suggestion) setSuggestedJoinReceipt(null);
     setJoining(previous => [...previous, target.id]);
     setMembershipErrors(previous => ({ ...previous, [target.id]: '' }));

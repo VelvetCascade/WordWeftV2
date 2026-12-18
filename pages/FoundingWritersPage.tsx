@@ -665,7 +665,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         const file = event.currentTarget.files?.[0] ?? null;
                         const error = !file ? '' : file.size === 0 ? 'This chapter file is empty. Choose a file with your chapters.'
                           : file.size > 5 * 1024 * 1024 ? 'This chapter file is over 5 MB. Choose a smaller file.'
-                            : !/\.(pdf|docx|txt)$/i.test(file.name) ? 'Choose a PDF, DOCX or TXT file.' : '';
+                            : file.name.length > 180 ? 'Use a filename of 180 characters or fewer. Rename the chapter file and choose it again.'
+                              : !/\.(pdf|docx|txt)$/i.test(file.name) ? 'Choose a PDF, DOCX or TXT file.' : '';
                         if (error) {
                           const field = event.currentTarget;
                           field.value = '';

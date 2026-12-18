@@ -127,7 +127,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       const viewport = window.visualViewport;
       const mobile = window.matchMedia('(max-width: 767px)').matches;
       const top = (viewport?.offsetTop ?? 0) + (mobile ? 78 : 96);
-      const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - (mobile ? 65 : 12);
+      const viewportBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - (mobile ? 65 : 12);
+      const bar = field.form?.querySelector<HTMLElement>('.ww-settings-savebar.is-dirty');
+      const stickyBar = bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect() : null;
+      const bottom = stickyBar && stickyBar.left < input.right && stickyBar.right > input.left
+        ? Math.min(viewportBottom, stickyBar.top - 8) : viewportBottom;
       const first = error.bottom - label.top <= bottom - top ? label.top : input.top;
       const shift = first < top || error.bottom - first > bottom - top ? first - top : Math.max(0, error.bottom - bottom);
       if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
