@@ -34,6 +34,13 @@
 .account-v2-auth .ww-auth-card button[type='submit']:hover{background:#523221!important}.account-v2-auth button:disabled{cursor:not-allowed;opacity:.55}
 .account-v2-auth .ww-auth-card button[aria-label*='password'],.account-v2-settings button[aria-label*='password']{right:6px;width:44px;height:44px;display:grid;place-items:center}
 .account-v2-auth .ww-auth-card button.text-accent{color:var(--account-umber)!important;min-height:32px}
+@media (pointer: coarse) {
+  .account-v2-auth .ww-auth-card button.ww-auth-forgot-trigger {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .account-v2-auth .ww-account-private-note{color:var(--account-copy)!important;text-align:center!important;font-size:12px!important;margin:32px 0 0!important}
 .ww-account-message{padding:12px 14px;text-align:left!important;border-radius:5px;font-size:13px!important}.ww-account-message.error{color:#a5403b;background:#f7eae7}.ww-account-message.success{color:var(--account-teal);background:var(--account-soft)}
 .account-v2-auth .ww-birthday{gap:8px}.account-v2-auth .ww-birthday button{min-height:48px;border-radius:5px!important;box-shadow:none!important}

@@ -958,7 +958,7 @@ const chapterViews = (count: unknown) => {
     return isChapterMetric(value) ? `${value.toLocaleString()} ${value === 1 ? 'view' : 'views'}` : 'Views unavailable';
 };
 
-const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, chapterNumbersUnconfirmed?: boolean, hasAmbiguousAddress?: boolean, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, chapterNumbersUnconfirmed = false, hasAmbiguousAddress = false, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
+const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: number, chapterTitleShared?: boolean, chapterNumbersUnconfirmed?: boolean, hasAmbiguousAddress?: boolean, canSharePublicly: boolean, isBusy?: boolean, duplicating?: boolean, checkingCopy?: boolean, copyNeedsCheck?: boolean, moving?: boolean, rowActionError?: string, rowActionErrorTitle?: string, movedPosition?: number, onPublishToggle: () => void, onCancelSchedule: () => void, onDelete: () => void, onShare: () => void, onDuplicate: React.MouseEventHandler<HTMLButtonElement>, onMove: (direction: -1 | 1, origin?: HTMLElement | null) => void, canMoveUp: boolean, canMoveDown: boolean, previousChapterTitle?: string, nextChapterTitle?: string, chapterCount: number }> = ({ chapter, bookId, index, chapterTitleShared = false, chapterNumbersUnconfirmed = false, hasAmbiguousAddress = false, canSharePublicly, isBusy = false, duplicating = false, checkingCopy = false, copyNeedsCheck = false, moving = false, rowActionError, rowActionErrorTitle, movedPosition, onPublishToggle, onCancelSchedule, onDelete, onShare, onDuplicate, onMove, canMoveUp, canMoveDown, previousChapterTitle, nextChapterTitle, chapterCount }) => (
     hasAmbiguousAddress || typeof chapter.id !== 'string' || !chapter.id.trim() ? <div className="ww-manage-chapter-card rounded-lg border p-4">
         <p className="text-xs text-text-body dark:text-dark-text-body">{chapterNumbersUnconfirmed ? 'Chapter number unavailable' : `Chapter ${(index + 1).toLocaleString()}`}</p>
         <h4 dir="auto" tabIndex={-1} data-unopenable-chapter-result aria-describedby={`studio-chapter-no-address-${index}`} className="my-1 rounded-sm font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</h4>
@@ -986,7 +986,8 @@ const ChapterListItem: React.FC<{ chapter: Chapter, bookId: string, index: numbe
             </div>
         </div>
         <span className="ww-manage-chapter-reads">{chapter.status === 'published' ? chapterViews(chapter.viewCount) : chapter.status === 'draft' || chapter.status === 'scheduled' ? 'Private' : 'Visibility unavailable'}</span>
-        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}`}>
+        <DisclosureMenu className="ww-manage-chapter-menu" contentClassName="ww-manage-chapter-actions" label={`Actions for ${chapterTitleShared ? `Chapter ${(index + 1).toLocaleString()}: ` : ''}${chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}`}>
+            {chapterTitleShared && <p className="rounded-sm border-b px-3 py-2 text-xs font-semibold text-[var(--studio-ink)] [overflow-wrap:anywhere]">Chapter {(index + 1).toLocaleString()}: <bdi dir="auto">{chapterRowTitle(chapter, index, chapterNumbersUnconfirmed)}</bdi></p>}
             <a
                 href={`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(chapter.id.trim())}/edit`}
                 className="flex items-center justify-center flex-1 sm:flex-none gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-text-body dark:text-dark-text-body"
@@ -1331,6 +1332,14 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 || (canVerifyChapterOrder && searchedChapterNumber === index + 1));
     const chapterStatusUnavailable = (chapter: Chapter) => chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled';
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
+    const chapterTitleKey = (chapter: Chapter, index: number) => chapterRowTitle(chapter, index, false).normalize('NFC').toLowerCase();
+    const chapterTitleCounts = new Map<string, number>();
+    if (canVerifyChapterOrder) {
+        book?.chapters.forEach((chapter, index) => {
+            const key = chapterTitleKey(chapter, index);
+            chapterTitleCounts.set(key, (chapterTitleCounts.get(key) ?? 0) + 1);
+        });
+    }
     const canExpandChapterSearch = !!chapterQuery && chapterFilter !== 'all' && chaptersMatchingSearch.length > 0;
     useEffect(() => {
         if (!book || activeTab !== 'chapters' || !isManageChapterRoute(bookId)) return;
@@ -2008,6 +2017,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                     bookId={book.id}
                                     canSharePublicly={isBookPublished}
                                     index={index} chapterNumbersUnconfirmed={!canVerifyChapterOrder}
+                                    chapterTitleShared={canVerifyChapterOrder && (chapterTitleCounts.get(chapterTitleKey(chapter, index)) ?? 0) > 1}
                                     previousChapterTitle={index > 0 ? chapterRowTitle(book.chapters[index - 1], index - 1) : undefined}
                                     nextChapterTitle={index + 1 < book.chapters.length ? chapterRowTitle(book.chapters[index + 1], index + 1) : undefined}
                                     isBusy={pendingAction !== null}

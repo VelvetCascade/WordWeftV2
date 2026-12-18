@@ -275,7 +275,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     formRef.current?.querySelector<HTMLButtonElement>(`[data-post-format="${pending.type}"]`)?.focus();
   }, [draft.type, draft.circleId]);
   const [linkedChoice, setLinkedChoice] = useState<{ choice: AttachmentChoice; type: PostType } | null>(null);
-  const [attachmentNotice, setAttachmentNotice] = useState('');
+  const [attachmentNotice, setAttachmentNotice] = useState<{ title: string; next: string } | null>(null);
   const attachedStoryHeading = useRef<HTMLElement>(null);
   const recoveredContextFocus = useRef<{ target: 'story' | 'circle'; id: string; trigger: HTMLButtonElement } | null>(null);
   useLayoutEffect(() => {
@@ -371,9 +371,10 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     const incompatible = attachment && (
       (type === 'RELEASE' && !attachment.owned) || (type === 'RECOMMENDATION' && attachment.owned)
     );
-    setAttachmentNotice(incompatible
-      ? `“${attachment.title}” was removed. ${type === 'RELEASE' ? 'Choose one of your published stories for a Release.' : 'Choose a published story by another author for a Recommendation.'}`
-      : '');
+    setAttachmentNotice(incompatible ? {
+      title: readableAttachmentTitle(attachment.title),
+      next: type === 'RELEASE' ? 'Choose one of your published stories for a Release.' : 'Choose a published story by another author for a Recommendation.',
+    } : null);
     patch(incompatible ? { circleId, type, attachment: null, chapterId: undefined } : { circleId, type });
   };
   const reviewFirstIssue = () => {
@@ -530,7 +531,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             pendingFormatFocus.current = { type: formatHelp, trigger: event.currentTarget };
           }
           changeFormat(formatHelp, circle.id); setFormatHelp(null);
-        }}>Use {circle.name}</button>)}</div></div>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
+        }}>Use {circle.name}</button>)}</div></div>}{attachmentNotice && <p className="community-muted [overflow-wrap:anywhere]" role="status">“<bdi dir="auto">{attachmentNotice.title}</bdi>” was removed. {attachmentNotice.next}</p>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
       <div className="community-field">
         <label htmlFor={titleInputId}>Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}</label>
         <input dir="auto" id={titleInputId} value={draft.title} maxLength={POST_TITLE_LIMIT}
@@ -681,7 +682,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             const context = storyContexts.get(item.bookId);
             return <button key={item.bookId} type="button" role="option" tabIndex={attachmentOption === index ? 0 : -1} onFocus={() => setAttachmentOption(index)} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2" aria-selected={draft.attachment?.bookId === item.bookId} onClick={() => {
             didChooseInitialAttachment.current = true;
-            setAttachmentNotice('');
+            setAttachmentNotice(null);
             setLinkedChoice(null);
             setPickedStoryContext(context ? { bookId: item.bookId, detail: context } : null);
             const sameStoryChapter = draft.attachment?.bookId === item.bookId
@@ -705,7 +706,6 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             setLinkedChoice(null);
           }}>Use <bdi dir="auto">{readableAttachmentTitle(differingLinkedChoice.title)}</bdi> instead</button>
         </div>}
-        {attachmentNotice && <p className="community-muted" role="status">{attachmentNotice}</p>}
         {draft.attachment && <div className="community-attached-summary"><span><strong ref={attachedStoryHeading} dir="auto" tabIndex={-1} className="rounded-sm text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{readableAttachmentTitle(draft.attachment.title)}</strong><small>Attached to this post</small>{attachedStoryContext && <small className="block [overflow-wrap:anywhere]">{attachmentContextLabel(attachedStoryContext)}</small>}</span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
         {chapterAttachment && <>
           <label className="community-field">Chapter (optional)<select ref={chapterChoice} value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : undefined}

@@ -555,9 +555,11 @@ const CommentDrawer: React.FC<{
     onSignInToComment?: (commentId?: string) => void;
     scope: DiscussionScope;
     initialCommentId?: string | null;
+    returnedAuthorHref?: string | null;
+    onLeavingForAuthor?: (commentId: string, href: string) => void;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsPartial, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, passageCount, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId }) => {
+}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsPartial, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, passageCount, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId, returnedAuthorHref, onLeavingForAuthor }) => {
     const [missingPassageCommentId, setMissingPassageCommentId] = useState<string | null>(null);
     useEffect(() => { setMissingPassageCommentId(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -708,12 +710,16 @@ const CommentDrawer: React.FC<{
             // Default Close focus means the reader is still waiting. Leave a
             // deliberately focused scope, composer, or existing thread alone.
             if (active && dialog?.contains(active) && active !== dialog && active !== discussionCloseButton.current && active !== target) return;
-            target.tabIndex = -1;
-            target.scrollIntoView({ block: 'center' });
-            target.focus({ preventScroll: true });
+            const returnedLink = returnedAuthorHref
+                ? Array.from(target.querySelectorAll<HTMLAnchorElement>('a.reader-comment-profile-link[href]'))
+                    .find(link => link.getAttribute('href') === returnedAuthorHref) : null;
+            const destination = returnedLink ?? target;
+            if (!returnedLink) target.tabIndex = -1;
+            destination.scrollIntoView({ block: 'center' });
+            destination.focus({ preventScroll: true });
         });
         return () => cancelAnimationFrame(frame);
-    }, [isOpen, chapterKey, initialCommentId, commentsLoading, missingLinkedComment, comments]);
+    }, [isOpen, chapterKey, initialCommentId, returnedAuthorHref, commentsLoading, missingLinkedComment, comments]);
     if (!present) return null;
 
     const scopedComments = discussionComments(visibleComments, scope, paragraphIndex);
@@ -772,6 +778,14 @@ const CommentDrawer: React.FC<{
                 data-discussion-scroll={scrollWholeDiscussion ? 'whole' : undefined}
                 ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-thread-title" aria-describedby="reader-thread-chapter"
                 onClick={e => e.stopPropagation()}
+                onClickCapture={event => {
+                    if (!onLeavingForAuthor || event.defaultPrevented || event.detail !== 0 || event.button !== 0
+                        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
+                    const link = event.target.closest<HTMLAnchorElement>('a.reader-comment-profile-link[href]');
+                    const commentId = link?.closest<HTMLElement>('[data-comment-id]')?.dataset.commentId;
+                    const href = link?.getAttribute('href');
+                    if (commentId && href) { event.preventDefault(); onLeavingForAuthor(commentId, href); }
+                }}
             >
                 <div className="p-4 border-b border-gray-200 dark:border-dark-border flex justify-between items-center gap-3 bg-gray-50 dark:bg-dark-surface-alt">
                     <div className="min-w-0">
@@ -1122,6 +1136,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [quietControls, setQuietControls] = useState(() => readOptionalValue('ww_reader_quiet_controls') === 'true');
     const [canSaveQuietControls, setCanSaveQuietControls] = useState(true);
     const [discussionCommentId, setDiscussionCommentId] = useState<string | null>(null);
+    const [discussionReturnedAuthorHref, setDiscussionReturnedAuthorHref] = useState<string | null>(null);
     const [unavailableDiscussionPassage, setUnavailableDiscussionPassage] = useState<{ bookId: string; chapterId: string; commentId: string } | null>(null);
     const [discussionScope, setDiscussionScope] = useState<DiscussionScope>('all');
     const [isPassageToolsOpen, setIsPassageToolsOpen] = useState(false);
@@ -2597,6 +2612,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const openCommentDrawer = (index: number | null, scope: DiscussionScope = index === null ? 'all' : 'passage', targetCommentId: string | null = null) => {
+        setDiscussionReturnedAuthorHref(null);
         setDiscussionCommentId(targetCommentId);
         setDiscussionScope(scope);
         setActiveParagraphIndex(index);
@@ -3259,6 +3275,27 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         });
         return () => { active = false; };
     }, [book?.id, selectedChapterId, characterContext, characterLoadAttempt]);
+    useEffect(() => {
+        if (chapterContent?.access !== 'FULL' || !isCurrentHistoryTraversal() || isDisclaimerOpen
+            || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftReaderDiscussionAuthorReturn;
+        if (!saved || saved.entry !== state.wordWeftEntryId || saved.path !== routePath()
+            || saved.bookId !== bookId || saved.chapterId !== chapterContent.chapterId) return;
+        updateHistoryState({ wordWeftReaderDiscussionAuthorReturn: undefined });
+        if (typeof saved.commentId !== 'string' || typeof saved.href !== 'string'
+            || (saved.scope !== 'all' && saved.scope !== 'chapter' && saved.scope !== 'passage')) return;
+        const active = document.activeElement;
+        if (active && active !== document.body && active !== chapterHeadingRef.current && active.id !== 'main-content') return;
+        const origin = Number.isSafeInteger(saved.origin) && saved.origin >= 0 ? saved.origin : null;
+        readerEntryQueryRef.current = null;
+        setDiscussionReturnedAuthorHref(saved.href);
+        setDiscussionCommentId(saved.commentId);
+        setDiscussionScope(saved.scope);
+        setActiveParagraphIndex(saved.scope === 'passage' ? origin : null);
+        setDiscussionOriginPassage(origin);
+        setIsCommentDrawerOpen(true);
+    }, [bookId, chapterContent?.chapterId, chapterContent?.access, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
     useEffect(() => {
         if (!chapterContent || chapterContent.access === 'AUTH_REQUIRED' || isDisclaimerOpen
             || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
@@ -4414,13 +4451,22 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
             {chapterContent.access === 'FULL' ? <CommentDrawer
                 isOpen={isCommentDrawerOpen}
-                onClose={() => { setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null); }}
+                onClose={() => { setIsCommentDrawerOpen(false); setDiscussionReturnedAuthorHref(null); setActiveParagraphIndex(null); setDiscussionOriginPassage(null); }}
                 comments={comments}
                 visibleComments={visibleComments}
                 passageCount={isEmptyFullChapter ? undefined : passageTexts.length}
                 viewerId={currentUser?.id}
                 scope={discussionScope}
                 initialCommentId={discussionCommentId}
+                returnedAuthorHref={discussionReturnedAuthorHref}
+                onLeavingForAuthor={(commentId, href) => {
+                    const entry = readHistoryState().wordWeftEntryId;
+                    if (entry) updateHistoryState({ wordWeftReaderDiscussionAuthorReturn: {
+                        entry, path: routePath(), bookId: book.id, chapterId: chapter.id,
+                        scope: discussionScope, origin: discussionOriginPassage, commentId, href,
+                    } });
+                    navigatePath(href);
+                }}
                 onScopeChange={scope => { setDiscussionScope(scope); setActiveParagraphIndex(scope === 'passage' ? discussionOriginPassage : null); }}
                 onReturnToPassage={index => {
                     if (!document.getElementById(`paragraph-${index}`)) return false;

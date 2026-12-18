@@ -453,3 +453,14 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     overflow-wrap: anywhere;
   }
 }
+
+/* A touch tablet uses the same author target as the phone story cards. */
+@media (min-width: 601px) and (pointer: coarse) {
+  .ww-catalog-grid .ww-book-card .ww-book-info > p > a[href^="/author/"] {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+  }
+}
