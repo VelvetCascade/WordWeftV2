@@ -70,10 +70,21 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string; markerId?:
                         // An auto-dismissed note must not move a reader back to its hidden marker.
                         const top = viewport.y + padding.top + 12;
                         const bottom = viewport.y + viewport.height - padding.bottom;
-                        const visible = [...reader.querySelectorAll<HTMLElement>('.reader-copy .reader-comment-block')].find(block => {
+                        let visible: HTMLElement | undefined;
+                        let partial: HTMLElement | undefined;
+                        for (const block of reader.querySelectorAll<HTMLElement>('.reader-copy .reader-comment-block')) {
                             const bounds = block.getBoundingClientRect();
-                            return bounds.top >= top && bounds.bottom <= bottom && bounds.height > 0;
-                        });
+                            const overlap = Math.min(bounds.bottom, bottom) - Math.max(bounds.top, top);
+                            if (bounds.height <= 0 || overlap < Math.min(24, bounds.height)
+                                || block.closest('details:not([open])') || getComputedStyle(block).visibility !== 'visible') continue;
+                            if (bounds.top >= top && bounds.bottom <= bottom) {
+                                visible = block;
+                                break;
+                            }
+                            partial ??= block;
+                        }
+                        // A long paragraph can span the entire window.
+                        visible ??= partial;
                         if (visible) {
                             if (!visible.hasAttribute('tabindex')) visible.tabIndex = -1;
                             visible.focus({ preventScroll: true });

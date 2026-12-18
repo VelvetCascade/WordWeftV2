@@ -27,6 +27,8 @@ const readableComment = (comment: CommunityComment, postId: string) => !!comment
   && comment.postId === postId && typeof comment.body === 'string';
 
 type CommentRecovery = { body: string; startedAt: number; knownIds: ReadonlySet<string>; cursor?: string; seenCursors: Set<string>; incomplete: boolean };
+type ReplyDraftSession = { text?: string; recovery?: CommentRecovery | null; pending?: boolean };
+
 const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: string; replyAuthor?: string; knownCommentIds: ReadonlySet<string>; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void; replyDraft?: string; onReplyDraftChange?: (value: string) => void; initialRecovery?: CommentRecovery | null; onRecoveryChange?: (value: CommentRecovery | null) => void }> = ({ postId, parentId, threadRootId, replyAuthor, knownCommentIds, onAdded, onCancel, onPendingChange, replyDraft = "", onReplyDraftChange, initialRecovery = null, onRecoveryChange }) => {
   const { user, requireAuth } = useCommunitySession();
   const [body, setBody] = useState(replyDraft);
@@ -156,15 +158,13 @@ const readLinkedComment = () => {
   catch { return null; }
 };
 
-const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; knownCommentIds: ReadonlySet<string>; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment, replyToName?: string) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean; linked?: boolean; loadingEarlier?: boolean; onLookForParent?: (trigger?: HTMLButtonElement) => void }> = ({ comment, post, knownCommentIds, onUpdate, onAdded, orphan, parentLoaded, hasMore, linked, loadingEarlier, onLookForParent }) => {
+const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; knownCommentIds: ReadonlySet<string>; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment, replyToName?: string) => void; replyDraft?: ReplyDraftSession; onReplyDraftChange: (id: string, patch: ReplyDraftSession) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean; linked?: boolean; loadingEarlier?: boolean; onLookForParent?: (trigger?: HTMLButtonElement) => void }> = ({ comment, post, knownCommentIds, onUpdate, onAdded, replyDraft, onReplyDraftChange, orphan, parentLoaded, hasMore, linked, loadingEarlier, onLookForParent }) => {
   const { user, requireAuth, requireAuthWithReturn } = useCommunitySession();
   const [reply, setReply] = useState(false);
-  const [replyPending, setReplyPending] = useState(false);
-  const [draft, setDraft] = useState<{ viewerId?: string; text: string } | null>(null);
-  const ownDraft = draft?.viewerId === user?.id ? draft?.text || "" : "";
+  const replyPending = !!replyDraft?.pending;
+  const ownDraft = replyDraft?.text ?? "";
   const commentText = readableCommentText(comment.body);
-  const [replyRecovery, setReplyRecovery] = useState<{ viewerId?: string; value: CommentRecovery | null } | null>(null);
-  const ownReplyRecovery = replyRecovery?.viewerId === user?.id ? replyRecovery?.value : null;
+  const ownReplyRecovery = replyDraft?.recovery ?? null;
   const replyButton = useRef<HTMLButtonElement>(null);
   const replyComposer = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -287,10 +287,10 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
     {!reply && !!ownDraft.trim() && <div>
       <p role="status" className="community-muted">Unsent reply kept on this page.</p>
       <button type="button" className="community-button min-h-11" onClick={event => {
-        setDraft({ viewerId: user?.id, text: '' });
+        onReplyDraftChange(comment.id, { text: '' });
         if (event.detail === 0) focusReplyButton();
       }}>Discard unsent reply</button>
-    </div>}{reply && canReply && <div ref={replyComposer}><CommentForm key={user?.id || "guest"} replyDraft={ownDraft} onReplyDraftChange={text => setDraft({ viewerId: user?.id, text })} initialRecovery={ownReplyRecovery} onRecoveryChange={value => setReplyRecovery({ viewerId: user?.id, value })} postId={post.id} knownCommentIds={knownCommentIds} parentId={communityReplyTargetId(comment)} threadRootId={comment.parentCommentId || undefined} replyAuthor={replyAuthorName} onAdded={added => onAdded(added, replyAuthorName)} onCancel={closeReply} onPendingChange={setReplyPending} /></div>}
+    </div>}{reply && canReply && <div ref={replyComposer}><CommentForm key={user?.id || "guest"} replyDraft={ownDraft} onReplyDraftChange={text => onReplyDraftChange(comment.id, { text })} initialRecovery={ownReplyRecovery} onRecoveryChange={recovery => onReplyDraftChange(comment.id, { recovery })} postId={post.id} knownCommentIds={knownCommentIds} parentId={communityReplyTargetId(comment)} threadRootId={comment.parentCommentId || undefined} replyAuthor={replyAuthorName} onAdded={added => onAdded(added, replyAuthorName)} onCancel={closeReply} onPendingChange={pending => onReplyDraftChange(comment.id, { pending })} /></div>}
     <ReportModal isOpen={report} onClose={() => setReport(false)} targetType="COMMUNITY_COMMENT" targetId={comment.id} targetTitle={replyAuthorName ? `Comment by ${replyAuthorName}` : 'Community comment'} />
     {action && <CommunityModal title={`${action === 'DELETE' ? 'Delete' : action === 'REMOVE' ? 'Remove' : 'Restore'} this comment?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirm}>{commentText && <blockquote className="border-s-2 border-accent ps-3 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]" dir="auto">{readerPassageExcerpt(commentText, 240)}</blockquote>}<p>{action === 'DELETE' ? 'The comment text will be deleted. Replies remain in the conversation.' : action === 'REMOVE' ? 'Readers will no longer see this comment. Moderators can still review it.' : 'Readers will be able to see this comment again.'}</p>{action !== 'DELETE' && <><label className="community-field">Reason<textarea dir="auto" value={reason} readOnly={pending} aria-describedby={[pending && pendingReasonId, reasonPasteExcess > 0 && reasonPasteId].filter(Boolean).join(' ') || undefined} maxLength={COMMENT_MODERATION_REASON_LENGTH} required={action === 'REMOVE'} aria-keyshortcuts={reasonPasteExcess > 0 ? 'Escape' : undefined} onKeyDown={event => {
       if (!reasonPasteExcess || event.key !== 'Escape' || event.defaultPrevented
@@ -323,7 +323,25 @@ const atLinkedCommentEntry = (active: Element | null) => !active || active === d
 export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (delta: number) => void }> = ({ post, onCountChange }) => {
   const rawLock: unknown = post.locked;
   const postLocked = rawLock === true || rawLock === 'true';
+  const { user } = useCommunitySession();
   const [comments, setComments] = useState<CommunityComment[]>([]);
+  // A reply can move from a standalone card into a newly loaded thread.
+  // Keep its draft by comment ID, not by the card instance React remounts.
+  const replyDraftScope = JSON.stringify([post.id, user?.id]);
+  const currentReplyDraftScope = useRef(replyDraftScope);
+  currentReplyDraftScope.current = replyDraftScope;
+  const [replyDrafts, setReplyDrafts] = useState<{ scope: string; items: Map<string, ReplyDraftSession> } | null>(null);
+  const visibleReplyDrafts = replyDrafts?.scope === replyDraftScope ? replyDrafts.items : null;
+  const updateReplyDraft = (id: string, patch: ReplyDraftSession) => {
+    if (currentReplyDraftScope.current !== replyDraftScope) return;
+    setReplyDrafts(previous => {
+      const items = new Map(previous?.scope === replyDraftScope ? previous.items : undefined);
+      const updated = { ...items.get(id), ...patch };
+      if (updated.text || updated.recovery || updated.pending) items.set(id, updated);
+      else items.delete(id);
+      return { scope: replyDraftScope, items };
+    });
+  };
   const [postedComment, setPostedComment] = useState<{ id: string; viewerId?: string; replyToName?: string } | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -348,7 +366,6 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const generation = useRef(0);
   const loadedCursors = useRef(new Set<string>());
   const initialRead = useRef<{ postId: string; viewerId?: string; added: Map<string, CommunityComment> } | null>(null);
-  const { user } = useCommunitySession();
   useEffect(() => {
     const controller = new AbortController(); generation.current += 1;
     const request = { postId: post.id, viewerId: user?.id, added: new Map<string, CommunityComment>() };
@@ -575,7 +592,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     {linkedId && !loading && !error && !linkedComment && <p ref={linkedCommentStatus} tabIndex={-1} className="community-locked-note focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">
       {cursor ? <>The linked comment may be further down. <button type="button" className="community-button min-h-11 aria-disabled:cursor-wait" data-seek-linked-comment aria-disabled={more || undefined} aria-busy={more || undefined} onClick={event => void loadMore(event.detail === 0 ? event.currentTarget : undefined)}>{more ? 'Looking for the linked comment…' : 'Keep looking for the linked comment'}</button></> : incompleteComments ? 'Some comments couldn’t be shown, so WordWeft couldn’t confirm whether the linked comment is here.' : 'The linked comment is not available in this discussion.'}
     </p>}
-    {loading && !keepingVisibleComments ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} linked={group.root === linkedComment} post={post} knownCommentIds={loadedCommentIds} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} loadingEarlier={more} onLookForParent={group.orphan && cursor && !error ? loadMore : undefined} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} linked={comment === linkedComment} post={post} knownCommentIds={loadedCommentIds} onUpdate={update} onAdded={added} orphan={comment.parentCommentId !== group.root.id} parentLoaded={!!comment.parentCommentId && loadedCommentIds.has(comment.parentCommentId)} />)}</div>}</div>)}
+    {loading && !keepingVisibleComments ? <CommunityLoading /> : groupComments(comments).map(group => <div className="community-comment-thread" key={group.root.id}><CommentItem comment={group.root} replyDraft={visibleReplyDrafts?.get(group.root.id)} onReplyDraftChange={updateReplyDraft} linked={group.root === linkedComment} post={post} knownCommentIds={loadedCommentIds} onUpdate={update} onAdded={added} orphan={group.orphan} parentLoaded={!!group.root.parentCommentId && loadedCommentIds.has(group.root.parentCommentId)} hasMore={!!cursor} loadingEarlier={more} onLookForParent={group.orphan && cursor && !error ? loadMore : undefined} />{group.replies.length > 0 && <div className="community-replies">{group.replies.map(comment => <CommentItem key={comment.id} comment={comment} replyDraft={visibleReplyDrafts?.get(comment.id)} onReplyDraftChange={updateReplyDraft} linked={comment === linkedComment} post={post} knownCommentIds={loadedCommentIds} onUpdate={update} onAdded={added} orphan={comment.parentCommentId !== group.root.id} parentLoaded={!!comment.parentCommentId && loadedCommentIds.has(comment.parentCommentId)} />)}</div>}</div>)}
     {commentPageNotice && <p role="status" className="community-muted">{commentPageNotice}</p>}
     {partialRetrySucceeded && !incompleteComments && <p ref={partialRetryReceipt} tabIndex={-1} role="status" className="community-muted mt-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Comments refreshed.</p>}
     {incompleteComments && <div className="community-muted">

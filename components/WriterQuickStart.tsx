@@ -128,7 +128,13 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
     const guideBook = currentUser.writtenBooks?.find(candidate => candidate.chapters.some(chapter => chapter.status === 'draft'))
         || currentUser.writtenBooks?.[0];
     const guideBookTitle = typeof guideBook?.title === 'string' && guideBook.title.trim() ? guideBook.title : 'Untitled story';
-    const linkedChapters = (guideBook?.chapters ?? []).filter(chapter => typeof chapter?.id === 'string' && chapter.id.trim() && chapter.id.trim() !== 'new');
+    const chapterAddress = (value: unknown) => typeof value === 'string' && value.trim() !== 'new' ? value.trim() : '';
+    const chapterAddresses = new Map<string, number>();
+    for (const chapter of guideBook?.chapters ?? []) {
+        const address = chapterAddress(chapter?.id);
+        if (address) chapterAddresses.set(address, (chapterAddresses.get(address) ?? 0) + 1);
+    }
+    const linkedChapters = (guideBook?.chapters ?? []).filter(chapter => chapterAddresses.get(chapterAddress(chapter?.id)) === 1);
     const guideChapter = linkedChapters.find(chapter => chapter.status === 'draft')
         || linkedChapters.find(chapter => chapter.status === 'published') || linkedChapters[0];
     const guideChapterLinkUnavailable = !!guideBook?.chapters.length && !guideChapter;

@@ -70,7 +70,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-chart-day { height:100%; display:flex; flex-direction:column; align-items:center; gap:10px; }
 .ac-chart-bars { flex:1; width:100%; display:flex; align-items:end; justify-content:center; gap:4px; min-height:0; }
 .ac-bar { width:min(38%,26px); border-radius:4px 4px 0 0; min-height:3px; }
-.ac-chart-day>span { color:#82736a; font-size:10px; line-height:1; padding-bottom:8px; }
+.ac-chart-day>span { color:var(--ac-copy); font-size:10px; line-height:1; padding-bottom:8px; }
 .ac-queue-row { display:flex; align-items:center; width:100%; gap:12px; min-height:80px; padding:15px 2px; border:0; background:none; color:var(--ac-ink); border-top:1px solid var(--ac-line); text-align:left; cursor:pointer; }
 .ac-queue-row:hover { color:var(--ac-accent); }
 .ac-queue-row>span:nth-child(2) { flex:1; min-width:0; }
