@@ -97,8 +97,9 @@ const readCatalogJourney = (genre: string | null): CatalogJourney => {
 const listCardGenreNames = (genres: Book['genres']) =>
   searchGenreCatalog((Array.isArray(genres) ? genres : []).map(genre => genre.trim()), [], '');
 
-const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onClick }) => {
+const BookListItem: React.FC<{ book: Book; onClick: () => void; showTotalViews: boolean }> = ({ book, onClick, showTotalViews }) => {
   const rawRating: unknown = book.rating;
+  const totalViews = browseCount(book.viewCount);
   const reviewCount = browseCount(book.reviewsCount);
   const statusKey = typeof book.readingStatus === 'string' ? book.readingStatus.trim().toLowerCase() : '';
   const storyStatus = statusKey === 'completed' ? 'Completed'
@@ -134,6 +135,9 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void }> = ({ book, onC
           {!Number.isSafeInteger(reviewCount) ? <span>Review count unavailable</span>
             : <span>{reviewCount.toLocaleString()} {reviewCount === 1 ? 'review' : 'reviews'}</span>}
         </>}
+        {showTotalViews && <span className="min-w-0 [overflow-wrap:anywhere]">{Number.isSafeInteger(totalViews)
+          ? `${totalViews.toLocaleString()} total ${totalViews === 1 ? 'view' : 'views'}`
+          : 'Total views unavailable'}</span>}
       </div>
       <p dir="auto" className="text-sm text-text-body dark:text-dark-text-body line-clamp-2 mb-4 [overflow-wrap:anywhere]">{[book.summary, book.description].map(value => typeof value === "string" ? plainText(value.replace(/<(?=[\s\d=]|$)/g, '&lt;')) : "").find(Boolean) || "No synopsis available."}</p>
       <a href={`/book/${encodeURIComponent(book.id)}`} tabIndex={-1} aria-hidden="true" className="font-sans font-semibold text-sm text-accent dark:text-[var(--ww-brand)] hover:underline">Open story <span aria-hidden="true">→</span></a>
@@ -1117,7 +1121,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         ) : (
           <div ref={catalogResults} onClickCapture={rememberVisitedStory} className="flex flex-col gap-6">
             {books.map(book => (
-              <BookListItem key={book.id} book={book} onClick={() => openStoryFromCardBody(book.id)} />
+              <BookListItem key={book.id} book={book} showTotalViews={sortOption === 'most_viewed'} onClick={() => openStoryFromCardBody(book.id)} />
             ))}
           </div>
         )}

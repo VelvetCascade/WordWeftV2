@@ -100,7 +100,13 @@ function readDismissed(): Set<string> {
     }
 }
 
+export interface ReaderCoachVisit {
+    session: number | null;
+    presented: Set<string>;
+}
+
 interface ReaderDiscoveryCoachProps {
+    visit?: ReaderCoachVisit;
     getMentionAvailability?: () => boolean | null;
     hasSpoilers?: boolean;
     hasFullChapterActions?: boolean;
@@ -109,6 +115,7 @@ interface ReaderDiscoveryCoachProps {
 }
 
 export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
+    visit,
     getMentionAvailability,
     hasSpoilers = false,
     hasFullChapterActions = true,
@@ -116,7 +123,8 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
     paused = false,
 }) => {
     const [activeNudge, setActiveNudge] = useState<CoachNudge | null>(null);
-    const session = useRef<number | null>(null);
+    const standaloneVisit = useRef<ReaderCoachVisit>({ session: null, presented: new Set() });
+    const readingVisit = visit ?? standaloneVisit.current;
     const showingTip = useRef<string | null>(null);
     const sessionNudges = useRef<CoachNudge[]>([]);
     const focusedTip = useRef<string | null>(null);
@@ -130,18 +138,18 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
     const reduceMotion = useReducedMotion();
 
     useEffect(() => {
-        // Effect replay restarts timers for the same mount. A real remount starts
-        // the next reading session, capped once all discovery sessions are over.
-        if (session.current === null) {
-            session.current = Math.min(readSession() + 1, COMPLETED_SESSION);
-            writeOptionalTip(STORAGE_KEY, String(session.current));
-            dismissed.current = readDismissed();
+        // A new Reader visit advances discovery; loading the next chapter
+        // can remount just the coach without starting another visit.
+        if (readingVisit.session === null) {
+            readingVisit.session = Math.min(readSession() + 1, COMPLETED_SESSION);
+            writeOptionalTip(STORAGE_KEY, String(readingVisit.session));
         }
+        dismissed.current = readDismissed();
 
-        // Filter nudges for current session
+        // Filter nudges for current session.
         sessionNudges.current = NUDGES.filter(n => {
-            if (n.session !== session.current) return false;
-            if (dismissed.current.has(n.id)) return false;
+            if (n.session !== readingVisit.session) return false;
+            if (dismissed.current.has(n.id) || readingVisit.presented.has(n.id)) return false;
             if (!hasFullChapterActions && (n.id === 'paragraph-comment' || n.id === 'chapter-like')) return false;
             if (n.requiresFeature === 'spoilers' && !hasSpoilers) return false;
             return true;
@@ -173,6 +181,7 @@ export const ReaderDiscoveryCoach: React.FC<ReaderDiscoveryCoachProps> = ({
                     timers.push(window.setTimeout(showWhenSafe, 500));
                     return;
                 }
+                readingVisit.presented.add(nudge.id);
                 showingTip.current = nudge.id;
                 setActiveNudge(nudge);
                 const hideWhenSafe = () => {

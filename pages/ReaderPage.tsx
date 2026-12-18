@@ -19,7 +19,7 @@ import { CharacterPreview } from '../components/CharacterPreview';
 import { SpoilerReveal, soleSpoilerInLink } from '../components/SpoilerReveal';
 import { MoodAtmosphere } from '../components/MoodAtmosphere';
 import { readAtmosphereIntensity, type AtmosphereIntensity } from '../utils/atmosphere';
-import { ReaderDiscoveryCoach } from '../components/ReaderDiscoveryCoach';
+import { ReaderDiscoveryCoach, type ReaderCoachVisit } from '../components/ReaderDiscoveryCoach';
 import { readerFootnoteNumber } from '../utils/readerFootnoteNumber';
 import { FootnoteTooltip } from '../components/FootnoteTooltip';
 import { ShareModal } from '../components/ShareModal';
@@ -916,6 +916,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [isLoading, setIsLoading] = useState(true);
     const [isChapterLoading, setIsChapterLoading] = useState(false);
     const [chapterContentAttempt, setChapterContentAttempt] = useState(0);
+    const discoveryCoachVisit = useRef<ReaderCoachVisit>({ session: null, presented: new Set() });
     type PreviewAccessRequest = { bookId: string; chapterId: string; userId: string; attempt: number };
     const previewAccessRequest = useRef<PreviewAccessRequest | null>(null);
     const [previewAccessStatus, setPreviewAccessStatus] = useState<(PreviewAccessRequest & { phase: 'checking' | 'retry' }) | null>(null);
@@ -3881,6 +3882,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {/* Contextual Reader Onboarding */}
             {chapterContent.access !== 'AUTH_REQUIRED' ? (
                 <ReaderDiscoveryCoach
+                    visit={discoveryCoachVisit.current}
                     signedIn={!!currentUser}
                     hasFullChapterActions={chapterContent.access === "FULL"}
                     paused={isFocusMode || preferencesPresent || contentsPresent || morePresent || isPassageToolsOpen}

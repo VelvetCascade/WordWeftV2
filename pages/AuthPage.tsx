@@ -1038,11 +1038,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         }}>Continue to sign in</button>
                     ) : <form onSubmit={handleAuthAction} onInvalid={event => {
                         const field = authEmailInput.current;
-                        if (view !== 'forgot' || !field || event.target !== field || !field.validity.valueMissing) return;
+                        if (!field || event.target !== field) return;
+                        const invalidFormat = field.validity.typeMismatch && (view !== 'signup' || usernameInput.current?.validity.valid !== false);
+                        const missingResetAddress = view === 'forgot' && field.validity.valueMissing;
+                        if (!invalidFormat && !missingResetAddress) return;
                         event.preventDefault();
-                        setResetEmailMissing(true);
-                        field.focus({ preventScroll: true });
-                        revealAuthControlStatus(field, 'email-error');
+                        setAuthEmailFormatInvalid(invalidFormat);
+                        setResetEmailMissing(missingResetAddress);
+                        // Native validation can move focus to a later invalid field.
+                        // Reveal this first error after the browser has finished that pass.
+                        requestAnimationFrame(() => {
+                            if (!field.isConnected || !field.validity.typeMismatch && !field.validity.valueMissing) return;
+                            field.focus({ preventScroll: true });
+                            revealAuthControlStatus(field, 'email-error');
+                        });
                     }} className={isLoading ? 'opacity-60' : ''} aria-busy={isLoading}>
                         <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
