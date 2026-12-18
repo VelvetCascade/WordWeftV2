@@ -938,10 +938,13 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     </section>
                 </dialog>}
                 {alternativeAfterBack && !loading && !error && current && <p ref={alternativeNotice} tabIndex={-1} role="status" className="wv-hint mb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your previous opening couldn’t be restored. Another opening is ready below.</p>}
-                {error && <div role="alert" className="wv-error wv-hook-error"><span id="hook-load-error" dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{error}</span><button aria-describedby="hook-load-error" ref={retryOpeningButton} type="button" className="wv-button" onClick={event => {
-                    feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
-                    void loadFeed();
-                }}>Try again</button></div>}
+                {error && <div role="alert" className="wv-error wv-hook-error"><span id="hook-load-error" dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{error}</span><div className="flex min-w-0 max-w-full flex-wrap gap-2 max-[185px]:w-full">
+                    <button aria-describedby="hook-load-error" ref={retryOpeningButton} type="button" className="wv-button max-w-full max-[185px]:w-full max-[185px]:px-1" onClick={event => {
+                        feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;
+                        void loadFeed();
+                    }}>Try again</button>
+                    <a href="/category" className="wv-button max-w-full [overflow-wrap:anywhere] max-[185px]:w-full max-[185px]:px-1">Browse stories instead</a>
+                </div></div>}
                 {partialRetry === 'no-additional-openings' && !loading && !error && current && <p ref={emptyPartialRetryReceipt} role="status" tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No additional openings loaded. You can keep reading this one.</p>}
                 {feedIncomplete && !loading && !error && current && <div className="wv-hint">
                     <p role="status" id="hook-missing-openings-status">{partialRetry === 'pending' ? 'Retrying missing openings. You can keep reading this one.'

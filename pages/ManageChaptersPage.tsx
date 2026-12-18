@@ -927,6 +927,16 @@ const confirmedNewPrivateDrafts = (chapters: Chapter[] | undefined, prior: Reado
     return added.every(chapter => chapter.status === 'draft' && !chapter.publishedAt) ? added : null;
 };
 
+function hasUniqueChapterAddresses(chapters: readonly Chapter[]): boolean {
+    const ids = new Set<string>();
+    for (const chapter of chapters) {
+        const address = typeof chapter?.id === 'string' ? chapter.id.trim() : '';
+        if (!address || ids.has(address)) return false;
+        ids.add(address);
+    }
+    return true;
+}
+
 const chapterRowTitle = (chapter: Chapter, index: number, chapterNumbersUnconfirmed = false) =>
     (typeof chapter.title === 'string' ? decodeDisplayEntities(chapter.title).trim() : '') || (chapterNumbersUnconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
 
@@ -1215,7 +1225,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
 
     const book = currentUser.writtenBooks?.find(b => b?.id === bookId);
 
-    const chapterRosterIncomplete = book?.studioChapterRosterIncomplete === true;
+    const ambiguousChapterRoster = !!book && !hasUniqueChapterAddresses(book.chapters);
+    const chapterRosterIncomplete = book?.studioChapterRosterIncomplete === true || ambiguousChapterRoster;
     const latestChapterRosterContext = useRef({ currentUser, bookId });
     latestChapterRosterContext.current = { currentUser, bookId };
     const chapterRosterRequest = useRef<object | null>(null);
@@ -1260,7 +1271,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 return;
             }
             const recovered = snapshot?.writtenBooks?.find(story => story?.id === bookId);
-            if (snapshot?.id !== currentUser.id || !recovered || recovered.studioChapterRosterIncomplete) {
+            if (snapshot?.id !== currentUser.id || !recovered || recovered.studioChapterRosterIncomplete || !hasUniqueChapterAddresses(recovered.chapters)) {
                 setChapterRosterError('The full chapter list is still unavailable. Try again in a moment.');
                 return;
             }
@@ -1573,7 +1584,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
     };
 
     const confirmStoryPublication = (chapterIds: string[]) => {
-        if (!book || pendingAction || chapterIds.length === 0) return;
+        if (!book || chapterRosterIncomplete || pendingAction || chapterIds.length === 0) return;
         const target = book.chapters.filter(chapter => chapterIds.includes(chapter.id)).at(-1);
         if (!target) return;
         reviewedChapterIds.current = chapterIds;
@@ -1927,7 +1938,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                         </div>}
                         {chapterRosterIncomplete && <div className="ww-manage-empty ww-manage-empty-search">
                             <h3>{book.chapters.length > 0 ? 'Showing the chapters WordWeft could load.' : 'WordWeft couldn’t load your chapter list.'}</h3>
-                            <p>This doesn’t mean any chapters were deleted. Check again for the saved list.</p>
+                            <p>{ambiguousChapterRoster ? 'Some chapter addresses couldn’t be verified. Check the saved list before reviewing a release.' : 'This doesn’t mean any chapters were deleted. Check again for the saved list.'}</p>
                             {chapterRosterError && <p role="status">{chapterRosterError}</p>}
                             <button ref={chapterRosterRetryButton} type="button" aria-disabled={checkingChapterRoster || !!pendingAction || isImporting || undefined} aria-busy={checkingChapterRoster || undefined}
                                 onClick={event => void retryChapterRoster(event)}>{checkingChapterRoster ? 'Checking chapter list…' : 'Retry chapter list'}</button>

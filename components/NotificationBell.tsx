@@ -141,6 +141,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const formattedUnreadCount = confirmedUnreadCount.toLocaleString();
     const present = usePresence(isOpen);
     const dialogRef = useDialog(isOpen, () => setIsOpen(false));
+    const backdropPress = useRef(false);
     const keyboardReadRow = useRef<string | null>(null);
     const keyboardRetry = useRef<HTMLButtonElement | null>(null);
     const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -258,7 +259,19 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
             {hasKnownUnread && <span id={unreadDescriptionId} className="sr-only">{confirmedUnreadCount ? `${formattedUnreadCount} unread ${confirmedUnreadCount === 1 ? 'notification' : 'notifications'}` : 'Unread notifications'}</span>}
         </button>
         {present && createPortal(
-            <div className="v2-notifications-scrim ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onMouseDown={event => { if (event.target === event.currentTarget) setIsOpen(false); }}>
+            <div className="v2-notifications-scrim ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined}
+                onPointerDown={event => { backdropPress.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget; }}
+                onPointerUp={event => {
+                    if (event.target !== event.currentTarget || document.elementFromPoint(event.clientX, event.clientY) !== event.currentTarget) {
+                        backdropPress.current = false;
+                    }
+                }}
+                onPointerCancel={() => { backdropPress.current = false; }}
+                onClick={event => {
+                    const dismiss = backdropPress.current && event.target === event.currentTarget;
+                    backdropPress.current = false;
+                    if (dismiss) setIsOpen(false);
+                }}>
                 <div id="notification-preview" ref={dialogRef} className="v2-notifications-panel" role="dialog" aria-modal="true" aria-label="Notification preview" tabIndex={-1}
                     onPointerDownCapture={() => { keyboardReadRow.current = null; }}
                     onFocusCapture={event => {

@@ -206,6 +206,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [lookupPartial, setLookupPartial] = useState(false);
+  const [linkedLookupUnconfirmed, setLinkedLookupUnconfirmed] = useState(false);
   const [retryingLookup, setRetryingLookup] = useState(false);
   const lookupRetryButton = useRef<HTMLButtonElement>(null);
   const lookupEmpty = useRef<HTMLParagraphElement>(null);
@@ -415,10 +416,12 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       setLookupError('');
       setLookupFailed(false);
       setLookupPartial(false);
+      setLinkedLookupUnconfirmed(false);
       return;
     }
     const controller = new AbortController();
     setLookupLoading(true); setLookupError(''); setLookupFailed(false); setLookupPartial(false);
+    setLinkedLookupUnconfirmed(false);
     const timeout = window.setTimeout(() => {
       const initialBookId = !query && !didChooseInitialAttachment.current ? bookId : undefined;
       api.getAttachments({ q: query || undefined, owned: draft.type === 'RELEASE' ? true : undefined, bookId: initialBookId }, controller.signal).then(items => {
@@ -454,6 +457,9 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
               // Keep the requested chapter as an unresolved choice until the writer chooses a destination.
               chapterId: previous.chapterId,
             });
+          } else if (partial && !readable.some(item => item.bookId === initialBookId)) {
+            setLinkedLookupUnconfirmed(true);
+            setLookupError('WordWeft couldn’t confirm the linked story from these results. Retry to check it again.');
           } else setLookupError('This story is not available for this format. Choose another published story.');
         }
       }).catch(err => { if (!controller.signal.aborted) { setLookupError(communityError(err)); setLookupFailed(true); } }).finally(() => { if (!controller.signal.aborted) { lookupRetryStarted.current = true; setLookupLoading(false); } });
@@ -757,7 +763,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {!lookupOverLimit && lookupLoading && <p role="status">Looking up stories…</p>}
         {!lookupOverLimit && (lookupError || retryingLookup) && <div className="community-field-error">
           {lookupError && <p role="alert">{lookupError}</p>}
-          {(lookupFailed || retryingLookup) && <button type="button" ref={lookupRetryButton} className="community-button" aria-disabled={retryingLookup || undefined}
+          {(lookupFailed || linkedLookupUnconfirmed || retryingLookup) && <button type="button" ref={lookupRetryButton} className="community-button" aria-disabled={retryingLookup || undefined}
             onClick={() => { if (!retryingLookup) { lookupRetryStarted.current = false; setRetryingLookup(true); setLookupAttempt(value => value + 1); } }}>
             {retryingLookup ? 'Retrying story lookup…' : 'Retry story lookup'}
           </button>}

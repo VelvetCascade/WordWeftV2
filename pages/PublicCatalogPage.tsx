@@ -318,7 +318,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     field.select();
                     field.closest('form')?.scrollIntoView({ block: 'center', behavior: 'instant' });
                 }}>Jump to page number</button>}
-                <nav className="wv-catalog-links" aria-label="Other ways to discover stories" data-catalog-discovery-links><a href="/category" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Browse by genre <ArrowRight size={15} /></a><a href="/hooks" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Read an opening <ArrowRight size={15} /></a></nav></header>
+                <nav className="wv-catalog-links" aria-label="Other ways to discover stories" data-catalog-discovery-links><a href="/category?browse=genres" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Browse by genre <ArrowRight size={15} /></a><a href="/hooks" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Read an opening <ArrowRight size={15} /></a></nav></header>
             <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} ${data.incompleteStories ? 'shown on this page' : 'on this page'}` : null}</p>
             {route.page === 0 ? <section className="wv-empty wv-catalog-invalid-page"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
