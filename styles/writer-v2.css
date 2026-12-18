@@ -384,6 +384,9 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-studio-metrics { margin-bottom: 40px; }
   .ww-studio-metrics article { padding: 22px 16px; }
   .ww-studio-metrics article > svg { right: 15px; }
+  .ww-studio-metrics article { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .ww-studio-metrics strong { overflow-wrap: anywhere; }
+  .ww-studio-metrics article > span { overflow-wrap: anywhere; }
   .ww-writer-v2 .ww-create-form { grid-template-columns: 190px minmax(0,1fr); gap: 25px; }
   .ww-writer-v2 .ww-create-aside { grid-template-columns: minmax(0,1fr); min-width: 0; }
   .ww-writer-v2 .ww-create-aside > .ww-create-cover { grid-row: auto; }
@@ -1808,5 +1811,17 @@ button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--s
   .ww-editor-shell .ww-editor-smart-paste-toast {
     top: auto;
     bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Keep the overview’s no-draft invitation legible beside its action on tablets. */
+@media (min-width: 761px) and (max-width: 980px) {
+  .ww-studio-resume-empty > div:not(.ww-studio-empty-icon) { flex-basis: 12rem; }
+  .ww-writer-v2 .ww-studio-resume-empty > .ww-studio-primary { margin-inline-start: 0; }
+}
+
+@media (min-width: 761px) and (max-width: 980px) {
+  .ww-studio-metrics strong[data-metric-unavailable] {
+    font-size: clamp(18px, 2.75vw, 29px);
   }
 }

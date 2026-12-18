@@ -350,7 +350,15 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
     return <div className="wv-support">
         {submitted ? <div className="wv-support-shell wv-feedback-success"><ReturnNavigation /><div className="wv-notice wv-success" role="status"><Check size={30} /><h1 ref={confirmationHeading} tabIndex={-1}>Feedback sent</h1><p>Thanks for helping shape WordWeft. Your feedback helps us decide what to improve next.</p><a href="/" className="wv-button wv-button-primary">Back to WordWeft <ArrowRight size={18} /></a></div></div> : <div className="wv-support-shell">
             <ReturnNavigation />
-            <header className="wv-pagehead"><p className="wv-eyebrow">Your experience matters</p><h1 id="feedback-page-heading" tabIndex={-1} className="scroll-mt-24 focus-visible:outline focus-visible:outline-2">Help shape WordWeft.</h1><p className="wv-lead">Tell us what worked, what felt difficult, and what you wish existed. One answer is enough. You can skip the rest.</p><a className="wv-button mt-4" href="#feedback-first-answer">Start answering</a></header>
+            <header className="wv-pagehead"><p className="wv-eyebrow">Your experience matters</p><h1 id="feedback-page-heading" tabIndex={-1} className="scroll-mt-24 focus-visible:outline focus-visible:outline-2">Help shape WordWeft.</h1><p className="wv-lead">Tell us what worked, what felt difficult, and what you wish existed. One answer is enough. You can skip the rest.</p><a className="wv-button mt-4" href="#feedback-first-answer" onClick={event => {
+                if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                const answers = document.getElementById('feedback-first-answer');
+                if (!answers) return;
+                // This is a reading-position jump, not a new feedback draft or receipt.
+                event.preventDefault();
+                answers.focus({ preventScroll: true });
+                answers.scrollIntoView({ block: 'start', behavior: 'instant' });
+            }}>Start answering</a></header>
             <div className="wv-feedback-layout">
                 <aside className="wv-feedback-aside"><h2>A better place for stories.</h2><p>You’re using an early version of WordWeft. Reader and writer feedback helps us choose what to build next.</p><p>Need help with an account or want to report content?</p><a ref={helpLink} href="/contact" onClick={event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

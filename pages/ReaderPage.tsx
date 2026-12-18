@@ -4031,6 +4031,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : chapterContent.access !== 'AUTH_REQUIRED' ? (
                     <div
                         ref={moodContentRef}
+                        onFocusCapture={event => {
+                            if (event.target instanceof HTMLAnchorElement && event.target.hasAttribute('href')) revealFocusedReaderAction(event);
+                        }}
                         onClickCapture={event => {
                             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
                                 || !(event.target instanceof Element)) return;

@@ -1583,7 +1583,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 ? { title: 'New chapters couldn’t be confirmed.', detail: 'Some release or reading information is missing. Open a story to check its latest chapter list.' }
                 : { title: 'No new chapters on this shelf.', detail: 'When a story here releases a new chapter after your last visit, it will show up here.' }
             : activeView === 'caughtup'
-                ? { title: 'No stories caught up on this shelf.', detail: 'Ongoing stories appear here once you’ve read every released chapter.' }
+                ? { title: 'No stories caught up on this shelf.', detail: 'Once you’ve read every released chapter, stories not marked complete appear here, including stories on hiatus. Completed stories go under Finished.' }
                 : activeView === 'finished'
                     ? { title: 'No finished stories on this shelf yet.', detail: 'A completed story appears here after you finish its released chapters. Your other saved stories are still on this shelf.' }
                     : null

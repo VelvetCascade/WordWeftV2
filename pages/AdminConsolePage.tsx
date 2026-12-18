@@ -53,6 +53,14 @@ const reportCategoryLabel = (value: unknown) => {
   const category = typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
   return (reportCategoryLabels.get(category) ?? category) || 'Report category unavailable';
 };
+const untitledReportTargets = new Map([
+  ['BOOK', 'Reported story · title unavailable'],
+  ['CHAPTER', 'Reported chapter · title unavailable'],
+  ['COMMENT', 'Reported comment · title unavailable'],
+  ['USER', 'Reported account · name unavailable'],
+  ['COMMUNITY_POST', 'Reported Community post · title unavailable'],
+  ['COMMUNITY_COMMENT', 'Reported Community comment · title unavailable'],
+]);
 const calendarOnlyDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 const recordedDate = (value: unknown) => {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -730,7 +738,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               const statusKnown = report.status === 'PENDING' || decisionKnown;
               return <article key={report.id} className="ac-report">
               <div className="ac-report-head"><span className="ac-kicker"><bdi dir="auto">{ticket || "Report reference unavailable"}</bdi> · {date(report.createdAt)}</span><Badge text={statusKnown ? report.status : 'Decision status unavailable'} tone={statusKnown ? undefined : 'neutral'} /></div>
-              <h3 dir="auto" className="[overflow-wrap:anywhere]">{title || report.targetType}</h3>
+              <h3 dir="auto" className="[overflow-wrap:anywhere]">{title || untitledReportTargets.get(report.targetType) || 'Report target unavailable'}</h3>
               <p className="[overflow-wrap:anywhere]"><bdi dir="auto">{reportCategoryLabel(report.category)}</bdi> · Reported member: <bdi dir="auto">{reportedName || 'Unknown'}</bdi> · Submitted by <bdi dir="auto">{reporterName || 'Unknown'}</bdi></p>
               <blockquote dir="auto" className="text-start [unicode-bidi:plaintext]">{report.description || 'No additional details provided.'}</blockquote>
               {report.status === 'PENDING' && (report.targetType === 'COMMUNITY_POST' || report.targetType === 'COMMUNITY_COMMENT') ? <div className="ac-community-handoff"><p>Community posts and comments are handled by the existing moderation workflow, which records content actions and audit history.</p><a className="ac-text-button" href="/community">Open Community, then select the Moderation desk shield icon <ArrowRight size={16} /></a></div> : report.status === 'PENDING' ? <>
