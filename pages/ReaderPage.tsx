@@ -1218,6 +1218,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [uncertainReaderLikes, setUncertainReaderLikes] = useState<Set<string>>(() => new Set());
     const [readerActionError, setReaderActionError] = useState('');
     const [missingManuscriptFragment, setMissingManuscriptFragment] = useState<string | null>(null);
+    const missingManuscriptOrigin = useRef<HTMLAnchorElement | null>(null);
+    const missingManuscriptDismiss = useRef<HTMLButtonElement>(null);
     const [endingFollowError, setEndingFollowError] = useState<{ bookId: string; chapterId: string; userId: string; unconfirmed?: boolean } | null>(null);
     const endingFollowOrigin = useRef<HTMLButtonElement | null>(null);
     const endingFollowFeedback = useRef<HTMLParagraphElement>(null);
@@ -3322,6 +3324,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setIsPassageToolsOpen(false); setPassageIndex(null); setFailedCrossChapterPassage(null); setViewingCharacter(null); setIsStoryBibleOpen(false);
         setIsCommentDrawerOpen(false); setActiveParagraphIndex(null); setDiscussionOriginPassage(null);
         setRevealedCommentIndex(null);
+        missingManuscriptOrigin.current = null;
         setMissingManuscriptFragment(null);
     }, [book?.id, selectedChapterId, currentUser?.id]);
     useEffect(() => {
@@ -4103,7 +4106,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {contentsPresent && renderTableOfContents()}
             {bookmarkReceipt?.scope === bookmarkScope && <p role="status" className={bookmarkReceipt.visible ? 'reader-bookmark-receipt' : 'sr-only'}>{bookmarkReceipt.text}</p>}
 
-            {(chapterLikeError || readerActionError || missingManuscriptFragment === readerChapterPath(book.id, chapter.id)) && <div className="reader-action-error" role="alert"><span id="reader-action-error-message">{chapterLikeError || readerActionError || 'This linked passage couldn’t be found.'}</span><button type="button" aria-describedby="reader-action-error-message" onClick={event => {
+            {(chapterLikeError || readerActionError || missingManuscriptFragment === readerChapterPath(book.id, chapter.id)) && <div className="reader-action-error" role="alert"><span id="reader-action-error-message">{chapterLikeError || readerActionError || 'This linked passage couldn’t be found.'}</span><button type="button" ref={!chapterLikeError && !readerActionError ? missingManuscriptDismiss : undefined} aria-describedby="reader-action-error-message" onClick={event => {
                 if (chapterLikeError) {
                     const trigger = failedChapterLikeButton.current;
                     failedChapterLikeButton.current = null;
@@ -4113,9 +4116,17 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         target?.focus();
                     }
                 } else {
+                    const failedLink = !readerActionError ? missingManuscriptOrigin.current : null;
                     if (readerActionError) setReaderActionError('');
-                    else setMissingManuscriptFragment(null);
+                    else {
+                        missingManuscriptOrigin.current = null;
+                        setMissingManuscriptFragment(null);
+                    }
                     if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                        if (failedLink?.isConnected && failedLink.getClientRects().length) {
+                            failedLink.focus({ preventScroll: true });
+                            return;
+                        }
                         const heading = chapterHeadingRef.current;
                         const height = window.visualViewport?.height ?? window.innerHeight;
                         const headingBounds = heading?.getBoundingClientRect();
@@ -4273,12 +4284,20 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             const target = document.getElementById(fragment)
                                 || Array.from(document.getElementsByName(fragment)).find(element => element instanceof HTMLAnchorElement);
                             if (target && event.currentTarget.contains(target)) {
+                                missingManuscriptOrigin.current = null;
                                 setMissingManuscriptFragment(null);
                                 return;
                             }
                             event.preventDefault();
                             event.stopPropagation();
+                            const keyboard = event.detail === 0 && document.activeElement === link;
+                            missingManuscriptOrigin.current = keyboard ? link : null;
                             setMissingManuscriptFragment(readerChapterPath(book.id, chapter.id));
+                            if (keyboard) requestAnimationFrame(() => {
+                                if (missingManuscriptOrigin.current === link && document.activeElement === link) {
+                                    missingManuscriptDismiss.current?.focus({ preventScroll: true });
+                                }
+                            });
                         }}
                         className={`ww-prose reader-copy reader-font-${readerFont} ${cipherFontFamily ? 'has-cipher-font' : ''}`}
                         style={{

@@ -6,7 +6,6 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { PlanningDraftForm } from './PlanningDraftForm';
 import { notifyPlanningUpdated, revealPlanningFieldFeedback } from '../utils/planningTools';
 import { filterPlanningNotes, normalizeNoteSearchText } from '../utils/planningSearch';
-import { usePlanningCollection } from '../hooks/usePlanningCollection';
 import { useDialog } from '../hooks/useDialog';
 import { PlanningLoadState } from './PlanningLoadState';
 import { closeDisclosureAndRevealSummary } from '../utils/disclosureFocus';
@@ -17,6 +16,46 @@ const NOTE_TITLE_LIMIT = 100;
 const NOTE_LIMIT = 10_000;
 const noteText = (value: unknown) => typeof value === 'string' ? value : '';
 const noteTitle = (value: unknown) => noteText(value).trim() ? noteText(value) : 'Untitled note';
+type NotebookRows = (Note | null)[];
+const readableNoteRecord = (note: Note | null): note is Note => Boolean(note && typeof note.id === 'string' && note.id.trim()
+    && (note.chapterId == null || typeof note.chapterId === 'string'));
+function reconcileNotebookRead(prior: NotebookRows, latest: NotebookRows): NotebookRows {
+    const hasRows = Array.isArray(latest);
+    const fresh = hasRows ? latest.filter(readableNoteRecord) : [];
+    if (hasRows && fresh.length === latest.length) return fresh;
+    const confirmedIds = new Set(fresh.map(note => note.id));
+    // An incomplete reply can add or update readable notes, but it cannot establish a deletion.
+    return [...fresh, ...prior.filter(readableNoteRecord).filter(note => !confirmedIds.has(note.id)), null];
+}
+function useNotebookCollection(identity: string, read: () => Promise<Note[]>) {
+    const initial = (key: string) => ({ key, data: [] as NotebookRows, loading: true, loadError: '' });
+    const [snapshot, setSnapshot] = useState(() => initial(identity));
+    const [attempt, setAttempt] = useState(0);
+    const setData = useCallback((update: (current: NotebookRows) => NotebookRows) => {
+        setSnapshot(prior => prior.key === identity ? { ...prior, data: update(prior.data) } : prior);
+    }, [identity]);
+    useEffect(() => {
+        let active = true;
+        setSnapshot(prior => prior.key === identity ? { ...prior, loading: true, loadError: '' } : initial(identity));
+        read().then(latest => {
+            if (!active) return;
+            setSnapshot(prior => prior.key === identity
+                ? { ...prior, data: reconcileNotebookRead(prior.data, latest), loading: false }
+                : prior);
+        }).catch(failure => {
+            if (!active) return;
+            setSnapshot(prior => prior.key === identity ? {
+                ...prior, loading: false,
+                loadError: failure instanceof Error ? failure.message : 'The private notes could not load.',
+            } : prior);
+        });
+        return () => { active = false; };
+    }, [identity, read, attempt]);
+    // An identity change happens during render, before the previous request’s
+    // effect cleanup. Hide old rows immediately, not after the next paint.
+    const visible = snapshot.key === identity ? snapshot : initial(identity);
+    return { ...visible, setData, retry: () => setAttempt(value => value + 1) };
+}
 
 const noteSegmenter = typeof Intl.Segmenter === 'function'
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : undefined;
@@ -141,9 +180,11 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const availableChapterId = chapterId && chapterId !== 'new' ? chapterId : undefined;
     const [scope, setScope] = useState<'story' | 'chapter'>(initialScope || (availableChapterId ? 'chapter' : 'story'));
     const scopedChapterId = scope === 'chapter' ? availableChapterId : undefined;
-    const { data: noteRecords, setData: setNotes, loading, loadError, retry } = usePlanningCollection<Note>(`${bookId}:${scopedChapterId || 'story'}`, useCallback(() => scopedChapterId ? api.getNotesByChapterId(scopedChapterId) : api.getNotesByBookId(bookId), [bookId, scopedChapterId, ownerId]));
-    const notes = Array.isArray(noteRecords) ? noteRecords.filter(note => note && typeof note.id === 'string' && note.id.trim() &&
-        (note.chapterId == null || typeof note.chapterId === 'string')) : [];
+    const { data: noteRecords, setData: setNotes, loading, loadError, retry } = useNotebookCollection(
+        JSON.stringify([ownerId, bookId, scopedChapterId]),
+        useCallback(() => scopedChapterId ? api.getNotesByChapterId(scopedChapterId) : api.getNotesByBookId(bookId), [bookId, scopedChapterId]),
+    );
+    const notes = noteRecords.filter(readableNoteRecord);
     const noteListIncomplete = !Array.isArray(noteRecords) || notes.length !== noteRecords.length;
     const [editing, setEditing] = useState<Note | 'new' | null>(null);
     const addNoteButton = useRef<HTMLButtonElement>(null);
