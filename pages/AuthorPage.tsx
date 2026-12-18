@@ -237,24 +237,40 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         return saved?.authorId === authorId && ['published', 'about', 'posts'].includes(saved.tab) ? saved.tab : 'published';
     });
     const favoriteGenreList = useRef<HTMLDivElement>(null);
+    const writingGenreList = useRef<HTMLDivElement>(null);
+    const openPortfolioGenre = (event: React.MouseEvent<HTMLAnchorElement>, origin: 'about' | 'published') => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.currentTarget;
+        const href = link.getAttribute('href');
+        if (!href) return;
+        event.preventDefault();
+        const entryId = readHistoryState().wordWeftEntryId;
+        updateHistoryState({ wordWeftAuthorGenreReturn: entryId && event.detail === 0 && document.activeElement === link
+            ? { authorId, viewerId: currentUser?.id ?? null, entryId, href, origin } : undefined });
+        flushHistoryState();
+        navigatePath(href);
+    };
     useEffect(() => {
-        if (isLoading || author?.id !== authorId || activeTab !== 'about' || !isCurrentHistoryTraversal()) return;
+        if (isLoading || author?.id !== authorId || !isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftAuthorGenreReturn;
+        const origin = saved?.origin === 'published' ? 'published' : 'about';
+        if (activeTab !== origin || (origin === 'published' && booksLoading)) return;
         if (!saved || saved.authorId !== authorId || saved.viewerId !== (currentUser?.id ?? null)
             || !state.wordWeftEntryId || saved.entryId !== state.wordWeftEntryId || typeof saved.href !== 'string') return;
         const frame = requestAnimationFrame(() => {
             if (!isCurrentHistoryTraversal() || readHistoryState().wordWeftEntryId !== saved.entryId) return;
             updateHistoryState({ wordWeftAuthorGenreReturn: undefined });
             if (document.activeElement !== document.body) return;
-            const target = Array.from(favoriteGenreList.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+            const group = origin === 'published' ? writingGenreList.current : favoriteGenreList.current;
+            const target = Array.from(group?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
                 .find(link => link.getAttribute('href') === saved.href);
             if (!target) return;
             target.focus({ preventScroll: true });
             target.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);
-    }, [activeTab, author, authorId, currentUser?.id, isLoading]);
+    }, [activeTab, author, authorId, booksLoading, currentUser?.id, isLoading]);
     const [focusedTab, setFocusedTab] = useState<typeof activeTab | null>(null);
     const [stackAuthorTabs, setStackAuthorTabs] = useState(false);
     const authorTablist = useRef<HTMLDivElement>(null);
@@ -1139,17 +1155,13 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {showMissingPublishedStory && <p id="author-returned-story-status" role="status" className="mb-4 text-sm text-text-body dark:text-dark-text-body">{bookListIncomplete ? 'Your previous story couldn’t be confirmed on this portfolio page.' : 'That story is no longer listed on this portfolio page.'}</p>}
                         {/* Genre tags for the author's works */}
                         {bookStats.genres.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mb-8">
+                            <div ref={writingGenreList} className="flex flex-wrap gap-2 mb-8">
                                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider self-center mr-2">Writes in:</span>
                                 {bookStats.genres.map(genre => (
                                     <a
                                         key={genre.label} dir="auto"
                                         href={`/genre/${encodeURIComponent(genre.value)}`}
-                                        onClick={event => {
-                                            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                                            event.preventDefault();
-                                            navigatePath(event.currentTarget.getAttribute('href')!);
-                                        }}
+                                        onClick={event => openPortfolioGenre(event, 'published')}
                                         className="inline-flex min-h-11 items-center min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
                                     >
                                         {genre.label}
@@ -1242,18 +1254,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         <a
                                             key={genre.label} dir="auto"
                                             href={`/genre/${encodeURIComponent(genre.value)}`}
-                                            onClick={event => {
-                                                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                                                const link = event.currentTarget;
-                                                const href = link.getAttribute('href');
-                                                if (event.defaultPrevented || !href) return;
-                                                event.preventDefault();
-                                                const entryId = readHistoryState().wordWeftEntryId;
-                                                updateHistoryState({ wordWeftAuthorGenreReturn: entryId && event.detail === 0 && document.activeElement === link
-                                                    ? { authorId, viewerId: currentUser?.id ?? null, entryId, href } : undefined });
-                                                flushHistoryState();
-                                                navigatePath(href);
-                                            }}
+                                            onClick={event => openPortfolioGenre(event, 'about')}
                                             className="inline-flex min-h-11 items-center min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] px-4 py-2 bg-accent/8 dark:bg-accent/15 text-accent font-sans font-semibold text-sm rounded-xl border border-accent/15 dark:border-accent/25"
                                         >
                                             {genre.label}

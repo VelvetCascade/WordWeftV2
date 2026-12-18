@@ -527,6 +527,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
   const nameField = useRef<HTMLInputElement>(null);
   const [nameError, setNameError] = useState(false);
+  const bioField = useRef<HTMLTextAreaElement>(null);
   const nameLengthLimit = 50;
   const nameLengthExcess = name.length - nameLengthLimit;
   const nameTooLong = nameLengthExcess > 0;
@@ -539,6 +540,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     : nameTooLong ? { field: 'name', notice: 'settings-name-length', label: 'Shorten display name' }
     : bioTooLong ? { field: 'bio', notice: 'settings-bio-limit', label: 'Shorten bio' }
     : locationTooLong ? { field: 'location', notice: 'settings-location-limit', label: 'Shorten location' } : null;
+  useLayoutEffect(() => {
+    const field = bioField.current;
+    if (activeSection === 'profile' && bioTooLong && field && document.activeElement === field) {
+      focusProfileFieldIssue(field, 'settings-bio-limit');
+    }
+  }, [activeSection, bioTooLong]);
   const focusProfileLengthIssue = () => {
     if (!profileLengthIssue) return;
     const field = document.getElementById(profileLengthIssue.field);
@@ -1140,6 +1147,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               </label>
               <textarea
                 id="bio"
+                ref={bioField}
                 dir="auto"
                 aria-invalid={bioTooLong || undefined}
                 aria-describedby={bioTooLong ? 'settings-bio-count settings-bio-limit' : 'settings-bio-count'}

@@ -72,6 +72,9 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
     const [characterListIncomplete,setCharacterListIncomplete]=useState(false);
     const [noteListIncomplete,setNoteListIncomplete]=useState(false);
     const [sceneCastRetry,setSceneCastRetry]=useState(0);
+    const [sceneCastRetrying,setSceneCastRetrying]=useState(false);
+    const sceneCastRetryOrigin=React.useRef<HTMLButtonElement|null>(null);
+    const sceneCastFilter=React.useRef<HTMLSelectElement>(null);
     const [sceneCastState,setSceneCastState]=useState<'loading'|'ready'|'error'>('loading');
     const [sceneChapter,setSceneChapter]=useState('');
     const [sceneCharacter,setSceneCharacter]=useState('');
@@ -89,6 +92,24 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
         retryFromKeyboard.current=null;
         if(error&&document.activeElement===pending.field)guideRetry.current?.focus();
     },[isOpen,activeTab,managing,loading,error]);
+
+    React.useLayoutEffect(()=>{
+        if(!sceneCastRetrying)return;
+        if(!isOpen||activeTab!=='scenes'||managing){
+            sceneCastRetryOrigin.current=null;
+            setSceneCastRetrying(false);
+            return;
+        }
+        if(sceneCastState==='loading')return;
+        const trigger=sceneCastRetryOrigin.current;
+        sceneCastRetryOrigin.current=null;
+        if(sceneCastState==='ready'&&trigger&&document.activeElement===trigger){
+            const target=sceneCastFilter.current;
+            target?.focus({preventScroll:true});
+            target?.scrollIntoView({block:'nearest',behavior:'instant'});
+        }
+        setSceneCastRetrying(false);
+    },[isOpen,activeTab,managing,sceneCastState,sceneCastRetrying]);
 
     // Invalidate a previous Bible open before painting the next chapter/tab scope.
     React.useLayoutEffect(()=>{setBibleRoster(null);},[isOpen,activeTab,bookId,chapterId]);
@@ -160,13 +181,25 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
         .some(note => typeof note.content !== 'string');
     const chapterTitle=chapters.find(ch=>ch.id===chapterId)?.title;
     const noteChapterLabel=typeof chapterTitle==='string' ? decodeDisplayEntities(chapterTitle).trim() : '';
+    const guidePane = React.useRef<HTMLDivElement>(null);
+    const manageKeyboardTrigger = React.useRef<HTMLButtonElement | null>(null);
+    React.useLayoutEffect(() => {
+        const trigger = manageKeyboardTrigger.current;
+        manageKeyboardTrigger.current = null;
+        if (!isOpen || !trigger || document.activeElement !== trigger) return;
+        const target = managing
+            ? guidePane.current?.querySelector<HTMLElement>('.ww-story-tool-add:not([disabled])')
+            : guideSearch.current;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }, [isOpen, managing]);
     if(!isOpen)return null;
     return <>
     <div className="ww-editor-world-guide-scrim" aria-hidden="true" onPointerDown={event => event.preventDefault()} />
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Story guide" tabIndex={-1} className={`ww-editor-world-guide fixed inset-y-0 right-0 w-full max-w-[560px] bg-white dark:bg-dark-surface border-l dark:border-dark-border shadow-2xl z-40 flex flex-col ${managing?'ww-guide-manage':''}`}>
         <div className="p-4 border-b dark:border-dark-border flex justify-between items-center bg-gray-50 dark:bg-dark-surface-alt"><h3 className="font-bold">Story guide</h3><button onClick={onClose} aria-label="Close story guide" className="p-3"><X size={20}/></button></div>
         <nav aria-label="Story guide sections" className="flex border-b dark:border-dark-border">{(['characters','bible','scenes','notes'] as Tab[]).map(tab=><button key={tab} aria-pressed={activeTab===tab} onClick={()=>{if(tab===activeTab)return;if(tab==='bible')refreshBibleAttempt.current++;setActiveTab(tab);clearGuideSearch();}} className={`flex-1 py-3 text-sm font-medium capitalize ${activeTab===tab?'text-primary border-b-2 border-primary bg-primary/5':'text-text-muted'}`}>{tab==='bible'?'Story Bible':tab}</button>)}</nav>
-        <div className="flex-1 overflow-y-auto p-4">
+        <div ref={guidePane} className="flex-1 overflow-y-auto p-4">
             {activeTab!=='bible'&&!managing&&error&&<div className="ww-studio-alert" role="alert">{error}<button ref={guideRetry} onClick={event=>{
                 const field=guideSearch.current;
                 if(event.detail===0&&event.currentTarget===document.activeElement&&field){
@@ -199,8 +232,17 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
                     }}
                     onCompositionStart={event=>{composingGuideSearch.current=true;setCompositionDraft(event.currentTarget.value);}}
                     onCompositionEnd={event=>{if(!composingGuideSearch.current)return;composingGuideSearch.current=false;setCompositionDraft(null);setQuery(event.currentTarget.value);}}
-                    onChange={event=>{if(composingGuideSearch.current)setCompositionDraft(event.currentTarget.value);else setQuery(event.currentTarget.value);}}/></label>{activeTab==='scenes'&&<><label htmlFor={`${prefix}-chapter`}>Chapter<select id={`${prefix}-chapter`} value={sceneChapter} onChange={event=>setSceneChapter(event.target.value)}><option value="">All chapters</option><option value="unlinked">Unlinked scenes</option>{sceneChapters.map(ch=><option key={ch.id} value={ch.id}>{sceneChapterLabels.get(ch.id)}</option>)}</select></label><label htmlFor={`${prefix}-character`}>Character<select id={`${prefix}-character`} disabled={sceneCastState!=='ready'&&!characters.length&&!sceneCharacter} value={sceneCharacter} onChange={event=>setSceneCharacter(event.target.value)}><option value="">All characters</option>{sceneCast.map(char=><option key={char.id} value={char.id} dir="auto">{char.name}</option>)}{sceneCharacter&&!characters.some(char=>char.id===sceneCharacter)&&<option value={sceneCharacter}>{sceneCastState==='loading'?'Checking selected character…':sceneCastState==='error'||characterListIncomplete?'Selected character not verified':'Selected character unavailable'}</option>}</select></label></>}</div>
-                {activeTab==='scenes'&&sceneCastState==='error'&&<div className="ww-studio-alert" role="alert"><p>Character choices could not load. Scene plans are still available.</p><button onClick={()=>setSceneCastRetry(value=>value+1)}>Retry character choices</button></div>}
+                    onChange={event=>{if(composingGuideSearch.current)setCompositionDraft(event.currentTarget.value);else setQuery(event.currentTarget.value);}}/></label>{activeTab==='scenes'&&<><label htmlFor={`${prefix}-chapter`}>Chapter<select id={`${prefix}-chapter`} value={sceneChapter} onChange={event=>setSceneChapter(event.target.value)}><option value="">All chapters</option><option value="unlinked">Unlinked scenes</option>{sceneChapters.map(ch=><option key={ch.id} value={ch.id}>{sceneChapterLabels.get(ch.id)}</option>)}</select></label><label htmlFor={`${prefix}-character`}>Character<select ref={sceneCastFilter} id={`${prefix}-character`} disabled={sceneCastState!=='ready'&&!characters.length&&!sceneCharacter} value={sceneCharacter} onChange={event=>setSceneCharacter(event.target.value)}><option value="">All characters</option>{sceneCast.map(char=><option key={char.id} value={char.id} dir="auto">{char.name}</option>)}{sceneCharacter&&!characters.some(char=>char.id===sceneCharacter)&&<option value={sceneCharacter}>{sceneCastState==='loading'?'Checking selected character…':sceneCastState==='error'||characterListIncomplete?'Selected character not verified':'Selected character unavailable'}</option>}</select></label></>}</div>
+                {activeTab==='scenes'&&(sceneCastState==='error'||sceneCastRetrying)&&<div className="ww-studio-alert">
+                    <p id={`${prefix}-scene-cast-retry-status`} role={sceneCastRetrying?'status':'alert'}>{sceneCastRetrying?'Checking character choices… Scene plans are still available.':'Character choices could not load. Scene plans are still available.'}</p>
+                    <button type="button" aria-describedby={`${prefix}-scene-cast-retry-status`} aria-disabled={sceneCastRetrying||undefined} aria-busy={sceneCastRetrying||undefined} onClick={event=>{
+                        if(sceneCastRetrying)return;
+                        sceneCastRetryOrigin.current=event.detail===0&&document.activeElement===event.currentTarget?event.currentTarget:null;
+                        setSceneCastState('loading');
+                        setSceneCastRetrying(true);
+                        setSceneCastRetry(value=>value+1);
+                    }}>{sceneCastRetrying?'Checking choices…':'Retry character choices'}</button>
+                </div>}
                 {activeTab==='characters'&&!loading&&!error&&characterListIncomplete&&<p className="ww-planning-help" role="status">{characters.length?'Some characters couldn’t be shown. Available characters are still here.':'The character list couldn’t be confirmed.'}</p>}
                 {activeTab==='notes'&&!loading&&!error&&noteListIncomplete&&<p className="ww-planning-help" role="status">{notes.length?'Some notes couldn’t be shown. Available notes are still here.':'The note list couldn’t be confirmed.'}</p>}
                 {activeTab==='scenes'&&!loading&&!error&&sceneListIncomplete&&<p className="ww-planning-help" role="status">{scenes.length ? 'Some scenes couldn’t be shown. Available scenes are still here.' : 'The scene list couldn’t be confirmed.'}</p>}
@@ -210,6 +252,9 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
                 {activeTab==='notes'&&(visibleNotes.length?visibleNotes.map(note=><article key={note.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/10 rounded-xl border border-yellow-200 dark:border-yellow-900/30"><h4 dir="auto" tabIndex={-1} data-guide-search-result className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 font-bold text-sm mb-1 text-start">{note.title||'Untitled note'}</h4><div className="ww-planning-badges"><span>Private</span><span><bdi dir="auto">{chapterNotes?noteChapterLabel||'This chapter':'Story-wide'}</bdi></span></div>{typeof note.content === 'string' ? <p dir="auto" className="text-sm whitespace-pre-wrap text-start [unicode-bidi:plaintext]">{note.content}</p> : <p className="ww-planning-help">Note text unavailable</p>}</article>):<p tabIndex={-1} data-guide-search-result className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-sm text-center">{query?(noteTextUnavailable ? 'No match in the note text we could load.' : 'No notes match your search.'):noteListIncomplete?'No readable notes were returned.':chapterNotes?'No notes for this chapter yet.':'No story-wide notes yet.'}</p>)}
             </div>}</>}
         </div>
-        <div className="p-4 border-t dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt text-center" style={{paddingBottom:'max(16px, env(safe-area-inset-bottom))'}}>{activeTab==='bible'?null:ownerId?<button className="ww-studio-text-link min-h-11" onClick={()=>setManaging(value=>!value)}>{managing?'Back to guide':'Add or edit here'}</button>:<a href={`/write/book/${bookId}/manage?tab=${activeTab}`} className="ww-studio-text-link">Manage your story guide</a>}<p className="text-xs mt-2">Close the guide to continue at the same place in your manuscript.</p></div>
+        <div className="p-4 border-t dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt text-center" style={{paddingBottom:'max(16px, env(safe-area-inset-bottom))'}}>{activeTab==='bible'?null:ownerId?<button className="ww-studio-text-link min-h-11" onClick={event=>{
+            manageKeyboardTrigger.current=event.detail===0&&document.activeElement===event.currentTarget?event.currentTarget:null;
+            setManaging(value=>!value);
+        }}>{managing?'Back to guide':'Add or edit here'}</button>:<a href={`/write/book/${bookId}/manage?tab=${activeTab}`} className="ww-studio-text-link">Manage your story guide</a>}<p className="text-xs mt-2">Close the guide to continue at the same place in your manuscript.</p></div>
     </div></>;
 };
