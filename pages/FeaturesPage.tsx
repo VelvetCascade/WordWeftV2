@@ -59,16 +59,27 @@ const MoodDemo = () => {
         document.addEventListener('visibilitychange', pauseIfHidden);
         pauseIfHidden();
         const demo = demoArea.current;
-        const observer = demo && typeof IntersectionObserver !== 'undefined'
-            ? new IntersectionObserver(entries => {
-                if (entries.some(entry => !entry.isIntersecting)) setPlaying(false);
-            })
-            : null;
-        if (observer && demo) observer.observe(demo);
+        let observer: IntersectionObserver | undefined;
+        const observeVisibleDemo = () => {
+            observer?.disconnect();
+            if (!demo || typeof IntersectionObserver === 'undefined') return;
+            const topBar = document.querySelector('.v2-nav-wrap');
+            const bottomBar = document.querySelector('.v2-bottom-nav');
+            const top = topBar?.getClientRects().length ? Math.max(0, Math.ceil(topBar.getBoundingClientRect().bottom)) : 0;
+            const bottom = bottomBar?.getClientRects().length
+                ? Math.max(0, Math.ceil(document.documentElement.clientHeight - bottomBar.getBoundingClientRect().top)) : 0;
+            observer = new IntersectionObserver(entries => {
+                if (entries.some(entry => !entry.isIntersecting || entry.intersectionRect.height <= 0)) setPlaying(false);
+            }, { rootMargin: `-${top}px 0px -${bottom}px 0px` });
+            observer.observe(demo);
+        };
+        observeVisibleDemo();
+        window.addEventListener('resize', observeVisibleDemo);
         const timer = window.setInterval(() => setActive(value => (value + 1) % atmospheres.length), 5200);
         return () => {
             document.removeEventListener('visibilitychange', pauseIfHidden);
             observer?.disconnect();
+            window.removeEventListener('resize', observeVisibleDemo);
             window.clearInterval(timer);
         };
     }, [playing, reducedMotion]);

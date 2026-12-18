@@ -1,5 +1,5 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import { SupportIncidentReference } from '../components/SupportIncidentReference';
 import { latestSupportIncident } from '../utils/supportIncident';
@@ -154,6 +154,12 @@ const updateFeedbackReceipt = (key: string, status: FeedbackReceipt) => {
     return true;
 };
 
+const clearFeedbackDeliveryCheck = (key: string) => {
+    if (readHistoryState().wordWeftFeedbackDelivery !== key) return;
+    updateHistoryState({ wordWeftFeedbackDelivery: undefined });
+    flushHistoryState();
+};
+
 export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwner }) => {
     const { trackEvent } = useAnalytics();
     const helpLink = useRef<HTMLAnchorElement>(null);
@@ -221,7 +227,14 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
     const [localSubmitted, setLocalSubmitted] = useState(false);
     const [localDeliveryUnconfirmed, setLocalDeliveryUnconfirmed] = useState(false);
     const receiptKey = feedbackReceiptKey(draftOwner);
-    const receipt = useSyncExternalStore(subscribeFeedbackReceipts, () => receiptKey ? feedbackReceipts.get(receiptKey) : undefined, () => undefined);
+    const storedReceipt = useSyncExternalStore(subscribeFeedbackReceipts, () => receiptKey ? feedbackReceipts.get(receiptKey) : undefined, () => undefined);
+    const savedDeliveryCheck = !!receiptKey && readHistoryState().wordWeftFeedbackDelivery === receiptKey;
+    const receipt = storedReceipt ?? (savedDeliveryCheck ? 'unconfirmed' : undefined);
+    useEffect(() => {
+        if (receiptKey && (storedReceipt === 'sent' || storedReceipt === 'failed')) {
+            clearFeedbackDeliveryCheck(receiptKey);
+        }
+    }, [receiptKey, storedReceipt]);
     const isSubmitting = receiptKey ? receipt === 'pending' : localSubmitting;
     const submitted = receiptKey ? receipt === 'sent' : localSubmitted;
     const deliveryUnconfirmed = receiptKey ? receipt === 'unconfirmed' : localDeliveryUnconfirmed;
@@ -322,7 +335,10 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             return;
         }
         setError('');
-        if (!receiptKey) {
+        if (receiptKey) {
+            updateHistoryState({ wordWeftFeedbackDelivery: receiptKey });
+            flushHistoryState();
+        } else {
             setLocalDeliveryUnconfirmed(false);
             setLocalSubmitting(true);
         }
@@ -331,16 +347,25 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
             if (typeof receipt?.id !== 'string' || !receipt.id.trim()) {
                 throw new Error(unconfirmedFeedback);
             }
-            if (receiptKey) updateFeedbackReceipt(receiptKey, 'sent');
-            else setLocalSubmitted(true);
+            if (receiptKey) {
+                const state = readHistoryState();
+                if (state.wordWeftFeedbackDelivery === receiptKey) {
+                    updateHistoryState({ wordWeftFeedbackDelivery: undefined,
+                        ...(state.wordWeftFeedback?.owner === draftOwner ? { wordWeftFeedback: undefined } : {}) });
+                    flushHistoryState();
+                }
+                updateFeedbackReceipt(receiptKey, 'sent');
+            } else setLocalSubmitted(true);
         } catch (failure) {
             // A server or timeout response does not establish whether feedback
             // was stored before its receipt became unavailable.
             const uncertainApiReply = failure instanceof api.ApiError && (failure.status === 408 || failure.status >= 500);
             const unconfirmed = uncertainApiReply || failure instanceof TypeError || failure instanceof SyntaxError ||
                 (failure instanceof Error && failure.message === unconfirmedFeedback);
-            if (receiptKey) updateFeedbackReceipt(receiptKey, unconfirmed ? 'unconfirmed' : 'failed');
-            else setLocalDeliveryUnconfirmed(unconfirmed);
+            if (receiptKey) {
+                if (!unconfirmed) clearFeedbackDeliveryCheck(receiptKey);
+                updateFeedbackReceipt(receiptKey, unconfirmed ? 'unconfirmed' : 'failed');
+            } else setLocalDeliveryUnconfirmed(unconfirmed);
             focusError.current = trigger;
             setError(unconfirmed ? unconfirmedFeedback : failure instanceof Error ? failure.message : 'Something went wrong. Please try again.');
         }

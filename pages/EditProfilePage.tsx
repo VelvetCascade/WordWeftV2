@@ -213,10 +213,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   };
   const copyingAccountEmail = useRef(false);
   const accountEmailCopyPending = copiedEmailStatus?.owner === user.id && copiedEmailStatus.outcome === "copying";
+  const accountEmail = typeof user.email === 'string' ? user.email.trim() : '';
   const accountEmailInput = useRef<HTMLTextAreaElement>(null);
   const accountEmailCopy = useRef<HTMLButtonElement>(null);
   const copyAccountEmail = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    const email = typeof user.email === 'string' ? user.email.trim() : '';
+    const email = accountEmail;
     if (!email || copyingAccountEmail.current) return;
     const trigger = event.currentTarget;
     const origin = document.activeElement;
@@ -228,7 +229,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       revealPlanningFieldFeedback(trigger, "settings-email-copy-status");
     } catch {
       const field = accountEmailInput.current;
-      const canSelect = field && field.value.trim() === email && trigger.isConnected
+      const canSelect = field && field.value === email && trigger.isConnected
         && document.activeElement === origin && (origin === trigger || origin === document.body);
       if (canSelect) {
         field.focus();
@@ -1445,10 +1446,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 const copy = accountEmailCopy.current;
                 copy?.focus({ preventScroll: true });
                 copy?.scrollIntoView({ block: 'center', behavior: 'instant' });
-              }} dir="ltr" rows={1} wrap="soft" value={typeof user.email === "string" ? user.email : ""} placeholder={user.email ? undefined : "Account email unavailable"} readOnly aria-describedby={selectedEmailForManualCopy ? "settings-email-copy-status settings-email-note" : "settings-email-note"} className="block w-full !min-h-11 !resize-none px-4 py-3 rounded-xl font-sans text-base border border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
+              }} dir="ltr" rows={1} wrap="soft" value={accountEmail} placeholder={accountEmail ? undefined : "Account email unavailable"} readOnly aria-describedby={selectedEmailForManualCopy ? "settings-email-copy-status settings-email-note" : "settings-email-note"} className="block w-full !min-h-11 !resize-none px-4 py-3 rounded-xl font-sans text-base border border-gray-300 shadow-sm bg-gray-100 dark:bg-dark-surface-alt/50 dark:border-dark-border dark:text-dark-text-body cursor-text [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
               {selectedEmailForManualCopy && <p id="settings-email-copy-status" role="status" className="mt-1 text-sm">Copy isn’t available here. The email is selected so you can copy it manually.</p>}
-              <p id="settings-email-note" className="mt-1.5 text-xs text-gray-500">{typeof user.email === "string" && user.email.trim() ? "You can copy this email, but you can’t change it here." : "Your sign-in email isn’t available here right now."}</p>
-              {typeof user.email === "string" && user.email.trim() && <button ref={accountEmailCopy} type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 aria-disabled:cursor-wait" aria-disabled={accountEmailCopyPending || undefined} aria-busy={accountEmailCopyPending || undefined} aria-describedby={copiedEmailStatus?.owner === user.id ? "settings-email-copy-status" : undefined} onClick={event => void copyAccountEmail(event)}>Copy email</button>}
+              <p id="settings-email-note" className="mt-1.5 text-xs text-gray-500">{accountEmail ? "You can copy this email, but you can’t change it here." : "Your sign-in email isn’t available here right now."}</p>
+              {accountEmail && <button ref={accountEmailCopy} type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 aria-disabled:cursor-wait" aria-disabled={accountEmailCopyPending || undefined} aria-busy={accountEmailCopyPending || undefined} aria-describedby={copiedEmailStatus?.owner === user.id ? "settings-email-copy-status" : undefined} onClick={event => void copyAccountEmail(event)}>Copy email</button>}
               {copiedEmailStatus?.owner === user.id && !selectedEmailForManualCopy && <p id="settings-email-copy-status" role="status" className="text-sm">{copiedEmailStatus.outcome === "copying" ? "Copying account email…" : copiedEmailStatus.outcome === "copied" ? "Account email copied." : "Copy isn’t available here. You can copy the email from the field above."}</p>}
             </div>
             <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich max-[145px]:text-[15px]">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
