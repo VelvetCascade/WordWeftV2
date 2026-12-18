@@ -37,7 +37,10 @@ const Options: React.FC<{ name: string; clearLabel: string; choices: Array<[stri
 const CheckOption: React.FC<{ label: string; checked: boolean; onChange: (value: boolean) => void; inputId?: string }> = ({ label, checked, onChange, inputId }) => <label className={`wv-feedback-check ${checked ? 'is-selected' : ''}`}><input id={inputId} type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} /><span>{label}</span></label>;
 const Group: React.FC<{ number: number; title: string; subtitle?: string; children: React.ReactNode }> = ({ number, title, subtitle, children }) => <fieldset className="wv-feedback-group" aria-describedby={subtitle ? `feedback-question-${number}-hint` : undefined}><legend><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span>{title}</legend>{subtitle && <p id={`feedback-question-${number}-hint`} className="wv-hint">{subtitle}</p>}<div className="wv-feedback-group-fields">{children}</div></fieldset>;
 
-const ideaKey = (value: string) => value.trim().normalize('NFC').replace(/\s+/gu, ' ').toLocaleLowerCase();
+const ideaKey = (value: string, locale?: string) => value.trim().normalize('NFC').replace(/\s+/gu, ' ').toLocaleLowerCase(locale);
+const sameFeedbackIdea = (a: string, b: string) => ideaKey(a) === ideaKey(b)
+    // Keep locale-aware matches, while matching English ASCII capitalization on any device.
+    || (/^[\x00-\x7F]+$/u.test(a) && /^[\x00-\x7F]+$/u.test(b) && ideaKey(a, 'en') === ideaKey(b, 'en'));
 
 const revealFeedbackFocus = (target: HTMLElement, label?: HTMLElement) => {
     const viewport = window.visualViewport;
@@ -88,7 +91,7 @@ const TagInput: React.FC<{ tags: string[]; onChange: (tags: string[]) => void; i
         onChange(tags.filter(item => item !== tag));
         setIdeaUpdate({ action: "removed", name: tag });
     };
-    const matchesExistingTag = tags.some(tag => ideaKey(tag) === ideaKey(input));
+    const matchesExistingTag = tags.some(tag => sameFeedbackIdea(tag, input));
     const add = (returnToInput = false, keepTypingAfterAdd = false) => {
         const value = input.trim();
         if (!value) return;
@@ -325,7 +328,7 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
         event.preventDefault();
         if (isSubmitting || (receiptKey && feedbackReceipts.get(receiptKey) === 'pending')) return;
         const typedIdea = featureIdea.trim();
-        if (typedIdea && !missingFeatures.some(idea => ideaKey(idea) === ideaKey(typedIdea))) {
+        if (typedIdea && !missingFeatures.some(idea => sameFeedbackIdea(idea, typedIdea))) {
             setMissingIdea(true);
             const field = document.getElementById('feedback-feature');
             field?.focus({ preventScroll: true });

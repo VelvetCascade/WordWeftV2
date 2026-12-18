@@ -4165,6 +4165,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             failedLink.focus({ preventScroll: true });
                             return;
                         }
+                        if (readerActionError && !readerActionIssue?.chapterId) {
+                            const bookmarkControl = [readerLibraryHeaderTrigger.current, moreActionsTriggerRef.current]
+                                .find(control => control?.getClientRects().length && getComputedStyle(control).visibility === 'visible');
+                            if (bookmarkControl) {
+                                bookmarkControl.focus({ preventScroll: true });
+                                return;
+                            }
+                        }
                         const heading = chapterHeadingRef.current;
                         const height = window.visualViewport?.height ?? window.innerHeight;
                         const headingBounds = heading?.getBoundingClientRect();
@@ -4324,6 +4332,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             if (target && event.currentTarget.contains(target)) {
                                 missingManuscriptOrigin.current = null;
                                 setMissingManuscriptFragment(null);
+                                const revealControl = target.closest<HTMLElement>('.spoiler-text[data-revealed="false"]');
+                                if (revealControl?.getClientRects().length && target.closest('[inert]')) {
+                                    // A jump to concealed text should land on its opt-in control, not the inert text.
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    revealReaderBlock(revealControl);
+                                    revealControl.focus({ preventScroll: true });
+                                }
                                 return;
                             }
                             event.preventDefault();

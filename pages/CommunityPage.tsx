@@ -282,28 +282,30 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       layout.removeEventListener('change', followLayout);
     };
   }, [circle?.id]);
-  const rememberRulesPolicy = (event: React.MouseEvent<HTMLDetailsElement>) => {
+  const rememberRulesPolicy = (event: React.MouseEvent<HTMLElement>) => {
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>(`a[href="${INTERACTION_RULES_HREF}"]`) : null;
-    if (!circle || !event.currentTarget.open || !link || event.defaultPrevented || event.button !== 0 ||
+    const compact = event.currentTarget instanceof HTMLDetailsElement;
+    const keyboard = event.detail === 0 && document.activeElement === link;
+    if (!circle || !link || (compact ? !(event.currentTarget as HTMLDetailsElement).open : !keyboard) || event.defaultPrevented || event.button !== 0 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const entryId = readHistoryState().wordWeftEntryId;
     if (entryId) updateHistoryState({ wordWeftCommunityRulesReturn: {
       entryId, circleId: circle.id, path: communityJourneyPath(), viewerId: viewerId ?? null,
-      keyboard: event.detail === 0 && document.activeElement === link,
+      keyboard,
     } });
   };
   useLayoutEffect(() => {
     const state = readHistoryState();
     const saved = state.wordWeftCommunityRulesReturn;
-    const rules = mobileRules.current;
-    if (!circle || !rules?.getClientRects().length || !isCurrentHistoryTraversal() || !saved ||
+    const rules = [mobileRules.current, wideRules.current].find(panel => panel?.getClientRects().length);
+    if (!circle || !rules || !isCurrentHistoryTraversal() || !saved ||
         saved.entryId !== state.wordWeftEntryId || saved.circleId !== circle.id ||
         saved.path !== communityJourneyPath() || saved.viewerId !== (viewerId ?? null)) return;
-    rules.open = true;
+    if (rules instanceof HTMLDetailsElement) rules.open = true;
     updateHistoryState({ wordWeftCommunityRulesReturn: undefined });
     if (!saved.keyboard) return;
     const frame = requestAnimationFrame(() => {
-      if (!rules.isConnected || !rules.open) return;
+      if (!rules.isConnected || (rules instanceof HTMLDetailsElement && !rules.open)) return;
       const active = document.activeElement;
       if (active !== document.body && active !== communityTitle.current) return;
       const link = rules.querySelector<HTMLAnchorElement>(`a[href="${INTERACTION_RULES_HREF}"]`);
@@ -723,7 +725,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         </>}
       </div>
       <aside className="community-right"><div className="community-right-heading"><h2>Around the stories</h2><p>Find company for the writing life.</p></div><section className="community-welcome-note"><p className="community-eyebrow">{circle ? 'IN THIS CIRCLE' : 'CIRCLES TO EXPLORE'}</p><h2 dir="auto" className="text-start [overflow-wrap:anywhere]">{circle ? displayedCircleName || 'Unnamed circle' : 'Your kind of company.'}</h2><p>{circle ? (hasCircleMemberCount(circle.memberCount) ? `${circleMemberLabel(circle.memberCount)} in this circle.` : 'Member count unavailable.') : 'From new releases to the craft of writing. Find a conversation that feels like home.'}</p>{canComposeInContext ? <button className="community-button" onClick={compose}><Plus size={16} /> Start a conversation</button> : <a href="/community" className="community-button">Browse all conversations</a>}</section>
-        <section ref={wideRules} className="community-rules"><h2 tabIndex={circle ? -1 : undefined} className="focus-visible:outline focus-visible:outline-2">{circle ? 'Circle notes' : 'Good conversations start here'}</h2>{localRules}</section>
+        <section ref={wideRules} onClick={circle ? rememberRulesPolicy : undefined} className="community-rules"><h2 tabIndex={circle ? -1 : undefined} className="focus-visible:outline focus-visible:outline-2">{circle ? 'Circle notes' : 'Good conversations start here'}</h2>{localRules}</section>
         {!circle && visibleSuggestedJoin && <div className="community-welcome-note">
           <p role="status">{visibleSuggestedJoin.checked ? 'Membership checked. You’re in ' : 'You joined '}{visibleSuggestedJoin.name ? <bdi dir="auto">{visibleSuggestedJoin.name}</bdi> : 'this circle'}.</p>
           <a ref={suggestedJoinLink} href={`/community/circle/${encodeURIComponent(visibleSuggestedJoin.slug)}`} className="community-button min-h-11 focus-visible:outline focus-visible:outline-2">Open joined circle</a>

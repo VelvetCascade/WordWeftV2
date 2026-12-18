@@ -19,3 +19,11 @@
         border: 2px solid Highlight;
     }
 }
+
+@media (min-width: 601px) and (pointer: coarse) {
+    .ww-app .v2-browse-results .ww-book-cover-wrap > .ww-book-genre {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+        align-content: center;
+    }
+}

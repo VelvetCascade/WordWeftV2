@@ -4,7 +4,7 @@ import type { AppNotification, NavigateTo } from '../types';
 import type { Page } from '../App';
 import { communityNotificationPostTarget } from '../utils/community';
 import { isNavigationLocked, navigatePath, restoreLockedNavigation } from '../utils/navigation';
-import { notificationCopy, notificationDestinationExpected, notificationEntityId } from '../utils/notificationPresentation';
+import { notificationCopy, notificationDestinationExpected, notificationEntityId, readableNotificationText } from '../utils/notificationPresentation';
 import { ResilientImage } from './ResilientImage';
 import { hasActiveModal } from '../utils/onboarding';
 import '../styles/notification-toast.css';
@@ -151,6 +151,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
     };
     if (!notification) return null;
     const { actor, message } = notificationCopy(notification);
+    // Chapter alerts name the chapter in the message, but carry its story separately.
+    const chapterStory = notification.type === 'AUTHOR_NEW_CHAPTER' ? readableNotificationText(notification.metadata?.bookTitle) : '';
 
     const communityTarget = communityNotificationPostTarget(notification);
     const destination = (): Page | null => {
@@ -226,7 +228,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 }}
                 onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false); }}>
             <Body ref={toastBody} href={href} tabIndex={!href && scrollableMessage ? 0 : undefined} role={!href && scrollableMessage ? "region" : undefined} className="ww-notification-toast-open no-underline text-inherit focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"
-                aria-label={href ? `Open notification: ${actor ? actor + ' ' : ''}${message}` : scrollableMessage ? 'Scrollable notification' : undefined}
+                aria-label={href ? `Open notification: ${actor ? actor + ' ' : ''}${message}${chapterStory ? `; Story: ${chapterStory}` : ''}` : scrollableMessage ? 'Scrollable notification' : undefined}
                 onClick={href && target ? event => {
                     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
@@ -259,6 +261,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
                 {/* Content */}
                 <span className="ww-notification-toast-copy" role="status">
                     {actor && <><strong><bdi dir="auto">{actor}</bdi></strong>{' '}</>}<bdi dir="auto">{message}</bdi>
+                    {chapterStory && <small className="mt-1 block">Story: <bdi dir="auto">{chapterStory}</bdi></small>}
                     {href && <small className="mt-1 block font-semibold underline underline-offset-2" aria-hidden="true">{destinationLabel}</small>}
                     {blockedDestination === notification.id && <small className="mt-1 block">Save your changes before opening this notification.</small>}
                     {!target && notificationDestinationExpected(notification.type) && <small className="mt-1 block">Destination unavailable. <a className="inline-flex items-center min-h-11 font-semibold underline underline-offset-2" href="/notifications" onClick={event => {
