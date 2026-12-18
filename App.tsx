@@ -934,8 +934,10 @@ const App: React.FC = () => {
             completionKey={welcomeCompletedKey(currentUser.id)}
             onComplete={(role) => {
               setShowWelcomeJourney(false);
-              writeOptionalValue('ww_userRole', role);
-              if (currentUser) writeOptionalValue(`ww_userRole:${currentUser.id}`, role);
+              if (role) {
+                writeOptionalValue('ww_userRole', role);
+                if (currentUser) writeOptionalValue(`ww_userRole:${currentUser.id}`, role);
+              }
               const destination = intendedPage;
               const communityReturn = communityReturnLink(intendedPage);
               setIntendedPage(null);

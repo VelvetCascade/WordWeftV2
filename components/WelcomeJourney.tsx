@@ -9,7 +9,7 @@ import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage'
 interface WelcomeJourneyProps {
     userName: string;
     completionKey?: string;
-    onComplete: (role: 'reader' | 'writer' | 'both') => void;
+    onComplete: (role?: 'reader' | 'writer' | 'both') => void;
 }
 
 const STORAGE_KEY = 'ww_welcomeJourneyCompleted';
@@ -559,9 +559,8 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
 
     const handleComplete = () => {
         writeOptionalValue(completionKey, 'true');
-        writeOptionalValue('ww_userRole', role);
         setIsVisible(false);
-        onComplete(role);
+        onComplete(roleWasChosen ? role : undefined);
     };
 
     const dialogRef = useDialog(isVisible, handleComplete);

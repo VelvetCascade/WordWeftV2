@@ -3402,8 +3402,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     }, [chapterContent?.chapterId, chapterContent?.access, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
     useEffect(() => {
         const jump = pendingPassageRef.current;
-        const pending = jump?.bookmark;
-        if (!pending || jump?.userId !== currentUser?.id || pending.bookId !== bookId || pending.chapterId !== chapterContent?.chapterId || isChapterLoading || chapterContent.access !== 'FULL'
+        if (!jump) return;
+        const pending = jump.bookmark;
+        if (jump.userId !== currentUser?.id || pending.bookId !== bookId
+            || (chapterContent?.chapterId && pending.chapterId !== chapterContent.chapterId)) {
+            pendingPassageRef.current = null;
+            return;
+        }
+        if (!chapterContent || isChapterLoading || chapterContent.access !== 'FULL'
             || isDisclaimerOpen || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
         const timer = window.setTimeout(() => {
             pendingPassageRef.current = null;
@@ -3945,6 +3951,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
     };
 
+    const pendingSavedPassage = pendingPassageRef.current;
+    const savedPassageWaitingForAccess = !isChapterLoading && chapterContent.access !== 'FULL'
+        && !!pendingSavedPassage && pendingSavedPassage.userId === currentUser?.id && pendingSavedPassage.bookmark.bookId === bookId
+        && pendingSavedPassage.bookmark.chapterId === chapterContent.chapterId;
     const isPreview = chapterContent.access === 'PREVIEW';
     const previewCountEstimated = isPreview && estimatedWordCount !== null &&
         (suppliedPreviewWordCount === null || (suppliedPreviewWordCount === 0 && estimatedWordCount > 0));
@@ -4171,13 +4181,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 ) : null}
 
                 {chapterContent.access === 'PREVIEW' ? (
-                    <ReaderSignInGate locked={false} headingId={canJumpToPreviewAction ? 'reader-preview-sign-in-heading' : undefined} previewUnavailable={isEmptyPreview} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton} previewAccessStatus={activePreviewAccessStatus}
+                    <ReaderSignInGate locked={false} savedPassageWaitingForAccess={savedPassageWaitingForAccess} headingId={canJumpToPreviewAction ? 'reader-preview-sign-in-heading' : undefined} previewUnavailable={isEmptyPreview} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton} previewAccessStatus={activePreviewAccessStatus}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
                         onReturnToStory={() => returnToStory(book.id)}
                         bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
                         locked
+                        savedPassageWaitingForAccess={savedPassageWaitingForAccess}
                         onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
                         onReturnToStory={() => returnToStory(book.id)}

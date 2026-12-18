@@ -8,6 +8,7 @@ interface ReaderSignInGateProps {
     locked: boolean;
     headingId?: string;
     previewUnavailable?: boolean;
+    savedPassageWaitingForAccess?: boolean;
     onRetryAccess?: (keyboard: boolean) => void;
     retryButtonRef?: React.Ref<HTMLButtonElement>;
     previewAccessStatus?: 'checking' | 'retry';
@@ -23,6 +24,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
     locked,
     headingId: directHeadingId,
     previewUnavailable = false,
+    savedPassageWaitingForAccess = false,
     onRetryAccess,
     retryButtonRef,
     previewAccessStatus,
@@ -91,6 +93,9 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                     : 'Sign in to finish this chapter and continue through the story. Your place will be kept for you.'}
             </p>
             {!onRetryAccess && <p id={`${headingId}-return`}>A free account lets you {previewUnavailable ? "read" : "finish"} the chapter, save your place and follow the writer. We’ll return you to this story after sign-in.</p>}
+            {savedPassageWaitingForAccess && <p role="status">
+                This saved passage can’t open until full chapter access is confirmed. Your saved excerpt and note are unchanged.
+            </p>}
             <div className="reader-sign-in-gate-actions">
                 {onRetryAccess ? <button type="button" ref={retryButtonRef} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter${previewAccessStatus ? ` ${headingId}-access-status` : ''}`} aria-disabled={previewAccessStatus === 'checking' || undefined} aria-busy={previewAccessStatus === 'checking' || undefined} onClick={event => { if (previewAccessStatus !== 'checking') onRetryAccess(event.detail === 0); }}>Check chapter access again</button> : <>
                 <button type="button" ref={loginButton} className="reader-sign-in-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={`${headingId}-chapter ${headingId}-return`} onClick={event => openAuth(event, 'login')}>Sign in</button>

@@ -276,7 +276,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const localDateMaximum = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const futureBirthday = dateOfBirth > localDateMaximum;
   const settingsSectionHeading = useRef<HTMLHeadingElement>(null);
-  const focusNewSection = useRef(false);
+  const revealNewSection = useRef<'keyboard' | 'pointer' | null>(null);
   const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
     const routeSearch = typeof window !== 'undefined' ? window.location.search : '';
     const section = new URLSearchParams(routeSearch).get('section');
@@ -335,14 +335,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setGenreSearchDraft(null);
   }, [activeSection, user.id]);
   useLayoutEffect(() => {
-    if (!focusNewSection.current) return;
-    focusNewSection.current = false;
+    const activation = revealNewSection.current;
+    revealNewSection.current = null;
+    if (!activation) return;
     const heading = settingsSectionHeading.current;
-    if (activeSection !== 'profile') {
+    if (activation === 'keyboard' && activeSection !== 'profile') {
       heading?.focus();
       return;
     }
-    heading?.focus({ preventScroll: true });
+    if (activation === 'keyboard') heading?.focus({ preventScroll: true });
     const bounds = heading?.getBoundingClientRect();
     const height = window.visualViewport?.height ?? window.innerHeight;
     if (bounds && (bounds.top < 82 || bounds.bottom > height - 68)) {
@@ -1013,7 +1014,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 if (activeSection === id || isPasswordSaving) return;
                 if (activeSection === 'security') setPasswordSuccess(null);
                 if (activeSection === saveSucceeded) setSaveSucceeded(null);
-                focusNewSection.current = event.detail === 0;
+                revealNewSection.current = event.detail === 0 ? 'keyboard' : 'pointer';
                 setActiveSection(id);
               }} className={activeSection === id ? 'active' : 'aria-disabled:cursor-wait aria-disabled:opacity-65'}>
                 <strong>{id === 'profile' ? 'Profile' : id === 'preferences' ? 'Stories' : label}</strong><span>{description}</span>
