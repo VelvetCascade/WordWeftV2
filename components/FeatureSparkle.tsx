@@ -57,7 +57,9 @@ export const FeatureSparkle: React.FC<FeatureSparkleProps> = ({
             className="sparkle-wrapper"
             onClick={handleChildClick}
             onMouseEnter={() => setShowTooltip(true)}
-            onMouseLeave={() => setShowTooltip(false)}
+            onMouseLeave={event => {
+                if (!event.currentTarget.contains(document.activeElement)) setShowTooltip(false);
+            }}
             onKeyDown={event => {
                 if (!visible || !showTooltip || event.key !== 'Escape' || event.defaultPrevented ||
                     event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||

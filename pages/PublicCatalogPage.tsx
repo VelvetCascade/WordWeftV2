@@ -82,7 +82,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const retryPathFromKeyboard = useRef<string | null>(null);
     const catalogueLoadingMessage = useRef<HTMLParagraphElement>(null);
     const focusedRetryMessage = useRef<HTMLParagraphElement | null>(null);
-    const partialRetryReturn = useRef<string | null>(null);
+    const partialRetryReturn = useRef<{ path: string; destination: 'results' | 'page' } | null>(null);
     const partialRetryButton = useRef<HTMLButtonElement>(null);
     useLayoutEffect(() => {
         const button = partialRetryButton.current;
@@ -90,10 +90,13 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     }, [refreshingPartial, partialOutcome]);
     useEffect(() => {
         if (partialRetryReturn.current === null || !data) return;
-        const recoveryPath = partialRetryReturn.current;
+        const recovery = partialRetryReturn.current;
         partialRetryReturn.current = null;
-        if (recoveryPath !== path || document.activeElement !== document.body) return;
-        const target = catalog.current?.querySelector<HTMLElement>(data.books.length ? '[data-catalog-count]' : '[data-catalog-empty]');
+        if (recovery.path !== path || document.activeElement !== document.body) return;
+        const results = catalog.current?.querySelector<HTMLElement>(data.books.length ? '[data-catalog-count]' : '[data-catalog-empty]');
+        const target = recovery.destination === 'page'
+            ? catalog.current?.querySelector<HTMLElement>('[data-catalog-pagination] [aria-current="page"]') ?? results
+            : results;
         if (!target) return;
         target.focus({ preventScroll: true });
         const bounds = target.getBoundingClientRect();
@@ -232,7 +235,13 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     throw new Error('The catalogue did not confirm an empty page.');
                 }
                 const visible = { ...result, hasMore, books, incompleteStories: hasIncompleteCatalogStories(result.books), loadedCatalogPath: path };
-                if (restoreFocus && !visible.incompleteStories) partialRetryReturn.current = path;
+                if (restoreFocus && !visible.incompleteStories) partialRetryReturn.current = { path, destination: 'results' };
+                const activePageLink = document.activeElement;
+                if (preserveCards && hasMore === false && !visible.incompleteStories &&
+                    activePageLink instanceof HTMLAnchorElement && activePageLink.matches('[data-catalog-pagination] :is(a[rel="next"],[data-catalog-check-next]):focus-visible') &&
+                    catalog.current?.contains(activePageLink)) {
+                    partialRetryReturn.current = { path, destination: 'page' };
+                }
                 if (preserveCards) {
                     // Someone may have moved from Retry onto a card while the request was pending.
                     const active = document.activeElement;
@@ -362,8 +371,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         ? { entryId, path, href: link.getAttribute('href') } : null });
                 }}>
                     {route.page > 1 && <a className="wv-button" rel="prev" href={`${route.path}${route.page > 2 ? `?page=${route.page - 1}` : ''}`}><ArrowLeft size={16} /> Previous: page {(route.page - 1).toLocaleString()}</a>}
-                    <span aria-current="page" className="font-semibold">Page {route.page.toLocaleString()}{!error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories && <small className="block text-xs font-normal">Last page</small>}</span>
-                    {canCheckNextPage && <><p id="public-catalogue-more-unknown" className="wv-hint">The end of this collection hasn’t been confirmed.</p><a aria-describedby="public-catalogue-more-unknown" className="wv-button" href={`${route.path}?page=${route.page + 1}`}>Check page {(route.page + 1).toLocaleString()} <ArrowRight size={16} aria-hidden="true" /></a></>}
+                    <span aria-current="page" tabIndex={-1} className="rounded-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Page {route.page.toLocaleString()}{!error && data?.hasMore === false && data.books.length > 0 && !data.incompleteStories && <small className="block text-xs font-normal">Last page</small>}</span>
+                    {canCheckNextPage && <><p id="public-catalogue-more-unknown" className="wv-hint">The end of this collection hasn’t been confirmed.</p><a data-catalog-check-next aria-describedby="public-catalogue-more-unknown" className="wv-button" href={`${route.path}?page=${route.page + 1}`}>Check page {(route.page + 1).toLocaleString()} <ArrowRight size={16} aria-hidden="true" /></a></>}
                     {canOpenNextPage && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
                     {route.page === 100000 && !error && data?.books.length > 0 && data.hasMore !== false && <div className="w-full text-center"><p className="wv-hint">{data.hasMore === true ? "You’ve reached the browsing limit, but there are more stories in this collection." : "You’ve reached the browsing limit. WordWeft couldn’t confirm whether this is the end of the collection."}</p><a className="wv-button" href={route.value ? `/search?q=${encodeURIComponent(catalogDisplayLabel(route.value))}` : '/search'}>Search for more stories <ArrowRight size={16} aria-hidden="true" /></a></div>}
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}

@@ -1060,7 +1060,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               ['preferences', 'Story preferences', 'Genres and content access'],
               ['security', 'Privacy and security', 'Email and password'],
             ] as const).map(([id, label, description]) => (
-              <button type="button" key={id} aria-label={label} aria-current={activeSection === id ? 'true' : undefined}
+              <button type="button" key={id} aria-labelledby={`settings-shortcut-${id}`} aria-current={activeSection === id ? 'true' : undefined}
                 aria-disabled={isPasswordSaving && activeSection !== id || undefined}
                 aria-describedby={isPasswordSaving && activeSection !== id ? 'settings-password-section-pending' : undefined}
                 onClick={event => {
@@ -1070,7 +1070,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 revealNewSection.current = event.detail === 0 ? 'keyboard' : 'pointer';
                 setActiveSection(id);
               }} className={activeSection === id ? 'active' : 'aria-disabled:cursor-wait aria-disabled:opacity-65'}>
-                <strong>{id === 'profile' ? 'Profile' : id === 'preferences' ? 'Stories' : label}</strong><span>{description}</span>
+                <strong id={`settings-shortcut-${id}`}>{label}</strong><span>{description}</span>
               </button>
             ))}
             <a href="/notifications" onClick={rememberSettingsShortcut}>Notifications</a>

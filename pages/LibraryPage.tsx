@@ -426,6 +426,25 @@ const ShelfStoryTitlePreview = ({ change }: { change: ShelfChangePreview }) => <
     {change.bookIds.length > change.previewStories.length && <span className="block">And {(change.bookIds.length - change.previewStories.length).toLocaleString()} more.</span>}
 </span>;
 
+const revealLibraryPasteWarning = (field: HTMLInputElement, warningRef: React.RefObject<HTMLParagraphElement | null>, fieldWrapper: string) => {
+    requestAnimationFrame(() => {
+        const notice = warningRef.current;
+        if (!notice || document.activeElement !== field) return;
+        const viewport = window.visualViewport;
+        const offset = viewport?.offsetTop ?? 0;
+        const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
+        const dock = document.querySelector('.v2-bottom-nav');
+        const header = document.querySelector('.v2-nav-wrap');
+        const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
+        const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
+        const fieldTop = field.closest(fieldWrapper)?.getBoundingClientRect().top ?? field.getBoundingClientRect().top;
+        const noticeEnd = notice.getBoundingClientRect().bottom;
+        const shift = fieldTop < top || noticeEnd - fieldTop > bottom - top
+            ? fieldTop - top : Math.max(0, noticeEnd - bottom);
+        if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+};
+
 export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => void }> = ({ user, onUserUpdate }) => {
     const [allProgress, setAllProgress] = useState<Record<string, BookProgress>>({});
     const [returnedReadingStatus, setReturnedReadingStatus] = useState<{
@@ -484,6 +503,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [librarySearchPasteWarning, setLibrarySearchPasteWarning] = useState(false);
     const bookSearchInputRef = React.useRef<HTMLInputElement>(null);
     const bookSearchPasteNoticeRef = React.useRef<HTMLParagraphElement>(null);
+    const shelfSearchPasteNoticeRef = React.useRef<HTMLParagraphElement>(null);
     const resetBookSearch = () => {
         bookSearchComposing.current = false;
         setLibrarySearchPasteWarning(false);
@@ -1711,23 +1731,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     const { tooLong, normalized } = libraryQueryPaste(event, librarySearchLimit);
                     setLibrarySearchPasteWarning(tooLong);
                     if (tooLong) {
-                        const field = event.currentTarget;
-                        requestAnimationFrame(() => {
-                            const notice = bookSearchPasteNoticeRef.current;
-                            if (!notice || document.activeElement !== field) return;
-                            const viewport = window.visualViewport;
-                            const offset = viewport?.offsetTop ?? 0;
-                            const viewportEnd = offset + (viewport?.height ?? window.innerHeight);
-                            const dock = document.querySelector('.v2-bottom-nav');
-                            const header = document.querySelector('.v2-nav-wrap');
-                            const top = Math.max(offset, header?.getBoundingClientRect().bottom ?? offset) + 8;
-                            const bottom = Math.min(viewportEnd, dock?.getClientRects().length ? dock.getBoundingClientRect().top : viewportEnd) - 8;
-                            const fieldTop = field.closest('.ww-library-filter-input')?.getBoundingClientRect().top ?? field.getBoundingClientRect().top;
-                            const noticeEnd = notice.getBoundingClientRect().bottom;
-                            const shift = fieldTop < top || noticeEnd - fieldTop > bottom - top
-                                ? fieldTop - top : Math.max(0, noticeEnd - bottom);
-                            if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
-                        });
+                        revealLibraryPasteWarning(event.currentTarget, bookSearchPasteNoticeRef, '.ww-library-filter-input');
                     }
                     if (normalized !== null) {
                         if (bookSearchComposing.current) setComposingQuery(normalized);
@@ -1818,6 +1822,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                             onPaste={event => {
                                 const { tooLong, normalized } = libraryQueryPaste(event, shelfSearchLimit);
                                 setShelfPasteTooLong(tooLong);
+                                if (tooLong) revealLibraryPasteWarning(event.currentTarget, shelfSearchPasteNoticeRef, '.ww-library-shelf-search');
                                 if (normalized !== null) {
                                     if (shelfQueryComposing.current) setShelfQueryDraft(normalized);
                                     else setShelfQuery(normalized);
@@ -1839,7 +1844,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                             placeholder="Search shelf names" className="[&::-webkit-search-cancel-button]:hidden" /></label>
                         {(shelfQueryDraft ?? shelfQuery) && <button type="button" aria-label="Clear shelf search" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { resetShelfSearch(); shelfSearchRef.current?.focus(); }}>Clear</button>}
                     </div>
-                    {shelfPasteTooLong && <p id="library-shelf-search-limit" role="status">Nothing was pasted. Shelf search supports up to {shelfSearchLimit.toLocaleString()} characters.</p>}
+                    {shelfPasteTooLong && <p ref={shelfSearchPasteNoticeRef} id="library-shelf-search-limit" role="status">Nothing was pasted. Shelf search supports up to {shelfSearchLimit.toLocaleString()} characters.</p>}
                     {normalizedShelfQuery && shelfQueryDraft === null && shelfMatchCount > 0 && <p role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{shelfMatchCount.toLocaleString()} matching {shelfMatchCount === 1 ? 'shelf' : 'shelves'}. Your current shelf hasn’t changed. <span id="library-shelf-search-shortcut">Press Enter to move to the shelf picker.</span></p>}
                     {shelfQueryDraft !== null && <p id="library-shelf-composing" role="status" className="mb-2 text-sm">Finish typing to find shelves.</p>}
                     {shelfQueryDraft === null && hasNoShelfMatches && <div className="ww-library-shelf-no-match">
