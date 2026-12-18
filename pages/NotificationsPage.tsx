@@ -136,7 +136,7 @@ const NotificationTimestamp = ({ value, clock }: { value: unknown; clock: number
     const precise = preciseNotificationTime(date);
     const displayed = getTimeAgo(date, clock);
     return <time className={className} data-notification-timestamp dateTime={date.toISOString()} title={precise}>{displayed === precise ? displayed : <>
-        <span aria-hidden="true">{displayed}</span><span className="sr-only">{displayed}. Recorded at {precise}.</span>
+        <span aria-hidden="true">{displayed}<span className="ww-notification-touch-clock"> · {date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></span><span className="sr-only">{displayed}. Recorded at {precise}.</span>
     </>}</time>;
 };
 

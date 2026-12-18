@@ -252,6 +252,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
     const [replacement, setReplacement] = useState('');
     const [caseSensitive, setCaseSensitive] = useState(false);
     const [revision, setRevision] = useState(0);
+    const describedFindRevision = useRef(revision);
     const [current, setCurrent] = useState(0);
     const [confirmAll, setConfirmAll] = useState(false);
     const [collapsedReplacementCount, setCollapsedReplacementCount] = useState(0);
@@ -350,6 +351,13 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             ? `This match is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”.${movedCursor ? '' : ' Your writing cursor hasn’t moved.'}`
             : '');
     }, []);
+    useLayoutEffect(() => {
+        if (describedFindRevision.current === revision) return;
+        describedFindRevision.current = revision;
+        if (panel !== 'find' || editor.isDestroyed) return;
+        const match = matches[Math.min(current, matches.length - 1)];
+        describeFindSection(match ? collapsedEditorSummary(editor, match.from) : null, false);
+    }, [revision, panel, editor, matches, current, describeFindSection]);
     const showFindMatch = useCallback((match: ReturnType<typeof findEditorMatches>[number]) => {
         const summary = collapsedEditorSummary(editor, match.from);
         describeFindSection(summary, false);

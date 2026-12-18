@@ -830,3 +830,8 @@
   .account-v2-profile .ww-profile-hero-inner > .ww-page-eyebrow { margin-inline-start: 0; }
   .account-v2-profile .ww-profile-avatar { margin-top: 0; }
 }
+
+.ww-notification-touch-clock { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .ww-notification-touch-clock { display: inline; }
+}

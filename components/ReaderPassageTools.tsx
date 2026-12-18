@@ -53,17 +53,21 @@ const findExcerptSegments = typeof Intl.Segmenter === 'function'
     : null;
 const findExcerpt = (text: string, matchOffset: number, lastMatchOffset: number) => {
     const segments = findExcerptSegments?.segment(text);
-    const desiredStart = text.length > FIND_EXCERPT_LENGTH ? Math.max(0, matchOffset - 40) : 0;
-    const safeStart = segments?.containing(desiredStart)?.index
-        ?? (desiredStart > 0 && /[\uDC00-\uDFFF]/.test(text.charAt(desiredStart)) ? desiredStart - 1 : desiredStart);
-    const remainder = text.slice(safeStart);
-    const excerpt = readerPassageExcerpt(remainder, FIND_EXCERPT_LENGTH);
-    const visibleEnd = excerpt.length - (excerpt === remainder ? 0 : 1);
     const matchStart = segments?.containing(matchOffset)?.index ?? matchOffset;
     const lastMatchGrapheme = segments?.containing(lastMatchOffset);
     const matchEnd = lastMatchGrapheme
         ? lastMatchGrapheme.index + lastMatchGrapheme.segment.length
         : lastMatchOffset + ((text.codePointAt(lastMatchOffset) ?? 0) > 0xffff ? 2 : 1);
+    // Keep the full ordinary match before spending space on its surroundings.
+    const prefixBudget = Math.min(40, Math.max(0, FIND_EXCERPT_LENGTH - (matchEnd - matchStart) - 12));
+    const desiredStart = text.length > FIND_EXCERPT_LENGTH ? Math.max(0, matchStart - prefixBudget) : 0;
+    const safeStart = segments?.containing(desiredStart)?.index
+        ?? (desiredStart > 0 && /[\uDC00-\uDFFF]/.test(text.charAt(desiredStart)) ? desiredStart - 1 : desiredStart);
+    const remainder = text.slice(safeStart);
+    // Keep results bounded even where many authored code units fold to one search character.
+    const limit = Math.max(FIND_EXCERPT_LENGTH, Math.min(FIND_QUERY_LIMIT + 80, matchEnd - safeStart));
+    const excerpt = readerPassageExcerpt(remainder, limit);
+    const visibleEnd = excerpt.length - (excerpt === remainder ? 0 : 1);
     return {
         prefix: safeStart > 0 ? '…' : '',
         before: excerpt.slice(0, matchStart - safeStart),
