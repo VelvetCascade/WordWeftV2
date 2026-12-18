@@ -82,6 +82,7 @@ const InputField: React.FC<{
     autoComplete?: string;
     emailMaxLength?: number;
     pasteWarningVersion?: number;
+    onCompleteCodePaste?: (code: string) => void;
     extraDescription?: string;
     min?: string;
     max?: string;
@@ -95,7 +96,7 @@ const InputField: React.FC<{
     showToggle?: boolean;
     isPasswordVisible?: boolean;
     onToggleVisibility?: () => void;
-}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, emailMaxLength, pasteWarningVersion, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
+}> = ({ id, label, type, placeholder, value, onChange, required = true, autoComplete, emailMaxLength, pasteWarningVersion, onCompleteCodePaste, extraDescription, min, max, helpText, inputRef, errorText, invalid, onFocus, onBlur, children, showToggle, isPasswordVisible, onToggleVisibility }) => {
     const [capsLock, setCapsLock] = useState(false);
     const [pasteWarning, setPasteWarning] = useState<false | 'limit' | 'otp-no-digits'>(false);
     const maxLength = id === 'username' ? 20 : id === 'email' ? emailMaxLength : id.toLowerCase().includes('password') ? 64 : undefined;
@@ -148,6 +149,13 @@ const InputField: React.FC<{
                         : 0;
                     const limit = id === 'otp' ? 6 : maxLength;
                     const pastedLength = id === 'otp' ? (pasted.match(/\p{Decimal_Number}/gu) ?? []).length : pasted.length;
+                    // A whole new code replaces the old entry, even without selecting it first.
+                    if (id === 'otp' && pastedLength === 6 && retained > 0 && onCompleteCodePaste) {
+                        event.preventDefault();
+                        setPasteWarning(false);
+                        onCompleteCodePaste(verificationDigits(pasted));
+                        return;
+                    }
                     const noOtpDigits = id === 'otp' && pasted.length > 0 && pastedLength === 0;
                     if (noOtpDigits || (typeof limit === 'number' && retained + pastedLength > limit)) {
                         event.preventDefault();
@@ -859,6 +867,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
     const [resendOtpError, setResendOtpError] = useState(false);
     const [otpPasteWarningVersion, setOtpPasteWarningVersion] = useState(0);
+    const updateVerificationCode = (value: string) => {
+        if (otpCodeRejected && value !== otp) { setOtpCodeRejected(false); setError(null); }
+        setOtp(value);
+    };
     const handleResendOtp = async (focusTrigger: HTMLButtonElement | null) => {
         if (otpResendAt > Date.now() || resendingOtp || isLoading || verificationCompletedElsewhere) return;
         const oldCode = otp;
@@ -1112,9 +1124,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                         onChange={(e) => {
                                             // Strip code separators before applying the six-digit limit.
                                             const val = verificationDigits(e.target.value);
-                                            if (otpCodeRejected && val !== otp) { setOtpCodeRejected(false); setError(null); }
-                                            setOtp(val);
+                                            updateVerificationCode(val);
                                         }}
+                                        onCompleteCodePaste={updateVerificationCode}
                                         required={true}
                                     />
                                 </div>

@@ -29,7 +29,20 @@ const readableComment = (comment: CommunityComment, postId: string) => !!comment
 type CommentRecovery = { body: string; startedAt: number; knownIds: ReadonlySet<string>; cursor?: string; seenCursors: Set<string>; incomplete: boolean };
 type ReplyDraftSession = { text?: string; recovery?: CommentRecovery | null; pending?: boolean };
 
-const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: string; replyAuthor?: string; knownCommentIds: ReadonlySet<string>; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void; replyDraft?: string; onReplyDraftChange?: (value: string) => void; initialRecovery?: CommentRecovery | null; onRecoveryChange?: (value: CommentRecovery | null) => void }> = ({ postId, parentId, threadRootId, replyAuthor, knownCommentIds, onAdded, onCancel, onPendingChange, replyDraft = "", onReplyDraftChange, initialRecovery = null, onRecoveryChange }) => {
+// Keep unsent text only in this running tab, scoped to one browser-history visit.
+const discussionDrafts = new Map<string, string>();
+const writeDiscussionDraft = (key: string | null, text: string) => {
+  if (!key) return;
+  discussionDrafts.delete(key);
+  if (!text.trim()) return;
+  discussionDrafts.set(key, text);
+  if (discussionDrafts.size > 20) {
+    const oldest = discussionDrafts.keys().next().value;
+    if (oldest) discussionDrafts.delete(oldest);
+  }
+};
+
+const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: string; replyAuthor?: string; knownCommentIds: ReadonlySet<string>; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void; replyDraft?: string; onReplyDraftChange?: (value: string, canRestore?: boolean) => void; initialRecovery?: CommentRecovery | null; onRecoveryChange?: (value: CommentRecovery | null) => void }> = ({ postId, parentId, threadRootId, replyAuthor, knownCommentIds, onAdded, onCancel, onPendingChange, replyDraft = "", onReplyDraftChange, initialRecovery = null, onRecoveryChange }) => {
   const { user, requireAuth } = useCommunitySession();
   const [body, setBody] = useState(replyDraft);
   const countId = useId();
@@ -142,7 +155,7 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: 
     if (!event.repeat) onCancel();
   }}>{replyAuthor && <p id={replyContextId} className="community-muted [overflow-wrap:anywhere]">Replying to <bdi dir="auto">{replyAuthor}</bdi></p>}{overflow > 0 && commentCount}<label className="community-field">{parentId ? 'Your reply' : 'Add your voice'}<textarea dir="auto" ref={field} rows={3} readOnly={pending} aria-invalid={overflow > 0 || !!validationError || undefined} aria-describedby={[countId, replyAuthor && replyContextId, pending && postingId, validationError && validationId, error && postingErrorId].filter(Boolean).join(' ')} value={body} onChange={event => {
     const next = event.target.value;
-    setBody(next); onReplyDraftChange?.(next);
+    setBody(next); onReplyDraftChange?.(next, !commentRecovery);
     if (overflow === 0 && next.trim().length > COMMUNITY_COMMENT_LENGTH) revealPlanningFieldFeedback(event.currentTarget, countId);
     if (error && !commentRecovery) setError('');
     if (validationError && !validateComment(next)) setValidationError('');
@@ -350,6 +363,8 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const rawLock: unknown = post.locked;
   const postLocked = rawLock === true || rawLock === 'true';
   const { user } = useCommunitySession();
+  const firstVisitId = readHistoryState().wordWeftEntryId;
+  const discussionDraftKey = user?.id && firstVisitId ? JSON.stringify([firstVisitId, user.id, post.id]) : null;
   const [comments, setComments] = useState<CommunityComment[]>([]);
   // A reply can move from a standalone card into a newly loaded thread.
   // Keep its draft by comment ID, not by the card instance React remounts.
@@ -642,7 +657,10 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const replyCount = readCommunityCount(post.commentCount);
   const conversationCount = replyCount !== null && replyCount >= shownActiveCount ? `${replyCount.toLocaleString()} ${replyCount === 1 ? 'comment' : 'comments'}`
     : shownActiveCount ? `${shownActiveCount.toLocaleString()} ${shownActiveCount === 1 ? 'comment' : 'comments'} shown · Total unavailable` : 'Comment count unavailable';
-  return <section ref={commentSection} onClickCapture={rememberAuthorReturn} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : postLocked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={JSON.stringify([post.id, user?.id])} postId={post.id} knownCommentIds={loadedCommentIds} onAdded={added} />}
+  return <section ref={commentSection} onClickCapture={rememberAuthorReturn} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : postLocked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={JSON.stringify([post.id, user?.id, firstVisitId])} postId={post.id} knownCommentIds={loadedCommentIds} onAdded={added}
+      replyDraft={discussionDraftKey ? discussionDrafts.get(discussionDraftKey) : undefined}
+      onReplyDraftChange={(text, canRestore) => writeDiscussionDraft(discussionDraftKey, canRestore === false ? '' : text)}
+      onPendingChange={pending => { if (pending) writeDiscussionDraft(discussionDraftKey, ''); }} />}
     <p role="status" className={visibleReceipt ? 'community-muted mt-2' : 'sr-only'}>{visibleReceipt ? (visibleReceipt.parentCommentId ? repliedTo ? <>Reply to <bdi dir="auto">{repliedTo}</bdi> posted.</> : 'Reply posted.' : 'Comment posted.') : ''}</p>
     {visibleReceipt && <a className="community-button min-h-11" href={`#comment-${encodeURIComponent(visibleReceipt.id)}`}>{visibleReceipt.parentCommentId ? "View your reply" : "View your comment"}</a>}
     {linkedComment && deferredLinkedComment === linkedComment.id && <div className="community-locked-note">
