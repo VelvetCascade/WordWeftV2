@@ -176,11 +176,15 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
         if (!canPersist || lock.current || !editing || !isKnownBibleKind(draft.kind) || (draft.visibility !== 'PRIVATE' && draft.visibility !== 'PUBLIC') || (!castChoicesUnverified && draft.characterIds.some(id => !castIds.has(id))) || draft.characterIds.length > MAX_LINKED_CHARACTERS || !draft.title.trim() || !draft.detail.trim() || !bibleLinksValid(draft.kind, draft.characterIds)) return;
         lock.current = true; setBusy(true); setError(''); setSuccess('');
         try {
-            const saved = await api.saveStoryBibleEntry({ ...draft, bookId, title: draft.title.trim(), detail: draft.detail.trim(), revealChapterId: draft.revealChapterId || null }, editing === 'new' ? undefined : editing.id);
+            const payload = { ...draft, bookId, title: draft.title.trim(), detail: draft.detail.trim(), revealChapterId: draft.revealChapterId || null };
+            const saved = await api.saveStoryBibleEntry(payload, editing === 'new' ? undefined : editing.id);
             if (!saved || typeof saved.id !== 'string' || !saved.id.trim() || saved.bookId !== bookId ||
                 (editing !== 'new' && saved.id !== editing.id) || typeof saved.title !== 'string' ||
                 typeof saved.detail !== 'string' || !Array.isArray(saved.characterIds)) {
                 throw new Error('WordWeft didn’t confirm this save. Your draft is still here.');
+            }
+            if (saved.visibility !== payload.visibility || (saved.revealChapterId === '' ? null : saved.revealChapterId ?? null) !== payload.revealChapterId) {
+                throw new Error('WordWeft couldn’t confirm the requested visibility or reveal rule. Your draft is still here. Check the saved entry before relying on this change.');
             }
             collection.setData(current => editing === 'new' ? [...current, saved] : current.map(entry => entry?.id === saved.id ? saved : entry));
             clear(); setEditing(null); setSuccess('Story Bible entry saved.'); notifyPlanningUpdated(bookId);

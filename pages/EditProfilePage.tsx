@@ -55,12 +55,15 @@ interface ProfileDraft {
   threads: string;
   selectedGenres: string[];
 }
+type RemovedAvatarDraft = { url: string; fileId: string | null };
+
 interface SettingsHistory {
   userId: string;
   activeSection: SettingsSection;
   routeSearch?: string;
   genreSearch: string;
   draft: ProfileDraft;
+  removedAvatar?: RemovedAvatarDraft | null;
   lastSavedState: string;
   checkedVisibility?: boolean;
   visibilityChoice?: boolean | null;
@@ -122,7 +125,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [name, setName] = useState(draft?.name ?? user.name);
   const [avatarUrl, setAvatarUrl] = useState(draft?.avatarUrl ?? user.avatarUrl);
   const [avatarFileId, setAvatarFileId] = useState<string | null>(draft ? draft.avatarFileId : user.avatarFileId || null);
-  const [removedAvatar, setRemovedAvatar] = useState<{ url: string; fileId: string | null } | null>(null);
+  const [removedAvatar, setRemovedAvatar] = useState<RemovedAvatarDraft | null>(savedSettings?.removedAvatar ?? null);
   const [bio, setBio] = useState(draft?.bio ?? user.bio ?? '');
   const [location, setLocation] = useState(draft?.location ?? user.location ?? '');
   const [website, setWebsite] = useState(draft?.website ?? user.website ?? '');
@@ -457,10 +460,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     updateHistoryState({
       wordWeftSettings: {
         userId: user.id, activeSection, routeSearch: window.location.search, genreSearch, lastSavedState, checkedVisibility, visibilityChoice,
-        draft: JSON.parse(currentProfileState) as ProfileDraft,
+        draft: JSON.parse(currentProfileState) as ProfileDraft, removedAvatar,
       } satisfies SettingsHistory,
     });
-  }, [user.id, activeSection, genreSearch, lastSavedState, currentProfileState, checkedVisibility, visibilityChoice]);
+  }, [user.id, activeSection, genreSearch, lastSavedState, currentProfileState, checkedVisibility, visibilityChoice, removedAvatar]);
 
   useEffect(() => {
     let active = true;

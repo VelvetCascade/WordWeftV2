@@ -641,7 +641,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         const reveal = warningToggle.current;
         reveal?.focus({ preventScroll: true });
         reveal?.scrollIntoView({ block: 'center', behavior: 'instant' });
-      }}>Go to content warning</button> : <a href={menuOpensConversationHere ? '#community-conversation' : href} onClick={menuOpensConversationHere ? openConversationOnThisPage : undefined}>Open discussion</a>}
+      }}>Go to content warning</button> : <a href={menuOpensConversationHere ? '#community-conversation' : !detail ? `${href}#community-conversation` : href} onClick={menuOpensConversationHere ? openConversationOnThisPage : undefined}>Open discussion</a>}
     </div>}</div></header>
     <div className="community-post-meta">{circleSlug ? <a className="min-w-0 max-w-full [overflow-wrap:anywhere] [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center" dir="auto" href={`/community/circle/${encodeURIComponent(circleSlug)}`}>{communityCardLabel(circle?.name).trim() || "Open this circle"}</a> : <span>Circle unavailable</span>}<span className="community-format-label">{POST_LABELS[post.type] || "Community post"}</span>{postPinned && <span><Pin size={12} /> Pinned</span>}{postLocked && <span><LockKeyhole size={12} /> Locked</span>}</div>
     {!showContent ? <p className="community-tombstone">{post.status === 'DELETED' ? 'This post has been deleted by its author.' : post.status === 'REMOVED' ? 'This post has been removed by moderation.' : 'This post is currently unavailable.'}</p> : <>

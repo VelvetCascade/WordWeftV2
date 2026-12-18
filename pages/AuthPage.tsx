@@ -436,6 +436,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const [pendingGoogleUser, setPendingGoogleUser] = useState<User | null>(null);
 
     const googleButtonRef = useRef<HTMLDivElement>(null);
+    const [googleReadyToRender, setGoogleReadyToRender] = useState(googleGsiInitialized);
     const [googleButtonReady, setGoogleButtonReady] = useState(false);
     const [googleButtonCompact, setGoogleButtonCompact] = useState(false);
     const [googleButtonTimedOut, setGoogleButtonTimedOut] = useState(false);
@@ -524,6 +525,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             });
 
             googleGsiInitialized = true;
+            setGoogleReadyToRender(true);
         };
 
         // Try immediately (script may already be loaded)
@@ -555,18 +557,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setGoogleButtonTimedOut(false);
         setShowGoogleAvailability(false);
         if (view === 'otp' || view === 'forgot') return; // No Google button on these views
-        let waitId: number | undefined;
-        let timeoutId: number | undefined;
         let lastRenderedWidth: number | undefined;
         const container = googleButtonRef.current?.parentElement;
-        const stopWaiting = () => {
-            if (waitId !== undefined) window.clearInterval(waitId);
-            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-        };
 
         const renderBtn = () => {
             const host = googleButtonRef.current;
-            if (!googleGsiInitialized || !window.google?.accounts?.id || !host || !container?.clientWidth) return;
+            if (!googleReadyToRender || !window.google?.accounts?.id || !host || !container?.clientWidth) return;
             const compact = container.clientWidth < 250;
             const renderWidth = compact ? 0 : Math.min(container.clientWidth, 400);
             if (lastRenderedWidth === renderWidth) return;
@@ -586,36 +582,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             setGoogleButtonReady(true);
         };
 
-        // Defer to next animation frame so the DOM has painted and offsetWidth is accurate
-        const rafId = requestAnimationFrame(() => {
-            if (googleGsiInitialized) {
-                renderBtn();
-            } else {
-                // If GIS hasn't initialized yet, wait briefly then try
-                waitId = window.setInterval(() => {
-                    if (googleGsiInitialized) {
-                        stopWaiting();
-                        renderBtn();
-                    }
-                }, 150);
-                // Tell the fallback action when this view is no longer waiting.
-                timeoutId = window.setTimeout(() => {
-                    stopWaiting();
-                    setGoogleButtonTimedOut(true);
-                }, 5000);
-            }
-        });
+        // A timeout describes the current wait, not a permanent SDK failure.
+        // Initialization can finish later and re-run this render effect.
+        const rafId = requestAnimationFrame(renderBtn);
+        const timeoutId = googleReadyToRender ? undefined : window.setTimeout(() => {
+            setGoogleButtonTimedOut(true);
+        }, 5000);
 
         const observer = container && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(renderBtn) : null;
         if (observer && container) observer.observe(container);
         else window.addEventListener('resize', renderBtn);
         return () => {
             cancelAnimationFrame(rafId);
-            stopWaiting();
+            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
             observer?.disconnect();
             window.removeEventListener('resize', renderBtn);
         };
-    }, [view]);
+    }, [view, googleReadyToRender]);
 
     const startOtpResendCooldown = () => {
         const now = Date.now();

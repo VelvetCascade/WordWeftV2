@@ -917,18 +917,19 @@ function bookSearchExcerpt(book: SearchBookResult, query: string): string {
     const summary = [book.summary, book.description].find(value => typeof value === 'string' && searchExcerptText(value)) || '';
     const fallback = readerPassageExcerpt(searchExcerptText(summary), 120);
     const term = query.trim();
-    if (term.length < 2 || term.length > 90) return fallback;
+    if (term.length < 2 || term.length > SEARCH_QUERY_LIMIT) return fallback;
     // Prefer a regular excerpt when the visible card already explains the match.
-    if ([book.title, ...(book.genres ?? []).slice(0, 3), fallback].some(text => searchMatchRanges(text, term).length)) return fallback;
+    if ([book.title, ...(book.genres ?? []).slice(0, 3), fallback].some(text => searchMatchRanges(text, term, SEARCH_QUERY_LIMIT).length)) return fallback;
     for (const value of [book.summary, book.description]) {
         if (typeof value !== 'string') continue;
         const text = searchExcerptText(value);
-        const [match] = searchMatchRanges(text, term);
+        const [match] = searchMatchRanges(text, term, SEARCH_QUERY_LIMIT);
         if (!match) continue;
         const start = Math.max(0, match.start - 26);
         const safeStart = highlightSegments?.segment(text).containing(start)?.index
             ?? (/[\uDC00-\uDFFF]/.test(text.charAt(start)) ? start - 1 : start);
-        return `${safeStart ? '…' : ''}${readerPassageExcerpt(text.slice(safeStart).trimStart(), 120)}`;
+        const limit = term.length <= 90 ? 120 : Math.max(120, match.end - safeStart + 12);
+        return `${safeStart ? '…' : ''}${readerPassageExcerpt(text.slice(safeStart).trimStart(), limit)}`;
     }
     return fallback;
 }
@@ -1063,7 +1064,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             </div>
         </div>
         <div className="search-book-card-info">
-            <h3 dir="auto" className="search-book-card-title text-start">{highlightBookSearchMatch(title, query, true)}</h3>
+            <h3 dir="auto" className="search-book-card-title text-start">{highlightBookSearchMatch(title, query, true, SEARCH_QUERY_LIMIT)}</h3>
             <p className="search-book-card-author [overflow-wrap:anywhere]">
                 {authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'}
             </p>
@@ -1092,7 +1093,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
                 </div>
             )}
             {matchingTags.length > 0 && <p id={`${metadataId}-matching-tags`} className="search-book-card-summary [overflow-wrap:anywhere]" style={{ WebkitLineClamp: "unset" }}>{matchingTags.length === 1 ? 'Matching tag: ' : 'Matching tags: '}{matchingTags.map((tag, index) => <React.Fragment key={tag}>{index > 0 && ', '}<bdi dir="auto">{highlightBookSearchMatch(tag, tagQuery)}</bdi></React.Fragment>)}</p>}
-            {excerpt && <p dir="auto" className="search-book-card-summary text-start" style={searchMatchRanges(excerpt, query).length ? { WebkitLineClamp: "unset", overflowWrap: "anywhere" } : undefined}>{highlightBookSearchMatch(excerpt, query)}</p>}
+            {excerpt && <p dir="auto" className="search-book-card-summary text-start" style={searchMatchRanges(excerpt, query, SEARCH_QUERY_LIMIT).length ? { WebkitLineClamp: "unset", overflowWrap: "anywhere" } : undefined}>{highlightBookSearchMatch(excerpt, query, false, SEARCH_QUERY_LIMIT)}</p>}
         </div>
     </a>;
 };
