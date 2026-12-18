@@ -15,11 +15,12 @@ export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = fal
     const [originOpen] = useState(() => readHistoryState()?.wordWeftAboutOriginOpen === true);
     useEffect(() => { trackEvent('content', 'page_view', 'about'); }, []);
     const heading = useRef<HTMLHeadingElement>(null);
+    const browseAction = useRef<HTMLAnchorElement>(null);
     const supportActions = useRef<HTMLDivElement>(null);
     const rememberSupportAction = (event: React.MouseEvent<HTMLAnchorElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const href = event.currentTarget.getAttribute('href');
-        if (href !== '/feedback' && href !== '/founding-writers') return;
+        if (href !== '/feedback' && href !== '/founding-writers' && href !== '/category') return;
         const state = readHistoryState();
         const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
         if (!state.wordWeftEntryId || (!keyboard && !state.wordWeftAboutSupportReturn)) return;
@@ -35,7 +36,8 @@ export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = fal
         if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href) return;
         const frame = requestAnimationFrame(() => {
             if (!isCurrentHistoryTraversal() || readHistoryState().wordWeftEntryId !== saved.entryId) return;
-            const link = Array.from(supportActions.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+            const link = saved.href === '/category' ? browseAction.current
+                : Array.from(supportActions.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
                 .find(anchor => anchor.getAttribute('href') === saved.href);
             updateHistoryState({ wordWeftAboutSupportReturn: undefined });
             const active = document.activeElement;
@@ -64,7 +66,7 @@ export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = fal
                     <div className="wv-about-copy">
                         <section><h2>A good place to read.</h2><p>Discover original fiction, save a place in your library, and follow the writers you enjoy. Reading preferences and chapter discussions help you stay close to the story.</p></section>
                         <section><h2>A clear place to write.</h2><p>Start with a draft. Keep chapters, characters, scenes and notes together. When you are ready, share your work with readers and keep ownership of what you create.</p></section>
-                        <div className="wv-actions"><a href="/category" className="wv-button wv-button-primary">Browse stories <ArrowRight size={18} /></a><a href={staticOnly ? "/writing-tools" : "/write/book/create"} className="wv-button">{staticOnly ? "Explore the writing guide" : "Start a draft"}</a></div>
+                        <div className="wv-actions"><a ref={browseAction} href="/category" className="wv-button wv-button-primary" onClick={rememberSupportAction}>Browse stories <ArrowRight size={18} /></a><a href={staticOnly ? "/writing-tools" : "/write/book/create"} className="wv-button">{staticOnly ? "Explore the writing guide" : "Start a draft"}</a></div>
                     </div>
                 </section>
                 <section className="wv-section wv-about-beginning">

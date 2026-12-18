@@ -255,6 +255,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   }, [draft.pollOptions]);
   const didChooseInitialAttachment = useRef(false);
   const [error, setError] = useState('');
+  const [editNeedsCheck, setEditNeedsCheck] = useState(false);
   const [pending, setPending] = useState(false);
   const publishButton = useRef<HTMLButtonElement>(null);
   const unconfirmedNotice = useRef<HTMLDivElement>(null);
@@ -456,7 +457,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     // Editing changes text and warnings, not the published poll options or attachment.
     if (editing) delete validation.pollOptions;
     if (!editing && !allowed.includes(draft.type)) validation.type = 'Choose a format supported by this circle.';
-    setErrors(validation); setError('');
+    setErrors(validation); setError(''); setEditNeedsCheck(false);
     if (Object.keys(validation).length) return;
     setPending(true);
     try {
@@ -483,7 +484,10 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       if (!editing && !definitiveRejection) {
         focusPublicationNotice.current = keyboard;
         patch({ unconfirmedPublishCircleId: draft.circleId });
-      } else setError(communityError(err));
+      } else {
+        if (editing && !definitiveRejection) setEditNeedsCheck(true);
+        setError(communityError(err));
+      }
     } finally { setPending(false); }
   };
   return <CommunityModal title={editing ? 'Edit your post' : 'Create a post'} onClose={onClose} busy={pending}>
@@ -821,7 +825,14 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             publishButton.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
           });
         }}>Allow another publish attempt</button>
-      </div> : error && <p className="community-error [overflow-wrap:anywhere]" role="alert"><strong>{editing ? "Changes weren’t confirmed." : "Publication wasn’t confirmed."}</strong><span dir="auto" className="mt-1 block text-start">{error}</span></p>}
+      </div> : error && <div className="community-error [overflow-wrap:anywhere]" role="alert">
+        <strong>{editing ? editNeedsCheck ? "Changes weren’t confirmed." : "Changes weren’t saved." : "Publication wasn’t confirmed."}</strong>
+        <p dir="auto" className="mt-1 text-start">{error}</p>
+        {editing && editNeedsCheck && <>
+          <p>Your draft stays here. Check the current post before trying to save again.</p>
+          <a className="community-button mt-2 inline-flex min-h-11 items-center" href={`/community/post/${encodeURIComponent(editing.id)}`} target="_blank" rel="noopener noreferrer">Check current post (new tab)</a>
+        </>}
+      </div>}
       <FormDraftNotice {...recovery} useStored={() => recovery.useStored(adopted => {
         restoredCircleId.current = adopted.circleId;
         setCircleFormatProposal(null);

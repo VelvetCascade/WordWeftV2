@@ -362,14 +362,17 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     // Search only the actor, message and story title shown in each notification.
     const normalizedSearch = normalizeNotificationSearch(searchQuery).trim();
     const searchTerms = normalizedSearch.split(/\s+/u).filter(Boolean);
+    const matchesSearch = (notice: AppNotification) => {
+        if (searchTerms.length === 0) return true;
+        const { actor, message, bookTitle } = notificationDisplayCopy(notice);
+        const fields = [actor, message, bookTitle].map(normalizeNotificationSearch);
+        return searchTerms.every(term => fields.some(field => field.includes(term)));
+    };
     const filtered = notifications.filter(n => {
         // A release is both a story update and a conversation in its circle.
         const matchesFilter = activeFilter === 'ALL' || (activeFilter === 'UNREAD' ? n.read === false
             : getTypeCategory(n.type) === activeFilter || (activeFilter === 'STORIES' && n.type === 'COMMUNITY_RELEASE'));
-        if (!matchesFilter || !searchTerms.length) return matchesFilter;
-        const { actor, message, bookTitle } = notificationDisplayCopy(n);
-        const fields = [actor, message, bookTitle].map(normalizeNotificationSearch);
-        return searchTerms.every(term => fields.some(field => field.includes(term)));
+        return matchesFilter && matchesSearch(n);
     });
 
     const olderPageHadNoMatches = !isLoading && !error && !hasMore && olderAddedIds.size > 0
@@ -499,7 +502,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         && (unreadSearchCountMismatch || !normalizedSearch && (shownUnreadCount > 0 || Boolean(listIncomplete)));
     const allActivityCountMismatch = activeFilter === 'ALL' && !hasMore && !normalizedSearch
         && notifications.length === 0 && shownUnreadCount > 0;
-    const unreadStatusUnconfirmed = activeFilter === 'UNREAD' && hasUnknownReadStatus && !normalizedSearch;
+    const unreadStatusUnconfirmed = activeFilter === 'UNREAD' && hasUnknownReadStatus
+        && (!normalizedSearch || notifications.some(notice => typeof notice.read !== 'boolean' && matchesSearch(notice)));
     const needsNotificationRefresh = unreadListIncomplete || allActivityCountMismatch || unreadStatusUnconfirmed;
     const emptyRefreshRequest = useRef<{ viewerId: string | undefined; filter: string; query: string } | null>(null);
     const emptyRefreshButton = useRef<HTMLButtonElement>(null);
@@ -843,7 +847,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 };
                                 onRetry();
                             }}>{refreshingEmptyView ? 'Refreshing notifications…' : 'Refresh notifications'}</button>}
-                            {normalizedSearch && <p className="mt-2 text-sm [overflow-wrap:anywhere]">{unreadSearchCountMismatch ? 'Search to retry:' : 'No matches for'} <bdi dir="auto">“{searchQuery.trim()}”</bdi>{unreadSearchCountMismatch ? '.' : ' in this view.'}</p>}
+                            {normalizedSearch && <p className="mt-2 text-sm [overflow-wrap:anywhere]">{unreadSearchCountMismatch || unreadStatusUnconfirmed ? 'Search to retry:' : 'No matches for'} <bdi dir="auto">“{searchQuery.trim()}”</bdi>{unreadSearchCountMismatch || unreadStatusUnconfirmed ? '.' : ' in this view.'}</p>}
                             {normalizedSearch && !isLoading && <button type="button" className="ww-notification-clear-search min-h-11" onClick={() => {
                                 notificationSearch.current?.focus();
                                 notificationSearch.current?.select();
