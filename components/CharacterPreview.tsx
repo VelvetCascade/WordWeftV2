@@ -20,10 +20,11 @@ interface CharacterPreviewProps {
     chapters?: Chapter[];
     chapterRosterIncomplete?: boolean;
     characters?: Character[];
+    parentCast?: React.ComponentProps<typeof ReaderStoryBible>['parentCast'];
     knownRevision?: string;
 }
 
-export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, isOpen, onClose, previewChapterId, onPreviewChapterChange, chapters, chapterRosterIncomplete = false, characters, knownRevision }) => {
+export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, isOpen, onClose, previewChapterId, onPreviewChapterChange, chapters, chapterRosterIncomplete = false, characters, parentCast, knownRevision }) => {
     const publicCharacter = character ? privateCharacterPreview(character) : null;
     const dialogRef = useDialog(isOpen, onClose);
     const previewHeader = useRef<HTMLElement>(null);
@@ -124,7 +125,7 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
                     }}>Hide these spoiler details</button>}</details></section> : character.spoilerAvailable || hasSpoiler ? <section><p>{!chapterRosterIncomplete && revealIndex >= 0 && currentIndex >= 0 && revealPosition >= 0 && currentIndex < revealIndex
                     ? `More details become available in Chapter ${(revealPosition + 1).toLocaleString()}.`
                     : 'More details become available later in the story.'}</p></section> : null}
-                <ReaderStoryBible key={character.id} bookId={character.bookId} chapterId={previewChapterId} characterId={character.id} characters={characters} chapters={chapters} refreshKey={knownRevision} />
+                <ReaderStoryBible key={character.id} bookId={character.bookId} chapterId={previewChapterId} characterId={character.id} characters={characters} parentCast={parentCast} chapters={chapters} refreshKey={knownRevision} />
                 {!hasBackground && !hasGoal && <p className="ww-character-preview-empty">No initial background or goal has been shared for this character.</p>}
             </div>
         </div>

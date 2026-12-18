@@ -3955,6 +3955,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const savedPassageWaitingForAccess = !isChapterLoading && chapterContent.access !== 'FULL'
         && !!pendingSavedPassage && pendingSavedPassage.userId === currentUser?.id && pendingSavedPassage.bookmark.bookId === bookId
         && pendingSavedPassage.bookmark.chapterId === chapterContent.chapterId;
+    const readerStoryCast = {
+        loading: currentCharacterLoadIssue?.retrying ?? characterSnapshot?.context !== characterContext,
+        failed: !!currentCharacterLoadIssue && !currentCharacterLoadIssue.retrying,
+        partial: !!partialCharacterGuide,
+        retry: () => {
+            if (currentCharacterLoadIssue?.retrying) return;
+            setCharacterLoadIssue({ context: characterContext, retrying: true });
+            setCharacterLoadAttempt(value => value + 1);
+        },
+    };
     const isPreview = chapterContent.access === 'PREVIEW';
     const previewCountEstimated = isPreview && estimatedWordCount !== null &&
         (suppliedPreviewWordCount === null || (suppliedPreviewWordCount === 0 && estimatedWordCount > 0));
@@ -4591,16 +4601,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setResumedChapterId(bookmark.chapterId);
                 }
             }} />}
-            <ReaderStoryBibleDialog storyTitle={storyDisplayTitle} isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} chapterRosterIncomplete={book.chapterRosterIncomplete} refreshKey={knownBibleRevision} parentCast={{
-                loading: currentCharacterLoadIssue?.retrying ?? characterSnapshot?.context !== characterContext,
-                failed: !!currentCharacterLoadIssue && !currentCharacterLoadIssue.retrying,
-                partial: !!partialCharacterGuide,
-                retry: () => {
-                    if (currentCharacterLoadIssue?.retrying) return;
-                    setCharacterLoadIssue({ context: characterContext, retrying: true });
-                    setCharacterLoadAttempt(value => value + 1);
-                },
-            }} onClose={() => {
+            <ReaderStoryBibleDialog storyTitle={storyDisplayTitle} isOpen={isStoryBibleOpen} bookId={book.id} chapterId={chapter.id} characters={characters} chapters={book.chapters} chapterRosterIncomplete={book.chapterRosterIncomplete} refreshKey={knownBibleRevision} parentCast={readerStoryCast} onClose={() => {
                 setIsStoryBibleOpen(false);
                 setContentsReturnedFromBible(true);
                 requestAnimationFrame(() => setIsTocVisible(true));
@@ -4613,6 +4614,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 chapterRosterIncomplete={book.chapterRosterIncomplete}
                 previewChapterId={chapter.id}
                 characters={characters}
+                parentCast={readerStoryCast}
                 knownRevision={knownBibleRevision}
             />
 
