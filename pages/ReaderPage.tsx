@@ -1129,6 +1129,32 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [isToolbarVisible, setIsToolbarVisible] = useState(true);
     const dockContentsRef = useRef<HTMLButtonElement>(null);
     const keyboardRevealControls = useRef(false);
+    const focusedOutlineControl = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        const wideOutline = window.matchMedia('(min-width: 1500px)');
+        let focusFrame = 0;
+        const recoverOutlineFocus = () => {
+            window.cancelAnimationFrame(focusFrame);
+            if (wideOutline.matches || !focusedOutlineControl.current) return;
+            focusFrame = window.requestAnimationFrame(() => {
+                const former = focusedOutlineControl.current;
+                focusedOutlineControl.current = null;
+                const dockButton = dockContentsRef.current;
+                if (!former?.isConnected || former.getClientRects().length || !dockButton?.isConnected
+                    || dockButton.closest('[inert]') || (document.activeElement !== document.body && document.activeElement !== former)) return;
+                if (dockButton.closest('.reader-dock-visible')) dockButton.focus({ preventScroll: true });
+                else {
+                    keyboardRevealControls.current = true;
+                    setIsToolbarVisible(true);
+                }
+            });
+        };
+        wideOutline.addEventListener('change', recoverOutlineFocus);
+        return () => {
+            wideOutline.removeEventListener('change', recoverOutlineFocus);
+            window.cancelAnimationFrame(focusFrame);
+        };
+    }, []);
     useLayoutEffect(() => {
         if (!isToolbarVisible || !keyboardRevealControls.current) return;
         keyboardRevealControls.current = false;
@@ -4286,7 +4312,14 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }}>Retry saving your place</button>}{readingMinutes !== null && <span>{wordCount !== null && wordCount < READER_WORDS_PER_MINUTE && scrollProgress < 100 ? readerMinuteLabel(wordCount) : `${Math.max(0, Math.ceil(readingMinutes * (1 - scrollProgress / 100))).toLocaleString()} min`} left in this chapter</span>}</div>}
             </div>
             {chapterContent.access === 'FULL' && <aside className="reader-conversation-rail"><span className="ww-page-eyebrow">Chapter conversation</span><h2>A thought to share?</h2><p>Open a paragraph thread, or join the conversation at the end.</p><button onClick={handleToggleLike} aria-describedby={chapterLikeError ? "reader-action-error-message" : undefined} aria-disabled={chapterLikeSaving || undefined} aria-busy={chapterLikeSaving} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-pressed={currentUser && !checkingChapterLike ? chapterIsLiked : undefined}>{!currentUser ? 'Sign in to like chapter' : checkingChapterLike ? chapterLikeSaving ? 'Checking like…' : 'Check chapter like' : chapterIsLiked ? 'Liked' : 'Like chapter'}{chapterIsLiked ? <HeartIconSolid className="w-5 h-5" /> : <HeartIcon className="w-5 h-5" />}</button><button className="reader-conversation-count" onClick={() => openCommentDrawer(null)}>{discussionCountLabel && `${discussionCountLabel} · `}All discussions</button></aside>}
-            <aside className="reader-outline-rail" aria-label="Story chapters">
+            <aside className="reader-outline-rail" aria-label="Story chapters"
+                onFocusCapture={event => {
+                    if (event.target instanceof HTMLElement) focusedOutlineControl.current = event.target;
+                }}
+                onBlurCapture={event => {
+                    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+                    if (event.relatedTarget || event.currentTarget.getClientRects().length) focusedOutlineControl.current = null;
+                }}>
                 <div><span>YOUR CURRENT READ</span><h2 dir="auto" className="[overflow-wrap:anywhere]">{storyDisplayTitle}</h2>
                     {book.chapterRosterIncomplete && <p id="reader-outline-incomplete" className="mt-2 text-xs [overflow-wrap:anywhere]">Some chapters couldn’t be loaded. Numbers are unconfirmed.</p>}
                     {(book.chapters.length > 12 || outlineOverflows) && <button ref={outlineJumpButton} type="button" className="min-h-11 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {

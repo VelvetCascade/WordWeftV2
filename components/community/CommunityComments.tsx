@@ -132,6 +132,9 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: 
     } catch (error) {
       if (activeFormScope.current === formScope) {
         if (!recovery && api.isDefinitiveCommunityRejection(error)) {
+          // The top-level draft is hidden from Back/forward while an attempt is in flight.
+          // Restore it only after a definite rejection, and not after this form has left.
+          if (!parentId && field.current?.isConnected) onReplyDraftChange?.(body, true);
           setError(communityError(error));
         } else {
           updateCommentRecovery(attempt);

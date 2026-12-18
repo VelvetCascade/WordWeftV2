@@ -330,7 +330,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     setRefreshingPartial(true);
                     setRetry(value => value + 1);
                 }}>{refreshingPartial ? 'Retrying missing stories…' : 'Retry missing stories'}</button></div>}
-                {unavailableHere && !unavailableHere.nearBookId && renderUnavailableNotice()}
+                {unavailableHere && !data.books.some(book => book.id === unavailableHere.nearBookId) && <div className="mt-3 mb-2">{renderUnavailableNotice()}</div>}
                 <div className="wv-catalog-grid">{data.books.map((book, position) => <article key={book.id} className="ww-arrive">{unavailableHere?.nearBookId === book.id && renderUnavailableNotice()}<a className="wv-catalog-story-link" href={bookPath(book.id)} data-catalog-story={book.id} onFocus={event => {
                     const link = event.currentTarget;
                     const title = link.querySelector('h2');
