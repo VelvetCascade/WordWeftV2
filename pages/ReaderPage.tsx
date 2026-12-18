@@ -3944,7 +3944,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const isPreview = chapterContent.access === 'PREVIEW';
     const previewCountEstimated = isPreview && estimatedWordCount !== null &&
         (suppliedPreviewWordCount === null || (suppliedPreviewWordCount === 0 && estimatedWordCount > 0));
-    const previewWords = previewCountEstimated ? estimatedWordCount : suppliedPreviewWordCount;
+    const previewWords = isEmptyPreview
+        ? (previewTooShortToExcerpt ? 0 : null)
+        : previewCountEstimated ? estimatedWordCount : suppliedPreviewWordCount;
     const canJumpToPreviewAction = isPreview && !isEmptyPreview
         && ((previewWords !== null && previewWords >= 120) || (previewLayoutScope !== null && longPreviewScope === previewLayoutScope));
     const estimateMinutes = (count: number | null) => count === null || count === 0 ? null : Math.ceil(count / READER_WORDS_PER_MINUTE);

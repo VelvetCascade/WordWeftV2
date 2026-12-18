@@ -1,6 +1,7 @@
 import { matureStoryAgeEligibility, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import { searchGenreCatalog } from '../utils/discoveryFilters';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
+import { formatAuthorBio } from '../utils/authorBio';
 import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import '../styles/account-v2.css';
 
@@ -153,6 +154,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const visibilityError = visibilityFailure?.viewerId === user.id ? visibilityFailure.message : '';
   const [visibilitySaved, setVisibilitySaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [savingSection, setSavingSection] = useState<'profile' | 'preferences' | 'visibility' | null>(null);
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
 
   // Genres
@@ -588,6 +590,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       const saveButton = settingsSaveButton.current;
       const keyboardSave = !!saveButton && document.activeElement === saveButton && saveButton.matches(':focus-visible');
       setIsSaving(true);
+      setSavingSection(section);
       const twitterProfile = cleanTwitterProfile(twitter) ?? twitter;
       const instagramProfile = profileSocialLink('instagram', instagram) ?? instagram;
       const threadsProfile = cleanThreadsProfile(threads) ?? threads;
@@ -613,6 +616,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setSaveFailure({ section, message: err.message || "Could not save these settings." });
     } finally {
       setIsSaving(false);
+      setSavingSection(null);
     }
   };
 
@@ -718,6 +722,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setVisibilityFailure(null);
     setVisibilitySaved(false);
     setIsSaving(true);
+    setSavingSection('visibility');
     try {
       await onUpdateProfile({ publicReadingStats: visibility });
       setCheckedVisibility(visibility);
@@ -734,6 +739,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         message: error instanceof Error ? error.message : 'Profile visibility could not be saved.' });
     } finally {
       setIsSaving(false);
+      setSavingSection(null);
     }
   };
 
@@ -969,7 +975,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         </div>
         <p className="ml-14 mb-7 text-sm text-text-body dark:text-dark-text-body">{activeSection === 'profile' ? 'Choose how you appear to readers and writers.' : activeSection === 'preferences' ? 'Choose the stories you find and the content you see.' : 'Manage sign-in details and account access.'}</p>
 
-          {(isSaving || isAvatarUploading) && <p id="settings-exit-pending" role="status" className="mb-4 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">{isSaving ? 'Saving settings. You can go back once the save finishes.' : 'Uploading your profile photo. You can go back once the upload finishes.'}</p>}
+          {(isSaving || isAvatarUploading) && <p id="settings-exit-pending" role="status" className="mb-4 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">{isSaving ? `Saving settings: ${savingSection === 'profile' ? 'public profile' : savingSection === 'preferences' ? 'story preferences' : 'reading visibility'}. You can go back once the save finishes.` : 'Uploading your profile photo. You can go back once the upload finishes.'}</p>}
           {otherUnsavedSections.length > 0 && <p role="status" className="ww-settings-other-unsaved mb-5 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">
             <strong>Unsaved changes in {otherUnsavedSections.join(' and ')}.</strong>{' '}Saving in this section won’t save those edits.
           </p>}
@@ -1379,12 +1385,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                   ref={settingsSaveButton}
                   type="submit"
                   aria-disabled={isSaving || undefined}
-                  aria-busy={isSaving || undefined}
+                  aria-busy={isSaving && savingSection === activeSection || undefined}
                   aria-describedby={[activeSection === 'profile' && locationTooLong ? "settings-location-limit" : '', activeSection === 'profile' && bioTooLong ? "settings-bio-limit" : '', activeSection === 'profile' && nameTooLong ? "settings-name-length" : '', saveError ? "settings-profile-save-error" : ''].filter(Boolean).join(' ') || undefined}
                   disabled={!isDirty || (activeSection === 'profile' && (isAvatarUploading || profileHasLinkErrors || locationTooLong || bioTooLong || nameTooLong))}
                   className="bg-accent text-white font-sans font-semibold px-6 py-2.5 rounded-xl hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:cursor-wait aria-disabled:opacity-70"
                 >
-                  {activeSection === 'profile' && isAvatarUploading ? 'Uploading avatar…' : isSaving ? 'Saving…' : activeSection === 'preferences' ? 'Save story preferences' : 'Save Changes'}
+                  {activeSection === 'profile' && isAvatarUploading ? 'Uploading avatar…' : isSaving && savingSection === activeSection ? 'Saving…' : activeSection === 'preferences' ? 'Save story preferences' : 'Save Changes'}
                 </button>
               </div>
             </div>
@@ -1395,7 +1401,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <label className="flex min-h-11 items-center gap-3"><input type="radio" name="reading-statistics-visibility" checked={visibilityChoice === false} disabled={isSaving} onChange={() => chooseReadingVisibility(false)} />Keep reading statistics private</label>
             <label className="flex min-h-11 items-center gap-3"><input type="radio" name="reading-statistics-visibility" checked={visibilityChoice === true} disabled={isSaving} onChange={() => chooseReadingVisibility(true)} />Show reading statistics on my public profile</label>
             <p id="settings-public-stats-privacy" className="text-sm">If you choose to show statistics, visitors see totals only. Individual reading history and progress remain private.</p>
-          </fieldset>}<p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a ref={shelfSettingsLink} href="/library" onClick={rememberShelfSettingsLink} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby={visibilityDirty ? "settings-public-preview-not-saved" : undefined} className="flex min-h-11 max-w-full items-center gap-1 rounded-sm text-accent underline [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Preview saved public profile (opens in a new tab) <span className="shrink-0" aria-hidden="true">→</span></a>{visibilityDirty && <p id="settings-public-preview-not-saved" className="text-sm text-text-body dark:text-dark-text-body">The preview uses your saved visibility. Save visibility to see this change there.</p>}<p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityKnown && !visibilityDirty && !visibilitySaved && !isSaving && <p id="settings-visibility-no-edits" role="status" className="text-sm text-text-body dark:text-dark-text-body">No visibility changes to save.</p>}{visibilityError && <p id="settings-visibility-error" dir="auto" role="alert" className="text-danger [overflow-wrap:anywhere]">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p ref={visibilitySaveReceipt} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{publicReadingStats ? "Reading statistics are now visible on your public profile." : "Reading statistics are now hidden on your public profile."}</p>}<button ref={visibilitySaveButton} type="submit" aria-disabled={!canSaveVisibility || isSaving || checkingVisibility || undefined} aria-describedby={visibilityError ? "settings-visibility-error" : undefined} aria-busy={isSaving || checkingVisibility || undefined} tabIndex={canSaveVisibility || isSaving || checkingVisibility ? 0 : -1} className="bg-accent text-white px-5 py-3 rounded-xl aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isSaving ? 'Saving…' : checkingVisibility ? 'Checking saved visibility before saving…' : 'Save visibility'}</button></form>}
+          </fieldset>}<p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a ref={shelfSettingsLink} href="/library" onClick={rememberShelfSettingsLink} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby={visibilityDirty ? "settings-public-preview-not-saved" : undefined} className="flex min-h-11 max-w-full items-center gap-1 rounded-sm text-accent underline [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Preview saved public profile (opens in a new tab) <span className="shrink-0" aria-hidden="true">→</span></a>{visibilityDirty && <p id="settings-public-preview-not-saved" className="text-sm text-text-body dark:text-dark-text-body">The preview uses your saved visibility. Save visibility to see this change there.</p>}<p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityKnown && !visibilityDirty && !visibilitySaved && !isSaving && <p id="settings-visibility-no-edits" role="status" className="text-sm text-text-body dark:text-dark-text-body">No visibility changes to save.</p>}{visibilityError && <p id="settings-visibility-error" dir="auto" role="alert" className="text-danger [overflow-wrap:anywhere]">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p ref={visibilitySaveReceipt} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{publicReadingStats ? "Reading statistics are now visible on your public profile." : "Reading statistics are now hidden on your public profile."}</p>}<button ref={visibilitySaveButton} type="submit" aria-disabled={!canSaveVisibility || isSaving || checkingVisibility || undefined} aria-describedby={visibilityError ? "settings-visibility-error" : undefined} aria-busy={isSaving || checkingVisibility || undefined} tabIndex={canSaveVisibility || isSaving || checkingVisibility ? 0 : -1} className="bg-accent text-white px-5 py-3 rounded-xl aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isSaving && savingSection === 'visibility' ? 'Saving…' : checkingVisibility ? 'Checking saved visibility before saving…' : 'Save visibility'}</button></form>}
           {activeSection === 'security' && <form ref={passwordFormRef} onSubmit={handlePasswordChange} className="space-y-6" onKeyDown={event => {
               if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing
                 || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
@@ -1566,7 +1572,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
           </form>}
         </div>
         <aside ref={settingsContext} tabIndex={0} className="ww-settings-context focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2" aria-label={activeSection === 'profile' ? 'Public profile preview' : 'Account information'}>
-          {activeSection === 'profile' ? <><span className="ww-page-eyebrow">Profile preview</span><ResilientImage src={avatarUrl} alt="Your profile photo" fallbackLabel={name.trim() || 'Writer'} className="ww-settings-preview-avatar" /><h2 dir="auto">{name.trim() ? name : 'Your name'}</h2>{location.trim() && <span dir="auto" className="ww-settings-preview-location [overflow-wrap:anywhere]">{location}</span>}<p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{bio.trim() ? bio : 'Your bio introduces you to the people reading your work.'}</p><small id="profile-preview-saved-state">Changes appear in your public portfolio after you save.</small><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby="profile-preview-saved-state">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a></> : <><span className="ww-page-eyebrow">Your account</span><h2>{activeSection === 'security' ? 'Keep your account yours.' : 'Make room for your next read.'}</h2><p>{activeSection === 'security' ? 'Use a unique password. WordWeft will never ask you to share it in a comment or message.' : 'Story preferences help shape discovery. Your library and reading progress stay with your account.'}</p><a href={activeSection === 'security' ? '/contact' : '/library'} onClick={rememberSettingsShortcut}>{activeSection === 'security' ? 'Get account help →' : 'Open your library →'}</a><a href="/privacy" onClick={rememberSettingsShortcut}>Read our privacy policy →</a></>}
+          {activeSection === 'profile' ? <><span className="ww-page-eyebrow">Profile preview</span><ResilientImage src={avatarUrl} alt="Your profile photo" fallbackLabel={name.trim() || 'Writer'} className="ww-settings-preview-avatar" /><h2 dir="auto">{name.trim() ? name : 'Your name'}</h2>{location.trim() && <span dir="auto" className="ww-settings-preview-location [overflow-wrap:anywhere]">{location}</span>}<p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{formatAuthorBio(bio).trim() || 'Your bio introduces you to the people reading your work.'}</p><small id="profile-preview-saved-state">Changes appear in your public portfolio after you save.</small><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby="profile-preview-saved-state">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a></> : <><span className="ww-page-eyebrow">Your account</span><h2>{activeSection === 'security' ? 'Keep your account yours.' : 'Make room for your next read.'}</h2><p>{activeSection === 'security' ? 'Use a unique password. WordWeft will never ask you to share it in a comment or message.' : 'Story preferences help shape discovery. Your library and reading progress stay with your account.'}</p><a href={activeSection === 'security' ? '/contact' : '/library'} onClick={rememberSettingsShortcut}>{activeSection === 'security' ? 'Get account help →' : 'Open your library →'}</a><a href="/privacy" onClick={rememberSettingsShortcut}>Read our privacy policy →</a></>}
         </aside>
         <ConfirmDialog isOpen={confirmCancelSettings} title="Discard unsaved settings?" message="Your saved settings will stay as they are. Any unsaved profile, story preference, or visibility edits will be discarded if you leave." confirmLabel="Discard and leave" cancelLabel="Keep editing" processingLabel="Leaving…" onConfirm={discardSettingsAndLeave} onCancel={() => setConfirmCancelSettings(false)} />
         </div>
