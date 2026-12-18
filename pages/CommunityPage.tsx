@@ -151,6 +151,24 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [membershipErrors, setMembershipErrors] = useState<Record<string, string>>({});
   const [membershipChecks, setMembershipChecks] = useState<Record<string, true>>({});
   const [membershipNotices, setMembershipNotices] = useState<Record<string, string>>({});
+  const [suggestedJoinReceipt, setSuggestedJoinReceipt] = useState<{
+    path: string; viewerId: string; id: string; slug: string; name: string; trigger: HTMLButtonElement; keyboard: boolean;
+  } | null>(null);
+  const suggestedJoinLink = useRef<HTMLAnchorElement>(null);
+  const handledSuggestedJoin = useRef<typeof suggestedJoinReceipt>(null);
+  const visibleSuggestedJoin = suggestedJoinReceipt && suggestedJoinReceipt.path === communityJourneyPath()
+    && suggestedJoinReceipt.viewerId === viewerId ? suggestedJoinReceipt : null;
+  useLayoutEffect(() => {
+    if (!visibleSuggestedJoin || handledSuggestedJoin.current === visibleSuggestedJoin || joining.includes(visibleSuggestedJoin.id)) return;
+    handledSuggestedJoin.current = visibleSuggestedJoin;
+    if (!visibleSuggestedJoin.keyboard || visibleSuggestedJoin.trigger.isConnected || document.activeElement !== document.body) return;
+    const link = suggestedJoinLink.current;
+    link?.focus({ preventScroll: true });
+    const bounds = link?.getBoundingClientRect();
+    if (bounds && (bounds.top < 96 || bounds.bottom > window.innerHeight - 48)) {
+      link?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }, [visibleSuggestedJoin, joining]);
   const membershipRequests = useRef(new Set<string>());
   const membershipViewer = useRef(viewerId);
   const membershipKey = (circleId: string) => JSON.stringify([viewerId ?? null, circleId]);
@@ -383,13 +401,15 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     }
     setComposer(false);
   };
-  const join = async (target: Circle) => {
+  const join = async (target: Circle, suggestion?: { trigger: HTMLButtonElement; keyboard: boolean }) => {
+    const suggestionPath = suggestion ? communityJourneyPath() : '';
     if (!requireAuth() || !viewerId) return;
     const key = membershipKey(target.id);
     if (membershipRequests.current.has(key)) return;
     const checking = needsMembershipCheck(target.id);
     const requested = !target.joined;
     membershipRequests.current.add(key);
+    if (suggestion) setSuggestedJoinReceipt(null);
     setJoining(previous => [...previous, target.id]);
     setMembershipErrors(previous => ({ ...previous, [target.id]: '' }));
     setMembershipNotices(previous => ({ ...previous, [key]: '' }));
@@ -415,6 +435,11 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
         const confirmed = circleMembershipValue(updated?.joined);
         if (!updated || updated.id !== target.id || confirmed !== requested) throw new Error('Circle membership was not confirmed.');
         setCircles(previous => previous.map(item => item.id === target.id ? normalizeCircleCount({ ...item, ...updated, joined: confirmed }) : item));
+        if (suggestion && confirmed) {
+          const name = circleDisplayText(updated.name) || circleDisplayText(target.name);
+          const slug = typeof updated.slug === 'string' && updated.slug.trim() ? updated.slug.trim() : target.slug;
+          setSuggestedJoinReceipt({ ...suggestion, path: suggestionPath, viewerId, id: target.id, slug, name });
+        }
       }
       setRefreshKey(value => value + 1);
     } catch {
@@ -537,7 +562,11 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       </div>
       <aside className="community-right"><div className="community-right-heading"><h2>Around the stories</h2><p>Find company for the writing life.</p></div><section className="community-welcome-note"><p className="community-eyebrow">{circle ? 'IN THIS CIRCLE' : 'CIRCLES TO EXPLORE'}</p><h2 dir="auto" className="text-start [overflow-wrap:anywhere]">{circle ? displayedCircleName || 'Unnamed circle' : 'Your kind of company.'}</h2><p>{circle ? (hasCircleMemberCount(circle.memberCount) ? `${circleMemberLabel(circle.memberCount)} in this circle.` : 'Member count unavailable.') : 'From new releases to the craft of writing. Find a conversation that feels like home.'}</p>{canComposeInContext ? <button className="community-button" onClick={compose}><Plus size={16} /> Start a conversation</button> : <a href="/community" className="community-button">Browse all conversations</a>}</section>
         <section className="community-rules"><h2>{circle ? 'Circle notes' : 'Good conversations start here'}</h2>{localRules}</section>
-        {!circle && suggestedCircles.map(item => <div key={item.id} className="community-suggested-circle"><div><a id={`suggested-circle-name-${encodeURIComponent(item.id)}`} href={`/community/circle/${encodeURIComponent(item.slug)}`} dir="auto">{circleDisplayText(item.name) || "Unnamed circle"}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{membershipErrors[item.id]}</p>}{membershipNotices[membershipKey(item.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(item.id)]}</p>}</div><button className="community-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-busy={joining.includes(item.id) || undefined} aria-disabled={joining.includes(item.id) || undefined} aria-describedby={`suggested-circle-name-${encodeURIComponent(item.id)}${membershipErrors[item.id] ? ` suggested-circle-error-${item.id}` : ""}`} aria-pressed={needsMembershipCheck(item.id) ? undefined : item.joined} onClick={() => join(item)}>{joining.includes(item.id) ? needsMembershipCheck(item.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(item.id) ? 'Check circle membership' : item.joined ? 'Leave circle' : user ? 'Join' : 'Sign in to join'}</button></div>)}
+        {!circle && visibleSuggestedJoin && <div className="community-welcome-note">
+          <p role="status">You joined {visibleSuggestedJoin.name ? <bdi dir="auto">{visibleSuggestedJoin.name}</bdi> : 'this circle'}.</p>
+          <a ref={suggestedJoinLink} href={`/community/circle/${encodeURIComponent(visibleSuggestedJoin.slug)}`} className="community-button min-h-11 focus-visible:outline focus-visible:outline-2">Open joined circle</a>
+        </div>}
+        {!circle && suggestedCircles.map(item => <div key={item.id} className="community-suggested-circle"><div><a id={`suggested-circle-name-${encodeURIComponent(item.id)}`} href={`/community/circle/${encodeURIComponent(item.slug)}`} dir="auto">{circleDisplayText(item.name) || "Unnamed circle"}</a><small>{circleMemberLabel(item.memberCount)}</small>{membershipErrors[item.id] && <p id={`suggested-circle-error-${item.id}`} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{membershipErrors[item.id]}</p>}{membershipNotices[membershipKey(item.id)] && <p role="status" className="mt-2 text-sm">{membershipNotices[membershipKey(item.id)]}</p>}</div><button className="community-button aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-busy={joining.includes(item.id) || undefined} aria-disabled={joining.includes(item.id) || undefined} aria-describedby={`suggested-circle-name-${encodeURIComponent(item.id)}${membershipErrors[item.id] ? ` suggested-circle-error-${item.id}` : ""}`} aria-pressed={needsMembershipCheck(item.id) ? undefined : item.joined} onClick={event => join(item, { trigger: event.currentTarget, keyboard: event.detail === 0 && event.currentTarget === document.activeElement })}>{joining.includes(item.id) ? needsMembershipCheck(item.id) ? 'Checking membership…' : 'Updating…' : needsMembershipCheck(item.id) ? 'Check circle membership' : item.joined ? 'Leave circle' : user ? 'Join' : 'Sign in to join'}</button></div>)}
       </aside>
     </div>
     {composer && user && canComposeInContext && <CommunityComposer circles={circles} directoryState={loadingCircles || partialDirectoryStatus === 'checking' ? 'loading' : error ? 'error' : partialDirectoryStatus !== 'none' ? 'partial' : 'ready'} onRetryDirectory={() => retryCircleDirectory(partialDirectoryStatus !== 'none', null)} initialCircleId={circle?.id} initialType={initialType} bookId={params.get('bookId') || undefined} chapterId={params.get('chapterId') || undefined} onClose={closeComposer} onSaved={(post, keyboard) => {

@@ -42,7 +42,10 @@ const indexFindText = (value: string) => {
         // match each other; all three search positions still map to that glyph.
         // Arabic queries can omit optional vowel marks. Preserve the authored
         // graphemes for display, and do not fold hamza or change base letters.
-        const searchable = normalizeDecimalDigits(normalized.replace(/[\u064B-\u0652\u0670]/gu, '')).replaceAll('…', '...');
+        // German uppercase commonly writes ß as SS. Record both folded
+        // search characters at the original grapheme's position.
+        const searchable = normalizeDecimalDigits(normalized.replace(/[\u064B-\u0652\u0670]/gu, ''))
+            .replaceAll('…', '...').replace(/[ßẞ]/gu, 'ss');
         folded += searchable;
         const length = searchable.toLocaleLowerCase().length;
         for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);

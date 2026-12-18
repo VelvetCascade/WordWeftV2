@@ -46,6 +46,9 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
   const [focused, setFocused] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const rotationControl = useRef<HTMLButtonElement>(null);
+  const formatControls = useRef<HTMLDivElement>(null);
+  const rehomeMotionFocus = useRef(false);
   const [inView, setInView] = useState(true);
   const [visible, setVisible] = useState(true);
   const [retryRequested, setRetryRequested] = useState(false);
@@ -132,7 +135,10 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const updateMotion = () => setReducedMotion(media.matches);
+    const updateMotion = () => {
+      rehomeMotionFocus.current = media.matches && !!rotationControl.current && document.activeElement === rotationControl.current;
+      setReducedMotion(media.matches);
+    };
     const updateVisibility = () => setVisible(document.visibilityState !== 'hidden');
     updateMotion(); updateVisibility();
     media.addEventListener('change', updateMotion);
@@ -141,6 +147,16 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
     if (section.current) observer?.observe(section.current);
     return () => { media.removeEventListener('change', updateMotion); document.removeEventListener('visibilitychange', updateVisibility); observer?.disconnect(); };
   }, []);
+
+  useEffect(() => {
+    if (!reducedMotion || !rehomeMotionFocus.current) return;
+    rehomeMotionFocus.current = false;
+    if (document.activeElement !== document.body) return;
+    const target = formatControls.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    revealNavigationResultLabel(target, target, true);
+  }, [reducedMotion]);
 
   useEffect(() => {
     if (!pressed) return;
@@ -236,7 +252,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
         })}
       </div>}
       {!staticOnly && !isLoading && available.length > 1 && (
-        <div role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1" onKeyDown={event => {
+        <div ref={formatControls} role="group" aria-label="Featured formats" className="flex flex-wrap justify-end gap-x-1" onKeyDown={event => {
           if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
             !(event.target instanceof HTMLButtonElement)) return;
           const choices = [...event.currentTarget.querySelectorAll('button')];
@@ -251,7 +267,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
         }}>
           {available.map(group => (
             <button key={group} type="button" aria-controls="home-featured-books" aria-pressed={activeGroup === group}
-              className={`min-h-11 px-2 text-xs capitalize underline-offset-4 ${activeGroup === group ? 'font-semibold underline text-[var(--ww-brand)]' : 'text-[var(--ww-muted)] hover:underline'}`}
+              className={`min-h-11 px-2 text-xs capitalize underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${activeGroup === group ? 'font-semibold underline text-[var(--ww-brand)]' : 'text-[var(--ww-muted)] hover:underline'}`}
               onClick={() => { rememberRotation(true, group); setPendingGroup(null); setEntering(false); setActiveGroup(group); }}>
               {group}
             </button>
@@ -259,7 +275,7 @@ export function DiscoveryHero({ groups, books = emptyBooks, isLoading = false, l
         </div>
       )}
       {canRotate && !rotationPaused && focused && <p role="status" className="text-end text-xs text-[var(--ww-muted)]">Featured books stay still while you use these controls.</p>}
-      {canRotate && <div className="flex justify-end"><button type="button" className="min-h-11 px-2 text-xs font-semibold text-[var(--ww-muted)] underline underline-offset-4" onClick={() => {
+      {canRotate && <div className="flex justify-end"><button ref={rotationControl} type="button" className="min-h-11 px-2 text-xs font-semibold text-[var(--ww-muted)] underline underline-offset-4" onClick={() => {
         rememberRotation(!rotationPaused, activeGroup);
       }}>{rotationPaused ? 'Resume featured books' : 'Pause featured books'}</button></div>}
     </div>

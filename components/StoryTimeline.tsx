@@ -85,7 +85,7 @@ export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, o
         const kind = scene.kind === 'EVENT' ? 'event' : 'scene';
         const title = sceneDisplayTitle(scene.title) || (kind === 'event' ? 'Untitled event' : 'Untitled scene');
         const position = storyChronologyPosition(scene.chronologyOrder);
-        const context = [scene.time, scene.setting].map(timelineTitle).filter(Boolean);
+        const context = [scene.time, scene.setting].map(sceneDisplayTitle).filter(Boolean);
         return <article className="ww-timeline-card ww-arrive-quiet" key={scene.id}>
             <div className="ww-timeline-card-kicker">{scene.kind === 'EVENT' ? <Flag size={15} /> : <Layers size={15} />}<span>{scene.kind === 'EVENT' ? 'Important event' : 'Scene'}{order === 'chronology' && scene.chronologyOrder != null ? ` · ${position === null ? 'Position unavailable' : position.toLocaleString()}` : ''}</span></div>
             <h4 dir="auto" data-scene-search-match tabIndex={-1} className="text-start focus-visible:outline focus-visible:outline-2">{title}</h4><p className="ww-timeline-context">{context.length

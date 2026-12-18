@@ -448,12 +448,19 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     if (Object.keys(validation).length) return;
     setPending(true);
     try {
-      const post = editing ? await api.editPost(editing.id, { title: draft.title?.trim() || undefined, body: draft.body.trim(), contentWarnings: draft.contentWarnings }) : await api.createPost(postPayload(draft));
+      const edit = editing ? { title: draft.title?.trim() || undefined, body: draft.body.trim(), contentWarnings: draft.contentWarnings } : null;
+      const post = editing && edit ? await api.editPost(editing.id, edit) : await api.createPost(postPayload(draft));
+      const intendedWarnings = new Set(edit?.contentWarnings);
       if (!post || typeof post.id !== 'string' || !post.id.trim() || (editing && post.id !== editing.id)
           || post.circle?.id !== (editing?.circle.id ?? draft.circleId) || post.type !== draft.type
           || typeof post.body !== 'string' || post.status !== 'ACTIVE'
           || typeof post.author?.id !== 'string' || typeof post.author?.name !== 'string'
-          || !Array.isArray(post.author.badges) || !Array.isArray(post.contentWarnings) || !Array.isArray(post.pollOptions)) {
+          || !Array.isArray(post.author.badges) || !Array.isArray(post.contentWarnings) || !Array.isArray(post.pollOptions)
+          // A same-post response can still reflect an edit from a different session.
+          || (edit && (post.body.trim() !== edit.body || (post.title != null && typeof post.title !== 'string')
+            || (typeof post.title === 'string' ? post.title.trim() || undefined : undefined) !== edit.title
+            || new Set(post.contentWarnings).size !== intendedWarnings.size
+            || post.contentWarnings.some(warning => !intendedWarnings.has(warning))))) {
         throw new Error(editing
           ? 'WordWeft didn’t confirm these edits. Your draft is still here. Check the post before trying again.'
           : 'WordWeft didn’t confirm this post. Your draft is still here. Check the circle before trying again.');

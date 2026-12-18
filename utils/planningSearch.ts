@@ -47,7 +47,7 @@ export function filterPlanningScenes(scenes: Scene[], query: string, chapterId: 
         const linked = scene.chapterId ? chapterIndex.get(scene.chapterId) : undefined;
         // An explicit chapter number is exact, even when stored titles repeat the number.
         if (Number.isFinite(ordinalOnly)) return linked?.index === ordinalOnly - 1;
-        if (matches(query, [sceneDisplayTitle(scene.title), scene.description, scene.setting, scene.time,
+        if (matches(query, [sceneDisplayTitle(scene.title), scene.description, sceneDisplayTitle(scene.setting), sceneDisplayTitle(scene.time),
             linked?.chapter.title, ...(scene.characterIds || []).map(id => characters.find(character => character.id === id)?.name)])) return true;
         return !!linked && matches(query, [planningSceneChapterLabel(linked.chapter, linked.index)]);
     });
