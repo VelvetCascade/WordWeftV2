@@ -27,7 +27,7 @@ const separatedTags = new Set('address article aside blockquote br dd div dl dt 
 // An internal delimiter cannot be produced by the HTML parser from author text.
 export const HIDDEN_SPOILER_MARKER = '\u0000';
 export type AuthoredPassage = { text: string; parentIndex: number; childRanges?: [number, number][]; tableCaption?: number };
-export function authoredPassages(html: string, hideSpoilers = false, includeTableCaptions = false): AuthoredPassage[] {
+export function authoredPassages(html: string, hideSpoilers = false, includeTableCaptions = false, omitFootnoteMarkers = false): AuthoredPassage[] {
     const document = new DOMParser().parseFromString(html, 'text/html');
     const blocks = Array.from(document.body.querySelectorAll(passageSelector));
     const indexes = new Map<Element, number>(blocks.map((block, index) => [block, index]));
@@ -55,6 +55,8 @@ export function authoredPassages(html: string, hideSpoilers = false, includeTabl
                 append(` ${HIDDEN_SPOILER_MARKER} `); return;
             }
             if (tag === 'script' || tag === 'style') return;
+            // A marker is a separate interactive note, not a character inside the prose phrase.
+            if (omitFootnoteMarkers && tag === 'span' && element.hasAttribute('data-footnote')) return;
             const directPassage = element !== block && !insideChild && indexes.has(element);
             const start = length;
             const separate = separatedTags.has(tag);

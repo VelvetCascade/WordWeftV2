@@ -847,6 +847,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             || ('children' in node && containsFootnote(node.children as DOMNode[])));
         return containsFootnote(htmlToDOM(content));
     }, [content]);
+    const hasExportLinks = useMemo(() => {
+        if (!/<a(?=[\s>])/iu.test(content)) return false;
+        const containsLink = (nodes: DOMNode[]): boolean => nodes.some(node =>
+            ('attribs' in node && node.name === 'a' && Boolean(node.attribs.href?.trim()))
+            || ('children' in node && containsLink(node.children as DOMNode[])));
+        return containsLink(htmlToDOM(content));
+    }, [content]);
     const hasExportIllustrations = useMemo(() => {
         if (!/<img(?=[\s/>])/iu.test(content)) return false;
         const containsImage = (nodes: DOMNode[]): boolean => nodes.some(node =>
@@ -1599,11 +1606,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const leaveScheduleFor = (path: string) => { closeSchedule(); setMobilePanel(null); void leaveEditor(path); };
     const scheduleBlockedAction = !canReviewVisibility || wordCount === 0 ? undefined : scheduleBlockingChapter ? { label: `${scheduleBlockingStatusUnknown ? 'Check' : 'Open'} Chapter ${scheduleBlockingNumberLabel}`, onClick: () => leaveScheduleFor(`/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(scheduleBlockingChapter.id)}/edit`) } : scheduleNeedsProfile ? { label: 'Open birthday settings', onClick: () => leaveScheduleFor('/edit-profile?section=preferences&focus=birthday') } : undefined;
     const chapterDetailsUnavailable = isLoadingContent || !!contentLoadError;
-    const manuscriptCopyLimit = chapterDetailsUnavailable ? '' : hasExportIllustrations
+    const manuscriptMediaCopyLimit = chapterDetailsUnavailable ? '' : hasExportIllustrations
         ? hasExportFootnotes
             ? 'Plain-text downloads and clipboard copies omit footnotes, images and their descriptions. Download the formatted copy to keep footnotes and image links and descriptions.'
             : 'Plain-text downloads and clipboard copies omit images and their descriptions. Download the formatted copy to keep their links and descriptions.'
         : hasExportFootnotes ? 'Plain-text downloads and clipboard copies omit footnote text. Download the formatted copy to keep footnotes.' : '';
+    const manuscriptCopyLimit = [manuscriptMediaCopyLimit, !chapterDetailsUnavailable && hasExportLinks
+        ? 'Plain-text downloads and clipboard copies keep the link words but omit their addresses. Download the formatted copy to keep links.'
+        : ''].filter(Boolean).join(' ');
     const withdrawalRoster = book.chapters.slice(chapterNumber - 1);
     const withdrawalRosterKnown = !chapterNumberUnconfirmed && withdrawalRoster[0]?.id === chapterId && withdrawalRoster.every(item => item.status === 'draft' || item.status === 'scheduled' || item.status === 'published');
     const { nextReleaseTime: editorReleaseTime, releaseDayKey: editorScheduleDay, releaseCalendarDate: editorScheduleCalendar, floatingRelease: editorFloatingSchedule } = storyReleasePresentation(chapter?.scheduledAt);

@@ -1205,7 +1205,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const [isCommentDrawerOpen, setIsCommentDrawerOpen] = useState(false);
     const needsMaskedPassages = isPassageToolsOpen || (isCommentDrawerOpen && activeParagraphIndex !== null);
     const maskedPassages = useMemo(
-        () => needsMaskedPassages ? authoredPassages(chapterContent?.content ?? '', true, isPassageToolsOpen) : [],
+        () => needsMaskedPassages ? authoredPassages(chapterContent?.content ?? '', true, isPassageToolsOpen, isPassageToolsOpen) : [],
         [chapterContent?.content, needsMaskedPassages, isPassageToolsOpen],
     );
 
@@ -2662,19 +2662,25 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const passage = el.firstElementChild;
             let rawText = passage?.textContent ?? '';
             const hardBreaks: number[] = [];
-            if (match && passage instanceof HTMLParagraphElement && passage.querySelector('br')) {
-                // Find indexes a line break as whitespace, but textContent
-                // joins the adjacent lines. Remember our synthetic separators
-                // so we can translate the match back to a real DOM text offset.
+            const noteMarkers: { offset: number; length: number }[] = [];
+            if (match && passage instanceof HTMLParagraphElement && passage.querySelector('br,.footnote-wrapper')) {
+                // Find inserts spaces at breaks but skips interactive footnote
+                // numbers. Track both edits to land on the original DOM text.
                 const nodes = document.createTreeWalker(passage, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-                    acceptNode: node => node.nodeType === Node.TEXT_NODE || node instanceof HTMLBRElement
-                        ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+                    acceptNode: node => {
+                        if (node.parentElement?.closest('.footnote-wrapper')) return NodeFilter.FILTER_REJECT;
+                        return node.nodeType === Node.TEXT_NODE || node instanceof HTMLBRElement
+                            || (node instanceof HTMLElement && node.classList.contains('footnote-wrapper'))
+                            ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+                    },
                 });
                 rawText = '';
                 for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
                     if (node instanceof HTMLBRElement) {
                         hardBreaks.push(rawText.length);
                         rawText += ' ';
+                    } else if (node instanceof HTMLElement && node.classList.contains('footnote-wrapper')) {
+                        noteMarkers.push({ offset: rawText.length, length: node.textContent?.length ?? 0 });
                     } else rawText += node.textContent ?? '';
                 }
             }
@@ -2686,7 +2692,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     const local = match.offset - normalizedStart;
                     if (local >= 0 && local < token[0].length) {
                         const textOffset = (token.index ?? 0) + local;
-                        const actualOffset = textOffset - hardBreaks.filter(breakAt => breakAt < textOffset).length;
+                        const actualOffset = textOffset - hardBreaks.filter(breakAt => breakAt < textOffset).length
+                            + noteMarkers.reduce((sum, marker) => sum + (marker.offset <= textOffset ? marker.length : 0), 0);
                         const matchRect = readerTextRectAtOffset(passage, actualOffset);
                         matchTop = matchRect?.top ?? null;
                         if (table && matchRect && (height <= 300 || bounds.height > Math.max(120, height - start - 80))) {
