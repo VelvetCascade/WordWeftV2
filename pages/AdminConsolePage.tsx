@@ -14,6 +14,13 @@ import '../styles/admin-console.css';
 
 const REPORT_REASON_MAX = 1000;
 const DIRECTORY_QUERY_MAX = 80;
+const identitySegments = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+function memberInitial(identity: string) {
+  const visibleIdentity = identity.normalize('NFC').replace(/^[\p{Cf}\s]+/u, '');
+  const firstCharacter = identitySegments?.segment(visibleIdentity).containing(0)?.segment ?? Array.from(visibleIdentity)[0];
+  return firstCharacter?.toLocaleUpperCase() || '?';
+}
 
 type Section = 'overview' | 'members' | 'stories' | 'reports' | 'audit' | 'settings';
 
@@ -646,7 +653,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
               const memberName = typeof user.username === 'string' ? user.username.trim() : '';
               const memberEmail = typeof user.email === 'string' ? user.email.trim() : '';
               const memberLabel = memberName || memberEmail || `ID ${user.id}`;
-              return <tr key={user.id}><td><div className="ac-person"><span className="ac-initial" aria-hidden="true">{Array.from(memberName || memberEmail)[0]?.toLocaleUpperCase() || '?'}</span><div><strong dir="auto">{memberLabel}</strong>{memberName && memberEmail && <small dir="ltr">{memberEmail}</small>}{!memberName && <small>Username unavailable</small>}</div></div></td>
+              return <tr key={user.id}><td><div className="ac-person"><span className="ac-initial" aria-hidden="true">{memberInitial(memberName || memberEmail)}</span><div><strong dir="auto">{memberLabel}</strong>{memberName && memberEmail && <small dir="ltr">{memberEmail}</small>}{!memberName && <small>Username unavailable</small>}</div></div></td>
                 <td><Badge text={isAdmin ? 'Admin' : !roles?.length ? 'Access unavailable' : roles.includes('ROLE_MODERATOR') ? 'Moderator' : 'Member'} /></td>
                 <td>{date(user.joinedAt)}</td><td><Badge text={user.emailVerified === true ? 'Verified' : user.emailVerified === false ? 'Unverified' : 'Verification unavailable'} /></td>
                 <td>{storyCount(user.publishedStories)}</td><td><Badge text={suspended === null ? 'Status unavailable' : suspended ? 'Suspended' : 'Active'} /></td>

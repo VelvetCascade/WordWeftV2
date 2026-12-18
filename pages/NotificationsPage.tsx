@@ -272,6 +272,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const [preferenceError, setPreferenceError] = useState<{ key: keyof NotificationPreferences; message: string; detail?: string; settingsUncertain?: boolean } | null>(null);
     const [preferenceReceipt, setPreferenceReceipt] = useState<{ key: keyof NotificationPreferences; viewerId: typeof viewerId } | null>(null);
     const [checkedPreference, setCheckedPreference] = useState<{ key: keyof NotificationPreferences; viewerId: typeof viewerId } | null>(null);
+    const preferenceChangeTrigger = useRef<{ element: HTMLButtonElement; key: keyof NotificationPreferences; viewerId: typeof viewerId } | null>(null);
+    useLayoutEffect(() => {
+        const trigger = preferenceChangeTrigger.current;
+        if (!trigger || trigger.viewerId !== viewerId || !preferenceError || trigger.key !== preferenceError.key) return;
+        preferenceChangeTrigger.current = null;
+        revealPlanningFieldFeedback(trigger.element, `notification-pref-error-${trigger.key}`);
+    }, [preferenceError, viewerId]);
 
     // Load preferences from user
     useEffect(() => {
@@ -317,9 +324,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         }
     };
 
-    const handlePreferenceChange = async (key: keyof NotificationPreferences) => {
+    const handlePreferenceChange = async (key: keyof NotificationPreferences, element: HTMLButtonElement) => {
         if (pendingPreferenceRequest.current || pendingPreference || invalidPreferences || checkingPreferences || preferenceError?.settingsUncertain) return;
         pendingPreferenceRequest.current = true;
+        preferenceChangeTrigger.current = { element, key, viewerId };
         const newPrefs = { ...preferences, [key]: !preferences[key] };
         setPendingPreference(key);
         setPreferenceError(null);
@@ -333,6 +341,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             if (!completeNotificationPreferences(saved) || settingsUncertain) {
                 throw new Error('Notification preference change was not confirmed.');
             }
+            preferenceChangeTrigger.current = null;
             setPreferences(saved);
             setPreferenceReceipt({ key, viewerId });
             onPreferencesChange?.(saved);
@@ -607,7 +616,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     </div>
                                 </div>
                                 <button
-                                    onClick={() => handlePreferenceChange(key)}
+                                    onClick={event => void handlePreferenceChange(key, event.currentTarget)}
                                     role="switch"
                                     aria-checked={preferences[key]}
                                     aria-label={`${label} notifications`}

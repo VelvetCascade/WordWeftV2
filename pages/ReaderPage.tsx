@@ -28,6 +28,7 @@ import { ReportModal } from '../components/ReportModal';
 import parse, { attributesToProps, domToReact, htmlToDOM, type DOMNode } from 'html-react-parser';
 import { consumeNavigationScroll, isCurrentHistoryTraversal, navigatePath, replaceReaderChapter, returnToStory, routePath } from '../utils/navigation';
 import { readReaderPreferences } from '../utils/runtimeLifecycle';
+import { revealReaderBlock } from '../utils/revealReaderBlock';
 import { LAMP_FINE_POINTER_QUERY, LAMP_REDUCED_MOTION_QUERY, readLampMode, type LampReadingMode } from '../utils/lampReading';
 import { ReaderLamp } from '../components/ReaderLamp';
 import { ReaderStoryBibleDialog } from '../components/ReaderStoryBible';
@@ -1848,6 +1849,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     useEffect(() => {
         if (!book || !selectedChapterId) return;
         let active = true;
+        const emptyRetry = emptyContentRetry.current;
+        if (emptyRetry && (emptyRetry.bookId !== book.id || emptyRetry.chapterId !== selectedChapterId
+            || emptyRetry.attempt !== chapterContentAttempt || emptyRetry.readerId !== currentUser?.id)) {
+            emptyContentRetry.current = null;
+        }
         const request = previewAccessRequest.current;
         const preservingPreview = request?.bookId === book.id && request?.chapterId === selectedChapterId
             && request?.userId === currentUser?.id && request?.attempt === chapterContentAttempt ? request : null;
@@ -2428,6 +2434,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return !isCurrentHistoryTraversal() && target?.path === routePath() && target?.chapterId === chapterId ? chapterId ?? null : null;
     });
     const keyboardChapterTarget = useRef<string | null>(contentsEntryChapter);
+    const emptyContentRetry = useRef<{ bookId: string; chapterId: string; attempt: number; readerId?: string } | null>(null);
+    const emptyRetryNotice = useRef<HTMLParagraphElement>(null);
+    const retriedContent = emptyContentRetry.current;
+    const recheckedEmptyContent = Boolean(retriedContent && retriedContent.bookId === book?.id
+        && retriedContent.chapterId === chapter?.id && retriedContent.attempt === chapterContentAttempt
+        && retriedContent.readerId === currentUser?.id
+        && (isEmptyFullChapter || isEmptyPreview));
     useLayoutEffect(() => {
         if (contentsEntryChapter) updateHistoryState({ wordWeftContentsEntry: undefined });
     }, [contentsEntryChapter]);
@@ -3293,11 +3306,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
         }
         if (!disclaimerRequired || readOptionalSessionValue(disclaimerKey) === 'accepted') {
+            const receipt = recheckedEmptyContent ? emptyRetryNotice.current : null;
+            if (receipt) {
+                if (document.activeElement === document.body || document.activeElement === chapterHeadingRef.current) {
+                    receipt.focus({ preventScroll: true });
+                    revealReaderBlock(receipt);
+                }
+                return;
+            }
             const back = keepBackFocus ? readerHeaderBackLink.current : null;
             if (back?.getClientRects().length && getComputedStyle(back).visibility === 'visible') back.focus({ preventScroll: true });
             else focusChapterHeading();
         }
-    }, [chapterContent?.chapterId, chapterContent?.access, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading]);
+    }, [chapterContent?.chapterId, chapterContent?.access, isChapterLoading, isLoading, disclaimerRequired, disclaimerKey, focusChapterHeading, recheckedEmptyContent]);
 
     useLayoutEffect(() => {
         if (!isLoading && !isChapterLoading && retryableChapter?.bookId === book?.id && retryableChapter?.chapterId === keyboardChapterTarget.current
@@ -3923,13 +3944,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 )}
                 {isEmptyPreview || isEmptyFullChapter ? (
                     <div className="mx-auto my-6 max-w-prose text-sm">
-                        <p id="reader-preview-unavailable">{isEmptyFullChapter ? 'No chapter content loaded. Try loading it again.'
+                        <p id="reader-preview-unavailable" ref={emptyRetryNotice} role={recheckedEmptyContent ? 'status' : undefined}
+                            tabIndex={recheckedEmptyContent ? -1 : undefined} className="focus-visible:outline focus-visible:outline-2">{recheckedEmptyContent
+                            ? isEmptyFullChapter ? 'Checked again. The chapter still has no readable content.'
+                                : previewTooShortToExcerpt ? 'Checked again. This chapter is too short to excerpt.'
+                                : 'Checked again. The preview still has no readable content.'
+                            : isEmptyFullChapter ? 'No chapter content loaded. Try loading it again.'
                             : previewTooShortToExcerpt ? 'This chapter is too short to excerpt.' : 'No preview content is available for this chapter.'}</p>
                         {(isEmptyFullChapter || (!currentUser && !previewTooShortToExcerpt)) && <button type="button" aria-describedby="reader-preview-unavailable"
                             className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             onClick={event => {
                                 if (isChapterLoading) return;
                                 keyboardChapterTarget.current = event.detail === 0 ? chapter.id : null;
+                                emptyContentRetry.current = { bookId: book.id, chapterId: chapter.id, attempt: chapterContentAttempt + 1, readerId: currentUser?.id };
                                 setIsChapterLoading(true);
                                 setChapterContentAttempt(value => value + 1);
                             }}>{isEmptyFullChapter ? 'Retry chapter content' : 'Retry preview'}</button>}
