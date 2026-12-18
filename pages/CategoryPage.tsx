@@ -686,6 +686,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   };
 
   const filteredGenres = searchGenreCatalog(allGenres, selectedGenres, genreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreSearchLabels });
+  const unavailableDraftGenre = genresStatus === 'ready' && !genresIncomplete && draftGenre[0] && draftGenre[0] !== selectedGenres[0]
+    && !allGenres.some(genre => browseGenreFilterKey(genre) === browseGenreFilterKey(draftGenre[0])) ? draftGenre[0] : '';
   const filteredDraftGenres = searchGenreCatalog(allGenres, selectedGenres, draftGenreSearch, { matchWordsInAnyOrder: true, foldLatinAccents: true, displayLabel: browseGenreSearchLabels });
   const genreFeedback = (matchingCount: number, mobile = false) => genresStatus === 'error'
     ? <div className="my-2"><p role="status" id={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} className="mb-2 text-sm text-text-body dark:text-dark-text-body">{allGenres.length ? 'Missing genres couldn’t be loaded. You can still use the ones shown.' : 'Genre filters couldn’t be loaded.'}</p><button className="ww-recovery-action" type="button" aria-describedby={mobile ? 'browse-mobile-genres-error' : 'browse-sidebar-genres-error'} onClick={event => {
@@ -903,15 +905,17 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
             <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span><span aria-hidden="true" className="w-[14px] shrink-0">{draftSort === value && <span data-mobile-sort-selected className="font-bold">✓</span>}</span>
           </button>)}</div>
         </div>
-        {hasDraftFilterChanges && <p id="browse-filters-pending" role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Changes aren’t applied yet. Select {filterApplyLabel} to update the stories.</p>}
-        <button type="button" aria-describedby={hasDraftFilterChanges ? 'browse-filters-pending' : undefined} onClick={event => {
+        {unavailableDraftGenre && <p id="browse-draft-genre-unavailable" role="status" className="mt-3 text-sm [overflow-wrap:anywhere]">The refreshed list no longer includes <bdi dir="auto">{browseGenreLabel(unavailableDraftGenre)}</bdi>. Choose another genre or clear it before applying.</p>}
+        {hasDraftFilterChanges && !unavailableDraftGenre && <p id="browse-filters-pending" role="status" className="mt-3 text-sm text-text-body dark:text-dark-text-body">Changes aren’t applied yet. Select {filterApplyLabel} to update the stories.</p>}
+        <button type="button" aria-disabled={!!unavailableDraftGenre || undefined} aria-describedby={unavailableDraftGenre ? 'browse-draft-genre-unavailable' : hasDraftFilterChanges ? 'browse-filters-pending' : undefined} onClick={event => {
+            if (unavailableDraftGenre) return;
             if (hasDraftFilterChanges) {
               focusAfterFilterApply.current = event.detail === 0 && document.activeElement === event.currentTarget;
               if (draftGenre[0] !== selectedGenres[0]) setSelectedGenres(draftGenre);
               if (draftSort !== sortOption) setSortOption(draftSort);
             }
             setIsFilterOpen(false);
-          }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl">{filterApplyLabel}</button>
+          }} className="ww-catalog-apply mt-6 w-full bg-accent text-white font-sans font-semibold py-3 rounded-xl aria-disabled:cursor-not-allowed aria-disabled:opacity-60">{filterApplyLabel}</button>
       </div>
     </div>
   );

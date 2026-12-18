@@ -1304,10 +1304,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               <p id="birthday-privacy-help" className="text-sm text-text-body dark:text-dark-text-body mt-1 mb-4">Your birthday is private and is used to enforce age-appropriate access.</p>
               <label htmlFor="dateOfBirth" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Date of birth</label>
               <input type="date" max={localDateMaximum} id="dateOfBirth" ref={birthDateInput} value={dateOfBirth} aria-invalid={birthDateError || futureBirthday || undefined} aria-describedby={futureBirthday ? 'birthday-privacy-help future-birthday-error' : birthDateError ? 'birthday-privacy-help saved-birthday-error' : showMaturePreferenceReset ? 'birthday-privacy-help mature-preference-reset' : 'birthday-privacy-help'} onChange={e => {
-                if (allowMatureContent && e.target.value !== dateOfBirth) setMaturePreferenceReset(true);
-                setDateOfBirth(e.target.value);
+                const nextBirthday = e.target.value;
+                if (nextBirthday === dateOfBirth) return;
+                const restoreSavedOptIn = maturePreferenceReset && nextBirthday === savedDraft.dateOfBirth
+                  && savedDraft.allowMatureContent === true && matureStoryAgeEligibility(nextBirthday) === true;
+                if (restoreSavedOptIn) setMaturePreferenceReset(false);
+                else if (allowMatureContent) setMaturePreferenceReset(true);
+                setDateOfBirth(nextBirthday);
                 setBirthDateError(false);
-                setAllowMatureContent(false);
+                setAllowMatureContent(restoreSavedOptIn);
               }} className="w-full h-11 scroll-mt-[80px] px-4 rounded-xl border-gray-300 dark:bg-dark-surface dark:border-dark-border" />
               {futureBirthday && <p id="future-birthday-error" role="alert" className="mt-2 text-sm text-danger">Date of birth can’t be in the future.</p>}
               {birthDateError && <div className="mt-2 text-sm"><p id="saved-birthday-error" role="alert" className="text-danger">Date required.</p><button type="button" className="min-h-11 font-semibold text-accent underline" onClick={() => {
