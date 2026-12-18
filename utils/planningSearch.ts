@@ -21,7 +21,7 @@ const normalizePlanningPhrase = (value: string) => normalizePlanningSearchText(v
 export function filterPlanningCharacters(characters: (Character & { aliases?: string[] })[], query: string, visibility = 'all') {
     const castQuery = normalizePlanningPhrase(query.trim());
     return characters.filter(character => {
-        if (castQuery && !normalizePlanningPhrase([decodeDisplayEntities(character.name), character.role, character.description, character.goal, ...(character.aliases || []).map(decodeDisplayEntities)].filter(Boolean).join(' ')).includes(castQuery)) return false;
+        if (castQuery && !normalizePlanningPhrase([decodeDisplayEntities(character.name), decodeDisplayEntities(character.role ?? ''), character.description, character.goal, ...(character.aliases || []).map(decodeDisplayEntities)].filter(Boolean).join(' ')).includes(castQuery)) return false;
         if (visibility === 'all') return true;
         const hasBackground = Boolean(character.description?.trim());
         const hasGoal = Boolean(character.goal?.trim());

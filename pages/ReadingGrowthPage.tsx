@@ -1201,11 +1201,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         </article>;
                     })}</div>}
                 </section>
-                {(events.length > 0 || challenges.length > 0) && <a href="#reading-growth-shortcuts" className="wv-button wv-button-plain mt-5" onClick={event => {
+                <a href="#reading-growth-shortcuts" className="wv-button wv-button-plain mt-5" onClick={event => {
                     if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.detail === 0) {
                         requestAnimationFrame(() => document.getElementById("reading-growth-shortcuts")?.focus({ preventScroll: true }));
                     }
-                }}>Back to reading goals and events shortcuts</a>}
+                }}>Back to reading goals and events shortcuts</a>
             </div><Footer />
         </div>
     );

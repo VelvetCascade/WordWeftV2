@@ -1603,7 +1603,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 ? { title: 'No stories caught up on this shelf.', detail: 'Once you’ve read every released chapter, stories not marked complete appear here, including stories on hiatus. Completed stories go under Finished.' }
                 : activeView === 'finished'
                     ? { title: 'No finished stories on this shelf yet.', detail: 'A completed story appears here after you finish its released chapters. Your other saved stories are still on this shelf.' }
-                    : null
+                    : activeView === 'saved'
+                        ? { title: 'Nothing saved for later on this shelf.', detail: 'Switch to All stories to see what else is on this shelf.' }
+                        : null
         : null;
     const visibleBookIds = new Set(renderedShelfBooks.map(book => book.id));
     const searchUnavailableForHiddenStories = allSavedStoriesHidden || selectedShelfStoriesHidden;
