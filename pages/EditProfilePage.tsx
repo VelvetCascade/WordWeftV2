@@ -868,11 +868,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     return () => cancelAnimationFrame(frame);
   }, [activeSection, user.id]);
   const settingsShortcuts = useRef<HTMLElement>(null);
+  const settingsContext = useRef<HTMLElement>(null);
   const rememberSettingsShortcut = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const entryId = readHistoryState().wordWeftEntryId;
     const href = event.currentTarget.getAttribute('href');
-    updateHistoryState({ wordWeftSettingsShortcutReturn: event.detail === 0 && entryId && href ? { entryId, userId: user.id, href } : undefined });
+    const context = settingsContext.current?.contains(event.currentTarget) === true;
+    updateHistoryState({ wordWeftSettingsShortcutReturn: event.detail === 0 && entryId && href ? { entryId, userId: user.id, href, context } : undefined });
   };
   useLayoutEffect(() => {
     if (!isCurrentHistoryTraversal()) return;
@@ -881,7 +883,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.userId !== user.id) return;
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftSettingsShortcutReturn: undefined });
-      const link = Array.from(settingsShortcuts.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []).find(node => node.getAttribute('href') === saved.href);
+      const container = saved.context ? settingsContext.current : settingsShortcuts.current;
+      const link = Array.from(container?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []).find(node => node.getAttribute('href') === saved.href);
       const active = document.activeElement;
       if (!link || active !== document.body && active?.id !== 'main-content' && active !== link) return;
       link.focus({ preventScroll: true });
@@ -1534,8 +1537,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </div>
           </form>}
         </div>
-        <aside tabIndex={0} className="ww-settings-context focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2" aria-label={activeSection === 'profile' ? 'Public profile preview' : 'Account information'}>
-          {activeSection === 'profile' ? <><span className="ww-page-eyebrow">Profile preview</span><ResilientImage src={avatarUrl} alt="Your profile photo" fallbackLabel={name.trim() || 'Writer'} className="ww-settings-preview-avatar" /><h2 dir="auto">{name.trim() ? name : 'Your name'}</h2>{location.trim() && <span dir="auto" className="ww-settings-preview-location [overflow-wrap:anywhere]">{location}</span>}<p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{bio.trim() ? bio : 'Your bio introduces you to the people reading your work.'}</p><small id="profile-preview-saved-state">Changes appear in your public portfolio after you save.</small><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby="profile-preview-saved-state">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a></> : <><span className="ww-page-eyebrow">Your account</span><h2>{activeSection === 'security' ? 'Keep your account yours.' : 'Make room for your next read.'}</h2><p>{activeSection === 'security' ? 'Use a unique password. WordWeft will never ask you to share it in a comment or message.' : 'Story preferences help shape discovery. Your library and reading progress stay with your account.'}</p><a href={activeSection === 'security' ? '/contact' : '/library'}>{activeSection === 'security' ? 'Get account help →' : 'Open your library →'}</a><a href="/privacy">Read our privacy policy →</a></>}
+        <aside ref={settingsContext} tabIndex={0} className="ww-settings-context focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2" aria-label={activeSection === 'profile' ? 'Public profile preview' : 'Account information'}>
+          {activeSection === 'profile' ? <><span className="ww-page-eyebrow">Profile preview</span><ResilientImage src={avatarUrl} alt="Your profile photo" fallbackLabel={name.trim() || 'Writer'} className="ww-settings-preview-avatar" /><h2 dir="auto">{name.trim() ? name : 'Your name'}</h2>{location.trim() && <span dir="auto" className="ww-settings-preview-location [overflow-wrap:anywhere]">{location}</span>}<p dir="auto" className="whitespace-pre-wrap [unicode-bidi:plaintext]">{bio.trim() ? bio : 'Your bio introduces you to the people reading your work.'}</p><small id="profile-preview-saved-state">Changes appear in your public portfolio after you save.</small><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby="profile-preview-saved-state">Preview saved public profile (opens in a new tab) <span aria-hidden="true">→</span></a></> : <><span className="ww-page-eyebrow">Your account</span><h2>{activeSection === 'security' ? 'Keep your account yours.' : 'Make room for your next read.'}</h2><p>{activeSection === 'security' ? 'Use a unique password. WordWeft will never ask you to share it in a comment or message.' : 'Story preferences help shape discovery. Your library and reading progress stay with your account.'}</p><a href={activeSection === 'security' ? '/contact' : '/library'} onClick={rememberSettingsShortcut}>{activeSection === 'security' ? 'Get account help →' : 'Open your library →'}</a><a href="/privacy" onClick={rememberSettingsShortcut}>Read our privacy policy →</a></>}
         </aside>
         <ConfirmDialog isOpen={confirmCancelSettings} title="Discard unsaved settings?" message="Your saved settings will stay as they are. Any unsaved profile, story preference, or visibility edits will be discarded if you leave." confirmLabel="Discard and leave" cancelLabel="Keep editing" processingLabel="Leaving…" onConfirm={discardSettingsAndLeave} onCancel={() => setConfirmCancelSettings(false)} />
         </div>
