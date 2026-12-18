@@ -35,7 +35,7 @@ const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorEl
 };
 
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
-    <section id={`safety-${number}`} className="wv-policy-section">
+    <section id={`safety-${number}`} tabIndex={number === "3" ? -1 : undefined} aria-labelledby={number === "3" ? "safety-3-heading" : undefined} className="wv-policy-section focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
         <h2 id={`safety-${number}-heading`} tabIndex={-1} className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
             <span className="text-accent font-extrabold text-2xl">{Number(number).toLocaleString()}.</span>
             {title}

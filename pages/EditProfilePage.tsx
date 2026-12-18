@@ -948,6 +948,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <strong>Unsaved changes in {otherUnsavedSections.join(' and ')}.</strong>{' '}Saving in this section won’t save those edits.
           </p>}
 
+        {isPasswordSaving && <p id="settings-password-section-pending" className="mb-4 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">You can switch settings sections once the password update finishes.</p>}
         <div className="ww-settings-layout" data-section={activeSection}>
           <nav ref={settingsShortcuts} className="ww-settings-nav" aria-label="Profile settings">
             {([
@@ -955,13 +956,16 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               ['preferences', 'Story preferences', 'Genres and content access'],
               ['security', 'Privacy and security', 'Email and password'],
             ] as const).map(([id, label, description]) => (
-              <button type="button" key={id} aria-label={label} aria-current={activeSection === id ? 'true' : undefined} onClick={event => {
-                if (activeSection === id) return;
+              <button type="button" key={id} aria-label={label} aria-current={activeSection === id ? 'true' : undefined}
+                aria-disabled={isPasswordSaving && activeSection !== id || undefined}
+                aria-describedby={isPasswordSaving && activeSection !== id ? 'settings-password-section-pending' : undefined}
+                onClick={event => {
+                if (activeSection === id || isPasswordSaving) return;
                 if (activeSection === 'security') setPasswordSuccess(null);
                 if (activeSection === saveSucceeded) setSaveSucceeded(null);
                 focusNewSection.current = event.detail === 0;
                 setActiveSection(id);
-              }} className={activeSection === id ? 'active' : ''}>
+              }} className={activeSection === id ? 'active' : 'aria-disabled:cursor-wait aria-disabled:opacity-65'}>
                 <strong>{id === 'profile' ? 'Profile' : id === 'preferences' ? 'Stories' : label}</strong><span>{description}</span>
               </button>
             ))}

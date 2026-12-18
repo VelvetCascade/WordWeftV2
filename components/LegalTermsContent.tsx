@@ -39,7 +39,7 @@ const Section: React.FC<{
 }> = ({ id, number, title, children }) => {
     const contentsId = React.useContext(TermsReturnTarget);
     return (
-    <section id={`terms-${id}`} className="scroll-mt-28 border-t border-gray-200 pt-7 first:border-t-0 first:pt-0 dark:border-dark-border">
+    <section id={`terms-${id}`} tabIndex={contentsId && id === "ownership" ? -1 : undefined} aria-labelledby={contentsId && id === "ownership" ? "terms-ownership-heading" : undefined} className="scroll-mt-28 border-t border-gray-200 pt-7 first:border-t-0 first:pt-0 dark:border-dark-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
         <h2 id={contentsId ? `terms-${id}-heading` : undefined} tabIndex={contentsId ? -1 : undefined} className={`mb-3 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich ${contentsId ? 'focus:outline focus:outline-2 focus:outline-offset-4' : ''}`}>
             {number.toLocaleString()}. {title}
         </h2>

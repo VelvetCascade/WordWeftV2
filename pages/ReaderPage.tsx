@@ -136,10 +136,10 @@ const readerQuoteRange = (selection: Selection | null, manuscript: HTMLElement |
     const range = selection.getRangeAt(0);
     // Reader titles, controls, and release notices are not passages from the author.
     if (!prose?.contains(range.startContainer) || !prose.contains(range.endContainer)) return undefined;
-    // The code/table scroll instructions live inside the manuscript for
-    // layout, but their generated wording must not become an author quote.
-    return Array.from(prose.querySelectorAll('.reader-table-scroll-hint'))
-        .some(hint => range.intersectsNode(hint)) ? undefined : range;
+    // Reader-generated controls and hints live inside the manuscript for
+    // layout, but their wording must not become an author quote.
+    return Array.from(prose.querySelectorAll('.reader-table-scroll-hint, button[aria-controls]:not(.spoiler-hide-control)'))
+        .some(control => range.intersectsNode(control)) ? undefined : range;
 };
 const readerQuoteText = (selection: Selection | null, manuscript: HTMLElement | null, range = readerQuoteRange(selection, manuscript)) => {
     if (!range || !selection) return '';
