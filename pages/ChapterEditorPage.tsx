@@ -542,6 +542,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         releaseRefreshButton.current?.focus({ preventScroll: true });
     }, [isPublishReviewOpen, reviewLoading, publicationImpact]);
     const focusChapterSearchOnOpen = useRef(false);
+    const desktopChapterSearchOrigin = useRef<HTMLElement | null>(null);
     const showActiveChapterOnOpen = useRef(false);
     const mobileDialogRef = useDialog(mobilePanel !== null, () => setMobilePanel(null));
     useEffect(() => {
@@ -606,7 +607,23 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 }
                 setIsFocusMode(value => !value);
             }
-            if (!event.shiftKey && event.key.toLowerCase() === 'j') { event.preventDefault(); focusChapterSearchOnOpen.current = true; setMobilePanel('chapters'); }
+            if (!event.shiftKey && event.key.toLowerCase() === 'j') {
+                event.preventDefault();
+                if (event.repeat) return;
+                const chapterSearch = manuscriptStage.current?.closest('.ww-editor-shell')
+                    ?.querySelector<HTMLInputElement>('.ww-editor-chapter-rail .ww-editor-chapter-search input');
+                // The visible desktop search can be used without covering the manuscript.
+                if (chapterSearch?.getClientRects().length) {
+                    const previous = document.activeElement;
+                    if (previous instanceof HTMLElement && previous !== chapterSearch && previous.closest('.ww-editor-shell')) {
+                        desktopChapterSearchOrigin.current = previous;
+                    }
+                    chapterSearch.focus();
+                } else {
+                    focusChapterSearchOnOpen.current = true;
+                    setMobilePanel('chapters');
+                }
+            }
         };
         window.addEventListener('keydown', shortcuts);
         return () => window.removeEventListener('keydown', shortcuts);
@@ -1486,6 +1503,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 setChapterSearch('');
                 return;
             }
+            if (event.key === 'Escape' && pane === 'desktop' && desktopChapterSearchOrigin.current?.isConnected) {
+                event.preventDefault();
+                event.stopPropagation();
+                const previous = desktopChapterSearchOrigin.current;
+                desktopChapterSearchOrigin.current = null;
+                previous.focus({ preventScroll: true });
+                return;
+            }
             if (!chapterSearch.trim() || (event.key !== 'ArrowDown' && event.key !== 'Enter')) return;
             const rail = event.currentTarget.closest('.ww-editor-chapter-rail, .ww-editor-mobile-sheet');
             const match = rail?.querySelector<HTMLElement>('.ww-editor-chapter-list :is(a[href],button:not(:disabled)):not([hidden])');
@@ -1502,6 +1527,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             setComposingChapterQuery(null);
             setChapterSearch(event.currentTarget.value);
         }}
+        onBlur={() => { if (pane === 'desktop') desktopChapterSearchOrigin.current = null; }}
         onChange={event => { setChapterSearchPasteWarning(false); if (composingChapterSearch.current) setComposingChapterQuery(event.target.value); else if ((event.nativeEvent as InputEvent).isComposing) event.currentTarget.value = chapterSearch; else setChapterSearch(event.target.value); }} />{(composingChapterQuery ?? chapterSearch) && <button type="button" aria-label="Clear manuscript chapter search" className="min-h-11 min-w-11 shrink-0 rounded px-1 text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
         composingChapterSearch.current = false;
         setComposingChapterQuery(null);

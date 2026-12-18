@@ -109,7 +109,10 @@ const ReviewCard: React.FC<{
   React.useLayoutEffect(() => {
     const button = saveControl.current;
     if (hasSaveStatus && button) revealPlanningFieldFeedback(button, saveStatusId);
-  }, [hasSaveStatus, saving, saveStatusId]);
+    if (!saving && message && message !== 'Review saved.' && button && !keyboardSaveTrigger.current) {
+      revealPlanningFieldFeedback(button, saveErrorId);
+    }
+  }, [hasSaveStatus, message, saving, saveErrorId, saveStatusId]);
   const keyboardSaveTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (saving || !message || !keyboardSaveTrigger.current) return;

@@ -38,7 +38,9 @@ const indexFindText = (value: string) => {
             : /^\p{Script=Latin}/u.test(slice) ? slice.toLocaleLowerCase().normalize('NFKD').replace(/\p{M}/gu, '') : slice.normalize('NFC')).replace(/[\u00AD\u200B\uFE0E\uFE0F]/g, '');
         // Fold before recording offsets because a supplementary digit takes
         // two UTF-16 units in the original passage and one in the search index.
-        const searchable = normalizeDecimalDigits(normalized);
+        // A typed three-dot ellipsis and the author's single ellipsis glyph
+        // match each other; all three search positions still map to that glyph.
+        const searchable = normalizeDecimalDigits(normalized).replaceAll('…', '...');
         folded += searchable;
         const length = searchable.toLocaleLowerCase().length;
         for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);
