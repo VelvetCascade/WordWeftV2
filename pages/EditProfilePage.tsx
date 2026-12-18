@@ -1003,6 +1003,16 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     goBackOrReplace('/profile');
   };
   const settingsExitBusy = isSaving || isAvatarUploading || isPasswordSaving;
+  const settingsBusyNotice = isPasswordSaving ? 'settings-password-section-pending' : settingsExitBusy ? 'settings-exit-pending' : undefined;
+  const handleSettingsSidebarLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (settingsBusyNotice) {
+      event.preventDefault();
+      revealPlanningFieldFeedback(event.currentTarget, settingsBusyNotice);
+      return;
+    }
+    rememberSettingsShortcut(event);
+  };
   const handleCancel = () => {
     if (settingsExitBusy) return;
     if (profileDirty || preferencesDirty || visibilityDirty) { setConfirmCancelSettings(true); return; }
@@ -1081,8 +1091,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <strong id={`settings-shortcut-${id}`}>{label}</strong><span>{description}</span>
               </button>
             ))}
-            <a href="/notifications" onClick={rememberSettingsShortcut}>Notifications</a>
-            <a href="/privacy" onClick={rememberSettingsShortcut}>Privacy policy</a>
+            <a href="/notifications" aria-disabled={settingsExitBusy || undefined} aria-describedby={settingsBusyNotice} className="aria-disabled:cursor-wait aria-disabled:opacity-65" onClick={handleSettingsSidebarLink}>Notifications</a>
+            <a href="/privacy" aria-disabled={settingsExitBusy || undefined} aria-describedby={settingsBusyNotice} className="aria-disabled:cursor-wait aria-disabled:opacity-65" onClick={handleSettingsSidebarLink}>Privacy policy</a>
           </nav>
 
         <div className="ww-settings-panel bg-white dark:bg-dark-surface rounded-2xl border dark:border-dark-border">

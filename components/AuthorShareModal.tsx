@@ -183,6 +183,7 @@ function getPosterText(author: AuthorShareModalProps['author'], books: Book[], i
     const count = (value: number) => incomplete && !books.length ? 'Unavailable' : value.toLocaleString();
     return {
         biography: formatAuthorBio(author.bio),
+        badge: books.length ? 'WORDWEFT AUTHOR' : 'WORDWEFT PROFILE',
         stats: [
             { label: incomplete || views.partial ? 'Known Views' : 'Story Views', value: books.length || incomplete ? views.value : (0).toLocaleString() },
             { label: incomplete ? 'Stories Shown' : 'Published Works', value: count(books.length) },
@@ -197,7 +198,7 @@ function getPosterText(author: AuthorShareModalProps['author'], books: Book[], i
 async function drawAuthorPoster(
     canvas: HTMLCanvasElement,
     author: AuthorShareModalProps['author'],
-    { biography, stats }: ReturnType<typeof getPosterText>,
+    { biography, badge, stats }: ReturnType<typeof getPosterText>,
 ) {
     const W = 1080;
     const H = 1350; // Premium 4:5 portrait aspect ratio for Instagram/Socials
@@ -282,7 +283,7 @@ async function drawAuthorPoster(
     
     ctx.font = 'bold 24px "Inter", sans-serif';
     ctx.fillStyle = '#70472f';
-    ctx.fillText('WORDWEFT AUTHOR', W / 2, currentY);
+    ctx.fillText(badge, W / 2, currentY);
     currentY += 80;
 
     // ── 5. Bio ──

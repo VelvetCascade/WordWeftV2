@@ -467,7 +467,7 @@ const ReaderCharacterDemo: React.FC = () => {
         }
     }, [characterOpen]);
     return (
-        <div className="wj-mini-demo wj-mini-character" onKeyDown={event => {
+        <div className="wj-mini-demo wj-mini-character" onPointerLeave={() => setCharacterHovered(false)} onKeyDown={event => {
             if (!showCard || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing ||
                 event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             event.preventDefault();
@@ -493,7 +493,6 @@ const ReaderCharacterDemo: React.FC = () => {
                             setCharacterHovered(true);
                         }
                     }}
-                    onPointerLeave={() => setCharacterHovered(false)}
                     onClick={event => {
                         keyboardPreview.current = event.detail === 0 && !characterOpen;
                         setCharacterHovered(false);
