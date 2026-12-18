@@ -1,10 +1,12 @@
 import { closeDisclosureAndRevealSummary, usePolicyContentsFocus } from '../utils/disclosureFocus';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ReturnNavigation } from '../components/ReturnNavigation';
 import { LegalTermsContent, TERMS_EFFECTIVE_DATE, TERMS_SECTIONS } from '../components/LegalTermsContent';
 import { useAnalytics } from '../contexts/AnalyticsContext';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../utils/navigation';
 import '../styles/support-v2.css';
 
 const TermsLinks = ({ activeSection }: { activeSection: string }) => <ol>{TERMS_SECTIONS.map(([id, title], index) => <li key={id}><a href={`#terms-${id}`} aria-current={activeSection === `#terms-${id}` ? 'location' : undefined} className={activeSection === `#terms-${id}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => {
@@ -17,6 +19,33 @@ const TermsLinks = ({ activeSection }: { activeSection: string }) => <ol>{TERMS_
 
 export const TermsPage: React.FC = () => {
     usePolicyContentsFocus('terms-contents');
+    const relatedPolicies = useRef<HTMLElement>(null);
+    const rememberRelatedPolicy = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const { wordWeftEntryId: entryId } = readHistoryState();
+        if (!entryId) return;
+        const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+        updateHistoryState({ wordWeftTermsRelatedReturn: keyboard
+            ? { entryId, url: window.location.href, href: event.currentTarget.getAttribute('href') } : undefined });
+        flushHistoryState();
+    };
+    useEffect(() => {
+        const entry = readHistoryState();
+        const saved = entry.wordWeftTermsRelatedReturn;
+        if (!isCurrentHistoryTraversal() || !saved?.entryId || saved.entryId !== entry.wordWeftEntryId || saved.url !== window.location.href) return;
+        const frame = requestAnimationFrame(() => {
+            if (readHistoryState().wordWeftEntryId !== saved.entryId || window.location.href !== saved.url) return;
+            updateHistoryState({ wordWeftTermsRelatedReturn: undefined });
+            const active = document.activeElement;
+            if (active !== document.body && active?.id !== 'main-content' && !active?.matches('.wv-legal-header h1')) return;
+            const link = Array.from(relatedPolicies.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+                .find(anchor => anchor.getAttribute('href') === saved.href);
+            if (!link) return;
+            link.focus({ preventScroll: true });
+            revealNavigationResultLabel(link, link, true);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, []);
     const [activeSection, setActiveSection] = useState('');
     useEffect(() => {
         const update = () => setActiveSection(window.location.hash);
@@ -50,7 +79,7 @@ export const TermsPage: React.FC = () => {
                 </aside>
                 <article className="wv-policy-prose">
                     <LegalTermsContent contentsId="terms-contents" />
-                    <nav className="wv-policy-related" aria-label="Related policies"><a href="/privacy" className="wv-button">Privacy Policy <ArrowRight size={18} /></a><a href="/safety" className="wv-button wv-button-plain">Safety & Content Rules <ArrowRight size={18} /></a></nav>
+                    <nav ref={relatedPolicies} className="wv-policy-related" aria-label="Related policies"><a onClick={rememberRelatedPolicy} href="/privacy" className="wv-button">Privacy Policy <ArrowRight size={18} /></a><a onClick={rememberRelatedPolicy} href="/safety" className="wv-button wv-button-plain">Safety & Content Rules <ArrowRight size={18} /></a></nav>
                 </article>
             </div>
             <Footer />

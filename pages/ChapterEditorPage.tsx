@@ -1587,7 +1587,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         const address = typeof item.id === 'string' ? item.id.trim() : '';
         const addressAmbiguous = (chapterAddressCounts.get(address) ?? 0) > 1;
         if (!address || addressAmbiguous) {
-            return <div key={`unavailable-${index}`} className="ww-editor-current-draft focus-visible:outline focus-visible:outline-2" data-unavailable-manuscript-chapter tabIndex={-1} hidden={hidden}>
+            if (hidden) return null;
+            return <div key={`unavailable-${index}`} className="ww-editor-current-draft focus-visible:outline focus-visible:outline-2" data-unavailable-manuscript-chapter tabIndex={-1}>
                 <span className="ww-editor-chapter-number">{chapterNumberBadge(index + 1)}</span>
                 <span><bdi dir="auto">{editorChapterName(item.title, index, chapterNumberUnconfirmed)}</bdi><small>{addressAmbiguous ? 'More than one chapter uses this address. This chapter can’t be opened.' : 'Chapter address unavailable'}</small></span>
             </div>;

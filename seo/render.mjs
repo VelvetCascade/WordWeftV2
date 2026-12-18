@@ -758,7 +758,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     : '';
   const storyGuideLabel = storyGuideTab === 'characters' ? 'Character guide' : storyGuideTab === 'story-bible' ? 'Story Bible' : '';
   const storyGuideFallback = storyGuideLabel
-    ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-story-guide-help"><h2 id="seo-story-guide-help">${storyGuideLabel} needs JavaScript</h2><p>Enable JavaScript and reload to open this guide. You can still browse this story’s published chapters.</p><a class="seo-chapter-jump" href="#published-chapters">View published chapters</a></aside></noscript>`
+    ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-story-guide-help"><h2 id="seo-story-guide-help">${storyGuideLabel} needs JavaScript</h2><p>Enable JavaScript and reload to open this guide. You can still browse this story’s published chapters.</p><a class="seo-chapter-jump" href="${bookPath(book.id)}?tab=chapters#published-chapters">View published chapters</a></aside></noscript>`
     : '';
   // New stories use their genres as tags when the writer doesn't enter tags.
   // Keep the visible genre links, and reserve this section for distinct tags.

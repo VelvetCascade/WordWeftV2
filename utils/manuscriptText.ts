@@ -32,6 +32,33 @@ function readableExportText(html: string, includeSceneBreaks: boolean, preserveC
     }).join('');
     const includesList = (nodes: DOMNode[]): boolean => nodes.some(node =>
         'name' in node && 'children' in node && (node.name === 'ol' || node.name === 'ul' || includesList(node.children as DOMNode[])));
+    const listInteger = (value?: string) => value && /^-?\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
+    const nestedListLines = (node: DOMNode, depth = 0): string[] | null => {
+        if (!('name' in node) || !('children' in node)) return null;
+        const bullet = node.name === 'ul' && node.attribs['data-type'] !== 'taskList';
+        if (!bullet && (node.name !== 'ol' || (node.attribs.type && node.attribs.type !== '1'))) return null;
+        const items = (node.children as DOMNode[]).filter(item => item.type !== 'text' || !!item.data.trim());
+        const reversed = 'reversed' in node.attribs;
+        let ordinal = listInteger(node.attribs.start) ?? (reversed ? items.length : 1);
+        const lines: string[] = [];
+        const indent = '  '.repeat(depth);
+        for (const item of items) {
+            if (!('name' in item) || item.name !== 'li' || !('children' in item)) return null;
+            const [paragraph, ...sublists] = (item.children as DOMNode[]).filter(child => child.type !== 'text' || !!child.data.trim());
+            if (!paragraph || !('name' in paragraph) || paragraph.name !== 'p' || !('children' in paragraph)) return null;
+            const text = normalize(readCode(paragraph.children as DOMNode[])).trim();
+            if (!text || text.includes('\n')) return null;
+            ordinal = listInteger(item.attribs.value) ?? ordinal;
+            lines.push(`${indent}${bullet ? '•' : `${ordinal}.`} ${text}`);
+            for (const sublist of sublists) {
+                const nested = nestedListLines(sublist, depth + 1);
+                if (!nested) return null;
+                lines.push(...nested);
+            }
+            ordinal += reversed ? -1 : 1;
+        }
+        return lines.length ? lines : null;
+    };
     const walk = (nodes: DOMNode[], plainListMarkers = true) => {
         for (const node of nodes) {
             if (node.type === 'text') { prose += node.data; continue; }
@@ -48,15 +75,24 @@ function readableExportText(html: string, includeSceneBreaks: boolean, preserveC
             }
             const bulletList = node.name === 'ul' && node.attribs['data-type'] !== 'taskList';
             const decimalList = node.name === 'ol' && (!node.attribs.type || node.attribs.type === '1');
-            if (plainListMarkers && (bulletList || decimalList) && !includesList(node.children as DOMNode[])) {
-                const integer = (value?: string) => value && /^-?\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
+            const isNestedList = (bulletList || decimalList) && includesList(node.children as DOMNode[]);
+            if (plainListMarkers && isNestedList) {
+                const lines = nestedListLines(node);
+                if (lines) {
+                    const before = normalize(prose + '\n\n');
+                    pieces.push(pieces.length ? before : before.trimStart(), lines.join('\n'));
+                    prose = '\n\n';
+                    continue;
+                }
+            }
+            if (plainListMarkers && (bulletList || decimalList) && !isNestedList) {
                 const items = node.children.filter(child => 'name' in child && child.name === 'li');
                 const reversed = 'reversed' in node.attribs;
-                let ordinal = integer(node.attribs.start) ?? (reversed ? items.length : 1);
+                let ordinal = listInteger(node.attribs.start) ?? (reversed ? items.length : 1);
                 prose += '\n\n';
                 for (const item of items) {
                     if (!('name' in item) || !('children' in item)) continue;
-                    ordinal = integer(item.attribs.value) ?? ordinal;
+                    ordinal = listInteger(item.attribs.value) ?? ordinal;
                     prose += bulletList ? '• ' : `${ordinal}. `;
                     const [first, ...remaining] = item.children as DOMNode[];
                     if (first && 'name' in first && 'children' in first && first.name === 'p') walk(first.children as DOMNode[]);

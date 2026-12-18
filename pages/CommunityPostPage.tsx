@@ -102,8 +102,8 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
   const back = getReturnNavigation('/community', 'Back to community');
   const circle = post?.circle;
   const circleSlug = typeof circle?.slug === 'string' && circle.slug.trim() ? circle.slug.trim() : null;
-  const sidebarCircleLink = useRef<HTMLAnchorElement>(null);
-  const rememberSidebarCircle = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const sidebarDirectoryLink = useRef<HTMLAnchorElement>(null);
+  const rememberSidebarDirectory = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.currentTarget !== document.activeElement
         || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const { wordWeftEntryId: entryId } = readHistoryState();
@@ -122,7 +122,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
         || saved.viewerId !== (currentUser?.id ?? null) || saved.source !== window.location.href) return;
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftDiscussionSidebarCircle: undefined });
-      const target = sidebarCircleLink.current;
+      const target = sidebarDirectoryLink.current;
       const active = document.activeElement;
       if (!target || target.getAttribute('href') !== saved.href
           || (active !== document.body && active?.id !== 'main-content' && !active?.matches('.community-post-page article h1'))) return;
@@ -160,7 +160,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
           }} />
           {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} hiddenReplyDrafts={hiddenReplyDrafts} onPostingStatusChecked={locked => setPost(previous => previous?.id === postId && previous.status === 'ACTIVE' && previous.locked === post.locked ? { ...previous, locked } : previous)} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
         </div>
-        <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{circleName || 'Discussion circle'}</h2><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{readableCircleProse(circle?.description) || "No circle description is available."}</p>{circleSlug ? <a ref={sidebarCircleLink} className="community-button focus-visible:outline focus-visible:outline-2" href={`/community/circle/${encodeURIComponent(circleSlug)}`} onClick={rememberSidebarCircle}><span>Explore {circleName ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{circleName}</bdi> : 'circle'}</span></a> : <a className="community-button" href="/community?show=circles">Browse circles</a>}
+        <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{circleName || 'Discussion circle'}</h2><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{readableCircleProse(circle?.description) || "No circle description is available."}</p>{circleSlug ? <a ref={sidebarDirectoryLink} className="community-button focus-visible:outline focus-visible:outline-2" href={`/community/circle/${encodeURIComponent(circleSlug)}`} onClick={rememberSidebarDirectory}><span>Explore {circleName ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{circleName}</bdi> : 'circle'}</span></a> : <a ref={sidebarDirectoryLink} className="community-button focus-visible:outline focus-visible:outline-2" href="/community?show=circles" onClick={rememberSidebarDirectory}>Browse circles</a>}
           {suppliedCircleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2>{circleRules.length < suppliedCircleRules.length && <p role="status" className="community-muted">{circleRules.length ? "Some circle rules couldn’t be shown." : "This circle’s own rules aren’t available right now."}</p>}{circleRules.length > 0 && <ol>{circleRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 whitespace-pre-line text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol>}<a className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href="/safety#safety-10">Read the community guidelines</a></section>}
         </aside>
       </div> : postDeleted ? <div role="status"><CommunityEmpty title="Your discussion was deleted." headingRef={deletedReceiptHeading}>

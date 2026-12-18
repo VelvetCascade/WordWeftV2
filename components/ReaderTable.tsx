@@ -93,7 +93,14 @@ export function ReaderTable({ children, hasPassageActions = false, ...props }: R
                 event.stopPropagation();
                 setShowPassageActions(visible => !visible);
             }}>{showPassageActions ? 'Hide table passage actions' : 'Show table passage actions'}</button>}
-        <table {...props} id={controlledId} ref={tableRef} data-reader-scroll-table={scrollable || undefined} tabIndex={scrollable ? 0 : props.tabIndex ?? -1} className={`${props.className || ''} focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--reader-accent)]`} aria-describedby={describedBy} onKeyDown={event => {
+        <table {...props} id={controlledId} ref={tableRef} data-reader-scroll-table={scrollable || undefined} tabIndex={scrollable ? 0 : props.tabIndex ?? -1} className={`${props.className || ''} focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--reader-accent)]`} aria-describedby={describedBy} onFocus={event => {
+            props.onFocus?.(event);
+            if (!scrollable || event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
+            const table = event.currentTarget;
+            requestAnimationFrame(() => {
+                if (document.activeElement === table) revealReaderBlock(table);
+            });
+        }} onKeyDown={event => {
             props.onKeyDown?.(event);
             if (!scrollable || event.defaultPrevented || event.target !== event.currentTarget || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.key !== 'Home' && event.key !== 'End')) return;
             event.preventDefault();
