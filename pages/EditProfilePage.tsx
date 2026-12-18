@@ -867,6 +867,33 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     });
     return () => cancelAnimationFrame(frame);
   }, [activeSection, user.id]);
+  const settingsShortcuts = useRef<HTMLElement>(null);
+  const rememberSettingsShortcut = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const entryId = readHistoryState().wordWeftEntryId;
+    const href = event.currentTarget.getAttribute('href');
+    updateHistoryState({ wordWeftSettingsShortcutReturn: event.detail === 0 && entryId && href ? { entryId, userId: user.id, href } : undefined });
+  };
+  useLayoutEffect(() => {
+    if (!isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftSettingsShortcutReturn;
+    if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.userId !== user.id) return;
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftSettingsShortcutReturn: undefined });
+      const link = Array.from(settingsShortcuts.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []).find(node => node.getAttribute('href') === saved.href);
+      const active = document.activeElement;
+      if (!link || active !== document.body && active?.id !== 'main-content' && active !== link) return;
+      link.focus({ preventScroll: true });
+      const bounds = link.getBoundingClientRect();
+      const top = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 68;
+      const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+      if (bounds.top < top || bounds.bottom > (dock && dock.height > 0 ? dock.top : window.innerHeight)) {
+        link.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [user.id]);
   const [confirmCancelSettings, setConfirmCancelSettings] = useState(false);
   const backLabel = getReturnNavigation('/profile', 'Back to your profile').label;
   const discardSettingsAndLeave = () => {
@@ -874,7 +901,9 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     updateHistoryState({ wordWeftSettings: undefined });
     goBackOrReplace('/profile');
   };
+  const settingsExitBusy = isSaving || isAvatarUploading;
   const handleCancel = () => {
+    if (settingsExitBusy) return;
     if (profileDirty || preferencesDirty || visibilityDirty) { setConfirmCancelSettings(true); return; }
     discardSettingsAndLeave();
   };
@@ -902,22 +931,25 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             type="button"
             onClick={handleCancel}
             aria-label={backLabel}
-            title={backLabel}
-            className="group/back relative shrink-0 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-dark-surface-alt transition-colors"
+            title={settingsExitBusy ? undefined : backLabel}
+            aria-disabled={settingsExitBusy || undefined}
+            aria-describedby={settingsExitBusy ? "settings-exit-pending" : undefined}
+            className="group/back relative shrink-0 p-2 aria-disabled:cursor-wait aria-disabled:opacity-60 rounded-full hover:bg-gray-200 dark:hover:bg-dark-surface-alt transition-colors"
           >
             <ArrowLeftIcon aria-hidden="true" className="w-6 h-6" />
-            <span aria-hidden="true" className="pointer-events-none invisible absolute bottom-full start-0 z-30 mb-1 w-max max-w-[calc(100vw-3rem)] rounded-md bg-text-rich px-2 py-1 text-sm font-semibold text-background group-hover/back:visible group-focus-visible/back:visible dark:bg-dark-text-rich dark:text-dark-background max-[760px]:bottom-auto max-[760px]:top-full max-[760px]:start-auto max-[760px]:end-0 max-[760px]:mb-0 max-[760px]:mt-1">{backLabel}</span>
+            <span hidden={settingsExitBusy} aria-hidden="true" className="pointer-events-none invisible absolute bottom-full start-0 z-30 mb-1 w-max max-w-[calc(100vw-3rem)] rounded-md bg-text-rich px-2 py-1 text-sm font-semibold text-background group-hover/back:visible group-focus-visible/back:visible dark:bg-dark-text-rich dark:text-dark-background max-[760px]:bottom-auto max-[760px]:top-full max-[760px]:start-auto max-[760px]:end-0 max-[760px]:mb-0 max-[760px]:mt-1">{backLabel}</span>
           </button>
           <div><p className="ww-page-eyebrow">Your settings</p><h1 className="font-sans text-3xl font-bold text-text-rich dark:text-dark-text-rich">{activeSection === 'profile' ? 'Profile settings' : activeSection === 'preferences' ? 'Story preferences' : 'Privacy & security'}</h1></div>
         </div>
         <p className="ml-14 mb-7 text-sm text-text-body dark:text-dark-text-body">{activeSection === 'profile' ? 'Choose how you appear to readers and writers.' : activeSection === 'preferences' ? 'Choose the stories you find and the content you see.' : 'Manage sign-in details and account access.'}</p>
 
+          {settingsExitBusy && <p id="settings-exit-pending" role="status" className="mb-4 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">{isSaving ? 'Saving settings. You can go back once the save finishes.' : 'Uploading your profile photo. You can go back once the upload finishes.'}</p>}
           {otherUnsavedSections.length > 0 && <p role="status" className="ww-settings-other-unsaved mb-5 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">
             <strong>Unsaved changes in {otherUnsavedSections.join(' and ')}.</strong>{' '}Saving in this section won’t save those edits.
           </p>}
 
         <div className="ww-settings-layout" data-section={activeSection}>
-          <nav className="ww-settings-nav" aria-label="Profile settings">
+          <nav ref={settingsShortcuts} className="ww-settings-nav" aria-label="Profile settings">
             {([
               ['profile', 'Public profile', 'Photo, bio and links'],
               ['preferences', 'Story preferences', 'Genres and content access'],
@@ -933,8 +965,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                 <strong>{id === 'profile' ? 'Profile' : id === 'preferences' ? 'Stories' : label}</strong><span>{description}</span>
               </button>
             ))}
-            <a href="/notifications">Notifications</a>
-            <a href="/privacy">Privacy policy</a>
+            <a href="/notifications" onClick={rememberSettingsShortcut}>Notifications</a>
+            <a href="/privacy" onClick={rememberSettingsShortcut}>Privacy policy</a>
           </nav>
 
         <div className="ww-settings-panel bg-white dark:bg-dark-surface rounded-2xl border dark:border-dark-border">

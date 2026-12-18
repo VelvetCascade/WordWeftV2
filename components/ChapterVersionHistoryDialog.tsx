@@ -221,9 +221,13 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
     }, [canWithdrawRelease, canModifyHistory]);
 
     useEffect(() => {
+        setLabel('');
+    }, [bookId, chapterId]);
+
+    useEffect(() => {
         if (!isOpen) return;
         comparisonOpener.current = null; comparisonFocus.current = null;
-        setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setComparePairReset(false); setDestination(null); setLabel(''); setRestoreTarget(null); setCheckpointReview(null); setCheckpointReviewError(''); setCheckpointError('');
+        setError(''); setRestoreError(''); setNotice(''); setComparison(null); setCompareTo('draft'); setComparePairReset(false); setDestination(null); setRestoreTarget(null); setCheckpointReview(null); setCheckpointReviewError(''); setCheckpointError('');
     }, [isOpen, bookId, chapterId]);
 
     useEffect(() => {

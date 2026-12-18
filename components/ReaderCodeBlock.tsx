@@ -77,7 +77,14 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, lineKind
             {wrapped && <span className="mr-1 font-bold" aria-hidden="true">✓</span>}Wrap long {lineKind} lines
         </button>}
         {wrapped && <p id={wrapNoteId} className="reader-table-scroll-hint [@media(max-height:420px)]:sr-only">Wrapped for reading only. The original line breaks are unchanged.</p>}
-        <pre {...props} dir={props.dir ?? 'ltr'} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex ?? -1} aria-describedby={describedBy} onKeyDown={event => {
+        <pre {...props} dir={props.dir ?? 'ltr'} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex ?? -1} aria-describedby={describedBy} onFocus={event => {
+            props.onFocus?.(event);
+            if (!scrollable || event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
+            const block = event.currentTarget;
+            requestAnimationFrame(() => {
+                if (document.activeElement === block) revealReaderBlock(block);
+            });
+        }} onKeyDown={event => {
             props.onKeyDown?.(event);
             if (!scrollable || wrapped || event.defaultPrevented || event.target !== event.currentTarget || event.nativeEvent.isComposing
                 || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
