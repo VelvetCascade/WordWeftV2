@@ -544,7 +544,8 @@ const CommentDrawer: React.FC<{
     onRetryComments: () => void;
     chapterKey: string;
     chapterTitle: string;
-    passageCount?: number;
+    passageCount: number;
+    chapterTextUnavailable: boolean;
     paragraphIndex: number | null;
     originParagraphIndex: number | null;
     paragraphText?: string;
@@ -559,7 +560,7 @@ const CommentDrawer: React.FC<{
     onLeavingForAuthor?: (commentId: string, href: string) => void;
     onScopeChange: (scope: DiscussionScope) => void;
     onReturnToPassage: (index: number) => boolean;
-}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsPartial, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, passageCount, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId, returnedAuthorHref, onLeavingForAuthor }) => {
+}> = ({ isOpen, onClose, comments, visibleComments, commentsLoading, commentsConfirmed, commentsPartial, commentsSettled, commentsError, onRetryComments, chapterKey, chapterTitle, passageCount, chapterTextUnavailable, paragraphIndex, originParagraphIndex, paragraphText, onAddComment, onCheckComment, onReportComment, viewerId, onSignInToComment, scope, onScopeChange, onReturnToPassage, initialCommentId, returnedAuthorHref, onLeavingForAuthor }) => {
     const [missingPassageCommentId, setMissingPassageCommentId] = useState<string | null>(null);
     useEffect(() => { setMissingPassageCommentId(null); }, [isOpen, scope, chapterKey]);
     const draftKey = `${chapterKey}:${paragraphIndex === null ? 'chapter' : `passage-${paragraphIndex}`}`;
@@ -843,7 +844,7 @@ const CommentDrawer: React.FC<{
                                     if (!onReturnToPassage(index)) setMissingPassageCommentId(c.id);
                                 }}>Return to passage {(c.paragraphIndex + 1).toLocaleString()}</button>
                                 {missingPassageCommentId === c.id && <p role="alert" className="reader-thread-error">This passage is no longer available. You can still read its discussion.</p>}
-                            </> : c.paragraphIndex !== null && <p className="text-sm">Passage location unavailable.</p>}
+                            </> : c.paragraphIndex !== null && <p className="text-sm">{chapterTextUnavailable ? 'Passage temporarily unavailable. Retry chapter content to try again.' : 'Passage location unavailable.'}</p>}
                             <CommentItem
                                 comment={c}
                                 allComments={scopedComments}
@@ -4640,7 +4641,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 onClose={() => { setIsCommentDrawerOpen(false); setDiscussionReturnedAuthorHref(null); setActiveParagraphIndex(null); setDiscussionOriginPassage(null); }}
                 comments={comments}
                 visibleComments={visibleComments}
-                passageCount={isEmptyFullChapter ? undefined : passageTexts.length}
+                passageCount={isEmptyFullChapter ? 0 : passageTexts.length}
+                chapterTextUnavailable={isEmptyFullChapter}
                 viewerId={currentUser?.id}
                 scope={discussionScope}
                 initialCommentId={discussionCommentId}

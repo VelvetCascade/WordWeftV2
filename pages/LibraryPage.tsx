@@ -1615,7 +1615,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const hiddenSearchDetail = allSavedStoriesHidden
         ? 'Your reading preferences hide your saved stories. Search only checks visible stories.'
         : 'Your reading preferences hide the stories in this shelf. Search only checks visible stories.';
+    const matchingBookIds = new Set(shelfBooks.map(book => book.id));
     const hiddenSelectedCount = [...selectedBooks].filter(id => !visibleBookIds.has(id)).length;
+    const laterSelectedCount = [...selectedBooks].filter(id => matchingBookIds.has(id) && !visibleBookIds.has(id)).length;
+    const outsideSelectedCount = hiddenSelectedCount - laterSelectedCount;
 
     const pendingStory = libraryAction ? allBooks.find(book => book.id === libraryAction.bookId) : undefined;
     const pendingStoryTitle = pendingStory ? libraryStoryTitle(pendingStory.title) : undefined;
@@ -1863,7 +1866,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                         setShelfDeleteError('');
                         setShelfToDelete({ id: activeShelf.id, name: activeShelf.name, userId: user.id });
                     }}>Delete this shelf</button>}
-                <div className="ww-library-organize"><button ref={organizeToggle} type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); setShowSelectedOnly(false); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size.toLocaleString()} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount.toLocaleString()} outside this view` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT.toLocaleString()}`}</span>{(hiddenSelectedCount > 0 || reviewingSelection) && <button type="button" aria-pressed={reviewingSelection} className="min-h-11" onClick={event => {
+                <div className="ww-library-organize"><button ref={organizeToggle} type="button" disabled={bulkBusy} aria-pressed={isOrganizing} onClick={() => { setIsOrganizing(value => !value); setSelectedBooks(new Set()); setShowSelectedOnly(false); }}>{isOrganizing ? 'Done organizing' : 'Organize stories'}</button>{isOrganizing && <><span role="status">{selectedBooks.size.toLocaleString()} selected{outsideSelectedCount > 0 ? ` · ${outsideSelectedCount.toLocaleString()} outside this view` : ''}{laterSelectedCount > 0 ? ` · ${laterSelectedCount.toLocaleString()} farther down this list` : ''} · {selectionLimitReached ? 'Limit reached. Deselect a story to add another.' : `Up to ${LIBRARY_SELECTION_LIMIT.toLocaleString()}`}</span>{(hiddenSelectedCount > 0 || reviewingSelection) && <button type="button" aria-pressed={reviewingSelection} className="min-h-11" onClick={event => {
                     reviewSelectionTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget
                         ? event.currentTarget : null;
                     setShowSelectedOnly(value => !value);

@@ -22,7 +22,7 @@ export const reportCategoryLabel = (value: unknown) => typeof value === 'string'
     ? CATEGORIES.find(category => category.value === value.trim().toUpperCase())?.label
     : undefined;
 
-export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targetType: ReportTargetType; targetId: string; targetTitle: string; targetLabel?: string }> = ({ isOpen, onClose, targetType, targetId, targetTitle, targetLabel }) => {
+export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targetType: ReportTargetType; targetId: string; targetTitle: string; targetLabel?: string; targetExcerpt?: string }> = ({ isOpen, onClose, targetType, targetId, targetTitle, targetLabel, targetExcerpt }) => {
     const [category, setCategory] = useState<ReportCategory | ''>('');
     const [description, setDescription] = useState('');
     const [pasteWarning, setPasteWarning] = useState('');
@@ -185,6 +185,7 @@ export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targe
                 </div> : <form onSubmit={submit}>
                     <p className="report-eyebrow">Private report</p><h2 id="report-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Tell us what’s wrong.</h2>
                     <p className="report-target [overflow-wrap:anywhere]">Reporting: <strong>{targetLabel && `${targetLabel}: `}<bdi dir="auto">{targetTitle}</bdi></strong></p>
+                    {targetExcerpt && <blockquote aria-label="Reported comment excerpt" dir="auto" className="my-2 border-s-2 border-accent ps-3 text-start text-sm [overflow-wrap:anywhere] [unicode-bidi:plaintext]">“{targetExcerpt}”</blockquote>}
                     {receiptUnconfirmed && <p id={lockedDetailsId} className="report-privacy">The attempted reason and note are kept here for follow-up. You can copy the note, but these details can’t be edited here while receipt is unconfirmed.</p>}
                     <fieldset ref={reasonsRef} aria-describedby={receiptUnconfirmed ? lockedDetailsId : undefined} aria-busy={submitting || undefined} disabled={submitting || receiptUnconfirmed} onFocus={event => {
                         const reason = event.target;

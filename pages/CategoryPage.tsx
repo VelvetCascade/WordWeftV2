@@ -499,6 +499,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       const total = browseCount(res.totalElements);
       const reportedMissing = more === false && Number.isSafeInteger(total) && total > content.length;
       const incompleteRetry = keepReadable && (partial || reportedMissing);
+      if (keepReadable && !incompleteRetry && more === false) setLoadMoreFailed(false);
       setPartialRetry(incompleteRetry ? 'still-incomplete' : 'idle');
       // A reply that reports missing stories cannot prove an earlier readable card is gone.
       setBooks(previous => incompleteRetry ? appendBrowsePage(content, previous) : content);
