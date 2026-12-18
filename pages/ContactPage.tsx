@@ -527,7 +527,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         }
         finally { if (!receiptKey) setLocalSending(false); }
     };
-    const normalizeHelpSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase()
+    const normalizeHelpSearch = (value: string) => value.normalize('NFKC').toLowerCase()
         .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC')
         .replace(/['’]/g, '').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
         // Accept either spelling of the ownership FAQ’s licence terminology.

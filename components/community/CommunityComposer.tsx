@@ -706,7 +706,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             // Searching for an optional attachment must never submit the post.
             if (enter) event.preventDefault();
             if ((!enter && event.key !== 'ArrowDown') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            const target = attachmentOptions()[0] || (enter && query.trim() ? lookupEmpty.current : null);
+            const target = attachmentOptions()[0] || (enter && !lookupOverLimit && !lookupLoading && lookupFailed
+              ? lookupRetryButton.current : enter && query.trim() ? lookupEmpty.current : null);
             if (!target) return;
             event.preventDefault();
             if (enter) {
