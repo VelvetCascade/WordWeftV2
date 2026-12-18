@@ -1094,7 +1094,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const appearanceTriggerRef = useRef<HTMLButtonElement>(null);
     const enterFocusMode = (event: React.MouseEvent<HTMLButtonElement>, returnTarget = event.currentTarget) => {
         if (event.detail === 0) focusModeReturnRef.current = returnTarget;
-        setIsFocusMode(true);
+        changeFocusMode(true);
     };
     useLayoutEffect(() => {
         const returnTarget = focusModeReturnRef.current;
@@ -1353,11 +1353,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         appearanceAnchorRef.current = captureAppearanceAnchor();
         update();
     }, [captureAppearanceAnchor]);
+    const changeFocusMode = useCallback((next: boolean) => {
+        if (next === isFocusMode) return;
+        // Entering and leaving Focus changes the manuscript's top padding.
+        // Preserve the line already on screen, but leave a fresh chapter at the top.
+        appearanceAnchorRef.current = window.scrollY >= 100 ? captureAppearanceAnchor() : null;
+        setIsFocusMode(next);
+    }, [captureAppearanceAnchor, isFocusMode]);
     useLayoutEffect(() => {
         const anchor = appearanceAnchorRef.current;
         appearanceAnchorRef.current = null;
         restoreAppearanceAnchor(anchor);
-    }, [fontSize, readerFont, readerWidth, lineHeight, contentTheme, restoreAppearanceAnchor]);
+    }, [fontSize, readerFont, readerWidth, lineHeight, contentTheme, isFocusMode, restoreAppearanceAnchor]);
     useEffect(() => {
         if (isChapterLoading || !chapterContent || (chapterContent.access !== 'FULL' && chapterContent.access !== 'PREVIEW')) return;
         let width = window.innerWidth;
@@ -2411,7 +2418,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     target.closest('.reader-experience.reader-v2 :is(.reader-header, .reader-dock, .reader-outline-rail, .reader-conversation-rail)')) {
                     focusModeReturnRef.current = target;
                 }
-                setIsFocusMode(!isFocusMode);
+                changeFocusMode(!isFocusMode);
             } else if (event.key === 'Escape') {
                 const quoteAnchor = quoteSelectionAnchorRef.current?.element;
                 const quoteWarning = chapter?.id != null && (quoteLimitChapter === chapter.id || quoteSpoilerChapter === chapter.id);
@@ -2430,7 +2437,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     event.preventDefault();
                     return;
                 }
-                setIsFocusMode(false);
+                changeFocusMode(false);
                 setIsSettingsPanelVisible(false);
                 setIsTocVisible(false);
                 setIsPassageToolsOpen(false);
@@ -2443,7 +2450,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
         window.addEventListener('keydown', handleReaderShortcuts);
         return () => window.removeEventListener('keydown', handleReaderShortcuts);
-    }, [changeAppearance, chapter?.id, isFocusMode, quoteLimitChapter, quoteSpoilerChapter, singleKeyShortcuts]);
+    }, [changeAppearance, changeFocusMode, chapter?.id, isFocusMode, quoteLimitChapter, quoteSpoilerChapter, singleKeyShortcuts]);
 
     useEffect(() => {
         if (!isTocVisible || !currentUser) return;
@@ -3972,7 +3979,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             {morePresent && <div className="reader-more-overlay ww-presence" data-state={isReaderMoreOpen ? 'open' : 'closed'} inert={!isReaderMoreOpen} aria-hidden={!isReaderMoreOpen || undefined} onClick={event => { if (event.target === event.currentTarget) closeReaderActions(); }}><div className="reader-more-panel" id="reader-more-actions-dialog" ref={moreDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reader-more-title"><div><h2 id="reader-more-title">Reader actions</h2><button aria-label="Close reader actions" onClick={closeReaderActions}><XMarkIcon className="w-5 h-5" /></button></div><button onClick={() => { setIsReaderMoreOpen(false); void handleToggleBookmark(moreActionsTriggerRef.current); }} disabled={readerAccountActionPending} aria-busy={!!bookmarkPendingLabel}><BookmarkIcon className="w-5 h-5" />{bookmarkPendingLabel ?? (!currentUser ? 'Sign in to save to library' : bookmarkNeedsCheck ? 'Check library bookmark' : isBookmarked ? 'Remove from library' : 'Save to library')}</button><button aria-haspopup="dialog" onClick={event => { setIsReaderMoreOpen(false); openPassageFind(event, 'more'); }}><Search className="w-5 h-5" aria-hidden="true" />{isPreview ? "Find in preview" : "Passages & find"}</button><button aria-haspopup="dialog" onClick={() => { setIsReaderMoreOpen(false); openChapterShare('more'); }}><ShareIcon className="w-5 h-5" />{readerShareLabel}</button><button onClick={event => { setIsReaderMoreOpen(false); enterFocusMode(event, moreActionsTriggerRef.current ?? event.currentTarget); }}><EyeIcon className="w-5 h-5" />Focus mode</button>{(!currentUser?.id || currentUser.id !== writerId) && <button onClick={() => { setIsReaderMoreOpen(false); handleReportChapter('more'); }}><Flag className="w-5 h-5" />{currentUser ? 'Report chapter' : 'Sign in to report chapter'}</button>}</div></div>}
 
             {isFocusMode && (
-                <button ref={exitFocusModeRef} className="reader-focus-exit" aria-keyshortcuts={singleKeyShortcuts ? 'F' : undefined} onClick={() => setIsFocusMode(false)}>
+                <button ref={exitFocusModeRef} className="reader-focus-exit" aria-keyshortcuts={singleKeyShortcuts ? 'F' : undefined} onClick={() => changeFocusMode(false)}>
                     Exit focus {singleKeyShortcuts && <kbd aria-hidden="true">F</kbd>}
                 </button>
             )}
