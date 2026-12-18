@@ -322,7 +322,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     const openingDirectoryScope = JSON.stringify([ownerId ?? null, eventReload]);
     const [loadedOpeningScope, setLoadedOpeningScope] = useState<string | null>(null);
     const openingRequest = useRef<symbol | null>(null);
-    const openingFocus = useRef<{ eventId: string; trigger: HTMLButtonElement } | null>(null);
+    const openingFocus = useRef<{ eventId: string; trigger: HTMLButtonElement; revealStories?: boolean } | null>(null);
     const autoCheckedOpenings = useRef(new Set<string>());
     const [openingStatuses, setOpeningStatuses] = useState<Record<string, 'checking' | 'pending' | 'failed'>>({});
     const [storyRefreshStatus, setStoryRefreshStatus] = useState<Record<string, 'checking' | 'failed' | undefined>>({});
@@ -345,7 +345,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             const stories = found && knownEventStories(found);
             if (!stories) throw new Error('Event stories unavailable');
             if (keyboardTrigger && document.activeElement === keyboardTrigger) {
-                openingFocus.current = { eventId, trigger: keyboardTrigger };
+                openingFocus.current = { eventId, trigger: keyboardTrigger, revealStories: true };
             }
             const confirmedClosure = found?.timing === 'ended' && eventTimingAt(found, Date.now()) === 'ended';
             setEvents(previous => previous.map(event => event.id === eventId
@@ -619,7 +619,14 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         if (!requested || requested.trigger.isConnected) return;
         openingFocus.current = null;
         if (document.activeElement === document.body) {
-            returnedEventHeading.current.get(requested.eventId)?.focus();
+            const heading = returnedEventHeading.current.get(requested.eventId);
+            if (!requested.revealStories) {
+                heading?.focus();
+                return;
+            }
+            const result = heading?.closest('article')?.querySelector<HTMLElement>('[data-event-story-retry-result]') ?? heading;
+            result?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            result?.focus({ preventScroll: true });
         }
     }, [events]);
     const pendingEventReturn = useRef<string | null>(null);
@@ -1097,7 +1104,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                     onClick={click => void refreshEventStories(event.id, click.detail === 0 ? click.currentTarget : undefined)}>
                                     {storyRefreshStatus[event.id] === 'checking' ? 'Loading stories…' : 'Retry this event’s stories'}
                                 </button>
-                            </div>}{stories?.length === 0 && <p className="wv-hint">{submissionNeedsCheck[event.id] ? "No stories were listed at the last check." : "No stories have been added to this event yet."}</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4>Stories in this event</h4><p>{hasMoreEventStories && !eventStoryListExpanded
+                            </div>}{stories?.length === 0 && <p className="wv-hint focus-visible:outline focus-visible:outline-2" tabIndex={-1} data-event-story-retry-result>{submissionNeedsCheck[event.id] ? "No stories were listed at the last check." : "No stories have been added to this event yet."}</p>}{shownStories.length > 0 && <section className="wv-event-stories" aria-label={`Stories in ${displayTitle}`}><h4 className="focus-visible:outline focus-visible:outline-2" tabIndex={-1} data-event-story-retry-result>Stories in this event</h4><p>{hasMoreEventStories && !eventStoryListExpanded
                                 ? `Showing ${visibleEventStories.length.toLocaleString()} of ${shownStories.length.toLocaleString()} ${eventStoryCountLabel}`
                                 : `${shownStories.length.toLocaleString()} ${shownStories.length === 1 ? (stories === null ? 'loaded story' : 'story') : eventStoryCountLabel} shown`}</p>
                                 {hasMoreEventStories && <button type="button" aria-expanded={eventStoryListExpanded} aria-controls={`event-story-grid-${eventControlId}`} data-event-story-list-toggle className="wv-button wv-button-plain my-2" onClick={() => setEventStoryListExpanded(event.id, !eventStoryListExpanded)}>{eventStoryListExpanded ? 'Show fewer stories' : `Show all ${shownStories.length.toLocaleString()} ${eventStoryCountLabel}`}</button>}

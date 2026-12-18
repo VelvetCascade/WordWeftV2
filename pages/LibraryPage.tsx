@@ -56,6 +56,7 @@ const normalizeLibrarySearch = (value: string) => normalizeDecimalDigits(value)
     .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC'))
     .replace(/[\u2010-\u2014\u2212]/gu, '-')
     .replace(/[\u2018\u2019]/gu, "'")
+    .replace(/[\u201C\u201D]/gu, '"')
     .toLocaleLowerCase().normalize('NFD')
     .replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/ς/gu, 'σ');
 
@@ -1086,7 +1087,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         if (displaySort === 'progress') {
             const progressFor = (book: LibraryBook) => {
                 const saved = allProgress[book.id];
-                return !saved || isUnavailableSavedDraft(book, user.id) ? 0 : libraryDisplayProgress(book, saved);
+                if (isUnavailableSavedDraft(book, user.id)) return null;
+                return saved ? libraryDisplayProgress(book, saved) : 0;
             };
             const a = progressFor(left), b = progressFor(right);
             if ((a === null) !== (b === null)) return a === null ? 1 : -1;
@@ -1107,7 +1109,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         ? sortLibraryBooks(allBooks.filter(book => selectedBooks.has(book.id))) : null,
     [allBooks, reviewingSelection, selectedBooks, sortLibraryBooks]);
     const hasUnknownSortedProgress = displaySort === 'progress' && (reviewedBooks ?? filteredBooks).some(book =>
-        !isUnavailableSavedDraft(book, user.id) && allProgress[book.id] && libraryDisplayProgress(book, allProgress[book.id]) === null);
+        isUnavailableSavedDraft(book, user.id)
+        || (allProgress[book.id] && libraryDisplayProgress(book, allProgress[book.id]) === null));
 
     const listFilters = JSON.stringify([activeShelfId, activeView, query, sort]);
     const previousListFilters = React.useRef(listFilters);

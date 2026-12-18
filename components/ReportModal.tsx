@@ -18,6 +18,10 @@ const CATEGORIES: { value: ReportCategory; label: string; help: string }[] = [
     { value: 'OTHER', label: 'Something else', help: 'A policy concern not covered above.' },
 ];
 
+export const reportCategoryLabel = (value: unknown) => typeof value === 'string'
+    ? CATEGORIES.find(category => category.value === value.trim().toUpperCase())?.label
+    : undefined;
+
 export const ReportModal: React.FC<{ isOpen: boolean; onClose: () => void; targetType: ReportTargetType; targetId: string; targetTitle: string; targetLabel?: string }> = ({ isOpen, onClose, targetType, targetId, targetTitle, targetLabel }) => {
     const [category, setCategory] = useState<ReportCategory | ''>('');
     const [description, setDescription] = useState('');

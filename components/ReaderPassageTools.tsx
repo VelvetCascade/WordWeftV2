@@ -83,6 +83,9 @@ export const ReaderPassageTools: React.FC<{
     userId?: string; paragraphIndex: number | null; draftPassageText: string; isPreview?: boolean; chapterRosterIncomplete?: boolean; recoveredBookmarkId?: string | null; onNavigate: (bookmark: PassageBookmark, finish: (error: string | null) => void) => void;
     onFind: (index: number, match: { text: string; offset: number; tableCaption?: number }) => void; matchesSavedPassage: (bookmark: PassageBookmark) => boolean; findPassages: AuthoredPassage[]; onSignIn: () => void;
 }> = ({ open, preferFindFocus = false, preferNoteFocus = false, onClose, bookId, chapterId, chapters, userId, paragraphIndex, draftPassageText, isPreview = false, chapterRosterIncomplete = false, recoveredBookmarkId, onNavigate, onFind, matchesSavedPassage, findPassages, onSignIn }) => {
+    const draftLocation = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
+    const draftPassage = normalizePassage(draftPassageText);
+    const draftKey = JSON.stringify([draftLocation, draftPassage]);
     const [bookmarks, setBookmarks] = useState<PassageBookmark[]>([]);
     const [loadedBookmarkContext, setLoadedBookmarkContext] = useState<string | null>(null);
     const [removeTarget, setRemoveTarget] = useState<PassageBookmark | null>(null);
@@ -117,7 +120,8 @@ export const ReaderPassageTools: React.FC<{
     const emptyFindResult = useRef<HTMLParagraphElement>(null);
     const [loadError, setLoadError] = useState(false);
     const [partialBookmarks, setPartialBookmarks] = useState(false);
-    const [error, setError] = useState('');
+    const [saveFailure, setSaveFailure] = useState<{ key: string; message: string } | null>(null);
+    const error = saveFailure?.key === draftKey ? saveFailure.message : '';
     const noteSaveButton = useRef<HTMLButtonElement>(null);
     const noteSaveError = useRef<HTMLParagraphElement>(null);
     useLayoutEffect(() => {
@@ -246,9 +250,6 @@ export const ReaderPassageTools: React.FC<{
         (rowButton ?? savedPassagesHeading.current)?.focus();
     }, [bookmarks, bookmarkContext, open, ref]);
     const bookmarkRead = useRef<{ context: string; saves: Map<string, PassageBookmark>; removals: Set<string> } | null>(null);
-    const draftLocation = JSON.stringify([userId ?? 'guest', bookId, chapterId, paragraphIndex]);
-    const draftPassage = normalizePassage(draftPassageText);
-    const draftKey = JSON.stringify([draftLocation, draftPassage]);
     const draftsAtLocation = unsavedNotes.get(draftLocation);
     const earlierDrafts = [...(draftsAtLocation?.entries() ?? [])]
         .filter(([text, draft]) => text !== draftPassage && draft.trim());
@@ -259,7 +260,7 @@ export const ReaderPassageTools: React.FC<{
     };
     const draftVersion = useRef({ key: draftKey, version: 0 });
     if (draftVersion.current.key !== draftKey) draftVersion.current = { key: draftKey, version: draftVersion.current.version + 1 };
-    useEffect(() => { setBookmarks([]); setLoadedBookmarkContext(null); setNote(''); setStatus(''); setError(''); setLoadError(false); setPartialBookmarks(false); setRowRemovalErrors({}); }, [bookId, userId]);
+    useEffect(() => { setBookmarks([]); setLoadedBookmarkContext(null); setNote(''); setStatus(''); setSaveFailure(null); setLoadError(false); setPartialBookmarks(false); setRowRemovalErrors({}); }, [bookId, userId]);
     useEffect(() => {
         if (!open || !userId) return;
         let active = true; setLoading(true);
@@ -390,7 +391,7 @@ export const ReaderPassageTools: React.FC<{
     const changePrivateNote = (value: string) => {
         draftVersion.current.version += 1;
         setNote(value);
-        setError('');
+        setSaveFailure(null);
         // Undoing an edit back to a confirmed saved value must not leave a
         // draft that hides a later change made on another device.
         const saved = (existing?.note ?? '').replace(/\r\n?/g, '\n');
@@ -410,7 +411,7 @@ export const ReaderPassageTools: React.FC<{
         const submittedNote = unsavedNotes.get(draftLocation)?.get(draftPassage) ?? existing?.note ?? '';
         if (submittedNote.length > PRIVATE_NOTE_LIMIT) return;
         const submittedVersion = draftVersion.current.version;
-        setBusy(true); setSavingPassage(true); setError(''); setStatus(savingPrivateNote);
+        setBusy(true); setSavingPassage(true); setSaveFailure(null); setStatus(savingPrivateNote);
         try {
             const saved = await api.savePassageBookmark(bookId, chapterId, paragraphIndex, submittedNote);
             if (bookmarkContextRef.current !== bookmarkContext) return;
@@ -437,15 +438,15 @@ export const ReaderPassageTools: React.FC<{
         } catch (failure) {
             if (bookmarkContextRef.current === bookmarkContext) {
                 const rejected = failure instanceof api.ApiError && failure.status >= 400 && failure.status < 500 && failure.status !== 408;
-                setError(rejected ? 'This passage could not be saved. Your note remains here; try again.'
-                    : 'WordWeft couldn’t confirm the online save. Your note is still in this tab.');
+                setSaveFailure({ key: draftKey, message: rejected ? 'This passage could not be saved. Your note remains here; try again.'
+                    : 'WordWeft couldn’t confirm the online save. Your note is still in this tab.' });
                 setStatus(rejected ? 'Not saved online' : '');
             }
         }
         finally { setSavingPassage(false); setBusy(false); }
     };
     const remove = async (bookmark: PassageBookmark, keyboardTrigger?: HTMLButtonElement) => {
-        if (busy) return; setBusy(true); setError(''); setRemoveError('');
+        if (busy) return; setBusy(true); setSaveFailure(null); setRemoveError('');
         if (keyboardTrigger) setKeyboardRemovalId(bookmark.id);
         setRowRemovalErrors(previous => {
             if (!previous[bookmark.id]) return previous;
