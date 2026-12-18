@@ -842,3 +842,16 @@
 @media (hover: none) and (pointer: coarse) {
   .ww-notification-touch-clock { display: inline; }
 }
+
+/* The Back button moves to the trailing edge at 767px; use that same
+   breakpoint to keep its tooltip pointing inward. */
+@media (max-width: 767px) {
+  .account-v2-settings > .container > .flex > button > span[aria-hidden="true"] {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    bottom: auto;
+    top: 100%;
+    margin-bottom: 0;
+    margin-top: 4px;
+  }
+}
