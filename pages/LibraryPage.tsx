@@ -334,7 +334,11 @@ const LibraryBookCard: React.FC<{
             : nextHasStarted ? 'Next unfinished: chapter' : 'Next unread: chapter';
     const chapter = book.chapters[chapterIndex];
     const currentChapterTitle = knownLibraryTitle(chapter?.title);
-    const showDetails = readingPlaceUnavailable || completionUnconfirmed;
+    const savedChapterId = typeof progressInfo?.lastReadChapterId === 'string' ? progressInfo.lastReadChapterId.trim() : '';
+    const savedChapterProgress = savedChapterId ? progressInfo?.chapters?.[savedChapterId] : undefined;
+    const hasUnconfirmedSavedPlace = !storyUnavailable && !readingPlaceUnavailable && unknownChapterStatus && !hasStarted
+        && Boolean(savedChapterId) && ((knownChapterProgress(savedChapterProgress?.progress) ?? 0) > 0 || hasSavedOffset(savedChapterProgress));
+    const showDetails = readingPlaceUnavailable || completionUnconfirmed || hasUnconfirmedSavedPlace;
     const href = showDetails ? `/book/${encodeURIComponent(book.id.trim())}` : libraryStoryHref(book, progressInfo);
     const open = () => showDetails ? navigatePath(href) : onOpen(book);
     const displayTitle = libraryStoryTitle(book.title);
@@ -357,7 +361,7 @@ const LibraryBookCard: React.FC<{
                 {storyUnavailable ? <p id={readingActionHint} className="ww-library-book-chapters">Story currently unavailable · Kept in your library</p> : isCompleted ? <span className="ww-library-book-finished"><CheckCircleIcon className="w-4 h-4" />{displayStatus === 'Completed' ? 'Finished story' : displayStatus === 'Hiatus' ? 'Caught up · Story on hiatus' : displayStatus === 'Ongoing' ? 'Caught up · Ongoing story' : 'Caught up · Story status unavailable'}</span> : completionUnconfirmed ? <p className="ww-library-book-chapters">Available chapters read · Full chapter list unconfirmed</p> : hasStarted ? <div className="ww-library-book-progress">{overallProgress !== null && <div className="ww-reading-progress-track" role="progressbar" aria-label={`Reading progress for ${displayTitle}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={overallProgress} aria-valuetext={libraryProgressLabel(overallProgress)}><span style={{ width: `${overallProgress}%` }} /></div>}<p>{chapter ? unknownChapterStatus
                     ? <>Continue at {currentChapterTitle ? <bdi dir="auto">{currentChapterTitle}</bdi> : 'a listed chapter'} · Chapter number unavailable</>
                     : <>{hasEarlierUnfinished ? 'Continue at chapter' : 'Chapter'} {libraryChapterOrdinal(book.chapters, chapterIndex).toLocaleString()}{currentChapterTitle && <>: <bdi dir="auto">{currentChapterTitle}</bdi></>}</>
-                    : 'Reading in progress'} · {overallProgress === null ? 'Overall progress unavailable' : `${libraryProgressLabel(overallProgress)} read`}</p></div> : <p className="ww-library-book-chapters">{releasedChapterLabel} · {readingPlaceLoading ? 'Checking reading place…' : readingPlaceUnavailable ? 'Reading place unavailable' : 'Saved for later'}</p>}
+                    : 'Reading in progress'} · {overallProgress === null ? 'Overall progress unavailable' : `${libraryProgressLabel(overallProgress)} read`}</p></div> : <p className="ww-library-book-chapters">{releasedChapterLabel} · {readingPlaceLoading ? 'Checking reading place…' : readingPlaceUnavailable ? 'Reading place unavailable' : hasUnconfirmedSavedPlace ? 'Saved reading place couldn’t be matched to the available chapters' : 'Saved for later'}</p>}
             </div>
             {newChapterCount > 0 && <span className="ww-library-update-badge">{newReleasedChaptersLabel(newChapterCount, unknownChapterStatus)}</span>}
             {hasStarted && !isCompleted && nextUnreadId && <p className="ww-library-next-unread min-w-0">

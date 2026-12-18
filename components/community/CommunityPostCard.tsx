@@ -206,7 +206,34 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     setRevealedWarningKey(next ? warningKey : null);
     onWarningRevealChange?.(next, restoreWarningToggle.current);
   };
+  const [saveNeedsCheck, setSaveNeedsCheck] = useState(false);
+  const [checkingSave, setCheckingSave] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('');
+  const saveStatusId = React.useId();
+  const saveScope = JSON.stringify([user?.id, post.id]);
+  const activeSaveScope = useRef(saveScope);
+  activeSaveScope.current = saveScope;
+  useEffect(() => { setSaveNeedsCheck(false); setSaveStatus(''); }, [saveScope]);
+  const checkSaveStatus = async (keyboardTrigger?: HTMLButtonElement) => {
+    if (!saveNeedsCheck || pending || !requireAuth()) return;
+    const reactionCommentCount = postReplyTotal ?? undefined;
+    setPending(true); setCheckingSave(true); setSaveStatus('Checking your saved status without changing it…');
+    try {
+      const updated = await api.getPost(post.id);
+      if (activeSaveScope.current !== saveScope) return;
+      if (updated?.id !== post.id || updated.status !== 'ACTIVE' || typeof updated.saved !== 'boolean') throw new Error('Unknown saved status');
+      setSaveNeedsCheck(false);
+      setSaveStatus(updated.saved ? 'This post is in your Saved conversations.' : 'This post isn’t in your Saved conversations.');
+      if (!updated.saved && onConfirmedUnsave) onConfirmedUnsave(post.id, keyboardTrigger);
+      else onUpdate(updated, reactionCommentCount);
+    } catch {
+      if (activeSaveScope.current === saveScope) setSaveStatus('Still couldn’t check your saved status. You can check again without changing it.');
+    } finally { setCheckingSave(false); setPending(false); }
+    if (keyboardTrigger) revealPlanningFieldFeedback(keyboardTrigger, saveStatusId);
+  };
   const react = async (kind: 'like' | 'save', keyboardTrigger?: HTMLButtonElement) => {
+    if (kind === 'save' && saveNeedsCheck) { void checkSaveStatus(keyboardTrigger); return; }
+    if (kind === 'save') setSaveStatus('');
     if (!requireAuth() || pending) return;
     const active = kind === 'like' ? !postLiked : !postSaved;
     const reactionCommentCount = postReplyTotal ?? undefined;
@@ -215,6 +242,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     if (!removeFromSaved) onUpdate(optimisticReaction({ ...post, ...(postLikeTotal !== null ? { likeCount: postLikeTotal } : {}), liked: postLiked, saved: postSaved }, kind, active));
     try {
       const updated = await api.setReaction(post.id, kind, active);
+      if (kind === 'save' && activeSaveScope.current !== saveScope) return;
       if (!updated || updated.id !== post.id || (kind === 'save' ? updated.saved : updated.liked) !== active) {
         throw new Error(kind === 'save'
           ? 'WordWeft didn’t confirm this save change. Check your Saved conversations before trying again.'
@@ -223,9 +251,16 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
       if (removeFromSaved && updated.saved === false) removeFromSaved(post.id, keyboardTrigger);
       else onUpdate(updated, reactionCommentCount);
     } catch (err) {
+      if (kind === 'save' && activeSaveScope.current !== saveScope) return;
       onUpdate(post, reactionCommentCount);
-      setError(communityError(err));
-      if (keyboardTrigger) revealPlanningFieldFeedback(keyboardTrigger, postErrorId);
+      if (kind === 'save' && !api.isDefinitiveCommunityRejection(err)) {
+        setSaveNeedsCheck(true);
+        setSaveStatus('Couldn’t confirm the save change. Check the current saved status without sending the change again.');
+        if (keyboardTrigger) revealPlanningFieldFeedback(keyboardTrigger, saveStatusId);
+      } else {
+        setError(communityError(err));
+        if (keyboardTrigger) revealPlanningFieldFeedback(keyboardTrigger, postErrorId);
+      }
     } finally { setPending(false); }
   };
   const [pendingVoteId, setPendingVoteId] = useState<string | null>(null);
@@ -608,7 +643,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
           <button ref={checkVoteButton} type="button" className="community-poll-option min-h-11 focus-visible:outline focus-visible:outline-2" aria-disabled={checkingVote || undefined} aria-busy={checkingVote || undefined} aria-describedby={voteCheckFailed ? voteCheckErrorId : undefined} onClick={checkVote}>{voteCheckFailed ? "Check vote again" : "Check vote"}</button>
         </div>}<small ref={canChooseAfterVoteCheck ? undefined : voteSummary} tabIndex={post.votedOptionId || voteVerification === 'unrecorded' ? -1 : undefined} className={post.votedOptionId || voteVerification === 'unrecorded' ? 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4' : undefined}>{showResults ? <>{mismatchedVoteTotal ? 'Vote total unconfirmed' : confirmedEmptyPoll ? postLocked ? 'No votes were cast' : 'No votes yet' : totalVotes !== null ? pollCountLabel(totalVotes) : 'Vote total unavailable'}{post.votedOptionId ? currentVoteLabel ? <> · Your vote: <bdi dir="auto">{currentVoteLabel}</bdi></> : ' · Your vote is recorded. The chosen option is unavailable.' : confirmedEmptyPoll ? '' : ' · Results'}{!active ? ' · Read-only moderation preview' : postLocked && ' · Voting is closed'}</> : !active ? 'This is a read-only preview. Voting is unavailable.' : voteVerification === 'needed' ? '' : voteVerification === 'unrecorded' ? canChooseAfterVoteCheck ? null : <span role="status">{postLocked ? 'No vote is recorded. Voting is closed.' : pollVotingUnconfirmed ? 'No vote is recorded. Voting status is unavailable.' : !readablePollOptions.length ? 'No vote is recorded. No voting options are available.' : 'No vote is recorded.'}</span> : !readablePollOptions.length ? 'Voting options unavailable.' : postLocked ? 'Voting is closed.' : pollVotingUnconfirmed ? 'Voting status unavailable. Reload this discussion to check again.' : !user ? 'Sign in to vote. Your vote cannot be changed.' : 'Vote to see results. Your vote cannot be changed.'}</small></div>}
       </div>}
-      {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={[visiblePostTitleId ?? postActionAuthorId, postLikeCountId].filter(Boolean).join(' ')} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={event => react('like', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={visiblePostTitleId} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={postSaved} aria-disabled={pending || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label="Share discussion"><Share2 size={17} /><span>{sharing ? 'Sharing…' : 'Share'}</span></button></footer>}
+      {active && <footer className="community-post-actions"><button aria-label={postLiked ? 'Unlike post' : 'Like post'} aria-describedby={[visiblePostTitleId ?? postActionAuthorId, postLikeCountId].filter(Boolean).join(' ')} aria-pressed={postLiked} disabled={own} aria-disabled={pending || undefined} aria-busy={pending || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" onClick={event => react('like', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)} title={own ? 'You cannot like your own post' : undefined}><Heart size={17} fill={postLiked ? 'currentColor' : 'none'} /><span>{postLikeTotal !== null ? postLikeTotal.toLocaleString() : "Like count unavailable"}</span></button><span id={postLikeCountId} className="sr-only">{postLikeTotal !== null ? `${postLikeTotal.toLocaleString()} ${postLikeTotal === 1 ? "like" : "likes"}` : "Like count unavailable"}</span>{detail && hidden ? <span className="inline-flex min-h-[30px] items-center gap-[7px] text-xs"><MessageCircle size={17} aria-hidden="true" /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></span> : <a href={detail ? '#community-conversation' : href} aria-describedby={visiblePostTitleId} onClick={detail ? openConversationOnThisPage : undefined}><MessageCircle size={17} /><span>{postReplyTotal !== null ? <>{postReplyTotal.toLocaleString()} <span className="community-action-word">{postReplyTotal === 1 ? "reply" : "replies"}</span></> : "Reply count unavailable"}</span></a>}<button aria-describedby={[visiblePostTitleId, saveStatus ? saveStatusId : undefined].filter(Boolean).join(' ') || undefined} className="community-save aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2" aria-pressed={saveNeedsCheck ? undefined : postSaved} aria-disabled={pending || undefined} aria-busy={checkingSave || undefined} onClick={event => react('save', event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}><Bookmark size={17} fill={postSaved ? 'currentColor' : 'none'} /><span>{checkingSave ? 'Checking saved status…' : saveNeedsCheck ? 'Check saved status' : postSaved ? 'Saved' : 'Save'}</span></button><button ref={shareButton} aria-describedby={visiblePostTitleId} onClick={share} aria-busy={sharing || undefined} aria-disabled={sharing || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70" aria-label="Share discussion"><Share2 size={17} /><span>{sharing ? 'Sharing…' : 'Share'}</span></button></footer>}
+      {active && <p id={saveStatusId} role="status" className={saveStatus ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{saveStatus}</p>}
       {active && <p ref={copyResultMessage} role="status" aria-atomic="true" className={shared ? 'community-muted px-4 pb-3 pt-1 text-sm' : 'sr-only'}>{shared ? 'Discussion link copied.' : ''}</p>}
     </>}
     {manualShareUrl && <div className="px-4 pb-4 max-[245px]:px-2" onKeyDown={event => {
