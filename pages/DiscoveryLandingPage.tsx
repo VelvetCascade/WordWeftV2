@@ -23,6 +23,22 @@ export const DiscoveryLandingPage: React.FC<{ path: string; staticOnly?: boolean
         else questions.delete(question);
         updateHistoryState({ wordWeftLandingFAQ: { path, questions: [...questions] } });
     };
+    const faqSection = useRef<HTMLElement>(null);
+    useEffect(() => {
+        if (staticOnly) return;
+        const rememberFaqsForNewFragment = () => {
+            if (window.location.pathname !== path || window.location.hash.startsWith('#/')) return;
+            const state = readHistoryState().wordWeftLandingFAQ;
+            if (state?.path === path && Array.isArray(state.questions)) return;
+            const open = faqSection.current?.querySelectorAll<HTMLDetailsElement>('details[open][data-guide-question]');
+            if (!open) return;
+            const questions = Array.from(open).flatMap(detail => detail.dataset.guideQuestion ? [detail.dataset.guideQuestion] : []);
+            updateHistoryState({ wordWeftLandingFAQ: { path, questions } });
+            flushHistoryState();
+        };
+        window.addEventListener('hashchange', rememberFaqsForNewFragment);
+        return () => window.removeEventListener('hashchange', rememberFaqsForNewFragment);
+    }, [path, staticOnly]);
     const relatedNav = useRef<HTMLElement>(null);
     const rememberRelatedLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -81,7 +97,7 @@ export const DiscoveryLandingPage: React.FC<{ path: string; staticOnly?: boolean
             {details.criteria?.length ? <section className="wv-discovery-criteria" aria-labelledby="seo-criteria-title"><div><p className="wv-eyebrow">A practical comparison</p><h2 id="seo-criteria-title">What to check before choosing a platform</h2></div><dl>{details.criteria.map(([term, description]) => <div key={term}><dt>{term}</dt><dd>{description}</dd></div>)}</dl></section> : null}
             <div className="wv-discovery-sections">{page.sections.map(([heading, text]) => <section key={heading}><h2>{heading}</h2><p>{text}</p></section>)}</div>
             <section className="wv-discovery-steps" aria-labelledby="ww-discovery-steps-title"><h2 id="ww-discovery-steps-title" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Getting started</h2><ol>{page.steps.map((step, index) => <li key={step}><span aria-hidden="true">{(index + 1).toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span>{path === '/read-online' && index === 0 ? <div>{step} <a className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline focus-visible:outline-2" href={page.href} data-guide-action="steps" onClick={event => rememberGuideAction(event, 'steps')}>{page.cta}</a></div> : step}</li>)}</ol></section>
-            <section className="wv-discovery-faq" aria-labelledby="ww-discovery-faq-title"><h2 id="ww-discovery-faq-title" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Before you begin</h2>{page.faqs.map(([question, answer]) => <details className="wv-faq" key={question} open={initialFaqs.includes(question)} onKeyDown={event => {
+            <section ref={faqSection} className="wv-discovery-faq" aria-labelledby="ww-discovery-faq-title"><h2 id="ww-discovery-faq-title" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Before you begin</h2>{page.faqs.map(([question, answer]) => <details data-guide-question={question} className="wv-faq" key={question} open={initialFaqs.includes(question)} onKeyDown={event => {
                 if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
                 event.preventDefault();
                 closeDisclosureAndRevealSummary(event.currentTarget);

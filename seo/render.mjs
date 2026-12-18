@@ -602,8 +602,11 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const retryPortfolio = `<a class="seo-chapter-jump" href="${h(retryPath)}">Retry published stories</a>`;
     // Keep a partial-list retry at the list while forcing a new request.
     const retryPartialPath = retryPath + (data.portfolioRetryQuery ? '' : (route.page > 1 ? '&retry=1' : '?retry=1')) + '#author-published-stories';
+    const previousPortfolio = route.page > 2
+      ? `<a class="seo-chapter-jump" rel="prev" href="${h(route.path + '?page=' + (route.page - 1))}#author-published-stories">Previous: page ${h((route.page - 1).toLocaleString())}</a>`
+      : '';
     const recoveryActions = route.page > 1
-      ? `<div class="seo-story-actions">${retryPortfolio}<a class="seo-chapter-jump" href="${h(route.path)}#author-published-stories">Go to first page of stories</a></div>`
+      ? `<div class="seo-story-actions">${retryPortfolio}${previousPortfolio}<a class="seo-chapter-jump" href="${h(route.path)}#author-published-stories">Go to first page of stories</a></div>`
       : retryPortfolio;
     const portfolio = data.portfolioUnavailable
       ? `<p>${data.portfolioWrongPage ? 'WordWeft returned a different page. Retry to load the requested stories.' : data.portfolioEmptyUnconfirmed ? 'WordWeft couldn’t confirm whether this page has published stories.' : 'Published stories couldn’t be loaded.'}</p>${recoveryActions}`

@@ -45,7 +45,8 @@ const readableFeedItems = (items: CommunityPost[], canContinue = false) => {
 
 export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; onClearFormat?: (keyboard: boolean) => void; singleCircleFormat?: boolean; onObservedFormats?: (formats: PostType[]) => void }> = ({ query, refreshKey = 0, onClearFormat, singleCircleFormat, onObservedFormats }) => {
   const { user, requireAuth } = useCommunitySession();
-  const [deletedPost, setDeletedPost] = useState<{ index: number; generation: number } | null>(null);
+  const [removedPost, setRemovedPost] = useState<{ index: number; generation: number; moderated: boolean; keyboard: boolean } | null>(null);
+  const removalReceiptRef = useRef<HTMLParagraphElement>(null);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const reportObservedFormats = (items: CommunityPost[]) => {
     if (!onObservedFormats || !query.circle) return;
@@ -360,22 +361,32 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     setPosts(previous => previous.filter(post => post.id !== id));
   };
   const feedGeneration = generation.current;
-  const confirmPostDeletion = (id: string, index: number, sourceGeneration: number) => {
+  useLayoutEffect(() => {
+    if (!removedPost?.moderated || !removedPost.keyboard || removedPost.generation !== generation.current) return;
+    const frame = requestAnimationFrame(() => {
+      const receipt = removalReceiptRef.current;
+      if (!receipt?.isConnected || document.activeElement !== document.body) return;
+      receipt.focus({ preventScroll: true });
+      revealNavigationResultLabel(receipt, receipt, true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [removedPost]);
+  const confirmPostRemoval = (id: string, index: number, sourceGeneration: number, moderated = false, keyboard = false) => {
     if (sourceGeneration !== generation.current) return;
-    setDeletedPost({ index, generation: sourceGeneration });
+    setRemovedPost({ index, generation: sourceGeneration, moderated, keyboard });
     setPosts(previous => previous.filter(item => item.id !== id));
   };
-  const receiptIndex = deletedPost && deletedPost.generation === generation.current
-    ? Math.min(deletedPost.index, posts.length) : null;
-  const deletionReceipt = <p role="status" className="rounded-md border border-[var(--ww-line)] bg-[var(--ww-paper)] px-4 py-3 text-[var(--ww-ink)]">Your post was deleted.</p>;
+  const receiptIndex = removedPost && removedPost.generation === generation.current
+    ? Math.min(removedPost.index, posts.length) : null;
+  const removalReceipt = <p ref={removalReceiptRef} role="status" tabIndex={removedPost?.moderated ? -1 : undefined} className="rounded-md border border-[var(--ww-line)] bg-[var(--ww-paper)] px-4 py-3 text-[var(--ww-ink)] focus-visible:outline focus-visible:outline-2">{removedPost?.moderated ? "Post removed from the feed." : "Your post was deleted."}</p>;
   if (restricted) return <CommunityEmpty title="Make this space your own">Sign in to see {mode === 'following' ? 'the writers you follow' : mode === 'saved' ? 'your saved conversations' : 'your joined circles'}.<button className="community-button primary" onClick={requireAuth}>Sign in to continue</button></CommunityEmpty>;
   return <div ref={feed} onClickCapture={rememberPostReturn} role="region" aria-label="Community conversations" tabIndex={-1} className="community-feed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-busy={loading || loadingMore}>
     {showReturnedPostNotice && <p ref={returnedPostNoticeRef} role="status" tabIndex={-1} className="community-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
       {cursor || incompleteFeed || error ? 'The discussion you opened isn’t in the conversations loaded so far.' : 'The discussion you opened is no longer listed here.'}
     </p>}
-    {loading ? <CommunityLoading /> : <>{posts.map((post, index) => <React.Fragment key={post.id}>{receiptIndex === index && deletionReceipt}<CommunityPostCard post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
+    {loading ? <CommunityLoading /> : <>{posts.map((post, index) => <React.Fragment key={post.id}>{receiptIndex === index && removalReceipt}<CommunityPostCard post={post} onConfirmedUnsave={mode === 'saved' ? confirmedUnsave : undefined} onUpdate={updated => setPosts(previous => updated.status === 'ACTIVE'
         ? previous.map(item => item.id === updated.id ? updated : item)
-        : previous.filter(item => item.id !== updated.id))} onDelete={id => confirmPostDeletion(id, index, feedGeneration)} /></React.Fragment>)}{receiptIndex === posts.length && deletionReceipt}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? feedEmptyUnconfirmed ? 'Saved conversations not confirmed' : 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{feedEmptyUnconfirmed ? <CommunityEmpty headingRef={emptyHeading} title="We couldn’t confirm this conversation list.">
+        : previous.filter(item => item.id !== updated.id))} onDelete={id => confirmPostRemoval(id, index, feedGeneration)} onConfirmedModerationRemoval={(id, keyboard) => confirmPostRemoval(id, index, feedGeneration, true, keyboard)} /></React.Fragment>)}{receiptIndex === posts.length && removalReceipt}{!posts.length && !cursor && !error && (<div data-saved-empty={mode === 'saved' || undefined} tabIndex={mode === 'saved' ? -1 : undefined} aria-label={mode === 'saved' ? feedEmptyUnconfirmed ? 'Saved conversations not confirmed' : 'No saved conversations in this view' : undefined} role={mode === 'saved' ? 'group' : undefined}>{feedEmptyUnconfirmed ? <CommunityEmpty headingRef={emptyHeading} title="We couldn’t confirm this conversation list.">
       Some conversations couldn’t be shown. Try loading this feed again.
       <button type="button" className="community-button" onClick={retryInitialFeed}>Retry conversations</button>
     </CommunityEmpty> : type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>{singleCircleFormat ? 'See all posts in this circle.' : 'Try another format or see all posts in this feed.'}<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? 'Join a circle to bring its conversations into your feed.'  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}

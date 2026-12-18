@@ -885,8 +885,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
            }
            let receipt: unknown;
            try { receipt = JSON.parse(rawMessage); } catch { /* Older responses contain readably formatted plain text. */ }
-           if (receipt && typeof receipt === 'object' && 'success' in receipt && (receipt.success === false || receipt.success === 'false')) {
-               throw new Error('WordWeft couldn’t confirm a new code. Your current code is still here.');
+           if (receipt && typeof receipt === 'object') {
+               const response = receipt as { success?: unknown; status?: unknown };
+               const status = typeof response.status === 'string' ? response.status.trim().toLowerCase() : '';
+               if (response.success === false || response.success === 'false' || /^(?:error|failed|failure)$/.test(status)) {
+                   throw new Error('WordWeft couldn’t confirm a new code. Your current code is still here.');
+               }
            }
            const defaultMessage = 'A new verification code was requested. Check your inbox and spam folder.';
            const message = receipt && typeof receipt === 'object'

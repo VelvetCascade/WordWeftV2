@@ -49,7 +49,7 @@ function revealShareResult(element: HTMLElement, origin: ShareResultOrigin, cont
 
 export const communityWarningKey = (warnings: unknown) => JSON.stringify([...new Set(communityVisibleWarnings(warnings))].sort());
 
-export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean, keyboard: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
+export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post: CommunityPost, reactionCommentCount?: number) => void; onDelete: (id: string) => void; onConfirmedModerationRemoval?: (id: string, keyboard: boolean) => void; onConfirmedUnsave?: (id: string, keyboardTrigger?: HTMLButtonElement) => void; detail?: boolean; onWarningRevealChange?: (revealed: boolean, keyboard: boolean) => void }> = ({ post, onUpdate, onDelete, onConfirmedModerationRemoval, onConfirmedUnsave, detail = false, onWarningRevealChange }) => {
   const { user, requireAuth } = useCommunitySession();
   const postLikeTotal = readCommunityCount(post.likeCount);
   const postReplyTotal = readCommunityCount(post.commentCount);
@@ -402,6 +402,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   };
   const confirmAction = async (event: React.FormEvent) => {
     event.preventDefault(); if (!action || pending || discardActionReason) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const keyboard = !!submitter?.matches(':focus-visible');
     setPending(true); setActionError('');
     try {
       if (action === 'DELETE') { await api.deletePost(post.id); onDelete(post.id); }
@@ -416,7 +418,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
           updated.status === 'ACTIVE'
         );
         if (!confirmed) throw new Error('WordWeft didn’t confirm this moderation change. Check the post before trying again.');
-        onUpdate(updated);
+        if (action === 'REMOVE' && onConfirmedModerationRemoval) onConfirmedModerationRemoval(post.id, keyboard);
+        else onUpdate(updated);
       }
       dismissAction();
     } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
