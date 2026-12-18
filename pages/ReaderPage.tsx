@@ -1102,7 +1102,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (document.activeElement === document.body) progressStatusLabel.current?.focus({ preventScroll: true });
     }, [progressLoadState]);
     const pauseProgressWrites = useRef(new Set<string>());
-    const [isFocusMode, setIsFocusMode] = useState(false);
+    const [isFocusMode, setIsFocusMode] = useState(() => {
+        if (typeof window === 'undefined' || !isCurrentHistoryTraversal()) return false;
+        const entry = readHistoryState();
+        const saved = entry.wordWeftReaderFocus;
+        return !!entry.wordWeftEntryId && saved?.entry === entry.wordWeftEntryId
+            && saved.path === routePath() && saved.active === true;
+    });
     const focusModeReturnRef = useRef<HTMLElement | null>(null);
     const exitFocusModeRef = useRef<HTMLButtonElement>(null);
     const moreActionsTriggerRef = useRef<HTMLButtonElement>(null);
@@ -1419,6 +1425,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         // Entering and leaving Focus changes the manuscript's top padding.
         // Preserve the line already on screen, but leave a fresh chapter at the top.
         appearanceAnchorRef.current = window.scrollY >= 100 ? captureAppearanceAnchor() : null;
+        const entry = readHistoryState();
+        if (entry.wordWeftEntryId) updateHistoryState({
+            wordWeftReaderFocus: next ? { entry: entry.wordWeftEntryId, path: routePath(), active: true } : undefined,
+        });
         setIsFocusMode(next);
     }, [captureAppearanceAnchor, isFocusMode]);
     useLayoutEffect(() => {

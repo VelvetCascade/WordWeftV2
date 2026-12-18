@@ -41,6 +41,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const present = usePresence(isOpen);
     const showLoading = useDelayedFlag(isLoading);
     const [searchError, setSearchError] = useState('');
+    const [keepVisibleOnRetry, setKeepVisibleOnRetry] = useState(false);
+    const [partialRetryFailed, setPartialRetryFailed] = useState(false);
     const [incompleteSuggestions, setIncompleteSuggestions] = useState(false);
     const [pasteWarning, setPasteWarning] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -53,7 +55,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
     const shortQuery = queryDraft === null && Boolean(query.trim()) && !meetsMinimumSearchLength(query);
     const totalResults = books.length + authors.length;
-    const suggestionsPending = queryDraft !== null || isLoading || resultQuery !== query.trim();
+    const suggestionsPending = queryDraft !== null || (isLoading && !keepVisibleOnRetry) || resultQuery !== query.trim();
     const selectedSuggestion = !suggestionsPending && selectedByKeyboard && selectedIndex >= 0 && selectedIndex < totalResults
         ? (selectedIndex < books.length ? { kind: 'Story', title: books[selectedIndex].title }
             : { kind: 'Writer', title: authors[selectedIndex - books.length].name }) : null;
@@ -81,7 +83,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         requestGateRef.current?.invalidate();
     }, []);
 
-    const fetchAutocomplete = useCallback(async (q: string) => {
+    const fetchAutocomplete = useCallback(async (q: string, keepVisible = false) => {
         if (!isOpen || !meetsMinimumSearchLength(q)) {
             setBooks([]);
             setAuthors([]);
@@ -91,9 +93,15 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         const requestId = requestGateRef.current!.begin();
         setIsLoading(true);
         setSearchError('');
+        setKeepVisibleOnRetry(keepVisible);
+        setPartialRetryFailed(false);
         try {
             const result = await api.searchAutocomplete(q);
             if (!requestGateRef.current?.isLatest(requestId)) return;
+            if (keepVisible) {
+                setSelectedIndex(-1);
+                setSelectedByKeyboard(false);
+            }
             setBooks(distinctSuggestions(result.books || []).map(book => ({
                 ...book,
                 title: getStoryDisplayTitle(book),
@@ -113,7 +121,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         } catch (e) {
             if (requestGateRef.current?.isLatest(requestId)) {
                 console.error('Autocomplete error:', e);
-                setSearchError(e instanceof Error ? e.message : 'Search is unavailable. Please try again.');
+                if (keepVisible) setPartialRetryFailed(true);
+                else setSearchError(e instanceof Error ? e.message : 'Search is unavailable. Please try again.');
             }
         } finally {
             if (requestGateRef.current?.isLatest(requestId)) setIsLoading(false);
@@ -126,6 +135,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         setPasteWarning(false);
         requestGateRef.current?.invalidate();
         setQuery(val);
+        setKeepVisibleOnRetry(false);
+        setPartialRetryFailed(false);
         if (!meetsMinimumSearchLength(val)) { setBooks([]); setAuthors([]); }
         setSearchError('');
         setIsLoading(meetsMinimumSearchLength(val));
@@ -141,7 +152,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
         setSelectedIndex(-1);
         setSelectedByKeyboard(false);
         if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
-        void fetchAutocomplete(query);
+        if (isLoading) return;
+        void fetchAutocomplete(query, incompleteSuggestions && totalResults > 0 && resultQuery === query.trim());
     };
 
     const navigateToBook = (bookId: string) => {
@@ -331,7 +343,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
                 {/* Results */}
                 {!searchError && (books.length > 0 || authors.length > 0 || isLoading) && (
-                    <div className="search-overlay-results" id="search-overlay-results" aria-busy={isLoading}>
+                    <div className="search-overlay-results" id="search-overlay-results" aria-busy={isLoading && !keepVisibleOnRetry}>
 
                         {/* Books Section */}
                         {books.length > 0 && (
@@ -460,8 +472,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
                 {/* No results */}
                 {meetsMinimumSearchLength(query) && !suggestionsPending && !searchError && incompleteSuggestions && <div className="search-overlay-empty">
-                    <p role="status">Some quick suggestions couldn’t be shown.</p>
-                    <button type="button" className="ww-recovery-action" onClick={retrySuggestions}>Retry suggestions</button>
+                    <p role="status">{partialRetryFailed ? 'Couldn’t load more suggestions. You can still open the results shown.' : 'Some quick suggestions couldn’t be shown.'}</p>
+                    <button type="button" className="ww-recovery-action" aria-disabled={isLoading || undefined} onClick={retrySuggestions}>{isLoading ? 'Retrying suggestions…' : 'Retry suggestions'}</button>
                 </div>}
                 {meetsMinimumSearchLength(query) && !suggestionsPending && !searchError && !incompleteSuggestions && totalResults === 0 && (
                     <div className="search-overlay-empty">

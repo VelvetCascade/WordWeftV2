@@ -108,6 +108,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [name, setName] = useState(draft?.name ?? user.name);
   const [avatarUrl, setAvatarUrl] = useState(draft?.avatarUrl ?? user.avatarUrl);
   const [avatarFileId, setAvatarFileId] = useState<string | null>(draft ? draft.avatarFileId : user.avatarFileId || null);
+  const [removedAvatar, setRemovedAvatar] = useState<{ url: string; fileId: string | null } | null>(null);
   const [bio, setBio] = useState(draft?.bio ?? user.bio ?? '');
   const [location, setLocation] = useState(draft?.location ?? user.location ?? '');
   const [website, setWebsite] = useState(draft?.website ?? user.website ?? '');
@@ -565,6 +566,25 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     });
   };
 
+  const revealFieldAboveSaveBar = (event: React.FocusEvent<HTMLFormElement>) => {
+    const form = event.currentTarget;
+    const field = event.target;
+    if (!(field instanceof HTMLElement) || !field.matches(':focus-visible') || field.closest('.ww-settings-savebar')) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== field || !field.isConnected) return;
+      const bar = form.querySelector<HTMLElement>('.ww-settings-savebar.is-dirty');
+      if (!bar || getComputedStyle(bar).position !== 'sticky') return;
+      const panel = bar.getBoundingClientRect();
+      const target = field.getBoundingClientRect();
+      if (target.left >= panel.right || target.right <= panel.left || target.top >= panel.bottom || target.bottom <= panel.top) return;
+      const viewportTop = window.visualViewport?.offsetTop ?? 0;
+      const top = Math.max(viewportTop, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? viewportTop) + 8;
+      const bottom = panel.top - 8;
+      if (bottom <= top) return;
+      const delta = target.height > bottom - top ? target.top - top : target.bottom - bottom;
+      if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
+    });
+  };
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (activeSection === 'security' || !isDirty || isSaving || (activeSection === 'profile' && isAvatarUploading)) return;
@@ -633,6 +653,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         catch { return JSON.stringify({ ...savedDraft, ...submitted }); }
       });
       setSaveSucceeded(section);
+      if (section === 'profile' && !avatarUrl) setRemovedAvatar(previous => previous === removedAvatar ? null : previous);
       if (section === 'preferences') setMaturePreferenceReset(false);
     } catch (err: any) {
       setSaveFailure({ section, message: err.message || "Could not save these settings." });
@@ -1033,7 +1054,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
 
 
-          {activeSection !== 'security' && <form onSubmit={handleSave} className={`space-y-6 ${activeSection === 'profile' ? 'ww-settings-profile-form' : ''}`}>
+          {activeSection !== 'security' && <form onSubmit={handleSave} onFocusCapture={revealFieldAboveSaveBar} className={`space-y-6 ${activeSection === 'profile' ? 'ww-settings-profile-form' : ''}`}>
             <header className="ww-settings-panel-head">
               <div><h2 ref={activeSection === 'preferences' ? settingsSectionHeading : undefined} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{activeSection === 'profile' ? 'Public profile' : 'Story preferences'}</h2><p>{activeSection === 'profile' ? 'This is how your author portfolio appears to readers.' : 'Choose what helps WordWeft shape your library.'}</p></div>
               {isDirty && <span>Unsaved changes</span>}
@@ -1042,13 +1063,25 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <div className="mb-2">
               <h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm font-sans text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0">Profile photo</h2>
               <p className="text-sm text-text-body dark:text-dark-text-body">This photo appears on your public profile.</p>
-              {Boolean(user.avatarUrl) && !avatarUrl && <p role="status" className="mt-2 text-sm">The photo is removed from this draft. Save changes to update your public profile.</p>}
+              {!avatarUrl && (removedAvatar || savedDraft.avatarUrl) && <div className="mt-2 text-sm">
+                <p role="status">{savedDraft.avatarUrl ? 'The photo is removed from this draft. Save changes to update your public profile.' : 'The new photo was removed from this draft.'}</p>
+                <button type="button" className="min-h-11 font-semibold text-accent dark:text-dark-text-rich underline underline-offset-4"
+                  onClick={event => {
+                    const previous = removedAvatar ?? (savedDraft.avatarUrl ? { url: savedDraft.avatarUrl, fileId: savedDraft.avatarFileId } : null);
+                    if (!previous) return;
+                    setAvatarUrl(previous.url);
+                    setAvatarFileId(previous.fileId);
+                    setRemovedAvatar(null);
+                    if (event.detail === 0) settingsSectionHeading.current?.focus();
+                  }}>Undo photo removal</button>
+              </div>}
             </div>
             <div className={`ww-settings-photo ${avatarUrl ? '' : 'no-photo'}`}>
             {!avatarUrl && <ResilientImage alt="" fallbackLabel={name || 'Writer'} className="ww-settings-photo-initials" />}
             <ImageUpload
               value={avatarUrl}
               onChange={(url, fileId) => {
+                  setRemovedAvatar(!url && avatarUrl ? { url: avatarUrl, fileId: avatarFileId } : null);
                   setAvatarUrl(url);
                   setAvatarFileId(fileId);
               }}

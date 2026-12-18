@@ -154,6 +154,12 @@ const updateFeedbackReceipt = (key: string, status: FeedbackReceipt) => {
     return true;
 };
 
+const clearFailedFeedbackReceipt = (key: string) => {
+    if (feedbackReceipts.get(key) !== 'failed') return;
+    feedbackReceipts.delete(key);
+    for (const listener of feedbackReceiptListeners) listener();
+};
+
 const clearFeedbackDeliveryCheck = (key: string) => {
     if (readHistoryState().wordWeftFeedbackDelivery !== key) return;
     updateHistoryState({ wordWeftFeedbackDelivery: undefined });
@@ -390,7 +396,12 @@ export const FeedbackPage: React.FC<{ draftOwner: string | null }> = ({ draftOwn
                     const entryId = readHistoryState().wordWeftEntryId;
                     updateHistoryState({ wordWeftFeedbackHelpReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId ? { entryId, owner: draftOwner } : undefined });
                 }} className="wv-button">Help and contact <ArrowRight size={17} /></a><a href="/privacy" target="_blank" rel="noopener" className="wv-feedback-privacy">Read our Privacy Policy (new tab)</a></aside>
-                <form className="wv-feedback-form" aria-labelledby="feedback-page-heading" onSubmit={handleSubmit} aria-busy={isSubmitting}>
+                <form className="wv-feedback-form" aria-labelledby="feedback-page-heading" onSubmit={handleSubmit} onChangeCapture={() => {
+                    if (isSubmitting || deliveryUnconfirmed || receipt !== 'failed' || !receiptKey) return;
+                    focusError.current = null;
+                    setError('');
+                    clearFailedFeedbackReceipt(receiptKey);
+                }} aria-busy={isSubmitting}>
                     <fieldset disabled={isSubmitting} className="m-0 min-w-0 border-0 p-0">
                     <h2 id="feedback-first-answer" tabIndex={-1} className="scroll-mt-24 rounded text-base font-semibold focus-visible:outline focus-visible:outline-2">Your answers</h2>
                     <Group number={1} title="What describes you best?"><Options name="userType" clearLabel="Clear reader or writer answer" choices={[["writer", "Mainly a writer"], ["reader", "Mainly a reader"], ["both", "Both"]]} value={userType} onChange={setUserType} /></Group>
