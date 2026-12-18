@@ -1,3 +1,4 @@
+import { contentWarningLabels } from '../seo/metadata.mjs';
 import { htmlToDOM, type DOMNode } from 'html-react-parser';
 import { decodeDisplayEntities } from './storyDisplayTitle.ts';
 
@@ -202,7 +203,9 @@ export function diffGroups(rows: DiffRow[], context = 2): DiffGroup[] {
 }
 
 export function chapterMetadataChanges(before: ChapterSnapshot, after: ChapterSnapshot) {
-    const warnings = (values?: readonly string[]) => [...new Set((values || []).map(value => value.trim()).filter(Boolean))].sort().map(value => value.replaceAll('_', ' ').toLowerCase()).join(', ') || 'None';
+    const warnings = (values?: readonly string[]) => [...new Set((values || []).map(value => value.trim()).filter(Boolean))].sort().map(value => Object.hasOwn(contentWarningLabels, value)
+        ? contentWarningLabels[value as keyof typeof contentWarningLabels]
+        : value.replaceAll('_', ' ').toLowerCase()).join(', ') || 'None';
     // Compare what readers see, not two historical storage forms of the same title.
     const displayedTitle = (title: string) => decodeDisplayEntities(title).trim() || 'Untitled chapter';
     return [
