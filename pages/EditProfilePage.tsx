@@ -1169,6 +1169,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
                       ?? form?.querySelector<HTMLElement>('#favorite-genre-limit');
                     if (!target) return;
                     target.focus({ preventScroll: true });
+                    if (options?.contains(target)) {
+                      const optionBounds = target.getBoundingClientRect();
+                      const paneStart = options.getBoundingClientRect().top + options.clientTop;
+                      const paneEnd = paneStart + options.clientHeight;
+                      const shift = optionBounds.top < paneStart ? optionBounds.top - paneStart
+                        : Math.max(0, optionBounds.bottom - paneEnd);
+                      if (shift) options.scrollBy({ top: shift, behavior: 'instant' });
+                    }
                     const rect = target.getBoundingClientRect();
                     const height = window.visualViewport?.height ?? window.innerHeight;
                     if (rect.top < 96 || rect.bottom > height - 68) target.scrollIntoView({ block: 'center', behavior: 'instant' });

@@ -805,7 +805,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'reason' };
                     setReviewId(report.id); setReviewError(''); setReasonPasteBlocked(false);
                   }}><span className="min-w-0 [overflow-wrap:anywhere]">{reasonDrafts.get(report.id)?.trim() ? 'Resume draft review' : 'Review report'}</span><ArrowRight size={16} className="shrink-0" aria-hidden="true" /></button>}
-              </> : decisionKnown ? <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{report.resolutionReason || 'Decision recorded.'}</span></div> : <p className="ac-muted">WordWeft couldn’t confirm a decision for this report.</p>}
+              </> : decisionKnown ? <div className="ac-resolution"><CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /><span dir="auto" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]">{(typeof report.resolutionReason === 'string' ? decodeDisplayEntities(report.resolutionReason).trim() : '') || 'Decision recorded. Reason unavailable.'}</span></div> : <p className="ac-muted">WordWeft couldn’t confirm a decision for this report.</p>}
             </article>; })}
               {!reports?.items.length && <div className="ac-empty">
                 <p role="status">{reportPageIncomplete ? 'This page didn’t return any reports, but the queue isn’t empty.'
