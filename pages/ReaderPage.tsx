@@ -4004,7 +4004,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }
             }} aria-label="Dismiss message"><XMarkIcon className="w-4 h-4" /></button></div>}
 
-            <div className="reader-progress-track" aria-hidden="true"><span style={{ width: `${scrollProgress}%` }} /></div>
+            {!isEmptyFullChapter && <div className="reader-progress-track" aria-hidden="true"><span style={{ width: `${scrollProgress}%` }} /></div>}
 
             {quietControls && !isToolbarVisible && !isFocusMode && <button type="button" className="reader-reveal-controls" onClick={event => {
                 keyboardRevealControls.current = event.detail === 0 && document.activeElement === event.currentTarget;
@@ -4062,7 +4062,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {chapterContent.access === 'AUTH_REQUIRED' ? (
                         <div className="reader-chapter-meta"><span>Sign in to read</span></div>
                     ) : (
-                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{wordCountLabel}</span><i /><span>{isPreview ? 'Preview' : `${displayScrollPercent} complete`}</span></div>
+                        <div className="reader-chapter-meta"><span>{readingEstimateLabel}</span><i /><span>{wordCountLabel}</span><i /><span>{isEmptyFullChapter ? 'Progress unavailable' : isPreview ? 'Preview' : `${displayScrollPercent} complete`}</span></div>
                     )}
                     {canJumpToPreviewAction && <a href="#reader-preview-sign-in-heading" className="reader-sign-in-preview-link mt-2 inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{currentUser ? 'Jump to chapter access check' : 'Jump to sign in for this chapter'}</a>}
                 </div>
@@ -4202,7 +4202,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <p className="reader-copyright">{writerName ? <>Story by <bdi dir="auto" className="[overflow-wrap:anywhere]">{writerName}</bdi>.</> : 'Author unavailable.'}</p>
                     <a href={discussLink(book.id, chapter.id, Boolean(writerId && currentUser?.id === writerId))} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline max-[720px]:min-h-11 max-[720px]:underline max-[720px]:underline-offset-4"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                 </section> : null}
-                {chapterContent.access === 'FULL' && <div className="reader-save-status" onFocusCapture={revealFocusedReaderAction}>{!currentUser ? <button type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => handleAuthenticate('login')}>Sign in to save your reading place</button> : <span id="reader-saved-place-status" role="status" aria-atomic="true" ref={progressStatusLabel} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(progressLoadState === 'loading' || progressLoadState === 'retrying') ? 'Checking your saved reading place…' : progressLoadState !== 'idle' ? 'Your saved place couldn’t load. Reading stays available here.' : !chapterProgressSyncAvailable ? 'Your reading place won’t sync until this chapter’s release is confirmed.' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Your place hasn’t synced yet.' : 'Your reading place syncs as you read'}</span>}{(progressLoadState === 'error' || progressLoadState === 'retrying') ? <button type="button" aria-describedby="reader-saved-place-status" aria-busy={progressLoadState === 'retrying' || undefined} aria-disabled={progressLoadState === 'retrying' || undefined} onClick={event => {
+                {chapterContent.access === 'FULL' && !isEmptyFullChapter && <div className="reader-save-status" onFocusCapture={revealFocusedReaderAction}>{!currentUser ? <button type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => handleAuthenticate('login')}>Sign in to save your reading place</button> : <span id="reader-saved-place-status" role="status" aria-atomic="true" ref={progressStatusLabel} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(progressLoadState === 'loading' || progressLoadState === 'retrying') ? 'Checking your saved reading place…' : progressLoadState !== 'idle' ? 'Your saved place couldn’t load. Reading stays available here.' : !chapterProgressSyncAvailable ? 'Your reading place won’t sync until this chapter’s release is confirmed.' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Your place hasn’t synced yet.' : 'Your reading place syncs as you read'}</span>}{(progressLoadState === 'error' || progressLoadState === 'retrying') ? <button type="button" aria-describedby="reader-saved-place-status" aria-busy={progressLoadState === 'retrying' || undefined} aria-disabled={progressLoadState === 'retrying' || undefined} onClick={event => {
                     if (!retryLoadProgress.current || progressLoadState === 'retrying') return;
                     keyboardProgressRetry.current = event.detail === 0 ? event.currentTarget : null;
                     setProgressLoadState('retrying');
@@ -4256,9 +4256,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         openChapterFromContents(index, event.detail === 0);
                     }}>{row}</a> : unavailable;
                 })}</nav>
-                <footer>{chapterContent.access === 'FULL' ? <><span>{displayScrollPercent} of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" aria-valuetext={`${displayScrollPercent} of this chapter`} /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
+                <footer>{isEmptyFullChapter ? <span>Reading progress unavailable</span> : chapterContent.access === 'FULL' ? <><span>{displayScrollPercent} of this chapter · {readingEstimateLabel}</span><progress value={scrollProgress} max={100} aria-label="Reading progress" aria-valuetext={`${displayScrollPercent} of this chapter`} /></> : <span>{isPreview ? readingEstimateLabel : 'Sign in to read this chapter'}</span>}</footer>
             </aside>
-            {chapterContent.access !== 'AUTH_REQUIRED' && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span aria-label={displayScrollPercent}>{underOnePercent ? `<${onePercent}` : displayScrollPercent}</span><i><span style={{ height: `${scrollProgress}%` }} /></i>{readingMinutes !== null && wordCount !== null && <small>{readerMinuteLabel(wordCount)}</small>}</>}</aside>}
+            {chapterContent.access !== 'AUTH_REQUIRED' && !isEmptyFullChapter && <aside className="reader-margin-progress" aria-label={isPreview ? 'Chapter preview' : 'Chapter progress'}>{isPreview ? <small>{readingEstimateLabel}</small> : <><span aria-label={displayScrollPercent}>{underOnePercent ? `<${onePercent}` : displayScrollPercent}</span><i><span style={{ height: `${scrollProgress}%` }} /></i>{readingMinutes !== null && wordCount !== null && <small>{readerMinuteLabel(wordCount)}</small>}</>}</aside>}
 
             {/* Discussion Section (Bottom) */}
             {chapterContent.access === 'FULL' ? <section className="reader-discussion max-w-4xl mx-auto w-full px-6 py-12 border-t border-gray-200 dark:border-dark-border bg-black/5 dark:bg-white/5 rounded-t-3xl" onFocusCapture={revealFocusedReaderAction}>
@@ -4453,7 +4453,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         goToChapter(previousReleasedIndex, event.detail === 0);
                     }}><ChevronLeftIcon className="w-5 h-5" aria-hidden="true" /></a>
                     : <button aria-label={previousDockLabel} data-chapter-destination data-label={previousDockLabel} type="button" disabled><ChevronLeftIcon className="w-5 h-5" /></button>}
-                {isPreview ? <span className="reader-dock-progress" aria-label={dockPreviewLabel} role="img"><strong className="col-span-3">Preview</strong></span>
+                {isEmptyFullChapter ? <span className="reader-dock-progress" aria-label="Reading progress unavailable" role="img"><strong className="col-span-3">No content</strong></span>
+                    : isPreview ? <span className="reader-dock-progress" aria-label={dockPreviewLabel} role="img"><strong className="col-span-3">Preview</strong></span>
                     : <span className="reader-dock-progress" role="img" aria-label={`${dockReadingLabel}${currentReleaseUnconfirmed ? '; release status unavailable' : ''}; ${displayScrollPercent} read in this chapter`}>
                         <strong>{dockVisiblePosition}</strong>
                         <i className={dockHidesTotal ? 'col-span-2' : undefined}><span style={{ width: `${scrollProgress}%` }} /></i>

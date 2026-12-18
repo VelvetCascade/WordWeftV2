@@ -74,7 +74,8 @@ const formatReadingTime = (value: unknown, totalWordsRead: unknown) => {
 };
 
 export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: string) => void }> = ({ user, onOwnUnfollow }) => {
-    const [writtenBooks, setWrittenBooks] = useState<Book[]>([]);
+    const [portfolioSnapshot, setPortfolioSnapshot] = useState<{ ownerId: string; books: Book[] } | null>(null);
+    const writtenBooks = portfolioSnapshot?.ownerId === user.id ? portfolioSnapshot.books : [];
     const [portfolioLoading, setPortfolioLoading] = useState(true);
     const readerLevel = typeof user.stats?.readerLevel === 'string' ? user.stats.readerLevel.trim() : '';
     const profileName = (typeof user.name === 'string' && decodeDisplayEntities(user.name).trim()) || 'Your profile';
@@ -283,7 +284,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     return;
                 }
                 setPortfolioIncomplete(incomplete);
-                setWrittenBooks(readable);
+                setPortfolioSnapshot({ ownerId: user.id, books: readable });
             })
             .catch(() => {
                 if (active) setProfileLoadError('Your published stories could not be loaded.');
@@ -370,9 +371,9 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                         <p id="your-profile-portfolio-partial" role="status">Some of your published stories couldn’t be verified in this list. The stories that loaded are shown below.</p>
                         <button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-partial" className="v2-button secondary" onClick={retryPortfolio}>Retry published work</button>
                     </div>}
-                    {portfolioLoading ? <p role="status" className="py-8 text-sm">Loading your published work…</p>
-                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p id="your-profile-portfolio-error">{profileLoadError}</p><button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-error" className="min-h-11 font-bold underline" onClick={retryPortfolio}>Retry published work</button></div>
-                    : writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} mobileGenreBelowCover coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : hasPublishedOutsidePortfolio ? <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>No published stories are shown here.</h3><p>Some of your published work is outside this view. You can find all of your work in Studio.</p><a className="ww-profile-action-link" href="/write?view=stories">Open writer studio</a></div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
+                    {portfolioLoading ? <p role="status" className="py-8 text-sm">{writtenBooks.length ? 'Checking for more published stories. Previously loaded stories are still shown below.' : 'Loading your published work…'}</p>
+                    : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p id="your-profile-portfolio-error">{writtenBooks.length ? 'Couldn’t refresh your published stories. Previously loaded stories are still shown below.' : profileLoadError}</p><button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-error" className="min-h-11 font-bold underline" onClick={retryPortfolio}>Retry published work</button></div> : null}
+                    {writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} mobileGenreBelowCover coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : portfolioLoading || profileLoadError ? null : hasPublishedOutsidePortfolio ? <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>No published stories are shown here.</h3><p>Some of your published work is outside this view. You can find all of your work in Studio.</p><a className="ww-profile-action-link" href="/write?view=stories">Open writer studio</a></div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
                 </section>}
             </div>
 

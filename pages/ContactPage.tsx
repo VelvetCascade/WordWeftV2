@@ -543,7 +543,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         if (tooLong) {
                             // Wait for the warning to render before reserving room above the mobile dock.
                             requestAnimationFrame(() => {
-                                const warning = document.getElementById('help-search-paste-warning');
+                                const warning = document.getElementById('help-search-paste-warning-box');
                                 if (document.activeElement !== input || !warning) return;
                                 const viewport = window.visualViewport;
                                 const viewportTop = viewport?.offsetTop ?? 0;
@@ -606,7 +606,17 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     setHelpPasteBlocked(false);
                     helpSearch.current?.focus();
                 }} className="min-h-11 min-w-11 shrink-0 rounded-md px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => { composingHelp.current = false; setQueryComposition(null); setQuery(''); setHelpPasteBlocked(false); helpSearch.current?.focus(); }}>Clear</button>}</div>}
-                {helpPasteBlocked && <p id="help-search-paste-warning" role="status" className="wv-hint mt-2">Nothing was pasted. Help search supports up to {HELP_SEARCH_LIMIT.toLocaleString()} characters.</p>}
+                {helpPasteBlocked && <div id="help-search-paste-warning-box" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <p id="help-search-paste-warning" role="status" className="wv-hint">Nothing was pasted. Help search supports up to {HELP_SEARCH_LIMIT.toLocaleString()} characters.</p>
+                    <button type="button" className="min-h-11 rounded px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                        const field = helpSearch.current;
+                        setHelpPasteBlocked(false);
+                        if (event.detail === 0 && field) {
+                            field.focus({ preventScroll: true });
+                            revealBelowFocusedControl(field, field);
+                        }
+                    }}>Dismiss paste warning</button>
+                </div>}
                 <div className="wv-help-grid wv-section">
                     <section aria-labelledby="help-questions">
                         <h2 id="help-questions">Common questions</h2>
