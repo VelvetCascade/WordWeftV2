@@ -169,10 +169,12 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         if (next === 'timeline') params.set('view', 'timeline');
         else params.delete('view');
         const preservedFilters = { bookId, ownerId, query, chapterFilter, characterFilter };
-        const sceneId = editing && editing !== 'new' ? editing.id : undefined;
+        const editView = editing === 'new'
+            ? { bookId, ownerId, view: next, newKind, newChapter }
+            : editing ? { bookId, ownerId, view: next, sceneId: editing.id } : undefined;
         navigatePath(`${location.pathname}?${params}`, false, () => {
             updateHistoryState({ wordWeftSceneFilters: preservedFilters,
-                wordWeftSceneEditView: sceneId ? { bookId, ownerId, sceneId, view: next } : undefined });
+                wordWeftSceneEditView: editView });
         });
     };
     const setFilter = (patch: Partial<Pick<SceneFilters, 'query' | 'chapterFilter' | 'characterFilter'>>) => setSceneFilters(previous => ({
@@ -348,13 +350,20 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
         if (loading || loadError || !isSceneManagementEntry(bookId)) return;
         const pending = readHistoryState().wordWeftSceneEditView;
         if (!pending || pending.bookId !== bookId || pending.ownerId !== ownerId || pending.view !== view) return;
-        const scene = scenes.find(item => item.id === pending.sceneId);
-        if (!scene && sceneRowsIncomplete) return;
+        const isNew = pending.newKind === 'SCENE' || pending.newKind === 'EVENT';
+        const scene = isNew ? undefined : scenes.find(item => item.id === pending.sceneId);
+        if (!isNew && !scene && sceneRowsIncomplete) return;
         updateHistoryState({ wordWeftSceneEditView: undefined });
-        if (!scene || editing) return;
+        if ((!isNew && !scene) || editing) return;
         const viewButton = sceneViewControls.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
         editingTrigger.current = viewButton ? { element: viewButton, firstScene: false } : null;
-        setEditing(scene);
+        if (isNew) {
+            setNewKind(pending.newKind);
+            setNewChapter(typeof pending.newChapter === 'string' ? pending.newChapter : '');
+            setEditing('new');
+        } else if (scene) {
+            setEditing(scene);
+        }
     }, [bookId, ownerId, view, scenes, sceneRowsIncomplete, loading, loadError, editing]);
     return <div className="ww-story-tool ww-scenes-tool">
         <div className="ww-story-tool-heading"><div>{!compact&&<><span>Story map</span><h3>Scenes & timeline</h3></>}<p>Plan where each turning point happens, who is present, and what changes.</p></div><div className="ww-story-tool-heading-actions"><button disabled={!!editing||!!busyAction} onClick={()=>openNew('','EVENT')}>Add event</button><button className="ww-story-tool-add" disabled={!!editing||!!busyAction} onClick={()=>openNew()}><span aria-hidden="true">+</span>Add scene</button></div></div>

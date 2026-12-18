@@ -624,7 +624,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
               element: panel, stickyStart: '.community-modal-header',
             });
           }
-        }} />{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. Shorten this option by {pollPasteExcess.toLocaleString()} {pollPasteExcess === 1 ? 'character' : 'characters'} to fit.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${(index + 1).toLocaleString()}`} onClick={event => {
+        }} />{index === invalidPollOption && pollOptionsFeedback && <small id={pollOptionsErrorId} className="community-field-error">{pollOptionsFeedback}</small>}{index === pollPasteWarningIndex && <small id={`${pollOptionsErrorId}-paste-${index}`} className="community-field-error" role="status">Nothing was pasted. Shorten this option by {pollPasteExcess.toLocaleString()} {pollPasteExcess === 1 ? 'character' : 'characters'} to fit.</small>}</label>{draft.pollOptions!.length > 2 && <button type="button" className="community-icon-button" aria-label={`Remove option ${(index + 1).toLocaleString()}`} onClick={event => {
         const options = draft.pollOptions!;
         if (event.detail === 0 && document.activeElement === event.currentTarget) {
           pollOptionFocus.current = { index: Math.min(index, options.length - 2), trigger: event.currentTarget };
@@ -636,7 +636,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           pollOptionFocus.current = { index: draft.pollOptions!.length, trigger: event.currentTarget };
         }
         patch({ pollOptions: [...draft.pollOptions!, ''] });
-      }}><Plus size={15} /> Add option</button>}{pollOptionsFeedback && <small id={pollOptionsErrorId} className="community-field-error">{pollOptionsFeedback}</small>}<small role="status" className="community-muted">{draft.pollOptions!.length.toLocaleString()} of {(6).toLocaleString()} options.{draft.pollOptions!.length === 6 ? ' Remove one to add another.' : ''}</small><small>One vote per person. Votes cannot be changed.</small></fieldset>}
+      }}><Plus size={15} /> Add option</button>}{invalidPollOption < 0 && pollOptionsFeedback && <small id={pollOptionsErrorId} className="community-field-error">{pollOptionsFeedback}</small>}<small role="status" className="community-muted">{draft.pollOptions!.length.toLocaleString()} of {(6).toLocaleString()} options.{draft.pollOptions!.length === 6 ? ' Remove one to add another.' : ''}</small><small>One vote per person. Votes cannot be changed.</small></fieldset>}
       {!editing && <fieldset className="community-attachment-picker"><legend><BookOpen size={16} /> Attach a published story {['RELEASE', 'RECOMMENDATION'].includes(draft.type) ? '(required)' : '(optional)'}</legend>
         <label className="community-field"><span className="sr-only">Search published stories</span><input type="search" dir="auto" className="[&::-webkit-search-cancel-button]:appearance-none" ref={attachmentSearch} value={attachmentComposition ?? query}
           onPaste={event => {
