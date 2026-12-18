@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/client';
 import { ChapterDiff } from './ChapterDiff';
+import { displayContentWarning } from './ChapterDisclaimerModal';
 import { isReadableChapterSnapshot } from '../utils/chapterComparison';
 import { publicationStatusLabel } from '../utils/publishing';
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
@@ -78,7 +79,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
     return <li className={chapter.contentWarnings.some(warning => ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(warning)) ? 'is-mature' : chapter.contentWarnings.length ? 'has-warnings' : ''}>
         <strong id={`${reviewId}-chapter`}>Chapter {chapter.number.toLocaleString()}: <bdi dir="auto">{chapter.title || 'Untitled chapter'}</bdi></strong>
         <span>{changeType === 'NEW' ? 'New release' : changeType === 'UPDATE' ? 'Publish updated version' : 'Published · No changes'} · {Number.isSafeInteger(chapter.wordCount) && chapter.wordCount >= 0 ? `${chapter.wordCount.toLocaleString()} ${chapter.wordCount === 1 ? "word" : "words"}` : "Word count unavailable"}</span>
-        <span>Content warnings: {chapter.contentWarnings.length ? chapter.contentWarnings.map(warning => warning.replaceAll('_', ' ').toLowerCase().replace(/^./, first => first.toUpperCase())).join(', ') : 'None'}</span>
+        <span>Content warnings: {chapter.contentWarnings.length ? [...new Set(chapter.contentWarnings.map(displayContentWarning))].join(', ') : 'None'}</span>
         {chapter.disclaimerNote && <span className="[overflow-wrap:anywhere]">Reader-visible author note: <bdi dir="auto" className="[unicode-bidi:plaintext]">{chapter.disclaimerNote}</bdi></span>}
         {chapter.scheduledAt && <span>{publicationStatusLabel(chapter)}. This schedule will be replaced by publication now.</span>}
         {!chapter.complete && <span role="alert">Add a title and content before publishing this chapter.</span>}
