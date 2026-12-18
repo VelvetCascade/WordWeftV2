@@ -475,7 +475,25 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     } finally { setPending(false); }
   };
   return <CommunityModal title={editing ? 'Edit your post' : 'Create a post'} onClose={onClose} busy={pending}>
-    <form ref={formRef} className="community-composer" onSubmit={submit} aria-busy={pending}>
+    <form ref={formRef} className="community-composer" onSubmit={submit} aria-busy={pending} onKeyDown={event => {
+      if (event.key !== 'Enter' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+        || !(event.target instanceof HTMLInputElement) || event.target.id !== titleInputId) return;
+      // Advance from the title without triggering the publish button.
+      event.preventDefault();
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const body = document.getElementById(`${bodyLengthId}-field`);
+      if (!(body instanceof HTMLTextAreaElement) || !event.currentTarget.contains(body) || body.disabled) return;
+      body.focus({ preventScroll: true });
+      const panel = body.closest<HTMLElement>('.community-modal');
+      if (panel) {
+        const bounds = body.getBoundingClientRect();
+        const frame = panel.getBoundingClientRect();
+        const top = Math.max(frame.top, panel.querySelector('.community-modal-header')?.getBoundingClientRect().bottom ?? frame.top) + 8;
+        const bottom = Math.min(frame.bottom, window.innerHeight) - 8;
+        const visibleHeight = Math.min(bounds.height, Math.max(0, bottom - top));
+        if (bounds.top < top || bounds.top + visibleHeight > bottom) panel.scrollBy({ top: bounds.top - top, behavior: 'instant' });
+      }
+    }}>
       <fieldset className="ww-pending-fields" disabled={pending} aria-label="Post details">
       <p className="community-form-intro">{draft.type === 'RELEASE' ? 'Share a published story or chapter with your readers.' : draft.type === 'POLL' ? 'Ask a question and give the community a few ways to answer.' : draft.type === 'WORKSHOP' ? 'Share an excerpt and explain the feedback you’re looking for.' : draft.type === 'RECOMMENDATION' ? 'Give another writer’s story a place in the conversation.' : 'Share a moment from your reading or writing life.'}</p>
       {restoredInDifferentCircle && !draftCircleUnverified && <div role="status" className="community-publish-audience">
@@ -541,7 +559,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         }}>Use {circle.name}</button>)}</div></div>}{attachmentNotice && <p className="community-muted [overflow-wrap:anywhere]" role="status">“<bdi dir="auto">{attachmentNotice.title}</bdi>” was removed. {attachmentNotice.next}</p>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
       <div className="community-field">
         <label htmlFor={titleInputId}>Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}</label>
-        <input dir="auto" id={titleInputId} value={draft.title} maxLength={POST_TITLE_LIMIT}
+        <input dir="auto" id={titleInputId} enterKeyHint="next" value={draft.title} maxLength={POST_TITLE_LIMIT}
           aria-describedby={[titleLengthId, titlePasteWarning && titlePasteWarningId, errors.title && titleErrorId].filter(Boolean).join(' ')}
           aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'}
           aria-keyshortcuts={titlePasteWarning > 0 ? 'Escape' : undefined}

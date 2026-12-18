@@ -446,11 +446,23 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
         }
         const summary = collapsed?.querySelector(':scope > summary');
         if (summary) {
-            setOutlineNotice(`“${item.label}” is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Its section start is shown in the editor.`);
             const toggle = openableEditorSection(summary);
-            const destination = keyboard && toggle ? toggle : summary;
-            destination.scrollIntoView({ block: keyboard ? 'center' : 'nearest' });
-            if (keyboard && destination instanceof HTMLElement) destination.focus({ preventScroll: true });
+            if (toggle) {
+                // Uncover the editing control without expanding or changing the saved section.
+                setOutlineNotice('');
+                setPanel(null);
+                requestAnimationFrame(() => {
+                    if (!toggle.isConnected) return;
+                    toggle.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    if (keyboard && (document.activeElement === document.body || !document.activeElement?.isConnected)) {
+                        toggle.focus({ preventScroll: true });
+                    }
+                });
+                return;
+            }
+            setOutlineNotice(`“${item.label}” is inside the collapsed section “${summary.textContent?.trim() || 'Untitled section'}”. Its section start is shown in the editor.`);
+            summary.scrollIntoView({ block: keyboard ? 'center' : 'nearest' });
+            if (keyboard && summary instanceof HTMLElement) summary.focus({ preventScroll: true });
             return;
         }
         // Once the jump succeeds, uncover the destination and return to writing.

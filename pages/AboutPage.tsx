@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import React, { useEffect, useRef, useState } from 'react';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../utils/navigation';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { Footer } from '../components/Footer';
@@ -13,13 +14,44 @@ export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = fal
     const { trackEvent } = useAnalytics();
     const [originOpen] = useState(() => readHistoryState()?.wordWeftAboutOriginOpen === true);
     useEffect(() => { trackEvent('content', 'page_view', 'about'); }, []);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const supportActions = useRef<HTMLDivElement>(null);
+    const rememberSupportAction = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const href = event.currentTarget.getAttribute('href');
+        if (href !== '/feedback' && href !== '/founding-writers') return;
+        const state = readHistoryState();
+        const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+        if (!state.wordWeftEntryId || (!keyboard && !state.wordWeftAboutSupportReturn)) return;
+        updateHistoryState({ wordWeftAboutSupportReturn: keyboard ? {
+            entryId: state.wordWeftEntryId, url: window.location.href, href,
+        } : undefined });
+        flushHistoryState();
+    };
+    useEffect(() => {
+        if (staticOnly || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftAboutSupportReturn;
+        if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href) return;
+        const frame = requestAnimationFrame(() => {
+            if (!isCurrentHistoryTraversal() || readHistoryState().wordWeftEntryId !== saved.entryId) return;
+            const link = Array.from(supportActions.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+                .find(anchor => anchor.getAttribute('href') === saved.href);
+            updateHistoryState({ wordWeftAboutSupportReturn: undefined });
+            const active = document.activeElement;
+            if (!link || (active !== document.body && active !== heading.current && active?.id !== 'main-content')) return;
+            link.focus({ preventScroll: true });
+            revealNavigationResultLabel(link, link, true);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [staticOnly]);
     return (
         <div className="wv-support">
             <div className="wv-support-shell">
                 <ReturnNavigation />
                 <header className="wv-pagehead">
                     <p className="wv-eyebrow">About WordWeft</p>
-                    <h1>A place for stories<br />and the people behind them.</h1>
+                    <h1 ref={heading}>A place for stories<br />and the people behind them.</h1>
                     <p className="wv-lead">WordWeft is a reading and writing platform made around the simple act of sharing a story.</p>
                 </header>
                 <section className="wv-about-grid" aria-label="Reading and writing on WordWeft">
@@ -38,7 +70,7 @@ export const AboutPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = fal
                 <section className="wv-section wv-about-beginning">
                     <h2>At the beginning</h2>
                     <p className="wv-lead">WordWeft is still growing. If you want to help shape it, join the Founding Writers Programme or share what would make reading and writing here better.</p>
-                    <div className="wv-actions"><a href="/founding-writers" className="wv-button">Founding writers <ArrowRight size={18} /></a><a href={staticOnly ? "/contact#help-note" : "/feedback"} className="wv-button wv-button-plain">{staticOnly ? "Feedback contact options" : "Send feedback"}</a></div>
+                    <div ref={supportActions} className="wv-actions"><a href="/founding-writers" className="wv-button" onClick={rememberSupportAction}>Founding writers <ArrowRight size={18} /></a><a href={staticOnly ? "/contact#help-note" : "/feedback"} className="wv-button wv-button-plain" onClick={rememberSupportAction}>{staticOnly ? "Feedback contact options" : "Send feedback"}</a></div>
                 </section>
                 <details className="wv-about-origin wv-faq" open={originOpen} onKeyDown={event => {
                     if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;

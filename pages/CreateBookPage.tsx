@@ -351,7 +351,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="title">Story title <small aria-hidden="true">(required)</small></label>
-                                <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-invalid={titleOverLimit || titleOnlySpaces || undefined} aria-describedby={['create-story-title-limit', titlePasteWarning && 'create-story-title-paste', titleOnlySpaces && 'create-story-title-spaces'].filter(Boolean).join(' ')} onChange={event => { setTitlePasteWarning(0); setTitle(event.target.value); }} onPaste={event => {
+                                <input type="text" id="title" dir="auto" ref={titleInput} value={title} aria-keyshortcuts={titlePasteWarning > 0 ? "Escape" : undefined} onKeyDown={event => {
+                                    if (event.key !== 'Escape' || !titlePasteWarning || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setTitlePasteWarning(0);
+                                }} aria-invalid={titleOverLimit || titleOnlySpaces || undefined} aria-describedby={['create-story-title-limit', titlePasteWarning && 'create-story-title-paste', titleOnlySpaces && 'create-story-title-spaces'].filter(Boolean).join(' ')} onChange={event => { setTitlePasteWarning(0); setTitle(event.target.value); }} onPaste={event => {
                                     const field = event.currentTarget;
                                     const raw = event.clipboardData.getData('text/plain');
                                     const pasted = raw.replace(/[\r\n]+/g, ' ');
@@ -372,6 +377,14 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                                 <p id="create-story-title-limit" role={titleOverLimit ? "status" : undefined} className="mt-1 text-xs text-text-body dark:text-dark-text-body">{title.length.toLocaleString()}/{STORY_TITLE_LIMIT.toLocaleString()} characters{titleOverLimit && <span className="ml-1 font-semibold text-danger dark:text-red-300">Remove {(title.length - STORY_TITLE_LIMIT).toLocaleString()} {title.length - STORY_TITLE_LIMIT === 1 ? 'character' : 'characters'} to save.</span>}</p>
                                 {titleOnlySpaces && <p id="create-story-title-spaces" role="status" className="text-sm font-semibold text-danger dark:text-red-300">Enter a story title, not just spaces.</p>}
                                 {titlePasteWarning > 0 && <p id="create-story-title-paste" className="text-sm font-semibold text-danger dark:text-red-300" role="status">Nothing was pasted. Remove {titlePasteWarning.toLocaleString()} {titlePasteWarning === 1 ? 'character' : 'characters'} from the copied text or make that much room in your title.</p>}
+                                {titlePasteWarning > 0 && <button type="button" aria-label="Dismiss story title paste warning" className="w-fit min-h-11 rounded-sm px-2 text-sm font-semibold text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                    setTitlePasteWarning(0);
+                                    const field = titleInput.current;
+                                    if (event.detail === 0 && field) {
+                                        field.focus({ preventScroll: true });
+                                        revealStoryFieldNotice(field, 'create-story-title-limit');
+                                    }
+                                }}>Dismiss warning</button>}
                             </div>
                             <div className="ww-create-field">
                                 <label htmlFor="category">Format <small>(optional)</small></label>

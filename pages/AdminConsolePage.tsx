@@ -11,6 +11,7 @@ import {
   type AdminOverview, type AdminPage, type AdminReport, type AdminStory, type AdminUser, type AdminAuditPage, type AdminModerationResult,
 } from '../api/adminConsole';
 import { AdminDecisionModal, type AdminActionTarget } from '../components/admin/AdminDecisionModal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import '../styles/admin-console.css';
 
 const REPORT_REASON_MAX = 1000;
@@ -415,6 +416,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   };
   const [reload, setReload] = useState(0);
   const [reviewId, setReviewId] = useState<string | null>(null);
+  const [discardReviewId, setDiscardReviewId] = useState<string | null>(null);
   const reviewReasonField = useRef<HTMLTextAreaElement>(null);
   const reviewTriggers = useRef(new Map<string, HTMLButtonElement>());
   const pendingReviewFocus = useRef<{ id: string; target: 'reason' | 'trigger' } | null>(null);
@@ -554,7 +556,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   const showSection = useCallback((target: Section, keyboardTrigger?: HTMLButtonElement) => {
     pendingSectionFocus.current = keyboardTrigger && target !== section ? { target, trigger: keyboardTrigger } : null;
     setSection(target); setPage(0); setFilter(target === 'reports' ? 'PENDING' : 'ALL');
-    setQuery(''); setDebouncedQuery(''); setError(''); setActionMessage('');
+    setQuery(''); setDebouncedQuery(''); setError(''); setActionMessage(''); setDiscardReviewId(null);
   }, [section]);
   const navigate = useCallback((target: Section, keyboardTrigger?: HTMLButtonElement) => {
     if (target === section) return;
@@ -815,10 +817,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
                     if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'trigger' };
                     setReviewId(null); setReasonPasteBlocked(false);
                   }}>{reason.trim() ? 'Close and keep draft' : 'Cancel'}</button>
-                  {reason.trim() && <button type="button" disabled={saving} onClick={event => {
-                    if (event.detail === 0) pendingReviewFocus.current = { id: report.id, target: 'trigger' };
-                    setReviewId(null); setReportReason(report.id, ''); setReasonPasteBlocked(false);
-                  }}>Discard draft reason</button>}</div>
+                  {reason.trim() && <button type="button" disabled={saving} onClick={() => setDiscardReviewId(report.id)}>Discard draft reason</button>}</div>
                   {reviewError && <p id="ac-review-error" dir="auto" className="ac-decision-error mt-3 [overflow-wrap:anywhere]" role="alert">{reviewError}</p>}
                   {saving && <p id="ac-review-progress" role="status">Recording this decision…</p>}</div>
                 : <button className="ac-outline inline-flex min-h-11 max-w-full items-center gap-2 text-start" type="button" disabled={saving} ref={button => {
@@ -874,6 +873,17 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         <footer className="ac-footer"><ShieldCheck size={15} /> Restricted administrative data · Do not share screenshots containing member emails.</footer>
       </div>
     </div>
+    {discardReviewId !== null && <ConfirmDialog isOpen
+      title="Discard this draft reason?"
+      message="This removes the reason you typed for this report. The report remains pending and no decision is sent."
+      cancelLabel="Keep draft"
+      confirmLabel="Discard draft"
+      tone="warning"
+      onCancel={() => setDiscardReviewId(null)}
+      onConfirm={() => {
+        pendingReviewFocus.current = { id: discardReviewId, target: 'trigger' };
+        setReviewId(null); setReportReason(discardReviewId, ''); setReasonPasteBlocked(false); setDiscardReviewId(null);
+      }} />}
     {decisionTarget && <AdminDecisionModal target={decisionTarget}
       onClose={() => setDecisionTarget(null)} onComplete={decisionComplete} />}
   </div>;

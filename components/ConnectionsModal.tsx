@@ -123,8 +123,8 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                 const total = latestReportedTotal.current;
                 // The count and the profiles are fetched separately. A nonempty
                 // shortfall still leaves some connections unconfirmed.
-                const fewerThanReported = uniqueLoadedCount > 0 && typeof total === 'number'
-                    && Number.isSafeInteger(total) && total > uniqueLoadedCount;
+                const fewerThanReported = (uniqueLoadedCount > 0 || (preserveUsers && loadedScope === listScope))
+                    && typeof total === 'number' && Number.isSafeInteger(total) && total > uniqueLoadedCount;
                 const incomplete = readable.length < data.length || fewerThanReported;
                 setPartialConnections(incomplete);
                 setUsers(previous => {

@@ -187,7 +187,7 @@ function quoteActionPosition(selection: DOMRect, reader?: Element | null) {
 
 function revealFocusedReaderAction(event: React.FocusEvent<HTMLElement>) {
     const action = event.target;
-    if (!(action instanceof HTMLElement) || !action.matches('button:focus-visible, a[href]:focus-visible, #reader-saved-place-status:focus-visible')) return;
+    if (!(action instanceof HTMLElement) || !action.matches('button:focus-visible, a[href]:focus-visible, details > summary:first-of-type:focus-visible, #reader-saved-place-status:focus-visible')) return;
     requestAnimationFrame(() => {
         if (document.activeElement !== action) return;
         const reader = action.closest('.reader-experience');
@@ -4102,7 +4102,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div
                         ref={moodContentRef}
                         onFocusCapture={event => {
-                            if (event.target instanceof HTMLElement && event.target.matches('a[href], button.footnote-marker')) {
+                            if (event.target instanceof HTMLElement && event.target.matches('a[href], button.footnote-marker, details > summary:first-of-type')) {
                                 revealFocusedReaderAction(event);
                             }
                         }}
