@@ -389,17 +389,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     }, [activeTab, authorId, booksLoadError, booksLoading, isLoading, page, pageBooks]);
 
     const onStoryPage = (event: React.MouseEvent<HTMLAnchorElement>, destinationPage: number) => {
-        if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey ||
-            event.metaKey || event.shiftKey || document.activeElement !== event.currentTarget) return;
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey ||
+            event.metaKey || event.shiftKey) return;
         const destination = event.currentTarget.getAttribute('href');
         if (!destination) return;
+        const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
         event.preventDefault();
         paginationTrigger.current = event.currentTarget;
-        navigatePath(destination);
-        const entryId = readHistoryState().wordWeftEntryId;
-        if (entryId && window.location.pathname + window.location.search === destination) {
-            updateHistoryState({ wordWeftAuthorPageFocus: { authorId, entryId, page: destinationPage } });
-        }
+        navigatePath(destination, false, () => {
+            const entryId = readHistoryState().wordWeftEntryId;
+            if (entryId) updateHistoryState({ wordWeftAuthorPageFocus: { authorId, entryId, page: destinationPage, keyboard } });
+        });
     };
     useEffect(() => {
         if (isLoading || booksLoading || activeTab !== 'published') return;
@@ -413,7 +413,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             updateHistoryState({ wordWeftAuthorPageFocus: null });
             if (!target.isConnected || (document.activeElement !== document.body &&
                 document.activeElement !== authorResultHeading.current && document.activeElement !== paginationTrigger.current)) return;
-            target.focus({ preventScroll: true });
+            if (destination.keyboard !== false) target.focus({ preventScroll: true });
             target.scrollIntoView({ block: 'center', behavior: 'instant' });
         });
         return () => cancelAnimationFrame(frame);

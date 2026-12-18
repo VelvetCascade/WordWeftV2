@@ -1089,6 +1089,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               label=""
               className="ww-settings-upload"
               disclosePreviewFailure
+              emptySelectionDescription="No photo selected. Your initials are shown instead."
               cropContextLabel="profile photo"
               aspectRatio={1}
               cropShape="circle"

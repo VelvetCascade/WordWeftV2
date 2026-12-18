@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { User } from '../types';
 import type { CommunityPost } from '../types/community';
@@ -85,6 +85,8 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
     conversation.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [post, loading]);
   const warningKey = post ? communityWarningKey(post.contentWarnings) : null;
+  // Keep safe unsent reply text only in this mounted discussion, while its warning is hidden.
+  const hiddenReplyDrafts = useMemo(() => new Map<string, string>(), [postId, currentUser?.id, warningKey]);
   useEffect(() => { setRevealedWarningKey(saved => saved === warningKey ? saved : null); }, [warningKey]);
   useEffect(() => { const controller = new AbortController(); setLoading(true); setPost(null); setPostDeleted(false); setDeletedPostTitle(''); setError(''); setRevealedWarningKey(null); api.getPost(postId, controller.signal).then(result => {
       if (controller.signal.aborted) return;
@@ -125,7 +127,7 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
             }
             setRevealedWarningKey(revealed ? warningKey : null);
           }} />
-          {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
+          {canShowCommunityContent(post.status, post.canModerate) && canShowCommunityDiscussion(post.contentWarnings, revealedWarningKey === warningKey) && <CommunityComments key={post.id} post={post} hiddenReplyDrafts={hiddenReplyDrafts} onCountChange={delta => setPost(previous => previous?.id === postId ? withCommentCountDelta(previous, delta) : previous)} />}
         </div>
         <aside className="community-detail-context"><p className="community-eyebrow">ABOUT THIS CIRCLE</p><h2 dir="auto" className="[overflow-wrap:anywhere]">{circleName || 'Discussion circle'}</h2><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{readableCircleProse(circle?.description) || "No circle description is available."}</p>{circleSlug ? <a className="community-button" href={`/community/circle/${encodeURIComponent(circleSlug)}`}><span>Explore {circleName ? <bdi dir="auto" className="[overflow-wrap:anywhere]">{circleName}</bdi> : 'circle'}</span></a> : <a className="community-button" href="/community?show=circles">Browse circles</a>}
           {suppliedCircleRules.length > 0 && <section className="community-rules"><h2>Good conversations start here</h2>{circleRules.length < suppliedCircleRules.length && <p role="status" className="community-muted">{circleRules.length ? "Some circle rules couldn’t be shown." : "This circle’s own rules aren’t available right now."}</p>}{circleRules.length > 0 && <ol>{circleRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 whitespace-pre-line text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol>}<a className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href="/safety">Read the community guidelines</a></section>}

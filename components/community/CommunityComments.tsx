@@ -370,7 +370,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
 const atLinkedCommentEntry = (active: Element | null) => !active || active === document.body || active.id === 'main-content'
   || active.matches('.community-post-page article h1, .community-post-page button.community-warning-toggle[aria-expanded="true"]');
 
-export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (delta: number) => void }> = ({ post, onCountChange }) => {
+export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (delta: number) => void; hiddenReplyDrafts?: Map<string, string> }> = ({ post, onCountChange, hiddenReplyDrafts }) => {
   const rawLock: unknown = post.locked;
   const postLocked = rawLock === true || rawLock === 'true';
   const { user } = useCommunitySession();
@@ -382,8 +382,19 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const replyDraftScope = JSON.stringify([post.id, user?.id]);
   const currentReplyDraftScope = useRef(replyDraftScope);
   currentReplyDraftScope.current = replyDraftScope;
-  const [replyDrafts, setReplyDrafts] = useState<{ scope: string; items: Map<string, ReplyDraftSession> } | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<{ scope: string; items: Map<string, ReplyDraftSession> } | null>(() => {
+    if (!hiddenReplyDrafts?.size || !user?.id) return null;
+    return { scope: replyDraftScope, items: new Map<string, ReplyDraftSession>(Array.from(hiddenReplyDrafts, ([id, text]): [string, ReplyDraftSession] => [id, { text }])) };
+  });
   const visibleReplyDrafts = replyDrafts?.scope === replyDraftScope ? replyDrafts.items : null;
+  useLayoutEffect(() => {
+    if (!hiddenReplyDrafts || !user?.id) return;
+    hiddenReplyDrafts.clear();
+    // Pending and unconfirmed sends must not come back as text ready to submit again.
+    if (visibleReplyDrafts) for (const [id, draft] of visibleReplyDrafts) {
+      if (draft.text?.trim() && !draft.pending && !draft.recovery) hiddenReplyDrafts.set(id, draft.text);
+    }
+  }, [hiddenReplyDrafts, user?.id, visibleReplyDrafts]);
   const updateReplyDraft = (id: string, patch: ReplyDraftSession) => {
     if (currentReplyDraftScope.current !== replyDraftScope) return;
     setReplyDrafts(previous => {
