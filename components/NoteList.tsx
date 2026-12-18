@@ -38,6 +38,7 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
     // match that would otherwise be out of sight.
     const needle = normalizeNoteSearchText(bodyQuery.trim());
     let matchExcerpt: string | null = null;
+    let matchContinues = false;
     if (needle && !normalizeNoteSearchText(excerpt).includes(needle)) {
         const folded = normalizeNoteSearchText(previewSource);
         const offset = folded.indexOf(needle);
@@ -54,11 +55,17 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
                 return left;
             };
             const from = originalOffset(offset);
+            const to = originalOffset(offset + needle.length);
             const before = noteCharacters(previewSource.slice(0, from));
             const tail = noteCharacters(previewSource.slice(from));
+            const matchedCharacters = noteCharacters(previewSource.slice(from, to)).length;
+            // Keep ordinary snippets short, but don't cut a pasted passage off
+            // halfway through the actual match. Extra-long matches can be opened.
+            const tailLimit = Math.min(480, Math.max(240, matchedCharacters + 32));
             const start = before.slice(-68).join('').trimStart();
-            const end = tail.slice(0, 240).join('').trimEnd();
-            matchExcerpt = (before.length > 68 ? '…' : '') + start + end + (tail.length > 240 ? '…' : '');
+            const end = tail.slice(0, tailLimit).join('').trimEnd();
+            matchExcerpt = (before.length > 68 ? '…' : '') + start + end + (tail.length > tailLimit ? '…' : '');
+            matchContinues = matchedCharacters > tailLimit;
         }
     }
     return <>
@@ -76,7 +83,8 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
                     if (details) closeDisclosureAndRevealSummary(details);
                 }}>Close full note</button>
         </details>
-        {!open && <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{matchExcerpt ?? excerpt + '…'}</p>}
+        {!open && <><p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{matchExcerpt ?? excerpt + '…'}</p>
+            {matchContinues && <p className="ww-planning-help">The match continues in the full note.</p>}</>}
     </>;
 }
 function focusVisibleNoteTarget(target: HTMLElement) {
