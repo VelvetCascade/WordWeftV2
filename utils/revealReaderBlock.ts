@@ -1,7 +1,7 @@
 import type React from 'react';
 
 /** Reveal readable content without putting its top behind fixed Reader controls. */
-export function revealReaderBlock(block: HTMLElement, precedingControl?: HTMLElement) {
+export function revealReaderBlock(block: HTMLElement, precedingControl?: HTMLElement, options?: { align: 'nearest' }) {
     // Studio embeds the Reader in a scrollable preview while the page is fixed.
     const preview = block.closest<HTMLElement>('.ww-reading-preview-canvas');
     const previewTop = preview ? preview.getBoundingClientRect().top + preview.clientTop : 0;
@@ -24,7 +24,9 @@ export function revealReaderBlock(block: HTMLElement, precedingControl?: HTMLEle
         const contentBottom = bounds.top + Math.min(bounds.height, 40);
         if (control.top >= top && contentBottom <= bottom) return;
         const enoughRoom = contentBottom - control.top <= bottom - top;
-        if (enoughRoom || control.top < top || control.bottom > bottom) {
+        if (options?.align === 'nearest' && enoughRoom && control.top >= top && contentBottom > bottom) {
+            scrollBy(Math.min(contentBottom - bottom + 8, control.top - top));
+        } else if (enoughRoom || control.top < top || control.bottom > bottom) {
             scrollBy(control.top - top);
         }
         return;

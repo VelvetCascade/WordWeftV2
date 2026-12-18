@@ -517,6 +517,24 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const noUnreadToFind = activeFilter === 'UNREAD' && unreadCountStatus === 'known' && !hasConfirmedUnread && !hasUnknownReadStatus;
     const canLoadMoreInView = hasMore && !noUnreadToFind;
     const allLoadedAndRead = noUnreadToFind || (activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && notifications.length > 0 && !hasUnknownReadStatus);
+    const markAllReadFocus = useRef<{ trigger: HTMLButtonElement; viewerId: string | undefined; sawPending: boolean } | null>(null);
+    useLayoutEffect(() => {
+        const pending = markAllReadFocus.current;
+        if (!pending) return;
+        if (pending.viewerId !== viewerId || activeFilter !== 'UNREAD' || normalizedSearch || document.activeElement !== pending.trigger) {
+            markAllReadFocus.current = null;
+            return;
+        }
+        if (isMarkingAllRead) {
+            pending.sawPending = true;
+            return;
+        }
+        markAllReadFocus.current = null;
+        if (!pending.sawPending || error || hasConfirmedUnread || !allLoadedAndRead || needsNotificationRefresh) return;
+        const result = notificationsMain.current?.querySelector<HTMLElement>('#notification-empty-result');
+        result?.focus({ preventScroll: true });
+        result?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }, [viewerId, activeFilter, normalizedSearch, isMarkingAllRead, error, hasConfirmedUnread, allLoadedAndRead, needsNotificationRefresh]);
     const categoryIsEmpty = !hasMore && !normalizedSearch && notifications.length > 0 && activeFilter !== 'ALL' && activeFilter !== 'UNREAD';
     const searchNavigationAvailable = !!normalizedSearch && (filtered.length > 0 ||
         (!isLoading && (!error || loadMoreError) && !(activeFilter === 'UNREAD' && isMarkingAllRead)));
@@ -545,8 +563,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 aria-busy={isMarkingAllRead}
                                 aria-describedby={(activeFilter !== 'ALL' || normalizedSearch) && hasConfirmedUnread ? 'notification-mark-all-scope' : undefined}
                                 tabIndex={isMarkingAllRead || !hasConfirmedUnread ? -1 : 0}
-                                onClick={() => {
-                                    if (!isMarkingAllRead && hasConfirmedUnread) onMarkAllRead();
+                                onClick={event => {
+                                    if (isMarkingAllRead || !hasConfirmedUnread) return;
+                                    markAllReadFocus.current = event.detail === 0 && document.activeElement === event.currentTarget
+                                        && activeFilter === 'UNREAD' && !normalizedSearch
+                                        ? { trigger: event.currentTarget, viewerId, sawPending: false } : null;
+                                    onMarkAllRead();
                                 }}
                                 className="px-3.5 py-2 text-[13px] font-sans font-semibold bg-accent text-white rounded-lg hover:bg-primary transition-colors hover:shadow-md aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:hover:bg-accent aria-disabled:hover:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >

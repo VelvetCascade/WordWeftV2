@@ -349,7 +349,6 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                         aria-disabled={suggestionsPending || undefined}
                                         className={`search-overlay-item aria-disabled:cursor-wait ${selectedIndex === i ? 'search-overlay-item-active' : ''}`}
                                         onClick={handleSuggestionLink}
-                                        onMouseMove={() => { if (!suggestionsPending) { setSelectedByKeyboard(false); setSelectedIndex(i); } }}
                                     >
                                         <span aria-hidden="true" className="contents"><ResilientImage
                                             src={book.coverUrl}
@@ -405,7 +404,6 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
                                             aria-disabled={suggestionsPending || undefined}
                                             className={`search-overlay-item aria-disabled:cursor-wait ${selectedIndex === idx ? 'search-overlay-item-active' : ''}`}
                                             onClick={handleSuggestionLink}
-                                            onMouseMove={() => { if (!suggestionsPending) { setSelectedByKeyboard(false); setSelectedIndex(idx); } }}
                                         >
                                             <span aria-hidden="true" className="contents"><ResilientImage
                                                 src={author.avatarUrl}

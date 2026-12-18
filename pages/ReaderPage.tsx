@@ -4219,6 +4219,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         onClickCapture={event => {
                             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
                                 || !(event.target instanceof Element)) return;
+                            const summary = event.target.closest<HTMLElement>('summary');
+                            const disclosure = summary?.parentElement;
+                            if (summary && disclosure instanceof HTMLDetailsElement && !disclosure.open
+                                && disclosure.querySelector(':scope > summary') === summary
+                                && !event.target.closest('a[href], button, input, select, textarea')) {
+                                const opening = summary.nextElementSibling;
+                                if (opening instanceof HTMLElement) window.requestAnimationFrame(() => {
+                                    if (summary.isConnected && disclosure.open && opening.getClientRects().length) revealReaderBlock(opening, summary, { align: 'nearest' });
+                                });
+                            }
                             const link = event.target.closest<HTMLAnchorElement>('a[href]');
                             const href = link?.getAttribute('href');
                             if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')

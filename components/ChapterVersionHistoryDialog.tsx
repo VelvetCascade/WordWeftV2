@@ -27,9 +27,11 @@ const displayRevisionLabel = (revision: { label?: unknown; reason: ChapterRevisi
 
 const revisionDate = (value: string) => {
     const raw = typeof value === 'string' ? value.trim() : '';
-    if (/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(raw)) {
-        const month = new Date(`${raw}-01T00:00:00Z`);
-        return { label: `${month.toLocaleDateString(undefined, { year: 'numeric', month: 'short', timeZone: 'UTC' })} · Day unavailable`, iso: raw };
+    const reducedMonth = /^(?!0000)(\d{4})-(0?[1-9]|1[0-2])$/u.exec(raw);
+    if (reducedMonth) {
+        const monthKey = `${reducedMonth[1]}-${reducedMonth[2].padStart(2, '0')}`;
+        const month = new Date(`${monthKey}-01T00:00:00Z`);
+        return { label: `${month.toLocaleDateString(undefined, { year: 'numeric', month: 'short', timeZone: 'UTC' })} · Day unavailable`, iso: monthKey };
     }
     if (/^\d+$/u.test(raw)) return { label: 'Date unavailable', iso: undefined };
     const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u.exec(raw)?.[0];
