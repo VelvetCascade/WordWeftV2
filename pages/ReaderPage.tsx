@@ -4158,6 +4158,19 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                                 revealFocusedReaderAction(event);
                             }
                         }}
+                        onKeyDown={event => {
+                            if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing
+                                || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                                || !(event.target instanceof Element)) return;
+                            const disclosure = event.target.closest<HTMLDetailsElement>('details[open]');
+                            const summary = disclosure?.querySelector<HTMLElement>(':scope > summary');
+                            if (!disclosure || !summary || !event.currentTarget.contains(disclosure)) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            disclosure.open = false;
+                            summary.focus({ preventScroll: true });
+                            revealReaderBlock(summary);
+                        }}
                         onClickCapture={event => {
                             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
                                 || !(event.target instanceof Element)) return;

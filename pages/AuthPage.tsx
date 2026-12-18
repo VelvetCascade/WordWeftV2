@@ -1065,6 +1065,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             resetForm('login');
                         }}>Continue to sign in</button>
                     ) : <form onSubmit={handleAuthAction} onInvalid={event => {
+                        const usernameField = usernameInput.current;
+                        if (view === 'signup' && usernameField && event.target === usernameField && (usernameField.validity.valueMissing || usernameField.validity.tooShort)) {
+                            event.preventDefault();
+                            setUsernameChecked(true);
+                            requestAnimationFrame(() => {
+                                if (!usernameField.isConnected || usernameField.validity.valid) return;
+                                usernameField.focus({ preventScroll: true });
+                                revealAuthControlStatus(usernameField, 'username-error');
+                            });
+                            return;
+                        }
                         const field = authEmailInput.current;
                         if (!field || event.target !== field) return;
                         const invalidFormat = field.validity.typeMismatch && (view !== 'signup' || usernameInput.current?.validity.valid !== false);
@@ -1084,7 +1095,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
                             <>
-                                <InputField id="username" label="Username" type="text" inputRef={usernameInput} helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={event => setUsername(event.target.value)} onBlur={() => setUsernameChecked(true)} errorText={usernameChecked && username ? !username.trim() ? 'Enter a username, not just spaces.' : username.length < 3 ? 'Use at least 3 characters for your username.' : undefined : undefined} />
+                                <InputField id="username" label="Username" type="text" inputRef={usernameInput} helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={event => setUsername(event.target.value)} onBlur={() => setUsernameChecked(true)} errorText={usernameChecked ? !username ? 'Enter a username to create an account.' : !username.trim() ? 'Enter a username, not just spaces.' : username.length < 3 ? 'Use at least 3 characters for your username.' : undefined : undefined} />
                                 <div ref={birthdayGroup}>
                                     <ModernBirthdaySelector
                                         value={birthday}
