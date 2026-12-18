@@ -986,7 +986,7 @@ function highlightBookSearchMatch(value: string, query: string, matchTitleWords 
 
 const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: string }> = ({ book, index, query }) => {
     const excerpt = bookSearchExcerpt(book, query);
-    const title = /&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(book.title) ? decodeSearchText(book.title) : book.title;
+    const title = (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(book.title) ? decodeSearchText(book.title) : book.title).trim() || 'Untitled story';
     const rawAuthorName = typeof book.author?.name === 'string' ? book.author.name : '';
     const authorName = (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(rawAuthorName) ? decodeSearchText(rawAuthorName) : rawAuthorName).trim();
     const seenGenres = new Set<string>();

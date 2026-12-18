@@ -80,6 +80,7 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
                 const selection = revealed ? window.getSelection() : null;
                 if (selection && !selection.isCollapsed &&
                     (e.currentTarget.contains(selection.anchorNode) || e.currentTarget.contains(selection.focusNode))) return;
+                if (e.currentTarget.closest('a[href]')) e.preventDefault();
                 e.stopPropagation();
                 change(!revealed, document.activeElement === e.currentTarget);
             }}

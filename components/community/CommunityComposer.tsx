@@ -499,12 +499,19 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       {restoredInDifferentCircle && !draftCircleUnverified && <div role="status" className="community-publish-audience">
         <p>This draft is set to {selectedCircle.name}. You opened the composer from {contextCircle.name}.</p>
         <button type="button" className="community-button" onClick={event => {
+          const type = contextCircle.allowedPostTypes.includes(draft.type) ? draft.type : contextCircle.allowedPostTypes[0] || 'UPDATE';
+          setFormatHelp(null);
+          if (type !== draft.type) {
+            setCircleFormatProposal({ circleId: contextCircle.id, type });
+            const button = event.currentTarget;
+            const pane = button.closest<HTMLElement>('.community-modal');
+            if (pane) revealPlanningFieldFeedback(button, circleFormatNoticeId, { element: pane, stickyStart: '.community-modal-header' });
+            return;
+          }
           if (event.detail === 0 && document.activeElement === event.currentTarget) {
             recoveredContextFocus.current = { target: 'circle', id: contextCircle.id, trigger: event.currentTarget };
           }
-          const type = contextCircle.allowedPostTypes.includes(draft.type) ? draft.type : contextCircle.allowedPostTypes[0] || 'UPDATE';
           changeFormat(type, contextCircle.id);
-          setFormatHelp(null);
         }}>Use {contextCircle.name}</button>
       </div>}
       {draftCircleBlocked && <div ref={circleCheckStatus} tabIndex={-1} className="community-publish-audience" role="status" id={draftCircleNoticeId}>
@@ -530,7 +537,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         }
         setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
       {pendingCircleFormat && proposedCircle && <div className="community-publish-audience">
-        <p id={circleFormatNoticeId} role="status">Moving to <bdi dir="auto">{proposedCircle.name}</bdi> changes this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]}.{draft.type === 'POLL' && ' This format won’t post your poll options.'}</p>
+        <p id={circleFormatNoticeId} role="status">Moving to <bdi dir="auto">{proposedCircle.name}</bdi> changes this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]}.{draft.type === 'POLL' && ' This format won’t post your poll options.'}{draft.attachment && ((pendingCircleFormat.type === 'RELEASE' && !draft.attachment.owned) || (pendingCircleFormat.type === 'RECOMMENDATION' && draft.attachment.owned)) && <> This also removes “<bdi dir="auto">{readableAttachmentTitle(draft.attachment.title)}</bdi>” from your draft.</>}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="community-button min-h-11" onClick={() => { setCircleFormatProposal(null); focusCirclePicker(); }}>Keep current circle and format</button>
           <button type="button" aria-describedby={circleFormatNoticeId} className="community-button min-h-11" onClick={() => { changeFormat(pendingCircleFormat.type, pendingCircleFormat.circleId); focusCirclePicker(); }}>Move and use {POST_LABELS[pendingCircleFormat.type]}</button>

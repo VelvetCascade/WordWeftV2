@@ -25,6 +25,20 @@ interface EditProfilePageProps {
 }
 
 type SettingsSection = 'profile' | 'preferences' | 'security';
+const favoriteGenreIdentity = (value: unknown) =>
+    typeof value === 'string' ? decodeDisplayEntities(value).trim().normalize('NFC').toLocaleLowerCase() : '';
+
+const uniqueFavoriteGenres = (values: unknown): string[] => {
+  if (!Array.isArray(values)) return [];
+  const identities = new Set<string>();
+  return values.filter((value): value is string => {
+    const identity = favoriteGenreIdentity(value);
+    if (!identity || identities.has(identity)) return false;
+    identities.add(identity);
+    return true;
+  });
+};
+
 interface ProfileDraft {
   name: string;
   avatarUrl: string;
@@ -158,7 +172,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
 
   // Genres
-  const [selectedGenres, setSelectedGenres] = useState<string[]>(draft?.selectedGenres ?? user.favoriteGenres ?? []);
+  const [selectedGenres, setSelectedGenres] = useState<string[]>(() => uniqueFavoriteGenres(draft?.selectedGenres ?? user.favoriteGenres));
   const genresToRemoveBeforeAdding = selectedGenres.length - MAX_FAVORITE_GENRES + 1;
   const genreLimitRecovery = genresToRemoveBeforeAdding > 1
     ? `Remove ${genresToRemoveBeforeAdding.toLocaleString()} genres to add a new one.`
@@ -356,7 +370,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     bio: user.bio || '', location: user.location || '', website: user.website || '',
     dateOfBirth: user.dateOfBirth || '', allowMatureContent: user.allowMatureContent || false, publicReadingStats: user.publicReadingStats || false,
     twitter: user.socials?.twitter || '', instagram: user.socials?.instagram || '', threads: user.socials?.threads || '',
-    selectedGenres: user.favoriteGenres || [],
+    selectedGenres: uniqueFavoriteGenres(user.favoriteGenres),
   }), [user]);
   const [lastSavedState, setLastSavedState] = useState(savedSettings?.lastSavedState ?? initialProfileState);
   const profileFields = { name, avatarUrl, avatarFileId, bio, location, website, twitter, instagram, threads };
@@ -375,7 +389,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setVisibilitySaved(false);
   };
   const savedDraft = useMemo(() => {
-    try { return JSON.parse(lastSavedState) as ProfileDraft; }
+    try {
+      const saved = JSON.parse(lastSavedState) as ProfileDraft;
+      return { ...saved, selectedGenres: uniqueFavoriteGenres(saved.selectedGenres) };
+    }
     catch { return JSON.parse(initialProfileState) as ProfileDraft; }
   }, [lastSavedState, initialProfileState]);
   const sectionChanged = (fields: Partial<ProfileDraft>) => (Object.keys(fields) as Array<keyof ProfileDraft>).some(key => JSON.stringify(fields[key]) !== JSON.stringify(savedDraft[key]));
@@ -478,8 +495,6 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }));
   };
 
-  const favoriteGenreIdentity = (value: unknown) =>
-    typeof value === 'string' ? decodeDisplayEntities(value).trim().normalize('NFC').toLocaleLowerCase() : '';
   const isFavoriteGenre = (genre: string) =>
     selectedGenres.some(value => favoriteGenreIdentity(value) === favoriteGenreIdentity(genre));
 
