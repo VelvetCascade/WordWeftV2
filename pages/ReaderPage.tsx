@@ -950,6 +950,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const unavailableChapterHeading = useRef<HTMLHeadingElement>(null);
     const unclassifiedChapterHeading = useRef<HTMLHeadingElement>(null);
     const [restrictedChapterId, setRestrictedChapterId] = useState<string | null>(null);
+    const savePlaceSignIn = useRef<HTMLButtonElement>(null);
     const [chapterContent, setChapterContent] = useState<ChapterContentResult | null>(null);
     const [currentChapterIndex, setCurrentChapterIndex] = useState(chapterIndex);
     const [resumedChapterId, setResumedChapterId] = useState<string | null>(null);
@@ -3292,6 +3293,28 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return () => { active = false; };
     }, [book?.id, selectedChapterId, characterContext, characterLoadAttempt]);
     useEffect(() => {
+        if (chapterContent?.access !== 'FULL' || !isCurrentHistoryTraversal() || isDisclaimerOpen || currentUser
+            || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftReaderSavePlaceSignInReturn;
+        if (!saved || saved.entry !== state.wordWeftEntryId || saved.path !== routePath()
+            || saved.bookId !== bookId || saved.chapterId !== chapterContent.chapterId) return;
+        const target = savePlaceSignIn.current;
+        if (!target) return;
+        const frame = requestAnimationFrame(() => {
+            if (!target.isConnected) return;
+            updateHistoryState({ wordWeftReaderSavePlaceSignInReturn: undefined });
+            const active = document.activeElement;
+            if (active && active !== document.body && active !== chapterHeadingRef.current && active.id !== 'main-content') return;
+            if (historyReadingPlace.current) historyReadingPlace.current.handled = true;
+            target.focus({ preventScroll: true });
+            const bounds = target.getBoundingClientRect();
+            if (bounds.top < 70 || bounds.bottom > (window.visualViewport?.height ?? window.innerHeight) - 76)
+                target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [bookId, chapterContent?.chapterId, chapterContent?.access, currentUser, isDisclaimerOpen, disclaimerRequired, disclaimerKey]);
+    useEffect(() => {
         if (chapterContent?.access !== 'FULL' || !isCurrentHistoryTraversal() || isDisclaimerOpen
             || (disclaimerRequired && readOptionalSessionValue(disclaimerKey) !== 'accepted')) return;
         const state = readHistoryState();
@@ -4205,7 +4228,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <p className="reader-copyright">{writerName ? <>Story by <bdi dir="auto" className="[overflow-wrap:anywhere]">{writerName}</bdi>.</> : 'Author unavailable.'}</p>
                     <a href={discussLink(book.id, chapter.id, Boolean(writerId && currentUser?.id === writerId))} className="inline-flex items-center gap-2 text-sm font-semibold text-accent mt-4 hover:underline max-[720px]:min-h-11 max-[720px]:underline max-[720px]:underline-offset-4"><ChatBubbleLeftIcon className="w-4 h-4" />Discuss in Community</a>
                 </section> : null}
-                {chapterContent.access === 'FULL' && !isEmptyFullChapter && <div className="reader-save-status" onFocusCapture={revealFocusedReaderAction}>{!currentUser ? <button type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => handleAuthenticate('login')}>Sign in to save your reading place</button> : <span id="reader-saved-place-status" role="status" aria-atomic="true" ref={progressStatusLabel} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(progressLoadState === 'loading' || progressLoadState === 'retrying') ? 'Checking your saved reading place…' : progressLoadState !== 'idle' ? 'Your saved place couldn’t load. Reading stays available here.' : !chapterProgressSyncAvailable ? 'Your reading place won’t sync until this chapter’s release is confirmed.' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Your place hasn’t synced yet.' : 'Your reading place syncs as you read'}</span>}{(progressLoadState === 'error' || progressLoadState === 'retrying') ? <button type="button" aria-describedby="reader-saved-place-status" aria-busy={progressLoadState === 'retrying' || undefined} aria-disabled={progressLoadState === 'retrying' || undefined} onClick={event => {
+                {chapterContent.access === 'FULL' && !isEmptyFullChapter && <div className="reader-save-status" onFocusCapture={revealFocusedReaderAction}>{!currentUser ? <button ref={savePlaceSignIn} type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+                    const entry = readHistoryState().wordWeftEntryId;
+                    updateHistoryState({ wordWeftReaderSavePlaceSignInReturn: entry && event.detail === 0 && document.activeElement === event.currentTarget
+                        ? { entry, path: routePath(), bookId: book.id, chapterId: chapter.id } : undefined });
+                    handleAuthenticate('login');
+                }}>Sign in to save your reading place</button> : <span id="reader-saved-place-status" role="status" aria-atomic="true" ref={progressStatusLabel} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{(progressLoadState === 'loading' || progressLoadState === 'retrying') ? 'Checking your saved reading place…' : progressLoadState !== 'idle' ? 'Your saved place couldn’t load. Reading stays available here.' : !chapterProgressSyncAvailable ? 'Your reading place won’t sync until this chapter’s release is confirmed.' : progressSaveState === 'saving' ? 'Saving your place…' : progressSaveState === 'saved' ? 'Saved online' : progressSaveState === 'error' ? 'Your place hasn’t synced yet.' : 'Your reading place syncs as you read'}</span>}{(progressLoadState === 'error' || progressLoadState === 'retrying') ? <button type="button" aria-describedby="reader-saved-place-status" aria-busy={progressLoadState === 'retrying' || undefined} aria-disabled={progressLoadState === 'retrying' || undefined} onClick={event => {
                     if (!retryLoadProgress.current || progressLoadState === 'retrying') return;
                     keyboardProgressRetry.current = event.detail === 0 ? event.currentTarget : null;
                     setProgressLoadState('retrying');
