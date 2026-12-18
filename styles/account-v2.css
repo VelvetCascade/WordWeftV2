@@ -76,6 +76,15 @@
 .account-v2-profile h1,.account-v2-author h1{font:750 36px/1.15 'Rubik',sans-serif!important;letter-spacing:-.045em}
 .account-v2-profile .ww-profile-info p.text-lg,.account-v2-author .ww-author-info>p.text-lg{font:400 15px/1.9 'Rubik',sans-serif!important;color:var(--account-copy)!important;max-width:700px}
 .account-v2-profile .ww-profile-actions :is(a,button),.account-v2-author .ww-author-action{min-height:44px!important;border-radius:8px!important;box-shadow:0 2px 4px #191c1c12!important;transform:none!important;font:600 13px/1.4 'Rubik',sans-serif!important}
+/* Keep the profile's standalone social icons readable on dark surfaces. */
+.dark .account-v2-profile .ww-profile-social {
+  color: var(--account-umber);
+  background: var(--account-soft);
+}
+.dark .account-v2-profile .ww-profile-social:hover {
+  color: var(--account-paper);
+  background: var(--account-umber);
+}
 .account-v2-profile .ww-profile-actions button:last-child,.account-v2-author .ww-author-action:not(.bg-gray-100){background:var(--account-umber)!important;color:#fff}
 .account-v2-author .ww-author-share-action{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:8px!important;font:500 13px/1.4 'Rubik',sans-serif;background:#fff}
 .account-v2-profile .ww-profile-stats,.account-v2-author .ww-author-stats{display:flex!important;flex-wrap:wrap;overflow:visible;gap:20px!important;margin:26px 0 0 148px!important;padding:0}

@@ -60,7 +60,11 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
           ? ref.current?.querySelector<HTMLElement>('summary#about-origin-summary') : null;
         const contactHeading = pathname === '/contact' && hash === '#help-note'
           ? ref.current?.querySelector<HTMLElement>('#help-note[tabindex="-1"]') : null;
-        const targetHeading = policyHeading ?? chapterHeading ?? aboutHeading ?? contactHeading;
+        const guideSection = hash === '#ww-discovery-faq-title' ? '.wv-discovery-faq'
+          : hash === '#ww-discovery-steps-title' ? '.wv-discovery-steps' : null;
+        const guideHeading = guideSection
+          ? ref.current?.querySelector<HTMLElement>(`${guideSection} h2${hash}[tabindex="-1"]`) : null;
+        const targetHeading = policyHeading ?? chapterHeading ?? aboutHeading ?? contactHeading ?? guideHeading;
         if (targetHeading) {
           // A fresh tab can process the fragment before the lazy page mounts.
           settled = true;

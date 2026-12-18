@@ -314,6 +314,13 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const proposedCircle = circles.find(circle => circle.id === circleFormatProposal?.circleId);
   const pendingCircleFormat = proposedCircle && circleFormatProposal && selectedCircle && !draftCircleBlocked
     ? circleFormatProposal : null;
+  const changingFormatHere = pendingCircleFormat?.circleId === draft.circleId;
+  const keepFormatButton = useRef<HTMLButtonElement>(null);
+  const focusFormatButton = (type: PostType) => {
+    const button = formRef.current?.querySelector<HTMLButtonElement>(`[data-post-format="${type}"]`);
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  };
   const focusCirclePicker = () => {
     const picker = circlePicker.current;
     picker?.focus({ preventScroll: true });
@@ -542,10 +549,16 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         }
         setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
       {pendingCircleFormat && proposedCircle && <div className="community-publish-audience">
-        <p id={circleFormatNoticeId} role="status">Moving to <bdi dir="auto">{proposedCircle.name}</bdi> changes this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]}.{draft.type === 'POLL' && ' This format won’t post your poll options.'}{draft.attachment && ((pendingCircleFormat.type === 'RELEASE' && !draft.attachment.owned) || (pendingCircleFormat.type === 'RECOMMENDATION' && draft.attachment.owned)) && <> This also removes “<bdi dir="auto">{readableAttachmentTitle(draft.attachment.title)}</bdi>” from your draft.</>}</p>
+        <p id={circleFormatNoticeId} role="status">{changingFormatHere ? <>Changing this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]} will change what can be attached.</> : <>Moving to <bdi dir="auto">{proposedCircle.name}</bdi> changes this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]}.</>}{draft.type === 'POLL' && ' This format won’t post your poll options.'}{draft.attachment && ((pendingCircleFormat.type === 'RELEASE' && !draft.attachment.owned) || (pendingCircleFormat.type === 'RECOMMENDATION' && draft.attachment.owned)) && <> This also removes “<bdi dir="auto">{readableAttachmentTitle(draft.attachment.title)}</bdi>” from your draft.</>}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="community-button min-h-11" onClick={() => { setCircleFormatProposal(null); focusCirclePicker(); }}>Keep current circle and format</button>
-          <button type="button" aria-describedby={circleFormatNoticeId} className="community-button min-h-11" onClick={() => { changeFormat(pendingCircleFormat.type, pendingCircleFormat.circleId); focusCirclePicker(); }}>Move and use {POST_LABELS[pendingCircleFormat.type]}</button>
+          <button ref={keepFormatButton} type="button" className="community-button min-h-11" onClick={() => {
+            setCircleFormatProposal(null);
+            if (changingFormatHere) focusFormatButton(draft.type); else focusCirclePicker();
+          }}>{changingFormatHere ? 'Keep current format and attachment' : 'Keep current circle and format'}</button>
+          <button type="button" aria-describedby={circleFormatNoticeId} className="community-button min-h-11" onClick={() => {
+            changeFormat(pendingCircleFormat.type, pendingCircleFormat.circleId);
+            if (changingFormatHere) focusFormatButton(pendingCircleFormat.type); else focusCirclePicker();
+          }}>{changingFormatHere ? 'Switch to' : 'Move and use'} {POST_LABELS[pendingCircleFormat.type]}</button>
         </div>
       </div>}
       <fieldset className="community-formats"><legend>Post format</legend><p id="community-format-guidance" className="community-muted">Outlined formats need a different circle. Select one to see where it is available.</p><div>{(Object.keys(POST_LABELS) as PostType[]).map(type => <button key={type} type="button" data-post-format={type} aria-pressed={draft.type === type} className="inline-flex items-center gap-1.5" data-unavailable={!allowed.includes(type) || undefined} aria-describedby={!allowed.includes(type) ? 'community-format-guidance' : undefined} onClick={event => {
@@ -562,6 +575,21 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           return;
         }
         setFormatHelp(null);
+        const incompatible = draft.attachment && (
+          (type === 'RELEASE' && !draft.attachment.owned) || (type === 'RECOMMENDATION' && draft.attachment.owned)
+        );
+        if (selectedCircle && !draftCircleBlocked && type !== draft.type && incompatible) {
+          setCircleFormatProposal({ circleId: draft.circleId, type });
+          const trigger = event.currentTarget;
+          const keyboard = event.detail === 0;
+          requestAnimationFrame(() => {
+            const keep = keepFormatButton.current;
+            if (!keep?.isConnected || (keyboard && document.activeElement !== trigger)) return;
+            if (keyboard) keep.focus({ preventScroll: true });
+            keep.scrollIntoView({ block: 'center', behavior: 'instant' });
+          });
+          return;
+        }
         changeFormat(type);
       }}>{draft.type === type && <Check size={14} aria-hidden="true" data-post-format-selected className="shrink-0" />}{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p ref={formatHelpText} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={event => {
           if (event.detail === 0 && document.activeElement === event.currentTarget) {

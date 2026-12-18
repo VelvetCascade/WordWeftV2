@@ -20,9 +20,15 @@ const labels: Record<string, string> = {
 /** A return target is an entry created by this app, never arbitrary browser history. */
 export function returnNavigationTarget(trail: NavigationTrailEntry[], current: string) {
     const currentPath = pathOf(current);
-    const contextual = /^\/(notifications|privacy|terms|safety|safety-rules|contact|feedback)(?:\?|$)/.test(currentPath);
+    const contextual = (path: string) => /^\/(notifications|privacy|terms|safety|safety-rules|contact|feedback)(?:\?|$)/.test(path);
     let index = -1;
-    if (contextual) index = lastMatchingTrailIndex(trail, entry => pathOf(entry.url).split('?')[0] === '/edit-profile');
+    if (contextual(currentPath)) {
+        for (let previous = trail.length - 1; previous >= 0; previous--) {
+            const path = pathOf(trail[previous].url);
+            if (path.split('?')[0] === '/edit-profile') { index = previous; break; }
+            if (!contextual(path)) break;
+        }
+    }
     if (index < 0) index = lastMatchingTrailIndex(trail, entry => pathOf(entry.url) !== currentPath);
     if (index < 0) return null;
     const target = trail[index];

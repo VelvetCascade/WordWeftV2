@@ -3936,7 +3936,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     && !/(?:^|\s)(?:language-|lang-|code-block(?:\s|$)|hljs(?:\s|$)|shiki(?:\s|$))/.test(domNode.attribs.class ?? '')
                     && !domNode.children.some((child: DOMNode) => child.type === 'tag' && child.name === 'code');
                 if (preformattedProse && !blockProps.dir && !blockProps.style?.direction) {
-                    blockProps.dir = 'auto';
+                    let ancestor = domNode.parent;
+                    while (ancestor && !ancestor.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(ancestor.attribs?.style ?? '')) {
+                        ancestor = ancestor.parent;
+                    }
+                    if (!ancestor) blockProps.dir = 'auto';
                 }
                 // Set directions on prose, not the surrounding controls. An
                 // unmarked quote can use its first paragraph to place its accent.
