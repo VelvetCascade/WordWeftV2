@@ -1077,7 +1077,10 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const getSaveText = () => {
         if (isLoadingContent) return 'Loading chapter…';
         if (contentLoadError) return 'Chapter not loaded';
-        if (!isOnline && saveState !== 'saved') return localDraftSaved ? 'Offline · saved on this device' : 'Offline · changes unsaved';
+        if (!isOnline) {
+            if (saveState === 'saved') return isNewChapter ? 'Offline · new private draft' : 'Offline · all changes saved';
+            return localDraftSaved ? 'Offline · saved on this device' : 'Offline · changes unsaved';
+        }
         switch (saveState) {
             case 'saving': return 'Saving…';
             case 'saved': return isNewChapter ? 'New private draft' : 'All changes saved';

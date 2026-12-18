@@ -179,7 +179,7 @@ const ErrorRecovery: React.FC<{ details: PageErrorDetails | null; assetFailure: 
     <div className="v2-hero-actions">
       <button type="button" className="v2-button" onClick={assetFailure ? reload : onRetry}>{assetFailure ? 'Reload screen' : 'Try again'}</button>
       <a href="/category" className="v2-button secondary">Browse stories</a>
-      <a href="/contact" className="v2-button secondary">Get help from WordWeft</a>
+      <a href="/contact#help-note" className="v2-button secondary">Contact WordWeft support</a>
       {!assetFailure && <button type="button" className="ww-recovery-reload" onClick={reload}>Reload page</button>}
     </div>
     {blockedReload && <p role="status">The page wasn’t reloaded. Save your changes before reloading.</p>}

@@ -809,8 +809,15 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const openedGenrePicker = useRef(false);
   useEffect(() => {
     if (openedGenrePicker.current || new URLSearchParams(window.location.search).get('browse') !== 'genres') return;
+    const path = window.location.pathname + window.location.search;
+    const state = readHistoryState();
+    const consumed = state.wordWeftBrowseGenrePicker;
+    if (state.wordWeftEntryId && consumed?.entryId === state.wordWeftEntryId && consumed.path === path) return;
     const frame = requestAnimationFrame(() => {
+      if (window.location.pathname + window.location.search !== path) return;
       openedGenrePicker.current = true;
+      const entryId = readHistoryState().wordWeftEntryId;
+      if (entryId) updateHistoryState({ wordWeftBrowseGenrePicker: { entryId, path } });
       if (mobileFiltersTrigger.current?.getClientRects().length) {
         openFilters();
         return;
