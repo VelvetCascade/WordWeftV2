@@ -151,7 +151,14 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
     });
     const [initialJourney] = useState(() => {
         const journey = readHookFeedJourney(viewerId);
-        return guestEntryTaste && journey && !sameTaste(guestEntryTaste, journey.taste) ? null : journey;
+        if (!journey) return null;
+        if (guestEntryTaste && !sameTaste(guestEntryTaste, journey.taste)) return null;
+        // A fresh visit follows updated profile preferences. Browser Back and a
+        // guest's explicit sign-in handoff still keep their opening context.
+        if (viewerId !== null && journey.viewerId === viewerId && !isCurrentHistoryTraversal()
+            && Array.isArray(currentUser?.favoriteGenres)
+            && !sameTaste(displayOpeningGenres(currentUser.favoriteGenres).slice(0, MAX_FAVORITE_GENRES), journey.taste)) return null;
+        return journey;
     });
     const writeHookFeedJourney = useCallback((journey: Omit<HookFeedJourney, 'updatedAt' | 'viewerId'>) =>
         persistHookFeedJourney({ ...journey, viewerId }), [viewerId]);

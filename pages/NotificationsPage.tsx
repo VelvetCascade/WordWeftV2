@@ -866,10 +866,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                     });
                                 }}
                                 onClick={actionable ? (event: React.MouseEvent<HTMLElement>) => {
-                                    if (notificationHref) {
-                                        if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                                        event.preventDefault();
-                                    }
+                                    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                    if (notificationHref) event.preventDefault();
                                     if (isUnread) {
                                         const moveWithinUnread = !target && activeFilter === 'UNREAD' && event.detail === 0;
                                         const clickedRow = event.currentTarget;
