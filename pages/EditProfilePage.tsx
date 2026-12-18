@@ -445,10 +445,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     api.getGenres().then(genres => {
       if (!active) return;
       const readable = genres.filter((genre): genre is string => typeof genre === 'string' && genre.trim().length > 0);
+      // The catalog always starts with predefined genres. An empty reply cannot confirm their removal.
+      if (readable.length === 0) {
+        setGenreLoad('error');
+        return;
+      }
       const incomplete = readable.length < genres.length;
       // An incomplete reply does not confirm that earlier choices were removed.
       setAllGenres(previous => incomplete ? [...new Set([...previous, ...readable])] : readable);
-      setGenreLoad(!incomplete ? 'ready' : readable.length ? 'partial' : 'error');
+      setGenreLoad(incomplete ? 'partial' : 'ready');
     }).catch(() => { if (active) setGenreLoad('error'); });
     return () => { active = false; };
   }, [genreLoadAttempt]);

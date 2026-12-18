@@ -677,9 +677,9 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     {commentPageNotice && <p role="status" className="community-muted">{commentPageNotice}</p>}
     {partialRetrySucceeded && !incompleteComments && <p ref={partialRetryReceipt} tabIndex={-1} role="status" className="community-muted mt-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Comments refreshed.</p>}
     {incompleteComments && <div className="community-muted">
-      <p id="community-partial-comments" role="status">{loading ? 'Retrying missing comments. The comments already shown are still here.' : partialRetryFailed ? 'Couldn’t reload missing comments. The comments already shown are still here.' : 'Some comments couldn’t be shown.'}</p>
-      <button type="button" ref={partialRetryButton} className="community-button min-h-11 aria-disabled:cursor-wait" aria-disabled={loading || undefined} aria-describedby="community-partial-comments" onClick={event => {
-        if (loading) return;
+      <p id="community-partial-comments" role="status">{loading ? 'Retrying missing comments. The comments already shown are still here.' : more ? 'Wait for the next page to finish before retrying missing comments.' : partialRetryFailed ? 'Couldn’t reload missing comments. The comments already shown are still here.' : 'Some comments couldn’t be shown.'}</p>
+      <button type="button" ref={partialRetryButton} className="community-button min-h-11 aria-disabled:cursor-wait" aria-disabled={loading || more || undefined} aria-describedby="community-partial-comments" onClick={event => {
+        if (loading || more) return;
         partialRetryTrigger.current = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
         retryVisibleComments.current = { postId: post.id, viewerId: user?.id };
         setRetry(value => value + 1);

@@ -77,7 +77,30 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const [reasonPasteExcess, setReasonPasteExcess] = useState(0);
   const reasonPasteId = React.useId();
   const [actionError, setActionError] = useState('');
-  const dismissAction = () => { setAction(null); setActionError(''); setReasonPasteExcess(0); };
+  const [discardActionReason, setDiscardActionReason] = useState(false);
+  const keepActionReasonButton = useRef<HTMLButtonElement>(null);
+  const actionReasonField = useRef<HTMLTextAreaElement>(null);
+  const restoringActionReason = useRef(false);
+  useLayoutEffect(() => {
+    if (discardActionReason) keepActionReasonButton.current?.focus();
+    else if (restoringActionReason.current) {
+      restoringActionReason.current = false;
+      actionReasonField.current?.focus();
+    }
+  }, [discardActionReason]);
+  const dismissAction = () => {
+    setAction(null); setActionError(''); setReasonPasteExcess(0); setDiscardActionReason(false); setReason('');
+  };
+  const keepActionReason = () => {
+    restoringActionReason.current = true;
+    setDiscardActionReason(false);
+  };
+  const requestDismissAction = () => {
+    if (pending) return;
+    if (discardActionReason) keepActionReason();
+    else if (action !== 'DELETE' && reason.trim()) setDiscardActionReason(true);
+    else dismissAction();
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainer = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -378,7 +401,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     }
   };
   const confirmAction = async (event: React.FormEvent) => {
-    event.preventDefault(); if (!action || pending) return;
+    event.preventDefault(); if (!action || pending || discardActionReason) return;
     setPending(true); setActionError('');
     try {
       if (action === 'DELETE') { await api.deletePost(post.id); onDelete(post.id); }
@@ -395,7 +418,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
         if (!confirmed) throw new Error('WordWeft didn’t confirm this moderation change. Check the post before trying again.');
         onUpdate(updated);
       }
-      dismissAction(); setReason('');
+      dismissAction();
     } catch (err) { setActionError(communityError(err)); } finally { setPending(false); }
   };
   const labelsByPollOptionId = new Map<string, string>();
@@ -601,7 +624,13 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     {error && !action && <p id={postErrorId} className="community-error" role="alert" dir="auto">{error}</p>}
     {editing && circle && <CommunityComposer circles={[circle]} editing={post} onClose={() => setEditing(false)} onSaved={updated => onUpdate(updated)} />}
     <ReportModal isOpen={reporting} onClose={() => setReporting(false)} targetType="COMMUNITY_POST" targetId={post.id} targetTitle={hidden ? 'Discussion with a content warning' : postTitle || (authorName ? `Post by ${authorName}` : 'Community post')} />
-    {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <><label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea dir="auto" required={action === 'REMOVE'} maxLength={reasonLimit} value={reason} readOnly={pending} aria-describedby={reasonPasteExcess > 0 ? reasonPasteId : undefined} aria-keyshortcuts={reasonPasteExcess > 0 ? 'Escape' : undefined} onKeyDown={event => {
+    {action && <CommunityModal title={action === 'DELETE' ? 'Delete this post?' : `${action.charAt(0)}${action.slice(1).toLowerCase()} post?`} onClose={requestDismissAction} busy={pending}>{discardActionReason && <div className="community-dialog-body">
+      <p role="alert">Discard the moderation reason you wrote? No moderation change will be sent.</p>
+      <div className="community-dialog-actions">
+        <button ref={keepActionReasonButton} type="button" className="community-button min-h-11" onClick={keepActionReason}>Keep editing</button>
+        <button type="button" className="community-button min-h-11" onClick={dismissAction}>Discard reason</button>
+      </div>
+    </div>}<form hidden={discardActionReason} className="community-dialog-body" onSubmit={confirmAction}><p>{action === 'DELETE' ? 'This removes your post from the community. This cannot be undone.' : 'This action will change the discussion for everyone in the circle.'}</p>{action !== 'DELETE' && <><label className="community-field">Moderation reason {action === 'REMOVE' ? '(required)' : '(optional)'}<textarea ref={actionReasonField} dir="auto" required={action === 'REMOVE'} maxLength={reasonLimit} value={reason} readOnly={pending} aria-describedby={reasonPasteExcess > 0 ? reasonPasteId : undefined} aria-keyshortcuts={reasonPasteExcess > 0 ? 'Escape' : undefined} onKeyDown={event => {
       if (!reasonPasteExcess || event.key !== 'Escape' || event.defaultPrevented
         || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
       event.preventDefault();
@@ -626,6 +655,6 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
           stickyStart: heading && getComputedStyle(heading).position === 'sticky' ? '.community-modal-header' : undefined,
         });
       }
-    }} /></label>{reasonPasteExcess > 0 && <p id={reasonPasteId} role="status" className="community-field-error">Nothing was pasted. Shorten the copied text by {reasonPasteExcess.toLocaleString()} {reasonPasteExcess === 1 ? 'character' : 'characters'}. Press Escape to clear this warning without closing.</p>}</>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={dismissAction}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : postActionLabels[action]}</button></div></form></CommunityModal>}
+    }} /></label>{reasonPasteExcess > 0 && <p id={reasonPasteId} role="status" className="community-field-error">Nothing was pasted. Shorten the copied text by {reasonPasteExcess.toLocaleString()} {reasonPasteExcess === 1 ? 'character' : 'characters'}. Press Escape to clear this warning without closing.</p>}</>}{actionError && <p className="community-error" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={requestDismissAction}>Cancel</button><button className="community-button primary" disabled={pending || (action === 'REMOVE' && !reason.trim())}>{pending ? 'Saving…' : postActionLabels[action]}</button></div></form></CommunityModal>}
   </article>;
 };

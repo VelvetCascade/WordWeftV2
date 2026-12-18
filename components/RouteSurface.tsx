@@ -58,12 +58,14 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
           ? ref.current?.querySelector<HTMLElement>('#published-chapters[tabindex="-1"]') : null;
         const aboutHeading = pathname === '/about' && hash === '#about-origin-summary'
           ? ref.current?.querySelector<HTMLElement>('summary#about-origin-summary') : null;
-        const targetHeading = policyHeading ?? chapterHeading ?? aboutHeading;
+        const contactHeading = pathname === '/contact' && hash === '#help-note'
+          ? ref.current?.querySelector<HTMLElement>('#help-note[tabindex="-1"]') : null;
+        const targetHeading = policyHeading ?? chapterHeading ?? aboutHeading ?? contactHeading;
         if (targetHeading) {
           // A fresh tab can process the fragment before the lazy page mounts.
           settled = true;
           observer?.disconnect();
-          (policySection ?? targetHeading).scrollIntoView({ block: 'start', behavior: 'instant' });
+          (policySection ?? targetHeading).scrollIntoView({ block: contactHeading ? 'center' : 'start', behavior: 'instant' });
           targetHeading.focus({ preventScroll: true });
           return;
         }
