@@ -3591,6 +3591,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     let footnoteOrdinal = 0;
     const fallbackFootnoteNumbers = new Set<number>();
     let tableOrdinal = 0;
+    let listDirectionProbe: HTMLElement | null = null;
+
+    // Take direction from the list's visible prose, not a nested list or a
+    // concealed spoiler. The browser handles digits, punctuation and mixed scripts.
+    const listDirectionText = (nodes: DOMNode[]): string => nodes.map(node => {
+        if (node.type === 'text') return node.data;
+        if (node.type !== 'tag' || ['ol', 'ul', 'bdi', 'pre', 'code', 'script', 'style'].includes(node.name)) return '';
+        const attrs = node.attribs;
+        if (Object.hasOwn(attrs, 'hidden') || attrs['aria-hidden'] === 'true' || Object.hasOwn(attrs, 'data-spoiler')
+            || (attrs.class || '').split(/\s+/u).includes('spoiler-text')) return '';
+        return listDirectionText(node.children as DOMNode[]);
+    }).join(' ');
 
     const passageBlockTags = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'pre'];
     const hasTablePassage = (node: { type: string; name?: string; children?: { type: string }[] }): boolean =>
@@ -3729,14 +3741,23 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }
                 // Set directions on prose, not the surrounding controls. An
                 // unmarked quote can use its first paragraph to place its accent.
-                if (/^(p|h[1-6]|blockquote)$/.test(domNode.name) && !blockProps.dir && !blockProps.style?.direction) {
+                if (/^(p|h[1-6]|blockquote|ol|ul)$/.test(domNode.name) && !blockProps.dir && !blockProps.style?.direction) {
                     let ancestor = domNode.parent;
                     while (ancestor && !ancestor.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(ancestor.attribs?.style ?? '')) {
                         ancestor = ancestor.parent;
                     }
                     if (!ancestor) {
                         if (domNode.name === 'blockquote') blockProps['data-reader-auto-quote-accent'] = 'true';
-                        else blockProps.dir = 'auto';
+                        else if (domNode.name === 'ol' || domNode.name === 'ul') {
+                            if (typeof document !== 'undefined' && typeof CSS !== 'undefined' && CSS.supports('selector(:dir(rtl))')) {
+                                if (!listDirectionProbe) {
+                                    listDirectionProbe = document.createElement('bdi');
+                                    listDirectionProbe.dir = 'auto';
+                                }
+                                listDirectionProbe.textContent = listDirectionText(domNode.children as DOMNode[]);
+                                if (listDirectionProbe.matches(':dir(rtl)')) blockProps.dir = 'rtl';
+                            }
+                        } else blockProps.dir = 'auto';
                     }
                 }
 

@@ -113,10 +113,10 @@ const eventCalendarEnd = (value: unknown) => {
     return releaseCalendarDate ? releaseCalendarDate.getTime() + 36 * 3_600_000 : NaN;
 };
 
-const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: number) => {
+const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: number, deadlineOnly = false) => {
     if (timing === 'unknown') return 'Schedule unavailable';
     const ended = timing === 'ended';
-    const starting = timing === 'upcoming';
+    const starting = timing === 'upcoming' && !deadlineOnly;
     const recorded = starting ? event.startAt : event.endAt;
     const calendarMonth = eventMonthKey(recorded);
     if (calendarMonth) {
@@ -133,7 +133,7 @@ const eventDateLabel = (event: GenreEvent, timing: DisplayEventTiming, now: numb
     if (!date || !Number.isFinite(date.getTime())) return starting ? 'Start date unavailable' : 'Closing date unavailable';
     if (ended && (dateOnly || floatingDate) && now < eventCalendarEnd(recorded)) return 'Ended';
     if (dateOnly || floatingDate) return <>{starting ? 'Scheduled start date:' : ended ? 'Ended · Scheduled closing date:' : 'Closing date:'} <time dateTime={date.toISOString().slice(0, 10)}>{date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</time> · {floatingDate ? 'Time zone not specified' : 'Time not specified'}</>;
-    return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? date.getTime() <= now ? 'Scheduled start was' : 'Starts' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
+    return <>{ended ? 'Ended · Scheduled cutoff:' : starting ? date.getTime() <= now ? 'Scheduled start was' : 'Starts' : deadlineOnly ? 'Submission deadline:' : 'Open until'} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined, {
         month: 'short', day: 'numeric', year: date.getFullYear() !== new Date(now).getFullYear() ? 'numeric' : undefined,
         hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
     })}</time></>;
@@ -950,7 +950,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const goalLabelId = `challenge-goal-label-${encodeURIComponent(challenge.id)}`;
                         const hasPercent = typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= 100 && !completionDisagrees && (!isCompleted || percent === 100);
                         const progressLabel = challengeProgressLabel(challenge, hasPercent);
-                        const description = readGrowthProse(challenge.description);
+                        const providedDescription = readGrowthProse(challenge.description);
+                        const description = challenge.id === 'reading-hour' && challenge.metric === 'minutes'
+                            && providedDescription === 'Spend sixty minutes inside a story.'
+                            ? 'Finish chapters until you reach an estimated hour of reading.'
+                            : providedDescription;
                         const MembershipIcon = completionDisagrees ? CircleHelp : goalReachedAwaitingConfirmation ? Clock : Check;
                         return <article key={challenge.id} className="wv-challenge-card" aria-labelledby={`challenge-title-${encodeURIComponent(challenge.id)}`}>
                         <div className="wv-challenge-meta"><span>{challenge.metric === 'minutes' ? 'Estimated reading time' : challenge.metric === 'chapters' || challenge.metric === 'books' ? challenge.metric : 'Challenge unit unavailable'}</span>{tracked && <span tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" ref={node => {
@@ -1025,6 +1029,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const alreadySubmitted = [...new Map(writtenBooks.filter(book => book.publicationStatus === 'published' && submittedIds.has(book.id)).map(book => [book.id, book])).values()];
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
+                        const upcomingDeadlineKnown = timing === 'upcoming'
+                            && (eventMonthKey(event.endAt) !== null || Number.isFinite(parseEventTime(event.endAt, true)));
                         const canChooseStory = open && stories !== null && !!currentUser && eligible.length > 0;
                         const submissionError = submissionErrors[event.id] ? <p id={`event-submission-error-${eventControlId}`} className="wv-error mt-3 [overflow-wrap:anywhere]" role="alert" dir="auto">{submissionErrors[event.id]}</p> : null;
                         const prompt = readGrowthProse(event.prompt);
@@ -1033,7 +1039,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const earlierSubmitted = currentUser && (!open || eligible.length > 0 || receipt)
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
                         const openingStatus = timing === 'upcoming' && event.timing === 'upcoming' && parseEventTime(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
-                        return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span></div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
+                        return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span>{upcomingDeadlineKnown && <span>{eventDateLabel(event, timing, eventClock, true)}</span>}</div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);
                         }} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [@media(max-height:220px)]:!text-[clamp(1rem,3.2vw,1.375rem)] [@media(max-height:220px)]:!leading-tight">{displayTitle}</h3>{nextEvent && <a href={`#${encodeURIComponent(`event-title-${encodeURIComponent(nextEvent.id)}`)}`} data-event-next-origin={event.id} onClick={click => {
