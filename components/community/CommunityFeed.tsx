@@ -43,7 +43,7 @@ const readableFeedItems = (items: CommunityPost[], canContinue = false) => {
   return { readable, incomplete: readable.length < items.length };
 };
 
-export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; onClearFormat?: (keyboard: boolean) => void; singleCircleFormat?: boolean; onObservedFormats?: (formats: PostType[]) => void }> = ({ query, refreshKey = 0, onClearFormat, singleCircleFormat, onObservedFormats }) => {
+export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; restoreWindow?: boolean; onClearFormat?: (keyboard: boolean) => void; singleCircleFormat?: boolean; onObservedFormats?: (formats: PostType[]) => void }> = ({ query, refreshKey = 0, restoreWindow = false, onClearFormat, singleCircleFormat, onObservedFormats }) => {
   const { user, requireAuth } = useCommunitySession();
   const [removedPost, setRemovedPost] = useState<{ index: number; generation: number; moderated: boolean; keyboard: boolean } | null>(null);
   const removalReceiptRef = useRef<HTMLParagraphElement>(null);
@@ -63,7 +63,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const generation = useRef(0);
   const loadedPages = useRef(0);
   const loadedCursors = useRef(new Set<string>());
-  const restoration = useRef(isCurrentHistoryTraversal() ? readHistoryState().wordWeftCommunityPages : null);
+  const restoration = useRef(restoreWindow || isCurrentHistoryTraversal() ? readHistoryState().wordWeftCommunityPages : null);
   const feed = useRef<HTMLDivElement>(null);
   const emptyHeading = useRef<HTMLHeadingElement>(null);
   const initialRetryGeneration = useRef<number | null>(null);

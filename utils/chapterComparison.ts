@@ -211,6 +211,6 @@ export function chapterMetadataChanges(before: ChapterSnapshot, after: ChapterSn
     return [
         { label: 'Title', before: displayedTitle(before.title), after: displayedTitle(after.title) },
         { label: 'Content warnings', before: warnings(before.contentWarnings), after: warnings(after.contentWarnings) },
-        { label: 'Author note', before: before.disclaimerNote || 'None', after: after.disclaimerNote || 'None' },
+        { label: 'Author note', before: before.disclaimerNote?.trim() ? before.disclaimerNote : 'None', after: after.disclaimerNote?.trim() ? after.disclaimerNote : 'None' },
     ].filter(change => change.before !== change.after);
 }
