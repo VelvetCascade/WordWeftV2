@@ -1490,11 +1490,21 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             chapterQuery ? `editor-manuscript-search-keys-${pane}` : null, chapterNumberUnconfirmed ? `editor-unconfirmed-number-${pane}` : null].filter(Boolean).join(" ") || undefined}
         onPaste={event => {
             const field = event.currentTarget;
-            const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-            const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-            if (field.value.length - selected + text.length > manuscriptQueryLimit) {
+            const pasted = event.clipboardData.getData('text/plain');
+            const text = pasted.replace(/[\r\n]+/g, ' ');
+            const start = field.selectionStart ?? field.value.length;
+            const end = field.selectionEnd ?? start;
+            if (field.value.length - (end - start) + text.length > manuscriptQueryLimit) {
                 event.preventDefault();
                 setChapterSearchPasteWarning(true);
+                return;
+            }
+            if (text !== pasted) {
+                event.preventDefault();
+                field.setRangeText(text, start, end, 'end');
+                setChapterSearchPasteWarning(false);
+                if (composingChapterSearch.current) setComposingChapterQuery(field.value);
+                else setChapterSearch(field.value);
             }
         }}
         onKeyDown={event => {
