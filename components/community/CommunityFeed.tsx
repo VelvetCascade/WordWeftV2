@@ -231,11 +231,12 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       const seenCursors = new Set<string>();
       try {
         do {
-          if (next) seenCursors.add(next);
           const result = await api.getFeed({ mode, circle, authorId, type, cursor: next ?? undefined }, controller.signal);
           if (controller.signal.aborted) return;
           const nextCursor = readableFeedCursor(result.nextCursor);
-          const { readable, incomplete } = readableFeedItems(result.items, nextCursor !== null && !seenCursors.has(nextCursor));
+          const { readable, incomplete } = readableFeedItems(result.items, nextCursor !== null && nextCursor !== next && !seenCursors.has(nextCursor));
+          // A failed read is not a cursor loop. Keep this page retryable without reloading the visible cards.
+          if (next) seenCursors.add(next);
           if (incomplete) setIncompleteFeed(true);
           items = mergeById(items, readable);
           next = nextCursor;

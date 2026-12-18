@@ -1068,9 +1068,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             ? saved.tab : requestedGuideTab ?? 'Chapters';
     };
     const [activeTab, setActiveTab] = useState<typeof storyTabs[number]>(initialStoryTab);
-    type StorySignInOrigin = 'library' | 'review' | 'bookmark-header';
+    type StorySignInOrigin = 'library' | 'review' | 'bookmark-header' | 'report-header';
     const returnedStoryActionScope = useRef<string | null>(null);
-    const storySignInActions = useRef<Record<StorySignInOrigin, HTMLButtonElement | null>>({ library: null, review: null, 'bookmark-header': null });
+    const storySignInActions = useRef<Record<StorySignInOrigin, HTMLButtonElement | null>>({ library: null, review: null, 'bookmark-header': null, 'report-header': null });
     const rememberStorySignIn = (event: React.MouseEvent<HTMLButtonElement>, origin: StorySignInOrigin) => {
         if (currentUser) return;
         const entryId = readHistoryState().wordWeftEntryId;
@@ -1082,7 +1082,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         const state = readHistoryState();
         const destination = state.wordWeftStorySignInReturn;
         if (!destination || destination.entryId !== state.wordWeftEntryId || destination.bookId !== bookId ||
-            (destination.origin !== 'library' && destination.origin !== 'review' && destination.origin !== 'bookmark-header' &&
+            (destination.origin !== 'library' && destination.origin !== 'review' && destination.origin !== 'bookmark-header' && destination.origin !== 'report-header' &&
                 (destination.origin !== 'chapter-like' || typeof destination.chapterId !== 'string'
                     || !['rail', 'chapters'].includes(destination.surface)))) return;
         const chapterLike = destination.origin === 'chapter-like';
@@ -1100,7 +1100,7 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
             const bounds = action.getBoundingClientRect();
             const height = window.visualViewport?.height ?? window.innerHeight;
             const nav = document.querySelector('.v2-nav-wrap');
-            const top = destination.origin === 'bookmark-header' ? (nav?.getBoundingClientRect().bottom ?? 0) : 96;
+            const top = (destination.origin === 'bookmark-header' || destination.origin === 'report-header') ? (nav?.getBoundingClientRect().bottom ?? 0) : 96;
             if (bounds.top < top || bounds.bottom > height - 68) {
                 action.scrollIntoView({ block: 'center', behavior: 'instant' });
             }
@@ -2305,7 +2305,11 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                         <h2 className="ww-story-header-title font-sans font-bold text-lg line-clamp-2 leading-tight dark:text-dark-text-rich">{storyDisplayTitle}</h2>
                     </div>
                     <div className="ww-story-header-actions flex items-center gap-4">
-                        {!isStoryAuthor && <button aria-label={currentUser ? "Report this book" : "Sign in to report this book"} onClick={() => currentUser ? setIsReportModalOpen(true) : signInFromActiveStoryTab()} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">{currentUser ? 'Report' : 'Sign in to report'}</button>}
+                        {!isStoryAuthor && <button ref={node => { storySignInActions.current['report-header'] = node; }} aria-label={currentUser ? "Report this book" : "Sign in to report this book"} onClick={event => {
+                            if (currentUser) { setIsReportModalOpen(true); return; }
+                            rememberStorySignIn(event, 'report-header');
+                            signInFromActiveStoryTab();
+                        }} className="ww-story-report text-xs font-semibold text-gray-500 hover:text-danger">{currentUser ? 'Report' : 'Sign in to report'}</button>}
                         {canShareStory && <button className="ww-story-header-icon" aria-label="Share this book" aria-haspopup="dialog" aria-controls={isShareModalOpen ? "story-share-dialog" : undefined} onClick={() => setIsShareModalOpen(true)}>
                             <ShareIcon className="w-6 h-6 text-gray-400 dark:text-gray-500 hover:text-accent dark:hover:text-accent transition-colors" />
                         </button>}
