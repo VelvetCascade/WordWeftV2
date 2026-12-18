@@ -1332,6 +1332,8 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 || (canVerifyChapterOrder && searchedChapterNumber === index + 1));
     const chapterStatusUnavailable = (chapter: Chapter) => chapter.status !== 'draft' && chapter.status !== 'published' && chapter.status !== 'scheduled';
     const visibleChapters = chapterFilter === 'all' ? chaptersMatchingSearch : chaptersMatchingSearch.filter(chapter => chapterFilter === 'unknown' ? chapterStatusUnavailable(chapter) : chapter.status === chapterFilter);
+    const firstSearchResultAddress = typeof visibleChapters[0]?.id === 'string' ? visibleChapters[0].id.trim() : '';
+    const firstSearchResultCanOpen = !!firstSearchResultAddress && !duplicateChapterAddresses.has(firstSearchResultAddress);
     const chapterTitleKey = (chapter: Chapter, index: number) => chapterRowTitle(chapter, index, false).normalize('NFC').toLowerCase();
     const chapterTitleCounts = new Map<string, number>();
     if (canVerifyChapterOrder) {
@@ -1959,8 +1961,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 }
                                 if ((event.key !== 'Enter' && event.key !== 'ArrowDown') || !chapterSearch.trim() || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composingChapterSearch.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 const section = event.currentTarget.closest('section');
-                                const chapter = section?.querySelector<HTMLAnchorElement>('.ww-manage-chapter-list a[href$="/edit"]')
-                                    ?? section?.querySelector<HTMLElement>('.ww-manage-chapter-list [data-unopenable-chapter-result]');
+                                const chapter = section?.querySelector<HTMLElement>('.ww-manage-chapter-list :is([data-studio-chapter-link], [data-unopenable-chapter-result])');
                                 const destination = chapter ?? (event.key === 'Enter' ? chapterSearchEmptyHeading.current : null);
                                 if (!destination) return;
                                 event.preventDefault();
@@ -1992,9 +1993,9 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                                 ? `${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`
                                 : `${visibleChapters.length.toLocaleString()} of ${book.chapters.length.toLocaleString()} ${book.chapters.length === 1 ? 'chapter' : 'chapters'}`}{chapterRosterIncomplete ? ' shown' : ''}</span></div>}
                         {chapterSearchPasteWarning && <p id="studio-chapter-paste-limit" role="status" className="ww-planning-help">Nothing was pasted. Chapter search supports up to {chapterSearchLimit.toLocaleString()} characters.</p>}
-                        {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">{visibleChapters.some(chapter => typeof chapter.id === 'string' && chapter.id.trim())
+                        {chapterSearch.trim() && visibleChapters.length > 0 && <p id="studio-chapter-search-keys" className="ww-planning-help">{firstSearchResultCanOpen
                             ? 'Press Enter or Down Arrow to focus the first matching chapter.'
-                            : 'Matching chapters don’t have an editor address yet. Press Enter or Down Arrow to see the first match.'}</p>}
+                            : 'The first match can’t open in the editor. Press Enter or Down Arrow to see why.'}</p>}
                         {chapterOrderNotice?.bookId === bookId && <div className="ww-planning-help mb-3">
                             {visibleChapters.some(chapter => chapter.id === chapterOrderNotice.chapterId) ? <button type="button" className="ww-studio-text-link min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
                                 const destination = document.getElementById(`studio-chapter-title-${encodeURIComponent(chapterOrderNotice.chapterId)}`);

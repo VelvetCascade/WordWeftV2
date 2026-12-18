@@ -505,7 +505,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         const selected = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
                         const overLimit = field.value.length - selected + text.length > field.maxLength;
                         setFullNamePasteBlocked(overLimit);
-                        if (overLimit) event.preventDefault();
+                        if (overLimit) {
+                          event.preventDefault();
+                          revealFoundingFormFeedback(field, 'fw-fullName-paste');
+                        }
                       }} />{blankText('fullName')}{fullNamePasteBlocked && <span id="fw-fullName-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use { (120).toLocaleString() } characters or fewer for your full name.</span>}</label>
                     <label className="fw-field">Pen name <small>Optional</small><input dir="auto" maxLength={120} value={form.penName}
                       aria-describedby={penNamePasteBlocked ? 'fw-pen-name-paste' : undefined}

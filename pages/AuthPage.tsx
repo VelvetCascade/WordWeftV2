@@ -324,8 +324,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     const resetFocusTrigger = useRef<Element | null>(null);
     const resetRetryTrigger = useRef<HTMLElement | null>(null);
     const focusAuthEntry = useRef<'forgot' | 'login' | 'signup' | null>(null);
+    const revealReceiptReturn = useRef(false);
     const revealAuthEntry = useRef<'forgot' | 'login' | 'signup' | null>(null);
     useEffect(() => {
+        if (view === 'login' && revealReceiptReturn.current) {
+            revealReceiptReturn.current = false;
+            const frame = requestAnimationFrame(() => {
+                const heading = confirmationHeading.current;
+                if (!heading) return;
+                const box = heading.getBoundingClientRect();
+                const viewport = window.visualViewport;
+                const top = viewport?.offsetTop ?? 0;
+                const height = viewport?.height ?? window.innerHeight;
+                if (box.top < top || box.bottom > top + height) heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+            });
+            return () => cancelAnimationFrame(frame);
+        }
         if (view === focusAuthEntry.current) {
             focusAuthEntry.current = null;
             confirmationHeading.current?.focus();
@@ -1230,6 +1244,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                     </form>}
                     {view === 'forgot' && resetRequested && <button type="button" disabled={isLoading} onClick={event => {
                         if (event.detail === 0) focusAuthEntry.current = 'login';
+                        else revealReceiptReturn.current = true;
                         resetForm('login');
                     }} className="mt-4 inline-flex !min-h-[44px] items-center rounded text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">Return to sign in</button>}
                      {view === 'otp' && <p id="otp-email-destination" className="ww-account-private-note">{verificationCompletedElsewhere ? <><bdi dir="ltr">{email}</bdi> is verified.</> : <>Check <bdi dir="ltr">{email}</bdi> for the code. Your email stays private.</>}</p>}

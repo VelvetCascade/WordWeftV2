@@ -83,6 +83,30 @@ export const SpoilerReveal: React.FC<{ children: React.ReactNode }> = ({ childre
                 e.stopPropagation();
                 change(!revealed, document.activeElement === e.currentTarget);
             }}
+            onFocus={event => {
+                const trigger = event.currentTarget;
+                if (revealed || event.target !== trigger || !trigger.matches(':focus-visible')
+                    || !trigger.closest('.reader-experience:not(.ww-reading-preview-canvas)')) return;
+                requestAnimationFrame(() => {
+                    if (document.activeElement !== trigger || trigger.dataset.revealed !== 'false') return;
+                    const reader = trigger.closest('.reader-experience');
+                    const dock = reader?.querySelector<HTMLElement>('.reader-dock');
+                    const header = reader?.querySelector<HTMLElement>('.reader-header');
+                    const visible = (control: HTMLElement | null | undefined) =>
+                        !!control?.getClientRects().length && getComputedStyle(control).visibility === 'visible';
+                    const dockBox = visible(dock) ? dock?.getBoundingClientRect() : undefined;
+                    const headerBox = visible(header) ? header?.getBoundingClientRect() : undefined;
+                    // Multiline spoilers have several boxes. Reveal the first
+                    // line only, without jumping past a long hidden passage.
+                    const line = trigger.getClientRects()[0];
+                    if (!line) return;
+                    const top = Math.max(window.visualViewport?.offsetTop ?? 0, headerBox?.bottom ?? 0);
+                    const dockOverlaps = dockBox && line.right > dockBox.left && line.left < dockBox.right;
+                    const bottom = dockOverlaps ? dockBox.top : (window.visualViewport?.height ?? window.innerHeight) + (window.visualViewport?.offsetTop ?? 0);
+                    const shift = line.top < top ? line.top - top - 8 : line.bottom > bottom ? line.bottom - bottom + 8 : 0;
+                    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+                });
+            }}
             role={revealed ? undefined : 'button'}
             tabIndex={revealed ? undefined : 0}
             onKeyDown={(e) => {

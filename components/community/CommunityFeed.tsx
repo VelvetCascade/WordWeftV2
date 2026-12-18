@@ -9,7 +9,15 @@ import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../../ut
 
 const MAX_RESTORED_COMMUNITY_PAGES = 12;
 const postKeyFromHref = (href: string) => /^\/community\/post\/([^/?#]+)(?:[?#]|$)/.exec(href)?.[1];
-const findReturnedPostLink = (element: HTMLDivElement | null, opened: { href: string; title: boolean; menu?: boolean }) => {
+type FeedReturnLink = { href: string; title: boolean; menu?: boolean; circleOrigin?: string };
+const returnedPostKey = (opened: FeedReturnLink) => opened.circleOrigin || postKeyFromHref(opened.href);
+const findReturnedPostLink = (element: HTMLDivElement | null, opened: FeedReturnLink) => {
+  if (opened.circleOrigin) {
+    const source = Array.from(element?.querySelectorAll<HTMLElement>('[data-community-post-key]') ?? [])
+      .find(candidate => candidate.dataset.communityPostKey === opened.circleOrigin);
+    return Array.from(source?.querySelectorAll<HTMLAnchorElement>('.community-post-meta a') ?? [])
+      .find(candidate => candidate.getAttribute('href') === opened.href);
+  }
   const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
   const link = opened.menu === true ? undefined : Array.from(element?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
     .find(candidate => candidate.getAttribute('href') === opened.href);
@@ -156,12 +164,15 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const rememberPostReturn = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!journeyKey || event.defaultPrevented || event.button !== 0
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
-    const link = event.target.closest<HTMLAnchorElement>('.community-post-title a, .community-post-actions a, .community-post-menu a');
+    const link = event.target.closest<HTMLAnchorElement>('.community-post-title a, .community-post-actions a, .community-post-menu a, .community-post-meta a');
     const href = link?.getAttribute('href');
     const entryId = readHistoryState().wordWeftEntryId;
-    if (!link || !href?.startsWith('/community/post/') || !entryId) return;
+    if (!link || !href || href === entryPath || !entryId) return;
+    const circleOrigin = href.startsWith('/community/circle/')
+      ? link.closest<HTMLElement>('[data-community-post-key]')?.dataset.communityPostKey : undefined;
+    if (!href.startsWith('/community/post/') && !circleOrigin) return;
     updateHistoryState({ wordWeftCommunityPostReturn: {
-      journeyKey, entryId, href, title: !!link.closest('.community-post-title'), menu: !!link.closest('.community-post-menu'),
+      journeyKey, entryId, href, circleOrigin, title: !!link.closest('.community-post-title'), menu: !!link.closest('.community-post-menu'),
       keyboard: event.detail === 0 && document.activeElement === link,
     } });
     flushHistoryState();
@@ -178,10 +189,10 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
       updateHistoryState({ wordWeftCommunityPostReturn: undefined });
       const active = document.activeElement;
       if (active !== document.body && active?.id !== 'main-content') return;
-      const postKey = postKeyFromHref(opened.href);
+      const postKey = returnedPostKey(opened);
       const target = findReturnedPostLink(feed.current, opened);
       if (!target) {
-        if (postKey && !posts.some(post => encodeURIComponent(post.id) === postKey)) {
+        if (!opened.circleOrigin && postKey && !posts.some(post => encodeURIComponent(post.id) === postKey)) {
           setReturnedPostNotice({ journey: journeyKey, postKey, keyboard: opened.keyboard !== false });
         }
         return;
@@ -214,7 +225,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     const opened = entry.wordWeftCommunityPostReturn;
     const postHref = isCurrentHistoryTraversal() && journeyKey && opened?.journeyKey === journeyKey &&
       opened.entryId === entry.wordWeftEntryId && typeof opened.href === 'string'
-      ? postKeyFromHref(opened.href) : undefined;
+      ? returnedPostKey(opened) : undefined;
     const recover = async () => {
       let items: CommunityPost[] = [], next: string | null = null, count = 0;
       const seenCursors = new Set<string>();
