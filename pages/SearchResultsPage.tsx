@@ -93,6 +93,12 @@ function mergeSearchPage<T extends { id: string }>(previous: T[], incoming: T[])
     })];
 }
 
+function canCheckUnconfirmedSearchPage(section: SearchSection<unknown> | undefined, page: number) {
+    const reported = Number.isSafeInteger(section?.total) ? section?.total : section?.earlierReportedTotal;
+    return Boolean(section?.items.length && (!Number.isSafeInteger(section.totalPages) || section.totalPages <= page)
+        && typeof reported === 'number' && Number.isSafeInteger(reported) && reported > section.items.length);
+}
+
 function appendSearchSection<T extends { id: string }>(previous: SearchSection<T> | undefined, incoming: SearchSection<T>): SearchSection<T> {
     // If the latest page omits pagination details, keep just enough earlier
     // evidence for a manual check. Do not display it as the current total.
@@ -191,7 +197,10 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
             if (page === 0) {
                 const restore = restorePageRef.current;
                 restorePageRef.current = 0;
-                while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && ((data.books?.totalPages || 0) > loadedPage + 1 || (data.authors?.totalPages || 0) > loadedPage + 1)) {
+                const mayReplayVisitedPage = () => (data.books?.totalPages || 0) > loadedPage + 1
+                    || (data.authors?.totalPages || 0) > loadedPage + 1
+                    || (tab !== 'all' && canCheckUnconfirmedSearchPage(tab === 'books' ? data.books : data.authors, loadedPage));
+                while (loadedPage < restore && requestGateRef.current.isLatest(requestId) && mayReplayVisitedPage()) {
                     try {
                         const next = await loadSearchPage(q, tab, loadedPage + 1);
                         if (data.books && next.books) data.books = appendSearchSection(data.books, next.books);
@@ -362,9 +371,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
         loadedScopes.current.viewerId === viewerId && loadedScopes.current.query === query.trim());
     const isResultEndUnconfirmed = !!currentSection?.items.length && (
         !Number.isSafeInteger(currentSection.totalPages) || currentSection.totalPages <= currentPage);
-    const totalForNextCheck = Number.isSafeInteger(currentSection?.total) ? currentSection?.total : currentSection?.earlierReportedTotal;
-    const canCheckForMore = !!currentSection && isResultEndUnconfirmed && typeof totalForNextCheck === 'number'
-        && Number.isSafeInteger(totalForNextCheck) && totalForNextCheck > currentSection.items.length;
+    const canCheckForMore = canCheckUnconfirmedSearchPage(currentSection, currentPage);
     const finalCountMismatch = !!currentSection && !hasMore && !isResultEndUnconfirmed && currentSection.page === currentPage
         && Number.isSafeInteger(currentSection.total) && currentSection.total > currentSection.items.length;
     const bookPreview = previewWithReturnedResult(bookResults, BOOK_PREVIEW_LIMIT, returnedPreviewResult?.kind === 'story' ? returnedPreviewResult.id : undefined);

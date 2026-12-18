@@ -1328,6 +1328,25 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const keyboardNavigationRef = useRef(false);
     const quietKeyboardReveal = useRef(false);
     const contentRef = useRef<HTMLDivElement>(null);
+    const [wideWidthStillFitted, setWideWidthStillFitted] = useState(false);
+    useLayoutEffect(() => {
+        const page = contentRef.current;
+        if (!isSettingsPanelVisible || !page || readerWidth !== 'wide' || readerWidthFitsViewport) {
+            setWideWidthStillFitted(false);
+            return;
+        }
+        // Standard is capped at 740px in reader-v2.css. When even Wide
+        // renders no wider than that, the two settings cannot look different.
+        const measure = () => setWideWidthStillFitted(page.getBoundingClientRect().width <= 740);
+        measure();
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', measure);
+            return () => window.removeEventListener('resize', measure);
+        }
+        const observer = new ResizeObserver(measure);
+        observer.observe(page);
+        return () => observer.disconnect();
+    }, [isSettingsPanelVisible, readerWidth, readerWidthFitsViewport, chapterContent?.chapterId, isChapterLoading]);
     const moodContentRef = useRef<HTMLDivElement>(null);
     const saveProgressTimeoutRef = useRef<number | null>(null);
     const hasRecordedView = useRef<string | null>(null);
@@ -4524,7 +4543,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div className="reader-setting-group">
                         <label>Page width</label>
                         <div ref={readerWidthOptions} className="reader-segmented reader-width-options focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="group" aria-label="Page width" tabIndex={readerWidthFitsViewport ? 0 : undefined}
-                            aria-describedby={readerWidthFitsViewport ? 'reader-width-fitted' : undefined}>
+                            aria-describedby={readerWidthFitsViewport ? 'reader-width-fitted' : wideWidthStillFitted ? 'reader-width-wide-fitted' : undefined}>
                             {(['narrow', 'standard', 'wide'] as const).map(width => <button key={width} type="button"
                                 onClick={() => changeAppearance(() => setReaderWidth(width))} disabled={readerWidthFitsViewport}
                                 aria-pressed={readerWidth === width} className={`${readerWidth === width ? 'active' : ''} disabled:cursor-not-allowed disabled:opacity-50`}>
@@ -4532,6 +4551,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             </button>)}
                         </div>
                         {readerWidthFitsViewport && <p id="reader-width-fitted">This page fits your screen. Saved width: {readerWidth.charAt(0).toUpperCase() + readerWidth.slice(1)}. It applies on wider screens.</p>}
+                        {!readerWidthFitsViewport && wideWidthStillFitted && <p id="reader-width-wide-fitted" role="status">Wide is selected. This page fits your screen, so it looks the same as Standard here.</p>}
                     </div>
                     <div className="reader-setting-group reader-setting-group-wide">
                         <label>Line spacing</label>

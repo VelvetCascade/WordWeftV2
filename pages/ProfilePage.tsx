@@ -20,7 +20,7 @@ import { AuthorShareModal } from '../components/AuthorShareModal';
 import { ConnectionsModal } from '../components/ConnectionsModal';
 import { ResilientImage } from '../components/ResilientImage';
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { readOptionalValue } from '../utils/optionalStorage';
 import { countLabel, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import * as api from '../api/client';
@@ -150,6 +150,39 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const [loadAttempt, setLoadAttempt] = useState(0);
     const portfolioHeading = useRef<HTMLHeadingElement>(null);
     const portfolioRetryButton = useRef<HTMLButtonElement>(null);
+    const ownPublishedGrid = useRef<HTMLDivElement>(null);
+    const ownProfileHeading = useRef<HTMLHeadingElement>(null);
+    const rememberOwnPublishedStory = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.detail !== 0 || event.altKey || event.ctrlKey
+            || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
+        const link = event.target.closest<HTMLAnchorElement>('h3 a[href^="/book/"]');
+        const href = link?.getAttribute('href');
+        const entryId = readHistoryState().wordWeftEntryId;
+        if (!link || !href || !entryId || document.activeElement !== link) return;
+        updateHistoryState({ wordWeftOwnPublishedReturn: { viewerId: user.id, entryId, href } });
+        flushHistoryState();
+    };
+    useEffect(() => {
+        if (portfolioLoading || window.location.pathname !== '/profile' || !isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        const saved = state.wordWeftOwnPublishedReturn;
+        if (!saved || saved.viewerId !== user.id || saved.entryId !== state.wordWeftEntryId) return;
+        const frame = requestAnimationFrame(() => {
+            updateHistoryState({ wordWeftOwnPublishedReturn: undefined });
+            const active = document.activeElement;
+            if (active !== document.body && active !== ownProfileHeading.current && active?.id !== 'main-content') return;
+            const target = Array.from(ownPublishedGrid.current?.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]') ?? [])
+                .find(link => link.getAttribute('href') === saved.href) ?? portfolioHeading.current;
+            if (!target) return;
+            target.focus({ preventScroll: true });
+            const box = target.getBoundingClientRect();
+            const top = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 68;
+            const dock = document.querySelector('.v2-bottom-nav');
+            const bottom = dock?.getClientRects().length ? dock.getBoundingClientRect().top : window.innerHeight;
+            if (box.top < top || box.bottom > bottom) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [portfolioLoading, user.id]);
     const retryOwner = useRef<string | null>(null);
     const readingHeading = useRef<HTMLHeadingElement>(null);
     const readerRetryButton = useRef<HTMLButtonElement>(null);
@@ -309,7 +342,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                         <div className="ww-profile-info w-full flex-1">
                             <div className="flex flex-col gap-5 md:flex-row md:justify-between">
                                 <div className="min-w-0">
-                                    <h1 dir="auto" className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{profileName}</h1>
+                                    <h1 ref={ownProfileHeading} dir="auto" className="mb-2 break-words font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich">{profileName}</h1>
                                     <p dir="auto" className="max-w-2xl whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext] text-lg leading-relaxed text-text-body dark:text-dark-text-body">{bio || 'Tell readers what you write and what keeps you turning pages.'}</p>
                                     <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-gray-500 dark:text-gray-400">
                                         {joinedDateLabel && joinedMonth && <p>Joined <time dateTime={joinedMonth}>{joinedDateLabel}</time></p>}
@@ -373,7 +406,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     </div>}
                     {portfolioLoading ? <p role="status" className="py-8 text-sm">{writtenBooks.length ? 'Checking for more published stories. Previously loaded stories are still shown below.' : 'Loading your published work…'}</p>
                     : profileLoadError ? <div role="alert" className="rounded-xl border border-danger/30 px-4 py-3 text-sm text-danger"><p id="your-profile-portfolio-error">{writtenBooks.length ? 'Couldn’t refresh your published stories. Previously loaded stories are still shown below.' : profileLoadError}</p><button ref={portfolioRetryButton} type="button" aria-describedby="your-profile-portfolio-error" className="min-h-11 font-bold underline" onClick={retryPortfolio}>Retry published work</button></div> : null}
-                    {writtenBooks.length > 0 ? <div className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} mobileGenreBelowCover coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : portfolioLoading || profileLoadError ? null : hasPublishedOutsidePortfolio ? <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>No published stories are shown here.</h3><p>Some of your published work is outside this view. You can find all of your work in Studio.</p><a className="ww-profile-action-link" href="/write?view=stories">Open writer studio</a></div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
+                    {writtenBooks.length > 0 ? <div ref={ownPublishedGrid} onClickCapture={rememberOwnPublishedStory} className="ww-account-story-grid grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">{writtenBooks.map(book => <BookCard key={book.id} book={book} mobileGenreBelowCover coverTabStop={false} onClick={() => { window.location.hash = `/book/${book.id}`; }} />)}</div> : portfolioLoading || profileLoadError ? null : hasPublishedOutsidePortfolio ? <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>No published stories are shown here.</h3><p>Some of your published work is outside this view. You can find all of your work in Studio.</p><a className="ww-profile-action-link" href="/write?view=stories">Open writer studio</a></div> : <div className="ww-profile-empty"><BookOpenIcon className="h-11 w-11" /><h3>{hasPrivateDrafts ? 'Your drafts are still private.' : 'Your portfolio is ready for its first story.'}</h3><p>{hasPrivateDrafts ? 'You can return to them in Studio. They won’t appear on your public profile until you publish.' : 'Publish a story and it will appear here automatically.'}</p><a className="ww-profile-action-link" href={hasPrivateDrafts ? "/write?view=stories" : "/write"}>{hasPrivateDrafts ? 'Find your drafts in Studio' : 'Open writer studio'}</a></div>}
                 </section>}
             </div>
 
