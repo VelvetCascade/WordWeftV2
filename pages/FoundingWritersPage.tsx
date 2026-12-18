@@ -411,7 +411,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
               event.preventDefault();
               closeProgramDetails(event.currentTarget);
             }}>
-            <summary id="founding-program-details">Read before applying <ChevronDown size={18} /></summary>
+            <summary id="founding-program-details" className={staticOnly ? "scroll-mt-24 focus-visible:outline focus-visible:outline-2" : undefined}>Read before applying <ChevronDown size={18} /></summary>
 
             <section className="fw-program-block">
               <h3>What WordWeft is building</h3>
@@ -463,9 +463,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
               <h3>Promotion of accepted stories</h3>
               <p>WordWeft may feature selected books, excerpts, story descriptions or covers on the platform and WordWeft social channels to introduce writers and stories to readers. The writer keeps ownership. If you have a concern about a particular promotional use, contact us so we can discuss it.</p>
             </section>
-            {!staticOnly && <div className="fw-program-block">
-              <button type="button" className="fw-secondary-button min-h-11" onClick={event => closeProgramDetails(event.currentTarget.closest('details'))}>Close program details</button>
-            </div>}
+            <div className="fw-program-block">
+              {staticOnly
+                ? <a href="#founding-program-details" className="fw-secondary-button min-h-11">Back to program summary</a>
+                : <button type="button" className="fw-secondary-button min-h-11" onClick={event => closeProgramDetails(event.currentTarget.closest('details'))}>Close program details</button>}
+            </div>
             </details>
           </div>
         </section>

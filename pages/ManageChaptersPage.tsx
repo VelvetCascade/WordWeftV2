@@ -89,6 +89,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
         : typeof rawBookTags === 'string' ? rawBookTags.split(/[,،，、]/u).map(tag => tag.trim()).filter(Boolean) : [];
     const savedStoryTagsText = savedStoryTags.join(', ');
     const [tags, setTags] = useState(savedStoryTagsText);
+    const [showAllTagPreviews, setShowAllTagPreviews] = useState(false);
+    const firstExpandedTag = useRef<HTMLLIElement>(null);
+    const tagPreviewLimit = 8;
     const [coverUrl, setCoverUrl] = useState(book.coverUrl);
     const [coverFileId, setCoverFileId] = useState<string | null>(book.coverFileId || null);
     const savedCategory = typeof book.category === 'string' ? book.category.trim() : '';
@@ -173,6 +176,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             setSummary(book.summary || '');
             setSummaryPasteWarning(0);
             setTags(savedStoryTagsText);
+            setShowAllTagPreviews(false);
             setDiscardDestination(null);
             setCoverUrl(book.coverUrl);
             setCoverFileId(book.coverFileId || null);
@@ -389,7 +393,19 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             <p id="story-details-tags-help" className="mt-1 text-xs text-text-body dark:text-dark-text-body">Separate tags with commas.</p>
                             {parsedTags.length > 0 && <div className="mt-2">
                                 <p id="story-details-tags-count" role="status" className="text-xs text-text-body dark:text-dark-text-body">{parsedTags.length.toLocaleString()} {parsedTags.length === 1 ? 'tag' : 'tags'} ready to save</p>
-                                <ul aria-label="Tag preview" className="mt-1 flex list-none flex-wrap gap-1.5 p-0">{parsedTags.map((tag, index) => <li key={index} className="max-w-full rounded-full border px-2 py-1 text-xs [overflow-wrap:anywhere]"><bdi dir="auto">{tag}</bdi></li>)}</ul>
+                                <ul id="story-details-tag-preview" aria-label="Tag preview" className="mt-1 flex list-none flex-wrap gap-1.5 p-0">{(showAllTagPreviews ? parsedTags : parsedTags.slice(0, tagPreviewLimit)).map((tag, index) => <li key={index} ref={index === tagPreviewLimit ? firstExpandedTag : undefined} tabIndex={index === tagPreviewLimit ? -1 : undefined} className="max-w-full rounded-full border px-2 py-1 text-xs [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2"><bdi dir="auto">{tag}</bdi></li>)}</ul>
+                                {parsedTags.length > tagPreviewLimit && <button type="button" className="mt-1 min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2" aria-expanded={showAllTagPreviews} aria-controls="story-details-tag-preview" onClick={event => {
+                                    const expand = !showAllTagPreviews;
+                                    const trigger = event.currentTarget;
+                                    const keyboard = event.detail === 0 && document.activeElement === trigger;
+                                    setShowAllTagPreviews(expand);
+                                    if (keyboard) requestAnimationFrame(() => {
+                                        if (!trigger.isConnected || document.activeElement !== trigger) return;
+                                        const target = expand ? firstExpandedTag.current : trigger;
+                                        target?.focus({ preventScroll: true });
+                                        target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                                    });
+                                }}>{showAllTagPreviews ? 'Show fewer tags' : `Show all ${parsedTags.length.toLocaleString()} tags`}</button>}
                             </div>}
                         </div>
                         <div>

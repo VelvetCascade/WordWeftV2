@@ -2,7 +2,7 @@ import { revealReaderBlock } from '../utils/revealReaderBlock';
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 /** Keep the author's line breaks, but make clipped code discoverable and reachable. */
-export function ReaderCodeBlock({ children, className, tabIndex, style, ...props }: React.HTMLAttributes<HTMLPreElement>) {
+export function ReaderCodeBlock({ children, className, tabIndex, style, lineKind = 'code', ...props }: React.HTMLAttributes<HTMLPreElement> & { lineKind?: 'code' | 'text' }) {
     const blockRef = useRef<HTMLPreElement>(null);
     const wrapToggle = useRef<HTMLButtonElement>(null);
     const jumpControls = useRef<HTMLDivElement>(null);
@@ -47,9 +47,9 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
     };
     const describedBy = [props['aria-describedby'], scrollable ? hintId : null].filter(Boolean).join(' ') || undefined;
     return <>
-        {scrollable && <p id={hintId} className="reader-table-scroll-hint">Scroll sideways to see the rest of the code. With the code focused, Home and End jump to either edge.</p>}
-        {scrollable && !wrapped && <div ref={jumpControls} className="flex flex-wrap gap-x-3" role="group" aria-label="Jump within code">
-            {[false, true].map(end => <button key={String(end)} type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" aria-controls={blockId} onClick={goToCodeEdge(end)}>{end ? 'End of code lines' : 'Start of code lines'}</button>)}
+        {scrollable && <p id={hintId} className="reader-table-scroll-hint">Scroll sideways to see the rest of the {lineKind}. With the {lineKind} focused, Home and End jump to either edge.</p>}
+        {scrollable && !wrapped && <div ref={jumpControls} className="flex flex-wrap gap-x-3" role="group" aria-label={`Jump within ${lineKind}`}>
+            {[false, true].map(end => <button key={String(end)} type="button" className="min-h-11 px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" aria-controls={blockId} onClick={goToCodeEdge(end)}>{`${end ? 'End' : 'Start'} of ${lineKind} lines`}</button>)}
         </div>}
         {(scrollable || wrapped) && <button ref={wrapToggle} type="button" aria-pressed={wrapped} aria-describedby={wrapped ? wrapNoteId : undefined} aria-controls={blockId}
             className="inline-flex min-h-11 items-center rounded-sm px-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
@@ -74,7 +74,7 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, ...props
                     else if (keyboard && document.activeElement === block) revealReaderBlock(block);
                 });
             }}>
-            {wrapped && <span className="mr-1 font-bold" aria-hidden="true">✓</span>}Wrap long code lines
+            {wrapped && <span className="mr-1 font-bold" aria-hidden="true">✓</span>}Wrap long {lineKind} lines
         </button>}
         {wrapped && <p id={wrapNoteId} className="reader-table-scroll-hint [@media(max-height:420px)]:sr-only">Wrapped for reading only. The original line breaks are unchanged.</p>}
         <pre {...props} dir={props.dir ?? 'ltr'} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex ?? -1} aria-describedby={describedBy} onKeyDown={event => {

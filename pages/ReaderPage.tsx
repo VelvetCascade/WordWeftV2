@@ -3760,10 +3760,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 }
                 // Preserved verse and letters can use HTML's natural text direction.
                 // Code keeps its existing left-to-right default unless the author set one.
-                if (domNode.name === 'pre' && !blockProps.dir && !blockProps.style?.direction
+                const preformattedProse = domNode.name === 'pre'
                     && !domNode.attribs['data-language']
                     && !/(?:^|\s)(?:language-|lang-|code-block(?:\s|$)|hljs(?:\s|$)|shiki(?:\s|$))/.test(domNode.attribs.class ?? '')
-                    && !domNode.children.some((child: DOMNode) => child.type === 'tag' && child.name === 'code')) {
+                    && !domNode.children.some((child: DOMNode) => child.type === 'tag' && child.name === 'code');
+                if (preformattedProse && !blockProps.dir && !blockProps.style?.direction) {
                     blockProps.dir = 'auto';
                 }
                 // Set directions on prose, not the surrounding controls. An
@@ -3811,7 +3812,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     >
                         {React.createElement(
                             domNode.name === 'pre' ? ReaderCodeBlock : domNode.name,
-                            { ...blockProps, className: `${blockProps.className || ''} relative z-10` },
+                            { ...blockProps, ...(preformattedProse ? { lineKind: 'text' } : {}),
+                                className: `${blockProps.className || ''} relative z-10` },
                             domToReact(domNode.children, parseOptions)
                         )}
                         {chapterContent.access === 'FULL' ? (
