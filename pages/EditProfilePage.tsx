@@ -904,7 +904,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     updateHistoryState({ wordWeftSettings: undefined });
     goBackOrReplace('/profile');
   };
-  const settingsExitBusy = isSaving || isAvatarUploading;
+  const settingsExitBusy = isSaving || isAvatarUploading || isPasswordSaving;
   const handleCancel = () => {
     if (settingsExitBusy) return;
     if (profileDirty || preferencesDirty || visibilityDirty) { setConfirmCancelSettings(true); return; }
@@ -936,7 +936,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             aria-label={backLabel}
             title={settingsExitBusy ? undefined : backLabel}
             aria-disabled={settingsExitBusy || undefined}
-            aria-describedby={settingsExitBusy ? "settings-exit-pending" : undefined}
+            aria-describedby={isPasswordSaving ? "settings-password-section-pending" : settingsExitBusy ? "settings-exit-pending" : undefined}
             className="group/back relative shrink-0 p-2 aria-disabled:cursor-wait aria-disabled:opacity-60 rounded-full hover:bg-gray-200 dark:hover:bg-dark-surface-alt transition-colors"
           >
             <ArrowLeftIcon aria-hidden="true" className="w-6 h-6" />
@@ -946,12 +946,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         </div>
         <p className="ml-14 mb-7 text-sm text-text-body dark:text-dark-text-body">{activeSection === 'profile' ? 'Choose how you appear to readers and writers.' : activeSection === 'preferences' ? 'Choose the stories you find and the content you see.' : 'Manage sign-in details and account access.'}</p>
 
-          {settingsExitBusy && <p id="settings-exit-pending" role="status" className="mb-4 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">{isSaving ? 'Saving settings. You can go back once the save finishes.' : 'Uploading your profile photo. You can go back once the upload finishes.'}</p>}
+          {(isSaving || isAvatarUploading) && <p id="settings-exit-pending" role="status" className="mb-4 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">{isSaving ? 'Saving settings. You can go back once the save finishes.' : 'Uploading your profile photo. You can go back once the upload finishes.'}</p>}
           {otherUnsavedSections.length > 0 && <p role="status" className="ww-settings-other-unsaved mb-5 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">
             <strong>Unsaved changes in {otherUnsavedSections.join(' and ')}.</strong>{' '}Saving in this section won’t save those edits.
           </p>}
 
-        {isPasswordSaving && <p id="settings-password-section-pending" className="mb-4 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">You can switch settings sections once the password update finishes.</p>}
+        {isPasswordSaving && <p id="settings-password-section-pending" role="status" className="mb-4 rounded-lg border border-border bg-surface-alt px-4 py-3 text-sm text-text-body dark:border-dark-border dark:bg-dark-surface-alt dark:text-dark-text-body">Updating your password. You can go back or switch sections once the update finishes.</p>}
         <div className="ww-settings-layout" data-section={activeSection}>
           <nav ref={settingsShortcuts} className="ww-settings-nav" aria-label="Profile settings">
             {([

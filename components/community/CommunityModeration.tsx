@@ -73,6 +73,12 @@ export const CommunityModeration = () => {
   }, [retrying, loading, queueError]);
   const [selection, setSelection] = useState<{ report: ModerationReport; resolution: 'DISMISS' | 'REMOVE' } | null>(null);
   const [reason, setReason] = useState('');
+  const [discardReason, setDiscardReason] = useState(false);
+  const keepReasonButton = useRef<HTMLButtonElement>(null);
+  const reasonField = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (discardReason) keepReasonButton.current?.focus();
+  }, [discardReason]);
   const [reasonPasteWarning, setReasonPasteWarning] = useState(0);
   const reasonLimitId = useId();
   const reasonLabelId = useId();
@@ -95,9 +101,19 @@ export const CommunityModeration = () => {
     setPartialQueue(readable.length !== value.length);
     setReports(readable);
   }).catch(err => { if (!controller.signal.aborted) setQueueError(communityError(err)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); }); return () => controller.abort(); }, [retry]);
-  const closeDecision = () => { setSelection(null); setDecisionError(''); };
+  const closeDecision = () => { setSelection(null); setDecisionError(''); setDiscardReason(false); };
+  const keepReason = () => {
+    setDiscardReason(false);
+    requestAnimationFrame(() => reasonField.current?.focus());
+  };
+  const requestCloseDecision = () => {
+    if (pending) return;
+    if (discardReason) keepReason();
+    else if (reason.trim()) setDiscardReason(true);
+    else closeDecision();
+  };
   const resolve = async (event: React.FormEvent) => {
-    event.preventDefault(); if (!selection || !reason.trim() || pending) return; setPending(true); setDecisionError('');
+    event.preventDefault(); if (!selection || !reason.trim() || pending || discardReason) return; setPending(true); setDecisionError('');
     const keyboard = (event.nativeEvent as SubmitEvent).submitter?.matches(':focus-visible') ?? false;
     try { await api.resolveReport(selection.report.id, selection.resolution, reason.trim()); setReports(previous => previous.filter(report => report.id !== selection.report.id)); setReceipt({ ticket: reportTicket(selection.report), title: reportTitle(selection.report), resolution: selection.resolution, keyboard }); setSelection(null); } catch (err) { setDecisionError(communityError(err)); } finally { setPending(false); }
   };
@@ -118,9 +134,15 @@ export const CommunityModeration = () => {
       onClick={() => { if (!retrying) { setRetrying(true); setLoading(true); setRetry(value => value + 1); } }}>
       {retrying ? 'Trying again…' : 'Try again'}
     </button>
-  </div>}{selection && <CommunityModal title={selection.resolution === 'DISMISS' ? 'Dismiss report' : 'Remove reported content'} onClose={closeDecision} busy={pending}><form className="community-dialog-body" onSubmit={resolve}><p dir="auto" className="text-start [overflow-wrap:anywhere]">{reportTitle(selection.report)}</p>
+  </div>}{selection && <CommunityModal title={selection.resolution === 'DISMISS' ? 'Dismiss report' : 'Remove reported content'} onClose={requestCloseDecision} busy={pending}>{discardReason && <div className="community-dialog-body">
+    <p role="alert">Discard the reason you typed? Discarding it won’t send a moderation decision.</p>
+    <div className="community-dialog-actions">
+      <button ref={keepReasonButton} type="button" className="community-button min-h-11" onClick={keepReason}>Keep editing</button>
+      <button type="button" className="community-button min-h-11" onClick={closeDecision}>Discard reason</button>
+    </div>
+  </div>}<form hidden={discardReason} className="community-dialog-body" onSubmit={resolve}><p dir="auto" className="text-start [overflow-wrap:anywhere]">{reportTitle(selection.report)}</p>
     <p className="community-muted [overflow-wrap:anywhere]">Report ticket: <bdi dir="auto">{reportTicket(selection.report) || 'Unavailable'}</bdi></p>
-    <p className="community-muted">{selection.resolution === 'DISMISS' ? 'Dismiss this report without removing the content.' : 'Remove the reported content and resolve this report.'}</p><label className="community-field"><span id={reasonLabelId}>Resolution reason</span><textarea dir="auto" aria-labelledby={reasonLabelId} required maxLength={reasonLimit} readOnly={pending}
+    <p className="community-muted">{selection.resolution === 'DISMISS' ? 'Dismiss this report without removing the content.' : 'Remove the reported content and resolve this report.'}</p><label className="community-field"><span id={reasonLabelId}>Resolution reason</span><textarea ref={reasonField} dir="auto" aria-labelledby={reasonLabelId} required maxLength={reasonLimit} readOnly={pending}
       aria-describedby={pending ? `${reasonLimitId} community-resolution-pending` : reasonLimitId} value={reason}
       aria-keyshortcuts={reasonPasteWarning > 0 ? 'Escape' : undefined}
       onChange={event => { setReasonPasteWarning(0); setDecisionError(''); setReason(event.target.value); }}
@@ -145,5 +167,5 @@ export const CommunityModeration = () => {
       }} />
       <small id={reasonLimitId} role={reasonPasteWarning ? 'status' : undefined} className={reasonPasteWarning ? 'community-field-error' : 'community-muted'}>
         {reasonPasteWarning ? `Nothing was pasted. Remove ${reasonPasteWarning.toLocaleString()} ${reasonPasteWarning === 1 ? "character" : "characters"} and try again. Press Escape to clear this warning without closing.` : `${reason.length.toLocaleString()} of ${reasonLimit.toLocaleString()} characters`}
-      </small></label>{pending && <p id="community-resolution-pending" className="community-muted" role="status">Sending this reason. You can edit it again if the decision fails.</p>}{decisionError && <p id={decisionErrorId} className="community-error" role="alert">{decisionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={closeDecision}>Cancel</button><button className="community-button primary" aria-describedby={decisionError ? decisionErrorId : pending ? 'community-resolution-pending' : undefined} disabled={!reason.trim()} aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? 'Resolving…' : 'Confirm resolution'}</button></div></form></CommunityModal>}</section>;
+      </small></label>{pending && <p id="community-resolution-pending" className="community-muted" role="status">Sending this reason. You can edit it again if the decision fails.</p>}{decisionError && <p id={decisionErrorId} className="community-error" role="alert">{decisionError}</p>}<div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={requestCloseDecision}>Cancel</button><button className="community-button primary" aria-describedby={decisionError ? decisionErrorId : pending ? 'community-resolution-pending' : undefined} disabled={!reason.trim()} aria-disabled={pending || undefined} aria-busy={pending || undefined}>{pending ? 'Resolving…' : 'Confirm resolution'}</button></div></form></CommunityModal>}</section>;
 };
