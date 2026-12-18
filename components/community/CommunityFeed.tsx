@@ -9,14 +9,19 @@ import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../../ut
 
 const MAX_RESTORED_COMMUNITY_PAGES = 12;
 const postKeyFromHref = (href: string) => /^\/community\/post\/([^/?#]+)(?:[?#]|$)/.exec(href)?.[1];
-type FeedReturnLink = { href: string; title: boolean; menu?: boolean; circleOrigin?: string };
-const returnedPostKey = (opened: FeedReturnLink) => opened.circleOrigin || postKeyFromHref(opened.href);
+type FeedReturnLink = { href: string; title: boolean; menu?: boolean; circleOrigin?: string; attachmentOrigin?: string };
+const returnedPostKey = (opened: FeedReturnLink) => opened.circleOrigin || opened.attachmentOrigin || postKeyFromHref(opened.href);
 const findReturnedPostLink = (element: HTMLDivElement | null, opened: FeedReturnLink) => {
-  if (opened.circleOrigin) {
+  if (opened.circleOrigin || opened.attachmentOrigin) {
     const source = Array.from(element?.querySelectorAll<HTMLElement>('[data-community-post-key]') ?? [])
-      .find(candidate => candidate.dataset.communityPostKey === opened.circleOrigin);
-    return Array.from(source?.querySelectorAll<HTMLAnchorElement>('.community-post-meta a') ?? [])
+      .find(candidate => candidate.dataset.communityPostKey === (opened.circleOrigin || opened.attachmentOrigin));
+    const selector = opened.attachmentOrigin ? 'a.community-book-attachment' : '.community-post-meta a';
+    const link = Array.from(source?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
       .find(candidate => candidate.getAttribute('href') === opened.href);
+    // Returning to a warned attachment never reveals the post; go back to its visible gate.
+    return link ?? (opened.attachmentOrigin
+      ? source?.querySelector<HTMLButtonElement>('.community-warning-gate button[aria-expanded="false"]')
+      : undefined);
   }
   const selector = opened.title ? '.community-post-title a' : '.community-post-actions a';
   const link = opened.menu === true ? undefined : Array.from(element?.querySelectorAll<HTMLAnchorElement>(selector) ?? [])
@@ -171,15 +176,17 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
   const rememberPostReturn = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!journeyKey || event.defaultPrevented || event.button !== 0
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
-    const link = event.target.closest<HTMLAnchorElement>('.community-post-title a, .community-post-actions a, .community-post-menu a, .community-post-meta a');
+    const link = event.target.closest<HTMLAnchorElement>('.community-post-title a, .community-post-actions a, .community-post-menu a, .community-post-meta a, a.community-book-attachment');
     const href = link?.getAttribute('href');
     const entryId = readHistoryState().wordWeftEntryId;
     if (!link || !href || href === entryPath || !entryId) return;
     const circleOrigin = href.startsWith('/community/circle/')
       ? link.closest<HTMLElement>('[data-community-post-key]')?.dataset.communityPostKey : undefined;
-    if (!href.startsWith('/community/post/') && !circleOrigin) return;
+    const attachmentOrigin = link.matches('a.community-book-attachment') && /^\/(?:book|read\/book)\//.test(href)
+      ? link.closest<HTMLElement>('[data-community-post-key]')?.dataset.communityPostKey : undefined;
+    if (!href.startsWith('/community/post/') && !circleOrigin && !attachmentOrigin) return;
     updateHistoryState({ wordWeftCommunityPostReturn: {
-      journeyKey, entryId, href, circleOrigin, title: !!link.closest('.community-post-title'), menu: !!link.closest('.community-post-menu'),
+      journeyKey, entryId, href, circleOrigin, attachmentOrigin, title: !!link.closest('.community-post-title'), menu: !!link.closest('.community-post-menu'),
       keyboard: event.detail === 0 && document.activeElement === link,
     } });
     flushHistoryState();

@@ -358,7 +358,10 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     {canOpenNextPage && <a className="wv-button" rel="next" href={`${route.path}?page=${route.page + 1}`}>Next: page {(route.page + 1).toLocaleString()} <ArrowRight size={16} /></a>}
                     {route.page === 100000 && !error && data?.books.length > 0 && data.hasMore !== false && <div className="w-full text-center"><p className="wv-hint">{data.hasMore === true ? "You’ve reached the browsing limit, but there are more stories in this collection." : "You’ve reached the browsing limit. WordWeft couldn’t confirm whether this is the end of the collection."}</p><a className="wv-button" href={route.value ? `/search?q=${encodeURIComponent(catalogDisplayLabel(route.value))}` : '/search'}>Search for more stories <ArrowRight size={16} aria-hidden="true" /></a></div>}
                     {route.page > 2 && (error || (data?.books.length ?? 0) > 0) && <a className="wv-button max-[480px]:col-span-2 max-[480px]:justify-self-center" href={route.path}>First page</a>}
-                    <form action={route.path} className="wv-catalog-page-jump flex w-full flex-wrap items-end justify-center gap-2 max-[480px]:col-span-2 max-[480px]:grid max-[480px]:grid-cols-[minmax(0,1fr)_auto]" onSubmit={event => {
+                    <form action={route.path} className="wv-catalog-page-jump flex w-full flex-wrap items-end justify-center gap-2 max-[480px]:col-span-2 max-[480px]:grid max-[480px]:grid-cols-[minmax(0,1fr)_auto]" onKeyDown={event => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing
+                            && (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)) event.preventDefault();
+                    }} onSubmit={event => {
                         event.preventDefault();
                         const keyboardButton = keyboardPageJumpButton.current;
                         keyboardPageJumpButton.current = null;

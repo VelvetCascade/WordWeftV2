@@ -77,7 +77,7 @@ export function ReaderCodeBlock({ children, className, tabIndex, style, lineKind
             {wrapped && <span className="mr-1 font-bold" aria-hidden="true">✓</span>}Wrap long {lineKind} lines
         </button>}
         {wrapped && <p id={wrapNoteId} className="reader-table-scroll-hint [@media(max-height:420px)]:sr-only">Wrapped for reading only. The original line breaks are unchanged.</p>}
-        <pre {...props} dir={props.dir ?? (lineKind === 'code' ? 'ltr' : undefined)} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex ?? -1} aria-describedby={describedBy} onFocus={event => {
+        <pre {...props} data-reader-line-kind={lineKind} dir={props.dir ?? (lineKind === 'code' ? 'ltr' : undefined)} id={blockId} ref={blockRef} tabIndex={scrollable ? 0 : tabIndex ?? -1} aria-describedby={describedBy} onFocus={event => {
             props.onFocus?.(event);
             if (!scrollable || event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) return;
             const block = event.currentTarget;

@@ -29,8 +29,8 @@ function revealLabel(entry: StoryBibleEntry, chapter: Chapter | null): string {
     return 'Reader visibility unconfirmed · chapter status unavailable';
 }
 
-export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, onAdd, busy, chapterOrderKnown = true, chapterMapControls, filteredChapterIds, castStatus, hasPositionedMoments }: {
-    scenes: Scene[]; chapters: Chapter[]; characters: Character[]; entries: StoryBibleEntry[];
+export function StoryTimeline({ scenes, chapters, characters, characterChoiceDetails, entries, onEdit, onAdd, busy, chapterOrderKnown = true, chapterMapControls, filteredChapterIds, castStatus, hasPositionedMoments }: {
+    scenes: Scene[]; chapters: Chapter[]; characters: Character[]; characterChoiceDetails: ReadonlyMap<string, string>; entries: StoryBibleEntry[];
     chapterOrderKnown?: boolean; chapterMapControls?: React.ReactNode; filteredChapterIds?: Set<string>; hasPositionedMoments: boolean; castStatus?: 'loading' | 'failed'; onEdit: (scene: Scene) => void; onAdd: (chapterId?: string) => void; busy: boolean;
 }) {
     const entryScope = () => window.location.pathname + window.location.search;
@@ -95,7 +95,7 @@ export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, o
                 : 'Time and setting not set'}</p>
             {scene.description && <p dir="auto" className="text-start [unicode-bidi:plaintext]">{scene.description}</p>}{scene.characterIds?.length > 0 && <p className="ww-bible-linked-cast">{scene.characterIds.map((id, index) => <React.Fragment key={`${id}:${index}`}>
                 {index > 0 && ' · '}<bdi dir="auto" className="[overflow-wrap:anywhere]">{characters.find(character => character.id === id)?.name
-                    || (castStatus === 'loading' ? 'Loading character name…' : castStatus === 'failed' ? 'Character name not loaded' : 'Character unavailable')}</bdi>
+                    || (castStatus === 'loading' ? 'Loading character name…' : castStatus === 'failed' ? 'Character name not loaded' : 'Character unavailable')}{characterChoiceDetails.has(id) && <> (<bdi dir="auto">{characterChoiceDetails.get(id)}</bdi>)</>}</bdi>
             </React.Fragment>)}</p>}
             {(order === 'chronology' || !scene.chapterId || !linkedChapterLabels.has(scene.chapterId)) && <small dir="auto">{scene.chapterId ? (linkedChapterLabels.get(scene.chapterId) ?? 'Linked chapter unavailable') : 'No chapter linked'}</small>}
             <button type="button" aria-label={`Edit ${kind}: ${title}`} disabled={busy} onClick={() => onEdit(scene)}>Edit {kind}</button>

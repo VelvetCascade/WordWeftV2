@@ -1555,3 +1555,8 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+/* Plain authored lines should follow the reader’s spacing preference, unlike literal code. */
+.reader-experience.reader-v2:not(.ww-reading-preview-canvas) .reader-copy pre[data-reader-line-kind="text"] {
+  line-height: inherit;
+}
