@@ -4341,8 +4341,15 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 typeof bookmark.quote === 'string' && !!normalizePassage(bookmark.quote)
                 && normalizePassage(passageTexts[bookmark.paragraphIndex] ?? '') === normalizePassage(bookmark.quote)
             } onFind={scrollToParagraph} onSignIn={() => handleAuthenticate('login')} onNavigate={(bookmark, finish) => {
-                const index = book.chapters.findIndex(item => item.id === bookmark.chapterId && item.status === 'published');
-                if (index < 0) { finish('This saved chapter is no longer released. Your saved excerpt stays here.'); return; }
+                const index = book.chapters.findIndex(item => item.id === bookmark.chapterId);
+                const destination = book.chapters[index];
+                if (!destination || destination.status !== 'published') {
+                    const releaseUnconfirmed = destination ? isChapterReleaseUnknown(destination) : book.chapterRosterIncomplete;
+                    finish(releaseUnconfirmed
+                        ? 'WordWeft couldn’t confirm this saved chapter. Your saved excerpt stays here.'
+                        : 'This saved chapter is no longer released. Your saved excerpt stays here.');
+                    return;
+                }
                 if (index === currentChapterIndex) {
                     const resolved = resolvePassageIndex(getParagraphs(), bookmark.paragraphIndex, bookmark.quote);
                     if (resolved === null) { finish('This passage has changed. Your saved excerpt stays here.'); return; }

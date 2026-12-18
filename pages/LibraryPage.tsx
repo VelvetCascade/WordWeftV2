@@ -871,6 +871,9 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const [libraryRemovalChecks, setLibraryRemovalChecks] = useState<Set<string>>(() => new Set());
     const activeRemovalKey = libraryAction?.kind === 'remove' ? JSON.stringify([user.id, libraryAction.bookId]) : null;
     const checkingLibraryRemoval = activeRemovalKey !== null && libraryRemovalChecks.has(activeRemovalKey);
+    const [libraryRestartChecks, setLibraryRestartChecks] = useState<Set<string>>(() => new Set());
+    const activeRestartKey = libraryAction?.kind === 'restart' ? JSON.stringify([user.id, libraryAction.bookId]) : null;
+    const checkingLibraryRestart = activeRestartKey !== null && libraryRestartChecks.has(activeRestartKey);
     useEffect(() => {
         if (libraryAction || !actionStatus || !focusRemovalReceipt.current) return;
         focusRemovalReceipt.current = false;
@@ -1300,6 +1303,24 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 const outcome = checkingLibraryRemoval ? ' is no longer on your library shelves.' : ' was removed from your library.';
                 setActionStatus(pendingStoryTitle ? <>“<bdi dir="auto">{pendingStoryTitle}</bdi>”{outcome}</> : `The story${outcome}`);
             } else {
+                if (checkingLibraryRestart && activeRestartKey) {
+                    const saved = await api.getReadingProgressForBook(user.id, libraryAction.bookId);
+                    if (deleteViewer.current !== user.id) return;
+                    if (saved !== null && (!saved || typeof saved !== 'object' || Array.isArray(saved))) {
+                        throw new Error('Invalid reading place');
+                    }
+                    setAllProgress(current => {
+                        const next = { ...current };
+                        if (saved) next[libraryAction.bookId] = saved;
+                        else delete next[libraryAction.bookId];
+                        return next;
+                    });
+                    setLibraryRestartChecks(current => new Set([...current].filter(key => key !== activeRestartKey)));
+                    focusRemovalReceipt.current = keyboard;
+                    setActionStatus('Reading place checked. No new reset was sent.');
+                    setLibraryAction(null);
+                    return;
+                }
                 await api.clearReadingProgress(user.id, libraryAction.bookId);
                 if (deleteViewer.current !== user.id) return;
                 focusRestartReceipt.current = keyboard;
@@ -1318,8 +1339,11 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     && error.status < 500 && ![404, 408].includes(error.status);
                 if (refused) setLibraryActionError(error.message || 'The story could not be removed.');
                 else removalUnconfirmed();
-            } else if (error instanceof api.ApiError && error.code === 'invalid_response') {
-                setLibraryActionError('WordWeft couldn’t confirm the reset. Close this and reopen your library to check your reading place before restarting again.');
+            } else if (checkingLibraryRestart) {
+                setLibraryActionError('WordWeft couldn’t check your reading place. No new reset was sent.');
+            } else if (activeRestartKey && error instanceof api.ApiError && error.code === 'invalid_response') {
+                setLibraryRestartChecks(current => new Set([...current, activeRestartKey]));
+                setLibraryActionError('WordWeft couldn’t confirm the reset. Check your reading place before restarting again.');
             } else setLibraryActionError('Reading progress could not be restarted. You can try again.');
         } finally {
             setLibraryActionBusy(false);
@@ -1956,7 +1980,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 ? 'Public was requested. This shelf name may already appear on your public profile. Check shelves only looks for it; it won’t create another shelf.'
                 : 'The shelf name will appear on your public profile. No stories are shared until you add them. Choose Create public shelf to share its name.'}</p>}<div data-create-shelf-actions className="sticky bottom-0 z-10 mt-6 border-t border-border bg-white py-2 [@media(max-height:340px)]:static dark:border-dark-border dark:bg-dark-surface">{isCreatingShelf && <p id="create-shelf-progress" role="status" className="mb-2 text-sm text-text-body dark:text-dark-text-body">{pendingShelfCheck ? 'Checking whether this shelf already exists.' : `Creating this shelf as ${newShelfVisibility === 'PUBLIC' ? 'Public' : 'Private'}. You can edit it again if saving fails.`}</p>}{createShelfError && <p id="create-shelf-error" role="alert" className="mb-2 text-sm text-danger dark:text-red-300">{createShelfError}</p>}<div className="flex gap-3"><button type="button" disabled={isCreatingShelf} onClick={() => setIsCreateShelfOpen(false)} className="flex-1 rounded-xl bg-gray-100 py-3 font-bold dark:bg-dark-surface-alt">Cancel</button><button ref={createShelfActionButton} type="button" disabled={!shelfNameLength || shelfNameTooLong} aria-describedby={[isCreatingShelf && "create-shelf-progress", createShelfError && "create-shelf-error", shelfNameTooLong && "library-shelf-name-limit", createShelfPublic && "new-library-shelf-public-explanation"].filter(Boolean).join(" ") || undefined} aria-disabled={isCreatingShelf || !!checkingEarlierShelf || undefined} aria-busy={isCreatingShelf || undefined} onKeyDown={event => { if (event.key === "Enter" && event.repeat && newShelfVisibility === "PUBLIC" && !pendingShelfCheck) event.preventDefault(); }} onClick={event => void createShelf(event.detail === 0)} className="flex-1 rounded-xl bg-accent py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isCreatingShelf ? pendingShelfCheck ? 'Checking shelves…' : 'Creating…' : pendingShelfCheck ? 'Check shelves' : newShelfVisibility === 'PUBLIC' ? 'Create public shelf' : 'Create shelf'}</button></div></div></div></div>}
 
-            <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? checkingLibraryRemoval ? 'Check whether this book is still in your library' : 'Remove this book?' : 'Restart this book?'} message={checkingLibraryRemoval ? <>Check your saved shelves{pendingStoryLabel && <> for {pendingStoryLabel}</>}. This check will not remove anything.</> : libraryAction?.kind === 'remove' ? <>{pendingStoryLabel ?? 'This story'} will be removed from your library and all your shelves. You can save it again later.{customShelves.some(shelf => shelf.id === activeShelfId) ? ' To remove it only from this shelf, use Shelf tools → Organize stories.' : ''}</> : (pendingStoryLabel ? <>Your reading progress for {pendingStoryLabel} will return to the beginning.</> : 'Your saved reading progress will return to the beginning.')} confirmLabel={checkingLibraryRemoval ? 'Check library' : libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={checkingLibraryRemoval ? 'Checking…' : libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} error={libraryActionError} tone={checkingLibraryRemoval ? 'primary' : libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={event => void runLibraryAction(event.detail === 0)} />
+            <ConfirmDialog isOpen={!!libraryAction} title={libraryAction?.kind === 'remove' ? checkingLibraryRemoval ? 'Check whether this book is still in your library' : 'Remove this book?' : checkingLibraryRestart ? 'Check your reading place' : 'Restart this book?'} message={checkingLibraryRestart ? <>Check the saved reading place{pendingStoryLabel && <> for {pendingStoryLabel}</>}. This won’t send another reset.</> : checkingLibraryRemoval ? <>Check your saved shelves{pendingStoryLabel && <> for {pendingStoryLabel}</>}. This check will not remove anything.</> : libraryAction?.kind === 'remove' ? <>{pendingStoryLabel ?? 'This story'} will be removed from your library and all your shelves. You can save it again later.{customShelves.some(shelf => shelf.id === activeShelfId) ? ' To remove it only from this shelf, use Shelf tools → Organize stories.' : ''}</> : (pendingStoryLabel ? <>Your reading progress for {pendingStoryLabel} will return to the beginning.</> : 'Your saved reading progress will return to the beginning.')} confirmLabel={checkingLibraryRestart ? 'Check reading place' : checkingLibraryRemoval ? 'Check library' : libraryAction?.kind === 'remove' ? 'Remove book' : 'Restart progress'} processingLabel={checkingLibraryRestart || checkingLibraryRemoval ? 'Checking…' : libraryAction?.kind === 'remove' ? 'Removing…' : 'Restarting…'} isProcessing={libraryActionBusy} error={libraryActionError} tone={checkingLibraryRestart || checkingLibraryRemoval ? 'primary' : libraryAction?.kind === 'remove' ? 'danger' : 'warning'} onCancel={() => { if (!libraryActionBusy) setLibraryAction(null); }} onConfirm={event => void runLibraryAction(event.detail === 0)} />
             <ConfirmDialog
                 isOpen={!!shelfToDelete && shelfToDelete.userId === user.id}
                 title="Delete this custom shelf?"
