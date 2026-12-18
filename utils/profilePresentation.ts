@@ -17,6 +17,9 @@ export function profileWebsiteLink(value?: unknown) {
     try {
         const url = new URL(hasHttpScheme ? input : 'https://' + input);
         if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return null;
+        // URL accepts empty DNS labels, but a profile link cannot reach such a hostname.
+        // A single final dot is the valid fully-qualified form and is kept.
+        if (url.hostname.startsWith('.') || url.hostname.includes('..')) return null;
         return { href: url.href, label: input.replace(/^https?:\/\//i, '') };
     } catch {
         return null;

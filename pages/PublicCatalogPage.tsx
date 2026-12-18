@@ -163,15 +163,17 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         return () => cancelAnimationFrame(frame);
     }, [data, path]);
     useEffect(() => {
-        if ((route.page !== 0 && data?.loadedCatalogPath !== path) || !isCurrentHistoryTraversal()) return;
+        if (!isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftCatalogPaginationReturn;
+        if (saved?.control !== 'discovery-link' && route.page !== 0 && data?.loadedCatalogPath !== path) return;
         if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || (saved.control !== 'page-number' && saved.control !== 'page-submit' && typeof saved.href !== 'string')) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftCatalogPaginationReturn: null });
             if (document.activeElement !== document.body && document.activeElement !== catalogHeading.current) return;
             const links = catalog.current?.querySelectorAll<HTMLAnchorElement>(saved.control === 'recovery-link'
-                ? '[data-catalog-recovery-link][href]' : '[data-catalog-pagination] a[href]');
+                ? '[data-catalog-recovery-link][href]' : saved.control === 'discovery-link'
+                    ? '[data-catalog-discovery-links] a[href]' : '[data-catalog-pagination] a[href]');
             const destination = (saved.control === 'page-number'
                 ? catalog.current?.querySelector<HTMLInputElement>('[data-catalog-pagination] input[name="page"]')
                 : saved.control === 'page-submit'
@@ -286,23 +288,23 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             ...(byline ? { bylineHref: event.currentTarget.getAttribute('href') } : {}),
         } : null });
     };
-    const rememberEmptyRecoveryLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const rememberCatalogueLink = (event: React.MouseEvent<HTMLAnchorElement>, control: 'recovery-link' | 'discovery-link' = 'recovery-link') => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const link = event.currentTarget;
         const entryId = readHistoryState().wordWeftEntryId;
         updateHistoryState({ wordWeftCatalogPaginationReturn: entryId && event.detail === 0 && document.activeElement === link
-            ? { entryId, path, control: 'recovery-link', href: link.getAttribute('href') } : null });
+            ? { entryId, path, control, href: link.getAttribute('href') } : null });
     };
     return <div className="wv-support">
         <div ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? route.filter === 'tag' ? <>Stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></> : <><bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{route.filter === 'tag' && route.value
                 ? <>Explore published stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> on WordWeft. Browse book descriptions, meet their authors, and open a chapter to start reading.</>
-                : metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories"><a href="/category">Browse by genre <ArrowRight size={15} /></a><a href="/hooks">Read an opening <ArrowRight size={15} /></a></nav></header>
+                : metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories" data-catalog-discovery-links><a href="/category" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Browse by genre <ArrowRight size={15} /></a><a href="/hooks" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Read an opening <ArrowRight size={15} /></a></nav></header>
             <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} ${data.incompleteStories ? 'shown on this page' : 'on this page'}` : null}</p>
             {route.page === 0 ? <section className="wv-empty wv-catalog-invalid-page"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
                 <p>Open the first page to browse this collection.</p>
-                <a href={route.path} data-catalog-recovery-link onClick={rememberEmptyRecoveryLink} className="wv-button wv-button-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Go to first page <ArrowRight size={18} /></a>
+                <a href={route.path} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-button-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Go to first page <ArrowRight size={18} /></a>
             </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? route.filter === 'tag' ? <> of stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></> : <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the catalogue"}.</h2><p id="public-catalogue-load-explanation" className="max-[480px]:!mb-1">{error === 'wrong-page' ? 'WordWeft returned the wrong page. Try again to load the requested results.' : error === 'unconfirmed-empty' ? 'WordWeft couldn’t confirm whether there are stories on this page.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error public-catalogue-load-explanation" data-catalog-retry onClick={event => { focusedRetryMessage.current = null;
                     retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
@@ -322,8 +324,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
-                    <a href={route.page > 1 ? route.path : '/category'} data-catalog-recovery-link onClick={rememberEmptyRecoveryLink} className="wv-button wv-button-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
-                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(catalogDisplayLabel(route.value))}`} data-catalog-recovery-link onClick={rememberEmptyRecoveryLink} className="wv-button wv-catalog-genre-search mt-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><span>Search for <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a>}
+                    <a href={route.page > 1 ? route.path : '/category'} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-button-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
+                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(catalogDisplayLabel(route.value))}`} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-catalog-genre-search mt-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><span>Search for <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a>}
                 </section>}
             </>}
             {(route.page > 1 || canOpenNextPage || canCheckNextPage) && (

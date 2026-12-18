@@ -351,6 +351,9 @@
 .dark :is(.community-post,.community-feed-heading select,.community-compose-post,.community-button,.community-modal,.community-modal-header){background:var(--ww-paper);color:var(--ww-ink)}
 .dark .community-compose-invitation,.dark .community-workshop-context{background:var(--ww-brand-soft);border-color:var(--ww-line)}
 .dark .community-modal .community-field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { background: var(--ww-canvas); }
+.dark :is(.community-page, .community-post-page, .community-author-feed, .community-modal) .community-field-error {
+  color: #f1aa94 !important;
+}
 .dark .community-post-body{color:var(--ww-copy)}
 .dark .community-button.primary{background:#72566f;color:#fff;border-color:#94738f}
 .dark .community-sidebar-footer>button{color:var(--ww-brand)}

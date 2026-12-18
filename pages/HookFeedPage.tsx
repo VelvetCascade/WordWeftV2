@@ -980,7 +980,7 @@ export const HookFeedPage: React.FC<HookFeedPageProps> = ({ currentUser, onUserU
                     <h2 ref={emptyOpeningsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{feedIncomplete ? 'New openings couldn’t be loaded.' : seen.length > 0 ? 'No more openings for now.' : 'No openings are available right now.'}</h2>
                     <p id={feedIncomplete ? 'hook-empty-incomplete-notice' : undefined}>{feedIncomplete ? 'Some openings couldn’t be shown. Try again without clearing your recent history.'
                         : seen.length > 0 && selectedTaste.length > 0 ? 'Reshuffle to revisit openings. Your genre preferences affect their order, not which openings are available.'
-                        : seen.length > 0 ? 'Reset your recent history to reshuffle the feed, or choose different genres.' : 'You can still explore the story catalogue.'}</p>
+                        : seen.length > 0 ? 'Reshuffle to revisit openings you’ve already seen. Choosing genres changes their order, not which openings are available.' : 'You can still explore the story catalogue.'}</p>
                     <div className="wv-actions">
                         {feedIncomplete && <button type="button" className="wv-button wv-button-primary" aria-describedby="hook-empty-incomplete-notice" onClick={event => {
                             feedRecoveryTrigger.current = event.detail === 0 ? event.currentTarget : null;

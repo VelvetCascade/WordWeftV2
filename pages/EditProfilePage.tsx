@@ -42,6 +42,7 @@ interface ProfileDraft {
 interface SettingsHistory {
   userId: string;
   activeSection: SettingsSection;
+  routeSearch?: string;
   genreSearch: string;
   draft: ProfileDraft;
   lastSavedState: string;
@@ -260,9 +261,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const settingsSectionHeading = useRef<HTMLHeadingElement>(null);
   const focusNewSection = useRef(false);
   const [activeSection, setActiveSection] = useState<SettingsSection>(() => {
-    const section = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
+    const routeSearch = typeof window !== 'undefined' ? window.location.search : '';
+    const section = new URLSearchParams(routeSearch).get('section');
     const restored = savedSettings?.activeSection;
-    if ((restored === 'profile' || restored === 'preferences' || restored === 'security') && isCurrentHistoryTraversal()) return restored;
+    // Keep the latest selection when this same settings entry reloads.
+    // A fresh entry still follows the section in its link.
+    if ((restored === 'profile' || restored === 'preferences' || restored === 'security')
+      && (savedSettings?.routeSearch === routeSearch || isCurrentHistoryTraversal())) return restored;
     return section === 'security' || section === 'preferences' ? section : restored ?? 'profile';
   });
   const showMaturePreferenceReset = canChooseMatureStories === true && maturePreferenceReset;
@@ -407,7 +412,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (window.location.pathname !== '/edit-profile') return;
     updateHistoryState({
       wordWeftSettings: {
-        userId: user.id, activeSection, genreSearch, lastSavedState, checkedVisibility, visibilityChoice,
+        userId: user.id, activeSection, routeSearch: window.location.search, genreSearch, lastSavedState, checkedVisibility, visibilityChoice,
         draft: JSON.parse(currentProfileState) as ProfileDraft,
       } satisfies SettingsHistory,
     });
