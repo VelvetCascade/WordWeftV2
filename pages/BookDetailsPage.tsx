@@ -2139,8 +2139,8 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
         : null;
     const readActionHref = guestPreviewHref || readyReadingHref;
     const openingNeedsSignIn = !currentUser && openingChapter?.status === 'published' && openingChapter.accessLabel === 'SIGN_IN';
-    const openingAccessUnknown = !currentUser && openingChapter?.status === 'published' && openingChapter.accessLabel !== undefined
-        && !['FULL', 'PREVIEW', 'SIGN_IN'].includes(openingChapter.accessLabel);
+    const openingAccessUnknown = !currentUser && openingChapter?.status === 'published'
+        && !['FULL', 'PREVIEW', 'SIGN_IN'].includes(openingChapter.accessLabel ?? '');
     const alternateGuestChapter = (openingNeedsSignIn || openingAccessUnknown)
         ? book.chapters.find(chapter => chapter.status === 'published' && chapter.accessLabel === 'PREVIEW')
             ?? book.chapters.find(chapter => chapter.status === 'published' && chapter.accessLabel === 'FULL')
