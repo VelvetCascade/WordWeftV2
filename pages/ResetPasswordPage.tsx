@@ -54,6 +54,20 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const returnToRetry = useRef(false);
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const resetForm = useRef<HTMLFormElement>(null);
+    useEffect(() => {
+        if (!showNewPassword && !showConfirmPassword) return;
+        const hideFromOutside = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.key !== 'Escape' || event.isComposing || event.keyCode === 229 ||
+                event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+                (event.target instanceof Node && resetForm.current?.contains(event.target))) return;
+            event.preventDefault();
+            setShowNewPassword(false);
+            setShowConfirmPassword(false);
+        };
+        document.addEventListener('keydown', hideFromOutside);
+        return () => document.removeEventListener('keydown', hideFromOutside);
+    }, [showNewPassword, showConfirmPassword]);
     useEffect(() => {
         const onVisibility = () => {
             if (!document.hidden) return;
@@ -290,7 +304,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                 Enter your new password below.
                             </p>
 
-                            <form onSubmit={handleSubmit} className="ww-reset-form space-y-4" onKeyDown={event => {
+                            <form ref={resetForm} onSubmit={handleSubmit} className="ww-reset-form space-y-4" onKeyDown={event => {
                                 if (event.defaultPrevented || event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
                                     event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                                 const dismissPaste = pasteLimitField && event.target ===

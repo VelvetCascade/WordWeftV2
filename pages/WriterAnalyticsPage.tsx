@@ -511,8 +511,9 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         const ownedById = new Map((ownedBooks ?? []).map(book => [book.id, book]));
         (Array.isArray(analytics.releaseMarkers) ? analytics.releaseMarkers : []).forEach(marker => {
             if (!marker) { incomplete = true; return; }
+            const markerBookId = typeof marker.bookId === 'string' ? marker.bookId.trim() : '';
+            const markerChapterId = typeof marker.chapterId === 'string' ? marker.chapterId.trim() : '';
             if (selectedBookId) {
-                const markerBookId = typeof marker.bookId === 'string' ? marker.bookId.trim() : '';
                 if (!markerBookId) { incomplete = true; return; }
                 if (markerBookId !== selectedBookId) return;
             }
@@ -533,15 +534,15 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
             if (!Number.isFinite(instant.getTime())) { incomplete = true; return; }
             if (instant.getTime() > Date.now()) { incomplete = true; return; }
             const date = instant.toISOString().slice(0, 10);
-            if (typeof marker.bookId === 'string' && marker.bookId.trim() && typeof marker.chapterId === 'string' && marker.chapterId.trim()) {
-                const key = JSON.stringify([date, marker.bookId, marker.chapterId]);
+            if (markerBookId && markerChapterId) {
+                const key = JSON.stringify([date, markerBookId, markerChapterId]);
                 if (releaseKeys.has(key)) return;
                 releaseKeys.add(key);
             }
-            const story = ownedById.get(marker.bookId);
-            const savedTitle = story?.chapters?.find(chapter => chapter.id === marker.chapterId)?.title;
+            const story = ownedById.get(markerBookId);
+            const savedTitle = story?.chapters?.find(chapter => chapter.id === markerChapterId)?.title;
             const chapterTitle = analyticsReadableTitle(marker.chapterTitle) || analyticsReadableTitle(savedTitle) || 'Untitled chapter';
-            const storyTitle = storyTitles.get(marker.bookId) || analyticsReadableTitle(story?.title) || 'Untitled story';
+            const storyTitle = storyTitles.get(markerBookId) || analyticsReadableTitle(story?.title) || 'Untitled story';
             const release = { storyTitle: selectedBookId ? undefined : storyTitle, chapterTitle };
             releases.set(date, [...(releases.get(date) || []), release]);
         });

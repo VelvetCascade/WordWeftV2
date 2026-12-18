@@ -1166,9 +1166,16 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     });
     setRetryingGenreArt(files);
   };
-  const spotlight = books[0]?.author;
-  const spotlightName = typeof spotlight?.name === 'string' ? decodeDisplayEntities(spotlight.name).trim() : '';
-  const spotlightId = typeof spotlight?.id === 'string' ? spotlight.id.trim() : '';
+  const spotlightCandidates = books.slice(0, 3).flatMap(({ author }) => {
+    const name = typeof author?.name === 'string' ? decodeDisplayEntities(author.name).trim() : '';
+    const id = typeof author?.id === 'string' ? author.id.trim() : '';
+    return name ? [{ author, name, id }] : [];
+  });
+  // Prefer a featured writer a reader can actually visit, preserving the featured order.
+  const spotlightChoice = spotlightCandidates.find(candidate => candidate.id) ?? spotlightCandidates[0];
+  const spotlight = spotlightChoice?.author;
+  const spotlightName = spotlightChoice?.name ?? '';
+  const spotlightId = spotlightChoice?.id ?? '';
   const spotlightBio = formatAuthorBio(spotlight?.bio).trim();
   return <div className="v2-discovery">
     <DiscoveryHero groups={heroGroups} isLoading={heroLoading} loadError={heroError} onRetry={() => setHeroAttempt(value => value + 1)} onRead={() => trackEvent('navigation', 'hero_cta_click', 'Start Reading')} onWrite={() => trackEvent('navigation', 'hero_cta_click', 'Start Writing')} />
