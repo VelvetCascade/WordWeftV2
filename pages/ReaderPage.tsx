@@ -325,7 +325,7 @@ const CommentItem: React.FC<{
     useEffect(() => { if (confirmDiscardReply) keepReply.current?.focus({ preventScroll: true }); }, [confirmDiscardReply]);
     const [replyPosted, setReplyPosted] = useState(false);
     const replyTriggerRef = useRef<HTMLButtonElement>(null);
-    const returnToReplyButton = () => {
+    const returnToReplyButton = useCallback(() => {
         const button = replyTriggerRef.current;
         if (!button) return;
         button.focus({ preventScroll: true });
@@ -335,16 +335,16 @@ const CommentItem: React.FC<{
             const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
             if (!button.contains(hit)) button.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
         });
-    };
+    }, []);
     const submitReplyRef = useRef<HTMLButtonElement>(null);
     const keyboardReplySubmit = useRef(false);
     const restoreReplyFocus = useRef(false);
     useEffect(() => {
         if (!isReplying && restoreReplyFocus.current) {
             restoreReplyFocus.current = false;
-            replyTriggerRef.current?.focus({ preventScroll: true });
+            returnToReplyButton();
         }
-    }, [isReplying]);
+    }, [isReplying, returnToReplyButton]);
 
     const identity = readerCommentIdentity(comment);
     const replies = allComments.filter(c => c.parentId === comment.id).sort((a, b) => {

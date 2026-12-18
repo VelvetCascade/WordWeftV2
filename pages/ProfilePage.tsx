@@ -109,6 +109,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const setConnectionModalType = (list: ConnectionList | null) => setConnectionList(list ? { viewerId: user.id, list } : null);
     const publicPreviewLink = useRef<HTMLAnchorElement>(null);
     const profileVisibilityLink = useRef<HTMLAnchorElement>(null);
+    const editProfileLink = useRef<HTMLAnchorElement>(null);
     const genreLinks = useRef<HTMLDivElement>(null);
     const openFavoriteGenre = (event: React.MouseEvent<HTMLAnchorElement>, genre: string) => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -131,7 +132,8 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
             const link = typeof saved.genre === 'string'
                 ? Array.from(genreLinks.current?.querySelectorAll<HTMLAnchorElement>('a[data-profile-genre]') ?? [])
                     .find(candidate => candidate.dataset.profileGenre === saved.genre)
-                : saved.visibility === true ? profileVisibilityLink.current : publicPreviewLink.current;
+                : saved.visibility === true ? profileVisibilityLink.current
+                : saved.edit === true ? editProfileLink.current : publicPreviewLink.current;
             if (!link || document.activeElement !== document.body) return;
             link.focus({ preventScroll: true });
             const bounds = link.getBoundingClientRect();
@@ -322,7 +324,11 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                                 </div>
 
                                 <div className="ww-profile-actions flex shrink-0 gap-2 self-start">
-                                    <a href="/edit-profile" className="flex items-center gap-2 rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-gray-200 dark:bg-dark-surface-alt dark:hover:bg-dark-border"><Cog6ToothIcon className="h-4 w-4" /> Edit profile</a>
+                                    <a ref={editProfileLink} href="/edit-profile" onClick={event => {
+                                        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                        const entryId = readHistoryState().wordWeftEntryId;
+                                        updateHistoryState({ wordWeftProfilePreviewReturn: event.detail === 0 && document.activeElement === event.currentTarget && entryId ? { viewerId: user.id, entryId, edit: true } : null });
+                                    }} className="flex items-center gap-2 rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-gray-200 dark:bg-dark-surface-alt dark:hover:bg-dark-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><Cog6ToothIcon className="h-4 w-4" /> Edit profile</a>
                                     <button type="button" onClick={() => setIsShareOpen(true)} className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-primary"><ShareIcon className="h-4 w-4" /> Share profile</button>
                                 </div>
                             </div>

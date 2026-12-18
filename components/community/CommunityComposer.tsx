@@ -177,7 +177,21 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     const current = options.indexOf(document.activeElement as HTMLButtonElement);
     if (current < 0) return;
     event.preventDefault();
-    if (event.key === 'ArrowUp' && current === 0) { attachmentSearch.current?.focus(); return; }
+    if (event.key === 'ArrowUp' && current === 0) {
+      const field = attachmentSearch.current;
+      const pane = field?.closest<HTMLElement>('.community-modal');
+      if (!field || !pane) return;
+      field.focus({ preventScroll: true });
+      const frame = pane.getBoundingClientRect();
+      const header = pane.querySelector('.community-modal-header');
+      const top = Math.max(frame.top, header?.getBoundingClientRect().bottom ?? frame.top) + 8;
+      const bottom = frame.bottom - 8;
+      const bounds = field.getBoundingClientRect();
+      if (bottom > top && (bounds.top < top || bounds.bottom > bottom)) {
+        pane.scrollBy({ top: bounds.top < top ? bounds.top - top : bounds.bottom - bottom, behavior: 'instant' });
+      }
+      return;
+    }
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
       : Math.max(0, Math.min(options.length - 1, current + (event.key === 'ArrowUp' ? -1 : 1)));
     options[next]?.focus();

@@ -681,7 +681,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                     </div>
                     <button type="submit" className="search-results-bar-btn">Search</button>
                     {clearedDraft && <p id="search-draft-hint" className="wv-hint col-span-full basis-full !text-sm !leading-4 [overflow-wrap:anywhere]" role="status">
-                        {showingSubmittedResults ? 'Still showing' : 'Last search:'} <strong><bdi dir="auto" className="inline-block max-w-[18ch] truncate align-bottom">“{submittedTerm}”</bdi></strong>. {showingSubmittedResults ? 'Choose Search to clear results.' : 'Choose Search to reset.'}
+                        {showingSubmittedResults ? 'Still showing' : 'Last search:'} <strong><bdi dir="auto" className="inline-block max-w-[18ch] truncate align-bottom">“{submittedTerm}”</bdi></strong>. {showingSubmittedResults ? 'Choose Search to clear results.' : 'Choose Search to reset.'}{' '}
+                        <button type="button" className="inline-flex min-h-11 items-center rounded px-2 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            setInputValue(query);
+                            setSearchPasteWarning(false);
+                            resultsSearchInput.current?.focus();
+                        }}>Restore last search</button>
                     </p>}
                 </form>
 
