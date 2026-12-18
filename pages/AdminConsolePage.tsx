@@ -468,6 +468,17 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     }
   }, [directoryKey, error, isAdmin, loading]);
 
+  const sectionsNav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const list = sectionsNav.current;
+    const selected = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !selected || list.scrollWidth <= list.clientWidth) return;
+    const edge = list.getBoundingClientRect();
+    const button = selected.getBoundingClientRect();
+    const delta = button.left < edge.left ? button.left - edge.left - 4
+      : button.right > edge.right ? button.right - edge.right + 4 : 0;
+    if (delta) list.scrollBy({ left: delta, behavior: 'instant' });
+  }, [section]);
   const pendingSectionFocus = useRef<{ target: Section; trigger: HTMLButtonElement } | null>(null);
   useLayoutEffect(() => {
     const pending = pendingSectionFocus.current;
@@ -582,7 +593,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     <aside className="ac-sidebar" aria-label="Admin console navigation">
       <a className="ac-brand" href="/" aria-label="WordWeft public home"><span className="ac-brand-mark">W</span><span>WordWeft<small>Administration</small></span></a>
       <div className="ac-sidebar-label">WORKSPACE</div>
-      <nav className="ac-sidebar-links" aria-label="Admin sections" onFocus={event => {
+      <nav ref={sectionsNav} className="ac-sidebar-links" aria-label="Admin sections" onFocus={event => {
         const row = event.currentTarget;
         const target = event.target;
         if (!(target instanceof HTMLElement) || !target.matches(':focus-visible') || row.scrollWidth <= row.clientWidth) return;
