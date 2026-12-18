@@ -557,12 +557,11 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
     setQuery(''); setDebouncedQuery(''); setError(''); setActionMessage('');
   }, [section]);
   const navigate = useCallback((target: Section, keyboardTrigger?: HTMLButtonElement) => {
-    if (target !== section) {
-      const url = new URL(window.location.href);
-      if (target === 'overview') url.searchParams.delete('section');
-      else url.searchParams.set('section', target);
-      navigatePath(url.pathname + url.search + url.hash);
-    }
+    if (target === section) return;
+    const url = new URL(window.location.href);
+    if (target === 'overview') url.searchParams.delete('section');
+    else url.searchParams.set('section', target);
+    navigatePath(url.pathname + url.search + url.hash);
     showSection(target, keyboardTrigger);
   }, [section, showSection]);
   useEffect(() => {

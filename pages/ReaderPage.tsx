@@ -2150,8 +2150,21 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     && typeof item.content === 'string' && !!item.content.trim()
                     && (item.bookId == null || item.bookId === bookId)
                     && (item.chapterId == null || item.chapterId === chapter.id));
-                const partial = readableRows.length !== result.length;
-                const byId = new Map(readableRows.map(item => [item.id, normalizeReaderComment(item)] as const));
+                const byId = new Map<string, Comment>();
+                const ambiguous = new Set<string>();
+                for (const raw of readableRows) {
+                    const item = normalizeReaderComment(raw);
+                    if (ambiguous.has(item.id)) continue;
+                    const prior = byId.get(item.id);
+                    // Repeated copies are harmless, but conflicting text or
+                    // authorship for a single comment must not be guessed.
+                    if (prior && (prior.content !== item.content || prior.userId !== item.userId
+                        || (prior.parentId ?? null) !== (item.parentId ?? null) || prior.paragraphIndex !== item.paragraphIndex)) {
+                        ambiguous.add(item.id);
+                        byId.delete(item.id);
+                    } else if (!prior) byId.set(item.id, item);
+                }
+                const partial = readableRows.length !== result.length || ambiguous.size > 0;
                 setPartialCommentsScope(partial ? commentsScope : null);
                 if (partial) setCommentsError('Some comments couldn’t be shown. You can retry to load the full discussion.');
 

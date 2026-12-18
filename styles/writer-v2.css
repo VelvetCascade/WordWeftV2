@@ -695,7 +695,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-character-suggestion-heading strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .ww-character-suggestion-heading > span:last-child { margin-left: auto; color: var(--studio-muted); font-size: 11px; }
 .ww-character-suggestion-check { display: grid; flex: 0 0 20px; place-items: center; width: 20px; height: 20px; border: 1px solid var(--studio-line); border-radius: 4px; background: var(--studio-paper); }
-button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--studio-blue); background: var(--studio-blue); color: #fff; }
+button[aria-pressed=true] .ww-character-suggestion-check { border-color: var(--studio-blue); background: var(--studio-blue); color: var(--studio-paper); }
 .ww-character-suggestion-context { display: grid; gap: 6px; margin-top: 10px; color: var(--studio-muted); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 .ww-character-suggestion-context q { color: var(--studio-ink); font-size: 13px; }
 .ww-character-suggestions > .ww-character-suggestions-more { text-align: center; font-size: 13px; }

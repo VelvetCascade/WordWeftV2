@@ -544,6 +544,15 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         <input dir="auto" id={titleInputId} value={draft.title} maxLength={POST_TITLE_LIMIT}
           aria-describedby={[titleLengthId, titlePasteWarning && titlePasteWarningId, errors.title && titleErrorId].filter(Boolean).join(' ')}
           aria-invalid={!!errors.title} placeholder={draft.type === 'POLL' ? 'What would you like to ask?' : 'Give your conversation a heading'}
+          aria-keyshortcuts={titlePasteWarning > 0 ? 'Escape' : undefined}
+          onKeyDown={event => {
+            if (titlePasteWarning <= 0 || event.key !== 'Escape' || event.defaultPrevented
+              || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+              || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) setTitlePasteWarning(0);
+          }}
           onChange={event => { setTitlePasteWarning(0); patch({ title: event.target.value }); }}
           onPaste={event => {
             const excess = pasteSingleLineWithinLimit(event, POST_TITLE_LIMIT, title => patch({ title }));
@@ -557,7 +566,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             }
           }} />
         <small id={titleLengthId}>{draft.title.length.toLocaleString()}/{POST_TITLE_LIMIT.toLocaleString()} characters</small>
-        {titlePasteWarning > 0 && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten the copied text by {titlePasteWarning.toLocaleString()} {titlePasteWarning === 1 ? 'character' : 'characters'} to fit.</small>}
+        {titlePasteWarning > 0 && <small id={titlePasteWarningId} role="status" className="community-field-error">Nothing was pasted. Shorten the copied text by {titlePasteWarning.toLocaleString()} {titlePasteWarning === 1 ? 'character' : 'characters'} to fit. Press Escape to clear this warning without closing the post.</small>}
         {errors.title && <small id={titleErrorId} className="community-field-error">{errors.title}</small>}
       </div>
       <div className="community-field"><label htmlFor={`${bodyLengthId}-field`}>{draft.type === 'WORKSHOP' ? 'Excerpt and feedback request' : 'Your post'}</label>{bodyOverLimit > 0 && bodyMeter}<textarea id={`${bodyLengthId}-field`} dir="auto" className="[unicode-bidi:plaintext]" rows={6} value={draft.body} onChange={event => {
