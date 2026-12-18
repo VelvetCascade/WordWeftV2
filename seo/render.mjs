@@ -521,7 +521,9 @@ const pagination = (route, data, jumpId = '', shelfPreview = false) => {
   const next = hasNext ? `<a rel="next" href="${nextPath}">Next page</a>` : canCheckNextPage
     ? `<a href="${nextPath}" aria-describedby="catalogue-end-unconfirmed">Check page ${(route.page + 1).toLocaleString('en')}</a>` : '';
   const unknownEnd = canCheckNextPage ? `<p id="catalogue-end-unconfirmed">${route.kind === 'author' ? 'The end of this author’s story list hasn’t been confirmed.' : 'The end of this collection hasn’t been confirmed.'}</p>` : '';
-  return `${unknownEnd}<nav class="seo-pagination${jumpId ? ' scroll-mt-24' : ''}" aria-label="Pagination"${jumpId ? ` id="${jumpId}" tabindex="-1"` : ''}>${previous}<strong aria-current="page">Page ${route.page.toLocaleString('en')}</strong>${next}</nav>`;
+  const first = route.kind === 'catalog' && route.page > 2
+    ? `<a href="${h(route.path)}">First page</a>` : '';
+  return `${unknownEnd}<nav class="seo-pagination${jumpId ? ' scroll-mt-24' : ''}" aria-label="Pagination"${jumpId ? ` id="${jumpId}" tabindex="-1"` : ''}>${previous}<strong aria-current="page">Page ${route.page.toLocaleString('en')}</strong>${next}${first}</nav>`;
 };
 const publishedChapterAnchor = id => `published-chapter-${segment(id)}`;
 const chapterDisplayTitle = (chapter, index, numberUnconfirmed) => {

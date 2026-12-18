@@ -2617,6 +2617,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         requestedChapterResume.current = resumeSavedPlace ? { chapterId: book.chapters[index].id, keyboard: focusHeading } : null;
         setCurrentChapterIndex(index);
         replaceReaderChapter(book.id, index, book.chapters[index].id);
+        if (isFocusMode) {
+            // Next/Previous reuse this history entry, so carry Focus to its new chapter URL.
+            const entry = readHistoryState().wordWeftEntryId;
+            if (entry) updateHistoryState({ wordWeftReaderFocus: { entry, path: routePath(), active: true } });
+        }
     };
 
     const openChapterFromContents = (index: number, keyboard: boolean) => {

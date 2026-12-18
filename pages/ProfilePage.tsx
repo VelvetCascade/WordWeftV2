@@ -43,7 +43,7 @@ const StatCard: React.FC<{
             </div>
             <div>
                 <p className={`text-sm font-medium text-text-body dark:text-dark-text-body ${onClick ? 'underline underline-offset-2' : ''}`}>{label}</p>
-                {subLabel && <p className="mt-1 text-xs text-gray-400">{subLabel}</p>}
+                {subLabel && <small className="mt-1 block text-xs text-text-body dark:text-dark-text-body">{subLabel}</small>}
             </div>
         </>
     );
@@ -374,7 +374,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
                     </div>
 
                     <div className="ww-profile-stats mt-12 grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
-                        <StatCard icon={<TrophyIcon className="h-6 w-6" />} value={readerLevel || 'Unavailable'} label="Reader rank" subLabel="Based on words read" />
+                        <StatCard icon={<TrophyIcon className="h-6 w-6" />} value={readerLevel || 'Unavailable'} label="Reader rank" subLabel={readerLevel ? "Based on words read" : undefined} />
                         <StatCard icon={<ClockIcon className="h-6 w-6" />} value={formatReadingTime(user.stats?.readingTimeMinutes, user.stats?.totalWordsRead)} label="Estimated reading time" />
                         <StatCard icon={<DocumentPlusIcon className="h-6 w-6" />} value={profileCountLabel(user.stats?.totalWordsRead)} label="Words read" />
                         <StatCard icon={<UserGroupIcon className="h-6 w-6" />} value={profileCountLabel(user.followersCount)} label={profileCount(user.followersCount) === 1 ? "Follower" : "Followers"} buttonRef={followersTrigger} onClick={() => setConnectionModalType('followers')} />

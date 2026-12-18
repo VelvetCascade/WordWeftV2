@@ -1127,7 +1127,13 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     };
 
     const leaveEditor = async (path: string, focusManuscriptOnCancel = false) => {
-        if (isSavingRef.current || isLoadingContent) return;
+        if (isSavingRef.current) return;
+        if (isLoadingContent) {
+            // The manuscript can't be edited during load, but the Studio back
+            // link should still let writers leave a chapter stuck loading.
+            if (path === storyStudioPath && saveState === 'saved') navigateEditorExit(path);
+            return;
+        }
         if (saveState !== 'saved') {
             await handleSave('preserve', content, title);
             if (!saveSucceededRef.current) {

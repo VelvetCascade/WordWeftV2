@@ -400,6 +400,12 @@
 
 /* The icon-only share button needs a full touch target on the post page. */
 @media (max-width: 767px) {
+  /* A one-digit count must not narrow the Like/Unlike tap target. */
+  .community-post-actions > button:is([aria-label="Like post"], [aria-label="Unlike post"]) {
+    min-inline-size: 44px;
+    justify-content: center;
+  }
+
   .community-post-page .community-post-actions > button[aria-label="Share discussion"] {
     flex: 0 0 auto;
     min-inline-size: 44px;

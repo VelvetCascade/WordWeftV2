@@ -760,8 +760,11 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                         if (!field.validity.valueMissing || field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
                         event.preventDefault();
                         setTimeframeMissing(true);
-                        field.focus({ preventScroll: true });
-                        revealFoundingFormFeedback(field, 'fw-timeframe-required');
+                        requestAnimationFrame(() => {
+                          if (!field.isConnected || !field.validity.valueMissing) return;
+                          field.focus({ preventScroll: true });
+                          revealFoundingFormFeedback(field, 'fw-timeframe-required');
+                        });
                       }}
                       onChange={event => { setTimeframeMissing(false); setField('expectedCompletionPeriod', event.target.value as FoundingWriterCompletionPeriod); }}><option value="">Choose a timeframe</option>{completionPeriods.map(period => <option value={period.value} key={period.value}>{period.label}</option>)}</select>
                       {timeframeMissing && <span id="fw-timeframe-required" className="fw-form-error fw-field-error" role="alert">Choose an expected timeframe before reviewing your application.</span>}
