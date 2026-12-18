@@ -36,8 +36,8 @@ const profileSocialPatterns: Record<ProfileSocialNetwork, RegExp> = {
 export function profileSocialLink(network: ProfileSocialNetwork, value: unknown): string | null {
     if (typeof value !== 'string') return null;
     const link = value.trim();
-    // Instagram copies can include sharing metadata. Validate and publish only the profile URL.
-    const candidate = network === 'instagram' ? link.split(/[?#]/, 1)[0] : link;
+    // Copied social links can include share metadata. Validate and render only the bare profile URL.
+    const candidate = link.split(/[?#]/, 1)[0];
     return profileSocialPatterns[network].test(candidate) ? candidate : null;
 }
 

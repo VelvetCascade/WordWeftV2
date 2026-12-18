@@ -4334,7 +4334,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 {chapterContent.access === 'PREVIEW' ? (
                     <ReaderSignInGate locked={false} savedPassageWaitingForAccess={savedPassageWaitingForAccess} headingId={canJumpToPreviewAction ? 'reader-preview-sign-in-heading' : undefined} previewUnavailable={isEmptyPreview} onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton} previewAccessStatus={activePreviewAccessStatus}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
-                        onReturnToStory={() => returnToStory(book.id)}
+                        onReturnToStory={handleReturnToStory}
                         bookTitle={storyDisplayTitle} chapterTitle={chapterDisplayTitle} onAuthenticate={handleAuthenticate} />
                 ) : chapterContent.access === 'AUTH_REQUIRED' ? (
                     <ReaderSignInGate
@@ -4342,7 +4342,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         savedPassageWaitingForAccess={savedPassageWaitingForAccess}
                         onRetryAccess={retrySignedInChapterAccess} retryButtonRef={accessCheckButton}
                         storyHref={`/book/${encodeURIComponent(book.id)}`}
-                        onReturnToStory={() => returnToStory(book.id)}
+                        onReturnToStory={handleReturnToStory}
                         bookTitle={storyDisplayTitle}
                         chapterTitle={chapterDisplayTitle}
                         onAuthenticate={handleAuthenticate}

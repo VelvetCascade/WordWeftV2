@@ -39,6 +39,12 @@
 .rte-toolkit .rte-atmosphere-context > small { margin-left: auto; font-size: 10px; }
 .rte-toolkit .rte-footnote-context .rte-toolbar-btn { width: auto !important; flex-basis: auto !important; padding-inline: 10px; white-space: nowrap; }
 .rte-toolkit .rte-tool-panel { position: absolute; top: 100%; right: 0; z-index: 35; width: min(570px, 100%); max-height: min(460px, 65dvh); overflow: auto; padding: 16px; border: 1px solid var(--tool-line); border-radius: 0 0 8px 8px; background: var(--tool-paper); color: var(--tool-ink); box-shadow: 0 12px 24px #17203119; font-size: 12px; }
+/* The bottom Writing tools dock covers overflowing Outline rows on short screens. */
+@media (max-width: 980px) and (max-height: 480px) {
+  .rte-toolkit .rte-tool-panel[aria-label="Chapter outline"] {
+    max-height: min(65dvh, max(60px, calc(100dvh - 180px)));
+  }
+}
 /* Find should leave a manuscript viewport where the highlighted passage can be seen. */
 .rte-toolkit .rte-toolbar-main:has(.rte-tool-panel[aria-label="Find and replace"]) { flex-wrap: wrap; }
 .rte-toolkit .rte-toolbar-main:has(.rte-tool-panel[aria-label="Find and replace"]) .rte-toolbar-scroll-wrap { flex-basis: 0; }

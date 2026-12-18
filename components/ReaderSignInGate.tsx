@@ -16,7 +16,7 @@ interface ReaderSignInGateProps {
     chapterTitle: string;
     onAuthenticate: (view: ReaderAuthView) => void;
     storyHref?: string;
-    onReturnToStory?: () => void;
+    onReturnToStory?: (keyboard: boolean) => void;
     alternative?: { access: 'FULL' | 'PREVIEW' | 'UNKNOWN'; href: string; title: string; onOpen: (keyboard: boolean) => void };
 }
 
@@ -114,7 +114,7 @@ export const ReaderSignInGate: React.FC<ReaderSignInGateProps> = ({
                 {canReturnToStory && <a href={storyHref} className="reader-sign-in-preview-link inline-flex min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" onClick={event => {
                     if (!onReturnToStory || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
                     event.preventDefault();
-                    onReturnToStory();
+                    onReturnToStory(event.detail === 0 && document.activeElement === event.currentTarget);
                 }}>Back to story</a>}
             </div>}
         </section>

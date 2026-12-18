@@ -935,7 +935,16 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         if (typeof chapter.id !== 'string' || !chapter.id.trim()) {
           return unavailableChapter('This older link doesn’t identify a chapter we can open. Browse the published chapter list to find it.');
         }
-        return redirect(chapterPath(data.id, chapter.id));
+        const intent = new URLSearchParams();
+        if (url.searchParams.get('discussion') === 'all') {
+          intent.set('discussion', 'all');
+        } else {
+          const rawIndex = url.searchParams.get('paragraph');
+          const index = /^\d+$/.test(rawIndex ?? '') ? Number(rawIndex) : NaN;
+          if (Number.isSafeInteger(index)) intent.set('paragraph', String(index));
+        }
+        const search = intent.toString();
+        return redirect(chapterPath(data.id, chapter.id) + (search ? '?' + search : ''));
       }
       if (route.kind === 'chapter' && !publicChapters(data).some(ch => ch.id === route.chapterId && ch.id.trim())) return unavailableChapter();
     } else if (route.kind === 'author') {

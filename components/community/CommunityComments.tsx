@@ -57,7 +57,7 @@ const writeDiscussionDraft = (key: string | null, text: string) => {
 };
 
 const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: string; replyAuthor?: string; knownCommentIds: ReadonlySet<string>; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void; replyDraft?: string; onReplyDraftChange?: (value: string, canRestore?: boolean) => void; initialRecovery?: CommentRecovery | null; onRecoveryChange?: (value: CommentRecovery | null) => void }> = ({ postId, parentId, threadRootId, replyAuthor, knownCommentIds, onAdded, onCancel, onPendingChange, replyDraft = "", onReplyDraftChange, initialRecovery = null, onRecoveryChange }) => {
-  const { user, requireAuth } = useCommunitySession();
+  const { user, requireAuth, requireAuthWithReturn } = useCommunitySession();
   const [body, setBody] = useState(replyDraft);
   const countId = useId();
   const postingId = useId();
@@ -166,7 +166,9 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: 
   const commentCount = <small id={countId} className="community-muted">
     {bodyLength.toLocaleString()}/{COMMUNITY_COMMENT_LENGTH.toLocaleString()}{overflow > 0 && <span className="community-field-error" role="status"> · Remove {overflow.toLocaleString()} {overflow === 1 ? 'character' : 'characters'} to post.</span>}
   </small>;
-  if (!user) return <button className="community-sign-in-comment community-button" onClick={requireAuth}>Sign in to join the conversation</button>;
+  if (!user) return <button className="community-sign-in-comment community-button" onClick={() => requireAuthWithReturn(() => ({
+    name: 'community-post', postId, commentFragment: '#community-conversation',
+  }))}>Sign in to join the conversation</button>;
   return <form className="community-comment-form" onSubmit={submit} aria-busy={pending} onKeyDown={event => {
     if (event.key !== 'Escape' || !onCancel || pendingSubmit.current || event.defaultPrevented
         || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
