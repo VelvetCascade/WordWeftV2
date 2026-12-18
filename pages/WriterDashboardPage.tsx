@@ -875,8 +875,9 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     return (
         <div className="ww-writer-dashboard" data-view={view} onFocusCapture={event => {
             const target = event.target;
-            if (view !== 'overview' || !(target instanceof HTMLElement)
-                || !target.matches('a[href]:focus-visible, button:focus-visible') || target.closest('[role="dialog"]')) return;
+            if (!(target instanceof HTMLElement)
+                || !target.matches(':is(a[href], button, input[type="search"], select):focus-visible')
+                || target.closest('[role="dialog"], [role="alertdialog"]')) return;
             requestAnimationFrame(() => {
                 if (document.activeElement !== target || !target.isConnected) return;
                 const viewportTop = window.visualViewport?.offsetTop ?? 0;
