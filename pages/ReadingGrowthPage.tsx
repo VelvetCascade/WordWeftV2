@@ -756,7 +756,16 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 const item = { ...raw, ...(progress === null ? {} : { progress }), ...(target === null ? {} : { target }) };
                 const first = byId.get(item.id);
                 if (!first || (!hasJoinedChallenge(first) && hasJoinedChallenge(item))
-                    || (hasCompletedChallenge(item) && !hasCompletedChallenge(first))) byId.set(item.id, item);
+                    || (hasCompletedChallenge(item) && !hasCompletedChallenge(first))) {
+                    byId.set(item.id, item);
+                } else if (hasJoinedChallenge(first) && hasJoinedChallenge(item)
+                    && !hasCompletedChallenge(first) && !hasCompletedChallenge(item)
+                    && ['chapters', 'books', 'minutes'].includes(first.metric) && item.metric === first.metric
+                    && isChallengeCount(first.target) && first.target > 0 && item.target === first.target
+                    && !isChallengeCount(first.progress) && isChallengeCount(item.progress)) {
+                    // A duplicate can fill a gap, but not replace known progress or mix different goals.
+                    byId.set(item.id, { ...first, progress: item.progress });
+                }
             }
             setChallenges(previous => [
                 ...byId.values(),
