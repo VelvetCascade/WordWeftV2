@@ -176,6 +176,7 @@ const WriterFeatures: React.FC<{ skipTransition: boolean }> = ({ skipTransition 
 // ─── Step 4: Reader Features ───────────────────────────────────
 const ReaderFeatures: React.FC<{ skipTransition: boolean }> = ({ skipTransition }) => {
     const [activeFeature, setActiveFeature] = useState(0);
+    const [previewTheme, setPreviewTheme] = useState(0);
     const features = [
         {
             icon: <Palette size={22} strokeWidth={1.5} />,
@@ -236,7 +237,7 @@ const ReaderFeatures: React.FC<{ skipTransition: boolean }> = ({ skipTransition 
                         className="wj-features-demo"
                     >
                         <div className={`wj-demo-card wj-demo-${features[activeFeature].demo}`}>
-                            {features[activeFeature].demo === 'reader-themes' && <ReaderThemeDemo />}
+                            {features[activeFeature].demo === 'reader-themes' && <ReaderThemeDemo active={previewTheme} onSelect={setPreviewTheme} />}
                             {features[activeFeature].demo === 'reader-spoilers' && <ReaderSpoilerDemo />}
                             {features[activeFeature].demo === 'reader-characters' && <ReaderCharacterDemo />}
                         </div>
@@ -375,13 +376,12 @@ const WriterWorldDemo: React.FC = () => (
     </div>
 );
 
-const ReaderThemeDemo: React.FC = () => {
+const ReaderThemeDemo: React.FC<{ active: number; onSelect: (index: number) => void }> = ({ active, onSelect }) => {
     const themes = [
         { name: 'Paper', bg: '#FBF9F6', text: '#3E2723' },
         { name: 'Sepia', bg: '#FBF0D9', text: '#5B4636' },
         { name: 'Night', bg: '#261F1D', text: '#BCAAA4' },
     ];
-    const [active, setActive] = useState(0);
 
     return (
         <div className="wj-mini-demo wj-mini-theme">
@@ -397,7 +397,7 @@ const ReaderThemeDemo: React.FC = () => {
                         className={`wj-theme-btn inline-flex items-center justify-center gap-1 !px-2.5 ${i === active ? 'wj-theme-btn-active' : ''}`}
                         aria-pressed={i === active}
                         style={{ background: t.bg, color: t.text }}
-                        onClick={() => setActive(i)}
+                        onClick={() => onSelect(i)}
                     >
                         <Check size={12} aria-hidden="true" className={i === active ? 'shrink-0' : 'invisible shrink-0'} />
                         {t.name}

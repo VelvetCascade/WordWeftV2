@@ -823,6 +823,9 @@
   font: inherit;
 }
 .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table] {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
   margin-top: 0.4rem;
 }
 .reader-experience.reader-v2 .reader-copy table[data-reader-scroll-table] :is(th, td) {

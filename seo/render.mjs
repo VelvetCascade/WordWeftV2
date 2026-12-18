@@ -708,7 +708,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const emptyPreview = tooShortToExcerpt
       ? '<p>This chapter is too short to excerpt.</p>'
       : knownEmptyExcerpt ? '<p>This chapter doesn’t have a text excerpt.</p>'
-      : `<p>No preview text is available for this chapter.</p><p><a class="seo-chapter-jump" href="${h(previewRetryPath)}">Retry preview</a></p>`;
+      : `<p id="seo-preview-retry-status">${previewRetryPhase ? "The preview is still unavailable. You can retry again or sign in to read the full chapter." : "No preview text is available for this chapter."}</p><p><a class="seo-chapter-jump" aria-describedby="seo-preview-retry-status" href="${h(previewRetryPath)}">Retry preview</a></p>`;
     const jump = (position, label) => {
       const target = chapters[position];
       return target ? `<a href="${chapterPath(book.id, target.id)}"><span>${label}: <bdi dir="auto">${h(listedTitle(target, position))}</bdi>${target.access === 'PREVIEW' ? '' : ' · Sign in required'}</span></a>` : '';

@@ -57,6 +57,17 @@ export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | n
     if (target?.tagName === 'H1') target.tabIndex = -1;
     target?.focus();
   }, [postId, currentUser?.id, loading, error, post]);
+  useLayoutEffect(() => {
+    if (loading || post || error || postDeleted) return;
+    const frame = requestAnimationFrame(() => {
+      const target = unavailableHeading.current;
+      const active = document.activeElement;
+      if (!target || (active !== document.body && active?.id !== 'main-content')) return;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, post, error, postDeleted, postId]);
   // The browser can resolve a native fragment before the asynchronous post mounts.
   const initialConversation = useRef(typeof window !== 'undefined' && window.location.hash === '#community-conversation' ? window.location.href : null);
   const linkedWarningConversation = useRef(initialConversation.current);

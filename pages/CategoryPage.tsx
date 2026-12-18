@@ -8,6 +8,7 @@ import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from
 import type { Book } from '../types';
 import { BookCard, StoryCardAuthor } from '../components/BookCard';
 import { AgeRatingBadge } from '../components/AgeRatingBadge';
+import { AIBadge } from '../components/AIBadge';
 import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { CatalogPlaceholder } from '../components/ContentPlaceholder';
 import { Footer } from '../components/Footer';
@@ -127,6 +128,7 @@ const BookListItem: React.FC<{ book: Book; onClick: () => void; showTotalViews: 
       </div>
       <div className="mb-3 flex items-center gap-x-2 gap-y-1 text-sm text-gray-600 [flex-wrap:wrap] dark:text-gray-400">
         <AgeRatingBadge rating={book.ageRating} compact />
+        {book.isAIGenerated === true && <AIBadge className="max-w-full" />}
         <span className="min-w-0 rounded-full border border-[var(--ww-line)] px-2 py-0.5 text-xs font-semibold text-[var(--ww-copy)] [overflow-wrap:anywhere]">{storyStatus}</span>
         {reviewCount === 0 ? <span>{rating !== null ? 'Rating unavailable' : 'No ratings yet'}</span> : <>
           {rating !== null ? <span className="inline-flex items-center gap-1">

@@ -32,12 +32,15 @@ export function ReaderTable({ children, hasPassageActions = false, ...props }: R
             setCaption(table.caption?.textContent?.trim() || '');
             const overflow = getComputedStyle(table).overflowX;
             updateEdges(table);
-            const canScroll = (overflow === 'auto' || overflow === 'scroll') && table.scrollWidth > table.clientWidth + 1;
+            const containerWidth = table.parentElement?.clientWidth ?? 0;
+            const exceedsReadingColumn = containerWidth > 0 && table.clientWidth > containerWidth + 1;
+            const canScroll = exceedsReadingColumn || ((overflow === 'auto' || overflow === 'scroll') && table.scrollWidth > table.clientWidth + 1);
             if (!canScroll && columnControls.current?.contains(document.activeElement)) table.focus({ preventScroll: true });
             setScrollable(canScroll);
         };
         const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
         resize?.observe(table);
+        if (table.parentElement) resize?.observe(table.parentElement);
         if (table.rows[0]) resize?.observe(table.rows[0]);
         table.addEventListener('load', measure, true);
         document.fonts?.addEventListener('loadingdone', measure);
