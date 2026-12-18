@@ -45,9 +45,11 @@ const publicReadingNumber = (value: unknown, whole = true) => {
 const formatReadingCount = (value: unknown) =>
     isReadingMetric(value) && Number.isSafeInteger(value) ? value.toLocaleString() : 'Unavailable';
 
-const formatReadingTime = (rawMinutes: unknown) => {
+const formatReadingTime = (rawMinutes: unknown, wordsRead?: number) => {
     if (!isReadingMetric(rawMinutes) || rawMinutes > Number.MAX_SAFE_INTEGER) return 'Unavailable';
-    if (rawMinutes > 0 && rawMinutes < 1) return 'Less than 1 min';
+    // Public stats round down to whole minutes at 250 words per minute.
+    const roundedBelowOne = rawMinutes === 0 && wordsRead !== undefined && wordsRead > 0 && wordsRead < 250;
+    if (roundedBelowOne || (rawMinutes > 0 && rawMinutes < 1)) return 'Less than 1 min';
     const minutes = Math.floor(rawMinutes);
     if (!minutes) return "0m";
     const hours = Math.floor(minutes / 60);
@@ -1266,7 +1268,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         <p className="text-xs text-gray-500 mt-1 font-medium">{publicWordsRead === 1 ? "Word Read" : "Words Read"}</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">
-                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicMinutesRead)}</p>
+                                        <p className="font-sans font-extrabold text-2xl text-text-rich dark:text-dark-text-rich">{formatReadingTime(publicMinutesRead, publicWordsRead)}</p>
                                         <p className="text-xs text-gray-500 mt-1 font-medium">Time Reading</p>
                                     </div>
                                     <div className="text-center p-4 bg-background dark:bg-dark-background rounded-xl">

@@ -51,6 +51,11 @@
 .ww-note-editor-expanded .ww-note-content { min-height:45vh; }
 .ww-note-editor-expanded .ww-planning-actions { position:sticky; bottom:0; background:var(--ww-paper,#fffdf9); }
 .dark .ww-note-editor-expanded .ww-planning-actions { background:var(--ww-paper,#211d1b); }
+@media (max-height: 360px) {
+  .ww-note-editor-expanded { inset-block: 6px; padding-block: 6px; }
+  .ww-note-editor-expanded[role="dialog"] .ww-note-editor-heading { position: static; margin-bottom: 6px; }
+  .ww-note-editor-expanded[role="dialog"] .ww-note-content { min-height: max(60px, 28dvh); }
+}
 .ww-editor-world-guide.ww-guide-manage { max-width:720px; }
 .ww-guide-manage .ww-story-tool-heading { margin-bottom:16px; padding-bottom:16px; }
 @media(max-width:760px) { .ww-note-editor-expanded { inset:8px; padding:8px; border-radius:14px; }.ww-note-editor-expanded .ww-note-content { min-height:38vh; }.ww-planning-controls label { flex-basis:100%; }.ww-planning-scope button { flex:1; }.ww-planning-field :is(input,textarea,select),.ww-planning-controls :is(input,select) { font-size:16px; } }
