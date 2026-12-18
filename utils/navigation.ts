@@ -190,11 +190,14 @@ export const replaceReaderChapter = (bookId: string, chapterIndex: number, chapt
     window.history.replaceState(readHistoryState(), '', chapterId ? chapterPath(bookId, chapterId) : `/read/book/${bookId}/chapter/${chapterIndex}`);
     rememberEntry();
 };
-export const returnToStory = (bookId: string) => {
+export const returnToStory = (bookId: string, keyboard = false) => {
     const entries = trail();
     const path = `/book/${encodeURIComponent(bookId)}`;
     const index = lastMatchingTrailIndex(entries, entry => entry.url.split('?')[0].split('#')[0] === path);
     const distance = entries.length - index;
     if (index >= 0 && window.history.length > distance) { window.history.go(-distance); return; }
-    navigatePath(`/book/${encodeURIComponent(bookId)}`, true);
+    navigatePath(path, true, () => {
+        const entry = readHistoryState().wordWeftEntryId;
+        if (keyboard && entry) updateHistoryState({ wordWeftKeyboardStoryReturn: { path, entry } });
+    });
 };

@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { consumeNavigationScroll, isNavigationLocked } from '../utils/navigation';
+import { consumeNavigationScroll, isNavigationLocked, revealNavigationResultLabel } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isPageAssetFailure, recoverPageLoad } from '../utils/pageLoadRecovery';
 import { createPageErrorDetails, retainPageError, type PageErrorDetails } from '../utils/pageErrorDetails';
 import { recentInteractions } from '../utils/reliabilityDiagnostics';
@@ -68,7 +69,17 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
         }
         window.scrollTo(0, 0);
         const heading = ref.current?.querySelector<HTMLElement>('h1');
-        if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); settled = true; observer?.disconnect(); }
+        if (heading) {
+          heading.tabIndex = -1;
+          const state = readHistoryState();
+          const keyboardStoryReturn = state.wordWeftKeyboardStoryReturn;
+          const revealStory = keyboardStoryReturn?.path === pathname && keyboardStoryReturn.entry === state.wordWeftEntryId;
+          if (revealStory) updateHistoryState({ wordWeftKeyboardStoryReturn: undefined });
+          heading.focus({ preventScroll: true });
+          if (revealStory) revealNavigationResultLabel(heading, heading, true);
+          settled = true;
+          observer?.disconnect();
+        }
       }
     };
     const frame = requestAnimationFrame(apply);

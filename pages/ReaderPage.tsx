@@ -2523,16 +2523,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setReportTarget({ type: 'CHAPTER', id: `${book.id}:${chapter.id}`, title: `${storyDisplayTitle} — ${chapterDisplayTitle}` });
     };
 
-    const handleReturnToStory = () => {
+    const handleReturnToStory = (keyboard = false) => {
         if (!book) return;
         saveProgress();
-        returnToStory(book.id);
+        returnToStory(book.id, keyboard);
     };
 
     const followStoryReturn = (event: React.MouseEvent<HTMLAnchorElement>) => {
         if (!book || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault();
-        returnToStory(book.id);
+        returnToStory(book.id, event.detail === 0 && document.activeElement === event.currentTarget);
     };
 
     const openChapterShare = (origin?: 'more' | 'header') => {
@@ -3423,7 +3423,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
                         event.preventDefault();
-                        handleReturnToStory();
+                        handleReturnToStory(event.detail === 0 && document.activeElement === event.currentTarget);
                     }}>Back to story</a>
                 </div>
             </section>
@@ -3879,7 +3879,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     <div className="reader-context-left"><a className="reader-brand-v2" href="/"><WordWeftLogo className="reader-brand-symbol" />WordWeft</a><a ref={readerHeaderBackLink} href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
                         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
                         event.preventDefault();
-                        handleReturnToStory();
+                        handleReturnToStory(event.detail === 0 && document.activeElement === event.currentTarget);
                     }} className="reader-back-button" aria-label={`Back to ${storyDisplayTitle}`}>
                         <ChevronLeftIcon className="w-5 h-5" />
                         <span><small>Back to story</small><strong dir="auto" title={storyDisplayTitle}>{storyDisplayTitle}</strong></span>
@@ -4035,7 +4035,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             <a className="reader-next-chapter-link reader-return-story-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" href={`/book/${encodeURIComponent(book.id)}`} onClick={event => {
                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
                                 event.preventDefault();
-                                handleReturnToStory();
+                                handleReturnToStory(event.detail === 0 && document.activeElement === event.currentTarget);
                             }}>Return to story <ChevronRightIcon className="w-5 h-5" aria-hidden="true" /></a>
                         )}
                     </div>
@@ -4478,7 +4478,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setIsDisclaimerOpen(false);
                     if (withKeyboard) requestAnimationFrame(focusChapterHeading);
                 }}
-                onLeave={handleReturnToStory}
+                onLeave={() => handleReturnToStory()}
             />
             {reportTarget && <ReportModal isOpen onClose={() => {
                 setReportTarget(null);
