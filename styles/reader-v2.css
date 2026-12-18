@@ -286,6 +286,7 @@
 .reader-experience.reader-v2 .is-comment-revealed .reader-comment-button { opacity: 1; }
 .reader-experience.reader-v2 .reader-comment-button .absolute { position: static; background: none !important; color: #B88A43; padding: 0 0 0 4px; font-size: 10px; }
 .reader-experience.reader-v2 .reader-comment-button > div { display: flex; align-items: center; }
+.reader-experience.reader-v2 .reader-comment-button { user-select: none; } /* Comment tallies are controls, not selected prose. */
 .reader-experience.reader-v2 .reader-chapter-end { margin-top: 44px; padding: 30px 0; background: transparent; border: 0; border-top: 1px solid var(--reader-line); border-radius: 0; box-shadow: none; text-align: left; }
 .reader-experience.reader-v2 .reader-chapter-end h2 { font: 700 28px/1.25 'WordWeft Serif', Georgia, serif !important; margin: 14px 0; }
 .reader-experience.reader-v2 .reader-end-primary-actions { margin-top: 22px; }

@@ -565,7 +565,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         const recovery = topics.findIndex(([, , link]) => link?.href === '/auth?view=forgot');
         if (recovery > 0) topics.unshift(...topics.splice(recovery, 1));
     }
-    const manualSupportAddress = <label className="mt-4 block text-sm"><span>No mail app? Copy the support address</span><textarea readOnly rows={2} wrap="soft" dir="ltr" spellCheck={false} aria-label="Support email address" value={SUPPORT_EMAIL} onFocus={event => event.currentTarget.select()} className="mt-1 block w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" /></label>;
+    const manualSupportAddress = <label className="mt-4 block text-sm"><span>No mail app? Copy the support address</span><textarea id={staticOnly ? "support-email-copy" : undefined} readOnly rows={2} wrap="soft" dir="ltr" spellCheck={false} aria-label="Support email address" value={SUPPORT_EMAIL} onFocus={event => event.currentTarget.select()} className="mt-1 block scroll-mt-24 w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" /></label>;
 
     return (
         <div className="wv-support">

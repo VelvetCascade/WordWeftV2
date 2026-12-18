@@ -99,8 +99,13 @@ const RoleSelection: React.FC<{ skipTransition: boolean; selectedRole?: 'reader'
 );
 
 // ─── Step 3: Writer Features ───────────────────────────────────
-const WriterFeatures: React.FC<{ skipTransition: boolean }> = ({ skipTransition }) => {
-    const [activeFeature, setActiveFeature] = useState(0);
+type ExampleSelectionProps = {
+    skipTransition: boolean;
+    activeFeature: number;
+    setActiveFeature: (value: number) => void;
+};
+
+const WriterFeatures: React.FC<ExampleSelectionProps> = ({ skipTransition, activeFeature, setActiveFeature }) => {
     const features = [
         {
             icon: <Users size={22} strokeWidth={1.5} />,
@@ -174,9 +179,8 @@ const WriterFeatures: React.FC<{ skipTransition: boolean }> = ({ skipTransition 
 };
 
 // ─── Step 4: Reader Features ───────────────────────────────────
-const ReaderFeatures: React.FC<{ skipTransition: boolean }> = ({ skipTransition }) => {
-    const [activeFeature, setActiveFeature] = useState(0);
-    const [previewTheme, setPreviewTheme] = useState(0);
+const ReaderFeatures: React.FC<ExampleSelectionProps & { previewTheme: number; setPreviewTheme: (value: number) => void }> =
+    ({ skipTransition, activeFeature, setActiveFeature, previewTheme, setPreviewTheme }) => {
     const features = [
         {
             icon: <Palette size={22} strokeWidth={1.5} />,
@@ -542,6 +546,10 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
         return () => preference.removeEventListener('change', sync);
     }, []);
     const [role, setRole] = useState<'reader' | 'writer' | 'both'>('both');
+    // Keep only sample choices when a tour step unmounts, not revealed spoilers.
+    const [writerExample, setWriterExample] = useState(0);
+    const [readerExample, setReaderExample] = useState(0);
+    const [readerThemePreview, setReaderThemePreview] = useState(0);
     const [isVisible, setIsVisible] = useState(true);
     const journeyContent = useRef<HTMLDivElement>(null);
     const [staticScreenScrolls, setStaticScreenScrolls] = useState(false);
@@ -657,8 +665,8 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
                     <AnimatePresence mode="wait">
                         {step === 0 && <WelcomeScreen key="welcome" skipTransition={skipTransition} userName={userName} />}
                         {step === 1 && <RoleSelection key="role" skipTransition={skipTransition} selectedRole={roleWasChosen ? role : undefined} onSelect={handleRoleSelect} />}
-                        {step === 2 && <WriterFeatures key="writer" skipTransition={skipTransition} />}
-                        {step === 3 && <ReaderFeatures key="reader" skipTransition={skipTransition} />}
+                        {step === 2 && <WriterFeatures key="writer" skipTransition={skipTransition} activeFeature={writerExample} setActiveFeature={setWriterExample} />}
+                        {step === 3 && <ReaderFeatures key="reader" skipTransition={skipTransition} activeFeature={readerExample} setActiveFeature={setReaderExample} previewTheme={readerThemePreview} setPreviewTheme={setReaderThemePreview} />}
                         {step === 4 && <ReadyScreen key="ready" skipTransition={skipTransition} role={role} />}
                     </AnimatePresence>
                 </div>

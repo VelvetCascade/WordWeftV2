@@ -74,7 +74,7 @@ const editorChapterName = (value: unknown, index: number, unconfirmed: boolean) 
     (typeof value === 'string' ? decodeDisplayEntities(value).trim() : '') || (unconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
 
 // UI scroll hints are not authored passages and cannot participate in manuscript offsets.
-const PREVIEW_PASSAGE_SELECTOR = 'p:not(.reader-table-scroll-hint),h1,h2,h3,h4,h5,h6,hr,pre';
+const PREVIEW_PASSAGE_SELECTOR = 'p:not(.reader-table-scroll-hint),h1,h2,h3,h4,h5,h6,hr,pre,summary';
 // Viewport changes can start in a standalone illustration. Keep this separate from editor-to-preview passage indexes.
 const PREVIEW_VIEWPORT_ANCHOR_SELECTOR = `${PREVIEW_PASSAGE_SELECTOR},img.reader-content-illustration`;
 

@@ -194,22 +194,31 @@ const InputField: React.FC<{
 };
 
 const LegalModal: React.FC<{ isOpen: boolean; onClose: () => void; title: string; content: React.ReactNode }> = ({ isOpen, onClose, title, content }) => {
-    const dialogRef = useDialog(isOpen, onClose);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const readingPositions = useRef(new Map<string, number>());
+    const close = () => {
+        if (contentRef.current) readingPositions.current.set(title, contentRef.current.scrollTop);
+        onClose();
+    };
+    const dialogRef = useDialog(isOpen, close);
+    React.useLayoutEffect(() => {
+        if (isOpen && contentRef.current) contentRef.current.scrollTop = readingPositions.current.get(title) ?? 0;
+    }, [isOpen, title]);
     if (!isOpen) return null;
     return (
         <div className="account-v2-dialog fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
             <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="account-legal-title" className="bg-surface dark:bg-dark-surface w-full max-w-2xl max-h-[80vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-300">
                 <div className="shrink-0 p-6 [@media(max-height:420px)]:p-[12px] border-b border-gray-100 dark:border-dark-border flex justify-between gap-2 items-center">
                     <h3 id="account-legal-title" tabIndex={-1} data-dialog-focus className="min-w-0 rounded-sm [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 text-xl [@media(max-height:420px)]:text-lg [@media(max-height:420px)]:leading-tight font-sans font-bold text-text-rich dark:text-dark-text-rich">{title}</h3>
-                    <button type="button" onClick={onClose} aria-label={`Close ${title}`} className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-2 [@media(max-height:420px)]:p-[8px] focus-visible:outline focus-visible:outline-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
+                    <button type="button" onClick={close} aria-label={`Close ${title}`} className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center p-2 [@media(max-height:420px)]:p-[8px] focus-visible:outline focus-visible:outline-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                         <XMarkIcon className="w-6 h-6 [@media(max-height:420px)]:size-[20px]" />
                     </button>
                 </div>
-                <div role="region" aria-labelledby="account-legal-title" tabIndex={0} className="min-h-0 min-w-0 p-8 [@media(max-height:420px)]:p-[12px] [overflow-wrap:anywhere] overflow-y-auto overscroll-contain font-serif text-text-body dark:text-dark-text-body prose prose-sm dark:prose-invert focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
+                <div ref={contentRef} role="region" aria-labelledby="account-legal-title" tabIndex={0} className="min-h-0 min-w-0 p-8 [@media(max-height:420px)]:p-[12px] [overflow-wrap:anywhere] overflow-y-auto overscroll-contain font-serif text-text-body dark:text-dark-text-body prose prose-sm dark:prose-invert focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
                     {content}
                 </div>
                 <div className="shrink-0 p-6 [@media(max-height:420px)]:hidden border-t border-gray-100 dark:border-dark-border flex justify-end">
-                    <button onClick={onClose} className="min-h-[44px] min-w-[44px] bg-accent text-white px-6 py-2 rounded-xl font-sans font-semibold hover:bg-primary transition-colors focus-visible:outline focus-visible:outline-2">Close</button>
+                    <button onClick={close} className="min-h-[44px] min-w-[44px] bg-accent text-white px-6 py-2 rounded-xl font-sans font-semibold hover:bg-primary transition-colors focus-visible:outline focus-visible:outline-2">Close</button>
                 </div>
             </div>
         </div>
