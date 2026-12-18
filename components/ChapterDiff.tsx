@@ -161,6 +161,6 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
                     if (shift) pane.scrollBy({ top: shift, behavior: 'instant' });
                 }
             });
-        }}>Read complete versions</summary><div className="ww-diff-copies">{[{ value: before, label: beforeLabel }, { value: after, label: afterLabel }].map(({ value, label }) => <section key={label}><h4>{label}</h4><CompleteVersionText value={value} label={label} /></section>)}</div></details>
+        }}>{before ? 'Read complete versions' : `Read complete ${afterLabel.toLocaleLowerCase()}`}</summary><div className={`ww-diff-copies${before ? '' : ' !grid-cols-1'}`}>{[...(before ? [{ value: before, label: beforeLabel }] : []), { value: after, label: afterLabel }].map(({ value, label }) => <section key={label}><h4>{label}</h4><CompleteVersionText value={value} label={label} /></section>)}</div></details>
     </section>;
 }
