@@ -643,13 +643,17 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
         const reviewCountIncomplete = ratingInputs.some(book => book.reviewsCount === undefined);
         const partialRating = reviewCountIncomplete || ratingInputs.some(book => (book.reviewsCount ?? 0) > 0
             && (book.rating === undefined || book.rating < 1 || book.rating > 5));
-        const genres: string[] = [];
-        const seenGenres = new Set<string>();
+        const genresByLabel = new Map<string, { value: string; label: string }>();
         for (const rawGenre of listedBooks.flatMap(book => Array.isArray(book.genres) ? book.genres : [])) {
-            const genre = typeof rawGenre === 'string' ? rawGenre.trim() : '';
-            const key = genre.normalize('NFC').toLowerCase();
-            if (genre && !seenGenres.has(key)) { seenGenres.add(key); genres.push(genre); }
+            const value = typeof rawGenre === 'string' ? rawGenre.trim() : '';
+            const label = decodeDisplayEntities(value).trim().normalize('NFC');
+            if (!label) continue;
+            const key = label.toLowerCase();
+            const previous = genresByLabel.get(key);
+            // Use the literal catalogue spelling if both it and a legacy encoded spelling occur.
+            if (!previous || (previous.value !== previous.label && value === label)) genresByLabel.set(key, { value, label });
         }
+        const genres = Array.from(genresByLabel.values());
         return { totalViews, totalLikes, totalChapters, chapterCountIncomplete, totalWords, avgRating, totalReviews, reviewCountIncomplete, partialRating, genres };
     }, [listedBooks]);
 
@@ -1137,10 +1141,10 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                         {bookStats.genres.length > 0 && (
                             <div className="flex flex-wrap gap-2 mb-8">
                                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider self-center mr-2">Writes in:</span>
-                                {bookStats.genres.map(g => (
+                                {bookStats.genres.map(genre => (
                                     <a
-                                        key={g} dir="auto"
-                                        href={`/genre/${encodeURIComponent(g)}`}
+                                        key={genre.label} dir="auto"
+                                        href={`/genre/${encodeURIComponent(genre.value)}`}
                                         onClick={event => {
                                             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                                             event.preventDefault();
@@ -1148,7 +1152,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
                                         }}
                                         className="inline-flex min-h-11 items-center min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-xs font-bold text-accent bg-accent/8 dark:bg-accent/15 px-3 py-1.5 rounded-lg hover:bg-accent/15 dark:hover:bg-accent/25 transition-colors cursor-pointer"
                                     >
-                                        {decodeDisplayEntities(g).trim() || g}
+                                        {genre.label}
                                     </a>
                                 ))}
                             </div>

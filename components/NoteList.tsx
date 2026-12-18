@@ -24,6 +24,34 @@ const noteCharacters = (text: string) => noteSegmenter
     ? Array.from(noteSegmenter.segment(text), segment => segment.segment)
     : Array.from(text);
 
+function revealNoteOpening(event: React.MouseEvent<HTMLElement>) {
+    const summary = event.currentTarget;
+    const details = summary.closest('details');
+    const keyboard = event.detail === 0;
+    if (!details || details.open || (keyboard && document.activeElement !== summary)) return;
+    requestAnimationFrame(() => {
+        const body = details.querySelector<HTMLElement>('.ww-note-card-content');
+        if (!details.open || !body || (keyboard && document.activeElement !== summary)) return;
+        const sheet = summary.closest<HTMLElement>('.ww-editor-mobile-sheet');
+        const pinned = sheet?.querySelector(':scope > header');
+        const nav = document.querySelector('.v2-nav-wrap');
+        const dock = document.querySelector('.v2-bottom-nav');
+        const visibleEdge = (element: Element | null | undefined) => element?.getClientRects().length ? element.getBoundingClientRect() : null;
+        const viewport = window.visualViewport;
+        const start = viewport?.offsetTop ?? 0;
+        const end = start + (viewport?.height ?? window.innerHeight);
+        const sheetBounds = sheet?.getBoundingClientRect();
+        const top = Math.max(start, sheetBounds?.top ?? 0, visibleEdge(sheet ? pinned : nav)?.bottom ?? 0) + 8;
+        const bottom = Math.min(end, sheetBounds?.bottom ?? end, sheet ? end : visibleEdge(dock)?.top ?? end) - 8;
+        const label = summary.getBoundingClientRect();
+        const text = body.getBoundingClientRect();
+        const opening = Math.min(text.bottom, text.top + (Number.parseFloat(getComputedStyle(body).lineHeight) || 20) * 2);
+        if (bottom <= top || (label.top >= top && opening <= bottom)) return;
+        const shift = label.top < top || opening - label.top > bottom - top ? label.top - top : opening - bottom;
+        (sheet ?? window).scrollBy({ top: shift, behavior: 'instant' });
+    });
+}
+
 function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: string }) {
     const [open, setOpen] = useState(false);
     const previewSource = content.trim();
@@ -75,7 +103,7 @@ function NoteCardBody({ content, bodyQuery }: { content: string; bodyQuery: stri
             event.stopPropagation();
             closeDisclosureAndRevealSummary(event.currentTarget);
         }}>
-            <summary className="ww-studio-text-link min-h-11 cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{open ? 'Show less' : 'Read full note'}</summary>
+            <summary onClick={revealNoteOpening} className="ww-studio-text-link min-h-11 cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{open ? 'Show less' : 'Read full note'}</summary>
             <p dir="auto" className="text-start text-sm whitespace-pre-wrap ww-note-card-content">{content}</p>
             <button type="button" className="ww-studio-text-link mt-2 min-h-[44px] font-semibold underline focus-visible:outline focus-visible:outline-2"
                 onClick={event => {
