@@ -360,7 +360,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
         draftedChapterCount: Number(form.draftedChapterCount),
         plannedChapterCount: Number(form.plannedChapterCount),
       }, chapterFile, setUploadPercent);
-      if (result?.success !== true) {
+      if (result.success === undefined) {
+        throw new Error('We couldn’t confirm whether your application was received. Your draft and manuscript are still here. Check with WordWeft before sending again.');
+      }
+      if (result.success === false) {
         const reason = typeof result?.message === 'string' ? result.message.trim() : '';
         throw new Error(reason || 'The application was not accepted. Your draft and manuscript are still here.');
       }

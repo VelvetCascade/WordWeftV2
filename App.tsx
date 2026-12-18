@@ -212,6 +212,10 @@ const confirmedFollowingCount = (value: unknown) => {
 const welcomeCompletedKey = (userId: string) => `ww_welcomeJourneyCompleted:${userId}`;
 const welcomePendingKey = (userId: string) => `ww_welcomeJourneyPending:${userId}`;
 
+// A same-page legacy hash can appear for one frame during onboarding exit.
+const welcomeLocation = () => location.hash.startsWith('#/')
+  ? location.hash.slice(1) : location.pathname + location.search + location.hash;
+
 const App: React.FC = () => {
   const [page, setPage] = useState<Page>({ name: 'home' });
   // Reader chapter changes replace the URL locally. Account updates must not
@@ -237,6 +241,18 @@ const App: React.FC = () => {
     });
   }, []);
   const [showWelcomeJourney, setShowWelcomeJourney] = useState(false);
+  const welcomeFocusReturn = useRef<string | null>(null);
+  useEffect(() => {
+    if (showWelcomeJourney || !welcomeFocusReturn.current) return;
+    const pending = welcomeFocusReturn.current;
+    welcomeFocusReturn.current = null;
+    const frame = requestAnimationFrame(() => {
+      if (welcomeLocation() !== pending
+          || document.activeElement !== document.body) return;
+      document.getElementById('main-content')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [showWelcomeJourney]);
   const [authInitialView, setAuthInitialView] = useState<ReaderAuthView>('login');
   const notif = useNotifications(isAuthenticated, currentUser?.id || 'guest');
   const [isInitialAuthCheckDone, setIsInitialAuthCheckDone] = useState(false);
@@ -932,7 +948,8 @@ const App: React.FC = () => {
             key={currentUser.id}
             userName={currentUser.name}
             completionKey={welcomeCompletedKey(currentUser.id)}
-            onComplete={(role) => {
+            onComplete={(role, keyboard) => {
+              if (keyboard) welcomeFocusReturn.current = welcomeLocation();
               setShowWelcomeJourney(false);
               if (role) {
                 writeOptionalValue('ww_userRole', role);

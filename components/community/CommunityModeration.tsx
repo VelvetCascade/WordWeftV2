@@ -4,7 +4,9 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import * as api from '../../api/community';
 import type { ModerationReport } from '../../types/community';
 import { communityError } from '../../utils/community';
-import { CommunityEmpty, CommunityLoading, CommunityModal } from './CommunityShared';
+import { CommunityEmpty, CommunityLoading, CommunityModal, useCommunitySession } from './CommunityShared';
+import { isCurrentHistoryTraversal } from '../../utils/navigation';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
 import { reportCategoryLabel } from '../ReportModal';
 
 const reportTitle = (report: ModerationReport) => {
@@ -47,6 +49,22 @@ function ReportDate({ value }: { value: unknown }) {
 }
 
 export const CommunityModeration = () => {
+  const { user } = useCommunitySession();
+  const viewerId = user?.id;
+  const queue = useRef<HTMLElement>(null);
+  const returnedReportNotice = useRef<HTMLParagraphElement>(null);
+  const [returnedReportMissing, setReturnedReportMissing] = useState(false);
+  const rememberDiscussion = (event: React.MouseEvent<HTMLAnchorElement>, reportId: string) => {
+    if (!viewerId || event.detail !== 0 || event.button !== 0 || event.defaultPrevented
+        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || document.activeElement !== event.currentTarget) return;
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!entryId) return;
+    setReturnedReportMissing(false);
+    updateHistoryState({ wordWeftModerationReportReviewReturn: {
+      entryId, viewerId, url: window.location.href, reportId, href: event.currentTarget.getAttribute('href'),
+    } });
+    flushHistoryState();
+  };
   const [reports, setReports] = useState<ModerationReport[]>([]);
   const [partialQueue, setPartialQueue] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -58,6 +76,34 @@ export const CommunityModeration = () => {
   const heading = useRef<HTMLHeadingElement>(null);
   const firstReport = useRef<HTMLHeadingElement>(null);
   const recoverPartialFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!viewerId || loading || queueError || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftModerationReportReviewReturn;
+    if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.viewerId !== viewerId
+        || saved.url !== window.location.href || typeof saved.reportId !== 'string' || typeof saved.href !== 'string') return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      updateHistoryState({ wordWeftModerationReportReviewReturn: undefined });
+      if (active !== document.body && !active?.matches('h1')) return;
+      const target = Array.from(queue.current?.querySelectorAll<HTMLAnchorElement>('a[data-report-review]') ?? [])
+        .find(link => link.dataset.reportReview === saved.reportId && link.getAttribute('href') === saved.href);
+      if (!target) {
+        setReturnedReportMissing(true);
+        return;
+      }
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [viewerId, loading, queueError, reports]);
+  useLayoutEffect(() => {
+    const notice = returnedReportNotice.current;
+    if (!returnedReportMissing || !notice) return;
+    if (document.activeElement !== document.body && !document.activeElement?.matches('h1')) return;
+    notice.focus({ preventScroll: true });
+    notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [returnedReportMissing]);
   useLayoutEffect(() => {
     if (loading || !recoverPartialFocus.current) return;
     recoverPartialFocus.current = false;
@@ -117,12 +163,13 @@ export const CommunityModeration = () => {
     const keyboard = (event.nativeEvent as SubmitEvent).submitter?.matches(':focus-visible') ?? false;
     try { await api.resolveReport(selection.report.id, selection.resolution, reason.trim()); setReports(previous => previous.filter(report => report.id !== selection.report.id)); setReceipt({ ticket: reportTicket(selection.report), title: reportTitle(selection.report), resolution: selection.resolution, keyboard }); setSelection(null); } catch (err) { setDecisionError(communityError(err)); } finally { setPending(false); }
   };
-  return <section className="community-moderation"><h2 ref={heading} tabIndex={-1}>Moderation desk</h2><p className="community-muted">Pending community reports · Reporter identities stay private.</p>
+  return <section ref={queue} className="community-moderation"><h2 ref={heading} tabIndex={-1}>Moderation desk</h2><p className="community-muted">Pending community reports · Reporter identities stay private.</p>
+    {returnedReportMissing && <p ref={returnedReportNotice} role="status" tabIndex={-1} className="community-muted focus-visible:outline focus-visible:outline-2">The discussion link you opened isn’t in the queue shown now.</p>}
     {receipt && <p ref={receiptRef} role="status" tabIndex={-1} className="community-publish-audience focus-visible:outline focus-visible:outline-2">
       {receipt.resolution === 'DISMISS' ? 'Report dismissed:' : 'Reported content removed:'} <bdi dir="auto">{receipt.ticket || receipt.title}</bdi>{!receipt.ticket && <> · Report ticket unavailable</>}
     </p>}{loading ? <CommunityLoading /> : reports.map((report, index) => { const discussionHref = reportDiscussionHref(report); return <article className="community-report" key={report.id}><small className="[overflow-wrap:anywhere]"><bdi dir="auto">{reportTicket(report) || "Report ticket unavailable"}</bdi> · {reportCategoryLabel(report.category) ?? 'Category unavailable'} · {report.targetType === 'COMMUNITY_COMMENT' ? 'Reported comment' : report.targetType === 'COMMUNITY_POST' ? 'Reported post' : 'Report type unavailable'}</small><h3 ref={index === 0 ? firstReport : undefined} tabIndex={-1} dir="auto" className="text-start rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{reportTitle(report)}</h3><ReportDate value={report.createdAt} />
     <p className="community-post-body text-start [unicode-bidi:plaintext] whitespace-pre-wrap [overflow-wrap:anywhere]">{reportContext(report)}</p><div className="community-dialog-actions">{discussionHref
-      ? <a className="community-button" href={discussionHref}>View discussion</a>
+      ? <a className="community-button focus-visible:outline focus-visible:outline-2" href={discussionHref} data-report-review={report.id} onClick={event => rememberDiscussion(event, report.id)}>View discussion</a>
       : <span className="community-muted">Discussion link unavailable</span>}<button className="community-button" onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'DISMISS' }); }}>Dismiss</button><button className="community-button" disabled={report.targetType !== 'COMMUNITY_POST' && report.targetType !== 'COMMUNITY_COMMENT'} onClick={() => { setReason(''); setReasonPasteWarning(0); setDecisionError(''); setSelection({ report, resolution: 'REMOVE' }); }}>Remove content</button></div></article>; })}{partialQueue && !loading && !queueError && <div className="community-muted"><p role="status">Some reports couldn’t be shown. Refresh the queue to try again.</p><button type="button" className="community-button min-h-11" onClick={event => {
       recoverPartialFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
       if (recoverPartialFocus.current) heading.current?.focus({ preventScroll: true });

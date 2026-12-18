@@ -9,7 +9,7 @@ import { readOptionalValue, writeOptionalValue } from '../utils/optionalStorage'
 interface WelcomeJourneyProps {
     userName: string;
     completionKey?: string;
-    onComplete: (role?: 'reader' | 'writer' | 'both') => void;
+    onComplete: (role: 'reader' | 'writer' | 'both' | undefined, keyboard: boolean) => void;
 }
 
 const STORAGE_KEY = 'ww_welcomeJourneyCompleted';
@@ -564,13 +564,13 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
         setStep(targetStep);
     };
 
-    const handleComplete = () => {
+    const handleComplete = (keyboard: boolean) => {
         writeOptionalValue(completionKey, 'true');
         setIsVisible(false);
-        onComplete(roleWasChosen ? role : undefined);
+        onComplete(roleWasChosen ? role : undefined, keyboard);
     };
 
-    const dialogRef = useDialog(isVisible, handleComplete);
+    const dialogRef = useDialog(isVisible, () => handleComplete(true));
     useLayoutEffect(() => {
         if (journeyContent.current) journeyContent.current.scrollTop = 0;
     }, [step]);
@@ -636,7 +636,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
     const goNext = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (isLast) {
             stepFocus.current = null;
-            handleComplete();
+            handleComplete(event.detail === 0);
         } else {
             moveStep(stepSequence[currentStepInSequence + 1], event);
         }
@@ -678,7 +678,7 @@ export const WelcomeJourney: React.FC<WelcomeJourneyProps> = ({ userName, comple
                         </div>
                     </div>
                     <div className="wj-nav-buttons">
-                        <button type="button" className="wj-nav-skip min-h-11" onClick={handleComplete}>
+                        <button type="button" className="wj-nav-skip min-h-11" onClick={event => handleComplete(event.detail === 0)}>
                             Skip tour
                         </button>
                         <div className="wj-nav-arrows">
