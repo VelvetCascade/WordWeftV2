@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { User } from '../types';
+import type { Page } from '../App';
 import type { CommunityPost } from '../types/community';
 import * as api from '../api/community';
 import { canShowCommunityContent, canShowCommunityDiscussion, communityError, withCommentCountDelta } from '../utils/community';
@@ -18,7 +19,7 @@ const readableCircleProse = (value: unknown) => typeof value === 'string'
   ? (/<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(value) ? manuscriptPlainText(value) : readableCircleLabel(value))
   : '';
 
-export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | null; onSignIn: () => void }> = ({ postId, currentUser, onSignIn }) => {
+export const CommunityPostPage: React.FC<{ postId: string; currentUser: User | null; onSignIn: (destination?: Page) => void }> = ({ postId, currentUser, onSignIn }) => {
   const [post, setPost] = useState<CommunityPost | null>(null);
   const [postDeleted, setPostDeleted] = useState(false);
   const [deletedPostTitle, setDeletedPostTitle] = useState('');

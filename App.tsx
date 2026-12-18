@@ -782,9 +782,11 @@ const App: React.FC = () => {
       case 'community':
         return <CommunityPage currentUser={currentUser} circleSlug={page.circleSlug} query={page.query} onSignIn={destination => { setIntendedPage(destination ?? page); window.location.hash = '/auth'; }} />;
       case 'community-post':
-        return <CommunityPostPage postId={page.postId} currentUser={currentUser} onSignIn={() => {
+        return <CommunityPostPage postId={page.postId} currentUser={currentUser} onSignIn={destination => {
           const prefix = '#comment-';
-          const { pathname, hash } = window.location;
+          const { pathname, hash: currentHash } = window.location;
+          const hash = destination?.name === 'community-post' && destination.postId === page.postId && destination.commentFragment
+            ? destination.commentFragment : currentHash;
           let commentFragment: string | undefined;
           if (readCommunityPostPathId(pathname) === page.postId) {
             if (hash === '#community-conversation') commentFragment = hash;

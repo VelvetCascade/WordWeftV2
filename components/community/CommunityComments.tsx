@@ -271,11 +271,17 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
   const openReply = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (replyPending) return;
     const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
-    const allowed = keyboard && !user ? requireAuthWithReturn(() => {
+    const allowed = !user ? requireAuthWithReturn(() => {
       const entryId = readHistoryState().wordWeftEntryId;
-      if (!entryId) return;
-      updateHistoryState({ wordWeftCommunityReplySignIn: { entryId, url: window.location.href, postId: post.id, commentId: comment.id } });
-      flushHistoryState();
+      if (entryId && keyboard) {
+        updateHistoryState({ wordWeftCommunityReplySignIn: { entryId, url: window.location.href, postId: post.id, commentId: comment.id } });
+        flushHistoryState();
+      }
+      try {
+        return { name: 'community-post', postId: post.id, commentFragment: `#comment-${encodeURIComponent(comment.id)}` };
+      } catch {
+        // A malformed older ID must not block signing in or returning to the post.
+      }
     }) : requireAuth();
     if (allowed) {
       if (reply) closeReply();

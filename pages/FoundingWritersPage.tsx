@@ -176,9 +176,10 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   });
   const acknowledgementWarning = (name: ApplicationAcknowledgement) => missingAcknowledgement === name &&
     <p id={`fw-${name}-required`} className="fw-form-error fw-field-error" role="alert">Complete this required confirmation before reviewing your application.</p>;
+  const storyTitleTooLong = form.storyTitle.length > STORY_TITLE_LIMIT;
   const completedSections = [
     !!(form.fullName.trim() && applicantEmailValid && publicProfileValid && form.country.trim()),
-    !!(form.genre && form.storyTitle.trim() && form.storyDescription.trim() && !synopsisTooLong),
+    !!(form.genre && form.storyTitle.trim() && !storyTitleTooLong && form.storyDescription.trim() && !synopsisTooLong),
     !!(chapterFileConfirmed && countsEntered && !chapterPlanTooShort && form.expectedCompletionPeriod),
     confirmations.every(([field]) => form[field]) && form.termsConfirmed,
   ];
@@ -298,6 +299,14 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
     if (submitting || (reviewing && !explicitConfirmation.current)) return;
     const confirmationTrigger = keyboardConfirmation.current;
     keyboardConfirmation.current = null;
+    if (storyTitleTooLong) {
+      const title = document.getElementById('fw-storyTitle');
+      if (title instanceof HTMLInputElement) {
+        title.focus({ preventScroll: true });
+        revealFoundingFormFeedback(title, 'fw-story-title-overflow');
+      }
+      return;
+    }
     if (synopsisTooLong) {
       const synopsis = document.getElementById('fw-storyDescription');
       synopsis?.focus({ preventScroll: true });
@@ -574,7 +583,8 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                       {genreMissing && <span id="fw-genre-required" className="fw-form-error fw-field-error" role="alert">Choose a primary genre before reviewing your application.</span>}
                     </label>
                     <label className="fw-field">Story title <b>*</b><input {...blankProps('storyTitle')} dir="auto" required maxLength={STORY_TITLE_LIMIT}
-                      aria-describedby={['fw-story-title-length', storyTitlePasteBlocked ? 'fw-story-title-paste' : '', blankField === 'storyTitle' ? 'fw-storyTitle-blank' : ''].filter(Boolean).join(' ')}
+                      aria-invalid={storyTitleTooLong || blankField === 'storyTitle' || undefined}
+                      aria-describedby={['fw-story-title-length', storyTitleTooLong ? 'fw-story-title-overflow' : '', storyTitlePasteBlocked ? 'fw-story-title-paste' : '', blankField === 'storyTitle' ? 'fw-storyTitle-blank' : ''].filter(Boolean).join(' ')}
                       value={form.storyTitle} onChange={event => setField('storyTitle', event.target.value)}
                       onKeyDown={event => {
                         if (event.key !== 'Escape' || !storyTitlePasteBlocked || event.defaultPrevented
@@ -630,6 +640,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                       }} />
                       <em id="fw-story-title-length">{form.storyTitle.length.toLocaleString()} / {STORY_TITLE_LIMIT.toLocaleString()} characters</em>
                       {storyTitlePasteBlocked && <span id="fw-story-title-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Story titles can be up to 200 characters.</span>}
+                      {storyTitleTooLong && <span id="fw-story-title-overflow" className="fw-form-error fw-field-error" role="status">Your full title is still here. Shorten it to 200 characters before reviewing.</span>}
                       {blankText('storyTitle')}</label>
                     <label className="fw-field fw-field-wide">Synopsis <b>*</b><textarea {...blankProps('storyDescription')} dir="auto" className="text-start [unicode-bidi:plaintext]" required rows={5} aria-invalid={synopsisTooLong || blankField === 'storyDescription' || undefined} aria-describedby={['fw-synopsis-length', synopsisTooLong ? 'fw-synopsis-overflow' : '', blankField === 'storyDescription' ? 'fw-storyDescription-blank' : ''].filter(Boolean).join(' ')} value={form.storyDescription} onChange={event => {
                       const field = event.currentTarget;
