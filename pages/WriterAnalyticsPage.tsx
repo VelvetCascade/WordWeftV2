@@ -180,8 +180,12 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
     const averageCompletion = readerCount !== null && readerCount > 0 && isAnalyticsRate(summary.averageCompletion)
         ? summary.averageCompletion : null;
     const completedCountDisagrees = readerCount !== null && isAnalyticsCount(summary.completedReaders) && summary.completedReaders > readerCount;
+    const completionRateDisagrees = readerCount !== null && readerCount > 0
+        && isAnalyticsCount(summary.completedReaders) && isAnalyticsRate(summary.completionRate)
+        && ((summary.completedReaders === 0 && summary.completionRate > 0)
+            || (summary.completedReaders === readerCount && summary.completionRate < 100));
     const returningCountDisagrees = readerCount !== null && isAnalyticsCount(summary.returningReaders) && summary.returningReaders > readerCount;
-    const completionNote = completedCountDisagrees ? 'Completed-reader count exceeds the reader total.' : readerCount === null ? 'Reader count unavailable.'
+    const completionNote = completedCountDisagrees ? 'Completed-reader count exceeds the reader total.' : completionRateDisagrees ? 'Reported rate doesn’t match the completed-reader count.' : readerCount === null ? 'Reader count unavailable.'
         : readerCount === 0 ? 'No recorded readers to calculate a completion rate.'
         : isAnalyticsCount(summary.completedReaders)
             ? `${formatCountLabel(summary.completedReaders, 'distinct reader')} reached 90% of a story`
@@ -753,7 +757,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                     <section className="ww-analytics-summary" aria-label="Analytics summary" aria-busy={isLoading || undefined}>
                         <MetricCard label="Unique readers" value={analyticsCountLabel(summary.uniqueReaders)} note="distinct readers in the last 400 days, plus saved progress" />
                         <MetricCard label="Chapter views" value={analyticsCountLabel(summary.views)} note="all-time chapter opens" />
-                        <MetricCard label="Completion" value={completedCountDisagrees ? 'Unavailable' : readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.completionRate) ? displayCompletion(summary.completionRate) : 'Unavailable'} note={completionNote} />
+                        <MetricCard label="Completion" value={completedCountDisagrees || completionRateDisagrees ? 'Unavailable' : readerCount === 0 ? '—' : readerCount !== null && isAnalyticsRate(summary.completionRate) ? displayCompletion(summary.completionRate) : 'Unavailable'} note={completionNote} />
                         <MetricCard label="Returning readers" value={returningCountDisagrees ? 'Unavailable' : analyticsCountLabel(summary.returningReaders)} note={returningCountDisagrees ? 'Returning-reader count exceeds the reader total.' : 'reached two or more chapters'} />
                     </section>
 

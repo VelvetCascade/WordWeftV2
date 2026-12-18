@@ -422,6 +422,13 @@ const ReaderSpoilerDemo: React.FC = () => {
                     aria-expanded={revealed}
                     aria-controls={revealStatus}
                     aria-label={revealed ? 'Hide example spoiler' : 'Reveal example spoiler'}
+                    onKeyDown={event => {
+                        if (!revealed || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing
+                            || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setRevealed(false);
+                    }}
                     onClick={() => setRevealed(value => !value)}
                 >
                     <span aria-hidden="true">{spoiler}</span>
