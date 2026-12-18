@@ -247,6 +247,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         }
     };
     const [password, setPassword] = useState('');
+    const [loginEmailMissing, setLoginEmailMissing] = useState(false);
     const [loginPasswordMissing, setLoginPasswordMissing] = useState(false);
     const passwordInput = useRef<HTMLInputElement>(null);
     const [showPasswordRequirementsError, setShowPasswordRequirementsError] = useState(false);
@@ -983,6 +984,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setUsernameChecked(false);
         setAuthEmailFormatInvalid(false);
         setResetEmailMissing(false);
+        setLoginEmailMissing(false);
         setLoginPasswordMissing(false);
         setView(newView);
         // This visit still has the confirmed reset request. Only its matching
@@ -1110,7 +1112,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         if (!field || event.target !== field) return;
                         const invalidFormat = field.validity.typeMismatch && (view !== 'signup' || usernameInput.current?.validity.valid !== false);
                         const missingResetAddress = view === 'forgot' && field.validity.valueMissing;
-                        if (!invalidFormat && !missingResetAddress) return;
+                        const missingLoginAddress = view === 'login' && field.validity.valueMissing;
+                        if (!invalidFormat && !missingResetAddress && !missingLoginAddress) return;
+                        setLoginEmailMissing(missingLoginAddress);
                         event.preventDefault();
                         setAuthEmailFormatInvalid(invalidFormat);
                         setResetEmailMissing(missingResetAddress);
@@ -1139,10 +1143,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
 
                         {view !== 'otp' && (
                             <InputField id="email" label="Email Address" emailMaxLength={view === 'signup' ? signupEmailLimit : 254} extraDescription={view === 'forgot' && error ? "ww-auth-form-error" : undefined} type="email" placeholder="you@example.com" value={email} inputRef={authEmailInput}
-                                errorText={resetEmailMissing ? 'Enter your email address to request a reset link.' : signupEmailTooLong ? `Use an email address with ${signupEmailLimit.toLocaleString()} characters or fewer to create an account. If this is your existing address, switch back to Sign in.` : authEmailFormatInvalid ? 'Enter an email address in the format name@example.com.' : undefined}
+                                errorText={view === 'login' && loginEmailMissing ? 'Enter your email address to sign in.' : resetEmailMissing ? 'Enter your email address to request a reset link.' : signupEmailTooLong ? `Use an email address with ${signupEmailLimit.toLocaleString()} characters or fewer to create an account. If this is your existing address, switch back to Sign in.` : authEmailFormatInvalid ? 'Enter an email address in the format name@example.com.' : undefined}
                                 onBlur={() => setAuthEmailFormatInvalid(authEmailInput.current?.validity.typeMismatch === true)}
                                 onChange={e => {
-                                    if (e.currentTarget.value) setResetEmailMissing(false);
+                                    if (e.currentTarget.value) { setResetEmailMissing(false); setLoginEmailMissing(false); }
                                     if (authEmailFormatInvalid) setAuthEmailFormatInvalid(e.currentTarget.validity.typeMismatch);
                                     updateAuthEmail(e.currentTarget.value);
                                 }} />

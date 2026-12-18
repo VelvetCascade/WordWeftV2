@@ -24,7 +24,10 @@ const revealCommunityComment = (comment: HTMLElement) => {
 const COMMUNITY_COMMENT_LENGTH = 2000;
 const COMMENT_MODERATION_REASON_LENGTH = 1000;
 const readableComment = (comment: CommunityComment, postId: string) => !!comment && typeof comment.id === 'string' && !!comment.id.trim()
-  && comment.postId === postId && typeof comment.body === 'string';
+  && comment.postId === postId
+  && (typeof comment.body === 'string'
+    // Confirmed tombstones still anchor replies when older responses omit their text.
+    || ((comment.status === 'DELETED' || comment.status === 'REMOVED') && comment.body == null));
 
 const MAX_COMMENT_AUTHOR_RETURN_PAGES = 4;
 const readCommentAuthorReturn = (postId: string, viewerId?: string) => {

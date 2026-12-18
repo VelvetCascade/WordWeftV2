@@ -625,7 +625,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             <div key={key} className={`flex items-center justify-between gap-[12px] py-3 max-[480px]:flex-wrap ${i !== arr.length - 1 ? 'border-b border-gray-100 dark:border-dark-border' : ''}`}>
                                 <div className="min-w-0 flex-1 [overflow-wrap:anywhere] max-[480px]:flex-[1_1_8rem]">
                                     <p className="font-sans m-0 text-sm font-semibold text-text-body dark:text-dark-text-body">
-                                        {label} <span aria-hidden="true" className="ml-1 rounded border border-current px-1 text-xs font-medium">{preferences[key] ? 'On' : 'Off'}</span>
+                                        {label} <span aria-hidden="true" className="ml-1 rounded border border-current px-1 text-xs font-medium">{preferenceError?.key === key && preferenceError.settingsUncertain ? 'Unconfirmed' : preferences[key] ? 'On' : 'Off'}</span>
                                     </p>
                                     <p id={`notification-pref-description-${key}`} className="font-sans m-0 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                                         {desc}

@@ -28,6 +28,7 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     const [retryingCast, setRetryingCast] = useState(false);
     const castRetryOrigin = useRef<HTMLButtonElement | null>(null);
     const submissionRef = useRef(false);
+    const backdropPress = useRef<number | null>(null);
     const stepHeading = useRef<HTMLHeadingElement>(null);
     const stepContent = useRef<HTMLDivElement>(null);
     const addError = useRef<HTMLParagraphElement>(null);
@@ -139,7 +140,15 @@ export const ChapterScannerModal: React.FC<ChapterScannerModalProps> = ({ isOpen
     };
 
     return (
-        <div className="ww-editor-scanner-backdrop" onMouseDown={event => event.target === event.currentTarget && !isProcessing && onClose()}>
+        <div className="ww-editor-scanner-backdrop" onPointerDown={event => {
+            backdropPress.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget && !isProcessing
+                ? event.pointerId : null;
+        }} onPointerCancel={() => { backdropPress.current = null; }} onPointerUp={event => {
+            const dismiss = backdropPress.current === event.pointerId && !isProcessing
+                && document.elementFromPoint(event.clientX, event.clientY) === event.currentTarget;
+            backdropPress.current = null;
+            if (dismiss) onClose();
+        }}>
             <div className="ww-editor-scanner" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="character-scan-title" aria-describedby="character-scan-chapter" tabIndex={-1}>
                 <header><div><span className="ww-studio-eyebrow">YOUR CHAPTER’S CAST</span><h2 id="character-scan-title" tabIndex={-1} data-dialog-focus className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><Search size={22} aria-hidden="true" />Scan for characters</h2></div><button type="button" onClick={onClose} disabled={isProcessing} aria-label="Close character scan"><X size={21} aria-hidden="true" /></button></header>
                 <div ref={stepContent} className="ww-editor-scanner-content">
