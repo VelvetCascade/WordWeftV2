@@ -229,13 +229,15 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     const [copyingReference, setCopyingReference] = useState<string | null>(null);
     const referenceCopyButton = useRef<HTMLButtonElement>(null);
     const referenceCopiedNotice = useRef<HTMLParagraphElement>(null);
+    const referenceCopyPendingNotice = useRef<HTMLParagraphElement>(null);
     useLayoutEffect(() => {
         const trigger = referenceCopyButton.current;
-        const receipt = referenceCopiedNotice.current;
-        if (!referenceCopy?.success || referenceCopy.reference !== contactReference ||
-            !trigger || !receipt || document.activeElement !== trigger) return;
+        const pending = !!contactReference && copyingReference === contactReference;
+        const copied = referenceCopy?.success && referenceCopy.reference === contactReference;
+        const receipt = pending ? referenceCopyPendingNotice.current : referenceCopiedNotice.current;
+        if ((!pending && !copied) || !trigger || !receipt || document.activeElement !== trigger) return;
         revealBelowFocusedControl(trigger, receipt);
-    }, [contactReference, referenceCopy]);
+    }, [contactReference, copyingReference, referenceCopy]);
     const manualReferenceField = useRef<HTMLTextAreaElement>(null);
     const restoreReferenceButton = useRef<string | null>(null);
     const dismissManualReference = () => {
@@ -648,7 +650,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                     }} className="wv-button wv-button-primary">Sign in or register <ArrowRight size={18} /></a><a href={`mailto:${SUPPORT_EMAIL}`} className="wv-button">Email support instead</a></div></div> : submitted ? <div className="wv-notice wv-success" role="status"><Check size={28} aria-hidden="true" /><h3 ref={confirmationHeading} tabIndex={-1} aria-describedby="contact-sent-next contact-sent-reference">Message sent</h3><p id="contact-sent-next">Thank you for reaching out. We’ll respond to your inquiry as soon as possible.</p>{contactReference && <div>
                             <p id="contact-sent-reference" className="[overflow-wrap:anywhere]"><strong>Support reference:</strong> <bdi>{contactReference}</bdi></p>
                             <button ref={referenceCopyButton} type="button" className="wv-button mt-2 min-h-11" aria-disabled={copyingReference === contactReference || undefined} onClick={() => void copyReference(contactReference)}>Copy reference</button>
-                            {copyingReference === contactReference && <p role="status">Copying reference…</p>}
+                            {copyingReference === contactReference && <p ref={referenceCopyPendingNotice} role="status">Copying reference…</p>}
                             {referenceCopy?.reference === contactReference && (referenceCopy.success
                                 ? <p ref={referenceCopiedNotice} role="status">Reference copied.</p>
                                 : <div onKeyDown={event => {

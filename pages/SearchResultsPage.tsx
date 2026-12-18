@@ -1125,7 +1125,7 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
         <div className="search-author-card-info">
             <h3 dir="auto" className="search-author-card-name">{highlightBookSearchMatch(displayName, query)}</h3>
             {bioExcerpt && (
-                <p dir="auto" className="search-author-card-bio text-start">
+                <p dir="auto" className="search-author-card-bio text-start [overflow-wrap:anywhere]">
                     {highlightBookSearchMatch(bioExcerpt, query)}
                 </p>
             )}

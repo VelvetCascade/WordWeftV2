@@ -132,7 +132,7 @@ html .ac-shell .ac-intro h1[data-section-entry='true']:focus { outline:2px solid
 .ac-state button { margin-top:7px; min-height:44px; min-width:44px; }
 .ac-spin { animation:ac-spin 1s linear infinite; }
 @keyframes ac-spin { to { transform:rotate(360deg); } }
-.ac-empty { padding:50px 20px!important; text-align:center; color:#99887d!important; font-size:12px!important; }
+.ac-empty { padding:50px 20px!important; text-align:center; color:var(--ac-copy)!important; font-size:12px!important; }
 .ac-reports { display:grid; gap:13px; }
 .ac-report { padding:20px; background:#fbf9f6; border:1px solid #ece3da; border-radius:10px; }
 .ac-report-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }

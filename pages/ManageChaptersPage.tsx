@@ -1590,6 +1590,7 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
                 : { file, preview: null, error, needsAnotherFile: true });
             return;
         }
+        const previousReview = stagedImport?.preview?.chapters.length ? stagedImport : null;
         setStagedImport({ file, preview: null, error: '', needsAnotherFile: false });
         try {
             const preview = await api.preflightManuscript(bookId, file);
@@ -1601,8 +1602,16 @@ export const ManageChaptersPage: React.FC<ManageChaptersPageProps> = ({ currentU
             }
             if (sequence === preflightSequence.current) setStagedImport({ file, preview, error: '', needsAnotherFile: false });
         }
-        catch (failure) { if (sequence === preflightSequence.current) setStagedImport({ file, preview: null, error: failure instanceof Error ? failure.message : 'Could not check this manuscript.', needsAnotherFile: failure instanceof Error && 'status' in failure
-                    && (failure.status === 400 || failure.status === 413 || failure.status === 415) }); }
+        catch (failure) {
+            if (sequence !== preflightSequence.current) return;
+            const error = failure instanceof Error && failure.message ? failure.message : 'Could not check this manuscript.';
+            if (previousReview) {
+                setStagedImport({ ...previousReview, replacementError: { name: file.name, reason: error } });
+                return;
+            }
+            setStagedImport({ file, preview: null, error, needsAnotherFile: failure instanceof Error && 'status' in failure
+                && (failure.status === 400 || failure.status === 413 || failure.status === 415) });
+        }
     };
     const cancelPreflight = () => { preflightSequence.current++; setStagedImport(null); };
     useEffect(() => () => { preflightSequence.current++; }, [bookId]);
