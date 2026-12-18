@@ -468,7 +468,7 @@ const ReaderCharacterDemo: React.FC = () => {
     }, [characterOpen]);
     return (
         <div className="wj-mini-demo wj-mini-character" onKeyDown={event => {
-            if (!characterOpen || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing ||
+            if (!showCard || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing ||
                 event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             event.preventDefault();
             event.stopPropagation();

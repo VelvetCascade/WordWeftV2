@@ -10,6 +10,7 @@ interface ThemeContextType {
   toggleTheme: () => void;
   followsDevice: boolean;
   useDeviceAppearance: () => void;
+  retryAppearanceSave: () => boolean;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -61,19 +62,27 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.removeEventListener('storage', syncAppearance);
   }, []);
 
+  const saveChosenTheme = useCallback((chosenTheme: Theme) => {
+    try {
+      localStorage.setItem('theme', chosenTheme);
+      setThemeSaveIssue(false);
+      return true;
+    } catch {
+      setThemeSaveIssue(true);
+      console.warn('Could not save theme to localStorage');
+      return false;
+    }
+  }, []);
+
   useEffect(() => {
     const root = window.document.documentElement;
     root.classList.remove(theme === 'light' ? 'dark' : 'light');
     root.classList.add(theme);
-    if (source !== 'chosen') return;
-    try {
-      localStorage.setItem('theme', theme);
-      setThemeSaveIssue(false);
-    } catch {
-      setThemeSaveIssue(true);
-      console.warn('Could not save theme to localStorage');
-    }
-  }, [theme, source]);
+    if (source === 'chosen') saveChosenTheme(theme);
+  }, [theme, source, saveChosenTheme]);
+
+  const retryAppearanceSave = useCallback(() => source === 'chosen' && saveChosenTheme(theme),
+    [source, theme, saveChosenTheme]);
 
   const toggleTheme = useCallback(() => {
     setAppearance(previous => ({ theme: previous.theme === 'light' ? 'dark' : 'light', source: 'chosen' }));
@@ -91,8 +100,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       console.warn('Could not clear the saved appearance');
     }
   }, []);
-  const value = useMemo(() => ({ theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance }),
-    [theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance]);
+  const value = useMemo(() => ({ theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance, retryAppearanceSave }),
+    [theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance, retryAppearanceSave]);
 
   return (
     <ThemeContext.Provider value={value}>

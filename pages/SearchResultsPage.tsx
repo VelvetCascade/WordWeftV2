@@ -1014,9 +1014,9 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
         return [label];
     });
     const displayGenres = allDisplayGenres.slice(0, 3);
-    const additionalMatchingGenre = [title, authorName, excerpt, ...displayGenres].some(label => searchMatchRanges(label, query).length)
-        ? undefined : allDisplayGenres.slice(3).find(label => searchMatchRanges(label, query).length);
-    if (additionalMatchingGenre) displayGenres[2] = additionalMatchingGenre;
+    const matchingGenre = [title, authorName, excerpt].some(label => searchMatchRanges(label, query).length)
+        ? undefined : allDisplayGenres.find(label => searchMatchRanges(label, query).length);
+    if (matchingGenre && !displayGenres.includes(matchingGenre)) displayGenres[2] = matchingGenre;
     // The query may use the same optional hashtag prefix as the stored tag.
     // Other fields still match and highlight the exact original search text.
     const tagQuery = query.trim().replace(/^#\s*/u, '');
@@ -1040,7 +1040,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
     const ratingUnavailable = book.reviewsCount !== undefined
         && hasConflictingStoryRating({ rating: book.rating, reviewsCount: book.reviewsCount });
     const descriptionIds = [hasRating ? `${metadataId}-rating` : '', statusLabel ? `${metadataId}-status` : '',
-        matchingTags.length ? `${metadataId}-matching-tags` : '', additionalMatchingGenre ? `${metadataId}-matching-genre` : ''].filter(Boolean).join(' ');
+        matchingTags.length ? `${metadataId}-matching-tags` : '', matchingGenre ? `${metadataId}-matching-genre` : ''].filter(Boolean).join(' ');
     return <a
         href={`/book/${encodeURIComponent(book.id)}`}
         className="search-book-card"
@@ -1087,7 +1087,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             {displayGenres.length > 0 && (
                 <div className="search-book-card-genres">
                     {displayGenres.map((g) => (
-                        <span key={g} dir="auto" id={g === additionalMatchingGenre ? `${metadataId}-matching-genre` : undefined} className="search-genre-pill text-start min-w-0 max-w-full [overflow-wrap:anywhere]">{g === additionalMatchingGenre ? <><span className="sr-only">Matching genre: </span>{highlightBookSearchMatch(g, query)}</> : g}</span>
+                        <span key={g} dir="auto" id={g === matchingGenre ? `${metadataId}-matching-genre` : undefined} className="search-genre-pill text-start min-w-0 max-w-full [overflow-wrap:anywhere]">{g === matchingGenre ? <><span className="sr-only">Matching genre: </span>{highlightBookSearchMatch(g, query)}</> : g}</span>
                     ))}
                 </div>
             )}

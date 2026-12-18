@@ -709,6 +709,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     initialTab = 'quick', quoteText, quickShareOnly = false, shareTextOverride,
 }) => {
     const { theme } = useTheme();
+    const shareBackdropPress = useRef(false);
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState('');
     const copyAttempt = useRef(0);
@@ -1051,7 +1052,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     return createPortal(
         <div
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300"
-            onClick={onClose}
+            onPointerDown={event => { shareBackdropPress.current = event.target === event.currentTarget; }}
+            onPointerUp={event => { if (event.target !== event.currentTarget) shareBackdropPress.current = false; }}
+            onPointerCancel={() => { shareBackdropPress.current = false; }}
+            onClick={event => {
+                const pressedBackdrop = shareBackdropPress.current;
+                shareBackdropPress.current = false;
+                if (event.target === event.currentTarget && pressedBackdrop) onClose();
+            }}
         >
             <div
                 ref={dialogRef} id={dialogId} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${storyTitle}`} aria-describedby={displayedChapter ? `${shareLinkId}-chapter` : undefined}

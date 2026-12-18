@@ -95,7 +95,8 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
   const [addedConversations, setAddedConversations] = useState<number | null>(null);
   const endOfFeed = useRef<HTMLParagraphElement>(null);
   const confirmedRemovals = useRef(new Set<string>());
-  const pendingMoreFocus = useRef<{ postKey: string | null; trigger: HTMLButtonElement; generation: number; partialRetry?: boolean } | null>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const pendingMoreFocus = useRef<{ postKey: string | null; trigger: HTMLButtonElement; generation: number; partialRetry?: boolean; continuePaging?: boolean } | null>(null);
   useLayoutEffect(() => {
     renderedPosts.current = posts;
     const next = pendingMoreFocus.current;
@@ -103,6 +104,12 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
     pendingMoreFocus.current = null;
     if (next.generation !== generation.current ||
       (document.activeElement !== next.trigger && document.activeElement !== document.body)) return;
+    if (next.continuePaging) {
+      const target = moreButton.current;
+      target?.focus({ preventScroll: true });
+      if (target) revealNavigationResultLabel(target, target, true);
+      return;
+    }
     if (next.postKey === null) {
       const target = next.partialRetry ? partialFeedReceipt.current : endOfFeed.current || emptyHeading.current;
       target?.focus({ preventScroll: next.partialRetry });
@@ -345,6 +352,10 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
         } else if (keyboardTrigger && (hasNewPosts || reachedEnd || becameEmpty)) {
           const firstNewId = newIds[0];
           pendingMoreFocus.current = { postKey: firstNewId ? encodeURIComponent(firstNewId) : null, trigger: keyboardTrigger, generation: current };
+        } else if (keyboardTrigger && retrying && canContinue) {
+          // A successful retry may only repeat already visible cards. Retry is replaced
+          // by More, so leave keyboard users on that next available control.
+          pendingMoreFocus.current = { postKey: null, trigger: keyboardTrigger, generation: current, continuePaging: true };
         }
         setPosts(previous => mergeById(previous, pageItems).filter(post => matchesSavedMode(post, mode)));
         reportObservedFormats(pageItems);
@@ -465,6 +476,6 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
       ? 'No new conversations appeared on that page. You can load the next page.'
       : <>{addedConversations.toLocaleString()} more {addedConversations === 1 ? 'conversation' : 'conversations'} loaded.</>}</p>}
     {emptyEnd && <p ref={endOfFeed} tabIndex={-1} role="status" className="community-muted mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">You’ve reached the end of these conversations.</p>}
-    {cursor && !error && <button className="community-button community-load-more aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={loadingMore || undefined} aria-busy={loadingMore || undefined} onClick={event => void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}>{loadingMore ? 'Loading conversations…' : 'More conversations'}</button>}
+    {cursor && !error && <button ref={moreButton} className="community-button community-load-more aria-disabled:cursor-wait aria-disabled:opacity-70" aria-disabled={loadingMore || undefined} aria-busy={loadingMore || undefined} onClick={event => void loadMore(event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined)}>{loadingMore ? 'Loading conversations…' : 'More conversations'}</button>}
   </div>;
 };

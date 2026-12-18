@@ -21,7 +21,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
   const [menuOpen, setMenuOpen] = useState(false);
   const menuPresent = usePresence(menuOpen);
   const menuBackdropPress = useRef(false);
-  const { theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance } = useTheme();
+  const { theme, toggleTheme, themeSaveIssue, followsDevice, useDeviceAppearance, retryAppearanceSave } = useTheme();
   const menuRef = useDialog(menuOpen, () => setMenuOpen(false));
   const signOutButton = useRef<HTMLButtonElement>(null);
   const signOutWarning = useRef<HTMLParagraphElement>(null);
@@ -172,7 +172,9 @@ export const Navbar: React.FC<NavbarProps> = ({ isAuthenticated, onLogout, isLog
           if (followsDevice && !themeSaveIssue) return;
           appearanceChangePending.current = true;
           useDeviceAppearance();
-        }}><Monitor size={18} aria-hidden="true" />Follow device appearance{followsDevice && <Check size={16} className="ml-auto" aria-hidden="true" />}</button>{themeSaveIssue && <p ref={appearanceWarning} id="ww-appearance-save-warning" role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.{followsDevice && ' Choose Follow device appearance again to retry.'}</p>}{isAuthenticated ? <><button ref={signOutButton} aria-disabled={isLoggingOut || undefined} aria-busy={isLoggingOut || undefined} aria-describedby={logoutError ? "ww-sign-out-error" : undefined} onClick={() => { if (!isLoggingOut) void onLogout(); }}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button>{logoutError && <p ref={signOutWarning} id="ww-sign-out-error" role="alert" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{logoutError}</p>}</> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
+        }}><Monitor size={18} aria-hidden="true" />Follow device appearance{followsDevice && <Check size={16} className="ml-auto" aria-hidden="true" />}</button>{themeSaveIssue && <p ref={appearanceWarning} id="ww-appearance-save-warning" role="status" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Appearance changed for now, but this browser couldn’t save it.{followsDevice && ' Choose Follow device appearance again to retry.'}</p>}{themeSaveIssue && !followsDevice && <button type="button" aria-describedby="ww-appearance-save-warning" onClick={() => {
+          if (retryAppearanceSave()) appearanceButton.current?.focus({ preventScroll: true });
+        }}>Retry saving this appearance</button>}{isAuthenticated ? <><button ref={signOutButton} aria-disabled={isLoggingOut || undefined} aria-busy={isLoggingOut || undefined} aria-describedby={logoutError ? "ww-sign-out-error" : undefined} onClick={() => { if (!isLoggingOut) void onLogout(); }}><LogOut size={18} />{isLoggingOut ? 'Signing out…' : 'Sign out'}</button>{logoutError && <p ref={signOutWarning} id="ww-sign-out-error" role="alert" className="px-3 py-2 text-sm text-text-body dark:text-dark-text-body">{logoutError}</p>}</> : <a href="/auth"><UserRound size={18} />Sign in or create an account</a>}</div>
       </div>
     </div>}
     <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
