@@ -213,7 +213,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         retry?.focus({ preventScroll: true });
         retry?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }, [dialogRef, isOpen, retrySingleRead]);
-    const retryAlert = error && <div className="v2-notifications-error" role="alert"><p id="notification-preview-retry-error">{olderLoadError ? 'Couldn’t load earlier activity.' : error}</p>{(onRetry || retrySingleRead) && <button type="button" aria-describedby="notification-preview-retry-error" aria-label={olderLoadError ? "Retry loading earlier notifications" : undefined} data-notice-retry onClick={event => {
+    const retryAllRead = error === 'Notifications could not be marked as read. Try again.' && hasKnownUnread;
+    const retryAlert = error && <div className={`v2-notifications-error${retryAllRead ? " flex-wrap" : ""}`} role="alert"><p id="notification-preview-retry-error">{olderLoadError ? 'Couldn’t load earlier activity.' : retryAllRead ? 'WordWeft couldn’t confirm that all notifications were marked as read.' : error}</p>{(onRetry || retrySingleRead) && <button type="button" aria-describedby="notification-preview-retry-error" aria-label={olderLoadError ? "Retry loading earlier notifications" : undefined} data-notice-retry onClick={event => {
         if (retrySingleRead) {
             if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardReadRow.current = retrySingleRead;
             onMarkRead(retrySingleRead);
@@ -233,7 +234,19 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         }
         setRetryingFailedList(olderLoadError ? 'older' : 'all');
         onRetry?.();
-    }} disabled={isLoading}>{olderLoadError ? 'Retry' : retrySingleRead ? 'Retry marking as read' : 'Reload notifications'}</button>}</div>;
+    }} disabled={isLoading}>{olderLoadError ? 'Retry' : retrySingleRead ? 'Retry marking as read' : retryAllRead ? 'Check latest notifications' : 'Reload notifications'}</button>}
+        {retryAllRead && <div className="w-full min-w-0 basis-full">
+            <p id="notification-preview-mark-all-scope">Marking all includes unread notifications that arrived after your last attempt.</p>
+            <button type="button" aria-describedby="notification-preview-mark-all-scope" disabled={isLoading || isMarkingAllRead} onClick={event => {
+                if (isMarkingAllRead || isLoading || !hasKnownUnread) return;
+                if (event.detail === 0 && document.activeElement === event.currentTarget) {
+                    setKeepMarkAllResult(true);
+                    dialogRef.current?.querySelector<HTMLButtonElement>('[data-notification-preview-mark-all]')?.focus();
+                }
+                onMarkAllRead();
+            }}>Mark all currently unread</button>
+        </div>}
+    </div>;
 
     return <>
         <button className="v2-icon-button v2-notifications-trigger" onClick={() => { setKeepMarkAllResult(false); setBlockedLink(""); setIsOpen(true); }}
@@ -253,7 +266,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                         <div><small>YOUR READING & WRITING</small><h2 ref={previewHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Notifications</h2></div>
                         <button className="v2-icon-button" aria-label="Close notifications" onClick={() => setIsOpen(false)}><X size={20} /></button>
                     </header>
-                    {(hasKnownUnread || isMarkingAllRead || presentedUnreadStatus !== 'known' || keepMarkAllResult) && <div className="v2-notifications-tools"><span role={isMarkingAllRead || presentedUnreadStatus !== 'known' || keepMarkAllResult ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : presentedUnreadStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${formattedUnreadCount} unread` : hasKnownUnread ? 'Unread notifications' : 'No unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead || keepMarkAllResult) && <button type="button" aria-disabled={isLoading || isMarkingAllRead || !hasKnownUnread || undefined} aria-busy={isMarkingAllRead || undefined} tabIndex={!hasKnownUnread && !isMarkingAllRead ? -1 : 0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-75" onClick={event => {
+                    {(hasKnownUnread || isMarkingAllRead || presentedUnreadStatus !== 'known' || keepMarkAllResult) && <div className="v2-notifications-tools"><span role={isMarkingAllRead || presentedUnreadStatus !== 'known' || keepMarkAllResult ? 'status' : undefined}>{isMarkingAllRead ? 'Updating notifications…' : presentedUnreadStatus === 'unavailable' ? 'Unread total unavailable' : unreadCountStatus === 'loading' ? 'Checking unread total…' : confirmedUnreadCount ? `${formattedUnreadCount} unread` : hasKnownUnread ? 'Unread notifications' : 'No unread notifications'}</span>{(hasKnownUnread || isMarkingAllRead || keepMarkAllResult) && <button type="button" data-notification-preview-mark-all aria-disabled={isLoading || isMarkingAllRead || !hasKnownUnread || undefined} aria-busy={isMarkingAllRead || undefined} tabIndex={!hasKnownUnread && !isMarkingAllRead ? -1 : 0} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-75" onClick={event => {
                         if (isLoading || isMarkingAllRead || !hasKnownUnread) return;
                         if (event.detail === 0 && document.activeElement === event.currentTarget) setKeepMarkAllResult(true);
                         onMarkAllRead();

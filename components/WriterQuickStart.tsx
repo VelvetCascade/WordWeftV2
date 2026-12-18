@@ -4,6 +4,7 @@ import '../styles/writer-experience.css';
 import { writerMilestones, type WriterGuideProgress } from '../utils/writerExperience';
 import * as api from '../api/client';
 import type { User } from '../types';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import {
     BookOpenIcon,
     CheckCircleIcon,
@@ -127,7 +128,7 @@ export const WriterQuickStart: React.FC<WriterQuickStartProps> = ({ currentUser 
 
     const guideBook = currentUser.writtenBooks?.find(candidate => candidate.chapters.some(chapter => chapter.status === 'draft'))
         || currentUser.writtenBooks?.[0];
-    const guideBookTitle = typeof guideBook?.title === 'string' && guideBook.title.trim() ? guideBook.title : 'Untitled story';
+    const guideBookTitle = (typeof guideBook?.title === 'string' ? decodeDisplayEntities(guideBook.title).trim() : '') || 'Untitled story';
     const chapterAddress = (value: unknown) => typeof value === 'string' && value.trim() !== 'new' ? value.trim() : '';
     const chapterAddresses = new Map<string, number>();
     for (const chapter of guideBook?.chapters ?? []) {

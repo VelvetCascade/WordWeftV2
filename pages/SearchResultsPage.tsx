@@ -154,12 +154,13 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                 const rawCount: unknown = item.bookCount;
                 const bookCount = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
                 if (typeof bookCount !== 'number' || !Number.isSafeInteger(bookCount) || bookCount <= 0) continue;
-                const name = item.name.trim().normalize('NFC');
-                const key = name.toLocaleLowerCase();
+                const name = item.name.trim();
+                const display = name.normalize('NFC');
+                const key = display.toLocaleLowerCase();
                 const readCount = Number.isSafeInteger(item.readCount) && item.readCount >= 0 ? item.readCount : 0;
                 const prior = available.get(key);
                 if (!prior || bookCount > prior.bookCount || (bookCount === prior.bookCount && readCount > prior.readCount)) {
-                    available.set(key, { name: prior?.name ?? name, displayName: decodeDisplayEntities(name).trim() || name, bookCount, readCount });
+                    available.set(key, { name, displayName: decodeDisplayEntities(display).trim() || display, bookCount, readCount });
                 }
             }
             setGenres([...available.values()]);
