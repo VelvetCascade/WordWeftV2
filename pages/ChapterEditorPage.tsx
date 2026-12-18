@@ -424,6 +424,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [resolvingServerDraft, setResolvingServerDraft] = useState(false);
     const resolvingServerDraftRef = useRef(false);
     const [sessionNotice, setSessionNotice] = useState('');
+    const [sessionExportStarted, setSessionExportStarted] = useState<boolean | null>(null);
     const [pendingExit, setPendingExit] = useState<{ path: string; replaceEntryId?: string } | null>(null);
     const [exitError, setExitError] = useState('');
     const [exitExportNotice, setExitExportNotice] = useState('');
@@ -1764,11 +1765,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                         aria-describedby="editor-save-error-message" aria-busy={retryingSaveBanner || undefined}>{retryingSaveBanner ? 'Retrying save…' : 'Retry save'}</button>}
             </div>}
             {keptDeviceCopy && <div className="ww-editor-session-notice"><span id="kept-device-draft-confirmation" role="status">Your previous version is kept on this device.</span><button ref={keptDeviceDownload} aria-describedby="kept-device-draft-confirmation" type="button" onClick={() => exportDraft('html', keptDeviceCopy)}>Download previous device copy</button></div>}
-            {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}{serverDraftError && <small className="block" role="alert">{serverDraftError}</small>}</span><button type="button" ref={compareDraftTrigger} aria-disabled={readingServerDraft || undefined} aria-busy={readingServerDraft || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
+            {sessionNotice && <div className="ww-editor-session-notice" role="status"><span>{sessionNotice}{serverDraftError && <small className="block" role="alert">{serverDraftError}</small>}{sessionExportStarted !== null && <small id="studio-session-export-feedback" className="block font-semibold">{sessionExportStarted ? 'Download requested. Check your browser’s downloads.' : 'Couldn’t start the download. Your draft is still here.'}</small>}</span><button type="button" ref={compareDraftTrigger} aria-disabled={readingServerDraft || undefined} aria-busy={readingServerDraft || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={event => {
                 if (readingServerDraft) return;
                 keyboardComparison.current = event.detail === 0 && event.currentTarget === document.activeElement;
                 void compareServerDraft();
-            }}>{readingServerDraft ? 'Opening comparison…' : serverDraftError ? 'Retry server comparison' : 'Compare server draft'}</button><button onClick={() => exportDraft()}>Export my draft</button></div>}
+            }}>{readingServerDraft ? 'Opening comparison…' : serverDraftError ? 'Retry server comparison' : 'Compare server draft'}</button><button type="button" aria-describedby={sessionExportStarted !== null ? "studio-session-export-feedback" : undefined} onClick={() => setSessionExportStarted(exportDraft())}>Export my draft</button></div>}
             {serverDraft && <section className="ww-editor-conflict-comparison" aria-label="Compare manuscript versions" onKeyDown={event => {
                 if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing
                     || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || resolvingServerDraftRef.current) return;

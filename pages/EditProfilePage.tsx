@@ -973,7 +973,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.userId !== user.id) return;
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftSettingsShortcutReturn: undefined });
-      const container = saved.readingNote ? settingsReadingNote.current : saved.context ? settingsContext.current : settingsShortcuts.current;
+      const container = saved.href === '/auth?view=forgot' ? passwordFormRef.current
+        : saved.readingNote ? settingsReadingNote.current : saved.context ? settingsContext.current : settingsShortcuts.current;
       const link = Array.from(container?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []).find(node => node.getAttribute('href') === saved.href);
       const active = document.activeElement;
       if (!link || active !== document.body && active?.id !== 'main-content' && active !== link) return;
@@ -1513,7 +1514,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               {accountEmail && <button ref={accountEmailCopy} type="button" className="min-h-11 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 aria-disabled:cursor-wait" aria-disabled={accountEmailCopyPending || undefined} aria-busy={accountEmailCopyPending || undefined} aria-describedby={copiedEmailStatus?.owner === user.id ? "settings-email-copy-status" : undefined} onClick={event => void copyAccountEmail(event)}>Copy email</button>}
               {copiedEmailStatus?.owner === user.id && !selectedEmailForManualCopy && <p id="settings-email-copy-status" role="status" className="text-sm">{copiedEmailStatus.outcome === "copying" ? "Copying account email…" : copiedEmailStatus.outcome === "copied" ? "Account email copied." : "Copy isn’t available here. You can copy the email from the field above."}</p>}
             </div>
-            <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich max-[145px]:text-[15px]">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p></div>
+            <div className="border-t border-gray-200 dark:border-dark-border pt-6"><h3 className="font-sans text-lg font-bold text-text-rich dark:text-dark-text-rich max-[145px]:text-[15px]">Change password</h3><p className="mt-1 text-xs text-text-muted dark:text-dark-text-muted">Switching sections clears any unsaved password fields.</p><p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-text-body dark:text-dark-text-body">Don’t know your current password? <a href="/auth?view=forgot" aria-disabled={isPasswordSaving || undefined} className="inline-flex min-h-11 items-center rounded-sm font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+              if (isPasswordSaving) { event.preventDefault(); return; }
+              rememberSettingsShortcut(event);
+            }}>Request a reset link</a></p></div>
             <fieldset aria-label="Password fields" onKeyUp={event => {
               if (!(event.target instanceof HTMLInputElement)) return;
               const field = event.target.id;

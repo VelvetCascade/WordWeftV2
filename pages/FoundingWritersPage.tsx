@@ -432,7 +432,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
             </section>
 
             <section className="fw-program-block">
-              <h3 id={staticOnly ? "founding-application-requirements" : undefined} tabIndex={staticOnly ? -1 : undefined} className={staticOnly ? "scroll-mt-28" : undefined}>What you need to apply</h3>
+              <h3 id="founding-application-requirements" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2">What you need to apply</h3>
               <ul>{eligibility.map(([id, requirement]) => <li key={id}>{requirement}</li>)}</ul>
               <p>The application asks for your basic information, story title, genre, description, current draft progress and expected completion period. We will notify you by email after review.</p>
             </section>

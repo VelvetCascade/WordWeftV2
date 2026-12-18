@@ -539,8 +539,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         // Match whole words so longer, unrelated words keep their usual behavior.
         .replace(/(^| )(licenses|licences|licence)(?= |$)/g, "$1license")
         .replace(/(^| )(login|log in|logged in|logging in|signin|sign in|signed in|signing in)(?= |$)/g, "$1signin");
-    const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
+    const normalizedHelpQuery = normalizeHelpSearch(query).trim();
+    const keywords = normalizedHelpQuery.split(/\s+/).filter(Boolean);
+    // Recognize the failure phrasing people type without changing ordinary keyword matches.
+    const uploadProblem = /(?:^| )(?:(?:wont|cant|cannot|couldnt|unable to) upload|upload (?:wont work|isnt working|doesnt work))(?= |$)/.test(normalizedHelpQuery);
     const topics = helpTopics.filter(([question, answer, policy]) => {
+        if (uploadProblem && question === 'An image or manuscript upload failed.') return true;
         // Find account recovery using the problem readers describe, not only the FAQ's title.
         const accountTopic = policy?.href === '/auth?view=forgot'
             ? "can't sign in cannot sign in unable to sign in trouble signing in locked out of my account" : '';

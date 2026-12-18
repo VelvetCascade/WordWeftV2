@@ -69,11 +69,15 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
           : hash === '#ww-discovery-steps-title' ? '.wv-discovery-steps' : null;
         const guideHeading = guideSection
           ? ref.current?.querySelector<HTMLElement>(`${guideSection} h2${hash}[tabindex="-1"]`) : null;
-        const targetHeading = policyHeading ?? chapterHeading ?? aboutHeading ?? contactHeading ?? safetyContactHeading ?? guideHeading;
+        const foundingRequirements = pathname === '/founding-writers' && hash === '#founding-application-requirements'
+          ? ref.current?.querySelector<HTMLElement>('#founding-application-requirements[tabindex="-1"]') : null;
+        const targetHeading = policyHeading ?? chapterHeading ?? aboutHeading ?? contactHeading ?? safetyContactHeading ?? guideHeading ?? foundingRequirements;
         if (targetHeading) {
           // A fresh tab can process the fragment before the lazy page mounts.
           settled = true;
           observer?.disconnect();
+          const requirementsDisclosure = foundingRequirements?.closest<HTMLDetailsElement>('.fw-program-details');
+          if (requirementsDisclosure) requirementsDisclosure.open = true;
           (policySection ?? targetHeading).scrollIntoView({ block: contactHeading ? 'center' : 'start', behavior: 'instant' });
           targetHeading.focus({ preventScroll: true });
           return;
