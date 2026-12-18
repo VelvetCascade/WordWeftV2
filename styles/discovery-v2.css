@@ -464,3 +464,14 @@ html.dark .ww-app .v2-discovery .hero-search-dropdown { background: #1a1a22; }
     max-inline-size: 100%;
   }
 }
+
+/* A tablet's touch input needs the same target as the phone list. */
+@media (min-width: 761px) and (pointer: coarse) {
+  .v2-story-list-item a[href^="/genre/"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

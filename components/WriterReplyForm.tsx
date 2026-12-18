@@ -1,4 +1,4 @@
-import React, { useState, useId, useRef, useLayoutEffect } from 'react';
+import React, {useEffect,  useState, useId, useRef, useLayoutEffect } from 'react';
 import type { ReaderComment } from '../utils/writerComments';
 import type { Comment } from '../types';
 import * as api from '../api/client';
@@ -16,7 +16,7 @@ const validReply = (value: unknown): value is ReplyDraft => {
     return pending === undefined || (!!pending && typeof pending.text === 'string' &&
         Array.isArray(pending.earlierIds) && pending.earlierIds.every(id => typeof id === 'string'));
 };
-export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCancel:(event:React.MouseEvent<HTMLButtonElement>,keptDraft:'draft'|'unconfirmed'|null)=>void;onSent:(reply:Comment, restoreFocus:boolean)=>void}>=({ownerId,thread,onCancel,onSent})=>{
+export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCancel:(event:React.MouseEvent<HTMLButtonElement>,keptDraft:'draft'|'unconfirmed'|null)=>void;onSent:(reply:Comment, restoreFocus:boolean)=>void;onDraftStateChange?:(state:'draft'|'unconfirmed'|null)=>void}>=({ownerId,thread,onCancel,onSent,onDraftStateChange})=>{
     const journey = `writer-reply:${thread.bookId}:${thread.chapterId}:${thread.id}`;
     const recovery = useRecoverableForm(ownerId, journey, initialReply, validReply);
     const scope = JSON.stringify([ownerId, journey]);
@@ -24,6 +24,10 @@ export const WriterReplyForm:React.FC<{ownerId:string;thread:ReaderComment;onCan
     const request = useRef<symbol | null>(null);
     useLayoutEffect(() => () => { request.current = null; }, [scope]);
     const pending = recovery.value.unconfirmed;
+    const draftStatus = pending ? 'unconfirmed' : recovery.value.text.trim() ? 'draft' : null;
+    const draftStateChange = useRef(onDraftStateChange);
+    draftStateChange.current = onDraftStateChange;
+    useEffect(() => { draftStateChange.current?.(draftStatus); }, [scope, draftStatus]);
     const [sending,setSending]=useState(false);
     const [checking,setChecking]=useState(false);
     const [error,setError]=useState('');
