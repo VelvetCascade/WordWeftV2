@@ -82,6 +82,9 @@ export const Footer: React.FC = () => {
               <h2 className="ww-footer-group-title">{group.title}</h2>
               <ul>
                 {group.links.map(([label, href]) => {
+                  // The public first render already offers the writing guide. Avoid a second
+                  // Studio link there that only leads to the JavaScript-required notice.
+                  if (staticPath && href === "/write") return null;
                   const feedbackByEmail = Boolean(staticPath) && href === "/feedback";
                   return <li key={label}><a href={feedbackByEmail ? "/contact#help-note" : href} aria-current={pathname === href || (href === "/" && pathname === "/home") ? "page" : undefined}>{feedbackByEmail ? "Share feedback by email" : label}</a></li>;
                 })}
