@@ -173,7 +173,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         if (!isCurrentHistoryTraversal()) return;
         const state = readHistoryState();
         const saved = state.wordWeftCatalogPaginationReturn;
-        if (saved?.control !== 'discovery-link' && route.page !== 0 && data?.loadedCatalogPath !== path) return;
+        if (saved?.control !== 'discovery-link' && route.page !== 0 && data?.loadedCatalogPath !== path
+            && !(saved?.control === 'recovery-link' && error)) return;
         if (!saved || saved.path !== path || saved.entryId !== state.wordWeftEntryId || (saved.control !== 'page-number' && saved.control !== 'page-submit' && typeof saved.href !== 'string')) return;
         const frame = requestAnimationFrame(() => {
             updateHistoryState({ wordWeftCatalogPaginationReturn: null });
@@ -195,7 +196,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             }
         });
         return () => cancelAnimationFrame(frame);
-    }, [data, path, route.page]);
+    }, [data, error, path, route.page]);
     useEffect(() => {
         if (route.page === 0) return;
         const controller = new AbortController();
@@ -323,7 +324,9 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
             </section> : error ? <section className="wv-empty" role="alert"><BookOpen size={30} aria-hidden="true" /><h2 id="public-catalogue-load-error">Couldn’t load page {route.page.toLocaleString()}{route.value ? route.filter === 'tag' ? <> of stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></> : <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the catalogue"}.</h2><p id="public-catalogue-load-explanation" className="max-[480px]:!mb-1">{error === 'wrong-page' ? 'WordWeft returned the wrong page. Try again to load the requested results.' : error === 'unconfirmed-empty' ? 'WordWeft couldn’t confirm whether there are stories on this page.' : 'Try again to stay on the same page in this collection.'}</p><button className="wv-button" type="button" aria-describedby="public-catalogue-load-error public-catalogue-load-explanation" data-catalog-retry onClick={event => { focusedRetryMessage.current = null;
                     retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
-                    setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button></section> : !data ? <div role="status" aria-live="polite"><p ref={catalogueLoadingMessage} tabIndex={-1} className="wv-hint [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Loading page {route.page.toLocaleString()}{route.value ? route.filter === 'tag' ? <> of stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></> : <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
+                    setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button>
+                {route.value && (route.filter === 'genre' || route.filter === 'tag') && <div className="mt-2"><a href={`/search?q=${encodeURIComponent(catalogDisplayLabel(route.value))}`} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-catalog-genre-search focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><span>Search for <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a></div>}
+            </section> : !data ? <div role="status" aria-live="polite"><p ref={catalogueLoadingMessage} tabIndex={-1} className="wv-hint [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Loading page {route.page.toLocaleString()}{route.value ? route.filter === 'tag' ? <> of stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></> : <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{refreshingPartial ? 'Checking for missing stories. The stories already loaded are still below.' : partialOutcome === 'failed' ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : partialOutcome === 'still-incomplete' ? 'Some stories are still unavailable after retrying. The stories already loaded are below.' : 'Some stories on this page could not be shown.'}</p><button type="button" ref={partialRetryButton} data-catalog-retry-partial className="wv-button aria-disabled:cursor-wait" aria-disabled={refreshingPartial || undefined} aria-describedby="catalog-partial-notice" onClick={() => {
                     if (refreshingPartial) return;
                     refreshPath.current = path;

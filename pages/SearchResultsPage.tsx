@@ -809,7 +809,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                         )}
                                 </div>
                                 <div className="search-results-book-grid">
-                                    {(activeTab === 'all' || showEarlierScopeResults ? bookPreview : bookResults).map((book, i) => (
+                                    {(activeTab === 'all' ? bookPreview : bookResults).map((book, i) => (
                                         <BookResultCard key={book.id} book={book} index={i} query={query} />
                                     ))}
                                 </div>
@@ -828,7 +828,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                                         )}
                                 </div>
                                 <div className="search-results-author-grid">
-                                    {(activeTab === 'all' || showEarlierScopeResults ? authorPreview : authorResults).map((author, i) => (
+                                    {(activeTab === 'all' ? authorPreview : authorResults).map((author, i) => (
                                         <AuthorResultCard key={author.id} author={author} index={i} query={query} />
                                     ))}
                                 </div>
