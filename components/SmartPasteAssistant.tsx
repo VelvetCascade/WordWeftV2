@@ -41,6 +41,26 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
     const closeButton = useRef<HTMLButtonElement>(null);
     const tourButton = useRef<HTMLButtonElement>(null);
     const returnToTourButton = useRef(false);
+    const retryFocus = useRef(false);
+    const scanRetry = useRef<HTMLButtonElement>(null);
+    const scanResult = useRef<HTMLHeadingElement>(null);
+    const scanPending = useRef<HTMLParagraphElement>(null);
+    const scanBack = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        if (!isOpen || suspended) { retryFocus.current = false; return; }
+        if (!retryFocus.current) return;
+        const active = document.activeElement;
+        if (active !== document.body && active !== dialogRef.current && active !== scanPending.current && active?.isConnected) {
+            retryFocus.current = false;
+            return;
+        }
+        const target = status === 'scanning' ? scanPending.current
+            : status === 'failed' ? scanRetry.current
+            : candidates.length > 0 ? scanResult.current : scanBack.current;
+        if (status !== 'scanning') retryFocus.current = false;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }, [isOpen, suspended, status, candidates.length, dialogRef]);
     useEffect(() => {
         if (!isOpen) { returnToTourButton.current = false; return; }
         if (suspended || !returnToTourButton.current) return;
@@ -119,7 +139,7 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                             {/* Characters Section */}
                             {candidates.length > 0 && (
                                 <div className="flex flex-col gap-3">
-                                    <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
+                                    <h3 ref={scanResult} tabIndex={-1} className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2 focus-visible:outline focus-visible:outline-2">
                                         <PlusIcon className="w-4 h-4 text-primary" />
                                         Suggested characters
                                     </h3>
@@ -147,8 +167,11 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                             </button>
 
                             {/* State: No data found */}
-                            {status === 'scanning' && <p role="status">Looking for character names…</p>}
-                            {status === 'failed' && <div role="alert">The scan could not finish. Your pasted text is safe. <button type="button" onClick={retry}>Try scanning again</button></div>}
+                            {status === 'scanning' && <p ref={scanPending} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2">Looking for character names…</p>}
+                            {status === 'failed' && <div role="alert">The scan could not finish. Your pasted text is safe. <button ref={scanRetry} type="button" className="focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                retryFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+                                retry();
+                            }}>Try scanning again</button></div>}
                             {status === 'ready' && candidates.length === 0 && (
                                 <div className="text-center py-6 text-gray-500 dark:text-gray-400">
                                     <p className="text-sm">No new character names found with enough context. You can add them in the story guide.</p>
@@ -162,7 +185,7 @@ export const SmartPasteAssistant: React.FC<SmartPasteAssistantProps> = ({
                 {successMessage && <div className="p-4 border-t border-gray-100 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt flex justify-end">
                     <button type="button" ref={done} className="ww-studio-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current" onClick={onClose}>Done</button>
                 </div>}
-                {!successMessage && status === 'ready' && candidates.length === 0 && <div className="p-4 border-t border-gray-100 dark:border-dark-border flex justify-end"><button type="button" onClick={onClose} className="ww-studio-primary min-h-11">Back to chapter</button></div>}
+                {!successMessage && status === 'ready' && candidates.length === 0 && <div className="p-4 border-t border-gray-100 dark:border-dark-border flex justify-end"><button ref={scanBack} type="button" onClick={onClose} className="ww-studio-primary min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Back to chapter</button></div>}
                 {!successMessage && candidates.length > 0 && (
                     <div className="p-4 border-t border-gray-100 dark:border-dark-border bg-gray-50 dark:bg-dark-surface-alt flex justify-end gap-3">
                         <button 

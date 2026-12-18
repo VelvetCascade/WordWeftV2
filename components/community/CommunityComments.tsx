@@ -507,6 +507,45 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const [linkedId, setLinkedId] = useState(readLinkedComment);
   const [commentLinkInvalid, setCommentLinkInvalid] = useState(malformedCommentFragment);
   const commentSection = useRef<HTMLElement>(null);
+  const rememberAuthorReturn = (event: React.MouseEvent<HTMLElement>) => {
+    if (event.detail !== 0 || event.button !== 0 || event.defaultPrevented || event.altKey || event.ctrlKey
+        || event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('a.community-author-name[href^="/author/"]');
+    const card = link?.closest<HTMLElement>('article.community-comment');
+    const entryId = readHistoryState().wordWeftEntryId;
+    if (!link || !card?.id || !entryId || document.activeElement !== link) return;
+    updateHistoryState({ wordWeftCommunityCommentAuthorReturn: {
+      entryId, postId: post.id, viewerId: user?.id ?? null, url: window.location.href,
+      cardId: card.id, href: link.getAttribute('href'),
+    } });
+    flushHistoryState();
+  };
+  const authorReturnTarget = () => {
+    if (!isCurrentHistoryTraversal()) return null;
+    const state = readHistoryState();
+    const saved = state.wordWeftCommunityCommentAuthorReturn;
+    if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href
+        || saved.postId !== post.id || saved.viewerId !== (user?.id ?? null) || typeof saved.cardId !== 'string') return null;
+    const card = document.getElementById(saved.cardId);
+    const target = card?.querySelector<HTMLAnchorElement>('a.community-author-name');
+    return target && commentSection.current?.contains(target) && target.getAttribute('href') === saved.href ? target : null;
+  };
+  useLayoutEffect(() => {
+    if (loading || !authorReturnTarget()) return;
+    const frame = requestAnimationFrame(() => {
+      const target = authorReturnTarget();
+      const active = document.activeElement;
+      if (!target) return;
+      updateHistoryState({ wordWeftCommunityCommentAuthorReturn: undefined });
+      if (!atLinkedCommentEntry(active)) return;
+      target.focus({ preventScroll: true });
+      const box = target.getBoundingClientRect();
+      if (!target.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) {
+        target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [comments, loading, post.id, user?.id]);
   const firstRetryFocus = useRef<{ trigger: HTMLButtonElement; postId: string; userId?: string } | null>(null);
   useEffect(() => {
     const request = firstRetryFocus.current;
@@ -548,6 +587,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     const target = document.getElementById(`comment-${linkedComment.id}`);
     if (!target || !commentSection.current?.contains(target)) return;
     lastFocusedLink.current = linkedId;
+    if (authorReturnTarget()) return;
     const active = document.activeElement;
     const specificallyRequested = !!active && commentSection.current.contains(active)
       && (active.matches('[data-seek-linked-comment]')
@@ -602,7 +642,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const replyCount = readCommunityCount(post.commentCount);
   const conversationCount = replyCount !== null && replyCount >= shownActiveCount ? `${replyCount.toLocaleString()} ${replyCount === 1 ? 'comment' : 'comments'}`
     : shownActiveCount ? `${shownActiveCount.toLocaleString()} ${shownActiveCount === 1 ? 'comment' : 'comments'} shown · Total unavailable` : 'Comment count unavailable';
-  return <section ref={commentSection} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : postLocked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={JSON.stringify([post.id, user?.id])} postId={post.id} knownCommentIds={loadedCommentIds} onAdded={added} />}
+  return <section ref={commentSection} onClickCapture={rememberAuthorReturn} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : postLocked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={JSON.stringify([post.id, user?.id])} postId={post.id} knownCommentIds={loadedCommentIds} onAdded={added} />}
     <p role="status" className={visibleReceipt ? 'community-muted mt-2' : 'sr-only'}>{visibleReceipt ? (visibleReceipt.parentCommentId ? repliedTo ? <>Reply to <bdi dir="auto">{repliedTo}</bdi> posted.</> : 'Reply posted.' : 'Comment posted.') : ''}</p>
     {visibleReceipt && <a className="community-button min-h-11" href={`#comment-${encodeURIComponent(visibleReceipt.id)}`}>{visibleReceipt.parentCommentId ? "View your reply" : "View your comment"}</a>}
     {linkedComment && deferredLinkedComment === linkedComment.id && <div className="community-locked-note">
