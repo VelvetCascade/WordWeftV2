@@ -126,7 +126,7 @@ export const NotFoundPage: React.FC<{ authorFirstPage?: string }> = ({ authorFir
                     <div className="wv-actions wv-missing-actions">
                         <a className="wv-button wv-button-primary" href="/category">Explore published stories <ArrowRight size={18} /></a>
                         <a className="wv-button" href="/search">Search for a story <ArrowRight size={16} aria-hidden="true" /></a>
-                        <a className="wv-button" href="/contact">Help and contact</a>
+                        <a className="wv-button" href="/contact#help-note">Report a broken link</a>
                         <ReturnNavigation fallbackPath="/home" fallbackLabel="Back to WordWeft" />
                     </div>
                 </>}

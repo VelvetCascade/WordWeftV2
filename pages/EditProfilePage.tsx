@@ -21,6 +21,7 @@ import { revealPlanningFieldFeedback } from '../utils/planningTools';
 interface EditProfilePageProps {
   user: User;
   onUpdateProfile: (updatedData: Partial<User>) => Promise<void>;
+  onConfirmedReadingVisibility: (viewerId: string, prior: boolean | undefined, saved: boolean) => void;
   onChangePassword: (oldPassword_unused: string, newPassword_unused: string) => Promise<void>;
 }
 
@@ -98,7 +99,7 @@ const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> =
 };
 
 
-export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdateProfile, onChangePassword }) => {
+export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdateProfile, onChangePassword, onConfirmedReadingVisibility }) => {
     const { trackEvent } = useAnalytics();
   const [savedSettings] = useState<SettingsHistory | null>(() => {
     const saved = readHistoryState()?.wordWeftSettings as SettingsHistory | undefined;
@@ -732,6 +733,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
   }, [activeSection, visibilityCheckMessage]);
   const visibilityCheckInFlight = useRef(false);
+  const visibilityReadMounted = useRef(true);
+  useEffect(() => {
+    visibilityReadMounted.current = true;
+    return () => { visibilityReadMounted.current = false; };
+  }, []);
   const currentVisibilityViewer = useRef(user.id);
   currentVisibilityViewer.current = user.id;
   const checkSavedVisibility = async () => {
@@ -742,9 +748,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setVisibilityCheckMessage('');
     try {
       const refreshed = await api.getMe();
-      if (currentVisibilityViewer.current !== viewerId) return;
+      if (!visibilityReadMounted.current || currentVisibilityViewer.current !== viewerId) return;
       if (refreshed?.id !== viewerId || typeof refreshed.publicReadingStats !== 'boolean') throw new Error('Visibility unavailable.');
       const saved = refreshed.publicReadingStats;
+      onConfirmedReadingVisibility(viewerId, user.publicReadingStats, saved);
       const active = document.activeElement;
       restoreVisibilityChoiceFocus.current = active instanceof HTMLInputElement && active.name === 'reading-statistics-visibility'
         && active.form === visibilityCheckButton.current?.form;
@@ -759,10 +766,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         ? 'Checked: reading statistics are visible on your public profile.'
         : 'Checked: reading statistics are not visible on your public profile.');
     } catch {
-      if (currentVisibilityViewer.current === viewerId) setVisibilityCheckMessage('Saved reading visibility still couldn’t be checked. No settings were changed.');
+      if (visibilityReadMounted.current && currentVisibilityViewer.current === viewerId) setVisibilityCheckMessage('Saved reading visibility still couldn’t be checked. No settings were changed.');
     } finally {
       visibilityCheckInFlight.current = false;
-      setCheckingVisibility(false);
+      if (visibilityReadMounted.current) setCheckingVisibility(false);
     }
   };
 

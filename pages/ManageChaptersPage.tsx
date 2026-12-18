@@ -102,8 +102,10 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const customCategoryInput = useRef<HTMLInputElement>(null);
     const needsCustomCategory = category === 'Other' && savedCategory !== 'Other';
     const categoryForSave = category === 'Other' ? customCategory.trim() || (savedCategory === 'Other' ? 'Other' : '') : category;
-    const [readingStatus, setReadingStatus] = useState<StoryStatus | ''>(() => editableStoryStatus(book.readingStatus));
+    const savedReadingStatus = editableStoryStatus(book.readingStatus);
+    const [readingStatus, setReadingStatus] = useState<StoryStatus | ''>(savedReadingStatus);
     const readingStatusKnown = readingStatus !== '';
+    const readingStatusPicker = useRef<HTMLSelectElement>(null);
     const rawDisclosure: unknown = book.isAIGenerated;
     const savedDisclosure = rawDisclosure === true || rawDisclosure === 'true';
     const [isAIGenerated, setIsAIGenerated] = useState(savedDisclosure);
@@ -445,7 +447,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         </div>
                         <div>
                             <label htmlFor="story-details-status" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Story status</label>
-                            <select id="story-details-status" aria-describedby="story-details-status-help" value={readingStatus} onChange={e => setReadingStatus(editableStoryStatus(e.target.value))} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
+                            <select ref={readingStatusPicker} id="story-details-status" aria-describedby="story-details-status-help" value={readingStatus} onChange={e => setReadingStatus(editableStoryStatus(e.target.value))} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
                                 {!readingStatusKnown && <option value={readingStatus}>Current status unavailable</option>}
                                 <option value="Ongoing">Ongoing</option>
                                 <option value="Hiatus">On hiatus</option>
@@ -454,6 +456,11 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                             <p id="story-details-status-help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                 {readingStatusKnown ? <>{readingStatus === 'Hiatus' ? 'Updates are paused.' : readingStatus === 'Completed' ? 'The story is finished.' : 'New chapters are expected.'} Readers can see this status. You can change it any time.</> : 'WordWeft couldn’t identify the saved status. Choose one if you want to update it.'}
                             </p>
+                            {!savedReadingStatus && readingStatusKnown && <button type="button"
+                                className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2"
+                                onClick={() => { setReadingStatus(''); readingStatusPicker.current?.focus({ preventScroll: true }); }}>
+                                Leave saved status unchanged
+                            </button>}
                         </div>
                         <div>
                             <label htmlFor="story-details-genres" className="block text-sm font-bold mb-2 dark:text-dark-text-body">Genres</label>

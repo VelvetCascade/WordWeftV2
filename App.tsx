@@ -265,6 +265,11 @@ const App: React.FC = () => {
     if (accountUpdateEpoch !== sessionEpoch.current) return;
     setCurrentUser(current => accountUpdateEpoch === sessionEpoch.current && sessionAuthenticated.current && current?.id === updatedUser.id ? updatedUser : current);
   }, [accountUpdateEpoch]);
+  const handleConfirmedReadingVisibility = useCallback((viewerId: string, prior: boolean | undefined, saved: boolean) => {
+    setCurrentUser(current => accountUpdateEpoch === sessionEpoch.current && sessionAuthenticated.current
+      && current?.id === viewerId && current.publicReadingStats === prior && prior !== saved
+      ? { ...current, publicReadingStats: saved } : current);
+  }, [accountUpdateEpoch]);
   const followingRefresh = useRef(0);
   const handleFollowingChange = useCallback((targetId: string, following: boolean, priorConfirmed?: boolean) => {
     const viewerId = currentUser?.id;
@@ -747,7 +752,7 @@ const App: React.FC = () => {
       case 'writer-analytics':
         return <WriterAnalyticsPage key={currentUser?.id ?? 'guest'} ownedBooks={currentUser?.writtenBooks} />;
       case 'writer-settings':
-        return <EditProfilePage user={currentUser!} onUpdateProfile={handleUpdateProfile} onChangePassword={handleChangePassword} />;
+        return <EditProfilePage user={currentUser!} onUpdateProfile={handleUpdateProfile} onChangePassword={handleChangePassword} onConfirmedReadingVisibility={handleConfirmedReadingVisibility} />;
       case 'hook-feed':
         return <HookFeedPage currentUser={currentUser} onUserUpdate={handleAccountUpdate} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
       case 'reading-growth':
@@ -758,7 +763,7 @@ const App: React.FC = () => {
       case 'library':
         return <LibraryPage user={currentUser!} onUserUpdate={handleAccountUpdate} />;
       case 'edit-profile':
-        return <EditProfilePage user={currentUser!} onUpdateProfile={handleUpdateProfile} onChangePassword={handleChangePassword} />;
+        return <EditProfilePage user={currentUser!} onUpdateProfile={handleUpdateProfile} onChangePassword={handleChangePassword} onConfirmedReadingVisibility={handleConfirmedReadingVisibility} />;
       case 'auth':
         return <AuthPage onLogin={handleLogin} initialView={authInitialView} />;
       case 'terms':

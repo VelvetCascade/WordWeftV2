@@ -64,6 +64,10 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [incompleteFeed, setIncompleteFeed] = useState(false);
+  const [partialFeedRetry, setPartialFeedRetry] = useState<'idle' | 'pending' | 'still-incomplete' | 'failed' | 'complete'>('idle');
+  const partialFeedRead = useRef<AbortController | null>(null);
+  const partialFeedReceipt = useRef<HTMLParagraphElement>(null);
+
   const [retry, setRetry] = useState(0);
   const generation = useRef(0);
   const loadedPages = useRef(0);
@@ -91,7 +95,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
   const [addedConversations, setAddedConversations] = useState<number | null>(null);
   const endOfFeed = useRef<HTMLParagraphElement>(null);
   const confirmedRemovals = useRef(new Set<string>());
-  const pendingMoreFocus = useRef<{ postKey: string | null; trigger: HTMLButtonElement; generation: number } | null>(null);
+  const pendingMoreFocus = useRef<{ postKey: string | null; trigger: HTMLButtonElement; generation: number; partialRetry?: boolean } | null>(null);
   useLayoutEffect(() => {
     renderedPosts.current = posts;
     const next = pendingMoreFocus.current;
@@ -99,7 +103,12 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
     pendingMoreFocus.current = null;
     if (next.generation !== generation.current ||
       (document.activeElement !== next.trigger && document.activeElement !== document.body)) return;
-    if (next.postKey === null) { (endOfFeed.current || emptyHeading.current)?.focus(); return; }
+    if (next.postKey === null) {
+      const target = next.partialRetry ? partialFeedReceipt.current : endOfFeed.current || emptyHeading.current;
+      target?.focus({ preventScroll: next.partialRetry });
+      if (target && next.partialRetry) revealNavigationResultLabel(target, target, true);
+      return;
+    }
     const card = Array.from(feed.current?.querySelectorAll<HTMLElement>(':scope > [data-community-post-key]') ?? [])
       .find(candidate => candidate.dataset.communityPostKey === next.postKey);
     const target = card?.querySelector<HTMLElement>('.community-post-title a, .community-warning-gate button, .community-post-actions a');
@@ -224,6 +233,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
     generation.current += 1;
     confirmedRemovals.current.clear();
     setEmptyEnd(false); setAddedConversations(null); setIncompleteFeed(false);
+    setPartialFeedRetry('idle');
     pendingUnsaveFocus.current = null;
     pendingMoreFocus.current = null;
     failedPageFocus.current = null;
@@ -293,7 +303,11 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
       }
     };
     void recover();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      partialFeedRead.current?.abort();
+      partialFeedRead.current = null;
+    };
   }, [mode, circle, authorId, type, refreshKey, retry, viewerId, restricted, journeyKey, onObservedFormats]);
   const loadMore = async (keyboardTrigger?: HTMLButtonElement, retrying = false) => {
     if (!cursor || loadingMore) return;
@@ -351,6 +365,40 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
     } finally { if (current === generation.current) setLoadingMore(false); }
   };
   const feedEmptyUnconfirmed = !posts.length && !cursor && !error && incompleteFeed;
+  // The initial, unpaged view can recheck this same reply without clearing readable cards.
+  const canRetryPartialFeed = incompleteFeed && !loading && !loadingMore && !error && !cursor
+    && posts.length > 0 && loadedPages.current === 1;
+  const retryPartialFeed = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!canRetryPartialFeed || partialFeedRead.current) return;
+    const controller = new AbortController();
+    partialFeedRead.current = controller;
+    const current = generation.current;
+    const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+    const knownIds = new Set(renderedPosts.current.map(post => post.id));
+    setPartialFeedRetry('pending');
+    try {
+      const result = await api.getFeed({ mode, circle, authorId, type }, controller.signal);
+      if (controller.signal.aborted || current !== generation.current) return;
+      const next = readableFeedCursor(result.nextCursor);
+      const { readable, incomplete } = readableFeedItems(result.items, !!next);
+      const missing = mergeById([], readable).filter(post => post.status === 'ACTIVE' && !knownIds.has(post.id)
+        && matchesSavedMode(post, mode) && !confirmedRemovals.current.has(post.id));
+      reportObservedFormats(readable);
+      if (trigger && (!incomplete || missing.length)) {
+        pendingMoreFocus.current = { trigger, generation: current,
+          postKey: missing.length ? encodeURIComponent(missing[0].id) : null, partialRetry: true };
+      }
+      if (missing.length || !incomplete) setPosts(previous => mergeById(previous, missing));
+      setCursor(next);
+      setIncompleteFeed(incomplete);
+      setPartialFeedRetry(incomplete ? 'still-incomplete' : 'complete');
+    } catch {
+      if (!controller.signal.aborted && current === generation.current) setPartialFeedRetry('failed');
+    } finally {
+      if (partialFeedRead.current === controller) partialFeedRead.current = null;
+    }
+  };
+
   const retryInitialFeed = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (event.detail === 0 && document.activeElement === event.currentTarget) {
       initialRetryGeneration.current = generation.current + 1;
@@ -397,7 +445,14 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; re
       Some conversations couldn’t be shown. Try loading this feed again.
       <button type="button" className="community-button" onClick={retryInitialFeed}>Retry conversations</button>
     </CommunityEmpty> : type && onClearFormat ? <CommunityEmpty headingRef={emptyHeading} title={`No posts in ${POST_LABELS[type]}`}>{singleCircleFormat ? 'See all posts in this circle.' : 'Try another format or see all posts in this feed.'}<button type="button" className="community-button" onClick={event => onClearFormat(event.detail === 0 && document.activeElement === event.currentTarget)}>Show all formats</button></CommunityEmpty> : <CommunityEmpty headingRef={emptyHeading} title={mode === 'saved' ? 'Keep the conversations that stay with you.' : authorId ? 'No public posts yet.' : 'There’s room for a new conversation.'}>{mode === 'saved' ? <>Save a post to find it here later.<a className="community-button min-h-11" href="/community">Browse conversations</a></> : mode === 'following' ? <>Follow readers and writers from their profiles to see their updates here.<a className="community-button min-h-11" href="/category">Browse stories to find writers</a></> : mode === 'circles' ? <>Join a circle to bring its conversations into your feed.<a className="community-button min-h-11" href="/community?show=circles">Explore circles</a></>  : authorId ? 'Public posts from this member will appear here.' : 'Share a reading discovery, ask a question, or let a story find its people.'}</CommunityEmpty>}</div>)}</>}
-    {incompleteFeed && !loading && !feedEmptyUnconfirmed && <p role="status" className="community-muted mt-4">{!posts.length && cursor ? 'No readable conversations on this page. You can check the next page.' : 'Some conversations couldn’t be shown.'}</p>}
+    {incompleteFeed && !loading && !feedEmptyUnconfirmed && <div className="community-muted mt-4">
+      <p role="status">{partialFeedRetry === 'pending' ? 'Checking missing conversations. The conversations already loaded are still here.'
+        : partialFeedRetry === 'failed' ? 'Couldn’t check the missing conversations. The conversations already loaded are still here.'
+        : !posts.length && cursor ? 'No readable conversations on this page. You can check the next page.' : 'Some conversations couldn’t be shown.'}</p>
+      {canRetryPartialFeed && <button type="button" className="community-button min-h-11" aria-disabled={partialFeedRetry === 'pending' || undefined}
+        aria-busy={partialFeedRetry === 'pending' || undefined} onClick={retryPartialFeed}>{partialFeedRetry === 'pending' ? 'Retrying conversations…' : 'Retry missing conversations'}</button>}
+    </div>}
+    {partialFeedRetry === 'complete' && <p ref={partialFeedReceipt} tabIndex={-1} role="status" className="community-muted mt-4 focus-visible:outline focus-visible:outline-2">Finished checking for missing conversations.</p>}
     {error && <CommunityError message={error} retryLabel={cursor ? "Retry more conversations" : undefined} retryPending={!!cursor && loadingMore} onRetry={event => {
       if (cursor) {
         const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : undefined;
