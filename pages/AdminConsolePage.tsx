@@ -63,6 +63,17 @@ const date = (value?: string | null) =>
   }) ?? 'Not recorded';
 
 const auditText = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+function auditActivityLabels(targetType: string, action: string) {
+  if (targetType === 'ADMIN_USER') return {
+    target: 'Account',
+    action: action === 'SUSPEND' ? 'Account suspended' : action === 'REINSTATE' ? 'Account reinstated' : action,
+  };
+  if (targetType === 'ADMIN_BOOK') return {
+    target: 'Story',
+    action: action === 'REMOVE' ? 'Story removed' : action === 'RESTORE' ? 'Story restored' : action,
+  };
+  return { target: targetType, action };
+}
 
 const AuditTime = ({ value }: { value: string }) => {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -793,10 +804,11 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
           {loading ? <Loading /> : error ? <ErrorState message={error} retry={retrySection} /> : <><AdminTableScroll title="Moderation history"><table className="ac-table"><thead><tr><th>When</th><th>Action</th><th>Target</th><th>Actor</th><th>Reason / internal note</th></tr></thead><tbody>
             {audit?.items.map((row, index) => {
               const action = auditText(row.action);
+              const labels = auditActivityLabels(auditText(row.targetType), action);
               return <tr key={`${auditText(row.targetId)}-${auditText(row.createdAt)}-${index}`}>
                 <td><AuditTime value={row.createdAt} /></td>
-                <td><Badge text={action || 'Action unavailable'} tone={action ? undefined : 'neutral'} /></td>
-                <td><bdi>{auditText(row.targetType) || 'Target type unavailable'}</bdi> · <bdi>{auditText(row.targetId) || 'Target ID unavailable'}</bdi></td>
+                <td><Badge text={labels.action || 'Action unavailable'} tone={action ? action.toLowerCase() : 'neutral'} /></td>
+                <td><bdi>{labels.target || 'Target type unavailable'}</bdi> · <bdi>{auditText(row.targetId) || 'Target ID unavailable'}</bdi></td>
                 <td><bdi>{auditText(row.actorId) || 'Actor unavailable'}</bdi></td>
                 <td dir="auto" className="ac-audit-reason text-start">{auditText(row.reason) ? row.reason : 'Reason unavailable'}</td>
               </tr>;

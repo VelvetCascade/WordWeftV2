@@ -1002,7 +1002,19 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
             {/* Desktop Filters */}
             <div className="hidden md:flex items-center gap-4">
-              <div ref={sortDropdownRef} className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setIsSortOpen(false); }}>
+              <div ref={sortDropdownRef} className="relative" onBlur={event => {
+                if (event.currentTarget.contains(event.relatedTarget)) return;
+                setIsSortOpen(false);
+                const desktopTrigger = sortButtonRef.current;
+                if (!isSortOpen || event.relatedTarget || desktopTrigger?.getClientRects().length) return;
+                // Resizing can hide the focused sort menu. Keep keyboard users at the equivalent control.
+                requestAnimationFrame(() => {
+                  const mobileTrigger = mobileFiltersTrigger.current;
+                  if (document.activeElement !== document.body || !mobileTrigger?.getClientRects().length) return;
+                  mobileTrigger.focus({ preventScroll: true });
+                  revealSortTrigger(mobileTrigger);
+                });
+              }}>
                 <button id="browse-sort-control" ref={sortButtonRef} type="button" onClick={handleSortToggle} onKeyDown={event => { if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); openSortAtEnd.current = event.key === 'ArrowUp'; setIsSortOpen(true); } }} aria-expanded={isSortOpen} aria-haspopup="menu" className="flex items-center gap-2 font-sans font-medium text-sm p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors">
                   Sort by: {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]} <ChevronDownIcon className={`w-4 h-4 transition-transform duration-200 ${isSortOpen ? 'rotate-180' : ''}`} />
                 </button>
