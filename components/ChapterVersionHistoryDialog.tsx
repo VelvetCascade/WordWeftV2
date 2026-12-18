@@ -310,6 +310,13 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
             destinationSelect.current?.focus();
         }
     }, [destinationLoading, retryingDestination, destinationError]);
+    useLayoutEffect(() => {
+        if (!isOpen || destinationLoading || retryingDestination || !destinationError) return;
+        const picker = destinationSelect.current;
+        const section = picker?.closest<HTMLElement>('.ww-version-comparison');
+        const container = section && getComputedStyle(section).overflowY === 'auto' ? section : dialogRef.current;
+        if (picker && container) revealPlanningFieldFeedback(picker, 'comparison-destination-error', { element: container });
+    }, [isOpen, destinationLoading, retryingDestination, destinationError, dialogRef]);
     const retryDestination = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (retryingDestination || destinationLoading) return;
         destinationRetryOrigin.current = event.currentTarget === document.activeElement ? event.currentTarget : null;
@@ -444,7 +451,7 @@ export const ChapterVersionHistoryDialog: React.FC<ChapterVersionHistoryDialogPr
                 {!comparison && !isLoading && !listError && revisions.length > 0 && <p role="status">{revisions.length.toLocaleString()} {revisions.length === 1 ? "recovery point" : "recovery points"}</p>}
                 {comparison ? <section className="ww-version-comparison" aria-label="Compare chapter versions"><header><h3 ref={comparisonHeading} dir="auto" tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{recoveryPointLabel(comparison)}</h3><button type="button" onClick={returnToVersions}>Back to versions</button></header><div className="ww-version-comparison-selectors">
                     <label>Compare from<select ref={sourceSelect} aria-label="Compare from" aria-describedby={error && compareErrorId ? "version-history-source-error" : undefined} {...comparisonSelectBusyProps} value={comparison.id} onChange={event => { if (busy) return; const revision = revisions.find(item => item.id === event.target.value); if (revision) void inspect(revision); }}>{revisions.map(revision => <option dir="auto" key={revision.id} value={revision.id}>{recoveryPointLabel(revision)} · {revisionDate(revision.createdAt).label}</option>)}</select>{error && compareErrorId && <span id="version-history-source-error" className="ww-version-error [overflow-wrap:anywhere]" dir="auto" role="alert">{error}</span>}</label>
-                    <label>Compare to<select ref={destinationSelect} aria-label="Compare to" aria-describedby={comparePairReset ? "version-history-pair-reset" : undefined} {...comparisonSelectBusyProps} value={compareTo} onChange={event => {
+                    <label>Compare to<select ref={destinationSelect} aria-label="Compare to" aria-describedby={[comparePairReset ? "version-history-pair-reset" : "", destinationError && !retryingDestination ? "comparison-destination-error" : ""].filter(Boolean).join(" ") || undefined} {...comparisonSelectBusyProps} value={compareTo} onChange={event => {
                         if (busy) return;
                         destinationRetryOrigin.current = null;
                         setRetryingDestination(false);

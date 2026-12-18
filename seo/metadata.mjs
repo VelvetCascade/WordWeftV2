@@ -39,10 +39,12 @@ export const hasIncompleteCatalogStories = books => Array.isArray(books) && book
 export const catalogStoryRows = books => {
   if (!Array.isArray(books)) return [];
   const seen = new Set();
-  return books.filter(book => {
-    if (!validCatalogStory(book) || seen.has(book.id)) return false;
-    seen.add(book.id);
-    return true;
+  return books.flatMap(book => {
+    if (!validCatalogStory(book)) return [];
+    const id = book.id.trim();
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [id === book.id ? book : { ...book, id }];
   });
 };
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);

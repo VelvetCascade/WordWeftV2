@@ -493,7 +493,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return () => cancelAnimationFrame(frame);
     }, [viewerId, filtered, activeFilter, searchQuery, notifications, isLoading, error, hasMore, listIncomplete]);
 
-    const unreadListIncomplete = activeFilter === 'UNREAD' && !hasMore && !normalizedSearch && (shownUnreadCount > 0 || Boolean(listIncomplete));
+    const unreadSearchCountMismatch = activeFilter === 'UNREAD' && !!normalizedSearch && !hasMore
+        && shownUnreadCount > 0 && visibleUnreadCount === 0;
+    const unreadListIncomplete = activeFilter === 'UNREAD' && !hasMore
+        && (unreadSearchCountMismatch || !normalizedSearch && (shownUnreadCount > 0 || Boolean(listIncomplete)));
     const allActivityCountMismatch = activeFilter === 'ALL' && !hasMore && !normalizedSearch
         && notifications.length === 0 && shownUnreadCount > 0;
     const unreadStatusUnconfirmed = activeFilter === 'UNREAD' && hasUnknownReadStatus && !normalizedSearch;
@@ -818,7 +821,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 };
                                 onRetry();
                             }}>{refreshingEmptyView ? 'Refreshing notifications…' : 'Refresh notifications'}</button>}
-                            {normalizedSearch && <p className="mt-2 text-sm [overflow-wrap:anywhere]">No matches for <bdi dir="auto">“{searchQuery.trim()}”</bdi> in this view.</p>}
+                            {normalizedSearch && <p className="mt-2 text-sm [overflow-wrap:anywhere]">{unreadSearchCountMismatch ? 'Search to retry:' : 'No matches for'} <bdi dir="auto">“{searchQuery.trim()}”</bdi>{unreadSearchCountMismatch ? '.' : ' in this view.'}</p>}
                             {normalizedSearch && !isLoading && <button type="button" className="ww-notification-clear-search min-h-11" onClick={() => {
                                 notificationSearch.current?.focus();
                                 notificationSearch.current?.select();
