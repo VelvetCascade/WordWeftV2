@@ -230,13 +230,19 @@ export function StoryBible({ bookId, ownerId, chapters, canPersist = true, chapt
                     onChange={event => { setTitlePasteWarning(false); update({ ...draft, title: event.target.value }); }}
                     onPaste={event => {
                         const field = event.currentTarget;
-                        const text = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
-                        const selection = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
-                        const overLimit = field.value.length - selection + text.length > STORY_DETAIL_TITLE_LIMIT;
+                        const pasted = event.clipboardData.getData('text/plain');
+                        const text = pasted.replace(/[\r\n\u2028\u2029]+/gu, ' ');
+                        const start = field.selectionStart ?? field.value.length;
+                        const end = field.selectionEnd ?? start;
+                        const overLimit = field.value.length - (end - start) + text.length > STORY_DETAIL_TITLE_LIMIT;
                         setTitlePasteWarning(overLimit);
                         if (overLimit) {
                             event.preventDefault();
                             revealBiblePasteNotice(field, `${prefix}-title-paste-warning`);
+                        } else if (text !== pasted) {
+                            event.preventDefault();
+                            field.setRangeText(text, start, end, 'end');
+                            update({ ...draft, title: field.value });
                         }
                     }} placeholder="What changes or becomes known?" />{titlePasteWarning && <p id={`${prefix}-title-paste-warning`} role="status" className="ww-bible-help">Nothing was pasted. Shorten what you copied or make room in your title first.</p>}</div>
                 <div className="ww-planning-field"><div className="flex flex-wrap items-baseline justify-between gap-x-2"><label htmlFor={`${prefix}-detail`}>Detail</label><small id={`${prefix}-detail-count`}>{draft.detail.length.toLocaleString()} of {STORY_DETAIL_BODY_LIMIT.toLocaleString()} characters</small></div><textarea dir="auto" id={`${prefix}-detail`} rows={5} maxLength={STORY_DETAIL_BODY_LIMIT} value={draft.detail}

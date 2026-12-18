@@ -821,6 +821,19 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         if (origin.keyboard) receipt.focus({ preventScroll: true });
         revealInSharePanel(receipt);
     }, [activeTab, imageExportError, imageExportNotice, isOpen, revealInSharePanel]);
+    const closeShareDisclosureOnEscape = (event: React.KeyboardEvent<HTMLDetailsElement>) => {
+        const disclosure = event.currentTarget;
+        if (!disclosure.open || event.key !== 'Escape' || event.defaultPrevented || event.repeat ||
+            event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const summary = disclosure.querySelector('summary');
+        if (!summary) return;
+        event.preventDefault();
+        event.stopPropagation();
+        disclosure.open = false;
+        summary.focus({ preventScroll: true });
+        revealInSharePanel(summary);
+    };
     const chapterId = chapter?.status === 'published' ? chapter.id : '';
     // An excerpt may still credit the source chapter even when the only
     // verified destination for a quick share is the public story.
@@ -1151,7 +1164,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 */}
                             </div>
 
-                            <details className="rounded-xl border border-gray-200 p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                            <details onKeyDown={closeShareDisclosureOnEscape} className="rounded-xl border border-gray-200 p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
                                 <summary onClick={revealShareMessage} className="min-h-11 cursor-pointer content-center font-semibold focus-visible:outline focus-visible:outline-2">Preview share message</summary>
                                 <p dir="auto" className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{shareText}</p>
                             </details>
@@ -1247,7 +1260,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                                 ))}
                             </div>
 
-                            <details className="mb-4 w-full rounded-xl border border-border px-3 py-2 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
+                            <details onKeyDown={closeShareDisclosureOnEscape} className="mb-4 w-full rounded-xl border border-border px-3 py-2 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
                                 <summary onClick={revealShareMessage} className="min-h-11 cursor-pointer content-center py-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Read selected passage</summary>
                                 <blockquote dir="auto" className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{quoteText}</blockquote>
                                 {quoteSource && <p data-quote-text-credits className="mt-3 border-t border-border pt-2 text-left [overflow-wrap:anywhere] dark:border-dark-border">

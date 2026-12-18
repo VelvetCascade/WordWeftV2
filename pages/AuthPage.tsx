@@ -908,22 +908,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setSuccessMsg(null);
         try {
            const rawMessage = await api.resendOtp(email);
-           if (/^\s*<(?:!doctype[\s>]|html[\s>]|head[\s>]|body[\s>])/i.test(rawMessage)) {
+           const acceptedText = 'A new OTP has been sent to your email.';
+           let receipt: unknown = rawMessage.trim();
+           if (receipt !== acceptedText) {
+               try { receipt = JSON.parse(rawMessage); } catch { /* Legacy confirmations are plain text. */ }
+           }
+           const reply = receipt && typeof receipt === 'object'
+               ? receipt as { success?: unknown; status?: unknown; message?: unknown } : null;
+           const status = typeof reply?.status === 'string' ? reply.status.trim().toLowerCase() : '';
+           const receiptMessage = typeof reply?.message === 'string' ? reply.message.trim() : '';
+           const rejected = reply?.success === false || reply?.success === 'false' || /^(?:error|failed|failure)$/.test(status);
+           const confirmed = !rejected && (receipt === acceptedText || receiptMessage === acceptedText ||
+               reply?.success === true || reply?.success === 'true');
+           if (!confirmed) {
                throw new Error('WordWeft couldn’t confirm whether a new code was sent. Your current code is still here. Check your inbox before requesting another.');
            }
-           let receipt: unknown;
-           try { receipt = JSON.parse(rawMessage); } catch { /* Older responses contain readably formatted plain text. */ }
-           if (receipt && typeof receipt === 'object') {
-               const response = receipt as { success?: unknown; status?: unknown };
-               const status = typeof response.status === 'string' ? response.status.trim().toLowerCase() : '';
-               if (response.success === false || response.success === 'false' || /^(?:error|failed|failure)$/.test(status)) {
-                   throw new Error('WordWeft couldn’t confirm a new code. Your current code is still here.');
-               }
-           }
-           const defaultMessage = 'A new verification code was requested. Check your inbox and spam folder.';
-           const message = receipt && typeof receipt === 'object'
-               ? 'message' in receipt && typeof receipt.message === 'string' && receipt.message.trim() ? receipt.message.trim() : defaultMessage
-               : typeof receipt === 'string' ? receipt.trim() || defaultMessage : rawMessage.trim() || defaultMessage;
+           const message = receiptMessage || acceptedText;
            setOtpCodeRejected(false);
            setOtp(current => current === oldCode ? '' : current);
            setOtpPasteWarningVersion(version => version + 1);

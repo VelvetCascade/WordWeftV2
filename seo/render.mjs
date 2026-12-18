@@ -943,10 +943,17 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         chapterPreviewPath: availablePreview ? chapterPath(route.id, availablePreview.id) : null,
       });
       if (route.kind === 'legacy-chapter') {
-        const chapter = publicChapters(data)[route.index];
+        const published = publicChapters(data);
+        const chapter = published[route.index];
         if (!chapter) return unavailableChapter();
-        if (typeof chapter.id !== 'string' || !chapter.id.trim()) {
-          return unavailableChapter('This older link doesn’t identify a chapter we can open. Browse the published chapter list to find it.');
+        // A repeated row can shift an older positional link. Don't redirect
+        // permanently to an unconfirmed chapter; the ID-based list still works.
+        const priorIds = new Set();
+        for (const row of published.slice(0, route.index + 1)) {
+          if (typeof row.id !== 'string' || !row.id.trim() || priorIds.has(row.id)) {
+            return unavailableChapter('The chapter order couldn’t be confirmed for this older link. Browse the published chapter list to find the right chapter.');
+          }
+          priorIds.add(row.id);
         }
         const intent = new URLSearchParams();
         if (url.searchParams.get('discussion') === 'all') {
