@@ -132,6 +132,35 @@ export function ChapterDiff({ before, after, beforeLabel, afterLabel, compareRea
             const summary = event.currentTarget.querySelector('summary');
             summary?.focus({ preventScroll: true });
             summary?.scrollIntoView({ block: 'nearest' });
-        }}><summary>Read complete versions</summary><div className="ww-diff-copies">{[{ value: before, label: beforeLabel }, { value: after, label: afterLabel }].map(({ value, label }) => <section key={label}><h4>{label}</h4><CompleteVersionText value={value} label={label} /></section>)}</div></details>
+        }}><summary onClick={event => {
+            const summary = event.currentTarget;
+            if (summary.closest('details')?.open) return;
+            const keyboard = event.detail === 0;
+            requestAnimationFrame(() => {
+                const details = summary.closest('details');
+                const firstHeading = details?.querySelector<HTMLElement>('.ww-diff-copies h4');
+                if (!details?.open || !firstHeading || (keyboard && document.activeElement !== summary)) return;
+                const pane = summary.closest<HTMLElement>('.ww-release-review-body, .ww-editor-publish-review, .ww-version-dialog');
+                if (!pane) return;
+                const view = window.visualViewport;
+                const frame = pane.getBoundingClientRect();
+                const header = pane.querySelector(':scope > header');
+                const stickyEdge = header && getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : 0;
+                const top = Math.max(frame.top + pane.clientTop, stickyEdge, view?.offsetTop ?? 0) + 4;
+                const bottom = Math.min(frame.top + pane.clientTop + pane.clientHeight, (view?.offsetTop ?? 0) + (view?.height ?? window.innerHeight)) - 4;
+                const heading = firstHeading.getBoundingClientRect();
+                const firstLine = firstHeading.parentElement?.querySelector('p');
+                const lineBox = firstLine?.getBoundingClientRect();
+                const lineHeight = firstLine ? Number.parseFloat(getComputedStyle(firstLine).lineHeight) || 0 : 0;
+                const opening = lineBox ? lineBox.top + Math.min(lineHeight || lineBox.height, lineBox.height) : heading.bottom;
+                const control = summary.getBoundingClientRect();
+                if (opening > bottom || control.top < top) {
+                    const wanted = Math.max(0, opening - bottom);
+                    const shift = opening - control.top > bottom - top ? control.top - top
+                        : control.top < top ? control.top - top : Math.min(wanted, control.top - top);
+                    if (shift) pane.scrollBy({ top: shift, behavior: 'instant' });
+                }
+            });
+        }}>Read complete versions</summary><div className="ww-diff-copies">{[{ value: before, label: beforeLabel }, { value: after, label: afterLabel }].map(({ value, label }) => <section key={label}><h4>{label}</h4><CompleteVersionText value={value} label={label} /></section>)}</div></details>
     </section>;
 }
