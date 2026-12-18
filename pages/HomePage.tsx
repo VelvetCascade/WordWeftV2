@@ -363,10 +363,17 @@ const HeroSearch: React.FC<HeroSearchProps> = ({ onScrolledPast, viewerId }) => 
       const aboveRoom = field.top - top - 16;
       const belowRoom = bottom - field.bottom - 16;
       const above = belowRoom < 160 && aboveRoom > belowRoom;
-      const inline = (viewport?.height ?? innerHeight) <= 360 && (viewport?.width ?? innerWidth) <= 480;
-      const position = inline ? 'inline' : above ? 'above' : 'below';
-      const room = inline ? 0 : Math.max(0, Math.floor(above ? aboveRoom : belowRoom));
-      setSuggestionPlacement(previous => previous?.position === position && previous.room === room ? previous : { position, room });
+      const short = (viewport?.height ?? innerHeight) <= 360;
+      const smallScreen = (viewport?.width ?? innerWidth) <= 480;
+      const touch = window.matchMedia('(pointer: coarse)').matches;
+      setSuggestionPlacement(previous => {
+        // On a short touch screen the popup needs room for a result and its heading.
+        // Keep the inline layout while scrolling to those results.
+        const inline = short && (smallScreen || (touch && (previous?.position === 'inline' || Math.max(aboveRoom, belowRoom) < 100)));
+        const position = inline ? 'inline' : above ? 'above' : 'below';
+        const room = inline ? 0 : Math.max(0, Math.floor(above ? aboveRoom : belowRoom));
+        return previous?.position === position && previous.room === room ? previous : { position, room };
+      });
     };
     const queueMeasure = () => { if (!frame) frame = requestAnimationFrame(measure); };
     measure();

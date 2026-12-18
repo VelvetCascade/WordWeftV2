@@ -298,10 +298,29 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     }, [submissionReceipts]);
     const [submissionNeedsCheck, setSubmissionNeedsCheck] = useState<Record<string, boolean>>({});
     const [submissionErrors, setSubmissionErrors] = useState<Record<string, string>>({});
-    const [selectedStories, setSelectedStories] = useState<Record<string, string>>({});
+    const readEventSelections = (viewerId: string | undefined): Record<string, string> => {
+        if (!viewerId || !isCurrentHistoryTraversal()) return {};
+        const state = readHistoryState();
+        const saved = state.wordWeftEventSelections;
+        if (!saved || saved.entryId !== state.wordWeftEntryId || saved.viewerId !== viewerId
+            || !saved.stories || typeof saved.stories !== 'object') return {};
+        return Object.fromEntries(Object.entries(saved.stories).filter((entry): entry is [string, string] =>
+            typeof entry[1] === 'string' && Boolean(entry[1])));
+    };
+    const [selectedStories, setSelectedStories] = useState<Record<string, string>>(() => readEventSelections(currentUser?.id));
     const [joinErrors, setJoinErrors] = useState<Record<string, string>>({});
     const ownerId = currentUser?.id;
     const actionOwner = useRef(ownerId);
+    const storeEventSelection = (eventId: string, bookId: string) => {
+        const state = readHistoryState();
+        if (!ownerId || !state.wordWeftEntryId) return;
+        const previous = state.wordWeftEventSelections;
+        const known = previous?.entryId === state.wordWeftEntryId && previous?.viewerId === ownerId ? previous.stories : {};
+        const stories = { ...known, [eventId]: bookId };
+        if (!bookId) delete stories[eventId];
+        updateHistoryState({ wordWeftEventSelections: { viewerId: ownerId, entryId: state.wordWeftEntryId, stories } });
+        flushHistoryState();
+    };
     const [joinNeedsCheck, setJoinNeedsCheck] = useState<Record<string, boolean>>({});
     useLayoutEffect(() => {
         if (actionOwner.current === ownerId) return;
@@ -316,7 +335,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         setSubmitting(new Set());
         setSubmissionNeedsCheck({});
         setSubmissionErrors({});
-        setSelectedStories({});
+        setSelectedStories(readEventSelections(ownerId));
         setSubmissionReceipts({});
     }, [ownerId]);
     const openingDirectoryScope = JSON.stringify([ownerId ?? null, eventReload]);
@@ -881,6 +900,8 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         const bookId = selectedStories[event.id];
         const selectedBook = (checking ? writtenBooks : eligibleBooks(event)).find(book => book.id === bookId);
         if (!selectedBook || pendingSubmissions.current.has(event.id)) return;
+        // An in-flight or unconfirmed submission must not restore as a fresh selection.
+        storeEventSelection(event.id, '');
         const requestOwner = currentUser.id;
         if (keyboardTrigger) keyboardSubmission.current.set(event.id, { trigger: keyboardTrigger, bookId });
         pendingSubmissions.current.add(event.id);
@@ -1149,6 +1170,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                                 Submitting to: <strong><bdi dir="auto">{displayTitle}</bdi></strong>
                             </p>}{selectedStory && <p id={`event-selected-story-${eventControlId}`} className="mb-2 [overflow-wrap:anywhere]">Selected story: <strong><bdi dir="auto">{choiceLabels.get(selectedStory.id) ?? displayEventStoryTitle(selectedStory.title)}</bdi></strong></p>}<label htmlFor={`event-story-${eventControlId}`}><BookMarked size={17} /> Choose your published story</label><div><select id={`event-story-${eventControlId}`} aria-describedby={`event-title-${eventControlId}`} dir="auto" disabled={submitting.has(event.id) || submissionNeedsCheck[event.id]} aria-busy={submitting.has(event.id)} value={eligible.some(book => book.id === selectedStories[event.id]) ? selectedStories[event.id] : ''} onChange={value => {
                                 setSelectedStories(previous => ({ ...previous, [event.id]: value.target.value }));
+                                storeEventSelection(event.id, value.target.value);
                                 setSubmissionErrors(previous => previous[event.id] ? { ...previous, [event.id]: '' } : previous);
                                 revealPlanningFieldFeedback(value.currentTarget, `event-selected-story-${eventControlId}`);
                             }}><option value="" disabled>Choose a story</option>{eligible.map(book => <option key={book.id} dir="auto" value={book.id}>{choiceLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</option>)}</select><button type="button" disabled={!eligible.some(book => book.id === selectedStories[event.id])} aria-disabled={submitting.has(event.id) || undefined} aria-busy={submitting.has(event.id) || undefined} aria-describedby={selectedStory ? `event-submit-destination-${eventControlId} event-selected-story-${eventControlId}${submissionErrors[event.id] ? ` event-submission-error-${eventControlId}` : ""}` : undefined} onClick={click => void submit(event, click.detail === 0 ? click.currentTarget : null)} className="wv-button wv-button-primary aria-disabled:cursor-wait aria-disabled:opacity-70"><Send size={16} /> {submissionNeedsCheck[event.id] ? submitting.has(event.id) ? 'Checking submission…' : 'Check submission' : submitting.has(event.id) ? 'Submitting…' : submissionErrors[event.id] ? 'Retry submission' : 'Submit story'}</button></div>{submissionError}{selectedStory && <div className="mt-2">
