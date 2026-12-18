@@ -194,7 +194,8 @@
 .community-attachment-results small, .community-attached-summary small { color: var(--ww-muted); font-size: 11px; }
 .community-attachment-results i { color: var(--ww-brand); font-size: 11px; font-style: normal; font-weight: 700; }
 .community-attached-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--ww-brand-soft); }
-.community-attached-summary button { color: #b5563f; font-size: 12px; font-weight: 700; }
+.community-attached-summary button { color: #973f2c; font-size: 12px; font-weight: 700; }
+.dark .community-attached-summary button { color: #f1aa94; }
 .community-warning-options p { font-size: 12px; margin-bottom: 11px; color: var(--ww-muted); }
 .community-warning-options > div { display: flex; flex-wrap: wrap; gap: 8px 15px; }
 .community-warning-options label { display: flex; gap: 5px; align-items: center; font-size: 12px; }

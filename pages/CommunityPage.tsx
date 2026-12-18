@@ -14,6 +14,7 @@ import { CommunitySettings } from '../components/community/CommunitySettings';
 import { CommunityModeration } from '../components/community/CommunityModeration';
 import { ResilientImage } from '../components/ResilientImage';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
+import { manuscriptPlainText } from '../utils/manuscriptText';
 
 interface Props { currentUser: User | null; onSignIn: (destination?: Page) => void; circleSlug?: string; query?: string }
 const readableSavedInterests = (value: CommunityMe | null | undefined) =>
@@ -29,6 +30,9 @@ const normalizeCircleCount = (circle: Circle): Circle => {
   return hasCircleMemberCount(count) ? { ...circle, memberCount: count } : circle;
 };
 const circleDisplayText = (value: unknown) => typeof value === 'string' ? decodeDisplayEntities(value).trim() : '';
+const circleDisplayProse = (value: unknown) => typeof value === 'string'
+  && /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(value)
+    ? manuscriptPlainText(value) : circleDisplayText(value);
 const circleMemberLabel = (value: unknown) =>
   hasCircleMemberCount(value) ? `${value.toLocaleString()} ${value === 1 ? 'member' : 'members'}` : 'Member count unavailable';
 const hideMobileCircleRules = (details: HTMLDetailsElement) => {
@@ -274,7 +278,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const circleHeader = displayedCircleName || (circleSlug
     ? loadingCircles ? 'Loading circle details…' : error ? 'Circle details couldn’t be loaded.' : 'Community circle'
     : 'Between the chapters.');
-  const circleDescription = circleDisplayText(circle?.description) || (circle ? 'No circle description yet.' : circleSlug
+  const circleDescription = circleDisplayProse(circle?.description) || (circle ? 'No circle description yet.' : circleSlug
     ? loadingCircles || error ? 'Any conversations shown below are still from the circle in this link.' : 'Choose another circle to keep exploring.'
     : 'Updates, conversations, and company for the writing life.');
   const declaredFormats = Array.isArray(circle?.allowedPostTypes) ? circle.allowedPostTypes : null;
@@ -283,7 +287,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const feedFormatChoices = Object.entries(POST_LABELS).filter(([value]) => !confirmedFormats || confirmedFormats.includes(value as PostType));
   const visibleFeedType = circleSlug && (!circle || (confirmedFormats && type && !confirmedFormats.includes(type))) ? '' : type;
   const suppliedRules = Array.isArray(circle?.rules) ? circle.rules : [];
-  const readableRules = suppliedRules.map((text, index) => ({ text: circleDisplayText(text), number: index + 1 })).filter(({ text }) => text);
+  const readableRules = suppliedRules.map((text, index) => ({ text: circleDisplayProse(text), number: index + 1 })).filter(({ text }) => text);
   const fallbackRules = ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.'];
   const displayedRules = readableRules.length ? readableRules : fallbackRules.map((text, index) => ({ text, number: index + 1 }));
   const circleHasUnreadableRules = suppliedRules.length > readableRules.length;

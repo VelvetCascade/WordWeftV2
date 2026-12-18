@@ -368,7 +368,8 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                             const input=event.currentTarget;
                             const replaced=(input.selectionEnd??0)-(input.selectionStart??0);
                             const source=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n');
-                            const text=field==='description'?source:source.replace(/\n/g,'');
+                            // Single-line inputs can paste a line break as a space; include it in the limit.
+                            const text=field==='description'?source:source.replace(/\n/g,' ');
                             const exceeds=input.value.length-replaced+text.length>limit;
                             if(exceeds){
                                 event.preventDefault();

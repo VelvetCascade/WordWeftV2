@@ -764,9 +764,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     setPasswordFieldError({ field, message });
     passwordFormRef.current?.querySelector<HTMLInputElement>(`#${field}`)?.focus();
   }
+  const reusedPasswordError = 'Choose a new password different from your current password.';
   function clearPasswordFieldError(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
     setPasswordSuccess(null);
-    setPasswordFieldError(error => error && (error.field === field || (field === 'newPassword' && error.field === 'confirmPassword')) ? null : error);
+    setPasswordFieldError(error => error && (error.field === field
+      || (field === 'newPassword' && error.field === 'confirmPassword')
+      || (field === 'currentPassword' && error.field === 'newPassword' && error.message === reusedPasswordError)) ? null : error);
   }
   function passwordFieldMessage(field: 'currentPassword' | 'newPassword' | 'confirmPassword') {
     return passwordFieldError?.field === field && <p id={`${field}-error`} role="alert" className="mt-2 text-sm text-danger">{passwordFieldError.message}</p>;
@@ -792,6 +795,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
 
     if (!validatePassword(newPassword)) {
       showPasswordFieldError('newPassword', 'Your new password does not meet the requirements.');
+      return;
+    }
+
+    if (newPassword === currentPassword) {
+      showPasswordFieldError('newPassword', reusedPasswordError);
       return;
     }
 

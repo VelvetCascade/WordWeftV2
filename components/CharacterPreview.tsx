@@ -30,6 +30,31 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
     const identityHeading = useRef<HTMLHeadingElement>(null);
     const backdropPress = useRef(false);
     const [showStickyName, setShowStickyName] = useState(false);
+    const spoilerDisclosure = useRef<HTMLDetailsElement>(null);
+    const [spoilerNeedsEndControl, setSpoilerNeedsEndControl] = useState(false);
+    useEffect(() => {
+        const details = spoilerDisclosure.current;
+        const panel = dialogRef.current;
+        const header = previewHeader.current;
+        const summary = details?.querySelector('summary');
+        const note = details?.querySelector('p');
+        if (!isOpen || !details || !panel || !header || !summary || !note) {
+            setSpoilerNeedsEndControl(false);
+            return;
+        }
+        const measure = () => setSpoilerNeedsEndControl(details.open
+            && summary.offsetHeight + note.offsetHeight + 8 > panel.clientHeight - header.offsetHeight);
+        const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+        [panel, header, summary, note].forEach(element => resize?.observe(element));
+        details.addEventListener('toggle', measure);
+        window.addEventListener('resize', measure);
+        measure();
+        return () => {
+            details.removeEventListener('toggle', measure);
+            window.removeEventListener('resize', measure);
+            resize?.disconnect();
+        };
+    }, [isOpen, character?.id, character?.spoilerDetails, previewChapterId, dialogRef]);
     useEffect(() => { setShowStickyName(false); }, [isOpen, character?.id]);
     const syncStickyName = () => {
         const heading = identityHeading.current;
@@ -87,12 +112,12 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
                 </section>}
                 {hasBackground && <section><h3>Background</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.description}</p></section>}
                 {hasGoal && <section className="ww-character-preview-goal"><h3>Current goal</h3><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.goal}</p></section>}
-                {hasSpoiler && spoilerPermitted ? <section><details className="ww-character-preview-spoiler" onKeyDown={event => {
+                {hasSpoiler && spoilerPermitted ? <section><details ref={spoilerDisclosure} className="ww-character-preview-spoiler" onKeyDown={event => {
                     if (event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                     event.preventDefault();
                     event.stopPropagation();
                     hideSpoiler(event.currentTarget);
-                }}><summary tabIndex={0} onClick={revealCharacterSpoilerOpening} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p>{typeof character.spoilerDetails === 'string' && character.spoilerDetails.length > 650 &&
+                }}><summary tabIndex={0} onClick={revealCharacterSpoilerOpening} className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><span className="ww-character-preview-spoiler-show">Reveal spoiler details</span><span className="ww-character-preview-spoiler-hide">Hide spoiler details</span></summary><p dir="auto" className="text-start [unicode-bidi:plaintext]">{character.spoilerDetails}</p>{(spoilerNeedsEndControl || (typeof character.spoilerDetails === 'string' && character.spoilerDetails.length > 650)) &&
                     <button type="button" className="mt-2 min-h-11 rounded px-2 underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={event => {
                         const details = event.currentTarget.closest('details');
                         if (details) hideSpoiler(details);
