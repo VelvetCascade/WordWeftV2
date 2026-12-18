@@ -588,7 +588,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const pageGenres = isBrowseHome ? [...new Set(data.books.flatMap(book => catalogTextValues(book.genres)).filter(visibleCatalogLabel))].slice(0, 8) : [];
     const backToGenres = pageGenres.length > 1 && data.books.length >= 8 && !data.incompleteStories
       ? '<p><a class="seo-chapter-jump" href="#seo-catalogue-genres">Back to genres on this page</a></p>' : '';
-    const genreShortcuts = pageGenres.length > 1
+    const genreShortcuts = pageGenres.length > 0
       ? `<nav class="seo-tags" aria-labelledby="seo-catalogue-genres"><h2 id="seo-catalogue-genres" tabindex="-1" class="scroll-mt-24">Genres on this page</h2>${links(pageGenres, 'genre', 'seo-chapter-jump')}</nav>`
       : '';
     const pageControlsId = data.books.length >= 8 ? 'seo-catalogue-page-controls' : '';

@@ -247,6 +247,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         }
     };
     const [password, setPassword] = useState('');
+    const [loginPasswordMissing, setLoginPasswordMissing] = useState(false);
     const passwordInput = useRef<HTMLInputElement>(null);
     const [showPasswordRequirementsError, setShowPasswordRequirementsError] = useState(false);
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -982,6 +983,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setUsernameChecked(false);
         setAuthEmailFormatInvalid(false);
         setResetEmailMissing(false);
+        setLoginPasswordMissing(false);
         setView(newView);
         // This visit still has the confirmed reset request. Only its matching
         // email shows the receipt, and the existing cooldown expires on its own.
@@ -1092,6 +1094,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             });
                             return;
                         }
+                        const passwordField = passwordInput.current;
+                        if (view === 'login' && passwordField && event.target === passwordField && passwordField.validity.valueMissing
+                            && authEmailInput.current?.validity.valid) {
+                            event.preventDefault();
+                            setLoginPasswordMissing(true);
+                            requestAnimationFrame(() => {
+                                if (!passwordField.isConnected || !passwordField.validity.valueMissing) return;
+                                passwordField.focus({ preventScroll: true });
+                                revealAuthControlStatus(passwordField, 'password-error');
+                            });
+                            return;
+                        }
                         const field = authEmailInput.current;
                         if (!field || event.target !== field) return;
                         const invalidFormat = field.validity.typeMismatch && (view !== 'signup' || usernameInput.current?.validity.valid !== false);
@@ -1181,12 +1195,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                                 autoComplete={view === 'signup' ? 'new-password' : 'current-password'}
                                 extraDescription={view === 'login' && error ? 'ww-auth-form-error' : passwordChecklistVisible ? 'signup-password-requirements' : undefined}
                                 inputRef={passwordInput}
-                                errorText={passwordRequirementsError ? 'Password does not meet the requirements.' : undefined}
+                                errorText={view === 'login' && loginPasswordMissing ? 'Enter your password to sign in.' : passwordRequirementsError ? 'Password does not meet the requirements.' : undefined}
                                 label="Password"
                                 type="password"
                                 placeholder={view === 'login' ? "••••••••" : "Create a password"}
                                 value={password}
-                                onChange={(e) => { setPassword(e.target.value); if (view === "login" && error) setError(null); }}
+                                onChange={(e) => {
+                                    setPassword(e.target.value);
+                                    if (view === 'login') {
+                                        if (e.currentTarget.value) setLoginPasswordMissing(false);
+                                        if (error) setError(null);
+                                    }
+                                }}
                                 required={true}
                                 onFocus={() => setIsPasswordFocused(true)}
                                 onBlur={() => setIsPasswordFocused(false)}

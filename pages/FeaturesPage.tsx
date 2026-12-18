@@ -261,7 +261,7 @@ const SearchDemo = () => {
         ['The Midnight Express', 'Story', 'Jack Thorne'],
         ['Midnight Quill', 'Writer'],
     ];
-    const sampleMatchText = (value: string) => value.replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC')).toLocaleLowerCase();
+    const sampleMatchText = (value: string) => value.replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize('NFKC')).toLocaleLowerCase('en');
     const needle = sampleMatchText(liveQuery);
     const matches = needle ? examples.filter(([title, , author]) =>
         sampleMatchText(title).includes(needle) || (author ? sampleMatchText(author).includes(needle) : false)) : [];

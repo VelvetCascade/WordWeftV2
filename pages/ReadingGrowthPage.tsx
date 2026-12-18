@@ -1094,6 +1094,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const selectedStoryId = selectedStories[event.id];
                         const selectedStory = eligible.find(book => book.id === selectedStoryId);
                         const alreadySubmitted = [...new Map(writtenBooks.filter(book => book.publicationStatus === 'published' && submittedIds.has(book.id)).map(book => [book.id, book])).values()];
+                        const submittedStoryLabels = eventStoryLabels(alreadySubmitted);
                         const timing = eventTimingAt(event, eventClock);
                         const open = timing === 'active';
                         const upcomingDeadlineKnown = timing === 'upcoming'
@@ -1179,7 +1180,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             </div>}</div> : receipt ? null : alreadySubmitted.length > 0 ? <>
                                 <p>{alreadySubmitted.length === 1 ? 'Your story is already in this event.' : 'Your stories are already in this event.'}</p>
                                 {alreadySubmitted.length === 1 ? <a href={`/book/${encodeURIComponent(alreadySubmitted[0].id)}`} className="wv-button wv-button-plain">View your submitted story <ArrowRight size={17} /></a> : <ul className="mt-2 space-y-1" aria-label="Your submitted stories">
-                                    {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</bdi><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
+                                    {alreadySubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{submittedStoryLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</bdi><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>}
                             </> : matchingDrafts.length > 0 ? <>
                                 <p>{matchingDrafts.length === 1
@@ -1194,7 +1195,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                             </> : <><p>{eventGenre ? <>Publish a story in <bdi dir="auto">{eventGenre}</bdi> to submit it here.</> : "This event’s genre couldn’t be confirmed. Check back before preparing a submission."}</p>{eventGenre && <a data-event-closing-action={event.id} href="/write/book/create" className="wv-button wv-button-plain">Start a new story in Studio <ArrowRight size={17} aria-hidden="true" /></a>}</>}{earlierSubmitted.length > 0 && <section aria-label="Your submitted stories" className="mt-4">
                                 <p>Already submitted to this event</p>
                                 <ul className="mt-2 space-y-1">
-                                    {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{displayEventStoryTitle(book.title)}</bdi><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
+                                    {earlierSubmitted.map(book => <li key={book.id}><a href={`/book/${encodeURIComponent(book.id)}`} className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold underline underline-offset-4"><bdi dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{submittedStoryLabels.get(book.id) ?? displayEventStoryTitle(book.title)}</bdi><ArrowRight size={17} aria-hidden="true" className="shrink-0" /></a></li>)}
                                 </ul>
                             </section>}{!canChooseStory && submissionError}</footer>
                         </article>;
