@@ -661,7 +661,10 @@ export async function submitFoundingWriterApplication(
         if (xhr.upload && onProgress) {
             xhr.upload.addEventListener('progress', (event) => {
                 if (event.lengthComputable && event.total > 0) {
-                    const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+                    // Rounding a nearly finished upload up to 100 would tell the
+                    // writer we are recording the application before its file arrives.
+                    const percent = event.loaded >= event.total ? 100
+                        : Math.min(99, Math.round((event.loaded / event.total) * 100));
                     onProgress(percent);
                 }
             });

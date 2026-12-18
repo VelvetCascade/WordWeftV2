@@ -387,7 +387,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     }, [suppliedAuthor]);
     const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
     const [copied, setCopied] = useState(false);
-    const [copyError, setCopyError] = useState('');
+    const [copyError, setCopyError] = useState<'' | 'selected' | 'manual'>('');
     const copyAttempt = useRef(0);
     const copyingRef = useRef(false);
     const [copying, setCopying] = useState(false);
@@ -574,11 +574,11 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                 publicLinkField.select();
                 publicLinkField.scrollIntoView({ block: 'center', behavior: 'instant' });
                 if (publicLinkField.selectionStart === 0 && publicLinkField.selectionEnd === publicUrl.length) {
-                    setCopyError('Link selected. Use your keyboard or copy menu to copy it.');
+                    setCopyError('selected');
                     return;
                 }
             }
-            setCopyError('Your browser could not copy the link. Select the link to copy it manually.');
+            setCopyError('manual');
         }
         finally {
             if (attempt === copyAttempt.current) { copyingRef.current = false; setCopying(false); }
@@ -702,13 +702,17 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             <div className="flex flex-col gap-2">
                                 <label htmlFor={`${tabId}-public-link`} className="cursor-text text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-[var(--ww-muted)]">Profile Link</label>
                                 <div className="flex gap-2">
-                                    <input ref={publicLinkInput} id={`${tabId}-public-link`} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                    <input ref={publicLinkInput} id={`${tabId}-public-link`} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} onSelect={event => {
+                                        const field = event.currentTarget;
+                                        const selected = field.selectionStart === 0 && field.selectionEnd === field.value.length;
+                                        setCopyError(previous => previous ? selected ? 'selected' : 'manual' : previous);
+                                    }} onBlur={() => setCopyError(previous => previous === 'selected' ? 'manual' : previous)} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
                                     <button ref={copyLinkButton} onClick={handleCopyLink} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} aria-busy={copying || undefined} aria-disabled={copying || undefined} aria-label={copying ? 'Copying author link' : copied ? 'Author link copied' : 'Copy author link'} className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success dark:bg-green-300/10 dark:text-green-300' : 'bg-accent text-white hover:bg-primary'}`}>
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                     </button>
                                 </div>
                                 <span ref={copyLinkReceipt} className={copying ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copying ? 'Copying author link…' : copied ? 'Author link copied' : ''}</span>
-                                {copyError && <p ref={copyLinkError} id={`${tabId}-copy-error`} role="alert" className="text-sm max-[180px]:text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{copyError}</p>}
+                                {copyError && <p ref={copyLinkError} id={`${tabId}-copy-error`} role="alert" className="text-sm max-[180px]:text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{copyError === 'selected' ? 'Link selected. Use your keyboard or copy menu to copy it.' : 'Your browser could not copy the link. Select the link to copy it manually.'}</p>}
                             </div>
                         </div>
                     )}

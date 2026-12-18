@@ -409,7 +409,12 @@ function readLibraryOrganization(user: User, entry: LibraryEntryState | null) {
         .flatMap(shelf => shelf.books.filter(book => canViewMature || !isMatureBook(book)).map(book => book.id)));
     const selectedIds = [...new Set<string>(saved.selectedIds.filter((id: unknown): id is string =>
         typeof id === 'string' && savedBookIds.has(id)))].slice(0, LIBRARY_SELECTION_LIMIT);
-    return { selectedIds, review: saved.review === true && selectedIds.length > 0, toolsOpen: saved.toolsOpen === true };
+    const target = saved.targetShelf;
+    const shelf = target && typeof target.id === 'string' && target.id.trim() && !['all','reading','toread','completed','1'].includes(target.id)
+        && (target.visibility === 'PRIVATE' || target.visibility === 'PUBLIC')
+        ? user.library.find(item => item.id === target.id && item.visibility === target.visibility)
+        : undefined;
+    return { selectedIds, review: saved.review === true && selectedIds.length > 0, toolsOpen: saved.toolsOpen === true, targetShelfId: shelf?.id ?? '' };
 }
 type ShelfChangePreview = { shelfId: string; shelfName: string; bookIds: string[]; previewStories: { title: string; author: string | null }[] };
 const ShelfStoryTitlePreview = ({ change }: { change: ShelfChangePreview }) => <span className="my-2 block">
@@ -647,7 +652,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         resetBookSearch();
     };
     const selectionLimitReached = selectedBooks.size >= LIBRARY_SELECTION_LIMIT;
-    const [bulkShelfId, setBulkShelfId] = useState('');
+    const [bulkShelfId, setBulkShelfId] = useState(returnedOrganization?.targetShelfId ?? '');
     const [bulkAction, setBulkAction] = useState<{ kind: 'ADD' | 'REMOVE' | 'PUBLIC' | 'PRIVATE' | 'DELETE'; shelfId: string } | null>(null);
     const bulkBusy = bulkAction !== null;
     const shelfMutationInFlight = React.useRef(false);
@@ -1487,7 +1492,10 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         updateHistoryState({ wordWeftLibraryReturn: entryId
             ? { entryId, userId: user.id, bookId, chapterId: link.dataset.libraryChapter, resumeAction: link.dataset.libraryResumeAction, shelfId: activeShelf.id, view: activeView, query, keyboard: event.detail === 0 && document.activeElement === link,
                 shelfToolsOpen: shelfToolsRef.current?.open === true,
-                ...(isOrganizing ? { organization: { selectedIds: [...selectedBooks], review: reviewingSelection, toolsOpen: shelfToolsRef.current?.open === true } } : {}) } : null });
+                ...(isOrganizing ? { organization: {
+                    selectedIds: [...selectedBooks], review: reviewingSelection, toolsOpen: shelfToolsRef.current?.open === true,
+                    targetShelf: bulkShelf && hasKnownShelfVisibility(bulkShelf.visibility) ? { id: bulkShelf.id, visibility: bulkShelf.visibility } : undefined,
+                } } : {}) } : null });
     };
     useEffect(() => {
         if (isProgressLoading || !isCurrentHistoryTraversal()) return;

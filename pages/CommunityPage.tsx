@@ -71,7 +71,14 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [mode, setMode] = useState<FeedMode>('discover');
   const [type, setType] = useState<PostType | ''>(readCommunityFormat);
   const formatPicker = useRef<HTMLSelectElement>(null);
-  const [observedFormats, setObservedFormats] = useState<{ circle: string; viewer: string | undefined; types: PostType[] } | null>(null);
+  const [observedFormats, setObservedFormats] = useState<{ circle: string; viewer: string | undefined; types: PostType[] } | null>(() => {
+    const saved = readHistoryState().wordWeftCommunityObservedFormat;
+    const viewer = user?.id ?? null;
+    if (!circleSlug || saved?.circle !== circleSlug || saved.viewer !== viewer || saved.path !== communityJourneyPath()
+        || !saved.type || saved.type !== readCommunityFormat()) return null;
+    // Only a format actually observed and selected on this history entry is restored.
+    return { circle: circleSlug, viewer: user?.id, types: [saved.type] };
+  });
   const observeCircleFormats = useCallback((types: PostType[]) => {
     if (!circleSlug) return;
     const viewer = user?.id;
@@ -341,7 +348,15 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const existingFormats = observedFormats && observedFormats.circle === circleSlug && observedFormats.viewer === viewerId ? observedFormats.types : [];
   const feedFormatChoices = Object.entries(POST_LABELS).filter(([value]) => !confirmedFormats
     || confirmedFormats.includes(value as PostType) || existingFormats.includes(value as PostType));
-  const visibleFeedType = circleSlug && (!circle || (type && !feedFormatChoices.some(([value]) => value === type))) ? '' : type;
+  const selectedObservedFormat = !!type && existingFormats.includes(type);
+  const visibleFeedType = circleSlug && ((!circle && !(loadingCircles && selectedObservedFormat))
+    || (type && !feedFormatChoices.some(([value]) => value === type))) ? '' : type;
+  const selectFeedFormat = (next: PostType | '') => {
+    updateHistoryState({ wordWeftCommunityObservedFormat: circleSlug && next && existingFormats.includes(next)
+      ? { path: communityJourneyPath(), circle: circleSlug, viewer: viewerId ?? null, type: next }
+      : undefined });
+    setType(next);
+  };
   const suppliedRules = Array.isArray(circle?.rules) ? circle.rules : [];
   const readableRules = suppliedRules.map((text, index) => ({ text: circleDisplayProse(text), number: index + 1 })).filter(({ text }) => text);
   const fallbackRules = ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.'];
@@ -589,7 +604,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           {publishedPost && <div className="community-welcome-note mb-4" role="status">
             <p ref={publishedReceipt} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your post was published{publishedPost.circleName && <> in <bdi dir="auto" className="[overflow-wrap:anywhere]">{publishedPost.circleName}</bdi></>}.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPost.id)}`}>View published post</a>
           </div>}
-          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && (mode === 'discover' || user) && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={visibleFeedType} disabled={!!circleSlug && !circle} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{feedFormatChoices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError || retryingInterests ? 'community-interests-load-error' : undefined} onClick={event => { if (!meLoading && requireAuth()) { if (readableSavedInterests(me)) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(event.currentTarget); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
+          <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && (mode === 'discover' || user) && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={visibleFeedType} disabled={!!circleSlug && !circle} onChange={event => selectFeedFormat(event.target.value as PostType | '')}><option value="">All formats</option>{feedFormatChoices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError || retryingInterests ? 'community-interests-load-error' : undefined} onClick={event => { if (!meLoading && requireAuth()) { if (readableSavedInterests(me)) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(event.currentTarget); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
           {!moderating && confirmedFormats && existingFormats.some(value => !confirmedFormats.includes(value)) && <p className="community-muted -mt-2 mb-4 text-sm">Filters include older posts. Some formats are no longer available when writing a new post in this circle.</p>}
           {!moderating && confirmedFormats && feedFormatChoices.length === 1 && <p className="community-muted -mt-2 mb-4 text-sm">Post format in this circle: {feedFormatChoices[0][1]}.</p>}
           {(meError || retryingInterests) && <div className="community-error">
@@ -599,7 +614,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           </div>}
           {!!viewerId && interestsSavedFor === viewerId && <p ref={interestsReceipt} role="status" tabIndex={-1} className="community-publish-audience focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your community interests were saved.</p>}
           {(error || feedDirectoryRetry) && <CommunityError message={error || 'Checking the circle directory…'} onRetry={retryDirectoryFromFeed} retryPending={loadingCircles} />}
-          {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: visibleFeedType || undefined }} singleCircleFormat={!!confirmedFormats && feedFormatChoices.length === 1} onObservedFormats={observeCircleFormats} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); setType(''); }} />}
+          {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: visibleFeedType || undefined }} singleCircleFormat={!!confirmedFormats && feedFormatChoices.length === 1} onObservedFormats={observeCircleFormats} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); selectFeedFormat(''); }} />}
         </>}
       </div>
       <aside className="community-right"><div className="community-right-heading"><h2>Around the stories</h2><p>Find company for the writing life.</p></div><section className="community-welcome-note"><p className="community-eyebrow">{circle ? 'IN THIS CIRCLE' : 'CIRCLES TO EXPLORE'}</p><h2 dir="auto" className="text-start [overflow-wrap:anywhere]">{circle ? displayedCircleName || 'Unnamed circle' : 'Your kind of company.'}</h2><p>{circle ? (hasCircleMemberCount(circle.memberCount) ? `${circleMemberLabel(circle.memberCount)} in this circle.` : 'Member count unavailable.') : 'From new releases to the craft of writing. Find a conversation that feels like home.'}</p>{canComposeInContext ? <button className="community-button" onClick={compose}><Plus size={16} /> Start a conversation</button> : <a href="/community" className="community-button">Browse all conversations</a>}</section>
