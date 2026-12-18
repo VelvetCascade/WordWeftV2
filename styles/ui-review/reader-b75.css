@@ -39,3 +39,8 @@
   margin-inline-end: 8px;
   vertical-align: .12em;
 }
+
+/* An authored scene break needs to remain visible on the reader’s chosen paper. */
+.reader-experience.reader-v2 .reader-copy hr {
+  border-top-color: var(--reader-muted);
+}

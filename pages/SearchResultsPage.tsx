@@ -643,7 +643,7 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             onPaste={event => {
                                 const field = event.currentTarget;
                                 const raw = event.clipboardData.getData('text/plain');
-                                const pasted = raw.replace(/[\r\n]+/g, ' ');
+                                const pasted = raw.replace(/[\t\p{Zs}]*[\r\n]+(?:[\t\p{Zs}]+[\r\n]+)*[\t\p{Zs}]*/gu, ' ');
                                 const start = field.selectionStart ?? field.value.length;
                                 const end = field.selectionEnd ?? start;
                                 const tooLong = field.value.length - (end - start) + pasted.length > SEARCH_QUERY_LIMIT;

@@ -1143,6 +1143,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
               disclosePreviewFailure
               emptySelectionDescription="No photo selected. Your initials are shown instead."
               cropContextLabel="profile photo"
+              removeButtonLabel="Remove photo"
               aspectRatio={1}
               cropShape="circle"
               onBusyChange={setIsAvatarUploading}

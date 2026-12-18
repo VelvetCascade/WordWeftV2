@@ -14,6 +14,7 @@ interface ImageUploadProps {
     emptySelectionDescription?: string;
     label?: string;
     cropContextLabel?: string;
+    removeButtonLabel?: string;
     /** Aspect ratio for crop (width/height). e.g., 2/3 for book covers, 1 for avatars. Undefined = free-form. */
     aspectRatio?: number;
     /** Shape of the crop area. 'circle' for avatars, 'rect' for everything else. */
@@ -31,6 +32,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     emptySelectionDescription,
     label = "Upload Image",
     cropContextLabel,
+    removeButtonLabel,
     aspectRatio,
     cropShape = 'rect',
     disabled = false,
@@ -274,7 +276,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             <ImageOff size={20} aria-hidden="true" />
                             <span className="text-xs" aria-hidden="true">{value ? 'No preview' : 'No image'}</span>
                         </span>}
-                        {value && !uploading && !disabled && (
+                        {value && !uploading && !disabled && !removeButtonLabel && (
                             <button 
                                 type="button" 
                                 onClick={handleRemove}
@@ -308,6 +310,10 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                             {uploading ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4 shrink-0" />}
                             <span className="min-w-0">{uploading ? (cropShape === 'circle' ? 'Processing portrait…' : 'Processing image…') : (cropShape === 'circle' ? 'Choose portrait image' : 'Choose story cover image')}</span>
                         </button>
+                        {value && !uploading && !disabled && removeButtonLabel && <button type="button" onClick={handleRemove}
+                            className="inline-flex min-h-11 w-fit max-w-full items-center rounded-sm px-1 text-start text-sm font-semibold text-text-body underline underline-offset-2 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 dark:text-dark-text-body">
+                            {removeButtonLabel}
+                        </button>}
                         <p id={`${uniqueId.current}-requirements`} className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG or WEBP (Max 5MB)</p>
                         {!value && !uploading && emptySelectionDescription && <p className="text-sm text-text-body dark:text-dark-text-body" role="status">{emptySelectionDescription}</p>}
                         {previewRetryFor && previewRetryFor === value && <p role="status" className="text-sm">Retrying selected image preview…</p>}

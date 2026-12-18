@@ -3875,8 +3875,13 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const parseOptions = {
         replace: (domNode: any) => {
             if (domNode.type === 'tag' && domNode.name === 'img' && domNode.attribs) {
-                // Keep retry controls out of the author's sentence and passage offsets.
-                return <ChapterIllustration {...attributesToProps(domNode.attribs)} allowRetry={domNode.parent?.name === 'figure'} />;
+                // The writer serializes a standalone image without a figure wrapper.
+                // Keep retry controls out of authored sentences and links.
+                const parent = domNode.parent;
+                const standaloneWriterImage = Object.hasOwn(domNode.attribs, 'data-width')
+                    && (parent?.type === 'root' || parent == null || (parent?.name === 'div'
+                        && (Object.hasOwn(parent.attribs, 'data-mood') || Object.hasOwn(parent.attribs, 'data-details-content'))));
+                return <ChapterIllustration {...attributesToProps(domNode.attribs)} allowRetry={parent?.name === 'figure' || standaloneWriterImage} />;
             }
             if (domNode.type === 'tag' && (domNode.name === 'th' || domNode.name === 'td')) {
                 let directed = domNode;

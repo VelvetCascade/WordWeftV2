@@ -120,6 +120,10 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
             const bareEmail = /^[a-z\d.!'+_-]+@(?:[a-z\d-]+\.)+[a-z\d-]+$/i.test(input);
             const candidate = /^(https?:|mailto:|tel:|\/|#)/i.test(input) ? input
                 : bareEmail ? `mailto:${input}` : `https://${input}`;
+            if (/^tel:/i.test(candidate) && !/\d/u.test(candidate.slice(4))) {
+                setFeedback({ kind: 'input', message: 'Enter a phone number with at least one digit after tel:.' });
+                return;
+            }
             if (!/^(https?:\/\/[^\s/]+[^\s]*|mailto:[^\s@]+@[^\s@]+|tel:[+\d\s()-]+|\/[^\s]*|#[^\s]*)$/i.test(candidate)) {
                 setFeedback({ kind: 'input', message: 'Enter a valid web address, email link, or page anchor.' }); return;
             }
