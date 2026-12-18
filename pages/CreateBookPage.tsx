@@ -103,6 +103,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     const [submitError, setSubmitError] = useState('');
     const titleOnlySpaces = title.length > 0 && !title.trim();
     const keyboardDraftSubmit = useRef(false);
+    const saveDraftButton = useRef<HTMLButtonElement>(null);
     const recoveryFocusOrigin = useRef<HTMLElement | null>(null);
     const draftSaveFeedback = useRef<HTMLParagraphElement>(null);
     const [notePasteWarning, setNotePasteWarning] = useState(0);
@@ -223,11 +224,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
     });
     const repeatedTagCount = enteredTags.length - parsedTags.length;
     const unconfirmedCreate = 'WordWeft didn’t confirm this new story. Your draft is still here.';
+    const createNeedsCheck = submitError === unconfirmedCreate;
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         const keyboardOrigin = keyboardDraftSubmit.current && document.activeElement instanceof HTMLElement ? document.activeElement : null;
         keyboardDraftSubmit.current = false;
-        if (isSubmittingRef.current || isCoverUploading || composingGenreSearch.current) return;
+        if (isSubmittingRef.current || createNeedsCheck || isCoverUploading || composingGenreSearch.current) return;
         setSubmitError('');
         if (!title.trim()) { setSubmitError('Give your story a title.'); return; }
         if (titleOverLimit) { titleInput.current?.focus(); return; }
@@ -631,7 +633,12 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             <p ref={draftSaveFeedback} id="create-story-submit-error" tabIndex={-1} dir="auto" className="ww-create-submit-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="alert">
                                 {submitError}{' '}
                                 {submitError === unconfirmedCreate && (
-                                    <>Before trying again, <a href="/write?view=stories" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline focus-visible:outline focus-visible:outline-2">Check My Stories (opens in a new tab)</a>.</>
+                                    <>Before trying again, <a href="/write?view=stories" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline focus-visible:outline focus-visible:outline-2">Check My Stories (opens in a new tab)</a>.{' '}
+                                        <button type="button" className="inline-flex min-h-11 items-center font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                                            setSubmitError('');
+                                            saveDraftButton.current?.focus({ preventScroll: true });
+                                        }}>I checked: no draft</button>
+                                    </>
                                 )}
                                 {submitError.startsWith('Add your date of birth') && (
                                     <a href="/edit-profile?section=preferences&amp;focus=birthday" className="inline-flex min-h-11 min-w-11 max-w-full items-center rounded-sm underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Open Profile Settings</a>
@@ -645,7 +652,7 @@ export const CreateBookPage: React.FC<CreateBookPageProps> = ({ currentUser, onU
                             field.select();
                             revealStoryFieldNotice(field, 'create-story-title-spaces');
                         }}>Edit title to save</button>}
-                        <button className="ww-create-submit aria-disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" type="submit" onClick={event => { keyboardDraftSubmit.current = event.detail === 0; }} disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined}>
+                        <button ref={saveDraftButton} className={`ww-create-submit focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${isSubmitting ? "cursor-wait" : createNeedsCheck ? "cursor-not-allowed opacity-60" : ""}`} type="submit" onClick={event => { keyboardDraftSubmit.current = event.detail === 0; }} disabled={!title.trim() || titleOverLimit || isCoverUploading} aria-describedby={submitError ? "create-story-submit-error" : undefined} aria-disabled={isSubmitting || createNeedsCheck || undefined} aria-busy={isSubmitting || undefined}>
                             {isCoverUploading ? 'Uploading cover…' : isSubmitting ? 'Creating story…' : 'Save as draft'} <ArrowRight size={18} />
                         </button>
                         <button className="ww-create-cancel" type="button" onClick={() => leaveStory(() => goBackOrReplace('/write'))} disabled={isSubmitting || isCoverUploading}>{draftOnlyInTab ? "Leave page" : recovery.dirty ? "Keep draft and leave" : "Cancel"}</button>

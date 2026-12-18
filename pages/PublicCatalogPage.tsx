@@ -310,7 +310,9 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         <div ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? route.filter === 'tag' ? <>Stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></> : <><bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{route.filter === 'tag' && route.value
                 ? <>Explore published stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> on WordWeft. Browse book descriptions, meet their authors, and open a chapter to start reading.</>
-                : metadataFor(route).description}</p>
+                : route.filter === 'genre' && collectionName
+                    ? <>Read <bdi dir="auto">{collectionName}</bdi> stories online on WordWeft. Discover novels and fiction from independent writers and explore their published chapters.</>
+                    : metadataFor(route).description}</p>
                 {!error && (data?.books.length ?? 0) >= 8 && (route.page > 1 || canOpenNextPage || canCheckNextPage) && <button type="button" className="wv-button mt-3 focus-visible:outline focus-visible:outline-2" onClick={() => {
                     const field = catalog.current?.querySelector<HTMLInputElement>('.wv-catalog-page-jump input[name=page]');
                     if (!field) return;

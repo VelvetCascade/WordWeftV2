@@ -94,9 +94,14 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         copyTrigger.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     };
     const selectManualEmail = () => {
-        if (document.activeElement !== copyTrigger.current && document.activeElement !== manualCopyInput.current) return;
-        manualCopyInput.current?.focus();
-        manualCopyInput.current?.select();
+        const field = manualCopyInput.current;
+        if (!field || (document.activeElement !== copyTrigger.current && document.activeElement !== field)) return;
+        field.focus({ preventScroll: true });
+        field.select();
+        const notice = document.getElementById('manual-support-email-message');
+        if (notice) revealBelowFocusedControl(notice, field);
+        // If explanation and input cannot both fit at high zoom, keep the input usable.
+        revealBelowFocusedControl(field, field);
     };
     useEffect(() => {
         if (emailCopyStatus === 'unavailable') selectManualEmail();
