@@ -272,6 +272,9 @@
 .reader-experience.reader-v2 .reader-copy li,
 .reader-experience.reader-v2 .reader-copy blockquote,
 .reader-experience.reader-v2 .reader-copy span:not(.mention) { color: var(--reader-copy) !important; }
+/* Inline formatting inside an authored highlight must not take on the
+   surrounding page ink, which disappears on the highlight in Night. */
+.reader-experience.reader-v2.reader-theme-dark .reader-copy mark :is(span:not(.mention), strong, em) { color: inherit !important; }
 .reader-experience.reader-v2 .reader-copy p { margin-bottom: 0; }
 .reader-experience.reader-v2 .reader-copy > .reader-comment-block { margin-bottom: 1.5em; border-radius: 0; }
 .reader-experience.reader-v2 .reader-copy > .reader-comment-block:first-child > p:first-child::first-letter { color: var(--reader-accent); font-family: inherit !important; font-size: 3em; margin: .12em .13em 0 0; }

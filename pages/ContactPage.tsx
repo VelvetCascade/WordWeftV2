@@ -504,12 +504,19 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         .replace(/['’]/g, '').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
         // Accept either spelling of the ownership FAQ’s licence terminology.
         // Match whole words so longer, unrelated words keep their usual behavior.
-        .replace(/(^| )(licenses|licences|licence)(?= |$)/g, "$1license");
+        .replace(/(^| )(licenses|licences|licence)(?= |$)/g, "$1license")
+        .replace(/(^| )(login|log in|logged in|logging in|signin|sign in|signed in|signing in)(?= |$)/g, "$1signin");
     const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
     const topics = helpTopics.filter(([question, answer, policy]) => {
-        const text = normalizeHelpSearch([question, answer, policy?.label ?? ''].join(' '));
+        const accountTopic = policy?.href === '/auth?view=forgot' ? 'sign in' : '';
+        const text = normalizeHelpSearch([question, answer, policy?.label ?? '', accountTopic].join(' '));
         return keywords.every(keyword => text.includes(keyword));
     });
+    if (keywords.includes('signin')) {
+        // Put the dedicated account recovery answer ahead of incidental mentions.
+        const recovery = topics.findIndex(([, , link]) => link?.href === '/auth?view=forgot');
+        if (recovery > 0) topics.unshift(...topics.splice(recovery, 1));
+    }
     return (
         <div className="wv-support">
             <div className="wv-support-shell">

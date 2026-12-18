@@ -299,7 +299,15 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
         <div ref={catalog} className="wv-support-shell wv-public-catalog">
             <header className="wv-pagehead"><p className="wv-eyebrow">Read online</p><h1 ref={catalogHeading} tabIndex={-1}>{route.value ? route.filter === 'tag' ? <>Stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></> : <><bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : 'Stories and novels'}{route.page > 1 && <span className="mt-3 block text-base font-semibold leading-tight tracking-normal">Page {route.page.toLocaleString()}</span>}</h1><p className="wv-lead [overflow-wrap:anywhere]">{route.filter === 'tag' && route.value
                 ? <>Explore published stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> on WordWeft. Browse book descriptions, meet their authors, and open a chapter to start reading.</>
-                : metadataFor(route).description}</p><nav className="wv-catalog-links" aria-label="Other ways to discover stories" data-catalog-discovery-links><a href="/category" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Browse by genre <ArrowRight size={15} /></a><a href="/hooks" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Read an opening <ArrowRight size={15} /></a></nav></header>
+                : metadataFor(route).description}</p>
+                {!error && (data?.books.length ?? 0) >= 8 && (route.page > 1 || canOpenNextPage || canCheckNextPage) && <button type="button" className="wv-button mt-3 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                    const field = catalog.current?.querySelector<HTMLInputElement>('.wv-catalog-page-jump input[name=page]');
+                    if (!field) return;
+                    field.focus({ preventScroll: true });
+                    field.select();
+                    field.closest('form')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                }}>Jump to page number</button>}
+                <nav className="wv-catalog-links" aria-label="Other ways to discover stories" data-catalog-discovery-links><a href="/category" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Browse by genre <ArrowRight size={15} /></a><a href="/hooks" onClick={event => rememberCatalogueLink(event, 'discovery-link')}>Read an opening <ArrowRight size={15} /></a></nav></header>
             <p role="status" aria-atomic="true" data-catalog-count tabIndex={-1} className="wv-hint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{data?.books.length ? `${data.books.length.toLocaleString()} ${data.books.length === 1 ? 'story' : 'stories'} ${data.incompleteStories ? 'shown on this page' : 'on this page'}` : null}</p>
             {route.page === 0 ? <section className="wv-empty wv-catalog-invalid-page"><BookOpen size={30} aria-hidden="true" />
                 <h2>This catalogue page number is invalid.</h2>
