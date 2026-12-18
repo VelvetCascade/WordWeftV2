@@ -1,5 +1,5 @@
 import { revealPlanningFieldFeedback } from '../../utils/planningTools';
-import { readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../../utils/historyEntryState';
 import { isCurrentHistoryTraversal, revealNavigationResultLabel } from '../../utils/navigation';
 import { manuscriptPlainText } from '../../utils/manuscriptText';
 import { readerPassageExcerpt } from '../../utils/readingTools';
@@ -511,6 +511,37 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const attachedBookId = typeof post.attachment?.bookId === 'string' && post.attachment.bookId.trim() ? post.attachment.bookId.trim() : null;
   const attachmentHref = !attachedBookId ? null
     : attachedChapterId && !attachedChapterUnavailable ? chapterPath(attachedBookId, attachedChapterId) : bookPath(attachedBookId);
+  const detailPostHeader = useRef<HTMLElement>(null);
+  const rememberDetailAuthor = (event: React.MouseEvent<HTMLElement>) => {
+    if (!detail || event.defaultPrevented || event.button !== 0 || event.detail !== 0
+        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link = event.target instanceof Element
+      ? event.target.closest<HTMLAnchorElement>('a.community-author-name[href^="/author/"]') : null;
+    const { wordWeftEntryId: entryId } = readHistoryState();
+    if (!link || document.activeElement !== link || !entryId) return;
+    updateHistoryState({ wordWeftCommunityPostBylineReturn: {
+      entryId, postId: post.id, viewerId: user?.id ?? null, source: window.location.href, href: link.getAttribute('href'),
+    } });
+    flushHistoryState();
+  };
+  useEffect(() => {
+    if (!detail || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const saved = state.wordWeftCommunityPostBylineReturn;
+    if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.postId !== post.id
+        || saved.viewerId !== (user?.id ?? null) || saved.source !== window.location.href) return;
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftCommunityPostBylineReturn: undefined });
+      const target = detailPostHeader.current?.querySelector<HTMLAnchorElement>('a.community-author-name[href^="/author/"]');
+      const active = document.activeElement;
+      if (!target || target.getAttribute('href') !== saved.href
+          || (active !== document.body && active?.id !== 'main-content' && !active?.matches('.community-post-page article h1'))) return;
+      target.focus({ preventScroll: true });
+      revealNavigationResultLabel(target, target, true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [detail, post.id, post.author?.id, user?.id]);
+
   const detailAttachment = useRef<HTMLAnchorElement>(null);
   const rememberDetailAttachment = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!detail || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -570,7 +601,7 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   };
   const menuOpensConversationHere = detail && showContent && !hidden;
   return <article data-community-post-key={detail ? undefined : encodeURIComponent(post.id)} className={`community-post community-post-${postFormatClass} ${detail ? '' : 'ww-arrive-quiet'}`}>
-    <header className="community-post-header"><CommunityAuthor author={post.author && authorName ? { ...post.author, name: authorName } : post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
+    <header ref={detailPostHeader} onClickCapture={rememberDetailAuthor} className="community-post-header"><CommunityAuthor author={post.author && authorName ? { ...post.author, name: authorName } : post.author} date={post.createdAt} /><div ref={menuContainer} className="community-post-menu" onKeyDown={event => {
       if (event.key !== 'Escape' || !menuOpen || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
       event.stopPropagation();

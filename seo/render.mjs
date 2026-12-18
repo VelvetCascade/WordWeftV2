@@ -502,15 +502,22 @@ const cardSynopsisText = value => excerpt(authoredProseSource(value).replace(/&#
 const cardSynopsis = book =>
   cardSynopsisText(book.summary) || cardSynopsisText(book.description) || 'No synopsis available.';
 const bookCards = (books, { firstStoryId = '', currentAuthorId = '', currentGenre = '' } = {}) => `<div class="seo-book-grid">${books.map((book, index) => `<article><a${index === 0 && firstStoryId ? ` id="${h(firstStoryId)}" class="scroll-mt-24"` : ''} href="${bookPath(book.id)}">${publicCover(book, { decorative: true })}<h2 dir="auto">${h(bookDisplayTitle(book))}</h2></a>${book.ageRating === 'TEEN_13' ? '<div><span class="age-rating-badge age-rating-teen_13">Teen 13+</span></div>' : ''}${cardByline(book, currentAuthorId)}<p dir="auto">${h(cardSynopsis(book))}</p><div class="seo-tags">${links(book.genres, 'genre', '', currentGenre)}</div></article>`).join('')}</div>`;
-const pagination = (route, data, jumpId = '') => {
+const portfolioPath = (route, page, { shelfPreview = false, retry = false } = {}) => {
+  const params = new URLSearchParams();
+  if (page > 1) params.set('page', String(page));
+  if (shelfPreview) params.set('preview', 'shelves');
+  if (retry) params.set('retry', '1');
+  return route.path + (params.size ? '?' + params : '');
+};
+const pagination = (route, data, jumpId = '', shelfPreview = false) => {
   const hasPrevious = route.page > 1;
   const hasNext = (data.hasMore === true || data.hasMore === 'true') && route.page < 100000;
   const canCheckNextPage = (route.kind === 'catalog' || route.kind === 'author') && route.page < 100000 && data.books.length > 0
     && ![true, false, 'true', 'false'].includes(data.hasMore);
   if (!hasPrevious && !hasNext && !canCheckNextPage) return '';
   const storyListTarget = route.kind === 'author' ? '#author-published-stories' : '';
-  const previous = hasPrevious ? `<a rel="prev" href="${h(route.path + (route.page > 2 ? `?page=${route.page - 1}` : ''))}${storyListTarget}">Previous page</a>` : '';
-  const nextPath = `${h(route.path)}?page=${route.page + 1}${storyListTarget}`;
+  const previous = hasPrevious ? `<a rel="prev" href="${h(portfolioPath(route, route.page - 1, { shelfPreview }))}${storyListTarget}">Previous page</a>` : '';
+  const nextPath = h(portfolioPath(route, route.page + 1, { shelfPreview })) + storyListTarget;
   const next = hasNext ? `<a rel="next" href="${nextPath}">Next page</a>` : canCheckNextPage
     ? `<a href="${nextPath}" aria-describedby="catalogue-end-unconfirmed">Check page ${(route.page + 1).toLocaleString('en')}</a>` : '';
   const unknownEnd = canCheckNextPage ? `<p id="catalogue-end-unconfirmed">${route.kind === 'author' ? 'The end of this author’s story list hasn’t been confirmed.' : 'The end of this collection hasn’t been confirmed.'}</p>` : '';
@@ -598,15 +605,16 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     return wrapPublic(`<header class="seo-hero"><p class="ww-page-eyebrow">Read online</p><h1>${label}${route.page > 1 ? ` <span class="block text-xl font-semibold tracking-normal">Page ${route.page.toLocaleString('en')}</span>` : ''}</h1><p>${lead}</p><p>Browse published stories, meet their authors, and find a chapter to begin.</p>${browseAll}${jumpToPageControls}</header>${retryMissing}${genreShortcuts}${bookCards(data.books, { firstStoryId: catalogueResultsStart, currentGenre: route.filter === 'genre' ? route.value : '' })}${data.books.length ? '' : '<p>There are no published stories here yet.</p><p><a class="seo-chapter-jump" href="/features#feature-reader-heading">See a reading example</a></p>'}${retryAtEnd}${pageControls}${backToGenres}`, isBrowseHome ? route.path : undefined, !isBrowseHome ? '/category' : undefined);
   }
   if (route.kind === 'author') {
-    const retryPath = route.path + (route.page > 1 ? `?page=${route.page}` : '');
+    const exitPreviewPath = portfolioPath(route, route.page);
+    const retryPath = portfolioPath(route, route.page, { shelfPreview: shelfPreviewRequested });
     const retryPortfolio = `<a class="seo-chapter-jump" href="${h(retryPath)}">Retry published stories</a>`;
     // Keep a partial-list retry at the list while forcing a new request.
-    const retryPartialPath = retryPath + (data.portfolioRetryQuery ? '' : (route.page > 1 ? '&retry=1' : '?retry=1')) + '#author-published-stories';
+    const retryPartialPath = portfolioPath(route, route.page, { shelfPreview: shelfPreviewRequested, retry: !data.portfolioRetryQuery }) + '#author-published-stories';
     const previousPortfolio = route.page > 2
-      ? `<a class="seo-chapter-jump" rel="prev" href="${h(route.path + '?page=' + (route.page - 1))}#author-published-stories">Previous: page ${h((route.page - 1).toLocaleString())}</a>`
+      ? `<a class="seo-chapter-jump" rel="prev" href="${h(portfolioPath(route, route.page - 1, { shelfPreview: shelfPreviewRequested }))}#author-published-stories">Previous: page ${h((route.page - 1).toLocaleString())}</a>`
       : '';
     const recoveryActions = route.page > 1
-      ? `<div class="seo-story-actions">${retryPortfolio}${previousPortfolio}<a class="seo-chapter-jump" href="${h(route.path)}#author-published-stories">Go to first page of stories</a></div>`
+      ? `<div class="seo-story-actions">${retryPortfolio}${previousPortfolio}<a class="seo-chapter-jump" href="${h(portfolioPath(route, 1, { shelfPreview: shelfPreviewRequested }))}#author-published-stories">Go to first page of stories</a></div>`
       : retryPortfolio;
     const portfolio = data.portfolioUnavailable
       ? `<p>${data.portfolioWrongPage ? 'WordWeft returned a different page. Retry to load the requested stories.' : data.portfolioEmptyUnconfirmed ? 'WordWeft couldn’t confirm whether this page has published stories.' : 'Published stories couldn’t be loaded.'}</p>${recoveryActions}`
@@ -614,7 +622,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
         ? (data.incompleteStories ? `<p role="status">Some published stories couldn’t be shown.</p><a class="seo-chapter-jump" href="${h(retryPartialPath)}">Retry missing stories</a>` : '') + bookCards(data.books, { currentAuthorId: route.id })
         : '<p>No published stories are visible here.</p><p>This view only shows stories with chapters available to guest readers.</p><a class="seo-chapter-jump" href="/category">Browse other stories</a>';
     const shelfPreviewFallback = shelfPreviewRequested
-      ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-shelf-preview-help"><h2 id="seo-shelf-preview-help">Public shelf preview needs JavaScript</h2><p>Enable JavaScript and reload to preview public shelves.${data.portfolioUnavailable ? ' This author’s story list could not be confirmed.' : data.books.length ? ' You can still browse this author’s published stories.' : ' There are no published stories to browse on this profile.'}</p><a class="seo-chapter-jump" href="${h(retryPath)}">Exit shelf preview</a>${!data.portfolioUnavailable && !data.books.length ? ' <a class="seo-chapter-jump" href="/category">Browse other stories</a>' : ''}</aside></noscript>`
+      ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-shelf-preview-help"><h2 id="seo-shelf-preview-help">Public shelf preview needs JavaScript</h2><p>Enable JavaScript and reload to preview public shelves.${data.portfolioUnavailable ? ' This author’s story list could not be confirmed.' : data.books.length ? ' You can still browse this author’s published stories.' : ' There are no published stories to browse on this profile.'}</p><a class="seo-chapter-jump" href="${h(exitPreviewPath)}#author-published-stories">Exit shelf preview</a>${!data.portfolioUnavailable && !data.books.length ? ' <a class="seo-chapter-jump" href="/category">Browse other stories</a>' : ''}</aside></noscript>`
       : '';
     const bioSource = authoredProseSource(data.author.bio);
     const longBio = plainText(bioSource).length > 300;
@@ -629,7 +637,7 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
     const bio = paragraphs(bioSource, { preserveLines: true });
     const confirmedEmptyBeforeBio = route.page === 1 && longBio && !shelfPreviewRequested && !data.portfolioUnavailable && !data.books.length;
     const storiesHeading = `<h2 id="author-published-stories" class="scroll-mt-24" tabindex="-1">Published stories${route.page > 1 || (!data.portfolioUnavailable && (data.hasMore === true || data.hasMore === 'true')) ? ` · Page ${route.page.toLocaleString('en')}` : ''}</h2>`;
-    const stories = storiesHeading + portfolio + (data.portfolioUnavailable ? '' : pagination(route, data));
+    const stories = storiesHeading + portfolio + (data.portfolioUnavailable ? '' : pagination(route, data, '', shelfPreviewRequested));
     const body = confirmedEmptyBeforeBio
       ? `<section aria-labelledby="author-published-stories">${stories}</section><section aria-label="About the author">${bio}</section>`
       : stories;

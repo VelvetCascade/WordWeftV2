@@ -1504,9 +1504,14 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     );
     const newChapterTitle = title || 'Untitled chapter';
     const newChapterMatches = isNewChapter && matchesChapterLabel(newChapterTitle, chapterNumber - 1);
+    const chapterAddressCounts = new Map<string, number>();
+    for (const item of manuscriptChapters) {
+        const address = typeof item.id === 'string' ? item.id.trim() : '';
+        if (address) chapterAddressCounts.set(address, (chapterAddressCounts.get(address) ?? 0) + 1);
+    }
     const chapterMatchCount = manuscriptChapters.filter(matchesChapterSearch).length + Number(newChapterMatches);
     const canFocusManuscriptMatch = !!chapterQuery && composingChapterQuery === null && !isLoadingContent && saveState !== 'saving' &&
-        manuscriptChapters.some((item, index) => typeof item.id === 'string' && !!item.id.trim() && matchesChapterSearch(item, index));
+        manuscriptChapters.some((item, index) => typeof item.id === 'string' && chapterAddressCounts.get(item.id.trim()) === 1 && matchesChapterSearch(item, index));
     const chapterNavigation = (pane: "desktop" | "mobile") => <><span className="ww-studio-eyebrow"><bdi dir="auto">{storyPresentationTitle}</bdi></span><h2>Manuscript</h2><div className="ww-editor-chapter-search"><Search size={15} aria-hidden="true" className="shrink-0" /><input type="text" role="searchbox" inputMode="search" className="[&::-webkit-search-cancel-button]:appearance-none" data-dialog-focus={focusChapterSearchOnOpen.current ? true : undefined} dir="auto" aria-label="Search manuscript chapters" placeholder="Find a chapter" value={composingChapterQuery ?? chapterSearch}
         maxLength={manuscriptQueryLimit} aria-describedby={[chapterSearchPasteWarning ? `editor-manuscript-paste-limit-${pane}` : null,
             chapterQuery ? `editor-manuscript-search-keys-${pane}` : null, chapterNumberUnconfirmed ? `editor-unconfirmed-number-${pane}` : null].filter(Boolean).join(" ") || undefined}
@@ -1554,7 +1559,8 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
             if (!chapterSearch.trim() || (event.key !== 'ArrowDown' && event.key !== 'Enter')) return;
             const rail = event.currentTarget.closest('.ww-editor-chapter-rail, .ww-editor-mobile-sheet');
             const match = rail?.querySelector<HTMLElement>('.ww-editor-chapter-list :is(a[href],button:not(:disabled)):not([hidden])');
-            const target = match ?? rail?.querySelector<HTMLElement>('[data-manuscript-search-result]');
+            const target = match ?? rail?.querySelector<HTMLElement>('[data-unavailable-manuscript-chapter]:not([hidden])')
+                ?? rail?.querySelector<HTMLElement>('[data-manuscript-search-result]');
             if (!target) return;
             event.preventDefault();
             target.focus({ preventScroll: true });
@@ -1574,14 +1580,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         setChapterSearchPasteWarning(false);
         setChapterSearch('');
         event.currentTarget.parentElement?.querySelector('input')?.focus({ preventScroll: true });
-    }}>Clear</button>}</div>{chapterNumberUnconfirmed && <p id={`editor-unconfirmed-number-${pane}`} className="ww-editor-chapter-empty">Chapter numbers aren’t confirmed here. Search by title.</p>}{chapterSearchPasteWarning && <p id={`editor-manuscript-paste-limit-${pane}`} role="status" className="ww-editor-chapter-empty">Nothing was pasted. Manuscript search supports up to {manuscriptQueryLimit.toLocaleString()} characters.</p>}{chapterQuery && <p id={`editor-manuscript-search-keys-${pane}`} className="ww-editor-chapter-empty">{canFocusManuscriptMatch ? 'Press Enter or Down Arrow to focus the first matching chapter.' : 'Press Enter or Down Arrow to go to the search result message.'}</p>}<nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
+    }}>Clear</button>}</div>{chapterNumberUnconfirmed && <p id={`editor-unconfirmed-number-${pane}`} className="ww-editor-chapter-empty">Chapter numbers aren’t confirmed here. Search by title.</p>}{chapterSearchPasteWarning && <p id={`editor-manuscript-paste-limit-${pane}`} role="status" className="ww-editor-chapter-empty">Nothing was pasted. Manuscript search supports up to {manuscriptQueryLimit.toLocaleString()} characters.</p>}{chapterQuery && <p id={`editor-manuscript-search-keys-${pane}`} className="ww-editor-chapter-empty">{canFocusManuscriptMatch ? 'Press Enter or Down Arrow to focus the first matching chapter.' : 'Press Enter or Down Arrow to check these search results.'}</p>}<nav className="ww-editor-chapter-list" aria-label="Chapters">{manuscriptChapters.map((item, index) => {
         const active = item.id === chapterId;
         const busy = saveState === 'saving' || isLoadingContent;
         const hidden = !matchesChapterSearch(item, index);
-        if (typeof item.id !== 'string' || !item.id.trim()) {
-            return <div key={`unavailable-${index}`} className="ww-editor-current-draft" hidden={hidden}>
+        const address = typeof item.id === 'string' ? item.id.trim() : '';
+        const addressAmbiguous = (chapterAddressCounts.get(address) ?? 0) > 1;
+        if (!address || addressAmbiguous) {
+            return <div key={`unavailable-${index}`} className="ww-editor-current-draft focus-visible:outline focus-visible:outline-2" data-unavailable-manuscript-chapter tabIndex={-1} hidden={hidden}>
                 <span className="ww-editor-chapter-number">{chapterNumberBadge(index + 1)}</span>
-                <span><bdi dir="auto">{editorChapterName(item.title, index, chapterNumberUnconfirmed)}</bdi><small>Chapter address unavailable</small></span>
+                <span><bdi dir="auto">{editorChapterName(item.title, index, chapterNumberUnconfirmed)}</bdi><small>{addressAmbiguous ? 'More than one chapter uses this address. This chapter can’t be opened.' : 'Chapter address unavailable'}</small></span>
             </div>;
         }
         const path = `/write/book/${encodeURIComponent(bookId)}/chapter/${encodeURIComponent(item.id)}/edit`;

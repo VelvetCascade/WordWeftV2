@@ -292,7 +292,20 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
         .replace(/[‘’]/gu, "'").replace(/[‐‑]/gu, "-")
         .toLocaleLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
     const normalizedQuery = searchableName(connectionQuery);
-    const visibleUsers = normalizedQuery ? users.filter(user => searchableName(user.name ?? "").includes(normalizedQuery)) : users;
+    const queryWords = normalizedQuery.split(" ");
+    const visibleUsers = normalizedQuery ? users.filter(user => {
+        const name = searchableName(user.name ?? "");
+        if (name.includes(normalizedQuery)) return true;
+        if (queryWords.length < 2) return false;
+        // Let first + last find a display name with a middle name or initial.
+        // Keep the query order and consume a different name word for each term.
+        const words = name.split(" ");
+        let term = 0;
+        for (const word of words) {
+            if (word.startsWith(queryWords[term]) && ++term === queryWords.length) return true;
+        }
+        return false;
+    }) : users;
     const returnedOutsideSearch = resumeVisit && normalizedQuery && connectionQuery === resumeVisit.query
         && !connectionComposition && !showLoading && !error && loadedScope === listScope
         && !visibleUsers.some(user => user.id === resumeVisit.targetId)

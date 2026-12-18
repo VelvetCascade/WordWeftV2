@@ -485,8 +485,10 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
 
                 {/* No results */}
                 {meetsMinimumSearchLength(query) && !suggestionsPending && !searchError && incompleteSuggestions && <div className="search-overlay-empty">
-                    <p role="status">{partialRetryFailed ? 'Couldn’t load more suggestions. You can still open the results shown.' : 'Some quick suggestions couldn’t be shown.'}</p>
+                    <p role="status">{totalResults === 0 ? 'No quick suggestions could be shown. Full search checks more fields.'
+                        : partialRetryFailed ? 'Couldn’t load more suggestions. You can still open the results shown.' : 'Some quick suggestions couldn’t be shown.'}</p>
                     <button type="button" className="ww-recovery-action" aria-disabled={isLoading || undefined} onClick={retrySuggestions}>{isLoading ? 'Retrying suggestions…' : 'Retry suggestions'}</button>
+                    {totalResults === 0 && <button type="button" className="ww-recovery-action" onClick={navigateToFullSearch}>Search all fields instead</button>}
                 </div>}
                 {meetsMinimumSearchLength(query) && !suggestionsPending && !searchError && !incompleteSuggestions && totalResults === 0 && (
                     <div className="search-overlay-empty">

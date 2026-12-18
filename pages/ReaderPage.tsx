@@ -1226,7 +1226,9 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerLikeViewer = useRef(currentUser?.id);
     readerLikeViewer.current = currentUser?.id;
     const [uncertainReaderLikes, setUncertainReaderLikes] = useState<Set<string>>(() => new Set());
-    const [readerActionError, setReaderActionError] = useState('');
+    const [readerActionIssue, setReaderActionError] = useState<{ message: string; chapterId?: string } | null>(null);
+    const readerActionError = readerActionIssue && (!readerActionIssue.chapterId || readerActionIssue.chapterId === chapterContent?.chapterId)
+        ? readerActionIssue.message : '';
     const [missingManuscriptFragment, setMissingManuscriptFragment] = useState<string | null>(null);
     const missingManuscriptOrigin = useRef<HTMLAnchorElement | null>(null);
     const missingManuscriptDismiss = useRef<HTMLButtonElement>(null);
@@ -2607,6 +2609,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         setResumeAnnouncement('');
         setChapterLikeError('');
         setEndingFollowError(null);
+        setReaderActionError(current => current?.chapterId ? null : current);
         pendingDiscussionResume.current = null;
         // Preview links retain their passage for sign-in, but it belongs to the chapter being left.
         readerEntryQueryRef.current = null;
@@ -2948,7 +2951,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         }
         if (removalConfirmed && (readerLibraryRemoval?.bookId !== book.id || readerLibraryRemoval.userId !== currentUser.id)) return;
         const recovery = previous ?? { scope: bookmarkScope, shelfIds: new Set(currentUser.library.map(shelf => shelf.id)), removal: removalConfirmed };
-        setReaderActionError('');
+        setReaderActionError(null);
         setReaderLibraryRemovalError('');
         setBookmarkReceipt(null);
         if (!previous) setOptimisticBookmarked(!removalConfirmed);
@@ -3002,10 +3005,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         : 'WordWeft couldn’t confirm removal. Check your Library before sending another removal.');
                 }
             } else if (!previous && error instanceof api.ApiError && error.status >= 400 && error.status < 500 && error.status !== 408) {
-                setReaderActionError('This story couldn’t be saved to your library. Try again.');
+                setReaderActionError({ message: 'This story couldn’t be saved to your library. Try again.' });
             } else {
                 setBookmarkVerification(recovery);
-                setReaderActionError(previous ? 'WordWeft couldn’t confirm your bookmark yet. You can check again.' : 'WordWeft couldn’t confirm this save. Check your bookmark before trying again.');
+                setReaderActionError({ message: previous ? 'WordWeft couldn’t confirm your bookmark yet. You can check again.' : 'WordWeft couldn’t confirm this save. Check your bookmark before trying again.' });
             }
         } finally {
             readerBookmarkInFlight.current = false;
@@ -3431,12 +3434,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             const index = Number(value);
             if (query.get('discussion') === 'all' || value === null) return;
             if (!/^\d+$/.test(value) || !Number.isSafeInteger(index)) {
-                setReaderActionError('This passage link is incomplete or invalid.');
+                setReaderActionError({ message: 'This passage link is incomplete or invalid.', chapterId: chapterContent.chapterId });
                 return;
             }
             const timer = window.setTimeout(() => {
                 if (index >= getParagraphs().length) {
-                    setReaderActionError('This linked passage isn’t in the available preview.');
+                    setReaderActionError({ message: 'This linked passage isn’t in the available preview.', chapterId: chapterContent.chapterId });
                     return;
                 }
                 const active = document.activeElement;
@@ -3459,7 +3462,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         if (requested !== null) {
             const index = Number(requested);
             if (!/^\d+$/.test(requested) || !Number.isSafeInteger(index)) {
-                setReaderActionError('This passage link is incomplete or invalid.');
+                setReaderActionError({ message: 'This passage link is incomplete or invalid.', chapterId: chapterContent.chapterId });
                 // An unusable link should not block the normal saved reading position.
                 setResumedChapterId(current => current === chapterContent.chapterId ? null : current);
                 readerEntryQueryRef.current = null;
@@ -3467,7 +3470,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             }
             const timer = window.setTimeout(() => {
                 if (index >= getParagraphs().length) {
-                    setReaderActionError('This passage is no longer available.');
+                    setReaderActionError({ message: 'This passage is no longer available.', chapterId: chapterContent.chapterId });
                     setResumedChapterId(current => current === chapterContent.chapterId ? null : current);
                     return;
                 }
@@ -4139,7 +4142,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     }
                 } else {
                     const failedLink = !readerActionError ? missingManuscriptOrigin.current : null;
-                    if (readerActionError) setReaderActionError('');
+                    if (readerActionError) setReaderActionError(null);
                     else {
                         missingManuscriptOrigin.current = null;
                         setMissingManuscriptFragment(null);
