@@ -58,6 +58,18 @@ export const FeatureSparkle: React.FC<FeatureSparkleProps> = ({
             onClick={handleChildClick}
             onMouseEnter={() => setShowTooltip(true)}
             onMouseLeave={() => setShowTooltip(false)}
+            onKeyDown={event => {
+                if (!visible || !showTooltip || event.key !== 'Escape' || event.defaultPrevented ||
+                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.target instanceof HTMLElement && event.target.closest('.sparkle-indicator') &&
+                    tipTrigger.current?.isConnected) {
+                    tipTrigger.current.focus({ preventScroll: true });
+                }
+                handleDismiss();
+            }}
             onFocus={event => {
                 if (event.target instanceof HTMLElement && !event.target.closest('.sparkle-indicator')) tipTrigger.current = event.target;
                 setShowTooltip(true);

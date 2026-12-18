@@ -14,6 +14,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
     const changeType = chapter.changeType || (chapter.status === 'published' ? 'UPDATE' : 'NEW');
     const [open, setOpen] = useState(initiallyOpen);
     const [comparison, setComparison] = useState<api.ChapterComparisonResult | null>(null);
+    const [comparisonOverflows, setComparisonOverflows] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
@@ -23,6 +24,28 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
     const result = useRef<HTMLDivElement>(null);
     const keyboardRetry = useRef(false);
     const keyboardOpen = useRef(false);
+    useLayoutEffect(() => {
+        const preview = result.current?.querySelector<HTMLElement>('.ww-chapter-diff');
+        const pane = preview?.closest<HTMLElement>('.ww-release-review-body, .ww-editor-publish-review');
+        if (!open || !comparison || !preview || !pane) {
+            setComparisonOverflows(false);
+            return;
+        }
+        const measure = () => {
+            const stickyHeight = pane.classList.contains('ww-editor-publish-review')
+                ? pane.querySelector(':scope > header')?.getBoundingClientRect().height ?? 0 : 0;
+            setComparisonOverflows(preview.getBoundingClientRect().height > Math.max(48, pane.clientHeight - stickyHeight) + 1);
+        };
+        measure();
+        if (typeof ResizeObserver !== 'undefined') {
+            const observer = new ResizeObserver(measure);
+            observer.observe(preview);
+            observer.observe(pane);
+            return () => observer.disconnect();
+        }
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, [open, comparison]);
     useLayoutEffect(() => {
         if (!open) {
             keyboardOpen.current = false;
@@ -96,7 +119,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
                 setAttempt(value => value + 1);
             }}>Retry comparison</button></>}
             {comparison && <div ref={result} role="group" aria-label="Chapter comparison" tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"><ChapterDiff before={comparison.baseline} after={comparison.draft} beforeLabel={comparison.baseline ? comparison.live ? 'Published version' : 'Previous release' : 'New chapter'} afterLabel="Release draft" />
-                {(comparison.draft.content.length + (comparison.baseline?.content.length ?? 0) > 1500) && <button type="button" disabled={disabled} className="ww-release-comparison-button min-h-11" onClick={() => {
+                {(comparisonOverflows || comparison.draft.content.length + (comparison.baseline?.content.length ?? 0) > 1500) && <button type="button" disabled={disabled} className="ww-release-comparison-button min-h-11" onClick={() => {
                     setOpen(false);
                     toggleButton.current?.focus({ preventScroll: true });
                     toggleButton.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });

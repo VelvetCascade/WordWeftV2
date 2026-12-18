@@ -1,5 +1,6 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
-import { navigatePath } from '../utils/navigation';
+import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
+import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CheckCircle2, ClipboardList,
@@ -505,6 +506,29 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
   }, [directoryKey, error, isAdmin, loading]);
 
   const sectionsNav = useRef<HTMLElement>(null);
+  const writerSidebarLink = useRef<HTMLAnchorElement>(null);
+  const writerOperationsLink = useRef<HTMLAnchorElement>(null);
+  const rememberWriterShortcut = (event: React.MouseEvent<HTMLAnchorElement>, place: 'sidebar' | 'operations') => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const entryId = readHistoryState().wordWeftEntryId;
+    updateHistoryState({ wordWeftAdminWriterReturn: event.detail === 0 && entryId ? { entryId, section, place } : undefined });
+  };
+  useLayoutEffect(() => {
+    if (!isAdmin || !isCurrentHistoryTraversal()) return;
+    const state = readHistoryState();
+    const destination = state.wordWeftAdminWriterReturn;
+    if (!destination?.entryId || destination.entryId !== state.wordWeftEntryId || destination.section !== section) return;
+    const frame = requestAnimationFrame(() => {
+      updateHistoryState({ wordWeftAdminWriterReturn: undefined });
+      const link = destination.place === 'sidebar' ? writerSidebarLink.current : destination.place === 'operations' ? writerOperationsLink.current : null;
+      const active = document.activeElement;
+      if (!link || (active !== document.body && active?.id !== 'main-content' && active !== sectionHeading.current && active !== link)) return;
+      link.focus({ preventScroll: true });
+      link.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isAdmin, section]);
+
   useLayoutEffect(() => {
     const list = sectionsNav.current;
     const selected = list?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -647,7 +671,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
         {sections.map(item => <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={event => navigate(item.key, event.detail === 0 ? event.currentTarget : undefined)} aria-current={section === item.key ? 'page' : undefined}>
           <item.icon size={18} /> {item.label} {item.key === 'reports' && pendingReportsCount !== null && pendingReportsCount > 0 && <span className="ac-nav-count">{number(pendingReportsCount)}</span>}
         </button>)}
-        <a href="/admin/founding-writers"><FileText size={18} /> Writer applications <ArrowDownRight size={15} /></a>
+        <a ref={writerSidebarLink} href="/admin/founding-writers" onClick={event => rememberWriterShortcut(event, 'sidebar')}><FileText size={18} /> Writer applications <ArrowDownRight size={15} /></a>
       </nav>
       <div className="ac-sidebar-footer"><ShieldCheck size={18} /><span>Private workspace<small>Restricted to ROLE_ADMIN</small></span></div>
       <a className="ac-back" href="/">← Back to WordWeft</a>
@@ -843,7 +867,7 @@ export const AdminConsolePage: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) =>
 
         {section === 'settings' && <div className="ac-settings-grid">
           <section className="ac-panel"><span className="ac-kicker">Account security</span><h2>Administrator access</h2><p>Only accounts with the server-assigned <code>ROLE_ADMIN</code> role can access the console APIs. No self-service role changes are available.</p><div className="ac-settings-foot"><LockKeyhole size={18} /> Access controlled by Spring Security</div></section>
-          <section className="ac-panel"><span className="ac-kicker">Editorial workflow</span><h2>Founding Writers</h2><p>Review writer applications, download submitted manuscripts and manage application decisions in the existing review desk.</p><a className="ac-text-button" href="/admin/founding-writers">Open writer applications <ArrowRight size={17} /></a></section>
+          <section className="ac-panel"><span className="ac-kicker">Editorial workflow</span><h2>Founding Writers</h2><p>Review writer applications, download submitted manuscripts and manage application decisions in the existing review desk.</p><a ref={writerOperationsLink} className="ac-text-button focus-visible:outline focus-visible:outline-2" href="/admin/founding-writers" onClick={event => rememberWriterShortcut(event, 'operations')}>Open writer applications <ArrowRight size={17} /></a></section>
           <section className="ac-panel"><span className="ac-kicker">Platform moderation</span><h2>Report handling</h2><p>Each report can be resolved or dismissed once, with a reason and an admin audit ID. Content removal is a separate editorial action.</p><button className="ac-text-button" type="button" onClick={event => navigate('reports', event.detail === 0 ? event.currentTarget : undefined)}>Review report queue <ArrowRight size={17} /></button></section>
           <section className="ac-panel"><span className="ac-kicker">Deployment</span><h2>Operational configuration</h2><p>Infrastructure credentials, payment settings and secrets are intentionally not exposed or editable from the browser.</p><a className="ac-text-button flex-wrap" href="https://github.com/VelvetCascade/WordWeftV2/blob/production/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer" aria-label="Deployment instructions (opens GitHub in a new tab)">Deployment instructions <span className="inline-flex items-center gap-1 text-xs">(new tab)<ArrowUpRight size={15} aria-hidden="true" /></span></a></section>
         </div>}

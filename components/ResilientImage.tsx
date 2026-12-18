@@ -90,8 +90,10 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
 /** A failed manuscript illustration should not hide its text description. */
 export const ChapterIllustration = (image: React.ImgHTMLAttributes<HTMLImageElement>) => {
     const alt = typeof image.alt === 'string' ? image.alt.trim() : '';
-    const decorative = typeof image.alt === 'string' && !alt && !image['aria-label']?.trim() && !image['aria-labelledby']?.trim();
+    const label = typeof image['aria-label'] === 'string' ? image['aria-label'].trim() : '';
+    const description = alt || label;
+    const decorative = typeof image.alt === 'string' && !description && !image['aria-labelledby']?.trim();
     return <ResilientImage {...image} variant="cover" alt={alt} loading={image.loading ?? 'eager'} hideFailedDecoration={decorative}
         className={`${image.className ?? ''} reader-content-illustration`}
-        fallbackMessage={alt ? `Illustration unavailable: ${alt}` : 'Illustration unavailable'} />;
+        fallbackMessage={description ? `Illustration unavailable: ${description}` : 'Illustration unavailable'} />;
 };
