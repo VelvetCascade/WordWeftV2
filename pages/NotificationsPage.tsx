@@ -375,10 +375,12 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         return matchesFilter && matchesSearch(n);
     });
 
-    const olderPageHadNoMatches = !isLoading && !error && !hasMore && olderAddedIds.size > 0
+    const olderPageHadNoMatches = !isLoading && !error && olderAddedIds.size > 0
         && olderPageScope?.viewer === viewerId && olderPageScope?.filter === activeFilter && olderPageScope?.query === searchQuery
         && !filtered.some(notice => olderAddedIds.has(notice.id));
-    const shownOlderNotice = olderNotice || (olderPageHadNoMatches ? 'The last page didn’t add any matches to this view.' : '');
+    const shownOlderNotice = olderNotice || (olderPageHadNoMatches
+        ? hasMore ? 'That page didn’t add any matches to this view.' : 'The last page didn’t add any matches to this view.'
+        : '');
 
     const liveKeyboardRow = useRef<{ id: string; at: number; scope: string; element: HTMLElement } | null>(null);
     const liveFocusScope = JSON.stringify([viewerId, activeFilter, normalizedSearch]);
@@ -983,7 +985,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         search?.scrollIntoView({ block: 'center', behavior: 'instant' });
                     }}>Back to notification search</button>}
                     {/* Load More */}
-                    {shownOlderNotice && <p ref={olderListStatus} tabIndex={-1} role="status" className="border-t px-4 py-3 text-center text-sm text-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 dark:text-dark-text-body">{shownOlderNotice}</p>}
+                    {shownOlderNotice && <p id="notification-older-page-status" ref={olderListStatus} tabIndex={-1} role="status" className="border-t px-4 py-3 text-center text-sm text-text-body focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 dark:text-dark-text-body">{shownOlderNotice}</p>}
                     {((loadMoreError && !noUnreadToFind) || canLoadMoreInView) && <div ref={olderRecovery} className={loadMoreError ? "flex flex-col items-stretch rounded-lg border border-danger/30 bg-danger/5 p-2" : undefined}>
                     {loadMoreError && !noUnreadToFind && <p id="notification-older-load-error" role="alert" className="m-0 px-2 py-1 text-center text-sm leading-tight text-danger">Couldn’t load older activity.</p>}
                     {canLoadMoreInView && (
@@ -1001,7 +1003,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                             }}
                             aria-disabled={isLoading || undefined}
                             aria-busy={isLoading}
-                            aria-describedby={loadMoreError ? "notification-older-load-error" : undefined}
+                            aria-describedby={loadMoreError ? "notification-older-load-error" : shownOlderNotice ? "notification-older-page-status" : undefined}
                             aria-label={!isLoading && loadMoreError ? "Retry loading older notifications" : undefined}
                             className={`ww-notification-load-more w-full font-sans text-sm font-semibold text-accent aria-disabled:text-gray-400 hover:bg-gray-50 dark:hover:bg-dark-surface-alt transition-colors ${loadMoreError ? 'min-h-11 rounded-md px-2 py-1 leading-tight' : 'p-3.5'}`}
                         >

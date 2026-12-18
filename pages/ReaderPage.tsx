@@ -2178,7 +2178,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         catch { name = entry.hash.slice(1); }
         const target = document.getElementById(name)
             || Array.from(document.getElementsByName(name)).find(element => element instanceof HTMLAnchorElement);
-        if (!target || !moodContentRef.current?.contains(target) || target.closest('[inert],[hidden]')) return;
+        if (!target || !moodContentRef.current?.contains(target)) {
+            entry.handled = true;
+            setMissingManuscriptFragment(readerChapterPath(bookId, entry.chapterId));
+            return;
+        }
+        if (target.closest('[inert],[hidden]')) return;
         const closedTrail = readingDetailsTrail(target).filter(detail => !detail.open);
         if (!target.getClientRects().length && !closedTrail.length) return;
         const header = readerHeaderBackLink.current?.closest<HTMLElement>('.reader-header');

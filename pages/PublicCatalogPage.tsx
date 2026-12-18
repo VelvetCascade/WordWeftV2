@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { ResilientImage } from '../components/ResilientImage';
+import { AgeRatingBadge } from '../components/AgeRatingBadge';
 import { applyMetadata } from '../utils/pageMetadata';
 import { isCurrentHistoryTraversal, navigatePath, revealNavigationResultLabel } from '../utils/navigation';
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
@@ -353,7 +354,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     const link = event.currentTarget;
                     const title = link.querySelector('h2');
                     if (title && link.matches(':focus-visible')) revealNavigationResultLabel(link, title, true);
-                }} onClick={event => rememberCardLink(event, book.id, position)}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={catalogDisplayTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{catalogDisplayTitle(book)}</h2></a>{book.ageRating === 'TEEN_13' && <div className="my-1"><span className="age-rating-badge age-rating-teen_13">Teen 13+</span></div>}<CatalogByline book={book} onOpen={event => rememberCardLink(event, book.id, position, true)} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
+                }} onClick={event => rememberCardLink(event, book.id, position)}><span className="wv-catalog-cover" aria-hidden="true"><ResilientImage src={safeImage(book.coverUrl)} alt="" fallbackLabel={catalogDisplayTitle(book)} variant="cover" width={200} height={300} loading="lazy" /></span><h2 dir="auto">{catalogDisplayTitle(book)}</h2></a>{book.ageRating === 'TEEN_13' ? <div className="my-1"><span className="age-rating-badge age-rating-teen_13">Teen 13+</span></div> : book.ageRating == null ? <div className="my-1"><AgeRatingBadge rating={null} compact /></div> : null}<CatalogByline book={book} onOpen={event => rememberCardLink(event, book.id, position, true)} /><p dir="auto" className="whitespace-pre-line [unicode-bidi:plaintext] [overflow-wrap:anywhere]">{catalogSynopsis(book) || 'No synopsis available.'}</p></article>)}</div>
                 {!data.books.length && <section className="wv-empty"><BookOpen size={30} aria-hidden="true" />
                     <h2 tabIndex={-1} data-catalog-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>

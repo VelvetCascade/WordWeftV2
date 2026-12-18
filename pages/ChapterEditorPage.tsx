@@ -753,6 +753,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const [smartPastedCharacters, setSmartPastedCharacters] = useState<Character[]>([]);
     const [isReviewOpen, setIsReviewOpen] = useState(false);
     const [isScannerOpen, setIsScannerOpen] = useState(false);
+    const mobileScannerTrigger = useRef<HTMLButtonElement | null>(null);
+    const closeScanner = () => {
+        const trigger = mobileScannerTrigger.current;
+        mobileScannerTrigger.current = null;
+        setIsScannerOpen(false);
+        if (trigger) requestAnimationFrame(() => {
+            if (trigger.isConnected && document.activeElement === document.body) trigger.focus({ preventScroll: true });
+        });
+    };
+
     const [pendingPublish, setPendingPublish] = useState<{content: string, title: string} | null>(null);
     const [showPublishSuccess, setShowPublishSuccess] = useState(false);
     const publishSuccessRef = useDialog(showPublishSuccess, () => setShowPublishSuccess(false));
@@ -1639,7 +1649,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         }}>Edit manuscript search</button>}<button className="ww-editor-new-chapter" disabled={saveState === 'saving' || isLoadingContent} onClick={event => {
             setMobilePanel(null);
             void leaveEditor(`/write/book/${encodeURIComponent(bookId)}/chapter/new/edit`, pane === 'mobile' && event.detail === 0);
-        }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={() => setIsScannerOpen(true)}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
+        }}><Plus size={17} />New chapter</button><div className="ww-editor-rail-tools"><button type="button" title="Explore the writing studio and find its tools" onClick={() => setShowDemoModal(true)}><BookOpenText size={17} aria-hidden="true" />Writing tools tour</button><button type="button" title="Find repeated character names and link them to your cast" disabled={isLoadingContent || !!contentLoadError} onClick={event => { mobileScannerTrigger.current = pane === 'mobile' ? event.currentTarget : null; setIsScannerOpen(true); }}><Search size={17} aria-hidden="true" />Scan for characters</button><button type="button" title="Reference your characters, scenes, and private notes" onClick={() => setIsSidebarOpen(true)}><UsersRound size={17} aria-hidden="true" />Story guide</button></div></>;
     const hasMatureWarnings = contentWarnings.some(warning => matureWarnings.includes(warning));
     const unknownSavedWarningCount = contentWarnings.filter(warning => !Object.hasOwn(warningLabels, warning)).length;
     const scheduleNeedsProfile = !currentUser.dateOfBirth && (hasMatureWarnings || book.isMature || book.ageRating === 'MATURE_18' || book.ageRating === 'ADULT_21');
@@ -1848,9 +1858,9 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 setIsFocusMode(false);
             }}><Minimize2 size={16} aria-hidden="true" />Exit focus</button>}<button aria-haspopup="dialog" aria-expanded={mobilePanel === 'chapters'} aria-controls={mobilePanel === 'chapters' ? "studio-mobile-writing-panel" : undefined} onClick={() => { focusChapterSearchOnOpen.current = false; showActiveChapterOnOpen.current = !chapterSearch.trim(); setMobilePanel('chapters'); }}><List size={18} />Chapters</button><button aria-haspopup="dialog" aria-expanded={mobilePanel === 'notes'} aria-controls={mobilePanel === 'notes' ? "studio-mobile-writing-panel" : undefined} onClick={() => setMobilePanel('notes')}><NotebookPen size={18} />Notes</button><button aria-haspopup="dialog" aria-expanded={mobilePanel === 'details'} aria-controls={mobilePanel === 'details' ? "studio-mobile-writing-panel" : undefined} onClick={() => setMobilePanel('details')}><Settings2 size={18} />Details</button></nav>
             {mobilePanel && <div className="ww-editor-sheet-backdrop"
-                inert={isPublishedComparisonOpen}
-                aria-hidden={isPublishedComparisonOpen || undefined}
-                style={isPublishedComparisonOpen ? { visibility: 'hidden' } : undefined}
+                inert={isPublishedComparisonOpen || isScannerOpen}
+                aria-hidden={isPublishedComparisonOpen || isScannerOpen || undefined}
+                style={isPublishedComparisonOpen || isScannerOpen ? { visibility: 'hidden' } : undefined}
                 onPointerDown={event => { event.currentTarget.dataset.backdropPress = event.target === event.currentTarget ? 'direct' : ''; }}
                 onPointerCancel={event => { delete event.currentTarget.dataset.backdropPress; }}
                 onClick={event => {
@@ -2093,7 +2103,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 existingCharacters={characters}
                 castAvailability={castAvailability}
                 onRetryCast={() => refreshScannerCast.current()}
-                onClose={() => setIsScannerOpen(false)}
+                onClose={closeScanner}
                 onAddCharacters={handleAddCharacters}
                 onApplyReplacedHtml={handleApplyReplacedHtml}
             />
