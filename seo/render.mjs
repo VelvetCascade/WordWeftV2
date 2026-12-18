@@ -900,6 +900,8 @@ export async function buildResponse({ url: input, host = '', template, staticBod
         ? `<a href="${h(chapterPath(returnRoute.id, returnRoute.chapterId) + returnTail)}">Back to the chapter</a>` : '';
       const body = route.path === '/auth'
         ? `<h1>${authTask[0]}</h1><p>Enable JavaScript in your browser to ${authTask[1]}. You can still browse published stories without signing in.</p><div class="seo-related">${chapterLink}<a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
+        : route.path === '/reset-password'
+          ? '<h1>Resetting your password needs JavaScript</h1><p>Enable JavaScript in your browser and reload this reset link. If the link has expired, you can request a new one.</p><div class="seo-related"><a href="/auth?view=forgot">Request a new reset link</a><a href="/contact">Get help</a></div>'
         : route.path === '/search'
           ? `<h1>Search needs JavaScript</h1><p>${searchTerm && searchTerm.length <= 200 ? `Enable JavaScript and reload this page to search for <strong><bdi dir="auto">${h(searchTerm)}</bdi></strong>.` : 'Enable JavaScript to search for stories and authors.'} You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>`
           : route.path === '/feedback'

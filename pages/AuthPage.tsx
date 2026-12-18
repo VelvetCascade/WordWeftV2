@@ -650,7 +650,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         return hasLength && hasUpper && hasLower && hasNumber && hasSpecial;
     };
     const passwordRequirementsError = view === 'signup' && showPasswordRequirementsError && !validatePassword(password);
-    const passwordChecklistVisible = view === 'signup' && (isPasswordFocused || passwordRequirementsError);
+    // Keep the controls after the checklist stable when focus leaves a filled password.
+    const passwordChecklistVisible = view === 'signup' && (isPasswordFocused || Boolean(password) || passwordRequirementsError);
     useEffect(() => {
         if (!passwordChecklistVisible) return;
         let frame: number | undefined;

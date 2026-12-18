@@ -871,9 +871,10 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                 const ownedTitle = ownedStory?.title;
                                                 const ownedChapters = Array.isArray(ownedStory?.chapters) ? ownedStory.chapters : [];
                                                 const knownPosition = ownedChapters.findIndex(chapter => chapter.id === row.chapterId);
+                                                const manuscriptNumber = knownPosition >= 0 && !ownedStory?.studioChapterRosterIncomplete ? knownPosition + 1 : null;
                                                 const title = analyticsReadableTitle(row.title)
                                                     || analyticsReadableTitle(ownedChapters[knownPosition]?.title)
-                                                    || (hasNumber ? `Chapter ${row.chapterNumber.toLocaleString()}` : 'Untitled chapter');
+                                                    || (manuscriptNumber !== null ? `Chapter ${manuscriptNumber.toLocaleString()}` : 'Untitled chapter');
                                                 const laterOwnedChapters = knownPosition >= 0 ? ownedChapters.slice(knownPosition + 1) : [];
                                                 const hasUnmeasuredLaterRelease = laterOwnedChapters.some(chapter => chapter.status === 'published');
                                                 const hasUnconfirmedLaterRelease = laterOwnedChapters.some(chapter =>
@@ -889,7 +890,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
                                                 return <tr key={`${row.bookId}-${row.chapterId}`}>
-                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{hasNumber ? analyticsChapterNumber.format(row.chapterNumber) : <><span aria-hidden="true">—</span><span className="sr-only">Chapter number unavailable</span></>}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a data-analytics-chapter-link onClick={rememberAnalyticsChapter} href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyTitle}>{storyTitle}</small>}</span></div></th>
+                                                    <th scope="row"><div className="ww-funnel-chapter-cell"><small>{manuscriptNumber !== null ? analyticsChapterNumber.format(manuscriptNumber) : hasNumber ? <><span className="sr-only">Published chapter </span>{analyticsChapterNumber.format(row.chapterNumber)}</> : <><span aria-hidden="true">—</span><span className="sr-only">Chapter number unavailable</span></>}</small><span className="ww-funnel-chapter"><strong dir="auto" className="text-start" title={title}><a data-analytics-chapter-link onClick={rememberAnalyticsChapter} href={`/book/${encodeURIComponent(row.bookId)}/chapter/${encodeURIComponent(row.chapterId)}`} className="rounded-sm underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{title}</a></strong>{!selectedBookId && <small dir="auto" className="ww-funnel-story text-start" title={storyTitle}>{storyTitle}</small>}</span></div></th>
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
