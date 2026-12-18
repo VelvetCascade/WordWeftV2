@@ -20,24 +20,32 @@ export const CommunityModal: React.FC<{ title: string; onClose: () => void; chil
     </div>
   </div>, document.body);
 };
-const SessionContext = createContext<{ user: User | null; requireAuth: () => boolean; requireAuthWithReturn: (remember: () => Page | void) => boolean }>({ user: null, requireAuth: () => false, requireAuthWithReturn: () => false });
+const SessionContext = createContext<{ user: User | null; requireAuth: () => boolean; requireAuthWithReturn: (remember: () => Page | void, onDismiss?: () => void) => boolean }>({ user: null, requireAuth: () => false, requireAuthWithReturn: () => false });
 export const useCommunitySession = () => useContext(SessionContext);
 export const CommunitySession: React.FC<{ user: User | null; onSignIn: (destination?: Page) => void; children: React.ReactNode }> = ({ user, onSignIn, children }) => {
   const [signInOpen, setSignInOpen] = useState(false);
   const afterConfirmation = useRef<(() => Page | void) | undefined>(undefined);
-  const openSignIn = (remember?: () => Page | void) => {
+  const afterDismissal = useRef<(() => void) | undefined>(undefined);
+  const openSignIn = (remember?: () => Page | void, onDismiss?: () => void) => {
     if (user) return true;
     afterConfirmation.current = remember;
+    afterDismissal.current = onDismiss;
     setSignInOpen(true);
     return false;
   };
-  const closeSignIn = () => {
+  const clearSignIn = () => {
     afterConfirmation.current = undefined;
+    afterDismissal.current = undefined;
     setSignInOpen(false);
+  };
+  const closeSignIn = () => {
+    const dismiss = afterDismissal.current;
+    clearSignIn();
+    dismiss?.();
   };
   return <SessionContext.Provider value={{ user, requireAuth: () => openSignIn(), requireAuthWithReturn: openSignIn }}>
     {children}
-    {signInOpen && <CommunityModal title="A good story starts a conversation." onClose={closeSignIn}><div className="community-dialog-body ww-community-signin-prompt"><p>Sign in to join circles, share your writing, and talk with the people behind your next favorite story.</p><div className="community-dialog-actions"><button className="community-button" onClick={closeSignIn}>Keep exploring</button><button className="community-button primary" onClick={() => { const remember = afterConfirmation.current; closeSignIn(); onSignIn(remember?.() || undefined); }}>Sign in to WordWeft</button></div></div></CommunityModal>}
+    {signInOpen && <CommunityModal title="A good story starts a conversation." onClose={closeSignIn}><div className="community-dialog-body ww-community-signin-prompt"><p>Sign in to join circles, share your writing, and talk with the people behind your next favorite story.</p><div className="community-dialog-actions"><button className="community-button" onClick={closeSignIn}>Keep exploring</button><button className="community-button primary" onClick={() => { const remember = afterConfirmation.current; clearSignIn(); onSignIn(remember?.() || undefined); }}>Sign in to WordWeft</button></div></div></CommunityModal>}
   </SessionContext.Provider>;
 };
 export const CommunityAuthor: React.FC<{ author?: AuthorSummary | null; date?: string }> = ({ author, date }) => {

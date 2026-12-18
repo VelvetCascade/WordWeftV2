@@ -1,4 +1,4 @@
-import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
+import { flushHistoryState, readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark, Compass, Feather, MessageCircle, Plus, Settings2, ShieldCheck, Users } from 'lucide-react';
@@ -548,10 +548,16 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
     if (!canComposeInContext || new URLSearchParams(query).get('compose') !== '1') return;
     const state = readHistoryState();
     const dismissed = state.wordWeftDismissedComposer;
-    if (viewerId && state.wordWeftEntryId && dismissed?.entryId === state.wordWeftEntryId
-        && dismissed.path === communityJourneyPath() && dismissed.viewerId === viewerId) return;
-    if (requireAuth()) setComposer(true);
-  }, [canComposeInContext, query, viewerId]);
+    const path = communityJourneyPath();
+    const entryId = state.wordWeftEntryId;
+    if (entryId && dismissed?.entryId === entryId && dismissed.path === path
+        && dismissed.viewerId === (viewerId ?? null)) return;
+    if (requireAuthWithReturn(() => ({ name: 'community', circleSlug, query }), () => {
+      if (!entryId || communityJourneyPath() !== path || readHistoryState().wordWeftEntryId !== entryId) return;
+      updateHistoryState({ wordWeftDismissedComposer: { entryId, path, viewerId: null } });
+      flushHistoryState();
+    })) setComposer(true);
+  }, [canComposeInContext, circleSlug, query, viewerId]);
   const closeComposer = () => {
     const state = readHistoryState();
     if (viewerId && state.wordWeftEntryId && communityJourneyPath() === journeyPathRef.current && params.get('compose') === '1') {

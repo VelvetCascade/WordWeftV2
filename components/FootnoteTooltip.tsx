@@ -66,8 +66,9 @@ export const FootnoteTooltip: React.FC<{ index: number; note: string; markerId?:
             }).then(({ x, y, middlewareData }) => {
                 if (disposed) return;
                 if (middlewareData.hide?.referenceHidden) {
-                    if (!dialog && reader && popup.contains(document.activeElement)) {
-                        // An auto-dismissed note must not move a reader back to its hidden marker.
+                    if (!dialog && reader && marker.contains(document.activeElement)) {
+                        // Pointer opening leaves focus on the marker; keyboard opening moves it into the note.
+                        // Neither should leave focus at that old position after the note scrolls away.
                         const top = viewport.y + padding.top + 12;
                         const bottom = viewport.y + viewport.height - padding.bottom;
                         let visible: HTMLElement | undefined;

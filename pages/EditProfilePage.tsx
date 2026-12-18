@@ -1106,6 +1106,13 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </header>
             {activeSection === 'profile' && <>
             <div className="mb-2">
+            <div className="mb-4 min-[1500px]:hidden">
+              <p id="compact-profile-preview-state" className="text-sm text-text-body dark:text-dark-text-body">The preview shows your saved profile, not unsaved edits.</p>
+              <a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener"
+                aria-describedby="compact-profile-preview-state" className="inline-flex min-h-11 max-w-full items-center rounded-sm text-sm font-semibold text-accent underline underline-offset-2 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">
+                Preview saved public profile (opens in a new tab)
+              </a>
+            </div>
               <h2 ref={settingsSectionHeading} tabIndex={-1} className="rounded-sm font-sans text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0">Profile photo</h2>
               <p className="text-sm text-text-body dark:text-dark-text-body">This photo appears on your public profile.</p>
               {!avatarUrl && (removedAvatar || savedDraft.avatarUrl) && <div className="mt-2 text-sm">

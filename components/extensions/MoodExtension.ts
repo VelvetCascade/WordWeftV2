@@ -74,9 +74,13 @@ export const MoodBlock = Node.create({
                     const { tr } = state;
                     // Delete current empty paragraph
                     tr.delete($from.before($from.depth), $from.after($from.depth));
-                    // Insert paragraph after the mood block
+                    // Continue in the empty paragraph already outside the mood,
+                    // if one is present, rather than adding a second blank line.
                     const newEndPos = tr.mapping.map(endPos);
-                    tr.insert(newEndPos, state.schema.nodes.paragraph.create());
+                    const next = tr.doc.nodeAt(newEndPos);
+                    if (!next || next.type !== state.schema.nodes.paragraph || next.content.size > 0) {
+                        tr.insert(newEndPos, state.schema.nodes.paragraph.create());
+                    }
                     tr.setSelection(TextSelection.near(tr.doc.resolve(newEndPos + 1)));
                     editor.view.dispatch(tr);
                     return true;

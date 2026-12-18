@@ -29,3 +29,13 @@
   border-color: var(--reader-line);
   opacity: 1;
 }
+
+/* Keep formatted words in the authored sentence instead of separate flex items. */
+.reader-experience.reader-v2 .reader-copy details > summary {
+  display: block;
+}
+
+.reader-experience.reader-v2 .reader-copy details > summary::before {
+  margin-inline-end: 8px;
+  vertical-align: .12em;
+}

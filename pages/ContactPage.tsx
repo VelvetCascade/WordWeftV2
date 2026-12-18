@@ -138,6 +138,12 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         // Pointer jumps can land above the sticky navigation's visible edge.
         revealBelowFocusedControl(heading, heading);
     };
+    const followHelpNoteLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        // Keep the open support draft on this history entry for an ordinary in-page jump.
+        event.preventDefault();
+        jumpToNote();
+    };
     useEffect(() => { trackEvent('support', 'contact_form_view'); }, []);
     const [initialDraft] = useState(() => {
         const saved = typeof window !== 'undefined' ? readHistoryState()?.wordWeftContact : undefined;
@@ -565,9 +571,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
             <div className="wv-support-shell">
                 <ReturnNavigation />
                 <header className="wv-pagehead"><p className="wv-eyebrow">Help at WordWeft</p><h1 ref={helpHeading}>How can we help?</h1><p className="wv-lead">Find an answer, or send us a note with the details.</p></header>
-                {staticOnly
-                    ? <a href="#help-note" className="wv-button wv-help-form-jump">Send us a note <ArrowRight size={16} aria-hidden="true" /></a>
-                    : <button type="button" className="wv-button wv-help-form-jump" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>}
+                <a href="#help-note" className="wv-button wv-help-form-jump" onClick={staticOnly ? undefined : followHelpNoteLink}>Send us a note <ArrowRight size={16} aria-hidden="true" /></a>
                 {staticOnly
                     ? <p className="wv-hint">Open a question below, or use your browser’s Find in page.</p>
                     : <div className="wv-help-search"><Search size={21} className="shrink-0" aria-hidden="true" /><input ref={helpSearch} type="search" dir="auto" aria-label="Search help topics" maxLength={HELP_SEARCH_LIMIT} aria-describedby={[
@@ -685,7 +689,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             : policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href={policy.href} data-help-answer-link onClick={event => rememberHelpLink(event, "answer")}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
                             <div role="status"><h3 ref={noHelpResults} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No matching help topics</h3><p className="[overflow-wrap:anywhere]">No help topics matched <q><bdi>{query.trim()}</bdi></q>. Try another word, or get help from WordWeft.</p><p id="help-search-no-results-keys" className="wv-hint mt-2 text-sm">Press Enter in the search box to go to these suggestions.</p></div>
                             <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
-                            <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
+                            <a href="#help-note" className="wv-button mt-3" onClick={followHelpNoteLink}>Send us a note <ArrowRight size={16} aria-hidden="true" /></a>
                         </div>}</div>
                         <aside className="wv-help-email"><Mail size={19} aria-hidden="true" /><div><h3>Prefer email?</h3><a href={`mailto:${SUPPORT_EMAIL}`} className="max-w-full [overflow-wrap:anywhere] max-[640px]:inline-flex max-[640px]:min-h-11 max-[640px]:items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{SUPPORT_EMAIL}</a><p>Include your username and a story or chapter link where relevant.</p>{!staticOnly && <><button ref={copyTrigger} type="button" className="wv-button mt-3" aria-disabled={emailCopyStatus === 'copying' || undefined} onClick={() => void copySupportEmail()}>Copy email address</button><div role="status">{emailCopyStatus === 'copying' ? <p ref={emailCopyReceipt}>Copying email address…</p> : emailCopyStatus === 'copied' ? <p ref={emailCopyReceipt}>Email address copied.</p> : emailCopyStatus === 'unavailable' ? <p id="manual-support-email-message">Couldn’t copy automatically. Copy the address from the field below.</p> : null}</div>{emailCopyStatus === 'unavailable' && <div onKeyDown={event => {
                             if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
