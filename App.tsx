@@ -626,7 +626,8 @@ const App: React.FC = () => {
         const genreName = decodeURIComponent(hash.split('/').slice(1).join('/'));
         targetPage = genreName ? { name: 'genre-page', genre: genreName } : { name: 'home' };
       } else if (hash.startsWith('search')) {
-        const searchParams = new URLSearchParams(hash.split('?')[1] || '');
+        const searchStart = hash.indexOf('?');
+        const searchParams = new URLSearchParams(searchStart < 0 ? '' : hash.slice(searchStart + 1));
         targetPage = { name: 'search', query: searchParams.get('q') || '' };
       } else if (hash.startsWith('reset-password')) {
         const searchParams = new URLSearchParams(hash.split('?')[1] || '');

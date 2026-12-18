@@ -3032,7 +3032,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
 
     const renderTableOfContents = () => {
         if (!book || !chapter) return null;
-        const savedProgressUnavailable = !!currentUser && progressLoadState === 'error' && !readingProgress;
+        const savedProgressUnavailable = !!currentUser && progressLoadState === 'error';
         const savedProgressChecking = !!currentUser && (progressLoadState === 'loading' || progressLoadState === 'retrying') && !readingProgress;
         const overall = knownChapterProgress(readingProgress?.overallProgress);
         // A newly released chapter can leave the last saved overall total at 100%.
@@ -3167,10 +3167,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         <div>
                             <span dir="auto" className="block text-start [overflow-wrap:anywhere]">{storyDisplayTitle}</span>
                             <h3 id="reader-toc-title">Chapters</h3>
-                            <p><span ref={contentsProgressLabel} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? 'Saved progress unavailable' : `${finishedReleasedChapters.toLocaleString()} ${finishedCountIsPartial ? 'confirmed finished' : 'finished'}`}</span> · {book.chapters.length > 12 || shortContentsOverflows
+                            <p><span ref={contentsProgressLabel} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{!currentUser ? 'Sign in to track finished chapters' : savedProgressChecking ? 'Checking saved progress…' : savedProgressUnavailable ? (readingProgress ? 'Saved progress couldn’t refresh' : 'Saved progress unavailable') : `${finishedReleasedChapters.toLocaleString()} ${finishedCountIsPartial ? 'confirmed finished' : 'finished'}`}</span> · {book.chapters.length > 12 || shortContentsOverflows
                                 ? <button type="button" className="reader-toc-jump-current" onClick={jumpToCurrentContents}>{book.chapterRosterIncomplete ? "Jump to current chapter" : `Jump to chapter ${(currentChapterIndex + 1).toLocaleString()}`}</button>
                                 : book.chapterRosterIncomplete ? <>Current chapter</> : <>Chapter {(currentChapterIndex + 1).toLocaleString()} now</>}</p>
-                            {(savedProgressUnavailable || (!!currentUser && progressLoadState === 'retrying')) && <button type="button" aria-disabled={progressLoadState === 'retrying' || undefined} aria-busy={progressLoadState === 'retrying' || undefined} className="min-h-11 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" onClick={event => {
+                            {(savedProgressUnavailable || (!!currentUser && progressLoadState === 'retrying')) && <button type="button" aria-disabled={progressLoadState === 'retrying' || undefined} aria-busy={progressLoadState === 'retrying' || undefined} className="reader-toc-retry-progress min-h-11 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2 aria-disabled:opacity-60" onClick={event => {
                                 if (!retryLoadProgress.current || progressLoadState === 'retrying') return;
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) contentsProgressLabel.current?.focus({ preventScroll: true });
                                 setProgressLoadState('retrying');

@@ -25,6 +25,7 @@ import { readOptionalValue } from '../utils/optionalStorage';
 import { countLabel, profileSocialLink, profileWebsiteLink } from '../utils/profilePresentation';
 import * as api from '../api/client';
 import { manuscriptPlainText } from '../utils/manuscriptText';
+import { hasAuthorBioMarkup } from '../utils/authorBio';
 import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
 
 const StatCard: React.FC<{
@@ -272,7 +273,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const favoriteGenres = [...genreLabels.values()];
     const website = profileWebsiteLink(user.website);
     const rawBio = typeof user.bio === 'string' ? user.bio.trim() : '';
-    const bio = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawBio)
+    const bio = hasAuthorBioMarkup(rawBio)
         ? manuscriptPlainText(rawBio) : decodeDisplayEntities(rawBio);
     const profileLocation = typeof user.location === 'string' ? decodeDisplayEntities(user.location).trim() : '';
     const twitterLink = profileSocialLink('twitter', user.socials?.twitter);

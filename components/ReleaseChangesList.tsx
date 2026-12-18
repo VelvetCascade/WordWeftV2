@@ -100,7 +100,18 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
             }).finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
     }, [open, comparison, attempt, bookId, chapter.id, changeType, releaseChapterId, reviewToken, includePublishedUpdates]);
-    return <li className={chapter.contentWarnings.some(warning => ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(warning)) ? 'is-mature' : chapter.contentWarnings.length ? 'has-warnings' : ''}>
+    const closeComparison = () => {
+        setOpen(false);
+        toggleButton.current?.focus({ preventScroll: true });
+        toggleButton.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    };
+    return <li onKeyDown={event => {
+        if (!open || disabled || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing
+            || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) closeComparison();
+    }} className={chapter.contentWarnings.some(warning => ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SELF_HARM'].includes(warning)) ? 'is-mature' : chapter.contentWarnings.length ? 'has-warnings' : ''}>
         <strong id={`${reviewId}-chapter`}>Chapter {chapter.number.toLocaleString()}: <bdi dir="auto">{decodeDisplayEntities(chapter.title).trim() || 'Untitled chapter'}</bdi></strong>
         <span>{changeType === 'NEW' ? 'New release' : changeType === 'UPDATE' ? 'Publish updated version' : 'Published · No changes'} · {Number.isSafeInteger(chapter.wordCount) && chapter.wordCount >= 0 ? `${chapter.wordCount.toLocaleString()} ${chapter.wordCount === 1 ? "word" : "words"}` : "Word count unavailable"}</span>
         <span>Content warnings: {chapter.contentWarnings.length ? [...new Set(chapter.contentWarnings.map(displayContentWarning))].join(', ') : 'None'}</span>
@@ -119,11 +130,7 @@ function ReleaseChapterReview({ bookId, releaseChapterId, reviewToken, includePu
                 setAttempt(value => value + 1);
             }}>Retry comparison</button></>}
             {comparison && <div ref={result} role="group" aria-label="Chapter comparison" tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"><ChapterDiff before={comparison.baseline} after={comparison.draft} beforeLabel={comparison.baseline ? comparison.live ? 'Published version' : 'Previous release' : 'New chapter'} afterLabel="Release draft" />
-                {(comparisonOverflows || comparison.draft.content.length + (comparison.baseline?.content.length ?? 0) > 1500) && <button type="button" disabled={disabled} className="ww-release-comparison-button min-h-11" onClick={() => {
-                    setOpen(false);
-                    toggleButton.current?.focus({ preventScroll: true });
-                    toggleButton.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-                }}>Close comparison and return to chapter</button>}
+                {(comparisonOverflows || comparison.draft.content.length + (comparison.baseline?.content.length ?? 0) > 1500) && <button type="button" disabled={disabled} className="ww-release-comparison-button min-h-11" onClick={closeComparison}>Close comparison and return to chapter</button>}
             </div>}
         </div>}
     </li>;

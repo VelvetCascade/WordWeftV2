@@ -244,6 +244,7 @@
 .reader-experience.reader-v2 .reader-header-actions button,
 .reader-experience.reader-v2 .reader-toc-header button,
 .reader-experience.reader-v2 .reader-settings-heading button { width: 44px; height: 44px; color: var(--reader-accent); border-radius: 9px; }
+.reader-experience.reader-v2 .reader-toc-header .reader-toc-retry-progress { width: auto; height: auto; min-height: 44px; max-width: 100%; padding-inline: 6px; }
 .reader-experience.reader-v2 .reader-manuscript { padding: 158px 30px 58px !important; transition: none !important; }
 .reader-experience.reader-v2 .reader-manuscript.reader-width-narrow { max-width: 620px !important; }
 .reader-experience.reader-v2 .reader-manuscript.reader-width-standard { max-width: 740px !important; }

@@ -1,7 +1,12 @@
+// Bios are plain text unless they contain recognized legacy formatting. An arbitrary
+// bracketed word can be literal notation, e.g. a writer's C++ <vector> example.
+export const hasAuthorBioMarkup = (value: string) =>
+    /<(?:!--[\s\S]*?--|\/?(?:p|div|br|strong|em|b|i|u|span|a|mark|small|s|code|script|style|h[1-6]|blockquote|pre|ul|ol|li|table|thead|tbody|tr|th|td|hr|img|figure|figcaption|section|article|details|summary|sub|sup|del|ins|font)(?=[\s/>])[^>]*)>/iu.test(value);
+
 /** Display legacy rich biographies as plain, readable text. */
 export function formatAuthorBio(bio: unknown): string {
     const rawAuthorBio = typeof bio === 'string' ? bio : '';
-    const hasBioMarkup = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawAuthorBio);
+    const hasBioMarkup = hasAuthorBioMarkup(rawAuthorBio);
     const bioProse = hasBioMarkup ? rawAuthorBio.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
         .replace(/\s+/g, ' ')
         .replace(/<br\b[^>]*>/gi, '\n')

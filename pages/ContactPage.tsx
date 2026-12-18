@@ -667,7 +667,13 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                         </div>
                         {keywords.length > 0 && topics.length > 0 && <p id="help-search-keyboard-hint" className="wv-hint mb-3">Press Enter in the search box to go to the first result.</p>}
                         <div className="wv-faq-list">{topics.map(([question, answer, policy], index) => <details className="wv-faq" key={question} open={matchingHelpExpansion && helpExpansion.questions.has(question)} onKeyDown={event => {
-                            if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.currentTarget.open) return;
+                            if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                            // Enter from search moves focus here; holding it must not also toggle the answer.
+                            if (event.key === 'Enter' && event.repeat && event.target === event.currentTarget.querySelector('summary')) {
+                                event.preventDefault();
+                                return;
+                            }
+                            if (event.key !== 'Escape' || !event.currentTarget.open) return;
                             event.preventDefault();
                             event.stopPropagation();
                             rememberHelpQuestion(question, false);
@@ -749,6 +755,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             {receipt === 'unconfirmed' && !isSubmitting && <div>
                                 <p id="contact-resend-warning" className="wv-hint">Check delivery first. Resending may create a duplicate message.</p>
                                 <a id="contact-check-delivery-link" className="wv-button min-h-11 w-fit" href={`mailto:${SUPPORT_EMAIL}`}>Email support to check delivery</a>
+                                {manualSupportAddress}
                             </div>}
                             {(messageTooLong || subjectTooLong) && <div id="contact-send-length-reason" className="wv-hint">
                                 {subjectTooLong && <p>{shortenSupportField(formData.subject.length - SUBJECT_LIMIT, 'subject')}</p>}
