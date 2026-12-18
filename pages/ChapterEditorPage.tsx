@@ -734,7 +734,11 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         if (showDemoModal || !returnToManuscriptAfterTour.current) return;
         const frame = requestAnimationFrame(() => {
             returnToManuscriptAfterTour.current = false;
-            manuscriptStage.current?.focus();
+            const stage = manuscriptStage.current;
+            const manuscript = stage?.querySelector<HTMLElement>('.rte-content[contenteditable="true"]');
+            // Finishing the tour should let writers type immediately rather
+            // than landing on a non-editable scroll container.
+            (manuscript ?? stage)?.focus();
         });
         return () => cancelAnimationFrame(frame);
     }, [showDemoModal]);

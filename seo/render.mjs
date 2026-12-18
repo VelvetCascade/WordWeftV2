@@ -56,16 +56,16 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
   };
   const renderNotes = notes => !notes.length ? '' : `<section class="seo-preview-footnotes" aria-label="Footnotes"><h2>Footnotes</h2><ol>${notes.map(({ id, number, note }) =>
     `<li id="preview-footnote-${id}" value="${number}" tabindex="-1"><p dir="auto">${h(note)}</p><a href="#preview-note-ref-${id}">Return to text at note ${number}</a></li>`).join('')}</ol></section>`;
-  const renderChunks = chunks => {
+  const renderChunks = (chunks, options = paragraphOptions) => {
     let result = '', pending = '';
     for (const chunk of chunks) {
       if (typeof chunk === 'string') pending += chunk;
       else {
-        result += paragraphs(pending, paragraphOptions) + chunk.html;
+        result += paragraphs(pending, options) + chunk.html;
         pending = '';
       }
     }
-    return result + paragraphs(pending, paragraphOptions);
+    return result + paragraphs(pending, options);
   };
   const isInlineSpoiler = node => node.name === 'span' && (Object.hasOwn(node.attribs, 'data-spoiler')
     || (node.attribs.class ?? '').split(/\s+/).includes('spoiler-text'));
@@ -174,7 +174,12 @@ const chapterPreviewParagraphs = (content, currentChapterPath, linkedPassageInde
       const spans = tableCellSpan(node.attribs, 'colspan') + tableCellSpan(node.attribs, 'rowspan');
       return `<${tag}${scope}${spans} dir="auto">${renderChunks(node.children.flatMap(child => project(child, notes)))}</${tag}>`;
     }
-    if (tag === 'caption') return `<caption${captionId ? ` id="${captionId}"` : ''} dir="auto">${renderChunks(node.children.flatMap(child => project(child, notes)))}</caption>`;
+    if (tag === 'caption') {
+      const declared = node.attribs.dir?.trim().toLowerCase();
+      const direction = declared === 'rtl' || declared === 'ltr' ? declared : 'auto';
+      const body = renderChunks(node.children.flatMap(child => project(child, notes)), { ...paragraphOptions, direction });
+      return `<caption${captionId ? ` id="${captionId}"` : ''} dir="${direction}">${body}</caption>`;
+    }
     if (['thead', 'tbody', 'tfoot', 'tr'].includes(tag)) return `<${tag}>${node.children.map(child => tableMarkup(child, notes)).join('')}</${tag}>`;
     return '';
   };
