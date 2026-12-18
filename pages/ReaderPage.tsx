@@ -4630,7 +4630,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     setIsDisclaimerOpen(false);
                     if (withKeyboard) requestAnimationFrame(focusChapterHeading);
                 }}
-                onLeave={() => handleReturnToStory()}
+                onLeave={handleReturnToStory}
             />
             {reportTarget && <ReportModal isOpen onClose={() => {
                 setReportTarget(null);

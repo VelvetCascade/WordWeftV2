@@ -726,6 +726,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
   const shelfHeading = useRef<HTMLHeadingElement>(null);
   const sortRetryButton = useRef<HTMLButtonElement>(null);
   const openingStories = useRef<HTMLDivElement>(null);
+  const spotlightProfileLink = useRef<HTMLAnchorElement>(null);
   const sortedStories = useRef<HTMLDivElement>(null);
   const restoreSortRetryFocus = useRef(false);
   const [shelfSortAvailable, setShelfSortAvailable] = useState(false);
@@ -798,17 +799,21 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         saved.path !== window.location.pathname + window.location.search || saved.mode !== sortMode ||
         typeof saved.href !== 'string') return;
     const fromOpening = saved.area === 'opening';
+    const fromSpotlight = saved.area === 'spotlight';
     const byline = typeof saved.bylineStoryHref === 'string' && saved.href.startsWith('/author/');
     const regions = byline ? [fromOpening ? openingStories.current : sortedStories.current] : [openingStories.current, sortedStories.current];
     const story = regions.flatMap(region =>
       Array.from(region?.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]') ?? []))
       .find(item => item.getAttribute('href') === (byline ? saved.bylineStoryHref : saved.href));
-    const link = byline
+    const link = fromSpotlight
+      ? spotlightProfileLink.current?.getAttribute('href') === saved.href ? spotlightProfileLink.current : null
+      : byline
       ? Array.from(story?.closest('article')?.querySelectorAll<HTMLAnchorElement>('a[href^="/author/"]') ?? [])
           .find(item => item.getAttribute('href') === saved.href)
       : story;
     const keyboard = saved.keyboard !== false;
-    const target = link ?? (keyboard ? (loadError ? sortRetryButton.current ?? initialRetryButton.current : fromOpening ? storiesHeading.current : shelfHeading.current) : null);
+    const target = link ?? (keyboard ? (loadError ? sortRetryButton.current ?? initialRetryButton.current
+      : fromOpening ? storiesHeading.current : shelfHeading.current ?? storiesHeading.current) : null);
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftHomeRankedStoryReturn: undefined });
       const active = document.activeElement;
@@ -1302,7 +1307,16 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         const direction = getComputedStyle(shelf).direction === 'rtl' ? -1 : 1;
         shelf.scrollTo({ left: event.key === 'Home' ? 0 : shelf.scrollWidth * direction, behavior: 'instant' });
       }}>{(genreBooks[selectedShelf] || []).map(book => <BookCard key={book.id} book={book} coverTabStop={false} mobileGenreBelowCover onClick={() => window.location.hash = `/book/${book.id}`} />)}</div></section>}
-    {spotlightName && <section className="v2-author-spotlight"><ResilientImage src={spotlight?.avatarUrl} alt="" aria-hidden="true" fallbackLabel={spotlightName} /><div className="min-w-0 [overflow-wrap:anywhere]"><p className="ww-page-eyebrow">Meet a storyteller</p><h2 dir="auto" className="text-start">{spotlightName}</h2>{spotlightBio && <p dir="auto" className="text-start whitespace-pre-line">{spotlightBio}</p>}{spotlightId && <a href={`/author/${encodeURIComponent(spotlightId)}`} aria-label={`View writer profile: ${spotlightName}`}>View writer profile <ArrowRight size={16} aria-hidden="true" /></a>}</div></section>}
+    {spotlightName && <section className="v2-author-spotlight"><ResilientImage src={spotlight?.avatarUrl} alt="" aria-hidden="true" fallbackLabel={spotlightName} /><div className="min-w-0 [overflow-wrap:anywhere]"><p className="ww-page-eyebrow">Meet a storyteller</p><h2 dir="auto" className="text-start">{spotlightName}</h2>{spotlightBio && <p dir="auto" className="text-start whitespace-pre-line">{spotlightBio}</p>}{spotlightId && <a ref={spotlightProfileLink} href={`/author/${encodeURIComponent(spotlightId)}`} onClick={event => {
+      if (isLoading || loadedSortMode !== sortMode || event.defaultPrevented || event.button !== 0 || event.detail !== 0 ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || document.activeElement !== event.currentTarget) return;
+      const entryId = readHistoryState().wordWeftEntryId;
+      const href = event.currentTarget.getAttribute('href');
+      if (!entryId || !href) return;
+      updateHistoryState({ wordWeftHomeRankedStoryReturn: { entryId, viewerId, path: window.location.pathname + window.location.search,
+        mode: sortMode, href, area: 'spotlight', keyboard: true } });
+      flushHistoryState();
+    }} aria-label={`View writer profile: ${spotlightName}`}>View writer profile <ArrowRight size={16} aria-hidden="true" /></a>}</div></section>}
     <Footer />
   </div>;
 };

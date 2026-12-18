@@ -107,7 +107,7 @@ export const SafetyRulesPage: React.FC = () => {
 
             {/* Content */}
             <div className="wv-support-shell wv-legal-layout">
-                <aside id="safety-rule-contents" className="wv-policy-nav scroll-mt-28">
+                <aside id="safety-rule-contents" tabIndex={-1} aria-label="Safety rule contents" className="wv-policy-nav scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                     <a href="#safety-contact-heading" className="mb-3 inline-flex min-h-11 items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Report content or appeal a decision</a>
                     <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#safety-${number}`} aria-current={activeSection === `#safety-${number}` ? 'location' : undefined} className={activeSection === `#safety-${number}` ? '!font-semibold !underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
                     <details className="wv-policy-mobile" onKeyDown={event => {

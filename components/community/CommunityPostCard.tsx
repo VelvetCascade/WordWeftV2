@@ -154,7 +154,8 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
   const readableBody = typeof post.body === 'string'
     ? (post.body.trim() ? post.body : !post.attachment && post.type === 'UPDATE' ? 'Post text unavailable.' : '')
     : post.body == null && (post.attachment || post.type !== 'UPDATE') ? '' : 'Post text unavailable.';
-  const showResults = !!post.votedOptionId || post.canEdit;
+  // The API shares poll results with the author even when the post is read-only.
+  const showResults = !!user?.id && (own || !!post.votedOptionId);
   const contentWarnings = communityVisibleWarnings(post.contentWarnings);
   const warningLabels = [...new Set(contentWarnings.map(warning => {
     const label = WARNING_LABELS[warning];

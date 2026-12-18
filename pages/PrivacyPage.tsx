@@ -117,7 +117,7 @@ export const PrivacyPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = f
 
             {/* Content */}
             <div className="wv-support-shell wv-legal-layout">
-                <aside id="privacy-contents" className="wv-policy-nav scroll-mt-32">
+                <aside id="privacy-contents" tabIndex={-1} aria-label="Privacy policy contents" className="wv-policy-nav scroll-mt-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
                     <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}${staticOnly ? "-heading" : ""}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
                     <details className="wv-policy-mobile" onKeyDown={event => {
                         if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open ||

@@ -918,9 +918,9 @@ function bookSearchExcerpt(book: SearchBookResult, query: string): string {
 
 const highlightSegments = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
 
-function searchMatchRanges(value: string, query: string): Array<{ start: number; end: number }> {
+function searchMatchRanges(value: string, query: string, limit = 90): Array<{ start: number; end: number }> {
     const term = query.trim();
-    if (term.length < 2 || term.length > 90) return [];
+    if (term.length < 2 || term.length > limit) return [];
     // Case first so Turkish dotted İ is not turned into dotless ı by accent folding.
     const fold = (text: string) => text.normalize('NFKC').toLocaleLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
         .normalize('NFC').replace(/ς/gu, 'σ').replace(/[‘’]/gu, "'").replace(/[‐‑]/gu, '-');
@@ -954,8 +954,8 @@ function searchMatchRanges(value: string, query: string): Array<{ start: number;
     return matches;
 }
 
-function highlightBookSearchMatch(value: string, query: string, matchTitleWords = false) {
-    let matches = searchMatchRanges(value, query);
+function highlightBookSearchMatch(value: string, query: string, matchTitleWords = false, matchLimit = 90) {
+    let matches = searchMatchRanges(value, query, matchLimit);
     const term = query.trim();
     // The catalogue can match individual words in any order. If the full
     // phrase is absent, mark only whole, literal query words in story titles.
@@ -1086,14 +1086,16 @@ function authorSearchExcerpt(author: SearchAuthorResult, query: string, displayN
     const bio = formatAuthorBio(author.bio);
     const fallback = readerPassageExcerpt(bio, 100);
     const term = query.trim();
-    if (term.length < 2 || term.length > 90) return fallback;
-    if (searchMatchRanges(displayName, term).length || searchMatchRanges(fallback, term).length) return fallback;
-    const [match] = searchMatchRanges(bio, term);
+    if (term.length < 2 || term.length > SEARCH_QUERY_LIMIT) return fallback;
+    if (searchMatchRanges(displayName, term, SEARCH_QUERY_LIMIT).length || searchMatchRanges(fallback, term, SEARCH_QUERY_LIMIT).length) return fallback;
+    const [match] = searchMatchRanges(bio, term, SEARCH_QUERY_LIMIT);
     if (!match) return fallback;
     const start = Math.max(0, match.start - Math.max(0, Math.min(24, 100 - (match.end - match.start))));
     const safeStart = highlightSegments?.segment(bio).containing(start)?.index
         ?? (/[\uDC00-\uDFFF]/.test(bio.charAt(start)) ? start - 1 : start);
-    return `${safeStart ? '…' : ''}${readerPassageExcerpt(bio.slice(Math.max(0, safeStart)).trimStart(), 100)}`;
+    // A pasted phrase can be longer than the normal preview. Keep the full match.
+    const excerptLimit = term.length <= 90 ? 100 : Math.max(100, match.end - Math.max(0, safeStart) + 12);
+    return `${safeStart ? '…' : ''}${readerPassageExcerpt(bio.slice(Math.max(0, safeStart)).trimStart(), excerptLimit)}`;
 }
 
 const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; query: string }> = ({ author, index, query }) => {
@@ -1125,10 +1127,10 @@ const AuthorResultCard: React.FC<{ author: SearchAuthorResult; index: number; qu
             className="search-author-card-avatar"
         />
         <div className="search-author-card-info">
-            <h3 dir="auto" className="search-author-card-name">{highlightBookSearchMatch(displayName, query)}</h3>
+            <h3 dir="auto" className="search-author-card-name">{highlightBookSearchMatch(displayName, query, false, SEARCH_QUERY_LIMIT)}</h3>
             {bioExcerpt && (
                 <p dir="auto" className="search-author-card-bio text-start [overflow-wrap:anywhere]">
-                    {highlightBookSearchMatch(bioExcerpt, query)}
+                    {highlightBookSearchMatch(bioExcerpt, query, false, SEARCH_QUERY_LIMIT)}
                 </p>
             )}
             <div className="search-author-card-stats">

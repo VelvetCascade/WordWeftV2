@@ -21,10 +21,10 @@ export const ChapterDisclaimerModal: React.FC<{
     storyNote?: string;
     chapterNote?: string;
     onContinue: (withKeyboard: boolean) => void;
-    onLeave: () => void;
+    onLeave: (withKeyboard?: boolean) => void;
 }> = ({ isOpen, storyTitle, chapterTitle, rating, warnings, storyWarnings = [], chapterWarnings = [], storyNote, chapterNote, onContinue, onLeave }) => {
     // The warning can only be left or acknowledged using its explicit actions.
-    const dialogRef = useDialog(isOpen, onLeave, false);
+    const dialogRef = useDialog(isOpen, () => onLeave(), false);
     const warningBody = React.useRef<HTMLDivElement>(null);
     const [scrollable, setScrollable] = React.useState(false);
     React.useEffect(() => {
@@ -67,7 +67,7 @@ export const ChapterDisclaimerModal: React.FC<{
                     <p className="content-disclaimer-help">These labels are supplied by the author to help you make an informed reading choice.</p>
                 </div>
                 <div className="content-disclaimer-actions">
-                    <button type="button" onClick={onLeave}>Leave this chapter</button>
+                    <button type="button" onClick={event => onLeave(event.detail === 0 && document.activeElement === event.currentTarget)}>Leave this chapter</button>
                     <button type="button" className="primary" aria-describedby={[warningLabels.length ? "content-disclaimer-labels" : null, singleNote ? "content-disclaimer-notes" : null].filter(Boolean).join(" ") || undefined} onClick={event => onContinue(event.detail === 0)}>I understand, continue</button>
                 </div>
             </section>
