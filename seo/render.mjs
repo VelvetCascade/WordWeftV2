@@ -742,7 +742,10 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
   const storyGuideFallback = storyGuideLabel
     ? `<noscript><aside class="seo-content-notes" aria-labelledby="seo-story-guide-help"><h2 id="seo-story-guide-help">${storyGuideLabel} needs JavaScript</h2><p>Enable JavaScript and reload to open this guide. You can still browse this story’s published chapters.</p><a class="seo-chapter-jump" href="#published-chapters">View published chapters</a></aside></noscript>`
     : '';
-  const storyTags = links(book.tags, 'tag');
+  // New stories use their genres as tags when the writer doesn't enter tags.
+  // Keep the visible genre links, and reserve this section for distinct tags.
+  const storyGenreValues = new Set(catalogTextValues(book.genres));
+  const storyTags = links(catalogTextValues(book.tags).filter(tag => !storyGenreValues.has(tag)), 'tag');
   const aiDisclosure = book.isAIGenerated === true
     ? ' <span class="age-rating-badge ml-2" title="This book contains AI-generated content or structure.">Contains AI Content</span>'
     : '';
