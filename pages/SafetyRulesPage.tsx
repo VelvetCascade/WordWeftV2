@@ -354,6 +354,7 @@ export const SafetyRulesPage: React.FC = () => {
                         <div className="flex flex-wrap gap-x-4">
                             <a href="mailto:wordweftstudio@gmail.com?subject=Report%20content%20on%20WordWeft" aria-describedby="safety-contact-address" className="inline-flex min-h-11 max-w-full items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Email a content report</a>
                             <a href="mailto:wordweftstudio@gmail.com?subject=Appeal%20a%20WordWeft%20moderation%20decision" aria-describedby="safety-contact-address" className="inline-flex min-h-11 max-w-full items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Email a moderation appeal</a>
+                            <a href="/contact#help-note" className="inline-flex min-h-11 max-w-full items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Use the online support form</a>
                         </div>
                     </div>
                 </section>

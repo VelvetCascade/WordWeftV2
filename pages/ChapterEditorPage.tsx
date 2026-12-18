@@ -75,6 +75,8 @@ const editorChapterName = (value: unknown, index: number, unconfirmed: boolean) 
 
 // UI scroll hints are not authored passages and cannot participate in manuscript offsets.
 const PREVIEW_PASSAGE_SELECTOR = 'p:not(.reader-table-scroll-hint),h1,h2,h3,h4,h5,h6,hr,pre';
+// Viewport changes can start in a standalone illustration. Keep this separate from editor-to-preview passage indexes.
+const PREVIEW_VIEWPORT_ANCHOR_SELECTOR = `${PREVIEW_PASSAGE_SELECTOR},img.reader-content-illustration`;
 
 const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`;
 
@@ -112,7 +114,7 @@ const PreviewModal: React.FC<{ isOpen: boolean; onClose: () => void; title: stri
         if (prose && canvas && canvas.scrollTop > 1) {
             const top = canvas.getBoundingClientRect().top + canvas.clientTop;
             const bottom = top + canvas.clientHeight;
-            for (const block of prose.querySelectorAll(PREVIEW_PASSAGE_SELECTOR)) {
+            for (const block of prose.querySelectorAll(PREVIEW_VIEWPORT_ANCHOR_SELECTOR)) {
                 if (block.closest('details:not([open]) [data-details-content]')) continue;
                 const rect = block.getBoundingClientRect();
                 if (!rect.height || rect.bottom <= top || rect.top >= bottom) continue;

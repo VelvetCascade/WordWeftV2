@@ -107,13 +107,6 @@ const InputField: React.FC<{
         setCapsLock(on);
         if (on && !capsLock) revealAuthControlStatus(event.currentTarget, `${id}-caps-lock`);
     };
-    const hideOnEscape = (event: React.KeyboardEvent) => {
-        if (!showToggle || !isPasswordVisible || event.key !== 'Escape' || event.nativeEvent.isComposing
-            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onToggleVisibility?.();
-    };
     return (
     <div className="ww-account-field relative" onFocus={onFocus} onBlur={event => {
         if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) onBlur?.();
@@ -122,7 +115,7 @@ const InputField: React.FC<{
             {label}
         </label>
         {children}
-        <div className="relative" onKeyDown={showToggle ? hideOnEscape : undefined}>
+        <div className="relative">
             <input
                 ref={inputRef}
                 type={showToggle ? (isPasswordVisible ? 'text' : 'password') : type}
@@ -1106,7 +1099,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             else revealAuthEntry.current = 'login';
                             resetForm('login');
                         }}>Continue to sign in</button>
-                    ) : <form onSubmit={handleAuthAction} onInvalid={event => {
+                    ) : <form onSubmit={handleAuthAction} onKeyDown={event => {
+                        if ((!showPassword && !showConfirmPassword) || event.defaultPrevented || event.key !== 'Escape'
+                            || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setShowPassword(false);
+                        setShowConfirmPassword(false);
+                    }} onInvalid={event => {
                         const usernameField = usernameInput.current;
                         if (view === 'signup' && usernameField && event.target === usernameField && (usernameField.validity.valueMissing || usernameField.validity.tooShort)) {
                             event.preventDefault();

@@ -314,6 +314,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const draftCircleUnverified = restoredDestination && (directoryState === 'loading' || directoryState === 'error');
   const draftCircleUnconfirmed = restoredDestination && directoryState === 'partial' && !selectedCircle;
   const draftCircleBlocked = draftCircleUnavailable || draftCircleUnverified || draftCircleUnconfirmed;
+  const missingNewPostDirectory = !editing && !restoredDestination && !circles.length && directoryState !== 'ready';
   const draftCircleNoticeId = useId();
   const draftCirclePlaceholder = draftCircleUnavailable ? 'Previous circle unavailable'
     : draftCircleUnconfirmed ? 'Previous circle not confirmed'
@@ -539,19 +540,21 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           changeFormat(type, contextCircle.id);
         }}>Use <bdi dir="auto">{circleDestinationLabel(contextCircle)}</bdi></button>
       </div>}
-      {draftCircleBlocked && <div ref={circleCheckStatus} tabIndex={-1} className="community-publish-audience" role="status" id={draftCircleNoticeId}>
-        <p>{draftCircleUnavailable ? 'Your draft’s previous circle is no longer available. Choose an available circle to continue. Your draft is still here.'
+      {(draftCircleBlocked || missingNewPostDirectory) && <div ref={circleCheckStatus} tabIndex={-1} className="community-publish-audience" role="status" id={draftCircleNoticeId}>
+        <p>{missingNewPostDirectory ? directoryState === 'loading' ? 'Checking available circles…'
+          : 'Available circles couldn’t load. Retry the circle list to choose where to post.'
+          : draftCircleUnavailable ? 'Your draft’s previous circle is no longer available. Choose an available circle to continue. Your draft is still here.'
           : draftCircleUnconfirmed ? 'We couldn’t confirm your draft’s previous circle from the choices we received. Retry or choose a circle shown here. Your draft is still here.'
           : directoryState === 'loading' ? 'Checking where this draft can be posted. Your draft is still here.'
           : 'Couldn’t check where this draft can be posted. Your draft is still here.'}</p>
-        {(draftCircleUnconfirmed || draftCircleUnverified && directoryState === 'error') && onRetryDirectory && <button ref={circleRetryButton} type="button" className="community-button" onClick={event => {
+        {(draftCircleUnconfirmed || draftCircleUnverified && directoryState === 'error' || missingNewPostDirectory && directoryState !== 'loading') && onRetryDirectory && <button ref={circleRetryButton} type="button" className="community-button" onClick={event => {
           if (event.detail === 0 && document.activeElement === event.currentTarget) {
             pendingCircleRetryFocus.current = { trigger: event.currentTarget, waiting: false };
           }
           onRetryDirectory();
         }}>Retry circles</button>}
       </div>}
-      {!editing && <><label className="community-field">Circle<select ref={circlePicker} id={`${circleFormatNoticeId}-picker`} aria-label="Circle" aria-describedby={draftCircleBlocked ? draftCircleNoticeId : pendingCircleFormat ? circleFormatNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE';
+      {!editing && <><label className="community-field">Circle<select ref={circlePicker} id={`${circleFormatNoticeId}-picker`} aria-label="Circle" aria-describedby={draftCircleBlocked || missingNewPostDirectory ? draftCircleNoticeId : pendingCircleFormat ? circleFormatNoticeId : undefined} disabled={draftCircleUnverified} value={draft.circleId} onChange={event => { const circle = circles.find(item => item.id === event.target.value); if (draftCircleBlocked && !circle) return; const type = circle?.allowedPostTypes.includes(draft.type) ? draft.type : circle?.allowedPostTypes[0] || 'UPDATE';
         if (circle && selectedCircle && !draftCircleBlocked && type !== draft.type) {
           setCircleFormatProposal({ circleId: circle.id, type });
           const picker = event.currentTarget;

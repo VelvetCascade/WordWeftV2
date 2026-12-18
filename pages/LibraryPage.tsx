@@ -1473,7 +1473,8 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         }
     }, [activeView, activeShelf.id, query]);
     const renderedShelfBooks = reviewingSelection ? shelfBooks : shelfBooks.slice(0, visibleBookCount);
-    const hasAvailableSearchMatch = hasSearchQuery && shelfBooks.some(book => !isUnavailableSavedDraft(book, user.id));
+    const searchResultsAvailable = activeView === 'all' || (!isProgressLoading && !loadError);
+    const hasAvailableSearchMatch = hasSearchQuery && searchResultsAvailable && shelfBooks.some(book => !isUnavailableSavedDraft(book, user.id));
     const pendingSearchMatch = React.useRef<{ id: string; query: string; shelfId: string; view: LibraryView } | null>(null);
     React.useLayoutEffect(() => {
         const pending = pendingSearchMatch.current;
@@ -1486,9 +1487,13 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         match?.focus({ preventScroll: true });
         match?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }, [query, activeShelf.id, activeView, visibleBookCount]);
-    const hasUnavailableSearchMatch = hasSearchQuery && renderedShelfBooks.some(book => isUnavailableSavedDraft(book, user.id));
-    const canJumpToEmptySearch = hasSearchQuery && shelfBooks.length === 0 &&
-        (activeView === 'all' || (!isProgressLoading && !loadError));
+    const hasUnavailableSearchMatch = hasSearchQuery && searchResultsAvailable && renderedShelfBooks.some(book => isUnavailableSavedDraft(book, user.id));
+    const canJumpToEmptySearch = hasSearchQuery && searchResultsAvailable && shelfBooks.length === 0;
+    const canJumpToProgressRecovery = hasSearchQuery && activeView !== 'all' && !isProgressLoading && Boolean(loadError);
+    const searchKeyboardHint = canJumpToProgressRecovery ? 'Press Enter in search to go to the reading progress recovery options.'
+        : hasAvailableSearchMatch ? 'Press Enter or Down Arrow to focus the first available matching story.'
+        : hasUnavailableSearchMatch ? 'Press Enter or Down Arrow to go to the first matching saved story. It is currently unavailable to read.'
+        : canJumpToEmptySearch ? 'Press Enter in search to go to the results message.' : '';
     const rememberShelfStory = (event: React.MouseEvent<HTMLDivElement>) => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-library-story], a[data-library-open-story]') : null;
@@ -1749,7 +1754,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                             }
                         }
                         const unavailable = libraryBookListRef.current?.querySelector<HTMLElement>('[data-library-unavailable-title]');
-                        const target = first ?? unavailable ?? (event.key === 'Enter' && canJumpToEmptySearch ? shelfResultsHeading.current : null);
+                        const target = first ?? unavailable ?? (event.key === 'Enter' && (canJumpToEmptySearch || canJumpToProgressRecovery) ? shelfResultsHeading.current : null);
                         if (target) {
                             event.preventDefault();
                             target.focus({ preventScroll: true });
@@ -1763,7 +1768,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     if (event.repeat) return;
                     if (librarySearchPasteWarning) setLibrarySearchPasteWarning(false);
                     else clearLibrarySearch();
-                }} aria-describedby={[reviewingSelection && 'library-review-search-hint', librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', (hasAvailableSearchMatch || hasUnavailableSearchMatch || canJumpToEmptySearch) && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search library" aria-label="Search library" />
+                }} aria-describedby={[reviewingSelection && 'library-review-search-hint', librarySearchPasteWarning && 'library-search-paste-warning', hasSearchQuery && 'library-story-search-scope', searchKeyboardHint && 'library-search-keyboard-help'].filter(Boolean).join(' ') || undefined} placeholder="Search library" aria-label="Search library" />
                     {(composingQuery ?? query) && <button type="button" aria-label="Clear library search" title="Clear library search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-white/10" onClick={() => {
                         clearLibrarySearch();
                         bookSearchInputRef.current?.focus();
@@ -1776,7 +1781,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 {hasSearchQuery && <p id="library-story-search-scope" className="mb-3 text-sm text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">
                     Searching {activeShelf.id === 'all' ? 'all shelves' : <>the shelf <bdi dir="auto">{activeShelf.name}</bdi></>} · {searchViewLabel[activeView]} view
                 </p>}
-                {(hasAvailableSearchMatch || hasUnavailableSearchMatch || canJumpToEmptySearch) && <p id="library-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{hasAvailableSearchMatch ? 'Press Enter or Down Arrow to focus the first available matching story.' : hasUnavailableSearchMatch ? 'Press Enter or Down Arrow to go to the first matching saved story. It is currently unavailable to read.' : 'Press Enter in search to go to the results message.'}</p>}
+                {searchKeyboardHint && <p id="library-search-keyboard-help" className="mb-3 text-sm text-text-body dark:text-dark-text-body">{searchKeyboardHint}</p>}
                 {activeShelf && customShelves.some(shelf => shelf.id === activeShelf.id) && <p role="status" className="mb-3 text-sm font-medium [overflow-wrap:anywhere]">Viewing: <bdi>{activeShelf.name}</bdi> · {hasKnownShelfVisibility(activeShelf.visibility) ? `${shelfVisibilityName(activeShelf.visibility)} shelf` : 'Visibility unavailable'}</p>}
                 {hasUnknownSortedProgress && <p className="mb-3 text-sm text-text-body dark:text-dark-text-body">Stories with unknown overall progress are listed last.</p>}
                 {progressSortUnavailable && <p id="library-progress-sort-status" className="mb-3 text-sm [overflow-wrap:anywhere] max-[185px]:text-xs text-text-body dark:text-dark-text-body">
@@ -1906,7 +1911,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                     </p>}
                     {isProgressLoading && (activeView === 'all' || reviewingSelection) && <p role="status" className="mb-3 text-sm text-text-body dark:text-dark-text-body">Your saved stories are available while we check your reading place.</p>}
                     {!reviewingSelection && isProgressLoading && activeView !== 'all' ? <div className="ww-library-progress-loading" role="status"><span />Loading your reading place…</div> : !reviewingSelection && loadError && activeView !== 'all' ? <section className="ww-library-empty-v2 ww-library-progress-recovery-v2">
-                        <div><span className="ww-page-eyebrow">Reading progress unavailable</span><h2>This reading view couldn’t load.</h2><p>Your library stories are still available. Try loading your progress again, or browse all stories without progress filters.</p><div className="flex flex-wrap gap-2"><button ref={filteredProgressRetryButton} type="button" onClick={event => retryLibraryProgress(event, true)}>Retry loading progress</button><button type="button" onClick={event => {
+                        <div><span className="ww-page-eyebrow">Reading progress unavailable</span><h2 ref={shelfResultsHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">This reading view couldn’t load.</h2><p>Your library stories are still available. Try loading your progress again, or browse all stories without progress filters.</p><div className="flex flex-wrap gap-2"><button ref={filteredProgressRetryButton} type="button" onClick={event => retryLibraryProgress(event, true)}>Retry loading progress</button><button type="button" onClick={event => {
                             if (event.detail === 0 && document.activeElement === event.currentTarget) pendingShelfRecoveryFocus.current = { shelfId: activeShelf.id, query };
                             chooseView('all');
                         }}>Show all stories</button></div></div>
