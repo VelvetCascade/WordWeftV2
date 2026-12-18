@@ -184,7 +184,7 @@ export const WorldBuildingSidebar:React.FC<WorldBuildingSidebarProps>=({bookId,o
                 {activeTab==='notes'&&<NoteList key={`notes:${bookId}`} bookId={bookId} ownerId={ownerId} chapterId={chapterId} chapterTitle={chapterTitle} initialScope={chapterNotes?'chapter':'story'} onScopeChange={scope=>setChapterNotes(scope==='chapter')} compact/>}
 
             </>:<>
-                {activeTab==='notes'&&<div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={!chapterNotes} onClick={()=>{setChapterNotes(false);clearGuideSearch();}}>Story-wide notes</button>{chapterId&&chapterId!=='new'&&<button aria-pressed={chapterNotes} onClick={()=>{setChapterNotes(true);clearGuideSearch();}}>This chapter</button>}</div>}
+                {activeTab==='notes'&&<div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={!chapterNotes} onClick={()=>{if(!chapterNotes)return;setChapterNotes(false);clearGuideSearch();}}>Story-wide notes</button>{chapterId&&chapterId!=='new'&&<button aria-pressed={chapterNotes} onClick={()=>{if(chapterNotes)return;setChapterNotes(true);clearGuideSearch();}}>This chapter</button>}</div>}
                 <div className="ww-planning-controls"><label htmlFor={`${prefix}-search`}>Search {activeTab}<input ref={guideSearch} id={`${prefix}-search`} type="search" dir="auto" className="text-start" value={compositionDraft??query} placeholder={activeTab==='characters'?'Name, alias, or detail':activeTab==='scenes'?'Scene, chapter, or character':'Title or content'}
                     onKeyDown={event=>{
                         if(event.key!=='Enter'||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||

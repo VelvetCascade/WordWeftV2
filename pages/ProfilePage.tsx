@@ -236,7 +236,7 @@ export const ProfilePage: React.FC<{ user: User; onOwnUnfollow?: (targetId: stri
     const rawBio = typeof user.bio === 'string' ? user.bio.trim() : '';
     const bio = /<(?:\/?[a-z][a-z0-9:-]*(?:\s[^>]*|\/)?|!--[^>]*)>/i.test(rawBio)
         ? manuscriptPlainText(rawBio) : decodeDisplayEntities(rawBio);
-    const profileLocation = typeof user.location === 'string' ? user.location.trim() : '';
+    const profileLocation = typeof user.location === 'string' ? decodeDisplayEntities(user.location).trim() : '';
     const twitterLink = profileSocialLink('twitter', user.socials?.twitter);
     const instagramLink = profileSocialLink('instagram', user.socials?.instagram);
     const threadsLink = profileSocialLink('threads', user.socials?.threads);

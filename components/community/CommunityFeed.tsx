@@ -23,6 +23,9 @@ const findReturnedPostLink = (element: HTMLDivElement | null, opened: { href: st
   const warningButton = card?.querySelector<HTMLButtonElement>('.community-warning-gate button[aria-expanded="false"]');
   return link ?? menuButton ?? warningButton;
 };
+// Saved IDs and per-card flags are read separately; an explicit false
+// means a save disappeared after the server assembled this page.
+const matchesSavedMode = (post: CommunityPost, mode: FeedQuery['mode']) => mode !== 'saved' || post.saved !== false;
 const readableFeedCursor = (cursor: unknown): string | null => typeof cursor === 'string' && cursor.trim() ? cursor : null;
 const readableFeedItems = (items: CommunityPost[], canContinue = false) => {
   if (!Array.isArray(items)) throw new Error('The conversations in this feed could not be read.');
@@ -226,14 +229,14 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         // Fresh conversations can move a visited discussion past the pages
         // restored by Back. Check one extra page only for that destination.
         if (postHref && count < MAX_RESTORED_COMMUNITY_PAGES && next && !seenCursors.has(next) &&
-            !items.some(post => encodeURIComponent(post.id) === postHref)) {
+            !items.some(post => matchesSavedMode(post, mode) && encodeURIComponent(post.id) === postHref)) {
           const nextPage = next;
           try {
             const result = await api.getFeed({ mode, circle, authorId, type, cursor: nextPage }, controller.signal);
             if (controller.signal.aborted) return;
             const { readable, incomplete } = readableFeedItems(result.items);
             const nextAfter = readableFeedCursor(result.nextCursor);
-            if (readable.some(post => encodeURIComponent(post.id) === postHref) && nextAfter !== nextPage && (nextAfter === null || !seenCursors.has(nextAfter))) {
+            if (readable.some(post => matchesSavedMode(post, mode) && encodeURIComponent(post.id) === postHref) && nextAfter !== nextPage && (nextAfter === null || !seenCursors.has(nextAfter))) {
               if (incomplete) setIncompleteFeed(true);
               items = mergeById(items, readable);
               seenCursors.add(nextPage);
@@ -249,7 +252,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
           // No page could be replayed. A retry of this view still needs its saved depth.
           if (!journeyKey || saved?.key !== journeyKey || count > 0) restoration.current = null;
           loadedPages.current = count;
-          setPosts(items);
+          setPosts(items.filter(post => matchesSavedMode(post, mode)));
           const repeated = next !== null && seenCursors.has(next);
           loadedCursors.current = seenCursors;
           setCursor(repeated ? null : next);
@@ -274,7 +277,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         const { readable, incomplete } = readableFeedItems(page.items, canContinue);
         const pageItems = mode === 'saved' ? readable.filter(post => !confirmedRemovals.current.has(post.id)) : readable;
         const previousIds = new Set(renderedPosts.current.map(existing => existing.id));
-        const newCount = new Set(pageItems.filter(post => !previousIds.has(post.id)).map(post => post.id)).size;
+        const newCount = new Set(pageItems.filter(post => matchesSavedMode(post, mode) && !previousIds.has(post.id)).map(post => post.id)).size;
         const hasNewPosts = newCount > 0;
         if (incomplete && !nextCursor && !hasNewPosts && renderedPosts.current.length > 0) {
           // An unreadable final response cannot establish the end of this feed.
@@ -296,7 +299,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         } else if (keyboardTrigger && (hasNewPosts || reachedEnd || becameEmpty)) {
           pendingMoreFocus.current = { index: hasNewPosts ? renderedPosts.current.length : null, trigger: keyboardTrigger, generation: current };
         }
-        setPosts(previous => mergeById(previous, pageItems));
+        setPosts(previous => mergeById(previous, pageItems).filter(post => matchesSavedMode(post, mode)));
         // Keep this page available for an explicit retry without discarding its readable posts.
         setCursor(repeatedCursor ? cursor : nextCursor);
         setError(repeatedCursor ? 'WordWeft could not confirm another page. The conversations loaded so far are still here.' : '');

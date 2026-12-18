@@ -271,11 +271,15 @@ const App: React.FC = () => {
     setCurrentUser(current => {
       if (accountUpdateEpoch !== sessionEpoch.current || !sessionAuthenticated.current || !current
           || current.id !== currentUser?.id || !Array.isArray(current.following) || current.following.includes(targetId) === following) return current;
+      const nextFollowing = following ? [...current.following, targetId] : current.following.filter(id => id !== targetId);
+      // Confirming the same state can repair incomplete IDs without adding or
+      // subtracting a follow that was already reflected in the reported total.
+      if (priorConfirmed === following) return { ...current, following: nextFollowing };
       const previousCount = confirmedFollowingCount(current.followingCount) ?? current.following.length;
       const nextCount = Math.max(0, previousCount + (following ? 1 : -1));
       return {
         ...current,
-        following: following ? [...current.following, targetId] : current.following.filter(id => id !== targetId),
+        following: nextFollowing,
         followingCount: Number.isSafeInteger(nextCount) ? nextCount : undefined,
       };
     });

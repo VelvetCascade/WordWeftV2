@@ -543,7 +543,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
             setFollowReceipt(confirmed ? 'confirmed-following' : 'confirmed-not-following');
             setFollowNeedsCheck(false);
             setFollowError('');
-            onFollowingChange?.(author.id, confirmed);
+            onFollowingChange?.(author.id, confirmed, author.isFollowing);
             if (keyboard && document.activeElement === trigger) requestAnimationFrame(() => {
                 if (currentFollowScope.current === followScope && document.activeElement === document.body) authorFollowButton.current?.focus();
             });
@@ -777,7 +777,7 @@ export const AuthorPage: React.FC<{ authorId: string; currentUser?: User | null;
     const hasFavoriteGenres = favoriteGenres.length > 0;
     const website = profileWebsiteLink(author.website);
     const websiteLabel = website && (website.label.length > 64 ? new URL(website.href).host : website.label);
-    const profileLocation = typeof author.location === 'string' ? author.location.trim() : '';
+    const profileLocation = typeof author.location === 'string' ? decodeDisplayEntities(author.location).trim() : '';
     const twitterLink = profileSocialLink('twitter', author.socials?.twitter);
     const instagramLink = profileSocialLink('instagram', author.socials?.instagram);
     const threadsLink = profileSocialLink('threads', author.socials?.threads);
