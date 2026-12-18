@@ -1062,8 +1062,22 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
     shelfPositions.current.clear();
   }, [viewerId]);
   useLayoutEffect(() => {
-    if (!selectedShelf) return;
-    shelfScroller.current?.scrollTo({ left: shelfPositions.current.get(selectedShelf) ?? 0, behavior: 'instant' });
+    const rail = shelfScroller.current;
+    if (!selectedShelf || !rail) return;
+    const saved = readHistoryState().wordWeftHomeShelf;
+    const savedLeft = isCurrentHistoryTraversal() && saved?.path === window.location.pathname + window.location.search
+      && saved.viewerId === viewerId && saved.genre === selectedShelf && Number.isFinite(saved.left) ? saved.left : 0;
+    rail.scrollTo({ left: shelfPositions.current.get(selectedShelf) ?? savedLeft, behavior: 'instant' });
+  }, [selectedShelf, viewerId, genreShelvesLoading]);
+  useEffect(() => {
+    const rememberShelfPosition = () => {
+      const rail = shelfScroller.current;
+      if (!selectedShelf || !rail) return;
+      const path = window.location.pathname + window.location.search;
+      updateHistoryState({ wordWeftHomeShelf: { path, viewerId, genre: selectedShelf, left: rail.scrollLeft } });
+    };
+    window.addEventListener('wordweft:before-navigation', rememberShelfPosition);
+    return () => window.removeEventListener('wordweft:before-navigation', rememberShelfPosition);
   }, [selectedShelf, viewerId]);
   const rememberShelfStory = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

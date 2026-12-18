@@ -148,6 +148,17 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
         try { validatedReleaseTime(); }
         catch (reason) { timeWindowHint = reason instanceof Error ? reason.message : 'Choose a time within the release window.'; }
     }
+    const otherOccurrence = selectedOccurrence === 'first' ? 'second' : 'first';
+    const otherReleaseInstant = repeated?.[otherOccurrence];
+    let canSwitchReleaseOccurrence = false;
+    if (timeWindowHint && otherReleaseInstant && !(sameWallTime && otherOccurrence === savedOccurrence)) {
+        try {
+            toUtcSchedule(otherReleaseInstant.toISOString());
+            canSwitchReleaseOccurrence = true;
+        } catch {
+            // The alternate occurrence isn't usable; let the writer choose a new time.
+        }
+    }
     const blockedTimeFeedbackId = timeError ? 'chapter-release-time-error'
         : timeWindowHint ? 'chapter-release-window-hint'
         : nonexistentTime ? 'chapter-release-nonexistent-time' : null;
@@ -273,11 +284,11 @@ export const ScheduleChapterDialog: React.FC<ScheduleChapterDialogProps> = ({
                 {isSubmitting && <p id="chapter-schedule-busy" role="status" className="text-sm">Waiting for WordWeft to confirm the schedule.</p>}
                 {error && <div id="chapter-schedule-save-error" dir="auto" className="ww-schedule-error text-start [overflow-wrap:anywhere]" role="alert">{error}{errorDetail && <span dir="auto" className="mt-1 block text-start">{errorDetail}</span>}</div>}
                 {!isSubmitting && blockedTimeFeedbackId && <button type="button" className="min-h-11 rounded-sm text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-describedby={blockedTimeFeedbackId} onClick={() => {
-                    const field = timeInput.current;
+                    const field = canSwitchReleaseOccurrence ? occurrenceInput.current : timeInput.current;
                     const pane = field?.closest('form');
                     field?.focus({ preventScroll: true });
                     if (field && pane) revealPlanningFieldFeedback(field, blockedTimeFeedbackId, { element: pane });
-                }}>Change the release time to continue</button>}
+                }}>{canSwitchReleaseOccurrence ? 'Choose a different occurrence' : 'Change the release time to continue'}</button>}
                 <div className="ww-schedule-actions">
                     <button type="button" onClick={onClose} disabled={isSubmitting}>Keep editing</button>
                     <button ref={scheduleAction} type="submit" aria-describedby={isSubmitting ? "chapter-schedule-busy" : blockedTimeFeedbackId ?? (releaseSummary && !releaseSummary.blockedReason && !confirmed && !unchangedReleaseTime ? "chapter-release-confirm-hint" : error ? "chapter-schedule-save-error" : undefined)} disabled={unchangedReleaseTime || !!blockedTimeFeedbackId || !!releaseSummary && (!confirmed || !!releaseSummary.blockedReason)} aria-disabled={isSubmitting || undefined} aria-busy={isSubmitting || undefined} className="aria-disabled:cursor-wait aria-disabled:opacity-70">{isSubmitting ? (isRescheduling ? 'Updating schedule…' : 'Scheduling…') : (isRescheduling ? 'Save new release time' : 'Schedule chapter')}</button>
