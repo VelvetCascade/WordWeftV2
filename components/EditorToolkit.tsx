@@ -174,7 +174,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
                         requestAnimationFrame(() => { if (!editor.isDestroyed) editor.commands.focus(); });
                     }}>Back to manuscript</button></div>
                 </> : <>
-                <p>{kind === 'link' ? (editingLink ? 'Link the selected words. Leave the address empty to remove the existing link.' : 'Enter an address to link the selected words.') : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
+                <p>{kind === 'link' ? (editingLink ? 'Link the selected words. Leave the address empty to remove the existing link.' : 'Enter an address to link the selected words.') : editingNote ? 'Update this note in place. The surrounding words stay unchanged.' : selection.current.from === selection.current.to ? 'Your note appears at the writing cursor and opens when a reader selects its marker.' : 'Your note appears after the selected words and opens when a reader selects its marker.'}</p>
                 <form onSubmit={submit}>
                     <label htmlFor={`${id}-value`}>{kind === 'link' ? 'Web address' : 'Note text'}</label>
                     {kind === 'link' ? <input id={`${id}-value`} data-dialog-focus value={value} onChange={event => updateValue(event.target.value)} placeholder="https://example.com" inputMode="url" autoComplete="url" aria-describedby={error ? `${id}-error` : undefined} aria-invalid={feedback?.kind === 'input'} />

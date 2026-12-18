@@ -1587,7 +1587,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const scheduleBlockingIndex = book.chapters.slice(0, chapterNumber - 1).findIndex(item => item.status !== 'published');
     const scheduleBlockingChapter = book.chapters[scheduleBlockingIndex];
     const scheduleBlockingNumber = scheduleBlockingIndex + 1;
-    const scheduleBlockingTitle = typeof scheduleBlockingChapter?.title === 'string' ? scheduleBlockingChapter.title.trim() : '';
+    const scheduleBlockingTitle = typeof scheduleBlockingChapter?.title === 'string' ? decodeDisplayEntities(scheduleBlockingChapter.title).trim() : '';
     const scheduleBlockingNumberLabel = scheduleBlockingNumber.toLocaleString();
     const scheduleBlockingLabel = scheduleBlockingTitle ? `Chapter ${scheduleBlockingNumberLabel}: ${scheduleBlockingTitle}` : `Chapter ${scheduleBlockingNumberLabel}`;
     const scheduleBlockingStatusUnknown = !!scheduleBlockingChapter && scheduleBlockingChapter.status !== 'draft' && scheduleBlockingChapter.status !== 'scheduled';

@@ -228,7 +228,11 @@ const StarRatingInput: React.FC<{ rating: number; setRating: (r: number) => void
                         role="radio"
                         tabIndex={starValue === (rating || 1) ? 0 : -1}
                         disabled={disabled}
-                        onClick={event => { setRating(starValue); showSelection(event.currentTarget); }}
+                        onClick={event => {
+                            if (event.detail === 0) setHoverRating(0);
+                            setRating(starValue);
+                            showSelection(event.currentTarget);
+                        }}
                         onKeyDown={event => {
                             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                             const next = event.key === 'Home' ? 1 : event.key === 'End' ? 5

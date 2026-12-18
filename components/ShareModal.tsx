@@ -522,6 +522,12 @@ async function drawStoryPoster(
 const quoteCredit = (value: unknown) => typeof value === 'string'
     ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : '';
 
+const quoteCardCreditDetails = (book: Book, chapter?: Book['chapters'][0]) => ({
+    story: quoteCredit(publicBookTitle(book)) || 'Untitled story',
+    chapter: chapter ? quoteCredit(chapter.title) || 'Untitled chapter' : null,
+    author: quoteCredit(book.author?.name) || 'Unknown Author',
+});
+
 async function drawQuoteCard(
     canvas: HTMLCanvasElement,
     quoteText: string,
@@ -624,14 +630,14 @@ async function drawQuoteCard(
         ctx.restore();
         return { lines: visible, font: font(), spacing, color, direction };
     };
-    const storyTitle = quoteCredit(publicBookTitle(book)) || 'Untitled story';
-    const credits = chapter ? [
-        measureCredit(quoteCredit(chapter.title) || 'Untitled chapter', 600, 32, 42, t.subtext),
-        measureCredit(`from "${storyTitle}"`, 500, 28, 38, t.subtext),
+    const source = quoteCardCreditDetails(book, chapter);
+    const credits = source.chapter ? [
+        measureCredit(source.chapter, 600, 32, 42, t.subtext),
+        measureCredit(`from "${source.story}"`, 500, 28, 38, t.subtext),
     ] : [
-        measureCredit(storyTitle, 600, 34, 42, t.text),
+        measureCredit(source.story, 600, 34, 42, t.text),
     ];
-    credits.push(measureCredit(`by ${quoteCredit(book.author?.name) || 'Unknown Author'}`, 500, 28, 35, t.subtext));
+    credits.push(measureCredit(`by ${source.author}`, 500, 28, 35, t.subtext));
 
     const footerTop = H - 84;
     const dividerGap = 44;
@@ -849,6 +855,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     };
 
     const shareText = getShareText();
+    const quoteSource = quoteText && activeTab === 'quote' ? quoteCardCreditDetails(book, chapter) : null;
 
     // Reset state on open
     useEffect(() => {
@@ -1240,6 +1247,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             <details className="mb-4 w-full rounded-xl border border-border px-3 py-2 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
                                 <summary className="min-h-11 cursor-pointer content-center py-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Read selected passage</summary>
                                 <blockquote dir="auto" className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{quoteText}</blockquote>
+                                {quoteSource && <p data-quote-text-credits className="mt-3 border-t border-border pt-2 text-left [overflow-wrap:anywhere] dark:border-dark-border">
+                                    {quoteSource.chapter && <>Chapter: <bdi dir="auto">{quoteSource.chapter}</bdi><br /></>}
+                                    Story: <bdi dir="auto">{quoteSource.story}</bdi><br />
+                                    Author: <bdi dir="auto">{quoteSource.author}</bdi>
+                                </p>}
                             </details>
 
                             {quoteCardTruncated && <p role="status" className="mb-3 w-full rounded-lg border border-border p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">This quote is shortened on the card. Select a shorter passage to include it all.</p>}

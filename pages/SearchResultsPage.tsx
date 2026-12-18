@@ -947,8 +947,23 @@ function searchMatchRanges(value: string, query: string): Array<{ start: number;
     return matches;
 }
 
-function highlightBookSearchMatch(value: string, query: string) {
-    const matches = searchMatchRanges(value, query);
+function highlightBookSearchMatch(value: string, query: string, matchTitleWords = false) {
+    let matches = searchMatchRanges(value, query);
+    const term = query.trim();
+    // The catalogue can match individual words in any order. If the full
+    // phrase is absent, mark only whole, literal query words in story titles.
+    if (matchTitleWords && !matches.length && term.length <= 90) {
+        const words = term.split(/\s+/u);
+        if (words.length > 1 && words.every(word => /^[\p{L}\p{M}\p{N}]+(?:['’‐‑-][\p{L}\p{M}\p{N}]+)*$/u.test(word))) {
+            const candidates = [...new Set(words)].filter(word => word.length >= 2)
+                .flatMap(word => searchMatchRanges(value, word))
+                .filter(({ start, end }) => !/[\p{L}\p{M}\p{N}]$/u.test(value.slice(0, start))
+                    && !/^[\p{L}\p{M}\p{N}]/u.test(value.slice(end)))
+                .sort((a, b) => a.start - b.start || b.end - a.end);
+            matches = candidates.filter(({ start }, index) => !candidates
+                .slice(0, index).some(previous => previous.end > start));
+        }
+    }
     if (!matches.length) return value;
     const pieces: React.ReactNode[] = [];
     let after = 0;
@@ -1024,7 +1039,7 @@ const BookResultCard: React.FC<{ book: SearchBookResult; index: number; query: s
             </div>
         </div>
         <div className="search-book-card-info">
-            <h3 dir="auto" className="search-book-card-title text-start">{highlightBookSearchMatch(title, query)}</h3>
+            <h3 dir="auto" className="search-book-card-title text-start">{highlightBookSearchMatch(title, query, true)}</h3>
             <p className="search-book-card-author [overflow-wrap:anywhere]">
                 {authorName ? <>by <bdi dir="auto">{authorName}</bdi></> : 'Author unavailable'}
             </p>
