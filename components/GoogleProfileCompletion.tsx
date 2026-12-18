@@ -85,9 +85,13 @@ export function GoogleProfileCompletion({ user, onComplete, onCancel }: GooglePr
 
         const birthDate = new Date(`${birthday}T00:00:00`);
         const today = new Date();
-        const minimumAgeDate = new Date(today.getFullYear() - 13, today.getMonth(), today.getDate());
-        if (!birthday || !Number.isFinite(birthDate.getTime()) || birthDate > minimumAgeDate) {
-            setBirthdayError('You must be at least 13. Check your birth year.');
+        const birthdayHasPassed = today.getMonth() > birthDate.getMonth()
+            || (today.getMonth() === birthDate.getMonth() && today.getDate() >= birthDate.getDate());
+        const age = today.getFullYear() - birthDate.getFullYear() - (birthdayHasPassed ? 0 : 1);
+        if (!birthday || !Number.isFinite(age) || age < 13 || age > 100) {
+            setBirthdayError(age > 100
+                ? 'This form accepts ages 13 through 100. Double-check your birth year.'
+                : 'You must be at least 13. Check your birth year.');
             requestAnimationFrame(() => {
                 birthdayGroup.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
                 birthdayGroup.current?.querySelector<HTMLSelectElement>('select[id$="-year"]')?.focus({ preventScroll: true });
