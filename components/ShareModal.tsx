@@ -1248,7 +1248,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             </div>
 
                             <details className="mb-4 w-full rounded-xl border border-border px-3 py-2 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
-                                <summary className="min-h-11 cursor-pointer content-center py-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Read selected passage</summary>
+                                <summary onClick={revealShareMessage} className="min-h-11 cursor-pointer content-center py-1 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Read selected passage</summary>
                                 <blockquote dir="auto" className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{quoteText}</blockquote>
                                 {quoteSource && <p data-quote-text-credits className="mt-3 border-t border-border pt-2 text-left [overflow-wrap:anywhere] dark:border-dark-border">
                                     {quoteSource.chapter && <>Chapter: <bdi dir="auto">{quoteSource.chapter}</bdi><br /></>}

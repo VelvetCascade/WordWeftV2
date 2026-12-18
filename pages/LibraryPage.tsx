@@ -554,6 +554,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
         setLoadAttempt(attempt => attempt + 1);
     };
     const [isCreateShelfOpen, setIsCreateShelfOpen] = useState(false);
+    const createShelfBackdropPress = React.useRef(false);
     const [newShelfName, setNewShelfName] = useState('');
     const [isCreatingShelf, setIsCreatingShelf] = useState(false);
     const createShelfInFlight = React.useRef(false);
@@ -1141,6 +1142,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     };
 
     const openCreateShelf = () => {
+        createShelfBackdropPress.current = false;
         setCreatedShelf(null);
         setEarlierShelfReceipt(null);
         setNewShelfName('');
@@ -1958,7 +1960,18 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
                 </div>
             </div>
 
-            {isCreateShelfOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !isCreatingShelf) setIsCreateShelfOpen(false); }}><div ref={createShelfDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-shelf-title" onKeyDown={event => {
+            {isCreateShelfOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onPointerDown={event => { createShelfBackdropPress.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget; }}
+                onPointerUp={event => {
+                    if (event.target !== event.currentTarget || document.elementFromPoint(event.clientX, event.clientY) !== event.currentTarget) {
+                        createShelfBackdropPress.current = false;
+                    }
+                }}
+                onPointerCancel={() => { createShelfBackdropPress.current = false; }}
+                onClick={event => {
+                    const pressedBackdrop = createShelfBackdropPress.current;
+                    createShelfBackdropPress.current = false;
+                    if (pressedBackdrop && event.target === event.currentTarget && !isCreatingShelf) setIsCreateShelfOpen(false);
+                }}><div ref={createShelfDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="create-shelf-title" onKeyDown={event => {
                 if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
                     || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (!shelfNamePasteTooLong && !event.repeat)) return;
                 event.preventDefault();

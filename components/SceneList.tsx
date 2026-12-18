@@ -228,6 +228,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const [positionError, setPositionError] = useState('');
     const positionRef = useRef<HTMLInputElement>(null);
     const [success, setSuccess] = useState('');
+    const [savedReceiptSceneId, setSavedReceiptSceneId] = useState<string | null>(null);
     const sceneSaveReceipt = useRef<HTMLParagraphElement>(null);
     const pendingSceneSaveFocus = useRef<HTMLButtonElement | null>(null);
     useLayoutEffect(() => {
@@ -275,7 +276,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
                 return editing === 'new' ? [...records, saved] : records.map(scene => scene?.id === saved.id ? saved : scene);
             });
             pendingSceneSaveFocus.current = keyboardTrigger;
-            clear(); setEditing(null); setSuccess(`${draft.kind==='EVENT'?'Event':'Scene'} saved online.`); notifyPlanningUpdated(bookId);
+            clear(); setEditing(null); setSavedReceiptSceneId(saved.id); setSuccess(`${draft.kind==='EVENT'?'Event':'Scene'} saved online.`); notifyPlanningUpdated(bookId);
         } catch(failure) {
             saveErrorOrigin.current = keyboardTrigger;
             setSaveError(failure instanceof Error ? failure.message : 'The scene could not be saved. Your draft is kept here.');
@@ -294,6 +295,9 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
     const newChapterScope = newChapter ? `:chapter:${encodeURIComponent(newChapter)}` : '';
     const newDraftJourney = `${newKind === 'EVENT' ? 'new:event' : 'new'}${newChapterScope}`;
     const visibleScenes=filterPlanningScenes(scenes,query,chapterFilter,characterFilter,chapters,characters);
+    const savedHiddenByFilters = view === 'list' && !!success && !loading && !loadError && !!savedReceiptSceneId
+        && scenes.some(scene => scene.id === savedReceiptSceneId)
+        && !visibleScenes.some(scene => scene.id === savedReceiptSceneId);
     const filteredChapterIds = query.trim() || chapterFilter || characterFilter
         ? new Set([
             ...scenes.flatMap(scene => scene.chapterId ? [scene.chapterId] : []),
@@ -374,7 +378,7 @@ export const SceneList: React.FC<SceneListProps> = ({ bookId, ownerId, chapters 
             <button type="button" className="min-h-11 focus-visible:outline focus-visible:outline-2" aria-describedby={`${prefix}-partial-scenes`}
                 aria-disabled={loading||undefined} aria-busy={loading||undefined} onClick={retryMissingScenes}>Retry missing scenes</button>
         </div>}
-        {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p ref={sceneSaveReceipt} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{success}</p>}
+        {error && <p role="alert" className="ww-studio-alert">{error}</p>}{success && <p ref={sceneSaveReceipt} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2" role="status">{success}{savedHiddenByFilters && " It doesn’t match your current filters."}</p>}{savedHiddenByFilters && <button type="button" className="min-h-11 rounded-sm px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={clearPlanningFilters}>Clear filters to see it</button>}
         {editing && <PlanningDraftForm onDraftDiscard={() => setPositionError('')} disabled={busyAction==='save'} renderActions={(draft, _update, clear) => <div className="ww-planning-actions">
             {saveError && <p id={`${prefix}-save-error`} role="alert" dir="auto" className="ww-studio-alert basis-full [overflow-wrap:anywhere]">{saveError}</p>}
             {!draft.title.trim() && !busyAction && <button type="button" className="min-h-11 underline focus-visible:outline focus-visible:outline-2" onClick={() => {
