@@ -350,7 +350,11 @@ export const ReaderPassageTools: React.FC<{
     const firstMatch = activeFindPage * FIND_PAGE_SIZE;
     const lastMatch = Math.min(firstMatch + FIND_PAGE_SIZE, matches.length);
     useEffect(() => { setFindPage(0); resetQueryComposition(); }, [chapterId]);
-    useEffect(() => { if (!open) resetQueryComposition(); }, [open]);
+    useEffect(() => {
+        if (open) return;
+        resetQueryComposition();
+        setQueryPasteWarning(false);
+    }, [open]);
     useEffect(() => { if (findResultsRef.current) findResultsRef.current.scrollTop = 0; }, [query, activeFindPage]);
     useLayoutEffect(() => {
         const request = pendingFindPage.current;

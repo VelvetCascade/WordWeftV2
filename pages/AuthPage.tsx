@@ -1201,7 +1201,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                             </>
                         )}
 
-                        {view !== 'login' && view !== 'forgot' && error && <p ref={authFormErrorNotice} id="ww-auth-form-error" role="alert" dir="auto" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>}
+                        {view !== 'login' && view !== 'forgot' && error && <div>
+                            <p ref={authFormErrorNotice} id="ww-auth-form-error" role="alert" dir="auto" className="ww-account-message error text-center text-xs text-danger font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{error}</p>
+                            {view === 'signup' && duplicateSignupEmail.current?.message === error && <button type="button"
+                                aria-describedby="ww-auth-form-error"
+                                className="mx-auto flex !min-h-[44px] items-center rounded px-2 text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                                onClick={event => {
+                                    if (event.detail === 0) focusAuthEntry.current = 'login';
+                                    else revealAuthEntry.current = 'login';
+                                    resetForm('login');
+                                }}>Sign in with this email</button>}
+                        </div>}
                         {(view === 'forgot' ? resetRequested : view !== 'otp' && Boolean(successMsg)) && <p id={view === 'forgot' ? 'reset-request-receipt' : undefined} role="status" className="ww-account-message success text-center text-xs text-success font-sans pt-2 leading-tight font-semibold [overflow-wrap:anywhere]">{view === 'forgot' ? <>If an account uses <bdi dir="ltr">{resetRequestedEmail}</bdi>, a reset link is on its way. Check your inbox and spam folder.</> : successMsg}</p>}
 
                         <button type="submit" aria-describedby={error ? "ww-auth-form-error" : undefined} onClick={event => { keyboardSubmit.current = event.detail === 0; }} disabled={isLoading || (view === 'otp' && (resendingOtp || otp.length !== 6)) || (view === 'forgot' && resetCooldown > 0)} className="w-full bg-accent text-white font-sans font-semibold h-12 rounded-xl hover:bg-primary transition-transform hover:scale-105 duration-300 shadow-lg !mt-6 disabled:bg-gray-400 disabled:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">

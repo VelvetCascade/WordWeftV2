@@ -1032,8 +1032,13 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         for (const story of stories ?? (Array.isArray(event.stories) ? event.stories.filter(hasEventStoryId).map(cleanEventStoryId) : [])) {
                             const first = storiesById.get(story.bookId);
                             if (!first) storiesById.set(story.bookId, story);
-                            else if (!decodeGrowthLabel(first.title) && decodeGrowthLabel(story.title)) {
-                                storiesById.set(story.bookId, { ...first, title: story.title });
+                            else {
+                                const title = decodeGrowthLabel(first.title) ? first.title : story.title;
+                                const authorName = decodeGrowthLabel(first.authorName) ? first.authorName : story.authorName;
+                                const coverUrl = typeof first.coverUrl === 'string' && first.coverUrl.trim() ? first.coverUrl : story.coverUrl;
+                                if (title !== first.title || authorName !== first.authorName || coverUrl !== first.coverUrl) {
+                                    storiesById.set(story.bookId, { ...first, title, authorName, coverUrl });
+                                }
                             }
                         }
                         const shownStories = Array.from(storiesById.values());
