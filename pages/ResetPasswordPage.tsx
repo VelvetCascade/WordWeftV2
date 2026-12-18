@@ -14,7 +14,7 @@ const REUSED_PASSWORD_MESSAGES = new Set([
 ]);
 const PASSWORD_MISMATCH = 'Passwords do not match.';
 const RESET_SUCCESS_RECEIPT = 'Password reset successfully. You can now login.';
-const UNCONFIRMED_RESET = 'WordWeft couldn’t confirm the password update. You can retry, or request a new reset link.';
+const UNCONFIRMED_RESET = 'WordWeft couldn’t confirm the update. Try signing in with your new password. If that doesn’t work, request a fresh reset link.';
 const EXPIRED_RESET_LINK = 'Invalid or expired reset link. Please request a new one.';
 
 interface ResetPasswordPageProps {
@@ -104,12 +104,13 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     const resetConfirmationRef = useRef<HTMLHeadingElement>(null);
     const expiredLinkHeading = useRef<HTMLHeadingElement>(null);
     const expiredLink = error === EXPIRED_RESET_LINK;
+    const unconfirmedReset = error === UNCONFIRMED_RESET;
     useEffect(() => {
         if (success) resetConfirmationRef.current?.focus();
     }, [success]);
     useEffect(() => {
-        if (expiredLink) expiredLinkHeading.current?.focus();
-    }, [expiredLink]);
+        if (expiredLink || unconfirmedReset) expiredLinkHeading.current?.focus();
+    }, [expiredLink, unconfirmedReset]);
     const [passwordReuseError, setPasswordReuseError] = useState(false);
     useLayoutEffect(() => {
         const button = retryButton.current;
@@ -198,7 +199,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (resetInFlight.current || expiredLink) return;
+        if (resetInFlight.current || expiredLink || unconfirmedReset) return;
         setError(null);
         setPasswordReuseError(false);
 
@@ -240,7 +241,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
             const linkExpired = message === EXPIRED_RESET_LINK ||
                 /^(?:this |the )?link (?:has expired|is expired|has already been used)\.?$/i.test(message.trim()) ||
                 /\b(?:invalid|expired)\s+reset\s+(?:link|token)\b|\breset\s+(?:link|token)\s+(?:has\s+expired|is\s+(?:invalid|expired)|(?:(?:has\s+)?(?:already\s+)?been|was)\s+(?:already\s+)?used)\b/i.test(message);
-            if (linkExpired) {
+            if (linkExpired || message === UNCONFIRMED_RESET) {
                 setNewPassword('');
                 setConfirmPassword('');
             }
@@ -273,6 +274,15 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                             <h1 aria-describedby="missing-reset-link-guidance" className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3">Request a password reset link</h1>
                             <p id="missing-reset-link-guidance" className="text-text-body dark:text-dark-text-body mb-6">This page needs the reset link from your email. Open that link, or request a new one below.</p>
                             <a href="/auth?view=forgot" className="v2-button">Request a new reset link</a>
+                        </div>
+                    ) : unconfirmedReset ? (
+                        <div className="text-center py-8">
+                            <h1 ref={expiredLinkHeading} tabIndex={-1} aria-describedby="unconfirmed-reset-guidance" className="text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Password update not confirmed</h1>
+                            <p id="unconfirmed-reset-guidance" className="text-text-body dark:text-dark-text-body mb-6">{UNCONFIRMED_RESET}</p>
+                            <div className="flex flex-wrap items-center justify-center gap-4">
+                                <a href="/auth" className="v2-button min-h-11">Try signing in</a>
+                                <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2">Request a new reset link</a>
+                            </div>
                         </div>
                     ) : expiredLink ? (
                         <div className="text-center py-8">
@@ -423,7 +433,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
                                 {showConfirmationHint && <p ref={confirmationNotice} id="ww-reset-confirmation-hint" role="status" className="mt-2 text-sm text-danger dark:text-red-300">The confirmation doesn’t match your new password yet.</p>}
                                 {confirmationMatches && <p ref={confirmationNotice} id="ww-reset-confirmation-match" role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">Passwords match.</p>}
-                                {visibleError && <p id="ww-reset-error" ref={resetError} role="alert" dir="auto" className="text-center text-xs text-danger dark:text-red-300 font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}{visibleError === UNCONFIRMED_RESET && <> <a href="/auth?view=forgot" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Request a new reset link</a></>}</p>}
+                                {visibleError && <p id="ww-reset-error" ref={resetError} role="alert" dir="auto" className="text-center text-xs text-danger dark:text-red-300 font-sans pt-2 leading-tight [overflow-wrap:anywhere]">{visibleError}</p>}
 
 
                                 <button

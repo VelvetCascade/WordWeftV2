@@ -1,6 +1,6 @@
 import { readHistoryState, updateHistoryState } from '../utils/historyEntryState';
 import { isCurrentHistoryTraversal } from '../utils/navigation';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Bookmark, Compass, Feather, MessageCircle, Plus, Settings2, ShieldCheck, Users } from 'lucide-react';
 import type { User } from '../types';
 import type { Page } from '../App';
@@ -69,6 +69,16 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const [mode, setMode] = useState<FeedMode>('discover');
   const [type, setType] = useState<PostType | ''>(readCommunityFormat);
   const formatPicker = useRef<HTMLSelectElement>(null);
+  const [observedFormats, setObservedFormats] = useState<{ circle: string; viewer: string | undefined; types: PostType[] } | null>(null);
+  const observeCircleFormats = useCallback((types: PostType[]) => {
+    if (!circleSlug) return;
+    const viewer = user?.id;
+    setObservedFormats(previous => {
+      const current = previous?.circle === circleSlug && previous.viewer === viewer ? previous.types : [];
+      if (types.every(type => current.includes(type))) return previous;
+      return { circle: circleSlug, viewer, types: [...new Set([...current, ...types])] };
+    });
+  }, [circleSlug, user?.id]);
   const journeyPathRef = useRef(communityJourneyPath());
   const [composer, setComposer] = useState(false);
   const [publishedPost, setPublishedPost] = useState<{ id: string; circleName?: string } | null>(null);
@@ -326,8 +336,10 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const declaredFormats = Array.isArray(circle?.allowedPostTypes) ? circle.allowedPostTypes : null;
   const confirmedFormats = declaredFormats?.some(value => Object.prototype.hasOwnProperty.call(POST_LABELS, value))
     ? declaredFormats : null;
-  const feedFormatChoices = Object.entries(POST_LABELS).filter(([value]) => !confirmedFormats || confirmedFormats.includes(value as PostType));
-  const visibleFeedType = circleSlug && (!circle || (confirmedFormats && type && !confirmedFormats.includes(type))) ? '' : type;
+  const existingFormats = observedFormats && observedFormats.circle === circleSlug && observedFormats.viewer === viewerId ? observedFormats.types : [];
+  const feedFormatChoices = Object.entries(POST_LABELS).filter(([value]) => !confirmedFormats
+    || confirmedFormats.includes(value as PostType) || existingFormats.includes(value as PostType));
+  const visibleFeedType = circleSlug && (!circle || (type && !feedFormatChoices.some(([value]) => value === type))) ? '' : type;
   const suppliedRules = Array.isArray(circle?.rules) ? circle.rules : [];
   const readableRules = suppliedRules.map((text, index) => ({ text: circleDisplayProse(text), number: index + 1 })).filter(({ text }) => text);
   const fallbackRules = ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.'];
@@ -576,6 +588,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
             <p ref={publishedReceipt} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your post was published{publishedPost.circleName && <> in <bdi dir="auto" className="[overflow-wrap:anywhere]">{publishedPost.circleName}</bdi></>}.</p><a className="community-button" href={`/community/post/${encodeURIComponent(publishedPost.id)}`}>View published post</a>
           </div>}
           <div className="community-feed-heading"><h2>{moderating ? 'Community care' : circleSlug ? 'In this circle' : MODES.find(item => item.mode === mode)?.label}</h2><div>{!moderating && (mode === 'discover' || user) && <label><span className="sr-only">Filter by post format</span><select ref={formatPicker} value={visibleFeedType} disabled={!!circleSlug && !circle} onChange={event => setType(event.target.value as PostType | '')}><option value="">All formats</option>{feedFormatChoices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button ref={interestsButton} className="community-icon-button" title="Community interests" aria-label="Community interests" aria-busy={meLoading} aria-disabled={meLoading || undefined} aria-describedby={meError || retryingInterests ? 'community-interests-load-error' : undefined} onClick={event => { if (!meLoading && requireAuth()) { if (readableSavedInterests(me)) { setInterestsSavedFor(null); setSettings(true); } else if (meError) retryInterests(event.currentTarget); } }}><Settings2 size={18} /></button>{canUseDesk && <button className="community-icon-button" title="Moderation desk" aria-label="Moderation desk" aria-pressed={moderating} onClick={() => changeDesk(!moderating)}><ShieldCheck size={19} /></button>}</div></div>
+          {!moderating && confirmedFormats && existingFormats.some(value => !confirmedFormats.includes(value)) && <p className="community-muted -mt-2 mb-4 text-sm">Filters include older posts. Some formats are no longer available when writing a new post in this circle.</p>}
           {!moderating && confirmedFormats && feedFormatChoices.length === 1 && <p className="community-muted -mt-2 mb-4 text-sm">Post format in this circle: {feedFormatChoices[0][1]}.</p>}
           {(meError || retryingInterests) && <div className="community-error">
             <p id="community-interests-load-error" role={meError ? "alert" : "status"}>{meError || 'Checking community interests…'}</p>
@@ -584,7 +597,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
           </div>}
           {!!viewerId && interestsSavedFor === viewerId && <p ref={interestsReceipt} role="status" tabIndex={-1} className="community-publish-audience focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your community interests were saved.</p>}
           {(error || feedDirectoryRetry) && <CommunityError message={error || 'Checking the circle directory…'} onRetry={retryDirectoryFromFeed} retryPending={loadingCircles} />}
-          {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: visibleFeedType || undefined }} singleCircleFormat={!!confirmedFormats && feedFormatChoices.length === 1} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); setType(''); }} />}
+          {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: visibleFeedType || undefined }} singleCircleFormat={!!confirmedFormats && feedFormatChoices.length === 1} onObservedFormats={observeCircleFormats} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); setType(''); }} />}
         </>}
       </div>
       <aside className="community-right"><div className="community-right-heading"><h2>Around the stories</h2><p>Find company for the writing life.</p></div><section className="community-welcome-note"><p className="community-eyebrow">{circle ? 'IN THIS CIRCLE' : 'CIRCLES TO EXPLORE'}</p><h2 dir="auto" className="text-start [overflow-wrap:anywhere]">{circle ? displayedCircleName || 'Unnamed circle' : 'Your kind of company.'}</h2><p>{circle ? (hasCircleMemberCount(circle.memberCount) ? `${circleMemberLabel(circle.memberCount)} in this circle.` : 'Member count unavailable.') : 'From new releases to the craft of writing. Find a conversation that feels like home.'}</p>{canComposeInContext ? <button className="community-button" onClick={compose}><Plus size={16} /> Start a conversation</button> : <a href="/community" className="community-button">Browse all conversations</a>}</section>

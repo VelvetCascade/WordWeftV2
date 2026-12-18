@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../../api/community';
-import type { CommunityPost, FeedQuery } from '../../types/community';
+import type { CommunityPost, FeedQuery, PostType } from '../../types/community';
 import { communityError, mergeById, POST_LABELS } from '../../utils/community';
 import { CommunityEmpty, CommunityError, CommunityLoading, useCommunitySession } from './CommunityShared';
 import { CommunityPostCard } from './CommunityPostCard';
@@ -43,10 +43,16 @@ const readableFeedItems = (items: CommunityPost[], canContinue = false) => {
   return { readable, incomplete: readable.length < items.length };
 };
 
-export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; onClearFormat?: (keyboard: boolean) => void; singleCircleFormat?: boolean }> = ({ query, refreshKey = 0, onClearFormat, singleCircleFormat }) => {
+export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; onClearFormat?: (keyboard: boolean) => void; singleCircleFormat?: boolean; onObservedFormats?: (formats: PostType[]) => void }> = ({ query, refreshKey = 0, onClearFormat, singleCircleFormat, onObservedFormats }) => {
   const { user, requireAuth } = useCommunitySession();
   const [deletedPost, setDeletedPost] = useState<{ index: number; generation: number } | null>(null);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const reportObservedFormats = (items: CommunityPost[]) => {
+    if (!onObservedFormats || !query.circle) return;
+    const formats = items.filter(post => post.circle.slug === query.circle && post.status === 'ACTIVE'
+      && matchesSavedMode(post, query.mode) && Object.prototype.hasOwnProperty.call(POST_LABELS, post.type)).map(post => post.type);
+    if (formats.length) onObservedFormats([...new Set(formats)]);
+  };
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -269,6 +275,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
           if (!journeyKey || saved?.key !== journeyKey || count > 0) restoration.current = null;
           loadedPages.current = count;
           setPosts(items.filter(post => matchesSavedMode(post, mode)));
+          reportObservedFormats(items);
           const repeated = next !== null && seenCursors.has(next);
           loadedCursors.current = seenCursors;
           setCursor(repeated ? null : next);
@@ -279,7 +286,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     };
     void recover();
     return () => controller.abort();
-  }, [mode, circle, authorId, type, refreshKey, retry, viewerId, restricted, journeyKey]);
+  }, [mode, circle, authorId, type, refreshKey, retry, viewerId, restricted, journeyKey, onObservedFormats]);
   const loadMore = async (keyboardTrigger?: HTMLButtonElement, retrying = false) => {
     if (!cursor || loadingMore) return;
     const current = generation.current;
@@ -318,6 +325,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
           pendingMoreFocus.current = { postKey: firstNewId ? encodeURIComponent(firstNewId) : null, trigger: keyboardTrigger, generation: current };
         }
         setPosts(previous => mergeById(previous, pageItems).filter(post => matchesSavedMode(post, mode)));
+        reportObservedFormats(pageItems);
         // Keep this page available for an explicit retry without discarding its readable posts.
         setCursor(repeatedCursor ? cursor : nextCursor);
         setError(repeatedCursor ? 'WordWeft could not confirm another page. The conversations loaded so far are still here.' : '');

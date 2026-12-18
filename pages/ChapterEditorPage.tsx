@@ -73,7 +73,8 @@ const matureWarnings: ContentWarning[] = ['GORE', 'SEXUAL_CONTENT', 'ABUSE', 'SE
 const editorChapterName = (value: unknown, index: number, unconfirmed: boolean) =>
     (typeof value === 'string' ? decodeDisplayEntities(value).trim() : '') || (unconfirmed ? 'Untitled chapter' : `Chapter ${(index + 1).toLocaleString()}`);
 
-const PREVIEW_PASSAGE_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,hr,pre';
+// UI scroll hints are not authored passages and cannot participate in manuscript offsets.
+const PREVIEW_PASSAGE_SELECTOR = 'p:not(.reader-table-scroll-hint),h1,h2,h3,h4,h5,h6,hr,pre';
 
 const chapterWordCountLabel = (wordCount: number) => `${wordCount.toLocaleString()} ${wordCount === 1 ? 'word' : 'words'}`;
 
