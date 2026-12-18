@@ -778,7 +778,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                             </button>}
                             {cardDownloadMessage === 'requested' && <p ref={cardDownloadNotice} id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
                             {cardDownloadMessage === 'error' && <p ref={cardDownloadNotice} id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
-                            {cardStatus !== 'loading' && <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] max-[180px]:!px-[3px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
+                            <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] max-[180px]:!px-[3px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
                                 if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing
                                     || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 event.preventDefault();
@@ -820,7 +820,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                                         </div>)}
                                     </dl>
                                 </div>
-                            </details>}</>}
+                            </details></>}
                         </div>
                     )}
                 </div>
