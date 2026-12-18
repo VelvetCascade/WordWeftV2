@@ -102,7 +102,7 @@ export type Page =
   | { name: 'terms' }
   | { name: 'privacy' }
   | { name: 'safety' }
-  | { name: 'contact' }
+  | { name: 'contact'; returnToHelpNote?: boolean }
   | { name: 'feedback' }
   | { name: 'notifications' }
   | { name: 'search'; query: string }
@@ -118,12 +118,14 @@ const protectedRoutes: Page['name'][] = ['writer-dashboard', 'writer-create-book
 
 function signInDestinationFromHistory(value: unknown): Page | null {
   if (!value || typeof value !== 'object') return null;
-  const { name, bookId, chapterId, tab, authorId, returnContext, eventId, returnToChallenges } = value as Record<string, unknown>;
+  const { name, bookId, chapterId, tab, authorId, returnContext, eventId, returnToChallenges, returnToHelpNote } = value as Record<string, unknown>;
   switch (name) {
     case 'writer-dashboard': case 'writer-create-book': case 'writer-analytics': case 'writer-settings':
-    case 'profile': case 'library': case 'edit-profile': case 'notifications': case 'contact':
+    case 'profile': case 'library': case 'edit-profile': case 'notifications':
     case 'admin-founding-writers': case 'admin-console':
       return { name };
+    case 'contact':
+      return { name, returnToHelpNote: returnToHelpNote === true };
     case 'book-details':
       if (typeof bookId !== 'string' || !bookId.trim()) return null;
       return { name, bookId, tab: tab === 'reviews' || tab === 'characters' || tab === 'story-bible' ? tab : undefined };
@@ -345,7 +347,10 @@ const App: React.FC = () => {
       case 'terms': window.location.hash = '/terms'; break;
       case 'privacy': window.location.hash = '/privacy'; break;
       case 'safety': window.location.hash = '/safety'; break;
-      case 'contact': window.location.hash = '/contact'; break;
+      case 'contact':
+        if (target.returnToHelpNote) navigatePath('/contact#help-note');
+        else window.location.hash = '/contact';
+        break;
       case 'feedback': window.location.hash = '/feedback'; break;
       case 'features': window.location.hash = '/features'; break;
       case 'about': window.location.hash = '/about'; break;
@@ -773,7 +778,7 @@ const App: React.FC = () => {
       case 'safety':
         return <SafetyRulesPage />;
       case 'contact':
-        return <ContactPage currentUser={currentUser} onSignIn={() => openScopedSignIn({ name: 'contact' })} />;
+        return <ContactPage currentUser={currentUser} onSignIn={() => openScopedSignIn({ name: 'contact', returnToHelpNote: true })} />;
       case 'feedback':
         return <FeedbackPage draftOwner={currentUser?.id ?? null} />;
       case 'author':

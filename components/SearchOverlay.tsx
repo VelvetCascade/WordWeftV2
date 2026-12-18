@@ -48,6 +48,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     const [selectedIndex, setSelectedIndex] = useState(-1);
     const [selectedByKeyboard, setSelectedByKeyboard] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const backdropPress = useRef(false);
     const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const overlayRef = useDialog(isOpen, onClose);
     const requestGateRef = useRef<ReturnType<typeof createLatestRequestGate> | null>(null);
@@ -253,7 +254,19 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose })
     if (!present) return null;
 
     return (
-        <div className="search-overlay-backdrop ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onClick={onClose} ref={overlayRef} role="dialog" aria-modal="true" aria-labelledby="search-overlay-title">
+        <div className="search-overlay-backdrop ww-presence" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined}
+            onPointerDown={event => { backdropPress.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget; }}
+            onPointerUp={event => {
+                if (event.target !== event.currentTarget || document.elementFromPoint(event.clientX, event.clientY) !== event.currentTarget) {
+                    backdropPress.current = false;
+                }
+            }}
+            onPointerCancel={() => { backdropPress.current = false; }}
+            onClick={event => {
+                const dismiss = backdropPress.current && event.target === event.currentTarget;
+                backdropPress.current = false;
+                if (dismiss) onClose();
+            }} ref={overlayRef} role="dialog" aria-modal="true" aria-labelledby="search-overlay-title">
             <div className="search-overlay-container" onClick={(e) => e.stopPropagation()} onFocusCapture={event => {
                 const panel = event.currentTarget;
                 const target = event.target;

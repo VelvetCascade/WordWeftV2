@@ -232,6 +232,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     });
     return () => cancelAnimationFrame(frame);
   }, [selectedGenres.length, isLoading, books.length, loadError]);
+  const filterBackdropPressed = useRef(false);
   const mobileFiltersTrigger = useRef<HTMLButtonElement>(null);
   const focusAfterFilterApply = useRef(false);
   const filterWasOpen = useRef(false);
@@ -853,7 +854,14 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const hasDraftFilterChanges = draftSortChanged || draftGenreChanged;
   const filterApplyLabel = draftSortChanged && draftGenreChanged ? 'Apply genre and sort' : draftSortChanged ? 'Apply sort' : draftGenreChanged ? 'Apply genre' : 'Done';
   const filterDrawer = (
-    <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setIsFilterOpen(false)}>
+    <div className="fixed inset-0 z-50 bg-black/40"
+      onPointerDown={event => { filterBackdropPressed.current = event.target === event.currentTarget; }}
+      onPointerCancel={() => { filterBackdropPressed.current = false; }}
+      onClick={event => {
+        const pressedBackdrop = filterBackdropPressed.current;
+        filterBackdropPressed.current = false;
+        if (pressedBackdrop && event.target === event.currentTarget) setIsFilterOpen(false);
+      }}>
       <div className="absolute bottom-0 left-0 right-0 ww-catalog-filter-sheet max-h-[85dvh] overflow-y-auto bg-white dark:bg-dark-surface rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={e => e.stopPropagation()} onFocusCapture={event => {
         const drawer = event.currentTarget;
         const target = event.target;

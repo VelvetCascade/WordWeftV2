@@ -3597,10 +3597,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     {book.chapterRosterIncomplete && <button type="button" aria-busy={isLoading || undefined} aria-disabled={isLoading || undefined} aria-describedby="missing-chapter-explanation" className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:opacity-60" onClick={event => {
                         if (isLoading) return;
                         bookRetryFocus.current = event.detail === 0 ? bookId : null;
+                        retryBackFocus.current = null;
                         setIsLoading(true);
                         setBookEntryAttempt(value => value + 1);
                     }}>{isLoading ? 'Retrying chapter list…' : 'Retry chapter list'}</button>}
-                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold" onClick={followStoryReturn}>Back to story</a>
+                    <a href={`/book/${encodeURIComponent(book.id)}`} className="reader-sign-in-primary inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold"
+                        onFocus={() => { if (isLoading && restoringMissingRoster && chapterId) retryBackFocus.current = chapterId; }}
+                        onBlur={event => {
+                            if (retryBackFocus.current === chapterId && event.relatedTarget instanceof HTMLElement && event.relatedTarget !== document.body) retryBackFocus.current = null;
+                        }}
+                        onClick={followStoryReturn}>Back to story</a>
                 </div>
             </section>
         </div>
