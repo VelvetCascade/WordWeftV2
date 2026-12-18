@@ -190,6 +190,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [capsLockPasswordField, setCapsLockPasswordField] = useState<'currentPassword' | 'newPassword' | 'confirmPassword' | null>(null);
   const [copiedEmailStatus, setCopiedEmailStatus] = useState<{ owner: string; outcome: "copying" | "copied" | "selected" | "manual" } | null>(null);
   const selectedEmailForManualCopy = copiedEmailStatus?.owner === user.id && copiedEmailStatus.outcome === 'selected';
+  const finishManualEmailSelection = () => {
+    setCopiedEmailStatus(status => status?.owner === user.id && status.outcome === 'selected'
+      ? { owner: user.id, outcome: 'manual' } : status);
+  };
   const copyingAccountEmail = useRef(false);
   const accountEmailCopyPending = copiedEmailStatus?.owner === user.id && copiedEmailStatus.outcome === "copying";
   const accountEmailInput = useRef<HTMLTextAreaElement>(null);
@@ -1313,7 +1317,10 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <header className="ww-settings-panel-head"><div><h2>Security</h2><p>Your sign-in email and password.</p></div></header>
             <div>
               <label htmlFor="email" className="block text-sm font-sans font-medium text-text-body dark:text-dark-text-body mb-1">Email</label>
-              <textarea id="email" ref={accountEmailInput} onKeyDown={event => {
+              <textarea id="email" ref={accountEmailInput} onSelect={event => {
+                const field = event.currentTarget;
+                if (field.selectionStart !== 0 || field.selectionEnd !== field.value.length) finishManualEmailSelection();
+              }} onBlur={finishManualEmailSelection} onKeyDown={event => {
                 if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
                     || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                     || copiedEmailStatus?.owner !== user.id || copiedEmailStatus.outcome !== 'selected') return;

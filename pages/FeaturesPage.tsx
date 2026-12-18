@@ -137,20 +137,20 @@ const CharacterDemo = () => {
     const [open, setOpen] = useState(() => readHistoryState().wordWeftFeatureCharacterOpen === true);
     const mentionButton = useRef<HTMLButtonElement>(null);
     const restoreMention = useRef(false);
-    const revealFromKeyboard = useRef(false);
+    const revealActivation = useRef<"keyboard" | "pointer" | null>(null);
     const noteHeading = useRef<HTMLHeadingElement>(null);
     useLayoutEffect(() => {
         if (open) {
-            const shouldReveal = revealFromKeyboard.current;
-            revealFromKeyboard.current = false;
+            const activation = revealActivation.current;
+            revealActivation.current = null;
             const heading = noteHeading.current;
-            if (!shouldReveal || !heading || document.activeElement !== mentionButton.current) return;
+            if (!activation || !heading || (activation === 'keyboard' && document.activeElement !== mentionButton.current)) return;
             const bounds = heading.getBoundingClientRect();
             const height = window.visualViewport?.height ?? window.innerHeight;
             const safeBottom = height - (window.matchMedia('(max-width: 767px)').matches ? 68 : 12);
             if (bounds.top >= 96 && bounds.bottom <= safeBottom) return;
             heading.scrollIntoView({ block: 'center', behavior: 'instant' });
-            heading.focus({ preventScroll: true });
+            if (activation === 'keyboard') heading.focus({ preventScroll: true });
             return;
         }
         if (!restoreMention.current) return;
@@ -173,7 +173,7 @@ const CharacterDemo = () => {
         restoreMention.current = true;
         toggleCharacter();
     }}><div className="wv-demo-topline">Character demonstration</div><article className="wv-demo-prose"><p>“You can’t be serious,” said <button type="button" className="wv-character-mention inline-flex items-center [@media(pointer:coarse)]:min-h-11" aria-expanded={open} aria-controls="feature-character-card" ref={mentionButton} onClick={event => {
-        revealFromKeyboard.current = !open && event.detail === 0 && document.activeElement === event.currentTarget;
+        revealActivation.current = open ? null : event.detail === 0 ? 'keyboard' : 'pointer';
         toggleCharacter();
     }}>Elara Nightshade</button>. The map trembled in her hands.</p></article><div id="feature-character-card" hidden={!open}><div className="wv-character-card"><UserRound size={27} aria-hidden="true" /><div><h3 tabIndex={-1} ref={noteHeading} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Elara Nightshade</h3><span>Protagonist</span><p>A scholar turned warrior, searching for the truth behind her family’s history.</p><button type="button" className="wv-demo-control min-h-11" onClick={() => { restoreMention.current = true; toggleCharacter(); }}>Close character note</button></div></div></div><p className="wv-demo-hint" role="status">{open ? 'Character note open. Select her name again to close it.' : 'Select the character’s name to open the writer’s character note.'}</p></div>;
 };
