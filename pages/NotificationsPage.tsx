@@ -229,7 +229,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
     const olderRecovery = useRef<HTMLDivElement>(null);
     const olderListStatus = useRef<HTMLParagraphElement>(null);
     const [olderPageScope, setOlderPageScope] = useState<{ viewer: typeof viewerId; filter: string; query: string } | null>(null);
-    const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string; refresh?: boolean } | null>(null);
+    const keyboardLoad = useRef<{ previousIds: Set<string>; trigger: HTMLButtonElement; filter: string; query: string; refresh?: boolean; waitUnreadTotal?: boolean } | null>(null);
     const allFilter = useRef<HTMLButtonElement>(null);
     const revealAllActivity = () => {
         setActiveFilter('ALL');
@@ -411,7 +411,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
 
     useEffect(() => {
         const previous = keyboardLoad.current;
-        if (!previous || isLoading) return;
+        if (!previous || isLoading || (previous.waitUnreadTotal && unreadCountStatus === 'loading')) return;
         keyboardLoad.current = null;
         if (previous.filter !== activeFilter || previous.query !== searchQuery) return;
         if (document.activeElement !== document.body && document.activeElement !== previous.trigger) return;
@@ -422,7 +422,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
             row.focus();
             return;
         }
-        if ((hasMore || (previous.refresh && listIncomplete && !error)) && previous.trigger.isConnected) {
+        if ((hasMore || (previous.refresh && listIncomplete && !error) || (previous.waitUnreadTotal && unreadCountStatus === 'unavailable')) && previous.trigger.isConnected) {
             previous.trigger.focus({ preventScroll: true });
             const recovery = loadMoreError && !previous.refresh ? olderRecovery.current : null;
             if (recovery) {
@@ -442,7 +442,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         const empty = previous.refresh && !filtered.length ? notificationsMain.current?.querySelector<HTMLElement>('#notification-empty-result') : null;
         const selectedFilter = notificationsMain.current?.querySelector<HTMLElement>('.ww-notification-tabs [aria-selected="true"]');
         (empty || selectedFilter)?.focus();
-    }, [activeFilter, error, filtered, hasMore, isLoading, listIncomplete, loadMoreError, shownOlderNotice, olderAddedIds, searchQuery]);
+    }, [activeFilter, error, filtered, hasMore, isLoading, listIncomplete, loadMoreError, shownOlderNotice, olderAddedIds, searchQuery, unreadCountStatus]);
 
     const visibleUnreadCount = notifications.filter(notification => notification.read === false).length;
     const hasUnknownReadStatus = notifications.some(notification => notification.read !== true && notification.read !== false);
@@ -504,11 +504,13 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         && notifications.length === 0 && shownUnreadCount > 0;
     const unreadStatusUnconfirmed = activeFilter === 'UNREAD' && hasUnknownReadStatus
         && (!normalizedSearch || notifications.some(notice => typeof notice.read !== 'boolean' && matchesSearch(notice)));
-    const needsNotificationRefresh = unreadListIncomplete || allActivityCountMismatch || unreadStatusUnconfirmed;
-    const emptyRefreshRequest = useRef<{ viewerId: string | undefined; filter: string; query: string } | null>(null);
+    const unreadTotalUnavailableInEmptyView = activeFilter === 'UNREAD' && !hasMore
+        && notifications.length === 0 && presentedUnreadStatus === 'unavailable';
+    const needsNotificationRefresh = unreadListIncomplete || allActivityCountMismatch || unreadStatusUnconfirmed || unreadTotalUnavailableInEmptyView;
+    const emptyRefreshRequest = useRef<{ viewerId: string | undefined; filter: string; query: string; waitUnreadTotal?: boolean } | null>(null);
     const emptyRefreshButton = useRef<HTMLButtonElement>(null);
     const emptyRefreshScope = emptyRefreshRequest.current;
-    const refreshingEmptyView = isLoading && !!emptyRefreshScope && emptyRefreshScope.viewerId === viewerId
+    const refreshingEmptyView = !!emptyRefreshScope && (isLoading || (emptyRefreshScope.waitUnreadTotal === true && unreadCountStatus === 'loading')) && emptyRefreshScope.viewerId === viewerId
         && emptyRefreshScope.filter === activeFilter && emptyRefreshScope.query === searchQuery;
     useLayoutEffect(() => {
         if (!refreshingEmptyView) {
@@ -831,19 +833,19 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         <div className="py-16 px-5 text-center">
                             <Bell className="w-9 h-9 mx-auto mb-4 text-teal-700" strokeWidth={1.5} aria-hidden="true" />
                             <div role="status"><h2 id="notification-empty-result" tabIndex={-1} className="font-sans [text-wrap:pretty] m-0 text-[15px] font-semibold text-text-rich dark:text-dark-text-rich focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-                                {allActivityCountMismatch ? 'Notifications not shown' : unreadListIncomplete ? 'Unread notifications not shown' : unreadStatusUnconfirmed ? 'Unread status unavailable' : allLoadedAndRead ? 'No unread notifications' : hasMore ? !normalizedSearch && activeFilter !== 'ALL' ? `No ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label.toLocaleLowerCase() || 'matching'} notifications in the latest activity` : 'No matches in the latest notifications' : normalizedSearch ? listIncomplete ? 'No matches in the notifications that loaded' : 'No matching notifications' : listIncomplete ? 'No results in the notifications that loaded' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
+                                {allActivityCountMismatch ? 'Notifications not shown' : unreadListIncomplete ? 'Unread notifications not shown' : unreadStatusUnconfirmed || unreadTotalUnavailableInEmptyView ? 'Unread status unavailable' : refreshingEmptyView && emptyRefreshScope?.waitUnreadTotal ? 'Checking unread status' : allLoadedAndRead ? 'No unread notifications' : hasMore ? !normalizedSearch && activeFilter !== 'ALL' ? `No ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label.toLocaleLowerCase() || 'matching'} notifications in the latest activity` : 'No matches in the latest notifications' : normalizedSearch ? listIncomplete ? 'No matches in the notifications that loaded' : 'No matching notifications' : listIncomplete ? 'No results in the notifications that loaded' : categoryIsEmpty ? `No notifications in ${FILTER_TABS.find(tab => tab.key === activeFilter)?.label || 'this category'}` : 'No notifications yet'}
                             </h2></div>
                             <p id="notification-unread-refresh-context" role={refreshingEmptyView ? "status" : undefined} className="font-sans mt-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                {refreshingEmptyView ? 'Checking for notifications that match this view.' : needsNotificationRefresh ? unreadStatusUnconfirmed ? 'WordWeft couldn’t check whether some notifications have been read. Refresh to check again.' : listIncomplete ? 'Some activity couldn’t be loaded. Refresh to check for unread notifications.' : 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? listIncomplete ? 'Some notifications didn’t load. Refresh to check again, or try a different search term.' : 'Try a different search term' : listIncomplete ? 'Some activity couldn’t be loaded. Refresh notifications to check again.' : categoryIsEmpty ? 'Your other activity is still available in All.'  : presentedUnreadStatus === 'loading' ? 'The unread total is still loading.' : presentedUnreadStatus === 'unavailable' ? 'No activity is shown. The unread total couldn’t be confirmed.' : "You're all caught up!"}
+                                {refreshingEmptyView ? 'Checking for notifications that match this view.' : needsNotificationRefresh ? unreadStatusUnconfirmed ? 'WordWeft couldn’t check whether some notifications have been read. Refresh to check again.' : unreadTotalUnavailableInEmptyView ? 'The unread total couldn’t be confirmed. Refresh to check again.' : listIncomplete ? 'Some activity couldn’t be loaded. Refresh to check for unread notifications.' : 'The unread count and list don’t match yet. Refresh to check again.' : allLoadedAndRead ? 'You’ve read all your notifications. Your previous activity is still available.' : hasMore ? 'Load older notifications to keep looking.' : normalizedSearch ? listIncomplete ? 'Some notifications didn’t load. Refresh to check again, or try a different search term.' : 'Try a different search term' : listIncomplete ? 'Some activity couldn’t be loaded. Refresh notifications to check again.' : categoryIsEmpty ? 'Your other activity is still available in All.'  : presentedUnreadStatus === 'loading' ? 'The unread total is still loading.' : presentedUnreadStatus === 'unavailable' ? 'No activity is shown. The unread total couldn’t be confirmed.' : "You're all caught up!"}
                             </p>
                             {(refreshingEmptyView || needsNotificationRefresh || listIncomplete && !hasMore) && <button type="button" ref={emptyRefreshButton}
                                 className="ww-notification-clear-search min-h-11" aria-describedby="notification-unread-refresh-context"
-                                aria-disabled={isLoading || undefined} aria-busy={refreshingEmptyView || undefined} onClick={event => {
-                                if (isLoading) return;
-                                emptyRefreshRequest.current = { viewerId, filter: activeFilter, query: searchQuery };
+                                aria-disabled={isLoading || refreshingEmptyView || undefined} aria-busy={refreshingEmptyView || undefined} onClick={event => {
+                                if (isLoading || refreshingEmptyView) return;
+                                emptyRefreshRequest.current = { viewerId, filter: activeFilter, query: searchQuery, waitUnreadTotal: unreadTotalUnavailableInEmptyView };
                                 if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardLoad.current = {
                                     previousIds: new Set(filtered.map(notice => notice.id)), trigger: event.currentTarget,
-                                    filter: activeFilter, query: searchQuery, refresh: true,
+                                    filter: activeFilter, query: searchQuery, refresh: true, waitUnreadTotal: unreadTotalUnavailableInEmptyView,
                                 };
                                 onRetry();
                             }}>{refreshingEmptyView ? 'Refreshing notifications…' : 'Refresh notifications'}</button>}

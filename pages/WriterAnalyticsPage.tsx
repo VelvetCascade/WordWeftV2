@@ -270,11 +270,18 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
         }
         const requestedBook = statsRefreshFocus.current;
         statsRefreshFocus.current = null;
-        if (!error || requestedBook !== selectedBookId || document.activeElement !== refreshButton.current) return;
+        if (requestedBook !== selectedBookId || document.activeElement !== refreshButton.current) return;
+        if (selectedBookId && unavailableStoryId === selectedBookId) {
+            const recovery = document.getElementById('ww-analytics-recovery-link');
+            recovery?.focus({ preventScroll: true });
+            recovery?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            return;
+        }
+        if (!error) return;
         const retry = statsRetryButton.current;
         retry?.focus({ preventScroll: true });
         if (retry) revealPlanningFieldFeedback(retry, 'writer-statistics-error');
-    }, [error, isLoading, selectedBookId]);
+    }, [error, isLoading, selectedBookId, unavailableStoryId]);
     const storyListRetryButton = React.useRef<HTMLButtonElement>(null);
     const storyListFocusRecovery = React.useRef<string | null>(null);
     React.useLayoutEffect(() => {
