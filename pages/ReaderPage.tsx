@@ -3813,6 +3813,16 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                 // Keep retry controls out of the author's sentence and passage offsets.
                 return <ChapterIllustration {...attributesToProps(domNode.attribs)} allowRetry={domNode.parent?.name === 'figure'} />;
             }
+            if (domNode.type === 'tag' && (domNode.name === 'th' || domNode.name === 'td')) {
+                let directed = domNode;
+                while (directed && !directed.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(directed.attribs?.style ?? '')) {
+                    directed = directed.parent;
+                }
+                if (!directed) {
+                    const Cell = domNode.name === 'th' ? 'th' : 'td';
+                    return <Cell {...attributesToProps(domNode.attribs)} dir="auto">{domToReact(domNode.children, parseOptions)}</Cell>;
+                }
+            }
             if (domNode.type === 'tag' && domNode.name === 'figcaption') {
                 let directed = domNode;
                 while (directed && !directed.attribs?.dir && !/(?:^|;)\s*direction\s*:/i.test(directed.attribs?.style ?? '')) {

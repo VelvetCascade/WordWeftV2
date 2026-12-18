@@ -171,13 +171,18 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const attachmentList = useRef<HTMLDivElement>(null);
   const attachmentOptions = () => Array.from(attachmentList.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
   const moveAttachmentFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
-    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+        || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(event.key)) return;
     const options = attachmentOptions();
     const current = options.indexOf(document.activeElement as HTMLButtonElement);
     if (current < 0) return;
     event.preventDefault();
-    if (event.key === 'ArrowUp' && current === 0) {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      if (event.repeat) return;
+    }
+    if (event.key === 'Escape' || (event.key === 'ArrowUp' && current === 0)) {
       const field = attachmentSearch.current;
       const pane = field?.closest<HTMLElement>('.community-modal');
       if (!field || !pane) return;
@@ -716,7 +721,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <p className="community-muted" role="status">
           {new Intl.NumberFormat().format(choices.length)} {choices.length === 1 ? 'matching story' : 'matching stories'}
         </p>}
-        {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" onKeyDown={moveAttachmentFocus}>
+        {!lookupOverLimit && !lookupLoading && !lookupFailed && choices.length > 0 && <div ref={attachmentList} className="community-attachment-results" role="listbox" aria-label="Published story results" aria-keyshortcuts="Escape" onKeyDown={moveAttachmentFocus}>
           {choices.map((item, index) => {
             const visibleTitle = readableAttachmentTitle(item.title);
             const visibleAuthor = readableAttachmentText(item.authorName);

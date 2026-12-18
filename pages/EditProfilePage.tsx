@@ -880,7 +880,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
       setConfirmPassword('');
       setConfirmPasswordChecked(false);
     } catch (err: any) {
-      returnToCurrentPassword.current = !!keyboardSubmission && err instanceof api.ApiError && err.status === 400
+      returnToCurrentPassword.current = err instanceof api.ApiError && err.status === 400
         && /^(?:Error:\s*)?Old password does not match\.?$/i.test(err.message.trim());
       setPasswordError(err.message || "Failed to update password.");
     } finally {
