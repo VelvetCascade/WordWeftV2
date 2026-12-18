@@ -275,10 +275,10 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
     } catch (err) { setActionError(communityError(err)); } finally { pendingReview.current = false; setPending(false); }
   };
   return <article className={`community-comment scroll-mt-[96px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2${linked ? " outline outline-2 outline-offset-2 outline-accent" : ""}`} id={`comment-${comment.id}`} tabIndex={-1} aria-label={linked ? 'Linked comment' : undefined}>
-    {orphan && <p className="community-muted">Reply to an earlier comment{parentLoaded ? <> · <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
+    {orphan && <p className="community-muted focus-visible:outline focus-visible:outline-2" tabIndex={-1} data-parent-search-status>Reply to an earlier comment{parentLoaded ? <> · <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
       const parent = document.getElementById(`comment-${comment.parentCommentId}`);
       if (parent) revealCommunityComment(parent);
-    }}>Go to parent comment</button></> : onLookForParent ? <> · <button type="button" className="min-h-11 font-semibold underline aria-disabled:opacity-60" aria-disabled={loadingEarlier || undefined} aria-busy={loadingEarlier || undefined} onClick={event => {
+    }}>Go to parent comment</button></> : onLookForParent ? <> · <button type="button" className="min-h-11 font-semibold underline aria-disabled:opacity-60" data-seek-parent-comment={comment.parentCommentId} data-parent-search-origin={comment.id} aria-disabled={loadingEarlier || undefined} aria-busy={loadingEarlier || undefined} onClick={event => {
       if (!loadingEarlier) onLookForParent(event.detail === 0 ? event.currentTarget : undefined);
     }}>{loadingEarlier ? 'Looking for the parent comment…' : 'Look for the parent comment'}</button></> : hasMore ? ' · Load more to find the full thread.' : ' · The parent comment is not available.'}</p>}
     {showContent ? <><CommunityAuthor author={comment.author} date={comment.createdAt ?? ''} />{!active && <p className="community-moderation-preview">Removed comment · visible to moderators only</p>}<p dir="auto" className="community-post-body [unicode-bidi:plaintext]">{commentText || "Comment text unavailable."}</p></> : <p className="community-tombstone">{comment.status === 'DELETED' ? 'This comment was deleted by its author.' : comment.status === 'REMOVED' ? 'This comment was removed by moderation.' : 'This comment is unavailable.'}</p>}
@@ -533,7 +533,18 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     const first = pending.ids.map(id => document.getElementById(`comment-${id}`)).find(node => node && section?.contains(node));
     const seekingLinked = pending.trigger.hasAttribute('data-seek-linked-comment');
     const linkedRecovery = cursor ? section?.querySelector<HTMLElement>('[data-seek-linked-comment]') : linkedCommentStatus.current;
+    const parentId = pending.trigger.dataset.seekParentComment;
+    const parentOriginId = pending.trigger.dataset.parentSearchOrigin;
+    const requestedParent = parentId ? document.getElementById(`comment-${parentId}`) : null;
+    const parentOrigin = parentOriginId ? document.getElementById(`comment-${parentOriginId}`) : null;
+    if (!pending.failed && requestedParent && section?.contains(requestedParent)) {
+      revealCommunityComment(requestedParent);
+      return;
+    }
+    const parentRecovery = parentOrigin && section?.contains(parentOrigin)
+      ? parentOrigin.querySelector<HTMLElement>(cursor ? '[data-seek-parent-comment]' : '[data-parent-search-status]') : null;
     const target = pending.failed ? section?.querySelector<HTMLElement>(':scope > .community-error button')
+        : parentId ? parentRecovery ?? section?.querySelector<HTMLElement>('#community-conversation')
         : seekingLinked && !linkedComment ? linkedRecovery
         : first ?? (!cursor ? section?.querySelector<HTMLElement>('#community-conversation') : pending.trigger);
     target?.focus({ preventScroll: true });

@@ -719,9 +719,9 @@ export function renderPublicBody(route, data, { linkedPassageIndex = null, discu
   const descriptionSource = authoredProseSource(book.description);
   const summary = paragraphs(summarySource, { preserveLines: true });
   const longOverviewReadingJump = !chaptersRequested && !reviewsRequested && storyGuideTab !== 'characters' && storyGuideTab !== 'story-bible'
-    && chapters.length === 1 && plainText(summarySource).length > 320;
+    && chapters.length > 0 && plainText(summarySource).length > 320;
   const overviewReadingShortcut = longOverviewReadingJump
-    ? '<noscript><p><a class="seo-chapter-jump" href="#seo-story-reading-options">Jump to reading options</a></p></noscript>' : '';
+    ? `<noscript><p><a class="seo-chapter-jump" href="#seo-story-reading-options">${chapters.length === 1 ? 'Jump to reading options' : 'Skip synopsis to reading options'}</a></p></noscript>` : '';
   const readingOptions = storyGuidance + readingActions + previewNote;
   const overviewReadingOptions = longOverviewReadingJump
     ? '<section aria-labelledby="seo-story-reading-options"><h2 id="seo-story-reading-options" class="scroll-mt-24" tabindex="-1">Reading options</h2>' + readingOptions + '</section>'

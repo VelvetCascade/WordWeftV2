@@ -305,6 +305,38 @@ export const FeaturesPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = 
     const [demoOpen, setDemoOpen] = useState(false);
     const pageHeading = useRef<HTMLHeadingElement>(null);
     const [currentFeature, setCurrentFeature] = useState(currentFeatureFragment);
+    const featureNav = useRef<HTMLElement>(null);
+    useEffect(() => {
+        let frame = 0;
+        const restoreJump = () => {
+            if (!isCurrentHistoryTraversal()) return;
+            const state = readHistoryState();
+            const saved = state.wordWeftFeatureJumpReturn;
+            if (window.location.pathname !== '/features' || !saved ||
+                saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href) return;
+            if (frame) cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                if (window.location.href !== saved.url) return;
+                updateHistoryState({ wordWeftFeatureJumpReturn: undefined });
+                const link = Array.from(featureNav.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+                    .find(item => item.getAttribute('href') === saved.href);
+                const active = document.activeElement;
+                if (!link || (active !== document.body && active !== link && active !== pageHeading.current
+                    && active?.id !== 'main-content' && !active?.id.startsWith('feature-'))) return;
+                if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+                    window.scrollTo({ left: saved.x, top: saved.y, behavior: 'instant' });
+                }
+                if (saved.keyboard === true) link.focus({ preventScroll: true });
+                revealFeatureRegion(link);
+            });
+        };
+        window.addEventListener('popstate', restoreJump);
+        restoreJump();
+        return () => {
+            window.removeEventListener('popstate', restoreJump);
+            if (frame) cancelAnimationFrame(frame);
+        };
+    }, []);
     useEffect(() => {
         const update = () => setCurrentFeature(currentFeatureFragment());
         window.addEventListener('hashchange', update);
@@ -341,10 +373,18 @@ export const FeaturesPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = 
                 ? <a href="/writing-tools" className="wv-button wv-button-primary"><PenLine size={17} aria-hidden="true" /> Read the writing workspace guide</a>
                 : <button type="button" aria-haspopup="dialog" aria-expanded={demoOpen} onClick={() => setDemoOpen(true)} className="wv-button wv-button-primary"><PenLine size={17} /> See the writing workspace</button>}<a href="/category" className="wv-button"><BookOpen size={17} /> Browse stories</a></div><p className="wv-feature-note">Free to begin. You keep ownership of your work.</p></div><figure className="m-0 min-w-0"><ResilientImage variant="cover" fallbackMessage="Artwork unavailable" src="/design-v2/assets/met-436535.jpg" alt="Golden wheat beneath dark cypress trees and a swirling blue sky" className="wv-feature-art" /><figcaption className="mt-2 text-sm text-text-muted dark:text-dark-text-muted"><cite>Wheat Field with Cypresses</cite> by Vincent van Gogh. <a href="https://www.metmuseum.org/art/collection/search/436535" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline focus-visible:outline-2">View at The Met (opens in a new tab)</a></figcaption></figure></header>
             {staticOnly && <p className="wv-hint">The interactive demos need JavaScript. You can read examples and use the guides below.</p>}
-            <nav id="feature-section-navigation" tabIndex={-1} className="wv-feature-nav scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore features">{featureLinks.map(([id, label]) => <a href={staticOnly ? `#feature-${id}-heading` : `#${id}`} key={id} aria-current={id === currentFeature ? "location" : undefined} onClick={event => {
-                if (event.detail !== 0 || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                requestAnimationFrame(() => {
-                    if (window.location.hash === `#${id}`) document.getElementById(`feature-${id}-heading`)?.focus({ preventScroll: true });
+            <nav ref={featureNav} id="feature-section-navigation" tabIndex={-1} className="wv-feature-nav scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="Explore features">{featureLinks.map(([id, label]) => <a href={staticOnly ? `#feature-${id}-heading` : `#${id}`} key={id} aria-current={id === currentFeature ? "location" : undefined} onClick={event => {
+                if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                const keyboard = event.detail === 0 && document.activeElement === event.currentTarget;
+                const href = event.currentTarget.getAttribute('href');
+                const entryId = readHistoryState().wordWeftEntryId;
+                if (href && href !== window.location.hash) {
+                    updateHistoryState({ wordWeftFeatureJumpReturn: entryId
+                        ? { entryId, url: window.location.href, href, keyboard, x: window.scrollX, y: window.scrollY } : undefined });
+                    flushHistoryState();
+                }
+                if (keyboard) requestAnimationFrame(() => {
+                    if (window.location.hash === href) document.getElementById(`feature-${id}-heading`)?.focus({ preventScroll: true });
                 });
             }}>{label}<ChevronDown size={14} /></a>)}</nav>
             <Feature id="reader" eyebrow="A place to read" title="Settle into the story." description="Choose a reading theme and type size, save your place, and join the conversation around a chapter or passage." bullets={['Paper, Sepia and Night reading themes', 'Adjustable type size and saved reading progress', 'Paragraph discussions, chapter likes and bookmarks']}>{staticOnly ? <StaticFeaturePreview label="Reading example"><h3>A morning in the library</h3><p>The morning sun cast golden rays across the library floor. Elara traced her fingers along the spines of ancient tomes.</p><a className="wv-demo-link" href="/category">Find a chapter to read <ArrowRight size={15} aria-hidden="true" /></a></StaticFeaturePreview> : <ReaderDemo />}</Feature>

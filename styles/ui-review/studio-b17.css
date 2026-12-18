@@ -42,4 +42,8 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* Keeping status words intact matters more than fitting one sliver of the preceding column. */
+  .ww-writer-v2 .ww-funnel-table :is(thead, tbody) tr > :nth-child(5) {
+    width: 78px !important;
+  }
 }
