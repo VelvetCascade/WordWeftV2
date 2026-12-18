@@ -33,6 +33,15 @@ const revisionDate = (value: string) => {
         const month = new Date(`${monthKey}-01T00:00:00Z`);
         return { label: `${month.toLocaleDateString(undefined, { year: 'numeric', month: 'short', timeZone: 'UTC' })} · Day unavailable`, iso: monthKey };
     }
+    const bareDay = /^(?!0000)(\d{4})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])$/u.exec(raw);
+    if (bareDay) {
+        const day = `${bareDay[1]}-${bareDay[2].padStart(2, '0')}-${bareDay[3].padStart(2, '0')}`;
+        const calendar = new Date(`${day}T00:00:00Z`);
+        if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== day) {
+            return { label: 'Date unavailable', iso: undefined };
+        }
+        return { label: calendar.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }), iso: day };
+    }
     if (/^\d+$/u.test(raw)) return { label: 'Date unavailable', iso: undefined };
     const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|[Tt ])/u.exec(raw)?.[0];
     if (calendarDay) {
@@ -47,9 +56,6 @@ const revisionDate = (value: string) => {
     const time = raw ? Date.parse(raw) : NaN;
     if (!Number.isFinite(time)) return { label: 'Date unavailable', iso: undefined };
     const date = new Date(time);
-    if (/^\d{4}-\d{2}-\d{2}$/u.test(raw)) {
-        return { label: date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }), iso: raw };
-    }
     return { label: date.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset" }), iso: date.toISOString() };
 };
 

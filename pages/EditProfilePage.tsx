@@ -99,6 +99,19 @@ const PasswordRequirements: React.FC<{ password: string; isVisible: boolean }> =
 };
 
 
+// Copy profile links can include share metadata. Keep the verified profile URL only.
+const cleanTwitterProfile = (link: string) => profileSocialLink('twitter', link.split(/[?#]/, 1)[0]);
+const cleanThreadsProfile = (link: string) => profileSocialLink('threads', link.split(/[?#]/, 1)[0]);
+const validateUrl = (url: string, type: 'twitter' | 'instagram' | 'threads') => {
+  if (!url) return '';
+  const examples = {
+    twitter: 'Use an X or Twitter profile link, such as https://x.com/username.',
+    instagram: 'Use an Instagram profile link, such as https://instagram.com/username.',
+    threads: 'Use a Threads profile link with @ before the username, such as https://threads.com/@username.',
+  };
+  return (type === 'twitter' ? cleanTwitterProfile(url) : type === 'threads' ? cleanThreadsProfile(url) : profileSocialLink(type, url)) ? '' : examples[type];
+};
+
 export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdateProfile, onChangePassword, onConfirmedReadingVisibility }) => {
     const { trackEvent } = useAnalytics();
   const [savedSettings] = useState<SettingsHistory | null>(() => {
@@ -163,7 +176,11 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [twitter, setTwitter] = useState(draft?.twitter ?? user.socials?.twitter ?? '');
   const [instagram, setInstagram] = useState(draft?.instagram ?? user.socials?.instagram ?? '');
   const [threads, setThreads] = useState(draft?.threads ?? user.socials?.threads ?? '');
-  const [socialErrors, setSocialErrors] = useState<{ twitter?: string, instagram?: string, threads?: string }>({});
+  const [socialErrors, setSocialErrors] = useState<{ twitter?: string, instagram?: string, threads?: string }>(() => ({
+    twitter: validateUrl(twitter, 'twitter'),
+    instagram: validateUrl(instagram, 'instagram'),
+    threads: validateUrl(threads, 'threads'),
+  }));
 
   const [saveFailure, setSaveFailure] = useState<{ section: 'profile' | 'preferences'; message: string } | null>(null);
   const [saveSucceeded, setSaveSucceeded] = useState<'profile' | 'preferences' | null>(null);
@@ -463,19 +480,6 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     }).catch(() => { if (active) setGenreLoad('error'); });
     return () => { active = false; };
   }, [genreLoadAttempt]);
-
-  // Copy profile links can include share metadata. Keep the verified profile URL only.
-  const cleanTwitterProfile = (link: string) => profileSocialLink('twitter', link.split(/[?#]/, 1)[0]);
-  const cleanThreadsProfile = (link: string) => profileSocialLink('threads', link.split(/[?#]/, 1)[0]);
-  const validateUrl = (url: string, type: 'twitter' | 'instagram' | 'threads') => {
-    if (!url) return '';
-    const examples = {
-      twitter: 'Use an X or Twitter profile link, such as https://x.com/username.',
-      instagram: 'Use an Instagram profile link, such as https://instagram.com/username.',
-      threads: 'Use a Threads profile link with @ before the username, such as https://threads.com/@username.',
-    };
-    return (type === 'twitter' ? cleanTwitterProfile(url) : type === 'threads' ? cleanThreadsProfile(url) : profileSocialLink(type, url)) ? '' : examples[type];
-  };
 
   const socialFields = useRef<Record<'twitter' | 'instagram' | 'threads', HTMLInputElement | null>>({
     twitter: null, instagram: null, threads: null,

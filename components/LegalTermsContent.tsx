@@ -213,6 +213,7 @@ export const LegalTermsContent: React.FC<{ compact?: boolean; contentsId?: strin
 
         <Section id="contact" number={23} title="Contact">
             <p>For support, safety reports, moderation appeals, intellectual-property notices and legal questions, email <PolicyLink href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</PolicyLink>. Include enough information for us to identify the account, content or decision involved.</p>
+            {contentsId && <a href="/contact#help-note" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)]">Use the online form for general support</a>}
         </Section>
     </div>
     </TermsReturnTarget.Provider>

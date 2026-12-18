@@ -1499,9 +1499,12 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
         .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
     const chapterQuery = normalizeManuscriptChapterSearch(chapterSearch);
     const searchedChapterNumber = chapterSearchNumber(chapterQuery);
+    const explicitChapterNumber = !chapterNumberUnconfirmed && Number.isFinite(searchedChapterNumber)
+        && /^(?:chapter\s+|#\s*)/u.test(chapterQuery);
     const matchesChapterLabel = (label: string, index: number) =>
-        !chapterQuery || !chapterNumberUnconfirmed && searchedChapterNumber === index + 1 ||
-        normalizeManuscriptChapterSearch(label).includes(chapterQuery);
+        explicitChapterNumber ? searchedChapterNumber === index + 1
+            : !chapterQuery || (!chapterNumberUnconfirmed && searchedChapterNumber === index + 1)
+                || normalizeManuscriptChapterSearch(label).includes(chapterQuery);
     const matchesChapterSearch = (item: Pick<Chapter, 'title'>, index: number) =>
         matchesChapterLabel(editorChapterName(item.title, index, chapterNumberUnconfirmed), index);
     const manuscriptChapters = book.chapters.map(item =>

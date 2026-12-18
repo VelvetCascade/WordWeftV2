@@ -1136,6 +1136,9 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
 
         {!isLoading && !loadError && books.length > 0 && <h2 className="sr-only">Story results</h2>}
         <p ref={catalogSummary} tabIndex={-1} className="ww-catalog-summary [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" role="status">{isLoading ? 'Updating stories…' : loadError ? 'Story count unavailable' : storyCountLabel} · {selectedGenres[0] ? <bdi dir="auto">{browseGenreLabel(selectedGenres[0])}</bdi> : "All genres"} · {SORT_OPTIONS.find(([value]) => value === sortOption)?.[1]}</p>
+        {!isLoading && !loadError && books.length > 0 && sortOption === 'most_viewed' && (
+          <p className="wv-hint mb-3">Ranked by chapter views first. The counts on these cards show total story views.</p>
+        )}
         {!isLoading && !loadError && hasIncompleteCatalog && <div className="mb-3 text-sm">
           <p id="browse-partial-status" role="status">{partialRetry === 'pending' ? 'Retrying missing stories. You can still open the available stories below.'
             : partialRetry === 'failed' ? 'The missing stories still couldn’t be loaded. Your earlier results are still below.'
