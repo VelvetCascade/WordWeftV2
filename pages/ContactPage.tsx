@@ -167,6 +167,17 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         else questions.delete(question);
         return { path: helpPath, viewer: helpViewer, questions };
     });
+    const rememberHelpLink = (event: React.MouseEvent<HTMLAnchorElement>, region: 'answer' | 'policy') => {
+        if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const entry = readHistoryState();
+        const entryId = entry.wordWeftEntryId;
+        const keyboardLink = event.detail === 0 && document.activeElement === event.currentTarget;
+        if (!entryId || (!keyboardLink && !entry.wordWeftHelpLinkReturn)) return;
+        updateHistoryState({ wordWeftHelpLinkReturn: keyboardLink
+            ? { entryId, path: helpPath, viewer: helpViewer, href: event.currentTarget.getAttribute("href"), region }
+            : undefined });
+        flushHistoryState();
+    };
     const helpHeading = useRef<HTMLHeadingElement>(null);
     useLayoutEffect(() => {
         if (staticOnly || !isCurrentHistoryTraversal()) return;
@@ -175,7 +186,8 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         if (!saved || saved.entryId !== entry.wordWeftEntryId || saved.path !== helpPath || saved.viewer !== helpViewer) return;
         const frame = requestAnimationFrame(() => {
             if (!isCurrentHistoryTraversal()) return;
-            const link = [...document.querySelectorAll<HTMLAnchorElement>('.wv-faq-list a[data-help-answer-link]')]
+            const selector = saved.region === 'policy' ? '.wv-help-policies a[data-help-policy-link]' : '.wv-faq-list a[data-help-answer-link]';
+            const link = [...document.querySelectorAll<HTMLAnchorElement>(selector)]
                 .find(anchor => anchor.getAttribute('href') === saved.href && anchor.getClientRects().length);
             if (!link) return;
             updateHistoryState({ wordWeftHelpLinkReturn: undefined });
@@ -633,17 +645,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             closeDisclosureAndRevealSummary(event.currentTarget);
                         }} onToggle={event => rememberHelpQuestion(question, event.currentTarget.open)}><summary ref={index === 0 ? firstHelpQuestion : undefined} className="[@media(max-height:220px)]:!min-h-11">{question} <Plus size={18} aria-hidden="true" /></summary><p>{answer}</p>{staticOnly && policy?.href === '/auth?view=forgot'
                             ? <><p>The online reset form needs JavaScript. If you can’t enable it, you can contact WordWeft for help accessing your account.</p><a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href="#help-note">Get help with password reset</a></>
-                            : policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href={policy.href} data-help-answer-link onClick={event => {
-                            if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                            const entry = readHistoryState();
-                            const entryId = entry.wordWeftEntryId;
-                            const keyboardLink = event.detail === 0 && document.activeElement === event.currentTarget;
-                            if (!entryId || (!keyboardLink && !entry.wordWeftHelpLinkReturn)) return;
-                            updateHistoryState({ wordWeftHelpLinkReturn: keyboardLink
-                                ? { entryId, path: helpPath, viewer: helpViewer, href: policy.href }
-                                : undefined });
-                            flushHistoryState();
-                        }}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
+                            : policy && <a className="mx-4 mb-3 inline-flex min-h-11 items-center rounded text-[var(--support-umber)] underline focus-visible:outline focus-visible:outline-2" href={policy.href} data-help-answer-link onClick={event => rememberHelpLink(event, "answer")}>{policy.label}</a>}</details>)}{!topics.length && <div className="wv-empty">
                             <div role="status"><h3 ref={noHelpResults} tabIndex={-1} className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">No matching help topics</h3><p className="[overflow-wrap:anywhere]">No help topics matched <q><bdi>{query.trim()}</bdi></q>. Try another word, or get help from WordWeft.</p><p id="help-search-no-results-keys" className="wv-hint mt-2 text-sm">Press Enter in the search box to go to these suggestions.</p></div>
                             <button type="button" className="wv-button mt-3 mr-2" onClick={() => { helpSearch.current?.focus(); helpSearch.current?.select(); }}>Try another search</button>
                             <button type="button" className="wv-button mt-3" onClick={jumpToNote}>Send us a note <ArrowRight size={16} aria-hidden="true" /></button>
@@ -655,7 +657,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                             event.stopPropagation();
                             dismissManualEmail();
                         }}><textarea ref={manualCopyInput} readOnly rows={2} wrap="soft" dir="ltr" aria-label="Support email address" aria-describedby="manual-support-email-message" value={SUPPORT_EMAIL} className="mt-2 block min-h-11 w-full min-w-0 resize-none rounded-md border border-current bg-transparent px-2 py-2 text-sm leading-snug [field-sizing:content] [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onFocus={event => event.currentTarget.select()} /><button type="button" className="wv-button mt-2 min-h-11" onClick={dismissManualEmail}>Hide manual email field</button></div>}</>}</div></aside>
-                        <nav className="wv-help-policies" aria-label="WordWeft policies"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/safety">Safety & Content Rules</a></nav>
+                        <nav className="wv-help-policies" aria-label="WordWeft policies"><a data-help-policy-link onClick={event => rememberHelpLink(event, "policy")} href="/terms">Terms of Service</a><a data-help-policy-link onClick={event => rememberHelpLink(event, "policy")} href="/privacy">Privacy Policy</a><a data-help-policy-link onClick={event => rememberHelpLink(event, "policy")} href="/safety">Safety & Content Rules</a></nav>
                     </section>
                     <section ref={contactSection} className="wv-contact-form" aria-labelledby="help-note">
                         <h2 id="help-note" ref={noteHeading} tabIndex={-1} className={staticOnly ? "scroll-mt-24" : undefined}>Send us a note</h2>

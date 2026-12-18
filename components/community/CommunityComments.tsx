@@ -26,6 +26,17 @@ const COMMENT_MODERATION_REASON_LENGTH = 1000;
 const readableComment = (comment: CommunityComment, postId: string) => !!comment && typeof comment.id === 'string' && !!comment.id.trim()
   && comment.postId === postId && typeof comment.body === 'string';
 
+const MAX_COMMENT_AUTHOR_RETURN_PAGES = 4;
+const readCommentAuthorReturn = (postId: string, viewerId?: string) => {
+  if (!isCurrentHistoryTraversal()) return null;
+  const state = readHistoryState();
+  const saved = state.wordWeftCommunityCommentAuthorReturn;
+  if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href
+      || saved.postId !== postId || saved.viewerId !== (viewerId ?? null)
+      || typeof saved.cardId !== 'string' || typeof saved.href !== 'string') return null;
+  return saved;
+};
+
 type CommentRecovery = { body: string; startedAt: number; knownIds: ReadonlySet<string>; cursor?: string; seenCursors: Set<string>; incomplete: boolean };
 type ReplyDraftSession = { text?: string; recovery?: CommentRecovery | null; pending?: boolean };
 
@@ -412,7 +423,10 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     const request = { postId: post.id, viewerId: user?.id, added: new Map<string, CommunityComment>() };
     initialRead.current = request;
     const keep = retryVisibleComments.current?.postId === post.id && retryVisibleComments.current.viewerId === user?.id;
-    const priorPageCount = keep ? loadedCursors.current.size : 0;
+    const returningAuthor = keep ? null : readCommentAuthorReturn(post.id, user?.id);
+    const returnPages = returningAuthor && Number.isSafeInteger(returningAuthor.extraPages)
+      ? Math.max(0, Math.min(MAX_COMMENT_AUTHOR_RETURN_PAGES, returningAuthor.extraPages)) : 0;
+    const priorPageCount = keep ? loadedCursors.current.size : returnPages;
     retryVisibleComments.current = null;
     setKeepingVisibleComments(keep);
     setLoading(true); setError(''); setPartialRetryFailed(false); setPartialRetrySucceeded(false);
@@ -426,9 +440,18 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       let incomplete = false;
       let repeated = false;
       for (let index = 0; index <= priorPageCount; index += 1) {
-        const page = await api.getComments(post.id, next ?? undefined, controller.signal);
-        if (controller.signal.aborted) return;
-        if (!Array.isArray(page?.items)) throw new Error('WordWeft couldn’t read the comments. Try loading them again.');
+        let page: Awaited<ReturnType<typeof api.getComments>>;
+        try {
+          page = await api.getComments(post.id, next ?? undefined, controller.signal);
+          if (controller.signal.aborted) return;
+          if (!Array.isArray(page?.items)) throw new Error('WordWeft couldn’t read the comments. Try loading them again.');
+        } catch (failure) {
+          if (controller.signal.aborted) return;
+          if (!returningAuthor || index === 0) throw failure;
+          // Still show the comments we could reload. More comments can retry the exact unread page.
+          setCommentPageNotice('Couldn’t restore the comment you left. You can load more comments to try again.');
+          break;
+        }
         const readable = page.items.filter(comment => readableComment(comment, post.id));
         incomplete ||= readable.length !== page.items.length;
         refreshed = mergeById(refreshed, readable);
@@ -436,6 +459,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
         next = typeof page.nextCursor === 'string' && page.nextCursor.trim() ? page.nextCursor : null;
         if (!next) break;
         if (refreshedCursors.has(next)) { next = null; repeated = true; break; }
+        if (returningAuthor && readable.some(comment => `comment-${comment.id}` === returningAuthor.cardId)) break;
       }
       // Replace the visible window only after its pages have all answered.
       loadedCursors.current = refreshedCursors;
@@ -531,16 +555,13 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     if (!link || !card?.id || !entryId || document.activeElement !== link) return;
     updateHistoryState({ wordWeftCommunityCommentAuthorReturn: {
       entryId, postId: post.id, viewerId: user?.id ?? null, url: window.location.href,
-      cardId: card.id, href: link.getAttribute('href'),
+      cardId: card.id, href: link.getAttribute('href'), extraPages: Math.min(MAX_COMMENT_AUTHOR_RETURN_PAGES, loadedCursors.current.size),
     } });
     flushHistoryState();
   };
   const authorReturnTarget = () => {
-    if (!isCurrentHistoryTraversal()) return null;
-    const state = readHistoryState();
-    const saved = state.wordWeftCommunityCommentAuthorReturn;
-    if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.url !== window.location.href
-        || saved.postId !== post.id || saved.viewerId !== (user?.id ?? null) || typeof saved.cardId !== 'string') return null;
+    const saved = readCommentAuthorReturn(post.id, user?.id);
+    if (!saved) return null;
     const card = document.getElementById(saved.cardId);
     const target = card?.querySelector<HTMLAnchorElement>('a.community-author-name');
     return target && commentSection.current?.contains(target) && target.getAttribute('href') === saved.href ? target : null;

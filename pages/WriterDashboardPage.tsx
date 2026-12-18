@@ -1109,7 +1109,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     if (event.detail === 0 && document.activeElement === event.currentTarget) inboxSection.current?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter="all"]')?.focus();
                     const hasCommentsInStory = !!inboxBookId && filterWriterComments(comments, currentUser.id, 'all', inboxBookId, lastInboxVisit, repliesByThread).length > 0;
                     setInboxFilter('all'); if (!hasCommentsInStory) setInboxBookId('');
-                }}>{inboxBookId && filterWriterComments(comments, currentUser.id, 'all', inboxBookId, lastInboxVisit, repliesByThread).length > 0 ? 'Show all comments for this story' : 'Show all comments'}</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
+                }}>{inboxBookId && filterWriterComments(comments, currentUser.id, 'all', inboxBookId, lastInboxVisit, repliesByThread).length > 0 ? 'Show all comments for this story' : inboxBookId ? 'Show comments from all stories' : 'Show all comments'}</button>:<a href="/write?view=stories" className="ww-studio-text-link">Go to your stories <ArrowRight size={18}/></a>}</div>}
             </section>}
             {shareBook && <ShareModal isOpen onClose={() => setShareBook(null)} book={shareBook} shareTextOverride={`Read my story '${studioStoryTitle(shareBook.title)}' on WordWeft.`} />}
             <ConfirmDialog isOpen={!!unpublishTarget} title="Unpublish story?" message={unpublishTargetNeedsCheck
