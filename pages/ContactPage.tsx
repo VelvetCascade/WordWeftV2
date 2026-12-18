@@ -536,7 +536,9 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
         .replace(/(^| )(login|log in|logged in|logging in|signin|sign in|signed in|signing in)(?= |$)/g, "$1signin");
     const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
     const topics = helpTopics.filter(([question, answer, policy]) => {
-        const accountTopic = policy?.href === '/auth?view=forgot' ? 'sign in' : '';
+        // Find account recovery using the problem readers describe, not only the FAQ's title.
+        const accountTopic = policy?.href === '/auth?view=forgot'
+            ? "can't sign in cannot sign in unable to sign in trouble signing in locked out of my account" : '';
         const text = normalizeHelpSearch([question, answer, policy?.label ?? '', accountTopic].join(' '));
         return keywords.every(keyword => text.includes(keyword));
     });
