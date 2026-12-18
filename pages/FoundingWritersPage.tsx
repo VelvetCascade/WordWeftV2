@@ -46,7 +46,7 @@ const eligibility = [
   ['age', 'You are at least 18 years old.'],
   ['original-story', 'The story is your original work and is not plagiarized or AI-generated.'],
   ['cover-rights', 'Any proposed book cover is original or properly licensed and is not AI-generated.'],
-  ['sample', 'You can submit at least the first three chapters in one PDF, DOCX or TXT file under 5 MB.'],
+  ['sample', 'You can submit at least the first three chapters in one PDF, DOCX or TXT file of 5 MB or smaller.'],
   ['policies', <>The story and cover comply with WordWeft’s <a className={eligibilityPolicyLinkClass} href="/terms">Terms</a> and <a className={eligibilityPolicyLinkClass} href="/safety">Safety &amp; Content Rules</a>, including age ratings and content warnings.</>],
   ['completion', 'You genuinely intend to complete the story and provide honest feedback about publishing on WordWeft.'],
 ] as const;
@@ -662,7 +662,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                       revealFoundingFormFeedback(field, 'fw-synopsis-overflow');
                     }} /><em id="fw-synopsis-length">{form.storyDescription.length.toLocaleString()} / {synopsisLimit.toLocaleString()} characters</em>{synopsisTooLong && <span id="fw-synopsis-overflow" className="fw-form-error fw-field-error" role="status">Your full synopsis is still here. Shorten it to 1,000 characters before reviewing.</span>}{blankText('storyDescription')}</label>
                     <div className="fw-sample-group fw-field-wide">
-                      <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file under 5 MB. Clearly label each chapter. The file is private and used only to review this application.</p></div>
+                      <div><strong><Upload size={17} aria-hidden="true" /> First three chapters <b>*</b></strong><p>Upload one PDF, DOCX or TXT file of 5 MB or smaller. Clearly label each chapter. The file is private and used only to review this application.</p></div>
                       <label className="fw-field">Chapter file <b>*</b><input id="fw-chapter-file" className="scroll-mt-[112px]" ref={chapterFileInput} required={!chapterFile} type="file" accept=".pdf,.docx,.txt" aria-invalid={!!chapterFileError && !chapterFile || undefined} aria-describedby={chapterFileError ? 'fw-upload-error fw-upload-help' : 'fw-upload-help'} onInvalid={event => {
                         const field = event.currentTarget;
                         if (!field.validity.valueMissing || field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;

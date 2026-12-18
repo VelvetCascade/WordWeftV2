@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Image from '@tiptap/extension-image';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { Fragment } from '@tiptap/pm/model';
@@ -38,9 +38,22 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, getPos, updateAttri
     const [failedImageSource, setFailedImageSource] = useState<string | null>(null);
     const imageSource = typeof node.attrs.src === 'string' ? node.attrs.src : '';
     const imageAlt = typeof node.attrs.alt === 'string' ? node.attrs.alt : '';
+    const [descriptionOpen, setDescriptionOpen] = useState(false);
+    const [descriptionDraft, setDescriptionDraft] = useState('');
+    const descriptionId = useId();
+    const descriptionTrigger = useRef<HTMLButtonElement>(null);
+    const descriptionInput = useRef<HTMLInputElement>(null);
+    const descriptionCaption = useRef<HTMLElement>(null);
+    const [descriptionLayout, setDescriptionLayout] = useState<{width: number; shift: number} | null>(null);
+    useEffect(() => {
+        if (!selected) setDescriptionOpen(false);
+        else if (descriptionOpen) descriptionInput.current?.focus({ preventScroll: true });
+    }, [descriptionOpen, selected]);
+
     const imageUnavailable = !imageSource || failedImageSource === imageSource;
     const sizeHint = useId();
     const moveHint = useId();
+    const [imageMoveNotice, setImageMoveNotice] = useState('');
     const pointerResizing = useRef(false);
     const initialWidth = normalizeImageWidth(node.attrs.width);
     const initialAlignment = (['left', 'center', 'right'].includes(node.attrs.alignment)
@@ -133,6 +146,14 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, getPos, updateAttri
         const otherIndex = index + direction;
         if (!image || image.type !== node.type || otherIndex < 0 || otherIndex >= location.parent.childCount) return;
         const other = location.parent.child(otherIndex);
+        // The editor keeps one empty writing paragraph after a final image.
+        // Moving below it would generate another empty paragraph each time.
+        if (direction === 1 && location.depth === 0 && otherIndex === location.parent.childCount - 1
+            && other.type === state.schema.nodes.paragraph && other.content.size === 0) {
+            setImageMoveNotice('The image is already after the last paragraph.');
+            return;
+        }
+        setImageMoveNotice('');
         const pair = Fragment.fromArray(direction === -1 ? [image, other] : [other, image]);
         const firstIndex = Math.min(index, otherIndex);
         if (!location.parent.canReplace(firstIndex, firstIndex + 2, pair)) return;
@@ -232,6 +253,30 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, getPos, updateAttri
         document.addEventListener('pointercancel', cancel);
     };
 
+    // On phones the actual figure can be wider than its authored percentage.
+    // Measure the column so the description fits without moving the artwork.
+    useLayoutEffect(() => {
+        if (!selected) return;
+        const caption = descriptionCaption.current;
+        const manuscript = caption?.closest<HTMLElement>('.rte-content');
+        if (!caption || !manuscript) return;
+        const fitDescription = () => {
+            const rect = manuscript.getBoundingClientRect();
+            const style = getComputedStyle(manuscript);
+            const left = Math.max(0, rect.left + manuscript.clientLeft + (parseFloat(style.paddingLeft) || 0));
+            const right = Math.min(window.innerWidth, rect.left + manuscript.clientLeft + manuscript.clientWidth - (parseFloat(style.paddingRight) || 0));
+            const width = Math.max(0, Math.min(288, right - left));
+            const origin = caption.getBoundingClientRect().left;
+            const shift = Math.max(left, Math.min(origin, right - width)) - origin;
+            setDescriptionLayout(previous => previous?.width === width && previous.shift === shift ? previous : { width, shift });
+        };
+        fitDescription();
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitDescription);
+        observer?.observe(manuscript);
+        observer?.observe(caption);
+        window.addEventListener('resize', fitDescription);
+        return () => { observer?.disconnect(); window.removeEventListener('resize', fitDescription); };
+    }, [selected, previewWidth, previewOffset]);
     return (
         <NodeViewWrapper
             as="figure"
@@ -317,8 +362,28 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, getPos, updateAttri
                     />
                 ))}
             </div>
-            {editor.isEditable && <figcaption contentEditable={false}><span id={moveHint}>Drag the grip, or focus it and use Up and Down, to move the image.</span> Drag any handle to resize.
-                {selected && <span id={sizeHint} className="block"><span aria-live="polite">Width: {previewWidth}%.</span> Use the arrow keys on a focused resize handle.</span>}
+            {editor.isEditable && selected && imageMoveNotice && <p role="status" className="mt-2 text-sm font-semibold text-text-body dark:text-dark-text-body">{imageMoveNotice}</p>}
+            {editor.isEditable && <figcaption ref={descriptionCaption} contentEditable={false}><span id={moveHint}>Drag the grip, or focus it and use Up and Down, to move the image.</span> Drag any handle to resize.
+                {selected && <><span id={sizeHint} className="block"><span aria-live="polite">Width: {previewWidth}%.</span> Use the arrow keys on a focused resize handle.</span>
+                    <div className="ww-image-description mt-2 rounded-md border border-current p-2 text-start text-sm text-text-body dark:text-dark-text-body"
+                        style={descriptionLayout ? { width: descriptionLayout.width, marginLeft: descriptionLayout.shift } : undefined}>
+                        <button ref={descriptionTrigger} type="button" className="min-h-11 font-semibold underline focus-visible:outline focus-visible:outline-2"
+                            aria-expanded={descriptionOpen} aria-controls={descriptionOpen ? descriptionId : undefined}
+                            onClick={() => { setDescriptionDraft(imageAlt); setDescriptionOpen(value => !value); }}>Image description</button>
+                        {descriptionOpen && <div id={descriptionId} className="grid min-w-0 gap-2">
+                            <label htmlFor={`${descriptionId}-input`}>Description for readers</label>
+                            <input id={`${descriptionId}-input`} ref={descriptionInput} value={descriptionDraft} dir="auto"
+                                aria-describedby={`${descriptionId}-help`} className="min-w-0 rounded-md border border-current bg-transparent p-2 text-sm"
+                                onChange={event => setDescriptionDraft(event.target.value)} />
+                            <small id={`${descriptionId}-help`}>Describe what the illustration shows. Leave blank only if it’s decorative.</small>
+                            <button type="button" className="min-h-11 justify-self-start font-semibold underline focus-visible:outline focus-visible:outline-2" onClick={() => {
+                                const next = descriptionDraft.trim();
+                                if (next !== imageAlt) updateAttributes({ alt: next });
+                                setDescriptionOpen(false);
+                                descriptionTrigger.current?.focus({ preventScroll: true });
+                            }}>Apply description</button>
+                        </div>}
+                    </div></>}
             </figcaption>}
         </NodeViewWrapper>
     );

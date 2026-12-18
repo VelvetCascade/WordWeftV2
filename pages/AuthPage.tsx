@@ -295,8 +295,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         if (firstInvalid !== field) return;
         event.preventDefault();
         setMissingAgreement(agreement);
-        field.focus({ preventScroll: true });
-        revealAuthControlStatus(field, `signup-${agreement}-missing`);
+        requestAnimationFrame(() => {
+            if (!field.isConnected || !field.validity.valueMissing) return;
+            field.focus({ preventScroll: true });
+            revealAuthControlStatus(field, `signup-${agreement}-missing`);
+        });
     };
     const [error, setError] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);

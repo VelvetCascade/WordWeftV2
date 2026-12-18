@@ -439,7 +439,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const readableRules = suppliedRules.map((text, index) => ({ text: circleDisplayProse(text), number: index + 1 })).filter(({ text }) => text);
   const fallbackRules = ['Be generous with feedback, specific with praise.', 'Keep spoilers behind a content warning.', 'Celebrate the story, respect the person.'];
   const displayedRules = readableRules.length ? readableRules : fallbackRules.map((text, index) => ({ text, number: index + 1 }));
-  const circleHasUnreadableRules = suppliedRules.length > readableRules.length;
+  const circleHasUnreadableRules = (!!circle && !Array.isArray(circle.rules)) || suppliedRules.length > readableRules.length;
   const localRules = <>
     {circleHasUnreadableRules && <p className="community-muted mb-2" role="status">{readableRules.length
       ? 'Some circle rules couldn’t be shown.'
