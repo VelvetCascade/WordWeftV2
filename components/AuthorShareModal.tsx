@@ -524,6 +524,7 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     }, [isOpen, activeTab, author, posterText, cardAttempt, authorBooksStatus]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    const backdropPress = useRef(false);
     const tabId = useId();
     const shareTabButtons = useRef<Record<'quick' | 'card', HTMLButtonElement | null>>({ quick: null, card: null });
     const handleShareTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -629,7 +630,19 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300" onClick={onClose}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300"
+            onPointerDown={event => { backdropPress.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget; }}
+            onPointerUp={event => {
+                if (event.target !== event.currentTarget || document.elementFromPoint(event.clientX, event.clientY) !== event.currentTarget) {
+                    backdropPress.current = false;
+                }
+            }}
+            onPointerCancel={() => { backdropPress.current = false; }}
+            onClick={event => {
+                const dismiss = backdropPress.current && event.target === event.currentTarget;
+                backdropPress.current = false;
+                if (dismiss) onClose();
+            }}>
             <div className="ww-author-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all" ref={dialogRef} id={dialogId} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${author.name}'s portfolio`} onClick={(e) => e.stopPropagation()}>
                 {/* Header */}
                 <div className="ww-author-share-heading flex items-center justify-between gap-2 border-b border-gray-200/50 p-6 pb-4 dark:border-dark-border/50 max-[480px]:px-[12px] max-[480px]:py-[12px]">

@@ -121,7 +121,7 @@ function signInDestinationFromHistory(value: unknown): Page | null {
   const { name, bookId, chapterId, tab, authorId, returnContext, eventId, returnToChallenges } = value as Record<string, unknown>;
   switch (name) {
     case 'writer-dashboard': case 'writer-create-book': case 'writer-analytics': case 'writer-settings':
-    case 'profile': case 'library': case 'edit-profile': case 'notifications':
+    case 'profile': case 'library': case 'edit-profile': case 'notifications': case 'contact':
     case 'admin-founding-writers': case 'admin-console':
       return { name };
     case 'book-details':
@@ -752,7 +752,7 @@ const App: React.FC = () => {
       case 'safety':
         return <SafetyRulesPage />;
       case 'contact':
-        return <ContactPage currentUser={currentUser} onSignIn={() => { setIntendedPage(page); window.location.hash = '/auth'; }} />;
+        return <ContactPage currentUser={currentUser} onSignIn={() => openScopedSignIn({ name: 'contact' })} />;
       case 'feedback':
         return <FeedbackPage draftOwner={currentUser?.id ?? null} />;
       case 'author':

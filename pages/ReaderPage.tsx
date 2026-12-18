@@ -3616,11 +3616,11 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const readerShareLabel = canShareChapterLink ? 'Share chapter' : 'Share story';
     const releasedPosition = releasedChapters.findIndex(item => item.id === chapter.id);
     const labeledPreview = releasedChapters.find(item => item.id !== chapter.id && item.accessLabel === 'PREVIEW');
-    // Older story responses may omit access labels. In that case the first
-    // released chapter remains the legacy preview, not the first draft row.
     const openChapter = releasedChapters.find(item => item.id !== chapter.id && item.accessLabel === 'FULL');
-    // Prefer a chapter readers can finish without another sign-in prompt.
-    const alternateChapter = openChapter ?? labeledPreview ?? (releasedChapters[0]?.accessLabel == null ? releasedChapters[0] : undefined);
+    // Prefer known access. With legacy labels, offer to check a different
+    // released chapter without promising that it can be read.
+    const unverifiedChapter = releasedChapters.find(item => item.id !== chapter.id && item.accessLabel == null);
+    const alternateChapter = openChapter ?? labeledPreview ?? unverifiedChapter;
     const alternateChapterIndex = alternateChapter && alternateChapter.id !== chapter.id
         ? book.chapters.findIndex(item => item.id === alternateChapter.id) : -1;
     const dockChapterPosition = releasedPosition < 0 ? currentChapterIndex + 1 : releasedPosition + 1;
