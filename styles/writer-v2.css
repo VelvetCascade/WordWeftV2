@@ -379,7 +379,6 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
   .ww-editor-mobile-tools { display: flex; align-items: center; justify-content: space-around; position: fixed; bottom: 0; left: 185px; right: 0; z-index: 30; min-height: 54px; padding: 5px 10px; border-top: 1px solid var(--studio-line); background: var(--studio-surface); }
   .ww-editor-mobile-tools button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 85px; color: #667ca3; font-size: 13px; }
   .ww-studio-overview-grid { grid-template-columns: 1fr; }
-  .ww-studio-conversation { display: none; }
   .ww-studio-resume { flex-wrap: wrap; }
   .ww-studio-resume > .ww-studio-primary { margin-left: 136px; }
   .ww-studio-metrics { margin-bottom: 40px; }

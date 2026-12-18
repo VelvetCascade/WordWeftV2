@@ -456,8 +456,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     const first = (['twitter', 'instagram', 'threads'] as const).find(field => errors[field]);
     if (!first) return;
     const field = socialFields.current[first];
-    field?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    field?.focus({ preventScroll: true });
+    if (field) focusProfileFieldIssue(field, `ww-settings-social-${first}-error`);
   };
   const profileHasLinkErrors = activeSection === 'profile' && Boolean(socialErrors.twitter || socialErrors.instagram || socialErrors.threads);
 
@@ -509,11 +508,16 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const focusProfileLengthIssue = () => {
     if (!profileLengthIssue) return;
     const field = document.getElementById(profileLengthIssue.field);
-    const notice = document.getElementById(profileLengthIssue.notice);
-    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !notice) return;
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+      focusProfileFieldIssue(field, profileLengthIssue.notice);
+    }
+  };
+  const focusProfileFieldIssue = (field: HTMLInputElement | HTMLTextAreaElement, noticeId: string) => {
     field.focus({ preventScroll: true });
     requestAnimationFrame(() => {
       if (!field.isConnected || document.activeElement !== field) return;
+      const notice = document.getElementById(noticeId);
+      if (!notice) return;
       const viewport = window.visualViewport;
       const viewportTop = viewport?.offsetTop ?? 0;
       const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);

@@ -954,6 +954,32 @@
   }
 }
 
+/* The compact discussion scrolls as one sheet. Keep its exit in reach
+   while reading a long thread without moving the scopes or comments. */
+@media (min-height: 320px) {
+  .reader-experience.reader-v2 .reader-thread-panel[data-discussion-scroll="whole"] {
+    scroll-padding-block-start: 84px;
+  }
+
+  .reader-experience.reader-v2 .reader-thread-panel[data-discussion-scroll="whole"] > :first-child {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
+@media (min-height: 320px) and (max-height: 480px) {
+  .reader-experience.reader-v2 .reader-thread-panel {
+    scroll-padding-block-start: 84px;
+  }
+
+  .reader-experience.reader-v2 .reader-thread-panel > :first-child {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
 /* Keep shelf controls inside the panel when browser text is enlarged. */
 @media (max-width: 480px) {
   .ww-story-shelves-panel {
