@@ -140,7 +140,19 @@ export const AdminDecisionModal: React.FC<{
           : target.action === 'REMOVE' ? 'The story becomes unavailable to readers, but its manuscripts and history are retained for review.'
           : 'The story becomes visible again according to its existing publication settings.'}</p>
       </div>
-      <form onSubmit={event => void submit(event)} className="ac-decision-form">
+      <form onSubmit={event => void submit(event)} className="ac-decision-form" onFocus={event => {
+        const control = event.target;
+        const pane = dialogRef.current;
+        const header = pane?.querySelector<HTMLElement>('.ac-dialog-header');
+        if (!pane || !header || !control.matches('button, textarea') || getComputedStyle(header).position !== 'sticky') return;
+        // Native focus scrolling doesn't account for the sticky heading covering the control.
+        requestAnimationFrame(() => {
+          if (document.activeElement !== control || !control.matches(':focus-visible')) return;
+          const visibleTop = header.getBoundingClientRect().bottom + 4;
+          const controlTop = control.getBoundingClientRect().top;
+          if (controlTop < visibleTop) pane.scrollBy({ top: controlTop - visibleTop, behavior: 'instant' });
+        });
+      }}>
         <label htmlFor="ac-decision-reason">Reason for this action <strong>Required</strong></label>
         <textarea id="ac-decision-reason" dir="auto" className="text-start [unicode-bidi:plaintext]" aria-describedby={pasteExcess.reason ? 'ac-decision-reason-help ac-decision-reason-paste' : 'ac-decision-reason-help'} data-dialog-focus minLength={10} maxLength={inputLimits.reason} required
           readOnly={saving} value={reason} onPaste={guardPaste('reason')} onKeyDown={dismissPasteWarning('reason')} onChange={event => { setReason(event.target.value); updatePasteExcess('reason', 0); }}

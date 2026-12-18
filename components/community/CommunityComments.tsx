@@ -191,14 +191,29 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
   const [reason, setReason] = useState('');
   const pendingReasonId = useId();
   const actionErrorId = useId();
+  const actionFeedback = useRef<HTMLParagraphElement>(null);
+  const actionSubmitOrigin = useRef<{ trigger: HTMLElement; keyboard: boolean } | null>(null);
   const [actionError, setActionError] = useState('');
   const [reasonPasteExcess, setReasonPasteExcess] = useState(0);
+
   const reasonPasteId = useId();
   const dismissAction = () => { setAction(null); setReason(''); setActionError(''); setReasonPasteExcess(0); };
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const pendingLike = useRef(false);
   const pendingReview = useRef(false);
+  useLayoutEffect(() => {
+    if (pending || !actionError) return;
+    const origin = actionSubmitOrigin.current;
+    actionSubmitOrigin.current = null;
+    const notice = actionFeedback.current;
+    const panel = notice?.closest<HTMLElement>('.community-modal');
+    if (!origin || !notice || !panel || document.activeElement !== origin.trigger) return;
+    if (origin.keyboard) notice.focus({ preventScroll: true });
+    revealPlanningFieldFeedback(notice, actionErrorId, {
+      element: panel, stickyStart: '.community-modal-header',
+    }, origin.keyboard ? notice : origin.trigger);
+  }, [actionError, actionErrorId, pending]);
   const likeCountId = useId();
   const likeErrorId = useId();
   const likes = readCommunityCount(comment.likeCount);
@@ -260,6 +275,10 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
   };
   const confirm = async (event: React.FormEvent) => {
     event.preventDefault(); if (!action || pending || pendingReview.current || action === 'REMOVE' && !reason.trim()) return;
+    const origin = document.activeElement;
+    actionSubmitOrigin.current = origin instanceof HTMLElement
+      && origin === (event.nativeEvent as SubmitEvent).submitter
+      ? { trigger: origin, keyboard: origin.matches(':focus-visible') } : null;
     pendingReview.current = true;
     setPending(true); setActionError('');
     try {
@@ -314,7 +333,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
           stickyStart: heading && getComputedStyle(heading).position === 'sticky' ? '.community-modal-header' : undefined,
         });
       }
-    }} /></label>{reasonPasteExcess > 0 && <p id={reasonPasteId} role="status" className="community-field-error">Nothing was pasted. Shorten the copied text by {reasonPasteExcess.toLocaleString()} {reasonPasteExcess === 1 ? 'character' : 'characters'}. Press Escape to clear this warning without closing.</p>}{pending && <small id={pendingReasonId} role="status">Sending this reason. You can edit it again if the request fails.</small>}</>}{actionError && <p id={actionErrorId} dir="auto" className="community-error [overflow-wrap:anywhere]" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" disabled={pending} className="community-button" onClick={dismissAction}>Cancel</button><button className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={action === 'REMOVE' && !reason.trim()} aria-disabled={pending || undefined} aria-busy={pending || undefined} aria-describedby={actionError ? actionErrorId : undefined}>{pending ? 'Saving…' : actionError ? (action === 'DELETE' ? 'Retry deletion' : action === 'REMOVE' ? 'Retry removal' : 'Retry restoration') : action === 'DELETE' ? 'Delete comment' : action === 'REMOVE' ? 'Remove comment' : 'Restore comment'}</button></div></form></CommunityModal>}
+    }} /></label>{reasonPasteExcess > 0 && <p id={reasonPasteId} role="status" className="community-field-error">Nothing was pasted. Shorten the copied text by {reasonPasteExcess.toLocaleString()} {reasonPasteExcess === 1 ? 'character' : 'characters'}. Press Escape to clear this warning without closing.</p>}{pending && <small id={pendingReasonId} role="status">Sending this reason. You can edit it again if the request fails.</small>}</>}{actionError && <p ref={actionFeedback} id={actionErrorId} tabIndex={-1} dir="auto" className="community-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" role="alert">{actionError}</p>}<div className="community-dialog-actions"><button type="button" disabled={pending} className="community-button" onClick={dismissAction}>Cancel</button><button className="community-button primary aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" disabled={action === 'REMOVE' && !reason.trim()} aria-disabled={pending || undefined} aria-busy={pending || undefined} aria-describedby={actionError ? actionErrorId : undefined}>{pending ? 'Saving…' : actionError ? (action === 'DELETE' ? 'Retry deletion' : action === 'REMOVE' ? 'Retry removal' : 'Retry restoration') : action === 'DELETE' ? 'Delete comment' : action === 'REMOVE' ? 'Remove comment' : 'Restore comment'}</button></div></form></CommunityModal>}
   </article>;
 };
 const atLinkedCommentEntry = (active: Element | null) => !active || active === document.body || active.id === 'main-content'

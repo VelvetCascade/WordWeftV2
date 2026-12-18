@@ -735,6 +735,10 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const [inboxRetrySource, setInboxRetrySource] = useState<string | null>(null);
     const retryingInbox = commentsLoading && inboxRetrySource === commentsSourceKey;
     const inboxRetryButton = useRef<HTMLButtonElement>(null);
+    const [reportedEmptyCheckSource, setReportedEmptyCheckSource] = useState<string | null>(null);
+    const inboxCheckReceipt = useRef<HTMLParagraphElement>(null);
+    const showInboxCheckReceipt = !commentsLoading && !commentsError && reportedEmptyCheckSource === commentsSourceKey
+        && resolvedConversationSource === commentsSourceKey;
     const inboxRetryFocus = useRef<{ scope: string; trigger: HTMLButtonElement } | null>(null);
     useLayoutEffect(() => {
         if (retryingInbox && inboxRetryButton.current) {
@@ -750,16 +754,21 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
         if (view !== 'comments' || request.scope !== replyScope
             || (document.activeElement !== request.trigger && document.activeElement !== document.body)) return;
         const destination = commentsError ? inboxRetryButton.current
-            : inboxSection.current?.querySelector<HTMLElement>('[data-writer-inbox-thread-link]')
+            : inboxCheckReceipt.current ?? inboxSection.current?.querySelector<HTMLElement>('[data-writer-inbox-thread-link]')
                 ?? inboxSection.current?.querySelector<HTMLButtonElement>('[data-writer-inbox-filter][aria-pressed="true"]');
         if (destination === request.trigger) revealPlanningFieldFeedback(destination, 'writer-inbox-request-error');
-        else destination?.focus();
+        else if (destination && destination === inboxCheckReceipt.current) {
+            destination.scrollIntoView({ block: 'center', behavior: 'instant' });
+            destination.focus({ preventScroll: true });
+        } else destination?.focus();
     }, [commentsLoading, commentsError, replyScope, view]);
     const checkReportedEmptyChapters = (event: React.MouseEvent<HTMLButtonElement>) => {
         if (commentsLoading || !uncheckedChapterCount) return;
         const trigger = event.currentTarget;
         inboxRetryFocus.current = event.detail === 0 && document.activeElement === trigger ? { scope: replyScope, trigger } : null;
-        setInboxRetrySource(JSON.stringify([currentUser.id, allCommentTargets]));
+        const checkSource = JSON.stringify([currentUser.id, allCommentTargets]);
+        setReportedEmptyCheckSource(checkSource);
+        setInboxRetrySource(checkSource);
         setCommentsLoading(true);
         setCheckReportedEmptyFor(currentUser.id);
     };
@@ -1054,6 +1063,9 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                     setCommentsRefresh(value => value + 1);
                 }}>{retryingInbox ? 'Retrying conversations…' : 'Try again'}</button></div>}
                 {commentsLoading&&!retryingInbox&&<p role="status">Loading reader conversations…</p>}
+                {showInboxCheckReceipt && <p role="status" ref={inboxCheckReceipt} tabIndex={-1} className="mb-4 rounded-sm text-sm font-medium text-[var(--studio-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+                    Finished checking chapters that reported zero comments. See the results below.
+                </p>}
                 {!commentsLoading && incompleteInboxRoster && <p role="status" className="mb-4 text-sm">Some story chapters couldn’t be checked. Conversations shown here may be incomplete.</p>}
                 {!commentsLoading && !commentsError && displayedUncheckedChapterCount > 0 && <div className="ww-studio-alert mb-4">
                     <p id="writer-inbox-unchecked-chapters">{displayedUncheckedChapterCount.toLocaleString()} published {displayedUncheckedChapterCount === 1 ? 'chapter reports' : 'chapters report'} zero comments and {displayedUncheckedChapterCount === 1 ? 'hasn’t' : 'haven’t'} been checked.</p>

@@ -848,7 +848,9 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             </div>
                         )}
 
-                        {activeTab !== 'all' && (activeTab === 'books' ? bookResults.length : authorResults.length) > 12 && <button type="button" className="min-h-11 mt-3 rounded-md text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                        {(activeTab === 'all'
+                            ? bookPreview.length > 0 && authorPreview.length > 0 && bookPreview.length + authorPreview.length >= 8
+                            : (activeTab === 'books' ? bookResults.length : authorResults.length) > 12) && <button type="button" className="min-h-11 mt-3 rounded-md text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => {
                             const search = resultsSearchInput.current;
                             search?.focus({ preventScroll: true });
                             search?.scrollIntoView({ block: 'center', behavior: 'instant' });

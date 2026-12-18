@@ -3306,10 +3306,18 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             // delivered preview. Keep the link reference for sign-in to resume.
             const value = query.get('paragraph');
             const index = Number(value);
-            if (query.get('discussion') === 'all' || value === null || !/^\d+$/.test(value) || !Number.isSafeInteger(index)) return;
+            if (query.get('discussion') === 'all' || value === null) return;
+            if (!/^\d+$/.test(value) || !Number.isSafeInteger(index)) {
+                setReaderActionError('This passage link is incomplete or invalid.');
+                return;
+            }
             const timer = window.setTimeout(() => {
+                if (index >= getParagraphs().length) {
+                    setReaderActionError('This linked passage isn’t in the available preview.');
+                    return;
+                }
                 const active = document.activeElement;
-                if ((active === document.body || active === chapterHeadingRef.current) && index < getParagraphs().length) scrollToParagraph(index, undefined, { openDisclosures: true });
+                if (active === document.body || active === chapterHeadingRef.current) scrollToParagraph(index, undefined, { openDisclosures: true });
             }, 180);
             return () => window.clearTimeout(timer);
         }
