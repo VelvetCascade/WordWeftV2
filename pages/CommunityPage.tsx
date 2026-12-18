@@ -97,6 +97,25 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const viewerId = user?.id;
   const [retryingInterestsFor, setRetryingInterestsFor] = useState<string | null>(null);
   const interestsButton = useRef<HTMLButtonElement>(null);
+  const interestsReceipt = useRef<HTMLParagraphElement>(null);
+  const focusInterestsReceipt = useRef(false);
+  useEffect(() => {
+    if (settings || !viewerId || interestsSavedFor !== viewerId || !focusInterestsReceipt.current) return;
+    focusInterestsReceipt.current = false;
+    const frame = requestAnimationFrame(() => {
+      const notice = interestsReceipt.current;
+      const active = document.activeElement;
+      if (!notice || (active !== document.body && active !== interestsButton.current)) return;
+      notice.focus({ preventScroll: true });
+      const bounds = notice.getBoundingClientRect();
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+      if (bounds.top < 88 || bounds.bottom > Math.min(height - 8, dock?.height ? dock.top - 8 : height)) {
+        notice.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [settings, interestsSavedFor, viewerId]);
   const retryInterestsButton = useRef<HTMLButtonElement>(null);
   const retryingInterests = !!viewerId && retryingInterestsFor === viewerId;
   const openInterestsAfterRetry = useRef<{ viewerId: string; path: string; trigger: HTMLButtonElement } | null>(null);
@@ -563,7 +582,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
             <button ref={retryInterestsButton} type="button" aria-describedby="community-interests-load-error" className="community-button" aria-busy={retryingInterests || undefined}
               aria-disabled={retryingInterests || undefined} onClick={() => retryInterests()}>{retryingInterests ? 'Retrying interests…' : 'Retry interests'}</button>
           </div>}
-          {!!viewerId && interestsSavedFor === viewerId && <p role="status" className="community-publish-audience">Your community interests were saved.</p>}
+          {!!viewerId && interestsSavedFor === viewerId && <p ref={interestsReceipt} role="status" tabIndex={-1} className="community-publish-audience focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Your community interests were saved.</p>}
           {(error || feedDirectoryRetry) && <CommunityError message={error || 'Checking the circle directory…'} onRetry={retryDirectoryFromFeed} retryPending={loadingCircles} />}
           {moderating ? <CommunityModeration /> : <CommunityFeed query={{ mode, circle: circleSlug, type: visibleFeedType || undefined }} singleCircleFormat={!!confirmedFormats && feedFormatChoices.length === 1} refreshKey={refreshKey} onClearFormat={keyboard => { if (keyboard) formatPicker.current?.focus(); setType(''); }} />}
         </>}
@@ -585,7 +604,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       setRefreshKey(value => value + 1);
       changeDesk(false);
     }} />}
-    {settings && me && readableSavedInterests(me) && <CommunitySettings me={me} onSaved={value => { setMe(value); setInterestsSavedFor(viewerId || null); }} onClose={() => setSettings(false)} />}
+    {settings && me && readableSavedInterests(me) && <CommunitySettings me={me} onSaved={(value, keyboard) => { focusInterestsReceipt.current = keyboard; setMe(value); setInterestsSavedFor(viewerId || null); }} onClose={() => setSettings(false)} />}
   </div>;
 };
 export const CommunityPage: React.FC<Props> = ({ currentUser, onSignIn, ...props }) => <CommunitySession user={currentUser} onSignIn={onSignIn}><CommunityContent {...props} /></CommunitySession>;

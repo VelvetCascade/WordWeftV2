@@ -5,7 +5,7 @@ import { communityError } from '../../utils/community';
 import { revealPlanningFieldFeedback } from '../../utils/planningTools';
 import { CommunityModal } from './CommunityShared';
 
-export const CommunitySettings: React.FC<{ me: CommunityMe; onSaved: (me: CommunityMe) => void; onClose: () => void }> = ({ me, onSaved, onClose }) => {
+export const CommunitySettings: React.FC<{ me: CommunityMe; onSaved: (me: CommunityMe, keyboard: boolean) => void; onClose: () => void }> = ({ me, onSaved, onClose }) => {
   const [interests, setInterests] = useState<Interest[]>(() => Array.isArray(me.interests) ? [...new Set(me.interests)] : []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -80,7 +80,7 @@ export const CommunitySettings: React.FC<{ me: CommunityMe; onSaved: (me: Commun
       if (!confirmed || confirmed.size !== selectedInterests.size || [...selectedInterests].some(interest => !confirmed.has(interest))) {
         throw new Error('WordWeft didn’t confirm these interests. Your choices are still here.');
       }
-      onSaved(saved);
+      onSaved(saved, saveOrigin.current?.keyboard ?? false);
       onClose();
     } catch (err) { setError(communityError(err)); } finally { setPending(false); }
   };

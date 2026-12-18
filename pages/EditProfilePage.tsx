@@ -869,12 +869,14 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   }, [activeSection, user.id]);
   const settingsShortcuts = useRef<HTMLElement>(null);
   const settingsContext = useRef<HTMLElement>(null);
+  const settingsReadingNote = useRef<HTMLParagraphElement>(null);
   const rememberSettingsShortcut = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const entryId = readHistoryState().wordWeftEntryId;
     const href = event.currentTarget.getAttribute('href');
     const context = settingsContext.current?.contains(event.currentTarget) === true;
-    updateHistoryState({ wordWeftSettingsShortcutReturn: event.detail === 0 && entryId && href ? { entryId, userId: user.id, href, context } : undefined });
+    const readingNote = settingsReadingNote.current?.contains(event.currentTarget) === true;
+    updateHistoryState({ wordWeftSettingsShortcutReturn: event.detail === 0 && entryId && href ? { entryId, userId: user.id, href, context, readingNote } : undefined });
   };
   useLayoutEffect(() => {
     if (!isCurrentHistoryTraversal()) return;
@@ -883,7 +885,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     if (!saved?.entryId || saved.entryId !== state.wordWeftEntryId || saved.userId !== user.id) return;
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftSettingsShortcutReturn: undefined });
-      const container = saved.context ? settingsContext.current : settingsShortcuts.current;
+      const container = saved.readingNote ? settingsReadingNote.current : saved.context ? settingsContext.current : settingsShortcuts.current;
       const link = Array.from(container?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []).find(node => node.getAttribute('href') === saved.href);
       const active = document.activeElement;
       if (!link || active !== document.body && active?.id !== 'main-content' && active !== link) return;
@@ -1170,7 +1172,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             </>}
 
             {/* Favorite Genres */}
-            {activeSection === 'preferences' && <><p className="ww-account-security-note ww-settings-reading-note">For font, theme and spacing, open a chapter and choose <strong>Reading appearance</strong>. Your appearance choices stay in the reader. <a href="/library">Choose a story from your library →</a></p><div>
+            {activeSection === 'preferences' && <><p ref={settingsReadingNote} className="ww-account-security-note ww-settings-reading-note">For font, theme and spacing, open a chapter and choose <strong>Reading appearance</strong>. Your appearance choices stay in the reader. <a href="/library" onClick={rememberSettingsShortcut}>Choose a story from your library →</a></p><div>
               <h3 ref={genreHeading} tabIndex={-1} className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Favorite genres · {selectedGenres.length.toLocaleString()}/{MAX_FAVORITE_GENRES.toLocaleString()}</h3>
               {genreError && <p role="alert" className="mb-3 text-sm text-danger">{genreError}</p>}
               {selectedGenres.length > 0 && (

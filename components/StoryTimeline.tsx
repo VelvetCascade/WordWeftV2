@@ -24,7 +24,9 @@ function revealLabel(entry: StoryBibleEntry, chapter: Chapter | null): string {
     if (entry.visibility !== 'PUBLIC') return 'Reader visibility unavailable';
     if (!entry.revealChapterId) return 'Reader reveal';
     if (!chapter) return 'Hidden · chapter unavailable';
-    return chapter.status === 'published' ? 'Reader reveal' : 'Hidden · chapter not released';
+    if (chapter.status === 'published') return 'Reader reveal';
+    if (chapter.status === 'draft' || chapter.status === 'scheduled') return 'Hidden · chapter not released';
+    return 'Reader visibility unconfirmed · chapter status unavailable';
 }
 
 export function StoryTimeline({ scenes, chapters, characters, entries, onEdit, onAdd, busy, chapterOrderKnown = true, chapterMapControls, filteredChapterIds, castStatus, hasPositionedMoments }: {
