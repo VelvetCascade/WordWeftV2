@@ -72,6 +72,9 @@ const hookReactionScope = (viewer: string | null, openingKey: string) => JSON.st
 type OpeningExpansion = { entryId: string; viewerId: string | null; bookId: string; chapterId: string };
 
 const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; rememberExpansion: (value: boolean) => void }> = ({ text, restoredExpansion, rememberExpansion }) => {
+    // A dialogue opening already carries the writer’s own quotation marks.
+    // Don’t surround it with a second pair or add a closing mark to a clipped line.
+    const openingText = /^["'“‘„‚«‹「『〝]/u.test(text) ? text : `“${text}”`;
     const [expanded, setExpanded] = useState(restoredExpansion);
     const [hasMore, setHasMore] = useState(false);
     const excerptRef = useRef<HTMLQuoteElement>(null);
@@ -134,7 +137,7 @@ const HookExcerpt: React.FC<{ text: string; restoredExpansion: boolean; remember
         setExpanded(false);
         rememberExpansion(false);
     }}>
-        <blockquote id="hook-opening" dir="auto" tabIndex={-1} ref={excerptRef} className={`hook-feed-excerpt scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${expanded ? 'is-expanded' : ''}`}>“{text}”</blockquote>
+        <blockquote id="hook-opening" dir="auto" tabIndex={-1} ref={excerptRef} className={`hook-feed-excerpt scroll-mt-[112px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${expanded ? 'is-expanded' : ''}`}>{openingText}</blockquote>
         {(expanded || hasMore) && <button type="button" className="wv-hook-expand" ref={expandControl} onClick={event => { restoreCollapsedControl.current = expanded; keyboardCollapse.current = expanded && event.detail === 0 ? event.currentTarget : null; keyboardExpand.current = !expanded && event.detail === 0 ? event.currentTarget : null; setExpanded(!expanded); rememberExpansion(!expanded); }} aria-expanded={expanded} aria-controls="hook-opening">{expanded ? 'Show a shorter preview' : 'Read more of this preview'}</button>}
     </div>;
 };

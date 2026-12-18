@@ -1606,6 +1606,33 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
         return used;
     }, [chapterContent?.content]);
     const isEmptyPreview = chapterContent?.access === 'PREVIEW' && !chapterHasVisibleContent;
+    const [longPreviewScope, setLongPreviewScope] = useState<string | null>(null);
+    const previewLayoutScope = chapterContent?.access === 'PREVIEW' && !isEmptyPreview
+        ? JSON.stringify([chapterContent.bookId, chapterContent.chapterId, chapterContentAttempt]) : null;
+    useLayoutEffect(() => {
+        const manuscript = moodContentRef.current;
+        if (!previewLayoutScope || !manuscript || longPreviewScope === previewLayoutScope) return;
+        const checkHeight = () => {
+            // Illustrations and other layout can take up a screen even when
+            // the excerpt contains very few words. Once offered, keep this
+            // shortcut for the current preview so resizing cannot steal focus.
+            if (manuscript.offsetHeight > (window.visualViewport?.height ?? window.innerHeight)) {
+                setLongPreviewScope(previewLayoutScope);
+            }
+        };
+        checkHeight();
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(checkHeight) : null;
+        observer?.observe(manuscript);
+        manuscript.addEventListener('load', checkHeight, true);
+        window.addEventListener('resize', checkHeight);
+        window.visualViewport?.addEventListener('resize', checkHeight);
+        return () => {
+            observer?.disconnect();
+            manuscript.removeEventListener('load', checkHeight, true);
+            window.removeEventListener('resize', checkHeight);
+            window.visualViewport?.removeEventListener('resize', checkHeight);
+        };
+    }, [longPreviewScope, previewLayoutScope]);
     const isEmptyFullChapter = chapterContent?.access === 'FULL' && !chapterHasVisibleContent;
     const isWordCount = (value: unknown): value is number =>
         typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -3810,7 +3837,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const previewCountEstimated = isPreview && estimatedWordCount !== null &&
         (suppliedPreviewWordCount === null || (suppliedPreviewWordCount === 0 && estimatedWordCount > 0));
     const previewWords = previewCountEstimated ? estimatedWordCount : suppliedPreviewWordCount;
-    const canJumpToPreviewAction = isPreview && !isEmptyPreview && previewWords !== null && previewWords >= 120;
+    const canJumpToPreviewAction = isPreview && !isEmptyPreview
+        && ((previewWords !== null && previewWords >= 120) || (previewLayoutScope !== null && longPreviewScope === previewLayoutScope));
     const estimateMinutes = (count: number | null) => count === null || count === 0 ? null : Math.ceil(count / READER_WORDS_PER_MINUTE);
     const readingMinutes = estimateMinutes(wordCount);
     const displayedWords = isPreview ? previewWords : wordCount;
