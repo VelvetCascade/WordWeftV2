@@ -524,9 +524,15 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       if (current !== generation.current) return;
       if (!Array.isArray(page?.items)) throw new Error('WordWeft couldn’t read the comments. Try loading them again.');
       const readable = page.items.filter(comment => readableComment(comment, post.id));
-      if (readable.length !== page.items.length) setIncompleteComments(true);
+      const incompletePage = readable.length !== page.items.length;
       const newIds = readable.filter(comment => !known.has(comment.id)).map(comment => comment.id);
       const nextCursor = typeof page.nextCursor === 'string' && page.nextCursor.trim() ? page.nextCursor : null;
+      if (incompletePage && !nextCursor && !newIds.length) {
+        // An unreadable response doesn't establish the end of the discussion.
+        // Keep the current cursor so retry only reloads the requested page.
+        throw new Error('The last page of comments couldn’t be checked. The comments already here haven’t changed.');
+      }
+      if (incompletePage) setIncompleteComments(true);
       const cycled = nextCursor !== null && (nextCursor === cursor || loadedCursors.current.has(nextCursor));
       if (!newIds.length && cycled) {
         // Preserve the requested cursor so Retry can check this page again.

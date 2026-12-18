@@ -149,6 +149,17 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
     const pendingSavedNoteFocus = useRef<{ id: string; trigger: HTMLButtonElement } | null>(null);
     const noteSaveReceipt = useRef<HTMLParagraphElement>(null);
     const focusSaveReceipt = useRef(false);
+    const focusDeleteReceipt = useRef(false);
+    useEffect(() => {
+        if (busyAction || deleteTarget || !focusDeleteReceipt.current) return;
+        focusDeleteReceipt.current = false;
+        const frame = requestAnimationFrame(() => {
+            const receipt = noteSaveReceipt.current;
+            if (document.activeElement === document.body && receipt) focusVisibleNoteTarget(receipt);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [busyAction, deleteTarget]);
+
     useLayoutEffect(() => {
         if (busyAction || !success || !focusSaveReceipt.current) return;
         focusSaveReceipt.current = false;
@@ -279,10 +290,19 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'The note could not be saved. Your draft is kept here.'); }
         finally { setBusyAction(null); }
     };
-    const remove = async () => {
+    const remove = async (event: React.MouseEvent<HTMLButtonElement>) => {
         if (!deleteTarget || deleteTarget.id === editingNoteId || busyAction) return;
-        setBusyAction('delete'); setDeleteError('');
-        try { await api.deleteNote(deleteTarget.id); setNotes(current => Array.isArray(current) ? current.filter(note => note?.id !== deleteTarget.id) : []); setDeleteTarget(null); notifyPlanningUpdated(bookId); }
+        const trigger = event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+        setBusyAction('delete'); setDeleteError(''); setSuccess('');
+        try {
+            await api.deleteNote(deleteTarget.id);
+            focusDeleteReceipt.current = Boolean(trigger && (document.activeElement === trigger || document.activeElement === document.body));
+            setNotes(current => Array.isArray(current) ? current.filter(note => note?.id !== deleteTarget.id) : []);
+            setSavedNoteId(null);
+            setSuccess('Private note deleted.');
+            setDeleteTarget(null);
+            notifyPlanningUpdated(bookId);
+        }
         catch (failure) { setDeleteError(failure instanceof Error ? failure.message : 'The note could not be deleted.'); }
         finally { setBusyAction(null); }
     };

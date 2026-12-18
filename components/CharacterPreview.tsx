@@ -64,6 +64,7 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
     };
     if (!isOpen || !publicCharacter) return null;
     character = publicCharacter;
+    const displayRole = typeof character.role === 'string' ? decodeDisplayEntities(character.role).trim() : '';
     const displayName = (typeof character.name === 'string' && decodeDisplayEntities(character.name).trim()) || 'Unknown character';
     const hasText = (value: unknown) => typeof value === 'string' && Boolean(value.trim());
     const hasBackground = hasText(character.description);
@@ -99,7 +100,7 @@ export const CharacterPreview: React.FC<CharacterPreviewProps> = ({ character, i
             }}>
             <div className="ww-character-preview-panel" ref={dialogRef} onScroll={syncStickyName} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="character-preview-name">
                 <header ref={previewHeader}><span className="min-w-0 truncate pe-2" aria-hidden={showStickyName || undefined}>{showStickyName ? <bdi dir="auto">{displayName}</bdi> : "Story guide"}</span><button type="button" onClick={onClose} className="shrink-0" aria-label="Close character guide"><XMarkIcon className="w-5 h-5" /></button></header>
-                <div className="ww-character-preview-identity"><ResilientImage src={character.imageUrl} alt="" aria-hidden="true" fallbackLabel={displayName} className="ww-character-preview-avatar" /><div>{hasText(character.role) && <span><bdi dir="auto">{character.role}</bdi></span>}<h2 ref={identityHeading} id="character-preview-name" dir="auto" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayName}</h2></div></div>
+                <div className="ww-character-preview-identity"><ResilientImage src={character.imageUrl} alt="" aria-hidden="true" fallbackLabel={displayName} className="ww-character-preview-avatar" /><div>{displayRole && <span><bdi dir="auto">{displayRole}</bdi></span>}<h2 ref={identityHeading} id="character-preview-name" dir="auto" tabIndex={-1} data-dialog-focus className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{displayName}</h2></div></div>
                 {onPreviewChapterChange && released.some(chapter => typeof chapter.id === 'string' && chapter.id.trim()) && <section>
                     <label className="grid gap-2 text-sm font-semibold">Preview as a reader
                         <select className="min-h-11 min-w-0 rounded-md border border-current bg-transparent px-2 focus-visible:outline focus-visible:outline-2"
