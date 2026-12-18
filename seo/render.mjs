@@ -897,7 +897,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
             : route.path === '/write' || route.path.startsWith('/write/')
             ? '<h1>Writing Studio needs JavaScript</h1><p>Enable JavaScript to open the Writing Studio. You can read the writing guides without signing in.</p><div class="seo-related"><a href="/writing-tools">Explore the writing guide</a><a href="/contact">Get help</a></div>'
             : route.path === '/community' || route.path.startsWith('/community/')
-              ? '<h1>Community discussions need JavaScript</h1><p>Enable JavaScript to browse conversations or take part. You can still open published stories and chapter previews without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/features#reader">See what readers can do</a></div>'
+              ? '<h1>Community discussions need JavaScript</h1><p>Enable JavaScript to browse conversations or take part. You can still open published stories and chapter previews without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/features#feature-reader-heading">See what readers can do</a></div>'
               : route.path === '/library'
                 ? '<h1>Your library needs JavaScript</h1><p>Enable JavaScript and reload this page to open your saved stories and shelves. You can still browse published stories without signing in.</p><div class="seo-related"><a href="/category">Browse stories</a><a href="/contact">Get help</a></div>'
                 : route.path === '/events'

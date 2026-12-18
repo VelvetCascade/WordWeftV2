@@ -265,7 +265,7 @@
 .community-circle-nav>a>span{flex:1}
 .community-sidebar-footer{font-size:12px;padding:20px 0;line-height:1.6}
 .community-sidebar-footer>button{display:flex;align-items:center;gap:8px;color:#6b432f;min-height:44px;font-weight:550;margin-bottom:14px}
-.community-sidebar-footer>a{font-size:11px}
+.community-sidebar-footer>a{font-size:13px;min-block-size:44px}
 .community-feed-tabs{display:flex;gap:28px;overflow-x:auto;border-bottom:1px solid var(--ww-line);margin:0 0 24px;scrollbar-width:none}
 .community-feed-tabs :is(button,a){white-space:nowrap;min-height:48px;padding:0 0 13px;flex:0 0 auto;border-bottom:2px solid transparent;font-size:14px;color:var(--ww-muted)}
 .community-feed-tabs :is(button,a):is([aria-pressed='true'],[aria-current='page']){color:var(--ww-ink);border-bottom-color:var(--ww-ink);font-weight:650}

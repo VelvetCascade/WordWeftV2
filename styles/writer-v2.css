@@ -361,6 +361,7 @@ html .ww-app .ww-writer-v2 .ww-editor-title-block > textarea { display: block; w
 .ww-writer-v2 .ww-schedule-dialog p, .ww-writer-v2 .ww-version-dialog > p { font-size: 14px; line-height: 1.8; }
 .ww-writer-v2 .ww-schedule-dialog input { min-height: 49px; border-radius: 7px; font-size: 13px; }
 .ww-writer-v2 .ww-schedule-actions button:last-child, .ww-writer-v2 .ww-version-list footer button { background: #344e83; color: #fff; border-radius: 7px; }
+.dark .ww-writer-v2 .ww-version-list article > div > strong { color: var(--studio-blue); }
 .ww-studio-dialog-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--studio-muted); }
 @media (max-width: 1200px) {
   .ww-writer-v2.ww-writer-shell { grid-template-columns: 190px minmax(0,1fr); }

@@ -40,7 +40,9 @@ const indexFindText = (value: string) => {
         // two UTF-16 units in the original passage and one in the search index.
         // A typed three-dot ellipsis and the author's single ellipsis glyph
         // match each other; all three search positions still map to that glyph.
-        const searchable = normalizeDecimalDigits(normalized).replaceAll('…', '...');
+        // Arabic queries can omit optional vowel marks. Preserve the authored
+        // graphemes for display, and do not fold hamza or change base letters.
+        const searchable = normalizeDecimalDigits(normalized.replace(/[\u064B-\u0652\u0670]/gu, '')).replaceAll('…', '...');
         folded += searchable;
         const length = searchable.toLocaleLowerCase().length;
         for (let index = 0; index < length; index++) offsets.push(part.index ?? 0);

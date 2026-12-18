@@ -9,6 +9,9 @@ import { useTheme } from '../contexts/ThemeContext';
 import { storyShareUrl } from '../utils/shareLinks';
 import { decodeDisplayEntities, getStoryDisplayTitle } from '../utils/storyDisplayTitle';
 import { chapterPath, publicBookTitle } from '../seo/metadata.mjs';
+import { revealDisclosureOpening } from '../utils/revealReaderBlock';
+
+const revealShareMessage = revealDisclosureOpening('.ww-share-content');
 
 interface ShareModalProps {
     dialogId?: string;
@@ -1149,7 +1152,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                             </div>
 
                             <details className="rounded-xl border border-gray-200 p-3 text-sm text-text-body dark:border-dark-border dark:text-dark-text-body">
-                                <summary className="min-h-11 cursor-pointer content-center font-semibold focus-visible:outline focus-visible:outline-2">Preview share message</summary>
+                                <summary onClick={revealShareMessage} className="min-h-11 cursor-pointer content-center font-semibold focus-visible:outline focus-visible:outline-2">Preview share message</summary>
                                 <p dir="auto" className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{shareText}</p>
                             </details>
                             <hr className="border-gray-200 dark:border-dark-border" />

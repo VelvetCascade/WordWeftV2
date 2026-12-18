@@ -8,6 +8,10 @@ import * as api from '../api/client';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 
 const PASSWORD_REQUIREMENTS = 'Password does not meet the requirements.';
+const REUSED_PASSWORD_MESSAGES = new Set([
+    'New password cannot be the same as your current password. Please choose a different one.',
+    "This password was used recently. Please choose a password you haven't used before.",
+]);
 const PASSWORD_MISMATCH = 'Passwords do not match.';
 const RESET_SUCCESS_RECEIPT = 'Password reset successfully. You can now login.';
 const UNCONFIRMED_RESET = 'WordWeft couldn’t confirm the password update. You can retry, or request a new reset link.';
@@ -92,6 +96,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     useEffect(() => {
         if (expiredLink) expiredLinkHeading.current?.focus();
     }, [expiredLink]);
+    const [passwordReuseError, setPasswordReuseError] = useState(false);
     useLayoutEffect(() => {
         const button = retryButton.current;
         if (isLoading) {
@@ -100,17 +105,21 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         }
         const restoreRetryFocus = returnToRetry.current;
         returnToRetry.current = false;
-        if (!button || !error || success || expiredLink || error === PASSWORD_REQUIREMENTS || error === PASSWORD_MISMATCH) return;
+        if (!button || !error || success || expiredLink || passwordReuseError || error === PASSWORD_REQUIREMENTS || error === PASSWORD_MISMATCH) return;
         if (restoreRetryFocus && document.activeElement === document.body) button.focus({ preventScroll: true });
         revealPlanningFieldFeedback(button, 'ww-reset-error');
-    }, [isLoading, error, success, expiredLink]);
+    }, [isLoading, error, success, expiredLink, passwordReuseError]);
     const requirementsError = error === PASSWORD_REQUIREMENTS;
     const passwordRequirementsNotice = useRef<HTMLParagraphElement>(null);
     const [requirementsAttempt, setRequirementsAttempt] = useState(0);
     useLayoutEffect(() => {
         const field = newPasswordInput.current;
         const notice = passwordRequirementsNotice.current;
-        if (!requirementsError || !field || !notice || document.activeElement !== field) return;
+        if ((!requirementsError && !passwordReuseError) || !field || !notice || isLoading) return;
+        if (passwordReuseError && (document.activeElement === document.body || document.activeElement === retryButton.current)) {
+            field.focus({ preventScroll: true });
+        }
+        if (document.activeElement !== field) return;
         const viewport = window.visualViewport;
         const top = (viewport?.offsetTop ?? 0) + 12;
         const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
@@ -119,7 +128,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         const shift = labelTop < top || noticeBottom - labelTop > bottom - top
             ? labelTop - top : Math.max(0, noticeBottom - bottom);
         if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
-    }, [requirementsError, requirementsAttempt]);
+    }, [requirementsError, requirementsAttempt, passwordReuseError, isLoading]);
     const mismatch = error === PASSWORD_MISMATCH && newPassword !== confirmPassword;
     const [mismatchAttempt, setMismatchAttempt] = useState(0);
     const resetError = useRef<HTMLParagraphElement>(null);
@@ -152,7 +161,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         const shift = inputTop < top ? inputTop - top : Math.max(0, noticeBottom - bottom);
         if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
     }, [confirmationMatches, showConfirmationHint]);
-    const visibleError = requirementsError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
+    const visibleError = requirementsError || passwordReuseError || (error === PASSWORD_MISMATCH && !mismatch) ? null : error;
 
     const validatePassword = (pw: string) => {
         const hasLength = pw.length >= 8 && pw.length <= 64;
@@ -177,6 +186,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         e.preventDefault();
         if (resetInFlight.current || expiredLink) return;
         setError(null);
+        setPasswordReuseError(false);
 
         if (!validatePassword(newPassword)) {
             setError(PASSWORD_REQUIREMENTS);
@@ -220,6 +230,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                 setNewPassword('');
                 setConfirmPassword('');
             }
+            setPasswordReuseError(failure instanceof api.ApiError && failure.status === 400 && REUSED_PASSWORD_MESSAGES.has(message.trim()));
             setError(linkExpired ? EXPIRED_RESET_LINK : message || 'Failed to reset password. The link may have expired.');
         } finally {
             resetInFlight.current = false;
@@ -313,9 +324,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                             className="w-full h-11 px-4 pr-11 rounded-xl font-sans text-base border-gray-300 shadow-sm focus:ring-accent focus:border-accent transition-all duration-300 dark:bg-dark-surface-alt dark:border-dark-border dark:text-dark-text-rich"
                                             required
                                             value={newPassword}
-                                            onChange={e => { setPasteLimitField(null); setNewPassword(e.target.value); if (error === PASSWORD_MISMATCH || (requirementsError && validatePassword(e.target.value))) setError(null); }}
-                                            aria-invalid={requirementsError || undefined}
-                                            aria-describedby={[requirementsError ? "ww-reset-requirements-error" : '', 'ww-reset-requirements', pasteLimitField?.field === 'new' ? 'ww-reset-paste-limit' : '',  capsLockField === 'new' ? 'ww-new-password-caps' : ''].filter(Boolean).join(' ')}
+                                            onChange={e => { setPasteLimitField(null); setNewPassword(e.target.value); if (passwordReuseError) { setPasswordReuseError(false); setError(null); } if (error === PASSWORD_MISMATCH || (requirementsError && validatePassword(e.target.value))) setError(null); }}
+                                            aria-invalid={requirementsError || passwordReuseError || undefined}
+                                            aria-describedby={[(requirementsError || passwordReuseError) ? "ww-reset-requirements-error" : '', 'ww-reset-requirements', pasteLimitField?.field === 'new' ? 'ww-reset-paste-limit' : '',  capsLockField === 'new' ? 'ww-new-password-caps' : ''].filter(Boolean).join(' ')}
                                         />
                                         <button
                                             type="button"
@@ -329,7 +340,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                                     </div>
                                     {capsLockField === 'new' && <p id="ww-new-password-caps" role="status" className="mt-2 text-xs font-semibold text-text-body dark:text-dark-text-body">Caps Lock is on.</p>}
                                     {renderPasteWarning('new')}
-                                    {requirementsError && <p id="ww-reset-requirements-error" ref={passwordRequirementsNotice} role="alert" className="mt-2 text-xs font-semibold text-danger dark:text-red-300">{PASSWORD_REQUIREMENTS}</p>}
+                                    {(requirementsError || passwordReuseError) && <p id="ww-reset-requirements-error" ref={passwordRequirementsNotice} role="alert" className="mt-2 text-xs font-semibold text-danger dark:text-red-300">{error}</p>}
                                     <div id="ww-reset-requirements" className="mt-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-border dark:bg-dark-surface">
                                         <h2 className="mb-2 text-sm font-semibold">Password requirements</h2>
                                         <p role="status" className={newPassword ? "mb-2 text-xs font-medium text-text-body dark:text-dark-text-body" : "sr-only"}>{newPassword

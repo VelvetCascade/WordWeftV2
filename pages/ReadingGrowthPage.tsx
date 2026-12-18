@@ -443,6 +443,27 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     }, [loadingChallenges, challengeError, challenges, ownerId]);
     const eventSection = useRef<HTMLElement>(null);
     const eventLinkNotice = useRef<HTMLParagraphElement>(null);
+    const openingShortcut = useRef<HTMLAnchorElement>(null);
+    useEffect(() => {
+        if (!isCurrentHistoryTraversal()) return;
+        const state = readHistoryState();
+        if (!state.wordWeftEntryId || state.wordWeftOpeningShortcutReturn !== state.wordWeftEntryId) return;
+        const frame = requestAnimationFrame(() => {
+            const link = openingShortcut.current;
+            const active = document.activeElement;
+            updateHistoryState({ wordWeftOpeningShortcutReturn: undefined });
+            if (!link || active !== document.body && active?.id !== 'main-content' && active !== link) return;
+            link.focus({ preventScroll: true });
+            const bounds = link.getBoundingClientRect();
+            const top = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 68;
+            const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+            if (bounds.top < top || bounds.bottom > (dock && dock.height > 0 ? dock.top : window.innerHeight)) {
+                link.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, []);
+
     const [eventLinkFragment, setEventLinkFragment] = useState('');
     useEffect(() => {
         const readFragment = () => {
@@ -913,7 +934,11 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
         <div className="wv-support wv-reading-growth">
             <div className="wv-support-shell">
                 <header className="wv-pagehead"><p className="wv-eyebrow">Read at your own pace</p><h1>A little direction.<br />A new story to discover.</h1><p className="wv-lead">Choose a private reading goal or explore a curated genre event. Your pace and your progress stay yours.</p></header>
-                <nav id="reading-growth-shortcuts" tabIndex={-1} className="wv-growth-nav scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a href="/hooks">Read an opening <ArrowRight size={16} /></a></nav>
+                <nav id="reading-growth-shortcuts" tabIndex={-1} className="wv-growth-nav scroll-mt-24 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" aria-label="Reading goals and events"><a href="#challenges-title"><Target size={17} /> Reading challenges</a><a href="#events-title"><CalendarDays size={17} /> Genre events</a><a ref={openingShortcut} href="/hooks" onClick={event => {
+                    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const state = readHistoryState();
+                    updateHistoryState({ wordWeftOpeningShortcutReturn: event.detail === 0 ? state.wordWeftEntryId : undefined });
+                }}>Read an opening <ArrowRight size={16} /></a></nav>
                 <section ref={challengeSection} className="wv-growth-section" aria-labelledby="challenges-title">
                     <div className="wv-growth-sectionhead"><div><p className="wv-eyebrow">Just for you</p><h2 ref={challengeHeading} id="challenges-title" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">Reading challenges</h2></div>{currentUser && <p>Progress updates as you finish chapters.</p>}</div>
                     {currentUser && !loadingChallenges && !challengeError && challengeIncomplete && <div className="wv-hint">
