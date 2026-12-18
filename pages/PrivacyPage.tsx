@@ -82,7 +82,11 @@ export const PrivacyPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = f
         const synchronizeSection = () => setSectionHash(window.location.hash.replace(/^(#privacy-\d+)-heading$/, '$1'));
         synchronizeSection();
         window.addEventListener('hashchange', synchronizeSection);
-        return () => window.removeEventListener('hashchange', synchronizeSection);
+        window.addEventListener('wordweft:navigate', synchronizeSection);
+        return () => {
+            window.removeEventListener('hashchange', synchronizeSection);
+            window.removeEventListener('wordweft:navigate', synchronizeSection);
+        };
     }, []);
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'policy_view', 'privacy'); }, []);

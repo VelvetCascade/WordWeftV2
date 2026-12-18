@@ -2669,9 +2669,12 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const findHighlightedParagraph = useRef<HTMLElement | null>(null);
-    const scrollToParagraph = (index: number, match?: { text: string; offset: number; tableCaption?: number }, options?: { openDisclosures?: boolean }) => {
-        const el = match?.tableCaption === undefined ? document.getElementById(`paragraph-${index}`)
-            : moodContentRef.current?.querySelectorAll<HTMLElement>('table > caption').item(match.tableCaption);
+    const scrollToParagraph = (index: number, match?: { text: string; offset: number; tableCaption?: number; figureCaption?: number }, options?: { openDisclosures?: boolean }) => {
+        const el = match?.figureCaption !== undefined
+            ? moodContentRef.current?.querySelectorAll<HTMLElement>('figure > figcaption').item(match.figureCaption)
+            : match?.tableCaption !== undefined
+                ? moodContentRef.current?.querySelectorAll<HTMLElement>('table > caption').item(match.tableCaption)
+                : document.getElementById(`paragraph-${index}`);
         if (el) {
             if (match || options?.openDisclosures) {
                 // Choosing a Find result or saved passage opens its authored

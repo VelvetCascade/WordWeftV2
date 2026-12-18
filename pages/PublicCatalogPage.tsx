@@ -29,14 +29,21 @@ function catalogDisplayTitle(book: { title?: unknown }) {
     return manuscriptPlainText(publicBookTitle(book).replaceAll('<', '&lt;')) || 'Untitled story';
 }
 
-function CatalogByline({ book, onOpen }: {
-    book: { id: string; author?: { id?: unknown; name?: unknown } | null; authorId?: unknown };
-    onOpen: React.MouseEventHandler<HTMLAnchorElement>;
-}) {
+type CatalogBylineBook = { id: string; author?: { id?: unknown; name?: unknown } | null; authorId?: unknown };
+
+function catalogBylineData(book: CatalogBylineBook) {
     const author = publicBookAuthor(book);
     const id = author?.id;
     const name = author?.name && manuscriptPlainText(author.name.replaceAll('<', '&lt;'));
-    return id && name ? <a key={id} dir="auto" className="wv-catalog-author" data-catalog-author={book.id} href={authorPath(id)} onClick={onOpen}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name || 'Author unavailable'}</span>;
+    return { name, href: id && name ? authorPath(id) : null };
+}
+
+function CatalogByline({ book, onOpen }: {
+    book: CatalogBylineBook;
+    onOpen: React.MouseEventHandler<HTMLAnchorElement>;
+}) {
+    const { name, href } = catalogBylineData(book);
+    return href ? <a key={href} dir="auto" className="wv-catalog-author" data-catalog-author={book.id} href={href} onClick={onOpen}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name || 'Author unavailable'}</span>;
 }
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
@@ -229,9 +236,9 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         const bookId = active.dataset.catalogStory ?? active.dataset.catalogAuthor;
                         const byline = active.hasAttribute('data-catalog-author');
                         const refreshedBook = bookId ? books.find(book => book.id === bookId) : null;
-                        const refreshedAuthorId = byline && refreshedBook ? publicBookAuthor(refreshedBook)?.id : null;
-                        const bylineChanged = !!refreshedAuthorId && authorPath(refreshedAuthorId) !== active.getAttribute('href');
-                        const noLongerFocusable = refreshedBook ? byline && (!refreshedAuthorId || bylineChanged) : !visible.incompleteStories;
+                        const refreshedBylineHref = byline && refreshedBook ? catalogBylineData(refreshedBook).href : null;
+                        const bylineChanged = !!refreshedBylineHref && refreshedBylineHref !== active.getAttribute('href');
+                        const noLongerFocusable = refreshedBook ? byline && (!refreshedBylineHref || bylineChanged) : !visible.incompleteStories;
                         if (bookId && noLongerFocusable) {
                             const cards = [...catalog.current.querySelectorAll<HTMLAnchorElement>('a[data-catalog-story]')];
                             const index = cards.findIndex(link => link.dataset.catalogStory === bookId);
@@ -248,8 +255,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                         const match = books.find(book => book.id === previous.bookId);
                         if (!match) return previous;
                         if (!previous.byline) return null;
-                        const authorId = publicBookAuthor(match)?.id;
-                        return authorId && authorPath(authorId) === previous.bylineHref ? null : previous;
+                        const { href } = catalogBylineData(match);
+                        return href && href === previous.bylineHref ? null : previous;
                     });
                 }
                 setData(previous => {

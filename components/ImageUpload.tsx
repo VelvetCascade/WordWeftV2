@@ -70,6 +70,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
     const rejectPickedImage = (input: HTMLInputElement, message: string) => {
         setError(message);
+        setUploadReference('');
+        setReadyImage(null);
         setCropFile(null);
         input.value = '';
         requestAnimationFrame(() => {
@@ -94,10 +96,6 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         const file = e.target.files?.[0];
         if (!file) return;
 
-        setError('');
-        setUploadReference('');
-        setReadyImage(null);
-
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
             rejectPickedImage(e.currentTarget, 'Choose a JPG, PNG, or WEBP image.');
             return;
@@ -114,8 +112,13 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             return;
         }
 
-        // Open crop modal instead of immediately uploading
-        setRetryFile(null);
+        // Choosing another file does not replace the previous retry until the
+        // new crop is confirmed. Cancelling still leaves the old retry usable.
+        if (!retryFile) {
+            setError('');
+            setUploadReference('');
+            setReadyImage(null);
+        }
         setCropFile(file);
     };
 
@@ -136,6 +139,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         setUploadReference(reference);
         setRetryFile(file);
         setError('');
+        setReadyImage(null);
         setUploading(true);
         onBusyChange?.(true);
         setProgress(5);
