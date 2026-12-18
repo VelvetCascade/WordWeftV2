@@ -279,17 +279,17 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const links = Array.from(catalogResults.current?.querySelectorAll<HTMLElement>('.ww-book-info h3 a[href], [data-catalog-open]') || []);
     const state = readHistoryState();
     const saved = state.wordWeftBrowseStoryReturn;
-    const returning = isCurrentHistoryTraversal() && saved?.keyboard && saved.entryId === state.wordWeftEntryId
+    const returning = isCurrentHistoryTraversal() && saved?.keyboard && !saved.bylineHref && saved.entryId === state.wordWeftEntryId
       && saved.path === window.location.pathname && (!saved.sort || (saved.sort === sortOption && saved.genre === selectedGenres[0]));
     const exact = returning ? links.find(node => node.getAttribute('href') === saved.href) : null;
     const destination = exact ?? links.find(node => node.getAttribute('href') === href || node.dataset.catalogOpen === requested.bookId);
     destination?.focus();
   }, [books, isLoadingMore, selectedGenres, sortOption]);
-  const rememberStoryReturn = (href: string, keyboard: boolean, cardBody = false) => {
+  const rememberStoryReturn = (href: string, keyboard: boolean, cardBody = false, bylineHref?: string) => {
     const entryId = readHistoryState().wordWeftEntryId;
     if (!entryId) return;
     updateHistoryState({ wordWeftBrowseStoryReturn: {
-      entryId, href, path: window.location.pathname, keyboard, cardBody: cardBody || undefined,
+      entryId, href, path: window.location.pathname, keyboard, bylineHref, cardBody: cardBody || undefined,
       sort: sortOption, genre: selectedGenres[0],
     } });
   };
@@ -297,7 +297,16 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="/book/"]') : null;
     const href = link?.getAttribute('href');
-    if (link && href) rememberStoryReturn(href, event.detail === 0 && document.activeElement === link);
+    if (link && href) {
+      rememberStoryReturn(href, event.detail === 0 && document.activeElement === link);
+      return;
+    }
+    const author = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="/author/"]') : null;
+    const bylineHref = author?.getAttribute('href');
+    if (!author || !bylineHref || event.detail !== 0 || document.activeElement !== author) return;
+    const titleHref = author.closest('article.ww-book-card, .v2-story-list-item')
+      ?.querySelector<HTMLAnchorElement>('h3 a[href^="/book/"]')?.getAttribute('href');
+    if (titleHref) rememberStoryReturn(titleHref, true, false, bylineHref);
   };
   const openStoryFromCardBody = (bookId: string) => {
     const href = `/book/${encodeURIComponent(bookId)}`;
@@ -311,7 +320,12 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     if (!saved || saved.entryId !== state.wordWeftEntryId || saved.path !== window.location.pathname) return;
     const links = catalogResults.current?.querySelectorAll<HTMLAnchorElement>('.ww-book-info h3 a[href], [data-catalog-open]');
     const sameCollection = !saved.sort || (saved.sort === sortOption && saved.genre === selectedGenres[0]);
-    const title = sameCollection ? Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href) : undefined;
+    const matchingTitle = sameCollection ? Array.from(links ?? []).find(link => link.getAttribute('href') === saved.href) : undefined;
+    const title = saved.bylineHref
+      ? Array.from(matchingTitle?.closest('article.ww-book-card, .v2-story-list-item')
+          ?.querySelectorAll<HTMLAnchorElement>('a[href^="/author/"]') ?? [])
+          .find(link => link.getAttribute('href') === saved.bylineHref)
+      : matchingTitle;
     // A failed restore of a later page leaves its exact Back target unresolved.
     if (!title && sameCollection && (loadMoreFailed || catalogPartial || hasMore || pagingUnconfirmed)) return;
     const frame = requestAnimationFrame(() => {

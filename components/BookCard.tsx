@@ -11,6 +11,7 @@ interface BookCardProps {
   onClick: () => void;
   coverTabStop?: boolean;
   mobileGenreBelowCover?: boolean;
+  currentAuthorId?: string;
 }
 
 function readCardNumber(value: unknown): number | null {
@@ -42,16 +43,16 @@ export function StoryCardRating({ book, grid = false }: { book: Pick<Book, 'rati
   </>;
 }
 
-export function StoryCardAuthor({ author, prefix = false, linkClassName }: { author?: Book['author'] | null; prefix?: boolean; linkClassName?: string }) {
+export function StoryCardAuthor({ author, prefix = false, linkClassName, currentAuthorId }: { author?: Book['author'] | null; prefix?: boolean; linkClassName?: string; currentAuthorId?: string }) {
   const name = typeof author?.name === "string" ? decodeDisplayEntities(author.name).trim() : "";
   const id = typeof author?.id === "string" ? author.id.trim() : "";
   if (!name) return <>Author unavailable</>;
-  return <>{prefix && 'by '}{id
+  return <>{prefix && 'by '}{id && id !== currentAuthorId
     ? <a href={`/author/${encodeURIComponent(id)}`} className={`whitespace-normal [overflow-wrap:anywhere] ${linkClassName ?? ''}`}><bdi>{name}</bdi></a>
     : <bdi className="whitespace-normal [overflow-wrap:anywhere]">{name}</bdi>}</>;
 }
 
-export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true, mobileGenreBelowCover = false }) => {
+export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop = true, mobileGenreBelowCover = false, currentAuthorId }) => {
   const title = getStoryDisplayTitle(book);
   const primaryGenre = Array.isArray(book.genres)
     ? book.genres.find(genre => typeof genre === 'string' && decodeDisplayEntities(genre).trim())
@@ -72,7 +73,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
       className="ww-book-card ww-arrive group"
       onClick={event => {
         if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-          (event.target instanceof Element && event.target.closest('a,button'))) return;
+          (event.target instanceof Element && event.target.closest('a,button,[data-book-card-current-byline]'))) return;
         const selection = window.getSelection();
         if (selection && !selection.isCollapsed && selection.toString() && selection.containsNode(event.currentTarget, true)) return;
         onClick();
@@ -104,7 +105,7 @@ export const BookCard: React.FC<BookCardProps> = ({ book, onClick, coverTabStop 
           <AgeRatingBadge rating={book.ageRating} compact />
         </div>}
         {book.isAIGenerated === true && <div className="mt-1"><AIBadge className="max-w-full" /></div>}
-        <p><StoryCardAuthor author={book.author} linkClassName="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[600px]:inline-flex max-[600px]:min-h-[44px] max-[600px]:min-w-[44px] max-[600px]:max-w-full max-[600px]:items-center" /></p>
+        <p data-book-card-current-byline={currentAuthorId && typeof book.author?.id === "string" && book.author.id.trim() === currentAuthorId || undefined}><StoryCardAuthor author={book.author} currentAuthorId={currentAuthorId} linkClassName="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 max-[600px]:inline-flex max-[600px]:min-h-[44px] max-[600px]:min-w-[44px] max-[600px]:max-w-full max-[600px]:items-center" /></p>
         <div className="ww-book-meta">
           <StoryCardRating book={book} grid />
           <span title="Views"><EyeIcon className="w-3.5 h-3.5" aria-hidden="true" /> {viewsKnown ? <>{views.toLocaleString()}<span className="sr-only"> {views === 1 ? "view" : "views"}</span></> : "Views unavailable"}</span>

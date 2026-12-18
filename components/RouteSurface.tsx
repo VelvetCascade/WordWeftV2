@@ -45,11 +45,14 @@ export const RouteSurface: React.FC<{ children: React.ReactNode; reader?: boolea
         window.scrollTo(position.x, Math.min(position.y, lastScrollY)); settled = true; observer?.disconnect();
       } else {
         const { pathname, hash } = window.location;
-        const policyFragment = (pathname === '/safety' && /^#safety-(?:[1-9]|1[0-6])$/.test(hash))
-          || (pathname === '/privacy' && /^#privacy-(?:[1-9]|1[0-4])$/.test(hash))
-          || (pathname === '/terms' && /^#terms-[a-z]+(?:-[a-z]+)*$/.test(hash));
+        // Static Privacy contents deep-link to focusable heading IDs. Keep those
+        // shared links valid after JavaScript replaces the static markup.
+        const policyHash = pathname === '/privacy' ? hash.replace(/^(#privacy-(?:[1-9]|1[0-4]))-heading$/, '$1') : hash;
+        const policyFragment = (pathname === '/safety' && /^#safety-(?:[1-9]|1[0-6])$/.test(policyHash))
+          || (pathname === '/privacy' && /^#privacy-(?:[1-9]|1[0-4])$/.test(policyHash))
+          || (pathname === '/terms' && /^#terms-[a-z]+(?:-[a-z]+)*$/.test(policyHash));
         const policySection = policyFragment && !window.history.state?.wordWeftScroll
-          ? ref.current?.querySelector<HTMLElement>(`section${hash}`) : null;
+          ? ref.current?.querySelector<HTMLElement>(`section${policyHash}`) : null;
         const policyHeading = policySection?.querySelector<HTMLElement>('h2[tabindex="-1"]');
         const explicitStoryTab = new URLSearchParams(window.location.search).get('tab');
         const chapterFragment = /^\/book\/[^/]+$/.test(pathname) && hash === '#published-chapters'

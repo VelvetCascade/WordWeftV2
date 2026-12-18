@@ -255,7 +255,15 @@ export const CharacterList:React.FC<CharacterListProps>=({bookId,ownerId,readOnl
                     if (!/[\r\n\u2028\u2029]/u.test(raw)) return;
                     event.preventDefault();
                     const pasted = parseCharacterAliases(raw.replace(/[\r\n\u2028\u2029]+/gu, ',')).join(', ');
-                    field.setRangeText(pasted, field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length, 'end');
+                    if (!pasted) return;
+                    const start = field.selectionStart ?? field.value.length;
+                    const end = field.selectionEnd ?? start;
+                    const left = field.value.slice(0, start).trimEnd();
+                    const right = field.value.slice(end).trimStart();
+                    // Each pasted line is a complete name, not a continuation of an existing alias.
+                    const before = left && !/[,،，、]$/u.test(left) ? ', ' : '';
+                    const after = right && !/^[,،，、]/u.test(right) ? ', ' : '';
+                    field.setRangeText(before + pasted + after, start, end, 'end');
                     updateAliases(field);
                 }}/><small id={`${prefix}-aliases-hint`}>Separate up to 20 names with commas, or paste one per line (100 characters each). Aliases are private planning names; use public background for names readers should see.</small>{aliasError && <p id={`${prefix}-aliases-error`} role="status" className="text-sm font-semibold text-danger dark:text-red-300">{aliasError}</p>}</div>
                 {(['description','goal'] as const).map(field=><div className="ww-planning-field" key={field}><label htmlFor={`${prefix}-${field}`}>{field==='description'?'Background':'Goal / motivation'} <small>{draft[field].length}/{field==='description'?500:200}</small></label><textarea id={`${prefix}-${field}`} dir="auto" maxLength={field==='description'?500:200} value={draft[field]}

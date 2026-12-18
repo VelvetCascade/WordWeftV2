@@ -110,12 +110,19 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
   const checkingSavedChapter = !!restoredChapterKey && !currentChapterCheck;
   const savedChapterCheckFailed = !!currentChapterCheck && !currentChapterCheck.choice;
   const chapterAttachment = currentChapterCheck?.choice ?? draft.attachment;
-  const seenChapterChoices = new Set<string>();
-  const visibleChapterChoices = chapterAttachment?.chapters.filter(chapter => {
-    if (!chapter || typeof chapter.id !== 'string' || !chapter.id.trim() || seenChapterChoices.has(chapter.id)) return false;
-    seenChapterChoices.add(chapter.id);
-    return true;
-  }) ?? [];
+  const chapterChoicesById = new Map<string, AttachmentChoice['chapters'][number]>();
+  const ambiguousChapterIds = new Set<string>();
+  for (const chapter of chapterAttachment?.chapters ?? []) {
+    if (!chapter || typeof chapter.id !== 'string' || !chapter.id.trim()) continue;
+    const earlier = chapterChoicesById.get(chapter.id);
+    if (!earlier) chapterChoicesById.set(chapter.id, chapter);
+    else if (earlier.index !== chapter.index || readAttachmentChapterLabel(earlier) !== readAttachmentChapterLabel(chapter)) {
+      ambiguousChapterIds.add(chapter.id);
+    }
+  }
+  const visibleChapterChoices = [...chapterChoicesById.values()].filter(chapter => !ambiguousChapterIds.has(chapter.id));
+  const attachedChapterAmbiguous = !!draft.chapterId && ambiguousChapterIds.has(draft.chapterId);
+  const ambiguousChapterNotice = useId();
   const attachedChapter = visibleChapterChoices.find(chapter => chapter.id === draft.chapterId);
   const attachedChapterMissing = !!chapterAttachment && !!draft.chapterId && !attachedChapter;
   const linkedChapterMissing = attachedChapterMissing && chapterAttachment?.bookId === bookId && draft.chapterId === chapterId;
@@ -805,11 +812,11 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         </div>}
         {draft.attachment && <div className="community-attached-summary"><span><strong ref={attachedStoryHeading} dir="auto" tabIndex={-1} className="rounded-sm text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{readableAttachmentTitle(draft.attachment.title)}</strong><small>Attached to this post</small>{attachedStoryContext && <small className="block [overflow-wrap:anywhere]">{attachmentContextLabel(attachedStoryContext)}</small>}</span><button type="button" className="min-h-[44px] min-w-[44px] rounded focus-visible:outline focus-visible:outline-2 shrink-0" onClick={() => { didChooseInitialAttachment.current = true; setLinkedChoice(null); patch({ attachment: null, chapterId: undefined }); attachmentSearch.current?.focus(); }}>Remove</button></div>}
         {chapterAttachment && <>
-          <label className="community-field">Chapter (optional)<select ref={chapterChoice} value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : undefined}
+          <label className="community-field">Chapter (optional)<select ref={chapterChoice} value={draft.chapterId || ''} aria-describedby={chapterAttachmentBlocked ? chapterCheckNotice : ambiguousChapterIds.size ? ambiguousChapterNotice : undefined}
             aria-invalid={attachedChapterMissing && !checkingSavedChapter && !savedChapterCheckFailed || undefined}
             onChange={event => patch({ attachment: chapterAttachment, chapterId: event.target.value || undefined })}>
             <option value="">Whole story</option>
-            {attachedChapterMissing && <option value={draft.chapterId} disabled>{linkedChapterMissing ? "Linked chapter unavailable" : "Saved chapter unavailable"}</option>}
+            {attachedChapterMissing && <option value={draft.chapterId} disabled>{attachedChapterAmbiguous ? (linkedChapterMissing ? "Linked chapter not confirmed" : "Saved chapter not confirmed") : (linkedChapterMissing ? "Linked chapter unavailable" : "Saved chapter unavailable")}</option>}
             {visibleChapterChoices.map(chapter => (
               <option key={chapter.id} dir="auto" value={chapter.id}>{readAttachmentChapterLabel(chapter)}</option>
             ))}
@@ -817,6 +824,8 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           {chapterAttachmentBlocked
             ? <div><p id={chapterCheckNotice} ref={chapterCheckStatus} tabIndex={-1} role="status" className="community-muted rounded-sm focus-visible:outline focus-visible:outline-2">{checkingSavedChapter ? 'Checking the chapter saved in this draft…'
               : savedChapterCheckFailed ? 'WordWeft couldn’t check the chapter saved in this draft.'
+              : attachedChapterAmbiguous ? (linkedChapterMissing ? 'The linked chapter has conflicting details. Choose a confirmed chapter or attach the whole story.'
+                : 'The saved chapter has conflicting details. Choose a confirmed chapter or attach the whole story.')
               : linkedChapterMissing ? 'The chapter in this link isn’t available. Choose another chapter or attach the whole story.'
               : 'The chapter saved in this draft is no longer available. Choose another chapter or attach the whole story.'}</p>
               {savedChapterCheckFailed && <button ref={chapterCheckRetry} type="button" className="community-button min-h-11" onClick={event => {
@@ -825,6 +834,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
               }}>Retry chapter check</button>}
             </div>
             : attachedChapter && <small className="[overflow-wrap:anywhere]">Attached chapter: <bdi dir="auto">{readAttachmentChapterLabel(attachedChapter)}</bdi></small>}
+          {!chapterAttachmentBlocked && ambiguousChapterIds.size > 0 && <p id={ambiguousChapterNotice} role="status" className="community-muted">Some chapters have conflicting details, so they aren’t listed.</p>}
         </>}
         {errors.attachment && <small id={attachmentErrorId} className="community-field-error">{errors.attachment}</small>}
       </fieldset>}

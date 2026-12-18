@@ -620,7 +620,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                                 onClick={event => void checkPreferences(event)}>{checkingPreferences ? 'Checking saved preferences…' : 'Check saved preferences'}</button>
                         </div> : [
                             { key: 'follows' as const, label: 'Follows', desc: 'When someone follows you' },
-                            { key: 'comments' as const, label: 'Comments', desc: 'Comments on your chapters and replies' },
+                            { key: 'comments' as const, label: 'Comments', desc: 'Comments on your chapters or Community posts, and replies to your comments.' },
                             { key: 'storyUpdates' as const, label: 'Story Updates', desc: 'New chapters and stories from authors you follow' },
                             { key: 'systemAnnouncements' as const, label: 'System Announcements', desc: 'Updates from the developers' },
                         ].map(({ key, label, desc }, i, arr) => (
