@@ -692,6 +692,8 @@ const CommentDrawer: React.FC<{
         && !visibleComments.some(comment => comment.id === initialCommentId);
     const missingLinkedCommentRef = useRef<HTMLParagraphElement>(null);
     const discussionCloseButton = useRef<HTMLButtonElement>(null);
+    const discussionBackdrop = useRef<HTMLDivElement>(null);
+    const discussionBackdropPress = useRef(false);
     useEffect(() => {
         if (!isOpen || !initialCommentId) {
             openedCommentFocus.current = null;
@@ -772,8 +774,16 @@ const CommentDrawer: React.FC<{
     };
 
     return (
-        <div className="reader-thread-overlay ww-presence fixed inset-0 z-50 flex justify-end" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined} onClick={onClose}>
-            <div className="absolute inset-0 bg-black/20 backdrop-blur-sm"></div>
+        <div className="reader-thread-overlay ww-presence fixed inset-0 z-50 flex justify-end" data-state={isOpen ? 'open' : 'closed'} inert={!isOpen} aria-hidden={!isOpen || undefined}
+            onPointerDown={event => { discussionBackdropPress.current = event.target === discussionBackdrop.current; }}
+            onPointerCancel={() => { discussionBackdropPress.current = false; }}
+            onClick={event => {
+                const fromBackdrop = discussionBackdropPress.current;
+                discussionBackdropPress.current = false;
+                // A drag crossing the panel's edge can click the common overlay.
+                if (fromBackdrop && event.target === discussionBackdrop.current) onClose();
+            }}>
+            <div ref={discussionBackdrop} className="absolute inset-0 bg-black/20 backdrop-blur-sm" />
             <div
                 className="reader-thread-panel relative w-full max-w-md h-full flex flex-col"
                 data-discussion-scroll={scrollWholeDiscussion ? 'whole' : undefined}

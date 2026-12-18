@@ -116,9 +116,9 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
     const genreRetryControl = useRef<HTMLButtonElement>(null);
     const [genreAttempt, setGenreAttempt] = useState(0);
     const [genreStatus, setGenreStatus] = useState<'loading' | 'ready' | 'partial' | 'failed'>('loading');
-    const savedAgeRating: AgeRating = book.ageRating || 'ALL_AGES';
-    const [ageRating, setAgeRating] = useState<AgeRating>(savedAgeRating);
-    const ageRatingChanged = ageRating !== savedAgeRating;
+    const savedAgeRating: AgeRating | '' = book.ageRatingUnavailable ? '' : book.ageRating || 'ALL_AGES';
+    const [ageRating, setAgeRating] = useState<AgeRating | ''>(savedAgeRating);
+    const ageRatingChanged = ageRating !== '' && ageRating !== savedAgeRating;
     const [contentWarnings, setContentWarnings] = useState<ContentWarning[]>(book.contentWarnings || []);
     const contentNoteLimit = 1000;
     const [notePasteWarning, setNotePasteWarning] = useState(0);
@@ -251,7 +251,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
             customCategoryInput.current?.focus();
             return;
         }
-        if (ageRatingChanged && RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
+        if (ageRating !== '' && ageRatingChanged && RATING_SEVERITY[ageRating] < RATING_SEVERITY[minRequiredRating]) {
             setSaveError(`This story contains chapters requiring at least ${minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}. Choose that rating or higher.`);
             return;
         }
@@ -272,7 +272,7 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                 category: categoryForSave,
                 ...(readingStatus ? { readingStatus } : {}),
                 genres,
-                ...(ageRatingChanged ? { ageRating } : {}),
+                ...(ageRating !== '' && ageRatingChanged ? { ageRating } : {}),
                 contentWarnings,
                 customDisclaimer,
                 isAIGenerated
@@ -536,12 +536,16 @@ const EditBookModal: React.FC<{ isOpen: boolean; onClose: () => void; book: Book
                         </div>
                         <div className="pt-2 border-t dark:border-dark-border mt-4">
                             <label htmlFor="story-details-rating" className="block text-sm font-bold mb-1 dark:text-dark-text-body">Age rating</label>
-                            <select id="story-details-rating" value={ageRating} onChange={e => setAgeRating(e.target.value as AgeRating)} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
+                            <select id="story-details-rating" value={ageRating} aria-describedby={!ageRating ? 'story-details-rating-unavailable' : undefined} onChange={e => setAgeRating(e.target.value as AgeRating | '')} className="w-full p-2 rounded-lg border dark:bg-dark-surface-alt dark:border-dark-border">
+                                {savedAgeRating === '' && <option value="">Saved rating unavailable</option>}
                                 <option value="ALL_AGES" disabled={RATING_SEVERITY[minRequiredRating] > RATING_SEVERITY['ALL_AGES']}>Everyone</option>
                                 <option value="TEEN_13" disabled={RATING_SEVERITY[minRequiredRating] > RATING_SEVERITY['TEEN_13']}>Teen 13+</option>
                                 <option value="MATURE_18">Mature 18+</option>
                                 <option value="ADULT_21">Adult 21+</option>
                             </select>
+                            {!ageRating && <p id="story-details-rating-unavailable" className="mt-1 text-xs text-text-body dark:text-dark-text-body">
+                                No saved rating was returned. You can leave it unchanged or choose a rating.
+                            </p>}
                             {RATING_SEVERITY[minRequiredRating] > RATING_SEVERITY['ALL_AGES'] && (
                                 <p className="text-xs text-amber-800 dark:text-amber-400 mt-1 font-medium">
                                     ⚠️ Chapters in this story contain content warnings requiring at least {minRequiredRating === 'MATURE_18' ? 'Mature (18+)' : 'Teen (13+)'}.

@@ -612,7 +612,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     });
     return () => cancelAnimationFrame(frame);
   }, [comments, loading, post.id, user?.id]);
-  const firstRetryFocus = useRef<{ trigger: HTMLButtonElement; postId: string; userId?: string } | null>(null);
+  const firstRetryFocus = useRef<{ trigger: HTMLButtonElement; postId: string; userId?: string; linkedId: string | null } | null>(null);
   useEffect(() => {
     const request = firstRetryFocus.current;
     if (!request) return;
@@ -623,6 +623,14 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     if (loading) return;
     firstRetryFocus.current = null;
     if (document.activeElement !== request.trigger && document.activeElement !== document.body) return;
+    const linked = !error && request.linkedId && request.linkedId === readLinkedComment()
+      ? document.getElementById(`comment-${request.linkedId}`) : null;
+    if (linked && commentSection.current?.contains(linked)) {
+      // The keyboard retry specifically recovered this linked destination.
+      lastFocusedLink.current = request.linkedId;
+      revealCommunityComment(linked);
+      return;
+    }
     const target = commentSection.current?.querySelector<HTMLElement>(error ? ':scope > .community-error button' : '#community-conversation');
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest' });
@@ -746,7 +754,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
     {!loading && !comments.length && !cursor && !error && !incompleteComments && (
       replyCount !== null && replyCount > 0
         ? <CommunityEmpty title="Existing comments couldn’t be shown.">The discussion still has a comment count, but the comments didn’t load.<button type="button" className="community-button min-h-11" onClick={event => {
-          if (event.detail === 0) firstRetryFocus.current = { trigger: event.currentTarget, postId: post.id, userId: user?.id };
+          if (event.detail === 0) firstRetryFocus.current = { trigger: event.currentTarget, postId: post.id, userId: user?.id, linkedId: readLinkedComment() };
           setRetry(value => value + 1);
         }}>Reload comments</button></CommunityEmpty>
         : post.status !== 'ACTIVE' || postLocked
@@ -760,7 +768,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
         return;
       }
       if (event.detail === 0 && document.activeElement === event.currentTarget) {
-        firstRetryFocus.current = { trigger: event.currentTarget, postId: post.id, userId: user?.id };
+        firstRetryFocus.current = { trigger: event.currentTarget, postId: post.id, userId: user?.id, linkedId: readLinkedComment() };
       }
       setRetry(value => value + 1);
     }} />}{cursor && !error && <button type="button" className="community-button community-load-more" aria-disabled={more || loading || undefined} aria-busy={more || undefined} onClick={event => {

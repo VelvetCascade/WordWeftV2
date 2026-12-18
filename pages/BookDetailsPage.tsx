@@ -1604,18 +1604,25 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                 if (active) {
                     const seenRecommendations = new Set<string>();
                     const incomplete = result.some(candidate => !candidate || typeof candidate.id !== 'string' || !candidate.id.trim());
-                    setAuthorBooks(result.filter(candidate => {
-                        if (candidate?.publicationStatus !== 'published' || (candidate as Book & { isDiscoverable?: unknown }).isDiscoverable === false ||
-                            typeof candidate.id !== 'string' || !candidate.id.trim() || seenRecommendations.has(candidate.id)) return false;
-                        seenRecommendations.add(candidate.id);
+                    const unavailableIds = new Set(result.flatMap(candidate => candidate && typeof candidate.id === 'string'
+                        && (candidate.publicationStatus !== 'published' || (candidate as Book & { isDiscoverable?: unknown }).isDiscoverable === false)
+                        ? [candidate.id.trim()] : []));
+                    const readable = result.filter(candidate => {
+                        const id = typeof candidate?.id === 'string' ? candidate.id.trim() : '';
+                        if (!id || unavailableIds.has(id) || seenRecommendations.has(id)) return false;
+                        seenRecommendations.add(id);
                         return true;
-                    }));
+                    });
+                    // An incomplete retry can't confirm that a previously public recommendation vanished.
+                    setAuthorBooks(previous => incomplete && retriedAuthorBooksScope === bookAccessKey
+                        ? [...readable, ...previous.filter(item => !seenRecommendations.has(item.id.trim()) && !unavailableIds.has(item.id.trim()))]
+                        : readable);
                     setAuthorBooksStatus(incomplete ? 'partial' : 'ready');
                 }
             })
             .catch(() => { if (active) setAuthorBooksStatus('error'); });
         return () => { active = false; };
-    }, [recommendationAuthorId, bookId, authorBooksAttempt]);
+    }, [recommendationAuthorId, bookId, bookAccessKey, authorBooksAttempt, retriedAuthorBooksScope]);
 
     useEffect(() => {
         let active = true;
@@ -2716,7 +2723,9 @@ export const BookDetailsPage: React.FC<BookDetailsPageProps> = ({ bookId, curren
                     <section ref={otherStoriesShelf} onClickCapture={markAuthorStoryForReturn} className="ww-more-from-author max-w-6xl mx-auto">
                         <h3 ref={otherStoriesHeading} tabIndex={-1} className="font-sans text-2xl font-bold text-text-rich dark:text-dark-text-rich mb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">More from {storyAuthorName ? <bdi dir="auto">{storyAuthorName}</bdi> : 'this writer'}</h3>
                         {authorBooksStatus === 'loading' && <p ref={otherStoriesLoading} tabIndex={-1} role="status">Loading more stories…</p>}
-                        {(authorBooksStatus === 'error' || authorBooksStatus === 'partial') && <div className="ww-section-retry" role={authorBooksStatus === 'error' ? 'alert' : 'status'}><p id="story-other-books-load-error">{authorBooksStatus === 'partial' ? 'Some recommendations couldn’t be shown.' : 'More stories from this author could not be loaded.'}</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" aria-describedby="story-other-books-load-error" onClick={event => {
+                        {(authorBooksStatus === 'error' || authorBooksStatus === 'partial') && <div className="ww-section-retry" role={authorBooksStatus === 'error' ? 'alert' : 'status'}><p id="story-other-books-load-error">{authorBooksStatus === 'partial' ? authorBooks.length && retriedAuthorBooksScope === bookAccessKey
+                            ? 'Some recommendations couldn’t be shown. Available recommendations are still below.'
+                            : 'Some recommendations couldn’t be shown.' : 'More stories from this author could not be loaded.'}</p><button ref={otherStoriesRetry} type="button" className="v2-button secondary" aria-describedby="story-other-books-load-error" onClick={event => {
                             authorRetryDestination.current = event.detail === 0 && document.activeElement === event.currentTarget
                                 ? { key: bookAccessKey, trigger: event.currentTarget } : null;
                             setRetriedAuthorBooksScope(bookAccessKey);

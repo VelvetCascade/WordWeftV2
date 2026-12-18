@@ -492,6 +492,12 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                         }}>
                             {visibleUsers.map((user, index) => {
                                 const needsCheck = !!followChecks[followCheckKey(user.id)];
+                                const pending = pendingUsers.has(user.id);
+                                const position = connectionPosition(user);
+                                const identity = position ? `${user.name} · Profile ${position.toLocaleString()}` : user.name;
+                                const action = pending ? (needsCheck ? 'Checking…' : 'Updating…') : needsCheck ? 'Check follow status'
+                                    : !viewerId ? 'Sign in to follow' : user.isFollowing === true ? 'Unfollow' : 'Follow';
+                                const actionName = !pending && needsCheck ? `${action} for ${identity}` : `${action} ${identity}`;
                                 const rowError = followErrors[user.id] || (needsCheck ? 'An earlier change wasn’t confirmed. Check before trying again.' : '');
                                 return <div role="listitem" key={user.id}><div className="ww-connection-row ww-arrive-quiet flex items-center justify-between gap-3 p-3 hover:bg-gray-50 dark:hover:bg-dark-surface-alt rounded-xl transition-colors group">
                                     <a data-connection-retry-result={index === 0 ? true : undefined} className="ww-connection-profile focus:outline focus:outline-2 focus:outline-offset-2" href={`/author/${encodeURIComponent(user.id)}`} onClick={event => {
@@ -512,18 +518,17 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                     {user.id !== viewerId && <button
                                         type="button"
                                         onClick={event => void handleFollowToggle(user, event.currentTarget, event.detail === 0)}
-                                        aria-label={needsCheck ? 'Check follow status' : viewerId ? 'Follow profile' : undefined}
-                                        aria-pressed={viewerId && !needsCheck ? user.isFollowing === true : undefined}
-                                        aria-disabled={pendingUsers.has(user.id) || undefined}
-                                        aria-busy={pendingUsers.has(user.id)}
-                                        aria-describedby={`${connectionNamePrefix}-${encodeURIComponent(user.id)}${rowError ? ` ${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}` : ""}`}
+                                        aria-label={actionName}
+                                        aria-disabled={pending || undefined}
+                                        aria-busy={pending}
+                                        aria-describedby={rowError ? `${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}` : undefined}
                                         className={`min-h-11 max-w-[40%] px-3 py-1.5 shrink-0 rounded-lg text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 aria-disabled:cursor-wait ${
                                             user.isFollowing === true
                                             ? 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-dark-surface'
                                             : 'bg-accent text-white hover:bg-primary'
                                         }`}
                                     >
-                                        {pendingUsers.has(user.id) ? needsCheck ? 'Checking…' : 'Updating…' : needsCheck ? 'Check follow status' : user.isFollowing === true ? 'Following' : viewerId ? 'Follow' : 'Sign in to follow'}
+                                        {action}
                                     </button>}
                                 </div>
                                 {rowError && <p id={`${connectionNamePrefix}-follow-error-${encodeURIComponent(user.id)}`} role="alert" dir="auto" className="mx-3 mb-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger dark:text-red-300 [overflow-wrap:anywhere]">{rowError}</p>}

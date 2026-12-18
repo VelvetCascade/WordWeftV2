@@ -1591,6 +1591,8 @@ function mapBackendUserToFrontend(backendData: any): User {
                 typeof chapter?.id !== 'string' || !chapter.id.trim());
             return {
                 ...mapBackendBookToFrontend(hasRoster ? book : { ...book, chapters: [] }),
+                // Owners should not mistake a legacy fallback for a confirmed rating.
+                ageRatingUnavailable: book.ageRating == null && !(book.isMature ?? book.mature),
                 studioChapterRosterIncomplete,
             };
         }),
