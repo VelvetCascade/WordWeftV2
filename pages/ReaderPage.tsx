@@ -3892,7 +3892,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     visit={discoveryCoachVisit.current}
                     signedIn={!!currentUser}
                     hasFullChapterActions={chapterContent.access === "FULL"}
-                    paused={isFocusMode || preferencesPresent || contentsPresent || morePresent || isPassageToolsOpen}
+                    paused={isFocusMode || preferencesPresent || contentsPresent || morePresent || isPassageToolsOpen
+                        || isCommentDrawerOpen || isShareModalOpen || isStoryBibleOpen || isDisclaimerOpen
+                        || !!reportTarget || !!activeViewingCharacter
+                        || !!(readerLibraryRemoval?.bookId === book.id && readerLibraryRemoval.userId === currentUser?.id)}
                     getMentionAvailability={() => {
                         const enabledMentions = moodContentRef.current?.querySelectorAll('button.reader-character-mention:enabled');
                         if (enabledMentions && Array.from(enabledMentions).some(button => !button.closest('[inert], [hidden], [aria-hidden="true"]'))) return true;

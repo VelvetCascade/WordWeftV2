@@ -1608,7 +1608,17 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const pendingStory = libraryAction ? allBooks.find(book => book.id === libraryAction.bookId) : undefined;
     const pendingStoryTitle = pendingStory ? libraryStoryTitle(pendingStory.title) : undefined;
     const pendingStoryAuthor = knownLibraryTitle(pendingStory?.author?.name);
-    const pendingStoryLabel = pendingStoryTitle ? <>“<bdi dir="auto">{pendingStoryTitle}</bdi>”{pendingStoryAuthor && <> by <bdi dir="auto">{pendingStoryAuthor}</bdi></>}</> : null;
+    const sameNamedStories = pendingStory ? allBooks.filter(book => book.id !== pendingStory.id
+        && libraryStoryTitle(book.title) === pendingStoryTitle && knownLibraryTitle(book.author?.name) === pendingStoryAuthor) : [];
+    const knownPublishedOpening = (book: LibraryBook) =>
+        book.publicationStatus === 'published' && !libraryChapterListUnconfirmed(book.chapters)
+            ? knownLibraryTitle(libraryChapterRows(book.chapters).find(row => row.chapter.status === 'published')?.chapter.title) : '';
+    const pendingOpening = pendingStory && sameNamedStories.length ? knownPublishedOpening(pendingStory) : '';
+    const distinguishByOpening = pendingOpening && sameNamedStories.every(book => {
+        const opening = knownPublishedOpening(book);
+        return opening && normalizeLibrarySearch(opening) !== normalizeLibrarySearch(pendingOpening);
+    });
+    const pendingStoryLabel = pendingStoryTitle ? <>“<bdi dir="auto">{pendingStoryTitle}</bdi>”{pendingStoryAuthor && <> by <bdi dir="auto">{pendingStoryAuthor}</bdi></>}{distinguishByOpening && <> (opens with “<bdi dir="auto">{pendingOpening}</bdi>”)</>}</> : null;
     const restartedBook = restartedBookId ? allBooks.find(book => book.id === restartedBookId) : undefined;
     const restartChapterIndex = restartedBook ? libraryResumeChapterIndex(restartedBook.chapters) : null;
     const restartOpeningUnconfirmed = !!restartedBook && libraryChapterListUnconfirmed(restartedBook.chapters);

@@ -27,7 +27,7 @@ const readableComment = (comment: CommunityComment, postId: string) => !!comment
   && comment.postId === postId && typeof comment.body === 'string';
 
 type CommentRecovery = { body: string; startedAt: number; knownIds: ReadonlySet<string>; cursor?: string; seenCursors: Set<string>; incomplete: boolean };
-const CommentForm: React.FC<{ postId: string; parentId?: string; replyAuthor?: string; knownCommentIds: ReadonlySet<string>; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void; replyDraft?: string; onReplyDraftChange?: (value: string) => void; initialRecovery?: CommentRecovery | null; onRecoveryChange?: (value: CommentRecovery | null) => void }> = ({ postId, parentId, replyAuthor, knownCommentIds, onAdded, onCancel, onPendingChange, replyDraft = "", onReplyDraftChange, initialRecovery = null, onRecoveryChange }) => {
+const CommentForm: React.FC<{ postId: string; parentId?: string; threadRootId?: string; replyAuthor?: string; knownCommentIds: ReadonlySet<string>; onAdded: (comment: CommunityComment) => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void; replyDraft?: string; onReplyDraftChange?: (value: string) => void; initialRecovery?: CommentRecovery | null; onRecoveryChange?: (value: CommentRecovery | null) => void }> = ({ postId, parentId, threadRootId, replyAuthor, knownCommentIds, onAdded, onCancel, onPendingChange, replyDraft = "", onReplyDraftChange, initialRecovery = null, onRecoveryChange }) => {
   const { user, requireAuth } = useCommunitySession();
   const [body, setBody] = useState(replyDraft);
   const countId = useId();
@@ -45,7 +45,7 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; replyAuthor?: s
   const [commentRecovery, setCommentRecovery] = useState<CommentRecovery | null>(initialRecovery);
   const updateCommentRecovery = (value: CommentRecovery | null) => { setCommentRecovery(value); onRecoveryChange?.(value); };
   const [checkNotice, setCheckNotice] = useState('');
-  const formScope = JSON.stringify([user?.id, postId, parentId]);
+  const formScope = JSON.stringify([user?.id, postId, parentId, threadRootId]);
   const activeFormScope = useRef(formScope);
   activeFormScope.current = formScope;
   const pendingSubmit = useRef(false);
@@ -70,7 +70,11 @@ const CommentForm: React.FC<{ postId: string; parentId?: string; replyAuthor?: s
     const submittedText = recovery?.body ?? body.trim();
     const attempt = recovery ?? { body: submittedText, startedAt: Date.now(), knownIds: new Set(knownCommentIds), seenCursors: new Set<string>(), incomplete: false };
     const isMatchingPost = (comment: CommunityComment) => readableComment(comment, postId)
-      && comment.status === 'ACTIVE' && (comment.parentCommentId ?? undefined) === parentId
+      && comment.status === 'ACTIVE' && (
+        (comment.parentCommentId ?? undefined) === parentId ||
+        // The API alerts the selected person but stores nested replies under the thread root.
+        !!threadRootId && comment.parentCommentId === threadRootId
+      )
       && comment.body === submittedText && comment.author?.id === user?.id && typeof comment.author.name === 'string'
       && Array.isArray(comment.author.badges) && comment.author.badges.every(badge => typeof badge === 'string');
     setError(''); setCheckNotice('');
@@ -152,7 +156,7 @@ const readLinkedComment = () => {
   catch { return null; }
 };
 
-const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; knownCommentIds: ReadonlySet<string>; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean; linked?: boolean; loadingEarlier?: boolean; onLookForParent?: (trigger?: HTMLButtonElement) => void }> = ({ comment, post, knownCommentIds, onUpdate, onAdded, orphan, parentLoaded, hasMore, linked, loadingEarlier, onLookForParent }) => {
+const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; knownCommentIds: ReadonlySet<string>; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment, replyToName?: string) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean; linked?: boolean; loadingEarlier?: boolean; onLookForParent?: (trigger?: HTMLButtonElement) => void }> = ({ comment, post, knownCommentIds, onUpdate, onAdded, orphan, parentLoaded, hasMore, linked, loadingEarlier, onLookForParent }) => {
   const { user, requireAuth, requireAuthWithReturn } = useCommunitySession();
   const [reply, setReply] = useState(false);
   const [replyPending, setReplyPending] = useState(false);
@@ -286,7 +290,7 @@ const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; kn
         setDraft({ viewerId: user?.id, text: '' });
         if (event.detail === 0) focusReplyButton();
       }}>Discard unsent reply</button>
-    </div>}{reply && canReply && <div ref={replyComposer}><CommentForm key={user?.id || "guest"} replyDraft={ownDraft} onReplyDraftChange={text => setDraft({ viewerId: user?.id, text })} initialRecovery={ownReplyRecovery} onRecoveryChange={value => setReplyRecovery({ viewerId: user?.id, value })} postId={post.id} knownCommentIds={knownCommentIds} parentId={communityReplyTargetId(comment)} replyAuthor={replyAuthorName} onAdded={onAdded} onCancel={closeReply} onPendingChange={setReplyPending} /></div>}
+    </div>}{reply && canReply && <div ref={replyComposer}><CommentForm key={user?.id || "guest"} replyDraft={ownDraft} onReplyDraftChange={text => setDraft({ viewerId: user?.id, text })} initialRecovery={ownReplyRecovery} onRecoveryChange={value => setReplyRecovery({ viewerId: user?.id, value })} postId={post.id} knownCommentIds={knownCommentIds} parentId={communityReplyTargetId(comment)} threadRootId={comment.parentCommentId || undefined} replyAuthor={replyAuthorName} onAdded={added => onAdded(added, replyAuthorName)} onCancel={closeReply} onPendingChange={setReplyPending} /></div>}
     <ReportModal isOpen={report} onClose={() => setReport(false)} targetType="COMMUNITY_COMMENT" targetId={comment.id} targetTitle={replyAuthorName ? `Comment by ${replyAuthorName}` : 'Community comment'} />
     {action && <CommunityModal title={`${action === 'DELETE' ? 'Delete' : action === 'REMOVE' ? 'Remove' : 'Restore'} this comment?`} onClose={dismissAction} busy={pending}><form className="community-dialog-body" onSubmit={confirm}>{commentText && <blockquote className="border-s-2 border-accent ps-3 whitespace-pre-wrap [overflow-wrap:anywhere] [unicode-bidi:plaintext]" dir="auto">{readerPassageExcerpt(commentText, 240)}</blockquote>}<p>{action === 'DELETE' ? 'The comment text will be deleted. Replies remain in the conversation.' : action === 'REMOVE' ? 'Readers will no longer see this comment. Moderators can still review it.' : 'Readers will be able to see this comment again.'}</p>{action !== 'DELETE' && <><label className="community-field">Reason<textarea dir="auto" value={reason} readOnly={pending} aria-describedby={[pending && pendingReasonId, reasonPasteExcess > 0 && reasonPasteId].filter(Boolean).join(' ') || undefined} maxLength={COMMENT_MODERATION_REASON_LENGTH} required={action === 'REMOVE'} aria-keyshortcuts={reasonPasteExcess > 0 ? 'Escape' : undefined} onKeyDown={event => {
       if (!reasonPasteExcess || event.key !== 'Escape' || event.defaultPrevented
@@ -320,7 +324,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const rawLock: unknown = post.locked;
   const postLocked = rawLock === true || rawLock === 'true';
   const [comments, setComments] = useState<CommunityComment[]>([]);
-  const [postedComment, setPostedComment] = useState<{ id: string; viewerId?: string } | null>(null);
+  const [postedComment, setPostedComment] = useState<{ id: string; viewerId?: string; replyToName?: string } | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [keepingVisibleComments, setKeepingVisibleComments] = useState(false);
@@ -443,8 +447,8 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
       }
     } finally { if (current === generation.current) setMore(false); }
   };
-  const added = (comment: CommunityComment) => {
-    setPostedComment({ id: comment.id, viewerId: user?.id });
+  const added = (comment: CommunityComment, replyToName?: string) => {
+    setPostedComment({ id: comment.id, viewerId: user?.id, replyToName });
     const request = initialRead.current;
     if (request && request.postId === post.id && request.viewerId === user?.id) request.added.set(comment.id, comment);
     const delta = commentVisibilityDelta(comments.find(item => item.id === comment.id), comment);
@@ -539,7 +543,7 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const visibleReceipt = postedComment?.viewerId === user?.id && !loading
     ? comments.find(item => item.id === postedComment?.id && item.status === 'ACTIVE')
     : undefined;
-  const repliedTo = visibleReceipt?.parentCommentId ? readableCommentText(comments.find(item => item.id === visibleReceipt.parentCommentId)?.author?.name) : '';
+  const repliedTo = visibleReceipt?.parentCommentId ? postedComment?.replyToName ?? '' : '';
   const shownActiveCount = comments.filter(comment => comment.status === 'ACTIVE').length;
   const replyCount = readCommunityCount(post.commentCount);
   const conversationCount = replyCount !== null && replyCount >= shownActiveCount ? `${replyCount.toLocaleString()} ${replyCount === 1 ? 'comment' : 'comments'}`
