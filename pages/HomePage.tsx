@@ -1061,11 +1061,15 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       : !control ? target?.closest('article.ww-book-card')?.querySelector<HTMLAnchorElement>('h3 a[href^="/book/"]') : null;
     const href = link?.getAttribute('href');
     const entryId = readHistoryState().wordWeftEntryId;
-    if (!href?.startsWith('/book/') || !entryId || !selectedShelf) return;
+    if (!href || !entryId || !selectedShelf) return;
+    const keyboard = event.detail === 0 && document.activeElement === link;
+    const bylineStoryHref = keyboard && href.startsWith('/author/')
+      ? link?.closest('article')?.querySelector<HTMLAnchorElement>('h3 a[href^="/book/"]')?.getAttribute('href')
+      : undefined;
+    if (!href.startsWith('/book/') && !bylineStoryHref) return;
     updateHistoryState({ wordWeftHomeShelfStoryReturn: {
       entryId, viewerId, path: window.location.pathname + window.location.search,
-      genre: selectedShelf, href, left: event.currentTarget.scrollLeft,
-      keyboard: event.detail === 0 && document.activeElement === link,
+      genre: selectedShelf, href, left: event.currentTarget.scrollLeft, keyboard, bylineStoryHref,
     } });
     flushHistoryState();
   };
@@ -1091,15 +1095,20 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
         saved.path !== window.location.pathname + window.location.search || saved.genre !== selectedShelf ||
         typeof saved.href !== 'string' || !Number.isFinite(saved.left)) return;
     const links = Array.from(shelf.querySelectorAll<HTMLAnchorElement>('h3 a[href^="/book/"]'));
-    const link = saved.collection === true ? shelfCollectionLink.current
-      : links.find(item => item.getAttribute('href') === saved.href);
+    const byline = typeof saved.bylineStoryHref === 'string' && saved.href.startsWith('/author/');
+    const story = links.find(item => item.getAttribute('href') === (byline ? saved.bylineStoryHref : saved.href));
+    const link = saved.collection === true ? shelfCollectionLink.current : byline
+      ? Array.from(story?.closest('article')?.querySelectorAll<HTMLAnchorElement>('a[href^="/author/"]') ?? [])
+          .find(item => item.getAttribute('href') === saved.href)
+      : story;
     if (!link || link.getAttribute('href') !== saved.href) return;
     updateHistoryState({ wordWeftHomeShelfStoryReturn: undefined });
     shelf.scrollTo({ left: saved.left, behavior: 'instant' });
     shelfPositions.current.set(selectedShelf, shelf.scrollLeft);
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement;
-      if (!link.isConnected || active !== document.body && active?.id !== 'main-content' && active !== link) return;
+      const atHomeHeading = byline && saved.keyboard && active?.id === 'home-title' && active.getAttribute('tabindex') === '-1';
+      if (!link.isConnected || active !== document.body && active?.id !== 'main-content' && active !== link && !atHomeHeading) return;
       if (saved.keyboard) link.focus({ preventScroll: true });
       const bounds = link.getBoundingClientRect();
       const rail = shelf.getBoundingClientRect();

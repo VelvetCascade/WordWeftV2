@@ -402,7 +402,9 @@
 .reader-experience.reader-v2 .reader-thread-panel [data-comment-id]:focus-visible {
   outline: 2px solid var(--reader-accent); outline-offset: 2px; border-radius: 12px;
 }
-.reader-experience.reader-v2 .reader-comment-profile-link { text-decoration: underline; text-underline-offset: .16em; }
+/* Comment bylines are part of the Reader paper, not the app chrome. */
+.reader-experience.reader-v2 .reader-comment-profile-link { color: var(--reader-ink); text-decoration: underline; text-underline-offset: .16em; }
+.reader-experience.reader-v2 a.reader-comment-profile-link:is(:hover, :focus-visible) { color: var(--reader-accent); }
 .reader-experience.reader-v2 .reader-comment-profile-link::before {
   content: ''; position: absolute; z-index: 1; inset-block-start: 0; inset-inline-start: 0;
   inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%;
