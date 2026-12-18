@@ -621,7 +621,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                         </div> : [
                             { key: 'follows' as const, label: 'Follows', desc: 'When someone follows you' },
                             { key: 'comments' as const, label: 'Comments', desc: 'Comments on your chapters or Community posts, and replies to your comments.' },
-                            { key: 'storyUpdates' as const, label: 'Story Updates', desc: 'New chapters and stories from authors you follow' },
+                            { key: 'storyUpdates' as const, label: 'Story Updates', desc: 'New stories, chapter releases, book updates, and Community release posts from authors you follow.' },
                             { key: 'systemAnnouncements' as const, label: 'System Announcements', desc: 'Updates from the developers' },
                         ].map(({ key, label, desc }, i, arr) => (
                             <div key={key} className={`flex items-center justify-between gap-[12px] py-3 max-[480px]:flex-wrap ${i !== arr.length - 1 ? 'border-b border-gray-100 dark:border-dark-border' : ''}`}>

@@ -40,6 +40,14 @@ export function EditorBlockActions({ editor }: { editor: Editor }) {
     </div>;
 }
 
+function selectionSupportsLinks(editor: Editor, from: number, to: number): boolean {
+    let linkableText = false;
+    editor.state.doc.nodesBetween(from, to, (node, _position, parent) => {
+        if (node.isText && parent?.type.allowsMarkType(editor.schema.marks.link)) linkableText = true;
+    });
+    return linkableText;
+}
+
 export function EditorEntryButton({ editor, kind, children, shortcut = false }: { editor: Editor; kind: 'link' | 'footnote'; children?: React.ReactNode; shortcut?: boolean }) {
     const context = useWriterEditorState(editor);
     const [open, setOpen] = useState(false);
@@ -54,7 +62,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
     const formOpen = useRef(false);
     const [editingNote, setEditingNote] = useState(false);
     const [editingLink, setEditingLink] = useState(false);
-    const needsLinkSelection = kind === 'link' && !editingLink && selection.current.from === selection.current.to;
+    const [linkSelectionProblem, setLinkSelectionProblem] = useState<'empty' | 'unsupported' | null>(null);
     const id = useId();
     const close = () => { formOpen.current = false; setOpen(false); };
     const dialog = useDialog(open, close);
@@ -73,6 +81,8 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         setEditingNote(!!note);
         const existingLink = kind === 'link' ? editor.getAttributes('link').href || '' : '';
         setEditingLink(Boolean(existingLink));
+        setLinkSelectionProblem(kind !== 'link' || existingLink ? null : selected.empty ? 'empty'
+            : !selectionSupportsLinks(editor, selected.from, selected.to) ? 'unsupported' : null);
         setValue(kind === 'link' ? existingLink : note?.attrs.note || '');
         setFeedback(null); formOpen.current = true; setOpen(true);
     };
@@ -120,11 +130,7 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
             }
             if (!editingLink) {
                 const { from, to } = selection.current;
-                let linkableText = false;
-                editor.state.doc.nodesBetween(from, to, (node, _position, parent) => {
-                    if (node.isText && parent?.type.allowsMarkType(editor.schema.marks.link)) linkableText = true;
-                });
-                if (!linkableText) {
+                if (!selectionSupportsLinks(editor, from, to)) {
                     setFeedback({ kind: 'selection', message: 'No link was added. This selection doesn’t support links. Select regular manuscript text instead.' });
                     return;
                 }
@@ -167,8 +173,8 @@ export function EditorEntryButton({ editor, kind, children, shortcut = false }: 
         {open && createPortal(<div className="rte-mood-backdrop" onMouseDown={event => event.target === event.currentTarget && close()}>
             <div ref={dialog} className={`rte-mood-dialog rte-entry-dialog${kind === 'link' ? ' rte-link-entry-dialog' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}>
                 <header><h2 id={`${id}-title`}>{kind === 'link' ? editingLink ? 'Edit link' : 'Add a link' : editingNote ? 'Edit footnote' : 'Add a footnote'}</h2><button type="button" onClick={close} aria-label="Close"><X size={20} /></button></header>
-                {needsLinkSelection ? <>
-                    <p>Select the words you want to link before adding an address.</p>
+                {linkSelectionProblem ? <>
+                    <p>{linkSelectionProblem === 'unsupported' ? 'This selection doesn’t support links. Select regular manuscript text instead.' : 'Select the words you want to link before adding an address.'}</p>
                     <div className="rte-entry-actions"><button type="button" data-dialog-focus onClick={() => {
                         close();
                         requestAnimationFrame(() => { if (!editor.isDestroyed) editor.commands.focus(); });

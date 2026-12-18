@@ -86,7 +86,8 @@ export const Footer: React.FC = () => {
                   // Studio link there that only leads to the JavaScript-required notice.
                   if (staticPath && href === "/write") return null;
                   const feedbackByEmail = Boolean(staticPath) && href === "/feedback";
-                  return <li key={label}><a href={feedbackByEmail ? "/contact#help-note" : href} aria-current={pathname === href || (href === "/" && pathname === "/home") ? "page" : undefined}>{feedbackByEmail ? "Share feedback by email" : label}</a></li>;
+                  const opensGenrePicker = !staticPath && href === "/category";
+                  return <li key={label}><a href={feedbackByEmail ? "/contact#help-note" : opensGenrePicker ? "/category?browse=genres" : href} aria-current={pathname === href || (href === "/" && pathname === "/home") ? "page" : undefined}>{feedbackByEmail ? "Share feedback by email" : label}</a></li>;
                 })}
               </ul>
             </div>

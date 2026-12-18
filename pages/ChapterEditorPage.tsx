@@ -1670,9 +1670,16 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
     const editorScheduleDateLabel = editorScheduleCalendar?.toLocaleDateString(undefined, {
         year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
     });
+    const editorScheduleMonth = typeof chapter?.scheduledAt === 'string' ? chapter.scheduledAt.trim() : '';
+    const editorScheduleMonthLabel = /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/u.test(editorScheduleMonth)
+        ? new Date(`${editorScheduleMonth}-01T00:00:00Z`).toLocaleDateString(undefined, {
+            year: 'numeric', month: 'long', timeZone: 'UTC',
+        }) : '';
     const unavailableScheduleDetail = editorScheduleDateLabel
         ? <>Scheduled date: <time dateTime={editorScheduleDay}>{editorScheduleDateLabel}</time>. {editorFloatingSchedule ? 'Release time zone unavailable.' : 'Release time unavailable.'}</>
-        : <>Release date and time are unavailable.</>;
+        : editorScheduleMonthLabel
+            ? <>Scheduled month: <time dateTime={editorScheduleMonth}>{editorScheduleMonthLabel}</time>. Release day and time unavailable.</>
+            : <>Release date and time are unavailable.</>;
     const renderDetailsPanel = (location: 'desktop' | 'mobile') => <div className="ww-editor-details-content">
         <h3>Chapter details</h3>
         {chapterDetailsUnavailable && <p className="text-sm text-text-body dark:text-dark-text-body">{isLoadingContent ? 'Loading chapter details…' : 'Load the chapter before editing the author note or content warnings.'}</p>}

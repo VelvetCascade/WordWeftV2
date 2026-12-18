@@ -799,10 +799,11 @@ export async function buildResponse({ url: input, host = '', template, staticBod
   const noindex = preview || (!!host && host !== new URL(SITE_ORIGIN).host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1'));
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) };
   const redirect = path => ({ status: 308, headers: { ...headers, Location: path }, body: '' });
-  const rawPassage = route.kind === 'chapter' && url.searchParams.get('discussion') !== 'all' ? url.searchParams.get('paragraph') : null;
+  const discussionRequested = route.kind === 'chapter' && url.searchParams.get('discussion') === 'all';
+  const rawPassage = route.kind === 'chapter' && !discussionRequested ? url.searchParams.get('paragraph') : null;
   const passage = /^\d+$/.test(rawPassage ?? '') ? Number(rawPassage) : NaN;
   const linkedPassageIndex = Number.isSafeInteger(passage) ? passage : null;
-  const rawPreviewRetry = route.kind === 'chapter' && url.searchParams.get('discussion') !== 'all'
+  const rawPreviewRetry = route.kind === 'chapter' && !discussionRequested
     ? url.searchParams.get('previewRetry') : null;
   const previewRetryPhase = rawPreviewRetry === '1' || rawPreviewRetry === '2' ? rawPreviewRetry : null;
   const error = (status, title, message, { backToFirstPage = false, chapterListPath = null, chapterPreviewPath = null, searchCollection = false, retryLabel = 'Try again' } = {}) => {
@@ -815,7 +816,9 @@ export async function buildResponse({ url: input, host = '', template, staticBod
       ? (route.page > 1 ? '?page=' + route.page + '&' : '?') + 'retry=' + (resultRetry === '1' ? '2' : '1') + '#' + catalogueResultsStart
       : '';
     const previewRetryTail = previewRetryPhase ? chapterPreviewRetryTail(previewRetryPhase, linkedPassageIndex) : '';
-    const retryTail = catalogueRetryTail || previewRetryTail || (linkedPassageIndex !== null
+    const retryTail = catalogueRetryTail || previewRetryTail || (discussionRequested
+      ? '?discussion=all'
+      : linkedPassageIndex !== null
       ? '?paragraph=' + linkedPassageIndex
       : storyTab === 'chapters'
       ? `?tab=chapters${url.searchParams.get('retry') === '1' ? '' : '&retry=1'}#published-chapters`
@@ -1009,7 +1012,7 @@ export async function buildResponse({ url: input, host = '', template, staticBod
     const meta = metadataFor(route, data);
     // Thin, arbitrary tag pages can be browsed, but only tags shared by >=3 stories are indexable.
     if (route.filter === 'tag' && route.page === 1 && data.books.length < 3) meta.index = false;
-    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { linkedPassageIndex, discussionRequested: route.kind === 'chapter' && url.searchParams.get('discussion') === 'all', reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', featuredOrigin: route.kind === 'book' ? url.searchParams.get('featuredFrom') : null, storyGuideTab: route.kind === 'book' ? url.searchParams.get('tab') : null, chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', previewRetryPhase, shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
+    return { status: 200, headers: { ...headers, ...(!meta.index ? { 'X-Robots-Tag': 'noindex, follow' } : {}) }, body: documentHtml(template, meta, renderPublicBody(route, data, { linkedPassageIndex, discussionRequested, reviewsRequested: route.kind === 'book' && url.searchParams.get('tab') === 'reviews', featuredOrigin: route.kind === 'book' ? url.searchParams.get('featuredFrom') : null, storyGuideTab: route.kind === 'book' ? url.searchParams.get('tab') : null, chaptersRequested: route.kind === 'book' && url.searchParams.get('tab') === 'chapters', previewRetryPhase, shelfPreviewRequested: route.kind === 'author' && url.searchParams.get('preview') === 'shelves' }), { noindex, persistNoindex: noindex }) };
   } catch (failure) {
     if (failure?.status === 404 || failure?.status === 403) return error(404, 'Page unavailable', 'This content is not publicly available.');
     // An upstream outage does not establish that the requested content is gone.

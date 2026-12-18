@@ -322,7 +322,15 @@ const CommentItem: React.FC<{
     const [discardedReply, setDiscardedReply] = useState(false);
     const keepReply = useRef<HTMLButtonElement>(null);
     const discardReplyTrigger = useRef<HTMLButtonElement>(null);
-    useEffect(() => { if (confirmDiscardReply) keepReply.current?.focus({ preventScroll: true }); }, [confirmDiscardReply]);
+    useLayoutEffect(() => {
+        const keep = confirmDiscardReply ? keepReply.current : null;
+        if (!keep) return;
+        keep.focus({ preventScroll: true });
+        const bounds = keep.getBoundingClientRect();
+        if (!keep.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2))) {
+            keep.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        }
+    }, [confirmDiscardReply]);
     const [replyPosted, setReplyPosted] = useState(false);
     const replyTriggerRef = useRef<HTMLButtonElement>(null);
     const returnToReplyButton = useCallback(() => {
