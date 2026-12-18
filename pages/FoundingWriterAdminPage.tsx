@@ -503,9 +503,14 @@ export const FoundingWriterAdminPage: React.FC<{ isAdmin: boolean }> = ({ isAdmi
               setReload(value => value + 1);
             }}>{retryingList ? 'Trying again…' : 'Try again'}</button>
         </div>}
-        {!loading && !error && partialApplications && <p role="status">Some applications couldn’t be shown for this filter. You can refresh to try again.</p>}
+        {!loading && !error && partialApplications && applications.length > 0 && <p role="status">Some applications couldn’t be shown for this filter. You can refresh to try again.</p>}
         {!loading && !error && loadedFilter === filter && applications.length > 0 && <p ref={applicationCount} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2" role="status">{applications.length.toLocaleString()} {applications.length === 1 ? "application" : "applications"} shown</p>}
-        {!loading && !error && applications.length === 0 && <div className="fw-admin-message fw-admin-empty"><h2 ref={emptyHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2">No applications here yet</h2><p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p></div>}
+        {!loading && !error && applications.length === 0 && <div className="fw-admin-message fw-admin-empty"><h2 ref={emptyHeading} tabIndex={-1} className="scroll-mt-[112px] focus-visible:outline focus-visible:outline-2">{partialApplications ? 'Couldn’t confirm the remaining applications' : 'No applications here yet'}</h2>
+          {partialApplications ? <><p>Some applications couldn’t be shown. Refresh to check this filter again.</p><button type="button" className="fw-secondary-button min-h-11 focus-visible:outline focus-visible:outline-2" onClick={event => {
+            if (loading || refreshPending.current) return;
+            focusAfterRetry.current = event.detail === 0 && document.activeElement === event.currentTarget;
+            chooseRefresh(event);
+          }}>Refresh this filter</button></> : <p>{filter === 'ALL' ? 'Submitted applications will appear here.' : `There are no ${statusLabels[filter].toLowerCase()} applications.`}</p>}</div>}
         {loadedFilter === filter && <div style={{ display: loading || error ? 'none' : undefined }}>
           <div className="fw-admin-list">{applications.map(application => <ReviewCard key={application.id} application={application} onUpdated={onUpdated} onDirty={onDirty} />)}</div>
         </div>}

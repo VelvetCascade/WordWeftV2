@@ -70,7 +70,7 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
   const [addedConversations, setAddedConversations] = useState<number | null>(null);
   const endOfFeed = useRef<HTMLParagraphElement>(null);
   const confirmedRemovals = useRef(new Set<string>());
-  const pendingMoreFocus = useRef<{ index: number | null; trigger: HTMLButtonElement; generation: number } | null>(null);
+  const pendingMoreFocus = useRef<{ postKey: string | null; trigger: HTMLButtonElement; generation: number } | null>(null);
   useLayoutEffect(() => {
     renderedPosts.current = posts;
     const next = pendingMoreFocus.current;
@@ -78,9 +78,12 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
     pendingMoreFocus.current = null;
     if (next.generation !== generation.current ||
       (document.activeElement !== next.trigger && document.activeElement !== document.body)) return;
-    if (next.index === null) { (endOfFeed.current || emptyHeading.current)?.focus(); return; }
-    const card = feed.current?.querySelectorAll<HTMLElement>(':scope > .community-post')[next.index];
-    (card?.querySelector<HTMLElement>('.community-post-title a, .community-warning-gate button, .community-post-actions a'))?.focus();
+    if (next.postKey === null) { (endOfFeed.current || emptyHeading.current)?.focus(); return; }
+    const card = Array.from(feed.current?.querySelectorAll<HTMLElement>(':scope > [data-community-post-key]') ?? [])
+      .find(candidate => candidate.dataset.communityPostKey === next.postKey);
+    const target = card?.querySelector<HTMLElement>('.community-post-title a, .community-warning-gate button, .community-post-actions a');
+    target?.focus({ preventScroll: true });
+    if (target) revealNavigationResultLabel(target, target, true);
   }, [posts]);
   const pendingUnsaveFocus = useRef<{ index: number; trigger: HTMLButtonElement; generation: number } | null>(null);
   useLayoutEffect(() => {
@@ -277,7 +280,8 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         const { readable, incomplete } = readableFeedItems(page.items, canContinue);
         const pageItems = mode === 'saved' ? readable.filter(post => !confirmedRemovals.current.has(post.id)) : readable;
         const previousIds = new Set(renderedPosts.current.map(existing => existing.id));
-        const newCount = new Set(pageItems.filter(post => matchesSavedMode(post, mode) && !previousIds.has(post.id)).map(post => post.id)).size;
+        const newIds = mergeById([], pageItems).filter(post => matchesSavedMode(post, mode) && !previousIds.has(post.id)).map(post => post.id);
+        const newCount = newIds.length;
         const hasNewPosts = newCount > 0;
         if (incomplete && !nextCursor && !hasNewPosts && renderedPosts.current.length > 0) {
           // An unreadable final response cannot establish the end of this feed.
@@ -297,7 +301,8 @@ export const CommunityFeed: React.FC<{ query: FeedQuery; refreshKey?: number; on
         if (keyboardTrigger && repeatedCursor && !hasNewPosts) {
           failedPageFocus.current = { trigger: keyboardTrigger, generation: current };
         } else if (keyboardTrigger && (hasNewPosts || reachedEnd || becameEmpty)) {
-          pendingMoreFocus.current = { index: hasNewPosts ? renderedPosts.current.length : null, trigger: keyboardTrigger, generation: current };
+          const firstNewId = newIds[0];
+          pendingMoreFocus.current = { postKey: firstNewId ? encodeURIComponent(firstNewId) : null, trigger: keyboardTrigger, generation: current };
         }
         setPosts(previous => mergeById(previous, pageItems).filter(post => matchesSavedMode(post, mode)));
         // Keep this page available for an explicit retry without discarding its readable posts.

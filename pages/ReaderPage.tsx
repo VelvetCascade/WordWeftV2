@@ -3163,10 +3163,10 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                         }}>Edit chapter search</button>}
                     </div>}
                     {currentUser && knownOverall && <>
-                        <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">Overall reading progress: {new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(overall / 100)}</p>
+                        <p className="px-6 pb-2 text-sm text-[var(--reader-copy)]">Overall reading progress: {new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(overall / 100)}</p>
                         <div className="reader-toc-overall" role="progressbar" aria-label="Overall reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall}><span style={{ width: `${overall}%` }} /></div>
                     </>}
-                    {currentUser && (book.chapterRosterIncomplete || (readingProgress && !knownOverall)) && <p className="px-6 pb-2 text-sm text-text-body dark:text-dark-text-body">{book.chapterRosterIncomplete ? 'Overall reading progress can’t be confirmed from this chapter list.' : 'Overall progress unavailable'}</p>}
+                    {currentUser && (book.chapterRosterIncomplete || (readingProgress && !knownOverall)) && <p className="px-6 pb-2 text-sm text-[var(--reader-copy)]">{book.chapterRosterIncomplete ? 'Overall reading progress can’t be confirmed from this chapter list.' : 'Overall progress unavailable'}</p>}
                     </div>}
                     <span id="reader-contents-keyboard-hint" className="sr-only">On a chapter link, Up and Down move between available chapters. Home and End move to the first or last.</span>
                     <ul id="reader-contents-chapter-list" aria-describedby="reader-contents-keyboard-hint" className="reader-toc-list" onKeyDown={handleChapterListKeys}>

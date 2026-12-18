@@ -736,7 +736,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     {/* Crop canvas area */}
                     <div
                         ref={canvasAreaRef}
-                        className="crop-canvas-area"
+                        className={`crop-canvas-area${!loaded && loadError ? ' crop-canvas-recovery' : ''}`}
                         style={{ cursor }}
                     >
                         {/* Hidden loader img — always in DOM so onLoad fires immediately */}
@@ -858,7 +858,7 @@ export const ImageCropModal: React.FC<ImageCropModalProps> = ({
                     </div>
 
                     {/* ── Preview sidebar ───────────────────────────────── */}
-                    <div className="crop-preview-panel">
+                    <div className="crop-preview-panel" style={!loaded && loadError ? { display: 'none' } : undefined}>
                         <div className="crop-preview-section">
                             <span className="crop-preview-heading">Live Preview</span>
 

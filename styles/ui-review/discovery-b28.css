@@ -4,6 +4,22 @@
         overflow-y: auto !important;
     }
 
+    .ww-app .ww-library-page .ww-catalog-filter-sheet > div:first-child {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        flex-shrink: 0;
+        background: inherit;
+    }
+
+    .ww-app .ww-library-page .ww-catalog-filter-sheet > div:first-child::before {
+        content: '';
+        position: absolute;
+        inset: auto 0 100%;
+        height: 24px;
+        background: inherit;
+    }
+
     .ww-app .ww-library-page .ww-catalog-filter-sheet > .ww-catalog-apply {
         position: sticky;
         bottom: 0;
@@ -19,6 +35,20 @@
 /* Pinch zoom and an on-screen keyboard can shrink just the visible viewport. */
 .ww-app .ww-library-page .ww-catalog-filter-sheet[data-constrained-visual-viewport] {
     overflow-y: auto !important;
+}
+.ww-app .ww-library-page .ww-catalog-filter-sheet[data-constrained-visual-viewport] > div:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    background: inherit;
+}
+.ww-app .ww-library-page .ww-catalog-filter-sheet[data-constrained-visual-viewport] > div:first-child::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100%;
+    height: 24px;
+    background: inherit;
 }
 .ww-app .ww-library-page .ww-catalog-filter-sheet[data-constrained-visual-viewport] > .ww-catalog-apply {
     position: sticky;

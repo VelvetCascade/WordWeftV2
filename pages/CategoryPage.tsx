@@ -832,10 +832,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
         const drawer = event.currentTarget;
         const target = event.target;
         const footer = drawer.querySelector('.ww-catalog-apply');
-        if (!(target instanceof HTMLElement) || !footer || footer.contains(target) || getComputedStyle(footer).position !== 'sticky') return;
+        const header = drawer.firstElementChild;
+        const pinnedHeader = header && getComputedStyle(header).position === 'sticky' ? header : null;
+        if (!(target instanceof HTMLElement) || !footer || footer.contains(target) ||
+            pinnedHeader?.contains(target) || getComputedStyle(footer).position !== 'sticky') return;
         requestAnimationFrame(() => {
           if (!target.isConnected || document.activeElement !== target) return;
-          const top = drawer.getBoundingClientRect().top + 4;
+          const top = Math.max(drawer.getBoundingClientRect().top, pinnedHeader?.getBoundingClientRect().bottom ?? 0) + 4;
           const bottom = footer.getBoundingClientRect().top - 4;
           const bounds = target.getBoundingClientRect();
           if (top >= bottom) return;

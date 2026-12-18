@@ -1,4 +1,6 @@
 import { revealPlanningFieldFeedback } from '../utils/planningTools';
+import { useReleaseClock } from '../hooks/useReleaseClock';
+import { storyReleasePresentation } from '../utils/storyReleasePresentation';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as api from '../api/client';
@@ -150,6 +152,16 @@ const reconcileStoryDirectory = (
 export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBooks: storyRecords }) => {
     const ownedBooks = useMemo(() => (storyRecords ?? []).filter(book =>
         typeof book?.id === 'string' && !!book.id.trim()), [storyRecords]);
+    const scheduleNow = Date.now();
+    const upcomingChapterSchedule = ownedBooks.reduce((nearest, story) => {
+        if (!Array.isArray(story.chapters)) return nearest;
+        return story.chapters.reduce((next, chapter) => {
+            if (chapter?.status !== 'scheduled') return next;
+            const { nextReleaseTime } = storyReleasePresentation(chapter.scheduledAt);
+            return nextReleaseTime > scheduleNow ? Math.min(next, nextReleaseTime) : next;
+        }, nearest);
+    }, Infinity);
+    const chapterScheduleClock = Math.max(scheduleNow, useReleaseClock(upcomingChapterSchedule));
     const [analytics, setAnalytics] = useState<WriterAnalytics>(EMPTY_ANALYTICS);
     const summary: Partial<WriterAnalytics['summary']> = useMemo(() => {
         const raw = analytics.summary;
@@ -866,6 +878,8 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                 const nextChapter = knownPosition >= 0 ? ownedChapters[knownPosition + 1] : undefined;
                                                 const nextIsPrivate = nextChapter?.status === 'draft';
                                                 const nextIsScheduled = nextChapter?.status === 'scheduled';
+                                                const nextScheduledTime = nextIsScheduled ? storyReleasePresentation(nextChapter.scheduledAt).nextReleaseTime : NaN;
+                                                const nextSchedulePassed = Number.isFinite(nextScheduledTime) && nextScheduledTime <= chapterScheduleClock;
                                                 const releaseListKnown = ownedChapters.length > 0 && knownPosition >= 0 && (!nextChapter || nextChapter.status === 'draft' || nextChapter.status === 'scheduled' || nextChapter.status === 'published');
                                                 const reached = isAnalyticsCount(row.reachedReaders) ? row.reachedReaders : null;
                                                 const hasNext = hasNumber && row.chapterNumber < (lastChapterNumberByBook.get(row.bookId) ?? row.chapterNumber);
@@ -874,7 +888,7 @@ export const WriterAnalyticsPage: React.FC<{ ownedBooks?: Book[] }> = ({ ownedBo
                                                     <td>{analyticsCountLabel(row.reachedReaders)}</td>
                                                     <td>{analyticsCountLabel(row.views)}</td>
                                                     <td>{reached === 0 ? 'No readers' : reached !== null && isAnalyticsRate(row.completionRate) ? displayCompletion(row.completionRate) : 'Unavailable'}</td>
-                                                    <td>{funnelScopeUnknown || incompleteFunnelStories.has(row.bookId) || !hasNumber ? 'Unavailable' : !hasNext ? (ownedStory?.studioChapterRosterIncomplete ? 'Next chapter availability unconfirmed' : hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : hasUnconfirmedLaterRelease ? 'Next release unknown' : nextIsScheduled ? 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
+                                                    <td>{funnelScopeUnknown || incompleteFunnelStories.has(row.bookId) || !hasNumber ? 'Unavailable' : !hasNext ? (ownedStory?.studioChapterRosterIncomplete ? 'Next chapter availability unconfirmed' : hasUnmeasuredLaterRelease ? 'Next chapter not measured yet' : hasUnconfirmedLaterRelease ? 'Next release unknown' : nextIsScheduled ? nextSchedulePassed ? 'Time passed · Release unknown' : 'Next chapter is scheduled' : nextIsPrivate ? 'Next chapter is still private' : releaseListKnown ? 'No next chapter' : 'Next chapter availability unconfirmed') : reached === 0 ? 'No readers' : reached !== null ? displayNextChapterReach(row.continuationRate) : 'Unavailable'}</td>
                                                     <td>{isAnalyticsCount(row.likes) ? `${row.likes.toLocaleString()} ${row.likes === 1 ? 'like' : 'likes'}` : 'Likes unavailable'} · {isAnalyticsCount(row.comments) ? `${row.comments.toLocaleString()} ${row.comments === 1 ? 'comment' : 'comments'}` : 'Comments unavailable'}</td>
                                                 </tr>;
                                             })}

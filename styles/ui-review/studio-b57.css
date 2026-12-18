@@ -135,3 +135,13 @@
     flex-shrink: 0;
   }
 }
+
+/* Keep the explanation and replacement picker reachable in short crop dialogs. */
+.crop-modal-body .crop-canvas-recovery {
+  min-block-size: 0;
+  align-items: safe center;
+  overflow-y: auto;
+}
+.crop-canvas-recovery > .crop-loading {
+  padding-block: 8px;
+}
