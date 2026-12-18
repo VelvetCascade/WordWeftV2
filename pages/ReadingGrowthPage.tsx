@@ -97,6 +97,13 @@ const earliestEventStart = (value: unknown) => {
     return calendarStart - 14 * 3_600_000;
 };
 
+const eventOpeningCheckTime = (value: unknown) => {
+    const exact = parseEventTime(value);
+    // A calendar opening might begin at midnight in UTC−12, 26 hours after UTC+14.
+    // Refresh the server status once the date has begun everywhere; do not infer an opening.
+    return Number.isFinite(exact) ? exact : earliestEventStart(value) + 26 * 3_600_000;
+};
+
 const eventMonthEnd = (month: string | null) => {
     if (!month) return NaN;
     const nextMonth = new Date(`${month}-01T00:00:00Z`);
@@ -218,6 +225,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     useEffect(() => {
         const boundaries = events.flatMap(event => [
             earliestEventStart(event.startAt),
+            eventOpeningCheckTime(event.startAt),
             parseEventTime(event.endAt) + 1,
             eventCalendarEnd(event.endAt),
         ]);
@@ -444,7 +452,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
     useEffect(() => {
         if (loadingEvents || eventError || loadedOpeningScope !== openingDirectoryScope || openingRequest.current) return;
         const due = events.filter(event => event.timing === 'upcoming' && eventTimingAt(event, eventClock) === 'upcoming'
-            && parseEventTime(event.startAt) <= eventClock && !autoCheckedOpenings.current.has(openingKey(event)));
+            && eventOpeningCheckTime(event.startAt) <= eventClock && !autoCheckedOpenings.current.has(openingKey(event)));
         if (due.length) void checkEventOpenings(due);
     }, [events, eventClock, loadingEvents, eventError, openingStatuses, loadedOpeningScope, openingDirectoryScope]);
     const challengeSection = useRef<HTMLElement>(null);
@@ -1125,7 +1133,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                         const receipt = currentUser ? submissionReceipts[event.id] : undefined;
                         const earlierSubmitted = currentUser && (!open || eligible.length > 0 || receipt)
                             ? alreadySubmitted.filter(book => book.id !== receipt?.bookId) : [];
-                        const openingStatus = timing === 'upcoming' && event.timing === 'upcoming' && parseEventTime(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
+                        const openingStatus = timing === 'upcoming' && event.timing === 'upcoming' && eventOpeningCheckTime(event.startAt) <= eventClock ? openingStatuses[openingKey(event)] : undefined;
                         return <article key={event.id} className="wv-event-card" aria-labelledby={`event-title-${encodeURIComponent(event.id)}`}><header><div className="wv-event-meta"><span className="[overflow-wrap:anywhere]"><bdi dir="auto">{eventGenre ?? "Genre unavailable"}</bdi></span><span>{eventDateLabel(event, timing, eventClock)}</span>{upcomingDeadlineKnown && <span>{eventDateLabel(event, timing, eventClock, true)}</span>}</div><h3 id={`event-title-${encodeURIComponent(event.id)}`} dir="auto" tabIndex={-1} data-event-recovery-target ref={node => {
                             if (node) returnedEventHeading.current.set(event.id, node);
                             else returnedEventHeading.current.delete(event.id);

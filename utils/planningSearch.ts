@@ -11,12 +11,12 @@ export function parseCharacterAliases(value: string): string[] {
         seen.add(key); return true;
     });
 }
-const matches = (query: string, values: unknown[]) => normalizePlanningSearchText(values.filter(Boolean).join(' ')).includes(normalizePlanningSearchText(query.trim()));
 export const normalizePlanningSearchText = (value: string) => value.toLocaleLowerCase().normalize('NFC')
     // Treat a smart apostrophe like the keyboard character in search, not in the note itself.
     .replace(/’/gu, "'")
     .replace(/\p{Script=Latin}\p{M}*/gu, chunk => chunk.normalize('NFD').replace(/\p{M}/gu, ''));
 const normalizePlanningPhrase = (value: string) => normalizePlanningSearchText(value).replace(/\s+/gu, ' ');
+const matches = (query: string, values: unknown[]) => normalizePlanningPhrase(values.filter(Boolean).join(' ')).includes(normalizePlanningPhrase(query.trim()));
 
 export function filterPlanningCharacters(characters: (Character & { aliases?: string[] })[], query: string, visibility = 'all') {
     const castQuery = normalizePlanningPhrase(query.trim());

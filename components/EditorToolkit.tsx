@@ -403,7 +403,7 @@ export function EditorNavigation({ editor }: { editor: Editor }) {
             if ((event.ctrlKey || event.metaKey) && !event.altKey) {
                 const key = event.key.toLowerCase();
                 if (!event.shiftKey && (key === 'f' || key === 'h')) { event.preventDefault(); setPanel('find'); requestAnimationFrame(() => input.current?.focus()); }
-                if (key === 'k') {
+                if (!event.shiftKey && key === 'k') {
                     const outsideManuscriptField = target.closest('input, textarea, select, [contenteditable="true"]') && !editor.view.dom.contains(target);
                     if (outsideManuscriptField) return;
                     event.preventDefault();

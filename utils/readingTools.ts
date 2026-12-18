@@ -71,7 +71,10 @@ export function authoredPassages(html: string, hideSpoilers = false, includeCapt
             if (separate) append(' ');
             if (directPassage) rawChildRanges.push([start, length]);
         };
-        walk(block, false);
+        // Imported rich text can contain a numbered block or caption inside a spoiler.
+        // Keep its index, but do not start extracting text beneath the concealment boundary.
+        if (hideSpoilers && block.parentElement?.closest('span[data-spoiler], span.spoiler-text')) append(HIDDEN_SPOILER_MARKER);
+        else walk(block, false);
         const raw = pieces.join('');
         const parent = block.parentElement?.closest(passageSelector);
         const passage: AuthoredPassage = { text: normalizePassage(raw), parentIndex: parent ? indexes.get(parent) ?? -1 : -1 };

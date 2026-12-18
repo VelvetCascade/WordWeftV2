@@ -95,7 +95,8 @@ const readCatalogJourney = (genre: string | null): CatalogJourney => {
 };
 
 const listCardGenreNames = (genres: Book['genres']) =>
-  searchGenreCatalog((Array.isArray(genres) ? genres : []).map(genre => genre.trim()), [], '');
+  // Match equivalent labels for display, but use the record's exact genre key in links.
+  searchGenreCatalog(Array.isArray(genres) ? genres : [], [], '');
 
 const BookListItem: React.FC<{ book: Book; onClick: () => void; showTotalViews: boolean }> = ({ book, onClick, showTotalViews }) => {
   const rawRating: unknown = book.rating;
