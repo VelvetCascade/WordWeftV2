@@ -149,6 +149,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
   }, [form.instagramProfileUrl]);
   const [applicantEmailValid, setApplicantEmailValid] = useState(false);
   const [applicantEmailChecked, setApplicantEmailChecked] = useState(false);
+  const [applicantEmailMissing, setApplicantEmailMissing] = useState(false);
   const [emailPasteBlocked, setEmailPasteBlocked] = useState(false);
   const applicantEmailMalformed = applicantEmailChecked && Boolean(form.email.trim()) && !applicantEmailValid;
   React.useLayoutEffect(() => {
@@ -536,14 +537,25 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                           revealFoundingFormFeedback(field, 'fw-pen-name-paste');
                         }
                       }} />{penNamePasteBlocked && <span id="fw-pen-name-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use {(120).toLocaleString()} characters or fewer for your pen name.</span>}</label>
-                    <label className="fw-field"><span id="fw-applicant-email-label">Email address</span> <b aria-hidden="true">*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} aria-labelledby="fw-applicant-email-label" aria-invalid={applicantEmailMalformed || undefined} aria-describedby={[applicantEmailMalformed && 'fw-applicant-email-error', emailPasteBlocked && 'fw-applicant-email-paste'].filter(Boolean).join(' ') || undefined} onPaste={event => {
+                    <label className="fw-field"><span id="fw-applicant-email-label">Email address</span> <b aria-hidden="true">*</b><input ref={applicantEmailRef} required type="email" maxLength={254} autoComplete="email" value={form.email} aria-labelledby="fw-applicant-email-label" aria-invalid={applicantEmailMissing || applicantEmailMalformed || undefined} aria-describedby={[applicantEmailMissing && 'fw-applicant-email-required', applicantEmailMalformed && 'fw-applicant-email-error', emailPasteBlocked && 'fw-applicant-email-paste'].filter(Boolean).join(' ') || undefined}
+                      onInvalid={event => {
+                        const field = event.currentTarget;
+                        if (!field.validity.valueMissing || field.form?.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
+                        event.preventDefault();
+                        setApplicantEmailMissing(true);
+                        requestAnimationFrame(() => {
+                          if (!field.isConnected || !field.validity.valueMissing) return;
+                          field.focus({ preventScroll: true });
+                          revealFoundingFormFeedback(field, 'fw-applicant-email-required');
+                        });
+                      }} onPaste={event => {
                       const field = event.currentTarget;
                       const pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '').trim();
                       if (pasted.length <= field.maxLength) return;
                       event.preventDefault();
                       setEmailPasteBlocked(true);
                       revealFoundingFormFeedback(field, 'fw-applicant-email-paste');
-                    }} onChange={event => { setEmailPasteBlocked(false); if (!event.currentTarget.value) setApplicantEmailChecked(false); setField('email', event.target.value); }} onBlur={event => { if (event.currentTarget.value) setApplicantEmailChecked(true); }} />{applicantEmailMalformed && <span id="fw-applicant-email-error" className="fw-form-error fw-field-error" role="status">Enter an email address in the format name@example.com.</span>}{emailPasteBlocked && <span id="fw-applicant-email-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use an address of up to {(254).toLocaleString()} characters.</span>}</label>
+                    }} onChange={event => { setEmailPasteBlocked(false); if (event.currentTarget.value) setApplicantEmailMissing(false); else setApplicantEmailChecked(false); setField('email', event.target.value); }} onBlur={event => { if (event.currentTarget.value) setApplicantEmailChecked(true); }} />{applicantEmailMissing && <span id="fw-applicant-email-required" className="fw-form-error fw-field-error" role="alert">Enter an email address where we can reply.</span>}{applicantEmailMalformed && <span id="fw-applicant-email-error" className="fw-form-error fw-field-error" role="status">Enter an email address in the format name@example.com.</span>}{emailPasteBlocked && <span id="fw-applicant-email-paste" className="fw-form-error fw-field-error" role="status">Nothing was pasted. Use an address of up to {(254).toLocaleString()} characters.</span>}</label>
                     <label className="fw-field">Country <b>*</b><input dir="auto" {...blankProps('country')} required maxLength={120} autoComplete="country-name" value={form.country} onChange={event => setField('country', event.target.value)} />{blankText('country')}</label>
                     <label className="fw-field fw-field-wide">Instagram or public writing profile <small>Optional</small><input ref={publicProfileRef} type="url" maxLength={500} placeholder="https://"
                       aria-invalid={profileLinkInvalid || undefined} aria-describedby={profileLinkInvalid ? 'fw-public-profile-error' : undefined}
@@ -794,6 +806,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPenNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
+                  setApplicantEmailMissing(false);
                   setEmailPasteBlocked(false);
                   setTimeframeMissing(false);
                   setMissingAcknowledgement(null);
@@ -812,6 +825,7 @@ export const FoundingWritersPage: React.FC<{ currentUser?: User | null; staticOn
                   setPenNamePasteBlocked(false);
                   setProfileLinkInvalid(false);
                   setApplicantEmailChecked(false);
+                  setApplicantEmailMissing(false);
                   setEmailPasteBlocked(false);
                   setTimeframeMissing(false);
                   setMissingAcknowledgement(null);

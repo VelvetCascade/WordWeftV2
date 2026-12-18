@@ -136,6 +136,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     const presentedUnreadStatus = unreadCountStatus === 'known' && unreadCount < visibleUnreadCount ? 'unavailable' : unreadCountStatus;
     const confirmedUnreadCount = presentedUnreadStatus === 'known' ? unreadCount : 0;
     const hasKnownUnread = confirmedUnreadCount > 0 || visibleUnreadCount > 0;
+    const canRefreshMissingUnread = !!onRetry && confirmedUnreadCount > 0 && notifications.length === 0 && !hasMore && !error;
     const unreadDescriptionId = useId();
     const formattedUnreadCount = confirmedUnreadCount.toLocaleString();
     const present = usePresence(isOpen);
@@ -179,7 +180,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         if (!trigger || isLoading) return;
         keyboardRetry.current = null;
         if (document.activeElement !== document.body && document.activeElement !== trigger && document.activeElement !== previewHeading.current) return;
-        if (!error && listIncomplete && trigger.isConnected && trigger.hasAttribute('data-notice-retry-partial')) {
+        if (!error && trigger.isConnected && ((listIncomplete && trigger.hasAttribute('data-notice-retry-partial'))
+            || trigger.hasAttribute('data-notice-refresh-empty'))) {
             if (document.activeElement !== trigger) trigger.focus();
             return;
         }
@@ -330,7 +332,16 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                                 {unread && <span className="v2-notification-unread" aria-hidden="true" />}
                             </Row>{retrySingleRead === notification.id && retryAlert}</React.Fragment>;
                         })}
-                        {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : listIncomplete ? 'Notifications couldn’t be shown.' : hasMore ? 'No notifications in this batch.' : hasKnownUnread ? 'Unread notifications aren’t shown here.' : presentedUnreadStatus !== 'known' ? 'No notifications are shown.' : 'You’re all caught up.'}</h3><p>{isLoading ? 'Your notifications will appear here.' : hasMore ? 'Older activity is still available.' : listIncomplete || hasKnownUnread || presentedUnreadStatus !== 'known' ? 'Open all notifications to check again.' : 'New chapters, conversations, and followers will appear here.'}</p></div>}
+                        {notifications.length === 0 && !error && <div className="v2-notifications-empty"><Bell size={28} /><h3 tabIndex={-1} data-notice-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isLoading ? 'Loading your updates…' : listIncomplete ? 'Notifications couldn’t be shown.' : hasMore ? 'No notifications in this batch.' : hasKnownUnread ? 'Unread notifications aren’t shown here.' : presentedUnreadStatus !== 'known' ? 'No notifications are shown.' : 'You’re all caught up.'}</h3><p id={canRefreshMissingUnread ? 'notification-preview-empty-refresh' : undefined} role={canRefreshMissingUnread && isLoading ? 'status' : undefined}>{isLoading ? canRefreshMissingUnread ? 'Refreshing notification preview…' : 'Your notifications will appear here.' : hasMore ? 'Older activity is still available.' : canRefreshMissingUnread ? 'Refresh this preview to check for your latest notifications.' : listIncomplete || hasKnownUnread || presentedUnreadStatus !== 'known' ? 'Open all notifications to check again.' : 'New chapters, conversations, and followers will appear here.'}</p>
+                            {canRefreshMissingUnread && <button type="button" data-notice-refresh-empty aria-describedby="notification-preview-empty-refresh"
+                                aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined}
+                                className="min-h-11 rounded-md px-3 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+                                onClick={event => {
+                                    if (isLoading) return;
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) keyboardRetry.current = event.currentTarget;
+                                    onRetry?.();
+                                }}>{isLoading ? 'Refreshing preview…' : 'Refresh preview'}</button>}
+                        </div>}
                         {olderNotice && <p className="v2-notifications-empty" role="status">{olderNotice}</p>}
                         {olderLoadError && !retrySingleRead && retryAlert}
                         {hasMore && (notifications.length > 0 || !isLoading) && !error && <button type="button" ref={loadEarlierButton} className="v2-notifications-load focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-50" aria-disabled={isLoading || undefined} aria-busy={isLoading || undefined} onClick={event => {

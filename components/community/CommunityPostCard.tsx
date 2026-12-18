@@ -494,7 +494,10 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     sum + (conflictingOptionIds.has(option.id.trim()) ? 0 : optionCounts.get(option.id.trim()) ?? 0), 0);
   const displayVotedOptionId = typeof post.votedOptionId === 'string' ? post.votedOptionId.trim() : '';
   const currentVoteLabel = readablePollOptions.find(option => option.id.trim() === displayVotedOptionId)?.text;
-  const mismatchedVoteTotal = totalVotes !== null && optionVoteSum > totalVotes;
+  // A missing label hides the option, not credible evidence that the reported total is inconsistent.
+  const observedOptionVoteSum = [...optionCounts].reduce((sum, [id, count]) =>
+    sum + (conflictingOptionIds.has(id) ? 0 : count ?? 0), 0);
+  const mismatchedVoteTotal = totalVotes !== null && observedOptionVoteSum > totalVotes;
   const confirmedEmptyPoll = totalVotes === 0 && !mismatchedVoteTotal && !post.votedOptionId;
   const incompletePollOptions = !Array.isArray(post.pollOptions) || readablePollOptions.length < post.pollOptions.length;
   const shownVoteCountsBelowTotal = totalVotes !== null && optionVoteSum < totalVotes

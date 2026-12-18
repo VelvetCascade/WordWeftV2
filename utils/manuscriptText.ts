@@ -46,7 +46,9 @@ function readableExportText(html: string, includeSceneBreaks: boolean, preserveC
                 prose = '\n\n';
                 continue;
             }
-            if (plainListMarkers && node.name === 'ol' && (!node.attribs.type || node.attribs.type === '1') && !includesList(node.children as DOMNode[])) {
+            const bulletList = node.name === 'ul' && node.attribs['data-type'] !== 'taskList';
+            const decimalList = node.name === 'ol' && (!node.attribs.type || node.attribs.type === '1');
+            if (plainListMarkers && (bulletList || decimalList) && !includesList(node.children as DOMNode[])) {
                 const integer = (value?: string) => value && /^-?\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
                 const items = node.children.filter(child => 'name' in child && child.name === 'li');
                 const reversed = 'reversed' in node.attribs;
@@ -55,7 +57,7 @@ function readableExportText(html: string, includeSceneBreaks: boolean, preserveC
                 for (const item of items) {
                     if (!('name' in item) || !('children' in item)) continue;
                     ordinal = integer(item.attribs.value) ?? ordinal;
-                    prose += `${ordinal}. `;
+                    prose += bulletList ? '• ' : `${ordinal}. `;
                     const [first, ...remaining] = item.children as DOMNode[];
                     if (first && 'name' in first && 'children' in first && first.name === 'p') walk(first.children as DOMNode[]);
                     else if (first) walk([first]);
@@ -86,7 +88,7 @@ export function manuscriptPlainText(html: string, includeSceneBreaks = true): st
 
 /** Preserve preformatted code when a writer copies or downloads plain text. */
 export function manuscriptExportText(html: string): string {
-    return /<(?:pre|ol)(?:\s|>)/i.test(html) ? readableExportText(html, true, true) : readableText(html, true);
+    return /<(?:pre|ol|ul)(?:\s|>)/i.test(html) ? readableExportText(html, true, true) : readableText(html, true);
 }
 
 /** Count prose, not inline tags, annotation attributes, or scene-break decoration. */
