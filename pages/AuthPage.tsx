@@ -267,6 +267,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, []);
     const [username, setUsername] = useState('');
     const [usernameChecked, setUsernameChecked] = useState(false);
+    const [duplicateSignupUsername, setDuplicateSignupUsername] = useState<string | null>(null);
     const usernameInput = useRef<HTMLInputElement>(null);
     const [birthday, setBirthday] = useState('');
     const [birthdayError, setBirthdayError] = useState('');
@@ -373,6 +374,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
     }, [view]);
     const verificationFocusTrigger = useRef<Element | null>(null);
     const accountFormRetryTrigger = useRef<HTMLElement | null>(null);
+    const duplicateUsernameTrigger = useRef<HTMLElement | null>(null);
     const authFormErrorNotice = useRef<HTMLParagraphElement>(null);
     const otpRetry = useRef<{ trigger: HTMLElement; replaceCode: boolean } | null>(null);
     useEffect(() => {
@@ -398,6 +400,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
             revealAuthControlStatus(trigger, 'ww-auth-form-error');
         }
     }, [error, isLoading, view]);
+    useEffect(() => {
+        if (isLoading) return;
+        const trigger = duplicateUsernameTrigger.current;
+        duplicateUsernameTrigger.current = null;
+        const field = usernameInput.current;
+        if (view !== 'signup' || !duplicateSignupUsername || !field || !trigger?.isConnected
+            || (document.activeElement !== document.body && document.activeElement !== trigger)) return;
+        field.focus({ preventScroll: true });
+        revealAuthControlStatus(field, 'username-error');
+    }, [duplicateSignupUsername, isLoading, view]);
     useEffect(() => {
         const trigger = verificationFocusTrigger.current;
         if (isLoading || view !== 'otp' || !trigger) return;
@@ -746,6 +758,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         const submitTrigger = keyboardSubmit.current ? document.activeElement : null;
         setResendOtpError(false);
         const resetTrigger = view === 'forgot' ? submitTrigger : null;
+        const nativeSubmit = (e.nativeEvent as SubmitEvent).submitter;
         keyboardSubmit.current = false;
         setOtpCodeRejected(false);
         duplicateSignupEmail.current = null;
@@ -812,6 +825,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                 }
                 if (!termsAccepted || !privacyAccepted) throw new Error("Please accept the Terms and Privacy Policy.");
 
+                setDuplicateSignupUsername(null);
                 const result = await api.signup(username, email, password, birthday);
                 if (result.requiresOtp) {
                     trackEvent('auth', 'signup_success', 'otp_required');
@@ -854,6 +868,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         } catch (err: any) {
              const errorMsg = getFriendlyError(err);
              if (view === 'otp' && acceptCompletedVerification(err, errorMsg)) return;
+             if (view === 'signup' && err instanceof api.ApiError && [400, 409].includes(err.status)
+                 && errorMsg === 'This username is already taken. Please choose another one.') {
+                 setDuplicateSignupUsername(errorMsg);
+                 duplicateUsernameTrigger.current = nativeSubmit instanceof HTMLElement ? nativeSubmit : null;
+                 trackEvent('auth', 'signup_fail', errorMsg);
+                 return;
+             }
              if (view === 'signup' && err instanceof api.ApiError && [400, 409].includes(err.status)
                  && /^An account with this email already exists\b/i.test(errorMsg)) {
                  duplicateSignupEmail.current = { address: email.trim().toLowerCase(), message: errorMsg };
@@ -1000,6 +1021,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
         setShowPassword(false);
         setShowConfirmPassword(false);
         setUsername('');
+        setDuplicateSignupUsername(null);
         setBirthday('');
         setBirthdayError('');
         setTermsAccepted(false);
@@ -1129,7 +1151,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin, initialView = 'logi
                         <fieldset className="m-0 grid min-w-0 gap-[21px] border-0 p-0 [&>*]:!mt-0" disabled={isLoading}>
                         {view === 'signup' && (
                             <>
-                                <InputField id="username" label="Username" type="text" inputRef={usernameInput} helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={event => setUsername(event.target.value)} onBlur={() => setUsernameChecked(true)} errorText={usernameChecked ? !username ? 'Enter a username to create an account.' : !username.trim() ? 'Enter a username, not just spaces.' : username.length < 3 ? 'Use at least 3 characters for your username.' : undefined : undefined} />
+                                <InputField id="username" label="Username" type="text" inputRef={usernameInput} helpText="3–20 characters. This name appears on your public profile." placeholder="e.g., JaneDoe" value={username} onChange={event => { setUsername(event.target.value); setDuplicateSignupUsername(null); }} onBlur={() => setUsernameChecked(true)} errorText={duplicateSignupUsername ?? (usernameChecked ? !username ? 'Enter a username to create an account.' : !username.trim() ? 'Enter a username, not just spaces.' : username.length < 3 ? 'Use at least 3 characters for your username.' : undefined : undefined)} />
                                 <div ref={birthdayGroup}>
                                     <ModernBirthdaySelector
                                         value={birthday}

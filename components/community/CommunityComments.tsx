@@ -706,8 +706,12 @@ export const CommunityComments: React.FC<{ post: CommunityPost; onCountChange: (
   const repliedTo = visibleReceipt?.parentCommentId ? postedComment?.replyToName ?? '' : '';
   const shownActiveCount = comments.filter(comment => comment.status === 'ACTIVE').length;
   const replyCount = readCommunityCount(post.commentCount);
-  const conversationCount = replyCount !== null && replyCount >= shownActiveCount ? `${replyCount.toLocaleString()} ${replyCount === 1 ? 'comment' : 'comments'}`
-    : shownActiveCount ? `${shownActiveCount.toLocaleString()} ${shownActiveCount === 1 ? 'comment' : 'comments'} shown · Total unavailable` : 'Comment count unavailable';
+  const knownListShortfall = shownActiveCount > 0 && replyCount !== null && replyCount > shownActiveCount
+    && !loading && !more && !cursor && !error;
+  const shownCommentLabel = `${shownActiveCount.toLocaleString()} ${shownActiveCount === 1 ? 'comment' : 'comments'} shown`;
+  const conversationCount = knownListShortfall ? `${shownCommentLabel} · ${replyCount.toLocaleString()} reported`
+    : replyCount !== null && replyCount >= shownActiveCount ? `${replyCount.toLocaleString()} ${replyCount === 1 ? 'comment' : 'comments'}`
+    : shownActiveCount ? `${shownCommentLabel} · Total unavailable` : 'Comment count unavailable';
   return <section ref={commentSection} onClickCapture={rememberAuthorReturn} className="community-comments"><header><h2 id="community-conversation" tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">The conversation</h2><span>{conversationCount}</span></header>{post.status !== 'ACTIVE' ? <p className="community-locked-note">This removed discussion is read-only while moderators review it.</p> : postLocked ? <p className="community-locked-note">This discussion is locked. You can still read the conversation.</p> : <CommentForm key={JSON.stringify([post.id, user?.id, firstVisitId])} postId={post.id} knownCommentIds={loadedCommentIds} onAdded={added}
       replyDraft={discussionDraftKey ? discussionDrafts.get(discussionDraftKey) : undefined}
       onReplyDraftChange={(text, canRestore) => writeDiscussionDraft(discussionDraftKey, canRestore === false ? '' : text)}

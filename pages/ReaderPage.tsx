@@ -1179,6 +1179,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const pendingPassageRef = useRef<{ bookmark: PassageBookmark; userId?: string } | null>(null);
     const [failedCrossChapterPassage, setFailedCrossChapterPassage] = useState<string | null>(null);
     const readerEntryQueryRef = useRef<URLSearchParams | null>(null);
+    const linkedDiscussionChapter = useRef<string | null>(null);
+    const dockDiscussionRef = useRef<HTMLButtonElement>(null);
     const entrySection = useRef<{ chapterId: string; hash: string; initialY: number; handled: boolean; revealed: boolean } | null>(null);
     const pendingDiscussionResume = useRef<{ chapterId: string; commentId: string } | null>(null);
     const passageTexts = useMemo(() => authoredPassageTexts(chapterContent?.content ?? ''), [chapterContent?.content]);
@@ -2686,6 +2688,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     };
 
     const openCommentDrawer = (index: number | null, scope: DiscussionScope = index === null ? 'all' : 'passage', targetCommentId: string | null = null) => {
+        linkedDiscussionChapter.current = null;
         setDiscussionReturnedAuthorHref(null);
         setDiscussionCommentId(targetCommentId);
         setDiscussionScope(scope);
@@ -3424,6 +3427,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
             return () => window.clearTimeout(timer);
         }
         if (query.get('discussion') === 'all') {
+            linkedDiscussionChapter.current = chapterContent.chapterId;
             const comment = query.get('comment');
             setDiscussionCommentId(comment);
             setDiscussionScope('all');
@@ -4632,13 +4636,29 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                     : <button aria-label={nextDockLabel} data-chapter-destination data-label={nextDockLabel} type="button" disabled><ChevronRightIcon className="w-5 h-5" /></button>}
                 <span className="reader-dock-divider" />
                 <button aria-label="Open reading appearance settings" aria-haspopup="dialog" aria-expanded={isSettingsPanelVisible} aria-controls={preferencesPresent ? "reader-appearance-sheet" : undefined} onClick={() => setIsSettingsPanelVisible(true)} className={isSettingsPanelVisible ? 'active' : ''} data-label="Appearance"><span className="reader-aa">Aa</span></button>
-                <button aria-label="Open chapter discussion" onClick={() => openCommentDrawer(null)} disabled={chapterContent.access !== 'FULL'} data-label="Discuss"><ChatBubbleLeftIcon className="w-5 h-5" /></button>
+                <button ref={dockDiscussionRef} aria-label="Open chapter discussion" onClick={() => openCommentDrawer(null)} disabled={chapterContent.access !== 'FULL'} data-label="Discuss"><ChatBubbleLeftIcon className="w-5 h-5" /></button>
                 <button aria-label="Enter focus mode" onClick={enterFocusMode} data-label="Focus"><EyeIcon className="w-5 h-5" /></button>
             </nav> : null}
 
             {chapterContent.access === 'FULL' ? <CommentDrawer
                 isOpen={isCommentDrawerOpen}
-                onClose={() => { setIsCommentDrawerOpen(false); setDiscussionReturnedAuthorHref(null); setActiveParagraphIndex(null); setDiscussionOriginPassage(null); }}
+                onClose={() => {
+                    const linkedChapter = linkedDiscussionChapter.current;
+                    linkedDiscussionChapter.current = null;
+                    setIsCommentDrawerOpen(false);
+                    setDiscussionReturnedAuthorHref(null);
+                    setActiveParagraphIndex(null);
+                    setDiscussionOriginPassage(null);
+                    if (linkedChapter !== chapter.id) return;
+                    setIsToolbarVisible(true);
+                    requestAnimationFrame(() => {
+                        if (activeChapterRef.current !== linkedChapter || document.activeElement !== document.body) return;
+                        const discussion = dockDiscussionRef.current;
+                        if (discussion?.getClientRects().length && getComputedStyle(discussion).visibility === 'visible') {
+                            discussion.focus({ preventScroll: true });
+                        }
+                    });
+                }}
                 comments={comments}
                 visibleComments={visibleComments}
                 passageCount={isEmptyFullChapter ? 0 : passageTexts.length}
