@@ -149,8 +149,9 @@ const hasEventStoryId = (story: GenreEvent['stories'][number]) =>
     Boolean(story && typeof story.bookId === 'string' && story.bookId.trim());
 
 const cleanEventStoryId = (story: GenreEvent['stories'][number]) => ({ ...story, bookId: story.bookId.trim() });
-const knownEventStories = (event: GenreEvent): GenreEvent['stories'] | null =>
-    Array.isArray(event.stories) && event.stories.every(hasEventStoryId) ? event.stories.map(cleanEventStoryId) : null;
+type ReadableGenreEvent = GenreEvent & { storyListIncomplete?: boolean };
+const knownEventStories = (event: ReadableGenreEvent): GenreEvent['stories'] | null =>
+    !event.storyListIncomplete && Array.isArray(event.stories) && event.stories.every(hasEventStoryId) ? event.stories.map(cleanEventStoryId) : null;
 
 const decodeGrowthLabel = (value: unknown): string =>
     typeof value === 'string' ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : '';
@@ -200,7 +201,7 @@ interface ReadingGrowthPageProps {
 
 export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUser, onSignIn, onSignInToEvent }) => {
     const [challenges, setChallenges] = useState<ReadingChallenge[]>([]);
-    const [events, setEvents] = useState<GenreEvent[]>([]);
+    const [events, setEvents] = useState<ReadableGenreEvent[]>([]);
     const [expandedEventStoryLists, setExpandedEventStoryLists] = useState<ReadonlySet<string>>(() => {
         const ids: unknown = readHistoryState().wordWeftExpandedEventStoryLists;
         return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
@@ -368,7 +369,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             }
             const confirmedClosure = found?.timing === 'ended' && eventTimingAt(found, Date.now()) === 'ended';
             setEvents(previous => previous.map(event => event.id === eventId
-                ? { ...event, stories, ...(confirmedClosure ? { timing: 'ended' as const } : {}) }
+                ? { ...event, stories, storyListIncomplete: false, ...(confirmedClosure ? { timing: 'ended' as const } : {}) }
                 : event));
             setStoryRefreshStatus(previous => ({ ...previous, [eventId]: undefined }));
         } catch {
@@ -407,8 +408,26 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
             }
             const confirmedEvents = new Map(available.filter(candidate =>
                 ['upcoming', 'active', 'ended'].includes(candidate.timing)).map(candidate => [candidate.id, candidate]));
-            setEvents(previous => previous.map(event => event.timing === 'upcoming' && targetKeys.has(openingKey(event))
-                ? confirmedEvents.get(event.id) ?? event : event));
+            setEvents(previous => previous.map(event => {
+                if (event.timing !== 'upcoming' || !targetKeys.has(openingKey(event))) return event;
+                const latestEvent = confirmedEvents.get(event.id);
+                if (!latestEvent) return event;
+                if (knownEventStories(latestEvent) !== null) return latestEvent;
+                // A timing check can confirm the opening without confirming the whole story list.
+                const readableRows = (candidate: GenreEvent) => Array.isArray(candidate.stories)
+                    ? candidate.stories.filter(hasEventStoryId).map(cleanEventStoryId) : [];
+                const readable = new Map<string, GenreEvent['stories'][number]>();
+                for (const row of [...readableRows(latestEvent), ...readableRows(event)]) {
+                    const first = readable.get(row.bookId);
+                    readable.set(row.bookId, first ? {
+                        ...first,
+                        title: decodeGrowthLabel(first.title) ? first.title : row.title,
+                        authorName: decodeGrowthLabel(first.authorName) ? first.authorName : row.authorName,
+                        coverUrl: typeof first.coverUrl === 'string' && first.coverUrl.trim() ? first.coverUrl : row.coverUrl,
+                    } : row);
+                }
+                return { ...latestEvent, storyListIncomplete: true, stories: [...readable.values()] };
+            }));
             setOpeningStatuses(previous => {
                 const updated = { ...previous };
                 for (const target of targets) {
@@ -935,7 +954,7 @@ export const ReadingGrowthPage: React.FC<ReadingGrowthPageProps> = ({ currentUse
                 closingEventFocus.current = { id: event.id, ownerId: requestOwner, origin: keyboardTrigger };
             }
             // A read-only status check can confirm a deadline change as well as the roster.
-            setEvents(previous => previous.map(item => item.id === event.id ? { ...item, ...updated, stories } : item));
+            setEvents(previous => previous.map(item => item.id === event.id ? { ...item, ...updated, stories, storyListIncomplete: false } : item));
             setEventClock(checkedAt);
             if (!containsSubmission) {
                 keyboardSubmission.current.delete(event.id);

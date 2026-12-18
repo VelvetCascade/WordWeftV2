@@ -270,6 +270,38 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
     const storyRecordsIncomplete = Array.isArray(currentUser.writtenBooks) && currentUser.writtenBooks.some(book =>
         !book || typeof book.id !== 'string' || !book.id.trim(),
     );
+    const [storyRosterRetry, setStoryRosterRetry] = useState<'idle' | 'pending' | 'failed' | 'complete'>('idle');
+    const storyRosterInFlight = useRef(false);
+    const storyRosterReceipt = useRef<HTMLParagraphElement>(null);
+    const storyRosterKeyboardRetry = useRef(false);
+    const liveStudioUser = useRef(currentUser);
+    useLayoutEffect(() => { liveStudioUser.current = currentUser; }, [currentUser]);
+    useLayoutEffect(() => {
+        if (storyRosterRetry !== 'complete' || !storyRosterKeyboardRetry.current) return;
+        storyRosterKeyboardRetry.current = false;
+        if (document.activeElement === document.body) storyRosterReceipt.current?.focus();
+    }, [storyRosterRetry]);
+    const retryMissingStories = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (storyRosterInFlight.current) return;
+        storyRosterInFlight.current = true;
+        storyRosterKeyboardRetry.current = event.detail === 0 && event.currentTarget === document.activeElement;
+        const prior = currentUser;
+        setStoryRosterRetry('pending');
+        try {
+            const fresh = await api.getMe();
+            if (liveStudioUser.current !== prior || fresh?.id !== prior.id || !Array.isArray(fresh.writtenBooks)
+                || !fresh.writtenBooks.length || fresh.writtenBooks.some(book => !book || typeof book.id !== 'string' || !book.id.trim())) {
+                setStoryRosterRetry('failed');
+                return;
+            }
+            onUserUpdate?.(fresh);
+            setStoryRosterRetry('complete');
+        } catch {
+            setStoryRosterRetry('failed');
+        } finally {
+            storyRosterInFlight.current = false;
+        }
+    };
     const published = allBooks.filter(book => book.publicationStatus === 'published');
     const inboxStory = published.find(book => book.id === inboxBookId);
     const inboxStoryLabels = new Map(published.map(book => [book.id, studioStoryTitle(book.title)]));
@@ -940,7 +972,7 @@ export const WriterDashboardPage: React.FC<WriterDashboardProps> = ({ currentUse
                 {(!storyRecordsIncomplete || allBooks.length > 0) && <div className="ww-studio-quickstart"><WriterQuickStart currentUser={{ ...currentUser, writtenBooks: allBooks }} /></div>}
             </>}
 
-            {view === 'stories' && <section ref={storiesSection} onClickCapture={rememberStoryReturn}>{storyRecordsIncomplete && <p role="status" className="mb-3 text-sm text-[var(--studio-muted)]">{allBooks.length ? 'Some story records couldn’t be shown. Counts include only the stories that loaded.' : 'The story records couldn’t be read. Story counts are unavailable.'}</p>}<div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status" className="flex-wrap">{visibleStatusFilters.map(value => {
+            {view === 'stories' && <section ref={storiesSection} onClickCapture={rememberStoryReturn}>{storyRecordsIncomplete ? <div className="mb-3 text-sm text-[var(--studio-muted)]"><p id="studio-story-roster-status" role="status">{storyRosterRetry === 'pending' ? 'Checking for missing stories. Any stories already loaded are still here.' : storyRosterRetry === 'failed' ? 'Couldn’t confirm the full story list. Any stories already loaded are still here.' : allBooks.length ? 'Some story records couldn’t be shown. Counts include only the stories that loaded.' : 'The story records couldn’t be read. Story counts are unavailable.'}</p><button type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2" aria-describedby="studio-story-roster-status" aria-disabled={storyRosterRetry === 'pending' || undefined} aria-busy={storyRosterRetry === 'pending' || undefined} onClick={event => void retryMissingStories(event)}>{storyRosterRetry === 'pending' ? 'Checking stories…' : 'Retry missing stories'}</button></div> : storyRosterRetry === 'complete' && <p ref={storyRosterReceipt} tabIndex={-1} role="status" className="mb-3 text-sm text-[var(--studio-muted)] focus-visible:outline focus-visible:outline-2">Story list updated.</p>}<div className="ww-studio-story-filters"><div role="tablist" aria-label="Story status" className="flex-wrap">{visibleStatusFilters.map(value => {
                     const label = value === 'all' ? 'All stories' : value === 'draft' ? 'Drafts' : value === 'unknown' ? 'Status unavailable' : 'Published';
                     const count = value === 'all' ? matchingStoryTitles.length : matchingStoryTitles.filter(book => hasStoryStatus(book, value)).length;
                     const descriptionId = `studio-story-status-count-${value}`;
