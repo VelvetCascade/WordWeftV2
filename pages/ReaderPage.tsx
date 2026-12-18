@@ -4263,7 +4263,7 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
                             catch { fragment = href.slice(1); }
                             const target = document.getElementById(fragment)
                                 || Array.from(document.getElementsByName(fragment)).find(element => element instanceof HTMLAnchorElement);
-                            if (target) {
+                            if (target && event.currentTarget.contains(target)) {
                                 setMissingManuscriptFragment(null);
                                 return;
                             }

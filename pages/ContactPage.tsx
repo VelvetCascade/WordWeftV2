@@ -38,6 +38,7 @@ type ContactReceipt = { status: ContactReceiptStatus; reference?: string };
 const contactReceipts = new Map<string, ContactReceipt>();
 const contactReceiptListeners = new Set<() => void>();
 const maxContactReceipts = 32;
+const CONTACT_CONFIRMATION_LIFETIME = 30 * 60 * 1000;
 const CONTACT_UNCONFIRMED = 'We couldn’t confirm delivery. Your draft is still here. Check with support before sending a duplicate.';
 const subscribeContactReceipt = (listener: () => void) => {
     contactReceiptListeners.add(listener);
@@ -225,13 +226,17 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     // An in-flight send can finish while this tab reloads. Keep only a
     // safety marker alongside its existing draft, scoped to this viewer/entry.
     const savedDeliveryCheck = !!receiptKey && readHistoryState().wordWeftContactDelivery === receiptKey;
-    const receipt = storedReceipt?.status ?? (savedDeliveryCheck ? 'unconfirmed' : undefined);
+    const savedConfirmation = receiptKey ? readHistoryState().wordWeftContactConfirmation : undefined;
+    const confirmationMatches = !!savedConfirmation && savedConfirmation.key === receiptKey
+        && typeof savedConfirmation.expiresAt === 'number' && savedConfirmation.expiresAt > Date.now();
+    const receipt = storedReceipt?.status ?? (confirmationMatches ? 'sent' : savedDeliveryCheck ? 'unconfirmed' : undefined);
     useEffect(() => {
         if (savedDeliveryCheck && (receipt === 'sent' || receipt === 'failed')) {
             updateHistoryState({ wordWeftContactDelivery: undefined });
         }
     }, [receipt, savedDeliveryCheck]);
-    const contactReference = receiptKey ? storedReceipt?.reference
+    const contactReference = receiptKey ? storedReceipt?.reference ?? (
+        confirmationMatches && typeof savedConfirmation.reference === 'string' ? savedConfirmation.reference : undefined)
         : localReference?.viewerId === receiptViewer ? localReference?.reference : undefined;
     const isSubmitting = receiptKey ? receipt === 'pending' : localSending;
     const submitted = receiptKey ? receipt === 'sent' : localSent;
@@ -495,7 +500,18 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                 throw new Error(explanation || 'Your message wasn’t sent. Your draft is still here. Try again.');
             }
             const reference = typeof result.grievanceId === 'string' ? result.grievanceId.trim() : '';
-            if (receiptKey) updateContactReceipt(receiptKey, 'sent', reference || undefined);
+            if (receiptKey) {
+                if (contactReceiptKey(receiptViewer) === receiptKey) {
+                    // Preserve only the receipt on this entry, not the submitted form.
+                    updateHistoryState({ wordWeftContactDelivery: undefined, wordWeftContact: undefined, wordWeftContactConfirmation: {
+                        key: receiptKey,
+                        reference: reference.length <= 128 ? reference || undefined : undefined,
+                        expiresAt: Date.now() + CONTACT_CONFIRMATION_LIFETIME,
+                    } });
+                    flushHistoryState();
+                }
+                updateContactReceipt(receiptKey, 'sent', reference || undefined);
+            }
             else {
                 setLocalSent(true);
                 setLocalReference(reference ? { viewerId: receiptViewer, reference } : null);
@@ -681,7 +697,7 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
                                   }}><label className="wv-field mt-2">Copy the reference from this field
                                     <textarea ref={manualReferenceField} readOnly dir="auto" rows={2} wrap="soft" value={contactReference} className="!min-h-11 !resize-none [field-sizing:content] [overflow-wrap:anywhere]" onFocus={event => event.currentTarget.select()} />
                                   </label><button type="button" className="wv-button mt-2 min-h-11" onClick={dismissManualReference}>Hide manual reference</button></div>)}
-                        </div>}{!contactReference && <p id="contact-sent-reference">No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) updateContactReceipt(receiptKey); else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} onInvalid={event => {
+                        </div>}{!contactReference && <p id="contact-sent-reference">No reference number was provided for this message.</p>}<button type="button" onClick={() => { setFormData({ name: currentUser?.name || '', email: accountEmail, category: '', subject: '', message: '' }); setIncludeIncident(false); referenceCopyRequest.current = null; setCopyingReference(null); setReferenceCopy(null); if (receiptKey) { updateHistoryState({ wordWeftContactConfirmation: undefined }); flushHistoryState(); updateContactReceipt(receiptKey); } else { setLocalSent(false); setLocalReference(null); } jumpToNote(); }} className="wv-button">Send another message</button></div> : <form onSubmit={handleSubmit} onInvalid={event => {
                                 const firstInvalid = Array.from(event.currentTarget.elements).find(item => (item instanceof HTMLInputElement || item instanceof HTMLSelectElement || item instanceof HTMLTextAreaElement) && item.willValidate && !item.validity.valid);
                                 if (firstInvalid && firstInvalid === messageInput.current) {
                                     event.preventDefault();
