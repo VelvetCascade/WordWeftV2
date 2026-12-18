@@ -286,7 +286,7 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
     };
 
     if (!isOpen) return null;
-    const searchableName = (value: string) => value.trim()
+    const searchableName = (value: string) => value.trim().replace(/\s+/gu, " ")
         .replace(/[\u3000\uFF01-\uFF9F]+/gu, chunk => chunk.normalize("NFKC"))
         // Normal keyboards often enter straight punctuation in names.
         .replace(/[‘’]/gu, "'").replace(/[‐‑]/gu, "-")

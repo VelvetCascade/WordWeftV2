@@ -293,6 +293,15 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   }, [draft.attachment?.bookId, draft.circleId]);
+  const circleName = (circle: Circle) => readableAttachmentText(circle.name) || 'Unnamed circle';
+  const circleNameCounts = new Map<string, number>();
+  for (const circle of circles) {
+    const key = attachmentContextKey(circleName(circle));
+    circleNameCounts.set(key, (circleNameCounts.get(key) ?? 0) + 1);
+  }
+  const circleDestinationLabel = (circle: Circle) =>
+    (circleNameCounts.get(attachmentContextKey(circleName(circle))) ?? 0) > 1
+      ? `${circleName(circle)} · ${circle.slug}` : circleName(circle);
   const selectedCircle = circles.find(circle => circle.id === draft.circleId);
   const contextCircle = circles.find(circle => circle.id === initialCircleId);
   const restoredInDifferentCircle = !editing && recovery.restored && selectedCircle && contextCircle
@@ -513,7 +522,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       <fieldset className="ww-pending-fields" disabled={pending} aria-label="Post details">
       <p className="community-form-intro">{draft.type === 'RELEASE' ? 'Share a published story or chapter with your readers.' : draft.type === 'POLL' ? 'Ask a question and give the community a few ways to answer.' : draft.type === 'WORKSHOP' ? 'Share an excerpt and explain the feedback you’re looking for.' : draft.type === 'RECOMMENDATION' ? 'Give another writer’s story a place in the conversation.' : 'Share a moment from your reading or writing life.'}</p>
       {restoredInDifferentCircle && !draftCircleUnverified && <div role="status" className="community-publish-audience">
-        <p>This draft is set to {selectedCircle.name}. You opened the composer from {contextCircle.name}.</p>
+        <p>This draft is set to <bdi dir="auto">{circleDestinationLabel(selectedCircle)}</bdi>. You opened the composer from <bdi dir="auto">{circleDestinationLabel(contextCircle)}</bdi>.</p>
         <button type="button" className="community-button" onClick={event => {
           const type = contextCircle.allowedPostTypes.includes(draft.type) ? draft.type : contextCircle.allowedPostTypes[0] || 'UPDATE';
           setFormatHelp(null);
@@ -528,7 +537,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
             recoveredContextFocus.current = { target: 'circle', id: contextCircle.id, trigger: event.currentTarget };
           }
           changeFormat(type, contextCircle.id);
-        }}>Use {contextCircle.name}</button>
+        }}>Use <bdi dir="auto">{circleDestinationLabel(contextCircle)}</bdi></button>
       </div>}
       {draftCircleBlocked && <div ref={circleCheckStatus} tabIndex={-1} className="community-publish-audience" role="status" id={draftCircleNoticeId}>
         <p>{draftCircleUnavailable ? 'Your draft’s previous circle is no longer available. Choose an available circle to continue. Your draft is still here.'
@@ -551,9 +560,9 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
         } else {
           changeFormat(type, event.target.value);
         }
-        setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
+        setFormatHelp(null); }} aria-invalid={!!errors.circleId}><option value="">Choose a circle</option>{draftCircleBlocked && (!selectedCircle || draftCircleUnverified) && <option disabled value={draft.circleId}>{draftCirclePlaceholder}</option>}{circles.filter(circle => !(draftCircleUnverified && circle.id === draft.circleId)).map(circle => <option key={circle.id} value={circle.id} dir="auto">{circleDestinationLabel(circle)}</option>)}</select>{errors.circleId && <small className="community-field-error">{errors.circleId}</small>}</label>
       {pendingCircleFormat && proposedCircle && <div className="community-publish-audience">
-        <p id={circleFormatNoticeId} role="status">{changingFormatHere ? <>Changing this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]} will change what can be attached.</> : <>Moving to <bdi dir="auto">{proposedCircle.name}</bdi> changes this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]}.</>}{draft.type === 'POLL' && ' This format won’t post your poll options.'}{draft.attachment && ((pendingCircleFormat.type === 'RELEASE' && !draft.attachment.owned) || (pendingCircleFormat.type === 'RECOMMENDATION' && draft.attachment.owned)) && <> This also removes “<bdi dir="auto">{readableAttachmentTitle(draft.attachment.title)}</bdi>” from your draft.</>}</p>
+        <p id={circleFormatNoticeId} role="status">{changingFormatHere ? <>Changing this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]} will change what can be attached.</> : <>Moving to <bdi dir="auto">{circleDestinationLabel(proposedCircle)}</bdi> changes this post from {POST_LABELS[draft.type]} to {POST_LABELS[pendingCircleFormat.type]}.</>}{draft.type === 'POLL' && ' This format won’t post your poll options.'}{draft.attachment && ((pendingCircleFormat.type === 'RELEASE' && !draft.attachment.owned) || (pendingCircleFormat.type === 'RECOMMENDATION' && draft.attachment.owned)) && <> This also removes “<bdi dir="auto">{readableAttachmentTitle(draft.attachment.title)}</bdi>” from your draft.</>}</p>
         <div className="flex flex-wrap gap-2">
           <button ref={keepFormatButton} type="button" className="community-button min-h-11" onClick={() => {
             setCircleFormatProposal(null);
@@ -595,12 +604,12 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
           return;
         }
         changeFormat(type);
-      }}>{draft.type === type && <Check size={14} aria-hidden="true" data-post-format-selected className="shrink-0" />}{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p ref={formatHelpText} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${selectedCircle.name}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={event => {
+      }}>{draft.type === type && <Check size={14} aria-hidden="true" data-post-format-selected className="shrink-0" />}{POST_LABELS[type]}</button>)}</div>{formatHelp && <div className="community-format-help" role="status"><p ref={formatHelpText} tabIndex={-1} className="rounded-sm focus-visible:outline focus-visible:outline-2">{selectedCircle ? `${POST_LABELS[formatHelp]} posts are not available in ${circleDestinationLabel(selectedCircle)}.` : 'Choose a circle to see its available post formats.'}{formatHelp === 'RELEASE' ? ' Releases need one of your published stories.' : formatHelp === 'RECOMMENDATION' ? ' Recommendations feature another writer’s published story.' : ''}</p><div>{circles.filter(circle => circle.allowedPostTypes.includes(formatHelp)).map(circle => <button key={circle.id} type="button" onClick={event => {
           if (event.detail === 0 && document.activeElement === event.currentTarget) {
             pendingFormatFocus.current = { type: formatHelp, trigger: event.currentTarget };
           }
           changeFormat(formatHelp, circle.id); setFormatHelp(null);
-        }}>Use {circle.name}</button>)}</div></div>}{attachmentNotice && <p className="community-muted [overflow-wrap:anywhere]" role="status">“<bdi dir="auto">{attachmentNotice.title}</bdi>” was removed. {attachmentNotice.next}</p>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
+        }}>Use <bdi dir="auto">{circleDestinationLabel(circle)}</bdi></button>)}</div></div>}{attachmentNotice && <p className="community-muted [overflow-wrap:anywhere]" role="status">“<bdi dir="auto">{attachmentNotice.title}</bdi>” was removed. {attachmentNotice.next}</p>}{errors.type && <small className="community-field-error">{errors.type}</small>}</fieldset></>}
       <div className="community-field">
         <label htmlFor={titleInputId}>Title {['RELEASE', 'POLL', 'WORKSHOP'].includes(draft.type) ? '' : '(optional)'}</label>
         <input dir="auto" id={titleInputId} enterKeyHint="next" value={draft.title} maxLength={POST_TITLE_LIMIT}
@@ -815,7 +824,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       {unconfirmedCircleId ? <div ref={unconfirmedNotice} id={unconfirmedNoticeId} tabIndex={-1} className="community-error [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" role="alert">
         <strong>Publication wasn’t confirmed.</strong>
         <p>Your draft is still here. Check whether the post appeared before trying to publish again.</p>
-        <a className="community-button inline-flex min-h-11 items-center" href={unconfirmedCircle ? `/community/circle/${encodeURIComponent(unconfirmedCircle.slug)}` : '/community'} target="_blank" rel="noopener noreferrer">Open {unconfirmedCircle ? <bdi dir="auto">{unconfirmedCircle.name}</bdi> : 'Community'} (new tab)</a>
+        <a className="community-button inline-flex min-h-11 items-center" href={unconfirmedCircle ? `/community/circle/${encodeURIComponent(unconfirmedCircle.slug)}` : '/community'} target="_blank" rel="noopener noreferrer">Open {unconfirmedCircle ? <bdi dir="auto">{circleDestinationLabel(unconfirmedCircle)}</bdi> : 'Community'} (new tab)</a>
         <button type="button" className="community-button" onClick={event => {
           const keyboard = event.detail === 0;
           patch({ unconfirmedPublishCircleId: undefined });
@@ -840,7 +849,7 @@ export const CommunityComposer: React.FC<Props> = ({ circles, directoryState = '
       {Object.keys(errors).length > 0 && <div className="community-error" role="alert"><p>{editing ? 'Changes weren’t saved. Your original post wasn’t changed.' : 'Not published.'} {['circleId', 'title', 'body', 'pollOptions', 'attachment', 'type'].map(key => key === 'pollOptions' ? pollOptionsFeedback : errors[key]).find(Boolean) ?? Object.values(errors)[0]}</p><button type="button" className="community-button" onClick={reviewFirstIssue}>Review the highlighted fields</button></div>}
       <p id={audienceId} className="community-publish-audience">{selectedCircle && !draftCircleBlocked
         ? editing ? <>This updates the post already visible in <bdi dir="auto">{selectedCircle.name}</bdi>.</>
-          : <>Publishing to <bdi dir="auto">{selectedCircle.name}</bdi> · Visible to the community</>
+          : <>Publishing to <bdi dir="auto">{circleDestinationLabel(selectedCircle)}</bdi> · Visible to the community</>
         : editing ? 'The original circle is unavailable.' : 'Choose where your conversation belongs before publishing.'}</p>
       </fieldset>
       <div className="community-dialog-actions"><button type="button" className="community-button" disabled={pending} onClick={onClose}>Cancel</button><button ref={publishButton} type="submit" onClick={event => {

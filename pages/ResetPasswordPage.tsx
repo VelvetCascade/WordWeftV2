@@ -237,7 +237,12 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         } catch (failure) {
             const unreadableReceipt = failure instanceof api.ApiError && failure.status >= 200 && failure.status < 300
                 && failure.code === 'invalid_response';
-            const message = unreadableReceipt ? UNCONFIRMED_RESET : failure instanceof Error ? failure.message : '';
+            // A transport error can arrive after the server has used the one-time link.
+            const deliveryUncertain = failure instanceof TypeError
+                || (failure instanceof api.ApiError
+                    && (failure.code === 'request_timeout' || failure.status === 502 || failure.status === 504));
+            const message = unreadableReceipt || deliveryUncertain
+                ? UNCONFIRMED_RESET : failure instanceof Error ? failure.message : '';
             const linkExpired = (failure instanceof api.ApiError && failure.status === 410) || message === EXPIRED_RESET_LINK ||
                 /^(?:this |the )?link (?:has expired|is expired|has already been used)\.?$/i.test(message.trim()) ||
                 /\b(?:invalid|expired)\s+reset\s+(?:link|token)\b|\breset\s+(?:link|token)\s+(?:has\s+expired|is\s+(?:invalid|expired)|(?:(?:has\s+)?(?:already\s+)?been|was)\s+(?:already\s+)?used)\b/i.test(message);
