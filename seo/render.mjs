@@ -473,8 +473,8 @@ const links = (values, kind, anchorClass = '', currentValue = '') => [...new Set
 const cardByline = (book, currentAuthorId) => {
   const author = publicBookAuthor(book);
   const id = author?.id;
-  const name = publicAuthorProfileName(author);
-  return id && id !== currentAuthorId ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name)}</span>`;
+  const name = publicAuthorProfileName(author, '');
+  return name && id && id !== currentAuthorId ? `<a dir="auto" href="${authorPath(id)}">${h(name)}</a>` : `<span dir="auto">${h(name || 'Author unavailable')}</span>`;
 };
 const storyByline = (book, prefix = 'By ', keepStoryContext = false) => {
   const author = publicBookAuthor(book);

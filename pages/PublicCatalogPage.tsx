@@ -35,8 +35,8 @@ function CatalogByline({ book, onOpen }: {
 }) {
     const author = publicBookAuthor(book);
     const id = author?.id;
-    const name = author?.name && manuscriptPlainText(author.name.replaceAll('<', '&lt;')) || 'Author unavailable';
-    return id ? <a key={id} dir="auto" className="wv-catalog-author" data-catalog-author={book.id} href={authorPath(id)} onClick={onOpen}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name}</span>;
+    const name = author?.name && manuscriptPlainText(author.name.replaceAll('<', '&lt;'));
+    return id && name ? <a key={id} dir="auto" className="wv-catalog-author" data-catalog-author={book.id} href={authorPath(id)} onClick={onOpen}>{name}</a> : <span dir="auto" className="wv-catalog-author">{name || 'Author unavailable'}</span>;
 }
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {

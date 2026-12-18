@@ -499,7 +499,10 @@ export const ContactPage: React.FC<{ currentUser: User | null; onSignIn?: () => 
     };
     const normalizeHelpSearch = (value: string) => value.normalize('NFKC').toLocaleLowerCase()
         .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC')
-        .replace(/['’]/g, '').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ');
+        .replace(/['’]/g, '').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+        // Accept either spelling of the ownership FAQ’s licence terminology.
+        // Match whole words so longer, unrelated words keep their usual behavior.
+        .replace(/(^| )(licenses|licences|licence)(?= |$)/g, "$1license");
     const keywords = normalizeHelpSearch(query).trim().split(/\s+/).filter(Boolean);
     const topics = helpTopics.filter(([question, answer, policy]) => {
         const text = normalizeHelpSearch([question, answer, policy?.label ?? ''].join(' '));

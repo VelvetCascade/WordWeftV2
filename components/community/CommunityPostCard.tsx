@@ -438,15 +438,17 @@ export const CommunityPostCard: React.FC<{ post: CommunityPost; onUpdate: (post:
     if (!entryId || target?.entryId !== entryId || target.path !== window.location.href || target.postId !== post.id) return;
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftCommunityAttachmentReturn: undefined });
-      const link = detailAttachment.current;
+      // A visit to the attachment does not automatically reveal sensitive
+      // content on return. Bring keyboard readers back to the visible gate.
+      const control = detailAttachment.current ?? (hidden ? warningToggle.current : null);
       const active = document.activeElement;
-      const heading = link?.closest("article")?.querySelector(".community-post-title");
-      if (!link || target.href !== attachmentHref || (active !== document.body && active !== heading)) return;
-      link.focus({ preventScroll: true });
-      revealNavigationResultLabel(link, link, true);
+      const heading = control?.closest("article")?.querySelector(".community-post-title");
+      if (!control || target.href !== attachmentHref || (active !== document.body && active !== heading)) return;
+      control.focus({ preventScroll: true });
+      revealNavigationResultLabel(control, control, true);
     });
     return () => cancelAnimationFrame(frame);
-  }, [attachmentHref, detail, post.id]);
+  }, [attachmentHref, detail, hidden, post.id]);
   const attachedStoryTitle = communityCardLabel(post.attachment?.title) || "Untitled story";
   const attachedAuthorName = communityCardLabel(post.attachment?.authorName);
   const postActionTitleId = React.useId();
