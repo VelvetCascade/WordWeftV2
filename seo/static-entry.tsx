@@ -24,7 +24,7 @@ export function renderStatic(path: string, heroGroups?: DiscoveryHeroGroups, fea
     const page = landingPages[path] ? <DiscoveryLandingPage path={path} staticOnly /> : pages[path];
     if (!page) throw new Error(`No static page for ${path}`);
     const navigationLinks = renderToStaticMarkup(<>{[
-        ['/category', 'Read'], ['/write', 'Write'], ['/community', 'Community'], ['/about', 'About'],
+        ['/category', 'Read'], ['/writing-tools', 'Writing guide'], ['/community', 'Community'], ['/about', 'About'],
     ].map(([href, label]) => <a key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</a>)}</>);
     return `<div class="ww-app"><a class="seo-skip-link seo-static-skip-link" href="#main-content">Skip to main content</a><nav class="v2-nav seo-static-nav" aria-label="Main navigation"><a class="v2-brand" href="/" aria-label="WordWeft home">${renderToStaticMarkup(<WordWeftLogo />)}<span>WordWeft</span></a><div class="v2-nav-primary">${navigationLinks}</div><div class="v2-nav-actions"><a class="seo-static-signin" href="/auth">Sign in</a><a class="v2-button seo-static-start" href="/auth?view=signup">Start your story</a></div></nav><details class="seo-static-menu"><summary>Explore WordWeft</summary><nav aria-label="Public page menu">${navigationLinks}</nav></details><main id="main-content" tabindex="-1" data-server-rendered>${renderToStaticMarkup(<FooterStaticPath.Provider value={path}>{page}</FooterStaticPath.Provider>)}</main></div>`;
 }

@@ -79,6 +79,19 @@ const ResizableImageView: React.FC<NodeViewProps> = ({ node, getPos, updateAttri
     }, [alignment, node.attrs.offset, node.attrs.width]);
     useEffect(() => () => resizeCleanupRef.current(), []);
 
+    React.useLayoutEffect(() => {
+        if (!selected || !editor.isEditable) return;
+        const image = wrapperRef.current;
+        const lookUp = image?.closest('.rte-wrapper');
+        const controls = image?.querySelector<HTMLElement>('.rte-image-controls');
+        const toolbar = lookUp?.querySelector('.rte-toolbar');
+        if (!controls?.getClientRects().length || !toolbar) return;
+        const top = Math.max(window.visualViewport?.offsetTop ?? 0, toolbar.getBoundingClientRect().bottom);
+        if (controls.getBoundingClientRect().top < top + 4) {
+            controls.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        }
+    }, [editor, selected]);
+
     const applyLayout = (width: number, offset: number, nextAlignment = alignment) => {
         const normalizedWidth = normalizeImageWidth(width);
         const normalizedOffset = normalizeImageOffset(offset, normalizedWidth);
