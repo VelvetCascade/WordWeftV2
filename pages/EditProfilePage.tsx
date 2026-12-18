@@ -620,6 +620,24 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
   const [checkingVisibility, setCheckingVisibility] = useState(false);
   const visibilityCheckButton = useRef<HTMLButtonElement>(null);
   const visibilitySaveButton = useRef<HTMLButtonElement>(null);
+  const visibilitySaveReceipt = useRef<HTMLParagraphElement>(null);
+  const visibilitySaveOrigin = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (isSaving || !visibilitySaved) return;
+    const origin = visibilitySaveOrigin.current;
+    visibilitySaveOrigin.current = null;
+    const receipt = visibilitySaveReceipt.current;
+    if (activeSection !== 'security' || !origin || !receipt || (document.activeElement !== origin && document.activeElement !== document.body)) return;
+    receipt.focus({ preventScroll: true });
+    const bounds = receipt.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const dock = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+    const top = Math.max(viewport?.offsetTop ?? 0, document.querySelector('.v2-nav-wrap')?.getBoundingClientRect().bottom ?? 0);
+    const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+    if (bounds.top < top || bounds.bottom > Math.min(bottom, dock && dock.height > 0 ? dock.top : bottom)) {
+      receipt.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }, [activeSection, isSaving, visibilitySaved]);
   const settledVisibilityCheckbox = useRef<HTMLInputElement>(null);
   const restoreVisibilityChoiceFocus = useRef(false);
   useLayoutEffect(() => {
@@ -694,6 +712,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
     event.preventDefault();
     if (!canSaveVisibility || isSaving || visibilityCheckInFlight.current) return;
     const visibility = publicReadingStats;
+    const active = document.activeElement;
+    const keyboardOrigin = active instanceof HTMLElement && event.currentTarget.contains(active) && active.matches(':focus-visible') ? active : null;
     setVisibilityCheckMessage('');
     setVisibilityFailure(null);
     setVisibilitySaved(false);
@@ -707,6 +727,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
         try { return JSON.stringify({ ...JSON.parse(previous), publicReadingStats: visibility }); }
         catch { return JSON.stringify({ ...JSON.parse(initialProfileState), publicReadingStats: visibility }); }
       });
+      visibilitySaveOrigin.current = keyboardOrigin;
       setVisibilitySaved(true);
     } catch (error) {
       setVisibilityFailure({ viewerId: user.id, requested: visibility,
@@ -1374,7 +1395,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onUpdate
             <label className="flex min-h-11 items-center gap-3"><input type="radio" name="reading-statistics-visibility" checked={visibilityChoice === false} disabled={isSaving} onChange={() => chooseReadingVisibility(false)} />Keep reading statistics private</label>
             <label className="flex min-h-11 items-center gap-3"><input type="radio" name="reading-statistics-visibility" checked={visibilityChoice === true} disabled={isSaving} onChange={() => chooseReadingVisibility(true)} />Show reading statistics on my public profile</label>
             <p id="settings-public-stats-privacy" className="text-sm">If you choose to show statistics, visitors see totals only. Individual reading history and progress remain private.</p>
-          </fieldset>}<p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a ref={shelfSettingsLink} href="/library" onClick={rememberShelfSettingsLink} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby={visibilityDirty ? "settings-public-preview-not-saved" : undefined} className="flex min-h-11 max-w-full items-center gap-1 rounded-sm text-accent underline [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Preview saved public profile (opens in a new tab) <span className="shrink-0" aria-hidden="true">→</span></a>{visibilityDirty && <p id="settings-public-preview-not-saved" className="text-sm text-text-body dark:text-dark-text-body">The preview uses your saved visibility. Save visibility to see this change there.</p>}<p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityKnown && !visibilityDirty && !visibilitySaved && !isSaving && <p id="settings-visibility-no-edits" role="status" className="text-sm text-text-body dark:text-dark-text-body">No visibility changes to save.</p>}{visibilityError && <p id="settings-visibility-error" dir="auto" role="alert" className="text-danger [overflow-wrap:anywhere]">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p role="status">{publicReadingStats ? "Reading statistics are now visible on your public profile." : "Reading statistics are now hidden on your public profile."}</p>}<button ref={visibilitySaveButton} type="submit" aria-disabled={!canSaveVisibility || isSaving || checkingVisibility || undefined} aria-describedby={visibilityError ? "settings-visibility-error" : undefined} aria-busy={isSaving || checkingVisibility || undefined} tabIndex={canSaveVisibility || isSaving || checkingVisibility ? 0 : -1} className="bg-accent text-white px-5 py-3 rounded-xl aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isSaving ? 'Saving…' : checkingVisibility ? 'Checking saved visibility before saving…' : 'Save visibility'}</button></form>}
+          </fieldset>}<p className="text-sm">Your name, photo, bio, links, favorite genres and publications are public. Custom shelves are private unless you choose Public in your library. <a ref={shelfSettingsLink} href="/library" onClick={rememberShelfSettingsLink} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2 focus-visible:outline focus-visible:outline-2">Manage shelf visibility</a>.</p><a href={`/author/${encodeURIComponent(user.id)}`} target="_blank" rel="noopener" aria-describedby={visibilityDirty ? "settings-public-preview-not-saved" : undefined} className="flex min-h-11 max-w-full items-center gap-1 rounded-sm text-accent underline [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Preview saved public profile (opens in a new tab) <span className="shrink-0" aria-hidden="true">→</span></a>{visibilityDirty && <p id="settings-public-preview-not-saved" className="text-sm text-text-body dark:text-dark-text-body">The preview uses your saved visibility. Save visibility to see this change there.</p>}<p className="text-sm">Saves only your reading-statistics visibility. Other edits stay in their own forms.</p>{visibilityKnown && !visibilityDirty && !visibilitySaved && !isSaving && <p id="settings-visibility-no-edits" role="status" className="text-sm text-text-body dark:text-dark-text-body">No visibility changes to save.</p>}{visibilityError && <p id="settings-visibility-error" dir="auto" role="alert" className="text-danger [overflow-wrap:anywhere]">{visibilityError}</p>}{visibilitySaved && !visibilityDirty && <p ref={visibilitySaveReceipt} tabIndex={-1} role="status" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{publicReadingStats ? "Reading statistics are now visible on your public profile." : "Reading statistics are now hidden on your public profile."}</p>}<button ref={visibilitySaveButton} type="submit" aria-disabled={!canSaveVisibility || isSaving || checkingVisibility || undefined} aria-describedby={visibilityError ? "settings-visibility-error" : undefined} aria-busy={isSaving || checkingVisibility || undefined} tabIndex={canSaveVisibility || isSaving || checkingVisibility ? 0 : -1} className="bg-accent text-white px-5 py-3 rounded-xl aria-disabled:opacity-60 aria-busy:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{isSaving ? 'Saving…' : checkingVisibility ? 'Checking saved visibility before saving…' : 'Save visibility'}</button></form>}
           {activeSection === 'security' && <form ref={passwordFormRef} onSubmit={handlePasswordChange} className="space-y-6" onKeyDown={event => {
               if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing
                 || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
