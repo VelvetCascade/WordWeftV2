@@ -414,7 +414,15 @@ export const ConnectionsModal: React.FC<ConnectionsModalProps> = ({ dialogId, is
                                 setConnectionQuery(event.currentTarget.value);
                             }}
                             onChange={event => { setNamePasteWarning(false); if (composingConnectionQuery.current) setConnectionComposition(event.currentTarget.value); else setConnectionQuery(event.currentTarget.value); }} className="min-h-11 min-w-0 flex-[1_1_10rem] rounded-md border border-current bg-transparent px-2 text-sm [&::-webkit-search-cancel-button]:appearance-none"/>
-                            {(connectionComposition ?? connectionQuery) && <button type="button" aria-label="Clear name search" className="min-h-11 min-w-[44px] shrink-0 px-2 text-sm underline focus-visible:outline focus-visible:outline-2" onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setNamePasteWarning(false); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear</button>}
+                            {(connectionComposition ?? connectionQuery) && <button type="button" aria-label="Clear name search" className="min-h-11 min-w-[44px] shrink-0 px-2 text-sm underline focus-visible:outline focus-visible:outline-2" onKeyDown={event => {
+                                if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                                    || composingConnectionQuery.current || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !namePasteWarning) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (event.repeat) return;
+                                setNamePasteWarning(false);
+                                connectionInput.current?.focus();
+                            }} onClick={() => { composingConnectionQuery.current = false; setConnectionComposition(null); setNamePasteWarning(false); setConnectionQuery(''); connectionInput.current?.focus(); }}>Clear</button>}
                         </div>
                         {namePasteWarning && <p role="status" id="connections-name-paste-limit" className="mt-2 text-xs">Nothing was pasted. Name search supports up to {nameSearchLimit.toLocaleString()} characters.</p>}
                         {normalizedQuery && !composingConnectionQuery.current && <p id="connection-name-search-help" className="mt-2 text-xs text-text-body dark:text-dark-text-body">{visibleUsers.length ? 'Press Enter or Down Arrow to focus the first match.' : 'Press Enter to see the search result.'}</p>}

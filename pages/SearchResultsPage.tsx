@@ -757,6 +757,12 @@ export const SearchResultsPage: React.FC<{ searchQuery?: string; viewerId?: stri
                             }
                             void fetchResults(query, activeTab, 0);
                         }}>Try again</button>
+                        <button type="button" className="ww-recovery-action mt-2 min-h-11 focus-visible:outline focus-visible:outline-2" onClick={() => {
+                            const search = resultsSearchInput.current;
+                            search?.focus({ preventScroll: true });
+                            search?.select();
+                            search?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                        }}>Edit search</button>
                     </div>
                 )}
                 {searchError && loadingPage === 0 && !inlineRetry && !showEarlierScopeResults ? null : isLoading && loadingPage === 0 && !inlineRetry ? (

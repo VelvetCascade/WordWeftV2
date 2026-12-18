@@ -1157,7 +1157,7 @@ export const LibraryPage: React.FC<{ user: User; onUserUpdate: (user: User) => v
     const shelfNameLimit = 100;
     const shelfNameLength = newShelfName.trim().length;
     const shelfNameTooLong = shelfNameLength > shelfNameLimit;
-    const duplicateShelfName = !!shelfNameLength && customShelves.some(shelf =>
+    const duplicateShelfName = !!shelfNameLength && navigationShelves.some(shelf =>
         shelf.name.trim().normalize('NFC').toLocaleLowerCase() === newShelfName.trim().normalize('NFC').toLocaleLowerCase());
     React.useLayoutEffect(() => {
         const panel = createShelfDialogRef.current;
