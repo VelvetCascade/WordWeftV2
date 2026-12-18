@@ -41,6 +41,8 @@ const hideMobileCircleRules = (details: HTMLDetailsElement) => {
   summary?.focus({ preventScroll: true });
   summary?.scrollIntoView({ block: 'center', behavior: 'instant' });
 };
+const INTERACTION_RULES_HREF = "/safety#safety-10";
+
 const MODES: { mode: FeedMode; label: string; icon: typeof Compass }[] = [{ mode: 'discover', label: 'Discover', icon: Compass }, { mode: 'following', label: 'Following', icon: Users }, { mode: 'circles', label: 'Circles', icon: MessageCircle }, { mode: 'saved', label: 'Saved', icon: Bookmark }];
 const communityJourneyPath = () => window.location.pathname + window.location.search;
 type CommunityDeskEntry = { viewerId: string; path: string };
@@ -214,7 +216,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
   const circle = circles.find(item => item.slug === circleSlug);
   const mobileRules = useRef<HTMLDetailsElement>(null);
   const rememberRulesPolicy = (event: React.MouseEvent<HTMLDetailsElement>) => {
-    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href="/safety"]') : null;
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>(`a[href="${INTERACTION_RULES_HREF}"]`) : null;
     if (!circle || !event.currentTarget.open || !link || event.defaultPrevented || event.button !== 0 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const entryId = readHistoryState().wordWeftEntryId;
@@ -237,7 +239,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       if (!rules.isConnected || !rules.open) return;
       const active = document.activeElement;
       if (active !== document.body && active !== communityTitle.current) return;
-      const link = rules.querySelector<HTMLAnchorElement>('a[href="/safety"]');
+      const link = rules.querySelector<HTMLAnchorElement>(`a[href="${INTERACTION_RULES_HREF}"]`);
       link?.focus({ preventScroll: true });
       link?.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
@@ -350,7 +352,7 @@ const CommunityContent: React.FC<Pick<Props, 'circleSlug' | 'query'>> = ({ circl
       ? 'Some circle rules couldn’t be shown.'
       : 'This circle’s own rules aren’t available right now.'}</p>}
     {circle && !readableRules.length && <p className="community-muted mb-2 font-semibold">General community guidelines</p>}
-    <ol>{displayedRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol><a href="/safety">Read the community guidelines <ArrowUpRight size={14} /></a></>;
+    <ol>{displayedRules.map(({ text, number }) => <li key={number} value={number}><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span><p dir="auto" className="min-w-0 text-start [overflow-wrap:anywhere]">{text}</p></li>)}</ol><a href={INTERACTION_RULES_HREF}>Read the community guidelines <ArrowUpRight size={14} /></a></>;
   const params = new URLSearchParams(query);
   const desiredType = params.get('type') as PostType;
   const initialType = Object.prototype.hasOwnProperty.call(POST_LABELS, desiredType) ? desiredType : 'UPDATE';

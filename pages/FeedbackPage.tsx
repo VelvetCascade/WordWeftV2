@@ -37,7 +37,7 @@ const Options: React.FC<{ name: string; clearLabel: string; choices: Array<[stri
 const CheckOption: React.FC<{ label: string; checked: boolean; onChange: (value: boolean) => void; inputId?: string }> = ({ label, checked, onChange, inputId }) => <label className={`wv-feedback-check ${checked ? 'is-selected' : ''}`}><input id={inputId} type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} /><span>{label}</span></label>;
 const Group: React.FC<{ number: number; title: string; subtitle?: string; children: React.ReactNode }> = ({ number, title, subtitle, children }) => <fieldset className="wv-feedback-group" aria-describedby={subtitle ? `feedback-question-${number}-hint` : undefined}><legend><span>{number.toLocaleString(undefined, { minimumIntegerDigits: 2, useGrouping: false })}</span>{title}</legend>{subtitle && <p id={`feedback-question-${number}-hint`} className="wv-hint">{subtitle}</p>}<div className="wv-feedback-group-fields">{children}</div></fieldset>;
 
-const ideaKey = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase();
+const ideaKey = (value: string) => value.trim().normalize('NFC').replace(/\s+/gu, ' ').toLocaleLowerCase();
 
 const revealFeedbackFocus = (target: HTMLElement, label?: HTMLElement) => {
     const viewport = window.visualViewport;

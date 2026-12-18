@@ -1732,7 +1732,19 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 keyboardComparison.current = event.detail === 0 && event.currentTarget === document.activeElement;
                 void compareServerDraft();
             }}>{readingServerDraft ? 'Opening comparison…' : serverDraftError ? 'Retry server comparison' : 'Compare server draft'}</button><button onClick={() => exportDraft()}>Export my draft</button></div>}
-            {serverDraft && <section className="ww-editor-conflict-comparison" aria-label="Compare manuscript versions"><header className="sticky top-0 z-10 border-b border-border bg-[var(--ww-paper)] dark:border-dark-border"><h2 ref={comparisonHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Compare both drafts</h2><button onClick={event => {
+            {serverDraft && <section className="ww-editor-conflict-comparison" aria-label="Compare manuscript versions" onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing
+                    || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || resolvingServerDraftRef.current) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setServerDraft(null);
+                window.requestAnimationFrame(() => {
+                    const trigger = compareDraftTrigger.current;
+                    if (!trigger?.isConnected || document.activeElement !== document.body) return;
+                    trigger.focus({ preventScroll: true });
+                    trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+                });
+            }}><header className="sticky top-0 z-10 border-b border-border bg-[var(--ww-paper)] dark:border-dark-border"><h2 ref={comparisonHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Compare both drafts</h2><button onClick={event => {
                 if (event.detail === 0 && event.currentTarget === document.activeElement) compareDraftTrigger.current?.focus();
                 setServerDraft(null);
             }} aria-label="Close comparison"><X size={18} /></button></header><p>Your version remains in the editor. The latest server draft is shown here; saving your version will retain the server draft in revision history.</p><strong className="[overflow-wrap:anywhere]">Server revision {confirmedServerDraftRevision === null ? 'unavailable' : confirmedServerDraftRevision.toLocaleString()}: <bdi dir="auto">{serverDraft.title.trim() || 'Untitled chapter'}</bdi></strong>{confirmedServerDraftRevision === null && <p role="status">You can compare or export these drafts, but replacing either draft needs a confirmed server revision.</p>}<div className="ww-server-draft-copy"><ChapterDiff before={serverDraft} after={{ title, content, contentWarnings, disclaimerNote }} beforeLabel="Server draft" afterLabel="Current draft" /></div><p className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">Server warnings: {Array.isArray(serverDraft.contentWarnings) ? serverDraft.contentWarnings.map(w => warningLabels[w] || w).join(', ') || 'None' : 'Unavailable'} · Author note: {typeof serverDraft.disclaimerNote === 'string' ? <bdi dir="auto">{serverDraft.disclaimerNote.trim() || 'None'}</bdi> : 'Unavailable'}</p>{serverCopyError && <p id="server-draft-copy-error" role="alert" className="mb-3 text-sm font-semibold text-danger dark:text-red-300 [overflow-wrap:anywhere]">Your device draft could not be verified. Export your version before using the server draft.</p>}<div className="ww-session-actions"><button aria-describedby={serverCopyError ? "server-draft-copy-error" : undefined} disabled={resolvingServerDraft || confirmedServerDraftRevision === null} onClick={event => { if (resolvingServerDraftRef.current || confirmedServerDraftRevision === null) return; if (!keepDeviceDraft(`${draftPrefix}:kept:${manuscriptSessionId()}`)) {
