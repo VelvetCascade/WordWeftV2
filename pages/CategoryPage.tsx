@@ -204,6 +204,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
   const retryCatalogButton = useRef<HTMLButtonElement>(null);
   const emptyCatalogHeading = useRef<HTMLHeadingElement>(null);
   const catalogSummary = useRef<HTMLParagraphElement>(null);
+  const browseHeading = useRef<HTMLHeadingElement>(null);
   const focusAfterEmptyGenreReset = useRef<{ sawLoading: boolean } | null>(null);
   useLayoutEffect(() => {
     const pending = focusAfterEmptyGenreReset.current;
@@ -306,7 +307,8 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     const frame = requestAnimationFrame(() => {
       updateHistoryState({ wordWeftBrowseStoryReturn: null });
       const active = document.activeElement;
-      if (!title?.isConnected || (active !== document.body && !(saved.cardBody && !saved.keyboard && active?.id === 'main-content'))) return;
+      const untouchedRouteHeading = saved.keyboard && active === browseHeading.current;
+      if (!title?.isConnected || (active !== document.body && !untouchedRouteHeading && !(saved.cardBody && !saved.keyboard && active?.id === 'main-content'))) return;
       if (saved.keyboard) title.focus({ preventScroll: true });
       const bounds = title.getBoundingClientRect();
       if (bounds.top < 96 || bounds.bottom > window.innerHeight - 68) title.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -454,7 +456,13 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
       });
       partial = partial || content.length < firstPage.length;
       let loadedPage = 0;
-      while (loadedPage < restorePage && browseMore(res.hasMore) === true && active && requestSequence === requestSequenceRef.current) {
+      // Fresh totals can substantiate replay of earlier visited pages even
+      // if the pagination flag is missing. Do not override a confirmed end.
+      const canReplayVisitedPage = () => {
+        const hasNext = browseMore(res.hasMore);
+        return hasNext === true || (hasNext !== false && !partial && browseCount(res.totalElements) > content.length);
+      };
+      while (loadedPage < restorePage && canReplayVisitedPage() && active && requestSequence === requestSequenceRef.current) {
         try {
           const next = await api.getBooks({ genre: selectedGenres[0], sort: sortOption, page: loadedPage + 1, size: 20 });
           if (!Array.isArray(next?.content) || (next.page != null && browsePageNumber(next.page) !== loadedPage + 1)) throw new Error("This page of stories could not be loaded.");
@@ -900,7 +908,7 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     <div className="ww-library-page min-h-screen">
       <div className="ww-library-container container mx-auto px-4 sm:px-6 py-8">
         <span className="ww-page-eyebrow">Find your next chapter</span>
-        <h1 className="font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich mb-4">
+        <h1 ref={browseHeading} className="font-sans text-4xl font-extrabold text-text-rich dark:text-dark-text-rich mb-4">
           {genre || 'Browse stories'}
         </h1>
         <p className="text-lg text-text-body dark:text-dark-text-body max-w-2xl mb-8">
