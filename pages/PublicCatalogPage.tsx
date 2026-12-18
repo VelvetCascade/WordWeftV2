@@ -9,6 +9,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { parseRoute, metadataFor, bookPath, authorPath, safeImage, excerpt, publicBookTitle, publicBookAuthor, catalogStoryRows, hasIncompleteCatalogStories, catalogDisplayLabel } from '../seo/metadata.mjs';
 import { manuscriptPlainText } from '../utils/manuscriptText';
 import { chapterSearchNumber } from '../utils/chapterSearchNumber';
+import { canRunSearch } from '../utils/discoveryFilters';
 import '../styles/support-v2.css';
 
 function showCatalogueJumpFeedback(form: HTMLFormElement, messageId: string) {
@@ -48,6 +49,8 @@ function CatalogByline({ book, onOpen }: {
 
 export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
     const route = parseRoute(path);
+    const collectionName = route.value && (route.filter === 'genre' || route.filter === 'tag') ? catalogDisplayLabel(route.value) : '';
+    const collectionSearch = canRunSearch(collectionName) ? collectionName : '';
     const [data, setData] = useState<any>(null);
     const [error, setError] = useState<false | "load" | "wrong-page" | "unconfirmed-empty">(false);
     const [retry, setRetry] = useState(0);
@@ -325,7 +328,8 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     retryPathFromKeyboard.current = event.detail === 0 && document.activeElement === event.currentTarget ? path : null;
                     if (retryPathFromKeyboard.current !== null) catalogHeading.current?.focus();
                     setRetry(value => value + 1); }}><RefreshCw size={16} /> Try again</button>
-                {route.value && (route.filter === 'genre' || route.filter === 'tag') && <div className="mt-2"><a href={`/search?q=${encodeURIComponent(catalogDisplayLabel(route.value))}`} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-catalog-genre-search focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><span>Search for <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a></div>}
+                {collectionSearch ? <div className="mt-2"><a href={`/search?q=${encodeURIComponent(collectionSearch)}`} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-catalog-genre-search focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><span>Search for <bdi dir="auto">{collectionSearch}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a></div>
+                    : collectionName && route.page > 1 ? <div className="mt-2"><a href={route.path} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-catalog-genre-search focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Go to first page <ArrowRight size={16} aria-hidden="true" /></a></div> : null}
             </section> : !data ? <div role="status" aria-live="polite"><p ref={catalogueLoadingMessage} tabIndex={-1} className="wv-hint [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2">Loading page {route.page.toLocaleString()}{route.value ? route.filter === 'tag' ? <> of stories tagged <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></> : <> of <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi> stories</> : " of the story catalogue"}…</p><div className="wv-catalog-grid wv-catalog-skeleton" aria-hidden="true">{[0, 1, 2, 3].map(item => <div key={item}><div /><span /><span /></div>)}</div></div> : <>
                 {data.incompleteStories && <div className="mb-3"><p id="catalog-partial-notice" className="wv-hint" role="status">{refreshingPartial ? 'Checking for missing stories. The stories already loaded are still below.' : partialOutcome === 'failed' ? 'Couldn’t retry the missing stories. The stories already loaded are still below.' : partialOutcome === 'still-incomplete' ? 'Some stories are still unavailable after retrying. The stories already loaded are below.' : 'Some stories on this page could not be shown.'}</p><button type="button" ref={partialRetryButton} data-catalog-retry-partial className="wv-button aria-disabled:cursor-wait" aria-disabled={refreshingPartial || undefined} aria-describedby="catalog-partial-notice" onClick={() => {
                     if (refreshingPartial) return;
@@ -343,7 +347,7 @@ export const PublicCatalogPage: React.FC<{ path: string }> = ({ path }) => {
                     <h2 tabIndex={-1} data-catalog-empty className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{route.page > 1 ? 'No stories on this page.' : 'No published stories here yet.'}</h2>
                     <p>{route.page > 1 ? 'Go back to the first page to see what this collection has available.' : 'Explore the catalogue to find another story.'}</p>
                     <a href={route.page > 1 ? route.path : '/category'} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-button-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{route.page > 1 ? 'Go to first page' : 'Browse stories'} <ArrowRight size={18} /></a>
-                    {route.page === 1 && route.value && <a href={`/search?q=${encodeURIComponent(catalogDisplayLabel(route.value))}`} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-catalog-genre-search mt-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><span>Search for <bdi dir="auto">{catalogDisplayLabel(route.value)}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a>}
+                    {route.page === 1 && collectionSearch && <a href={`/search?q=${encodeURIComponent(collectionSearch)}`} data-catalog-recovery-link onClick={event => rememberCatalogueLink(event)} className="wv-button wv-catalog-genre-search mt-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><span>Search for <bdi dir="auto">{collectionSearch}</bdi></span><ArrowRight size={16} aria-hidden="true" /></a>}
                 </section>}
             </>}
             {(route.page > 1 || canOpenNextPage || canCheckNextPage) && (

@@ -858,7 +858,15 @@ const ManuscriptPreflightDialog: React.FC<{ file: File; preview: api.ManuscriptP
                 <p id="import-preview-file" className="[overflow-wrap:anywhere]"><bdi dir="auto">{file.name}</bdi> · {file.size < 1024 ? `${file.size.toLocaleString()} ${file.size === 1 ? 'byte' : 'bytes'}`
                     : `${(file.size / 1024).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`}</p>
                 {!preview && !error && <p role="status">Checking chapter boundaries and images…</p>}
-                {error && <p role="alert"><span id="import-preview-error" dir="auto" className="[overflow-wrap:anywhere]">{error}</span> <button ref={retryButton} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-describedby={needsAnotherFile ? "import-preview-error" : "import-preview-error import-preview-file"} onClick={needsAnotherFile ? onChooseFile : retryCheck}>{needsAnotherFile ? 'Choose another manuscript' : 'Check manuscript again'}</button></p>}
+                {error && <div>
+                    <p id="import-preview-error" role="alert" dir="auto" className="[overflow-wrap:anywhere]">{error}</p>
+                    <div className="flex flex-wrap items-center gap-x-4">
+                        {!needsAnotherFile && <button ref={retryButton} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                            aria-describedby="import-preview-error import-preview-file" onClick={retryCheck}>Check manuscript again</button>}
+                        <button ref={needsAnotherFile ? retryButton : undefined} type="button" className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                            aria-describedby="import-preview-error" onClick={onChooseFile}>Choose another manuscript</button>
+                    </div>
+                </div>}
                 {preview && <>
                     {replacementError && <p id="import-preview-replacement-error" role="alert" className="ww-studio-alert !block [overflow-wrap:anywhere]">Couldn’t switch to <bdi dir="auto">{replacementError.name}</bdi>. <span dir="auto">{replacementError.reason}</span> Still reviewing <bdi dir="auto">{file.name}</bdi>.</p>}
                     <button ref={replacementPicker} type="button" aria-describedby={replacementError ? 'import-preview-replacement-error' : undefined} onClick={onChooseFile} className="ww-studio-text-link min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Choose another manuscript</button>

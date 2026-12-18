@@ -4,7 +4,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { isCurrentHistoryTraversal, navigatePath, revealNavigationResultLabel } from '../utils/navigation';
 
 import '../styles/discovery-controls.css';
-import { meetsMinimumSearchLength, searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
+import { canRunSearch, meetsMinimumSearchLength, SEARCH_QUERY_LIMIT, searchRecovery, type AvailableGenre } from '../utils/discoveryFilters';
 import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import type { SearchBookResult, SearchAuthorResult, SearchPaginatedResult } from '../types';
 import * as api from '../api/client';
@@ -37,10 +37,8 @@ function previewWithReturnedResult<T extends { id: string }>(items: T[], limit: 
 
 const BOOK_PREVIEW_LIMIT = 6;
 const USER_PREVIEW_LIMIT = 4;
-const SEARCH_QUERY_LIMIT = 200;
 const unconfirmedSearchPage = 'WordWeft couldn’t confirm which results page it received.';
 const unconfirmedEmptySearchPage = 'WordWeft couldn’t confirm whether this page has results. Try loading it again.';
-const canRunSearch = (query: string) => query.trim().length <= SEARCH_QUERY_LIMIT && meetsMinimumSearchLength(query);
 
 function uniqueSearchSection<T extends { id: string }>(section: { items: T[]; page: number; totalPages: number; total: number; incompleteItems?: boolean }) {
     const items = mergeSearchPage([], section.items);

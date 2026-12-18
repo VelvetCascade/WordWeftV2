@@ -1,3 +1,4 @@
+export const SEARCH_QUERY_LIMIT = 200;
 const searchSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 export const meetsMinimumSearchLength = (value: string) => {
     const text = value.trim();
@@ -5,6 +6,7 @@ export const meetsMinimumSearchLength = (value: string) => {
     const iterator = characters[Symbol.iterator]();
     return !iterator.next().done && !iterator.next().done;
 };
+export const canRunSearch = (query: string) => query.trim().length <= SEARCH_QUERY_LIMIT && meetsMinimumSearchLength(query);
 
 export interface AvailableGenre { name: string; displayName?: string; bookCount: number; readCount: number }
 const normalize = (value: string) => value.trim().toLocaleLowerCase();
