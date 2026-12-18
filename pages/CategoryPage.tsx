@@ -3,7 +3,7 @@ import { readHistoryState, updateHistoryState } from '../utils/historyEntryState
 import { isCurrentHistoryTraversal, navigatePath } from '../utils/navigation';
 
 import { meetsMinimumSearchLength } from '../utils/discoveryFilters';
-import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { availableGenreShortcuts, searchGenreCatalog, type AvailableGenre } from '../utils/discoveryFilters';
 import type { Book } from '../types';
 import { BookCard, StoryCardAuthor } from '../components/BookCard';
@@ -805,7 +805,22 @@ export const CategoryPage: React.FC<{ genre: string | null; favoriteGenres?: str
     // A story can carry both spellings, so adding the split counts may count it twice.
     return matches.length === 1 ? matches[0].bookCount : undefined;
   };
-  const openFilters = () => { if (composingGenreSearch.current === true) { composingGenreSearch.current = null; setGenreComposition(null); } setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); };
+  const openFilters = useCallback(() => { if (composingGenreSearch.current === true) { composingGenreSearch.current = null; setGenreComposition(null); } setDraftGenre(selectedGenres); setDraftSort(sortOption); setDraftGenreSearch(''); setIsFilterOpen(true); }, [selectedGenres, sortOption]);
+  const openedGenrePicker = useRef(false);
+  useEffect(() => {
+    if (openedGenrePicker.current || new URLSearchParams(window.location.search).get('browse') !== 'genres') return;
+    const frame = requestAnimationFrame(() => {
+      openedGenrePicker.current = true;
+      if (mobileFiltersTrigger.current?.getClientRects().length) {
+        openFilters();
+        return;
+      }
+      const sidebar = sidebarGenreSearchRef.current;
+      sidebar?.focus({ preventScroll: true });
+      sidebar?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openFilters]);
 
   const handleLibrarySearch = (event: React.FormEvent) => {
     event.preventDefault();

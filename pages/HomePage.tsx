@@ -1219,7 +1219,7 @@ export const HomePage: React.FC<{ viewerId?: string | null }> = ({ viewerId = nu
       </article>; })}</div>}
     </section>
     {(!!featuredGenres.length || !!rankedGenresError || rankedGenresLoading || genresAttempt > 0) && <section className="v2-discovery-section" aria-labelledby="genres-heading" aria-busy={rankedGenresLoading}>
-      <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Explore</p><h2 id="genres-heading" ref={genresHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories across genres.</h2></div><a href="/category">All genres <ArrowRight size={18} /></a></div>
+      <div className="v2-section-heading"><div><p className="ww-page-eyebrow">Explore</p><h2 id="genres-heading" ref={genresHeading} tabIndex={-1} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Stories across genres.</h2></div><a href="/category?browse=genres">All genres <ArrowRight size={18} /></a></div>
       {rankedGenresLoading && <p role="status">Loading genres…</p>}
       {rankedGenresError && <div className="ww-section-retry" role="alert"><p id="home-ranked-genre-load-error">{rankedGenresError}</p><button ref={rankedGenreRetryButton} type="button" className="v2-button secondary" aria-describedby="home-ranked-genre-load-error" onClick={event => {
         restoreRankedGenreFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;

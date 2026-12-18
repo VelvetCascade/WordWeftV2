@@ -1586,7 +1586,7 @@ export const ChapterEditorPage: React.FC<ChapterEditorPageProps> = ({ currentUse
                 if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
                 setMobilePanel(null);
-                void leaveEditor(path);
+                void leaveEditor(path, pane === 'mobile' && event.detail === 0 && document.activeElement === event.currentTarget);
             }}>{label}</a>;
     })}{newChapterMatches && <div className="ww-editor-current-draft" aria-current="location"><span className="ww-editor-chapter-number">{chapterNumberBadge(chapterNumber)}</span><span><bdi dir="auto">{newChapterTitle}</bdi><small>Private draft</small></span></div>}</nav>{chapterQuery && <p data-manuscript-search-result tabIndex={-1} className="ww-editor-chapter-empty focus-visible:outline focus-visible:outline-2" role="status">{chapterMatchCount > 0 ? `${chapterMatchCount.toLocaleString()} matching ${chapterMatchCount === 1 ? 'chapter' : 'chapters'}` : <>No matching chapters for <bdi dir="auto" className="[overflow-wrap:anywhere]">“{chapterSearch.trim()}”</bdi>.</>}</p>}{chapterQuery && chapterMatchCount === 0 && <button type="button"
         className="ww-editor-edit-manuscript-search min-h-11 rounded px-2 text-sm font-semibold underline focus-visible:outline focus-visible:outline-2"

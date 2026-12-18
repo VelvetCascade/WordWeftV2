@@ -188,7 +188,11 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         if (loading || !retryMissingNotesOrigin.current) return;
         const trigger = retryMissingNotesOrigin.current;
         retryMissingNotesOrigin.current = null;
-        if (loadError || noteListIncomplete || (document.activeElement !== trigger && document.activeElement !== document.body)) return;
+        if (document.activeElement !== trigger && document.activeElement !== document.body) return;
+        if (loadError || noteListIncomplete) {
+            if (trigger.isConnected) focusVisibleNoteTarget(trigger);
+            return;
+        }
         const target = noteSearchResults.current?.querySelector<HTMLElement>('[data-note-result-title]') ?? noteSearch.current ?? addNoteButton.current;
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -291,9 +295,11 @@ export const NoteList: React.FC<NoteListProps> = ({ bookId, ownerId, chapterId, 
         <div className="ww-story-tool-heading"><div>{!compact && <><span>Private notebook</span><h3>Notes</h3></>}<p>Collect research, loose lines, and questions. Only you can see these notes.</p></div><button ref={addNoteButton} className="ww-story-tool-add" disabled={!!editing} onClick={event => openNoteEditor('new', event.currentTarget)}><span>+</span>Add note</button></div>
         <div className="ww-planning-scope" role="group" aria-label="Note scope"><button aria-pressed={scope === 'story'} disabled={!!editing} onClick={() => changeScope('story')}>Story-wide notes</button>{availableChapterId && <button aria-pressed={scope === 'chapter'} disabled={!!editing} onClick={() => changeScope('chapter')}>This chapter</button>}</div>
         <p className="ww-planning-help">{scopedChapterId ? <>Notes linked to <bdi dir="auto">{scopeLabel}</bdi>.</> : 'Notes for the whole story, without a chapter link.'}{chapterId === 'new' && ' Save this chapter first to add chapter notes.'}{editing && ' Finish or cancel this note to change scope.'}</p>
-        <PlanningLoadState loading={loading} error={loadError} retry={retry} label="notes" />
-        {noteListIncomplete && !loadError && <div className="ww-studio-alert">
-            <p id={`${prefix}-partial-notes`} role="status">{loading ? 'Retrying notes…' : scopedNotes.length ? 'Some private notes couldn’t be shown. Available notes are still listed.' : 'The private note list couldn’t be read.'}</p>
+        <PlanningLoadState loading={loading && !noteListIncomplete} error={noteListIncomplete ? '' : loadError} retry={retry} label="notes" />
+        {noteListIncomplete && <div className="ww-studio-alert">
+            <p id={`${prefix}-partial-notes`} role={loadError && !loading ? "alert" : "status"}>{loading ? 'Retrying notes…' : loadError
+                ? scopedNotes.length ? 'Couldn’t check the missing notes. Your loaded notes are still here.' : 'Couldn’t load your notes again. Try once more.'
+                : scopedNotes.length ? 'Some private notes couldn’t be shown. Available notes are still listed.' : 'The private note list couldn’t be read.'}</p>
             <button type="button" className="min-h-11 focus-visible:outline focus-visible:outline-2" aria-describedby={`${prefix}-partial-notes`}
                 aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={event => {
                     if (loading) return;
