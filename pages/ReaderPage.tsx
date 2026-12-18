@@ -3756,7 +3756,8 @@ export const ReaderPage: React.FC<ReaderPageProps> = ({ bookId, chapterIndex, ch
     const parseOptions = {
         replace: (domNode: any) => {
             if (domNode.type === 'tag' && domNode.name === 'img' && domNode.attribs) {
-                return <ChapterIllustration {...attributesToProps(domNode.attribs)} />;
+                // Keep retry controls out of the author's sentence and passage offsets.
+                return <ChapterIllustration {...attributesToProps(domNode.attribs)} allowRetry={domNode.parent?.name === 'figure'} />;
             }
             if (domNode.type === 'tag' && domNode.name === 'figcaption') {
                 let directed = domNode;

@@ -165,18 +165,15 @@ const readableCommentText = (value: unknown) => typeof value === 'string'
   ? (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(value) ? manuscriptPlainText(value.replaceAll('<', '&lt;')) : value.trim())
   : '';
 
-const malformedCommentFragment = () => {
-  if (typeof window === 'undefined' || !window.location.hash.startsWith('#comment-')) return false;
-  try { return !decodeURIComponent(window.location.hash.slice('#comment-'.length)).trim(); }
-  catch { return true; }
-};
-
+const commentFragmentPrefix = '#comment-';
 const readLinkedComment = () => {
-  const prefix = '#comment-';
-  if (typeof window === 'undefined' || !window.location.hash.startsWith(prefix)) return null;
-  try { return decodeURIComponent(window.location.hash.slice(prefix.length)) || null; }
+  if (typeof window === 'undefined' || !window.location.hash.startsWith(commentFragmentPrefix)) return null;
+  try { return decodeURIComponent(window.location.hash.slice(commentFragmentPrefix.length)).trim() || null; }
   catch { return null; }
 };
+
+const malformedCommentFragment = () =>
+  typeof window !== 'undefined' && window.location.hash.startsWith(commentFragmentPrefix) && readLinkedComment() === null;
 
 const CommentItem: React.FC<{ comment: CommunityComment; post: CommunityPost; knownCommentIds: ReadonlySet<string>; onUpdate: (comment: CommunityComment) => void; onAdded: (comment: CommunityComment, replyToName?: string) => void; replyDraft?: ReplyDraftSession; onReplyDraftChange: (id: string, patch: ReplyDraftSession) => void; orphan?: boolean; parentLoaded?: boolean; hasMore?: boolean; linked?: boolean; loadingEarlier?: boolean; onLookForParent?: (trigger?: HTMLButtonElement) => void }> = ({ comment, post, knownCommentIds, onUpdate, onAdded, replyDraft, onReplyDraftChange, orphan, parentLoaded, hasMore, linked, loadingEarlier, onLookForParent }) => {
   const { user, requireAuth, requireAuthWithReturn } = useCommunitySession();
