@@ -1,0 +1,17 @@
+/* Keep the filled portion distinguishable from the unfilled track in dark mode. */
+.dark .ww-app .wv-challenge-progress progress {
+    background-color: var(--ww-line);
+    accent-color: var(--ww-gold);
+}
+
+.dark .ww-app .wv-challenge-progress progress::-webkit-progress-bar {
+    background-color: var(--ww-line);
+}
+
+.dark .ww-app .wv-challenge-progress progress::-webkit-progress-value {
+    background-color: var(--ww-gold);
+}
+
+.dark .ww-app .wv-challenge-progress progress::-moz-progress-bar {
+    background-color: var(--ww-gold);
+}

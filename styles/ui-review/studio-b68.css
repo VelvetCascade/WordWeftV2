@@ -1,0 +1,4 @@
+/* Publication review must preserve the paragraph breaks in reader-facing notes. */
+.ww-writer-v2 .ww-release-impact-list > li > span {
+  white-space: pre-wrap;
+}

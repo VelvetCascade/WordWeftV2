@@ -1,0 +1,55 @@
+@media (max-width: 760px), (pointer: coarse) {
+  html .reader-experience.reader-v2 .reader-context-left .reader-back-button {
+    min-height: 44px;
+  }
+}
+
+/* Very narrow phones still need five full-size header targets. Keep the
+   explicit destination, and omit the optional truncated title at this size. */
+@media (max-width: 300px) {
+  html .reader-experience.reader-v2 .reader-header-inner {
+    padding-inline: 6px;
+  }
+
+  html .reader-experience.reader-v2 .reader-context-left .reader-back-button {
+    gap: 2px;
+  }
+
+  html .reader-experience.reader-v2 .reader-back-button > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  html .reader-experience.reader-v2 .reader-back-button small {
+    line-height: 12px;
+    text-wrap: balance;
+  }
+
+  html .reader-experience.reader-v2 .reader-back-button strong {
+    display: none;
+  }
+}
+
+/* A full-width Back to story row keeps the link separate from four 44px buttons. */
+@media (max-width: 259px) {
+  html .reader-experience.reader-v2 .reader-header-inner {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto !important;
+    row-gap: 0;
+  }
+
+  html .reader-experience.reader-v2 .reader-header-actions {
+    justify-content: center;
+  }
+}
+
+/* Four 44px header actions need two rows once the inner width drops below 176px. */
+@media (max-width: 187px) {
+  html .reader-experience.reader-v2 .reader-header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
+    justify-content: center;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+}

@@ -1,0 +1,6 @@
+/* Keep the recovery choices reachable below a long draft comparison. */
+.ww-writer-v2 .ww-editor-conflict-comparison {
+  max-height: min(56dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

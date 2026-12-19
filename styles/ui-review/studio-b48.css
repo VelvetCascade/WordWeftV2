@@ -1,0 +1,4 @@
+/* Keep destructive story actions identifiable in the dark Studio menu. */
+.dark .ww-writer-v2 .ww-studio-story-menu button.danger {
+  color: var(--studio-warning) !important; /* Supersedes the light-only menu color. */
+}

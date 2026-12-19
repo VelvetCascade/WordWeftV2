@@ -1,0 +1,4 @@
+/* Validation feedback must remain legible in the dark editor's entry dialogs. */
+.dark .rte-entry-dialog .rte-tool-error {
+  color: #ffb3ad;
+}

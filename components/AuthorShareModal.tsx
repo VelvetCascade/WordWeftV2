@@ -1,15 +1,26 @@
 import { useDialog } from '../hooks/useDialog';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { decodeDisplayEntities } from '../utils/storyDisplayTitle';
+import { createPortal } from 'react-dom';
+import { ResilientImage } from './ResilientImage';
+import React, { useState, useRef, useEffect, useLayoutEffect, useId, useMemo } from 'react';
+import { isPublicBook, publicChapters } from '../seo/metadata.mjs';
 import { authorShareUrl } from '../utils/shareLinks';
+import { summarizeStoryCount } from '../utils/profilePresentation';
 import type { User, Book } from '../types';
 import { ShareIcon, XMarkIcon, DocumentDuplicateIcon, CheckCircleIcon, TwitterIcon, InstagramIcon } from './icons/Icons';
+import { formatAuthorBio } from '../utils/authorBio';
 import { useTheme } from '../contexts/ThemeContext';
 
 interface AuthorShareModalProps {
+    dialogId?: string;
     isOpen: boolean;
     onClose: () => void;
-    author: User | { id: string; name: string; avatarUrl: string; bio?: string; stats?: any; };
+    author: User | { id: string; name: string; avatarUrl: string; bio?: string; stats?: any; publicReadingStats?: boolean; };
     authorBooks: Book[];
+    authorBooksIncomplete?: boolean;
+    authorBooksPartialRetry?: 'checking' | 'failed' | 'incomplete';
+    onRetryAuthorBooks?: () => void;
+    authorBooksStatus?: 'loading' | 'ready' | 'error';
     url?: string;
 }
 
@@ -45,11 +56,38 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.closePath();
 }
 
+const posterCharacters = (text: string): string[] => typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), part => part.segment)
+    : Array.from(text);
+
+function posterDirection(text: string): 'rtl' | 'ltr' {
+    if (CSS.supports('selector(:dir(rtl))')) {
+        const probe = document.createElement('bdi');
+        probe.dir = 'auto';
+        probe.textContent = text;
+        return probe.matches(':dir(rtl)') ? 'rtl' : 'ltr';
+    }
+    const firstLetter = text.match(/\p{Letter}/u)?.[0] || '';
+    return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(firstLetter) ? 'rtl' : 'ltr';
+}
+
+function fitPosterName(ctx: CanvasRenderingContext2D, name: string, maxWidth: number) {
+    if (ctx.measureText(name).width <= maxWidth) return name;
+    const chars = posterCharacters(name);
+    let lo = 0, hi = chars.length;
+    while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (ctx.measureText(chars.slice(0, mid).join('') + '…').width <= maxWidth) lo = mid;
+        else hi = mid - 1;
+    }
+    return chars.slice(0, lo).join('').trimEnd() + '…';
+}
+
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
     const lines: string[] = [];
     let currentLine = '';
     
-    const chars = text.split('');
+    const chars = posterCharacters(text);
     for (let i = 0; i < chars.length; i++) {
         const char = chars[i];
         
@@ -88,12 +126,20 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
     return lines;
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
+function loadImage(src?: string | null): Promise<HTMLImageElement | null> {
+    if (typeof src !== 'string' || !src.trim()) return Promise.resolve(null);
     return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
+        const finish = (result: HTMLImageElement | null) => {
+            window.clearTimeout(timeout);
+            img.onload = null;
+            img.onerror = null;
+            resolve(result);
+        };
+        const timeout = window.setTimeout(() => finish(null), 6000);
+        img.onload = () => finish(img);
+        img.onerror = () => finish(null);
         img.src = src;
     });
 }
@@ -113,11 +159,46 @@ function extractColorsFromImage(img: HTMLImageElement): [string, string] {
     ];
 }
 
+function getPosterText(author: AuthorShareModalProps['author'], books: Book[], incomplete: boolean) {
+    const views = summarizeStoryCount(books, 'viewCount');
+    const followers = [('followersCount' in author ? author.followersCount : undefined), author.stats?.followers].map((raw: unknown) =>
+        typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw,
+    ).find((value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+    const chapters = books.reduce((sum, book) => {
+        const ids = new Set<string>();
+        return sum + publicChapters(book).filter(chapter => {
+            const id = typeof chapter.id === 'string' ? chapter.id.trim() : '';
+            if (!id || ids.has(id)) return false;
+            ids.add(id);
+            return true;
+        }).length;
+    }, 0);
+    const chapterTotalIncomplete = incomplete || books.some(book => book.chapters.some(chapter =>
+        (chapter?.status !== 'published' && chapter?.status !== 'draft' && chapter?.status !== 'scheduled')
+        || (chapter.status === 'published' && (typeof chapter.id !== 'string' || !chapter.id.trim())),
+    ));
+    const wordsRead = author.stats?.totalWordsRead;
+    const showWordsRead = author.publicReadingStats === true && typeof wordsRead === 'number'
+        && Number.isSafeInteger(wordsRead) && wordsRead >= 0;
+    const count = (value: number) => incomplete && !books.length ? 'Unavailable' : value.toLocaleString();
+    return {
+        biography: formatAuthorBio(author.bio),
+        badge: books.length ? 'WORDWEFT AUTHOR' : 'WORDWEFT PROFILE',
+        stats: [
+            { label: incomplete || views.partial ? 'Known Views' : 'Story Views', value: books.length || incomplete ? views.value : (0).toLocaleString() },
+            { label: incomplete ? 'Stories Shown' : 'Published Works', value: count(books.length) },
+            { label: 'Followers', value: followers === undefined ? 'Unavailable' : followers.toLocaleString() },
+            showWordsRead ? { label: 'Words Read', value: wordsRead.toLocaleString() }
+                : { label: chapterTotalIncomplete ? 'Known Published Chapters' : 'Published Chapters', value: chapterTotalIncomplete && chapters === 0 ? 'Unavailable' : count(chapters) },
+        ] as const,
+    };
+}
+
 // Canvas Drawing
 async function drawAuthorPoster(
     canvas: HTMLCanvasElement,
-    author: any,
-    authorBooks: Book[]
+    author: AuthorShareModalProps['author'],
+    { biography, badge, stats }: ReturnType<typeof getPosterText>,
 ) {
     const W = 1080;
     const H = 1350; // Premium 4:5 portrait aspect ratio for Instagram/Socials
@@ -126,72 +207,28 @@ async function drawAuthorPoster(
     canvas.height = H;
     const ctx = canvas.getContext('2d')!;
 
+    ctx.direction = 'ltr';
+    const nameDirection = posterDirection(author.name);
+
     // Load avatar first for background color extraction
-    const avatarImg = await loadImage(author.avatarUrl);
+    const avatarImg = await loadImage(typeof author.avatarUrl === "string" ? author.avatarUrl.trim() : undefined);
 
-    // ── 1. Background Generation ──
-    let bgImgSrc = avatarImg;
-    
-    // Try to get their first book cover for a more thematic background
-    if (authorBooks && authorBooks.length > 0 && authorBooks[0].coverUrl) {
-        const coverImg = await loadImage(authorBooks[0].coverUrl);
-        if (coverImg) {
-            bgImgSrc = coverImg;
-        }
-    }
-
-    if (bgImgSrc) {
-        // Draw the image scaled to cover the canvas (object-cover semantics)
-        const imgRatio = bgImgSrc.width / bgImgSrc.height;
-        const canvasRatio = W / H;
-        let drawW = W;
-        let drawH = H;
-        let drawX = 0;
-        let drawY = 0;
-
-        if (imgRatio > canvasRatio) {
-            drawW = H * imgRatio;
-            drawX = (W - drawW) / 2;
-        } else {
-            drawH = W / imgRatio;
-            drawY = (H - drawH) / 2;
-        }
-
-        // Apply a heavy cinematic blur
-        ctx.filter = 'blur(60px) brightness(0.6)';
-        // Scale up slightly to prevent blurred edges from bleeding white
-        ctx.drawImage(bgImgSrc, drawX - 100, drawY - 100, drawW + 200, drawH + 200);
-        ctx.filter = 'none';
-        
-        // Add a sleek dark/purple overlay to ensure the glass card pops
-        const overlayGrad = ctx.createLinearGradient(0, 0, W, H);
-        overlayGrad.addColorStop(0, 'rgba(46, 12, 58, 0.5)'); // deep wordweft purple
-        overlayGrad.addColorStop(1, 'rgba(10, 10, 26, 0.8)'); // very dark
-        ctx.fillStyle = overlayGrad;
-        ctx.fillRect(0, 0, W, H);
-    } else {
-        // Fallback if absolutely no image loaded
-        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-        bgGrad.addColorStop(0, '#2e0c3a');
-        bgGrad.addColorStop(1, '#0a0a1a'); 
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    // ── 2. Glassmorphism Card ──
+    // An editorial card: plain paper, restrained brown ink and the original portrait.
+    ctx.fillStyle = '#f3eadc';
+    ctx.fillRect(0, 0, W, H);
     const cardMargin = 50;
-    const cardW = W - (cardMargin * 2);
+    const cardW = W - cardMargin * 2;
     const footerH = 100;
-    const cardH = H - (cardMargin * 2) - footerH;
-    
+    const cardH = H - cardMargin * 2 - footerH;
+
     ctx.save();
     roundRect(ctx, cardMargin, cardMargin, cardW, cardH, 40);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fillStyle = '#fbf7ef';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.strokeStyle = '#cdb9a7';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.clip(); // Clip all content to within the glass card
+    ctx.clip();
 
     let currentY = cardMargin + 80;
 
@@ -204,15 +241,33 @@ async function drawAuthorPoster(
         ctx.arc(W / 2, currentY + avatarRadius, avatarRadius, 0, Math.PI * 2);
         ctx.closePath();
         ctx.clip();
-        ctx.drawImage(avatarImg, W / 2 - avatarRadius, currentY, avatarRadius * 2, avatarRadius * 2);
+        const cropSize = Math.min(avatarImg.naturalWidth, avatarImg.naturalHeight);
+        const cropLeft = (avatarImg.naturalWidth - cropSize) / 2;
+        const cropTop = (avatarImg.naturalHeight - cropSize) / 2;
+        ctx.drawImage(avatarImg, cropLeft, cropTop, cropSize, cropSize,
+            W / 2 - avatarRadius, currentY, avatarRadius * 2, avatarRadius * 2);
         ctx.restore();
         
         // Avatar glowing ring
         ctx.beginPath();
         ctx.arc(W / 2, currentY + avatarRadius, avatarRadius + 4, 0, Math.PI * 2);
-        ctx.strokeStyle = '#a78bfa'; // Accent color
+        ctx.strokeStyle = '#825b43';
         ctx.lineWidth = 8;
         ctx.stroke();
+    } else {
+        const initials = author.name.trim().split(/\s+/u).slice(0, 2).map((name: string) => posterCharacters(name)[0] || '').join('').toLocaleUpperCase() || 'WW';
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(W / 2, currentY + avatarRadius, avatarRadius, 0, Math.PI * 2);
+        ctx.fillStyle = '#eaddce';
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 76px "Inter", sans-serif';
+        ctx.fillStyle = '#4d3327';
+        ctx.direction = nameDirection;
+        ctx.fillText(initials, W / 2, currentY + avatarRadius, avatarRadius * 1.6);
+        ctx.restore();
     }
     currentY += avatarRadius * 2 + 50;
 
@@ -220,23 +275,31 @@ async function drawAuthorPoster(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.font = 'bold 54px "Inter", sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(author.name, W / 2, currentY);
+    ctx.fillStyle = '#2f2118';
+    ctx.direction = nameDirection;
+    ctx.fillText(fitPosterName(ctx, author.name, cardW - 120), W / 2, currentY, cardW - 120);
+    ctx.direction = 'ltr';
     currentY += 70;
     
     ctx.font = 'bold 24px "Inter", sans-serif';
-    ctx.fillStyle = '#a78bfa';
-    ctx.fillText('WORDWEFT AUTHOR', W / 2, currentY);
+    ctx.fillStyle = '#70472f';
+    ctx.fillText(badge, W / 2, currentY);
     currentY += 80;
 
     // ── 5. Bio ──
-    if (author.bio) {
+    if (biography.trim()) {
         ctx.font = '28px "Inter", sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        const bioLines = wrapText(ctx, author.bio, cardW - 160);
+        ctx.fillStyle = '#5c4737';
+        const bioLines = biography.split('\n').flatMap(paragraph => {
+            const direction = posterDirection(paragraph);
+            ctx.direction = direction;
+            const lines = wrapText(ctx, paragraph, cardW - 160);
+            return (lines.length ? lines : ['']).map(text => ({ text, direction }));
+        });
         
-        bioLines.slice(0, 3).forEach(line => {
-            ctx.fillText(line, W / 2, currentY);
+        bioLines.slice(0, 3).forEach(({ text, direction }) => {
+            ctx.direction = direction;
+            ctx.fillText(text, W / 2, currentY);
             currentY += 40;
         });
         if (bioLines.length > 3) {
@@ -244,6 +307,7 @@ async function drawAuthorPoster(
             currentY += 40;
         }
         currentY += 40;
+        ctx.direction = 'ltr';
     }
 
     // ── 6. Asymmetrical Premium Stats Layout ──
@@ -251,14 +315,8 @@ async function drawAuthorPoster(
     const statBoxW = (cardW - 120 - gridSpacing) / 2; // half width
     const fullBoxW = cardW - 120; // full width
     const statBoxH = 130;
+    currentY = Math.min(currentY, cardMargin + cardH - statBoxH * 3 - gridSpacing * 2 - 18);
     
-    // Background glowing orb behind stats
-    const glowGrad = ctx.createRadialGradient(W/2, currentY + 150, 0, W/2, currentY + 150, 400);
-    glowGrad.addColorStop(0, 'rgba(167, 139, 250, 0.15)'); // accent color glow
-    glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = glowGrad;
-    ctx.fillRect(0, currentY, W, 400);
-
     const startX = cardMargin + 60;
 
     // Helper to draw an exciting stat box
@@ -266,65 +324,26 @@ async function drawAuthorPoster(
         // Box background
         roundRect(ctx, x, y, w, h, 24);
         
-        const boxGrad = ctx.createLinearGradient(x, y, x + w, y + h);
-        if (isAccent) {
-            boxGrad.addColorStop(0, 'rgba(167, 139, 250, 0.2)');
-            boxGrad.addColorStop(1, 'rgba(167, 139, 250, 0.05)');
-        } else {
-            boxGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-            boxGrad.addColorStop(1, 'rgba(255, 255, 255, 0.02)');
-        }
-        ctx.fillStyle = boxGrad;
+        ctx.fillStyle = isAccent ? '#604130' : '#f1e8da';
         ctx.fill();
-        
-        // Box border
-        ctx.strokeStyle = isAccent ? 'rgba(167, 139, 250, 0.5)' : 'rgba(255, 255, 255, 0.15)';
+        ctx.strokeStyle = isAccent ? '#604130' : '#d7c5b2';
         ctx.lineWidth = 1;
         ctx.stroke();
-        
-        // Tech accent corner (top right)
-        ctx.beginPath();
-        ctx.moveTo(x + w - 30, y);
-        ctx.lineTo(x + w - 20, y);
-        ctx.arcTo(x + w, y, x + w, y + 20, 24);
-        ctx.lineTo(x + w, y + 30);
-        ctx.strokeStyle = isAccent ? '#a78bfa' : 'rgba(255,255,255,0.4)';
-        ctx.lineWidth = 3;
-        ctx.stroke();
 
-        // Text
         ctx.textAlign = 'center';
-        
-        // Value with glow if accent
-        if (isAccent) {
-            ctx.shadowColor = '#a78bfa';
-            ctx.shadowBlur = 15;
-        }
         ctx.font = 'bold 46px "Inter", sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(val, x + w / 2, y + 25);
-        ctx.shadowBlur = 0; // reset shadow
-        
+        ctx.fillStyle = isAccent ? '#ffffff' : '#2f2118';
+        ctx.fillText(val, x + w / 2, y + 25, w - 32);
+
         ctx.font = '600 18px "Inter", sans-serif';
-        ctx.fillStyle = isAccent ? '#e9d5ff' : '#a0a0c0';
+        ctx.fillStyle = isAccent ? '#f5e8da' : '#624735';
         ctx.fillText(label.toUpperCase(), x + w / 2, y + 85);
     };
 
-    // Box 1: Full width top (Total Reads)
-    const totalReads = authorBooks.reduce((acc, b) => acc + b.viewCount, 0).toLocaleString();
-    drawStatBox(startX, currentY, fullBoxW, statBoxH, totalReads, 'Total Reads', true);
-    
-    // Box 2: Half width left (Published Works)
-    const publishedWorks = authorBooks.length.toString();
-    drawStatBox(startX, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, publishedWorks, 'Published Works');
-    
-    // Box 3: Half width right (Followers)
-    const followers = (author.stats?.followers || author.followersCount || 0).toLocaleString();
-    drawStatBox(startX + statBoxW + gridSpacing, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, followers, 'Followers');
-    
-    // Box 4: Full width bottom (Words Read)
-    const wordsRead = (author.stats?.totalWordsRead || 0).toLocaleString();
-    drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, wordsRead, 'Words Read');
+    drawStatBox(startX, currentY, fullBoxW, statBoxH, stats[0].value, stats[0].label, true);
+    drawStatBox(startX, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, stats[1].value, stats[1].label);
+    drawStatBox(startX + statBoxW + gridSpacing, currentY + statBoxH + gridSpacing, statBoxW, statBoxH, stats[2].value, stats[2].label);
+    drawStatBox(startX, currentY + (statBoxH + gridSpacing) * 2, fullBoxW, statBoxH, stats[3].value, stats[3].label);
 
     ctx.restore(); // End glass card clip
 
@@ -334,57 +353,237 @@ async function drawAuthorPoster(
     ctx.beginPath();
     ctx.moveTo(60, footerY);
     ctx.lineTo(W - 60, footerY);
-    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.strokeStyle = '#cdb9a7';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.font = 'bold 28px "Inter", sans-serif';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#2f2118';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('WORDWEFT', 60, footerY + footerH / 2);
 
     ctx.font = '300 22px "Inter", sans-serif';
     ctx.fillStyle = '#a0a0c0';
+    ctx.fillStyle = '#5c4737';
     ctx.textAlign = 'right';
     ctx.fillText('wordweftstudio.com', W - 60, footerY + footerH / 2);
 }
 
 export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
+    dialogId,
     isOpen,
     onClose,
-    author,
+    author: suppliedAuthor,
     authorBooks,
+    authorBooksStatus = 'ready',
+    authorBooksIncomplete = false,
+    authorBooksPartialRetry,
+    onRetryAuthorBooks,
     url,
 }) => {
-    const [isGenerating, setIsGenerating] = useState(false);
+    const author = useMemo(() => {
+        const name = (typeof suppliedAuthor.name === 'string' && decodeDisplayEntities(suppliedAuthor.name).trim()) || 'Unnamed author';
+        return name === suppliedAuthor.name ? suppliedAuthor : { ...suppliedAuthor, name };
+    }, [suppliedAuthor]);
+    const [cardDownloadMessage, setCardDownloadMessage] = useState<'requested' | 'error' | null>(null);
     const [copied, setCopied] = useState(false);
-    const [copyError, setCopyError] = useState('');
+    const [copyError, setCopyError] = useState<'' | 'selected' | 'manual'>('');
+    const copyAttempt = useRef(0);
+    const copyingRef = useRef(false);
+    const [copying, setCopying] = useState(false);
+    const [nativeShareError, setNativeShareError] = useState(false);
+    const nativeShareAttempt = useRef(0);
+    const nativeShareInFlight = useRef(false);
+    const [nativeSharePending, setNativeSharePending] = useState(false);
     const [activeTab, setActiveTab] = useState<'quick' | 'card'>('quick');
+    const [stackShareTabs, setStackShareTabs] = useState(false);
+    useEffect(() => {
+        const layout = window.matchMedia('(max-width: 200px)');
+        const syncLayout = () => setStackShareTabs(layout.matches);
+        syncLayout();
+        layout.addEventListener('change', syncLayout);
+        return () => layout.removeEventListener('change', syncLayout);
+    }, []);
+    const sharePanelRef = useRef<HTMLDivElement>(null);
+    const copyLinkButton = useRef<HTMLButtonElement>(null);
+    const copyLinkReceipt = useRef<HTMLSpanElement>(null);
+    const publicLinkInput = useRef<HTMLInputElement>(null);
+    const copyLinkError = useRef<HTMLParagraphElement>(null);
+    const cardDownloadNotice = useRef<HTMLParagraphElement>(null);
+    const deviceShareButton = useRef<HTMLButtonElement>(null);
+    const deviceShareError = useRef<HTMLParagraphElement>(null);
+    useLayoutEffect(() => {
+        const panel = sharePanelRef.current;
+        const button = deviceShareButton.current;
+        const notice = deviceShareError.current;
+        if (!isOpen || activeTab !== 'quick' || !nativeShareError || !panel || !button || !notice || document.activeElement !== button) return;
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const bottom = top + panel.clientHeight;
+        const buttonTop = button.getBoundingClientRect().top;
+        const noticeEnd = notice.getBoundingClientRect().bottom;
+        const shift = buttonTop < top + 4 || noticeEnd - buttonTop > panel.clientHeight - 8
+            ? buttonTop - top - 4
+            : Math.max(0, noticeEnd - bottom + 4);
+        if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+    }, [activeTab, isOpen, nativeShareError]);
+    useLayoutEffect(() => {
+        const panel = sharePanelRef.current;
+        const field = publicLinkInput.current;
+        const instructions = copyLinkError.current;
+        if (!isOpen || activeTab !== 'quick' || !copyError || !panel || !field || !instructions || document.activeElement !== field) return;
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const bottom = top + panel.clientHeight;
+        const fieldTop = field.getBoundingClientRect().top;
+        const instructionsEnd = instructions.getBoundingClientRect().bottom;
+        const shift = fieldTop < top + 4 || instructionsEnd - fieldTop > panel.clientHeight - 8
+            ? fieldTop - top - 4
+            : Math.max(0, instructionsEnd - bottom + 4);
+        if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+    }, [activeTab, copyError, isOpen]);
+    useLayoutEffect(() => {
+        const panel = sharePanelRef.current;
+        const receipt = copyLinkReceipt.current;
+        const button = copyLinkButton.current;
+        if (!isOpen || activeTab !== 'quick' || (!copied && !copying) || !panel || !receipt || document.activeElement !== button) return;
+        const bottom = panel.getBoundingClientRect().bottom - 4;
+        const offset = receipt.getBoundingClientRect().bottom - bottom;
+        if (offset > 0) panel.scrollBy({ top: offset, behavior: 'instant' });
+    }, [activeTab, copied, copying, isOpen]);
+    useLayoutEffect(() => {
+        if (isOpen && sharePanelRef.current) sharePanelRef.current.scrollTop = 0;
+    }, [activeTab, isOpen]);
+    const [cardStatus, setCardStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [cardAttempt, setCardAttempt] = useState(0);
+    const retryCardFocus = useRef(false);
+    const cardIntroRef = useRef<HTMLParagraphElement>(null);
+    const bookListRetryButton = useRef<HTMLButtonElement>(null);
+    const cardRetryButton = useRef<HTMLButtonElement>(null);
+    const cardDownloadButton = useRef<HTMLButtonElement>(null);
+    useLayoutEffect(() => {
+        if (!isOpen || activeTab !== 'card') { retryCardFocus.current = false; return; }
+        if (!retryCardFocus.current || authorBooksStatus === 'loading' || authorBooksPartialRetry === 'checking'
+            || (authorBooksStatus === 'ready' && cardStatus === 'loading')) return;
+        retryCardFocus.current = false;
+        if (document.activeElement !== cardIntroRef.current) return;
+        const next = authorBooksStatus === 'error' || (cardStatus === 'ready' && authorBooksIncomplete) ? bookListRetryButton.current
+            : cardStatus === 'error' ? cardRetryButton.current : cardDownloadButton.current;
+        next?.focus();
+    }, [activeTab, authorBooksIncomplete, authorBooksStatus, authorBooksPartialRetry, cardStatus, isOpen]);
+    const preserveCardRetryFocus = (event: React.MouseEvent<HTMLButtonElement>) => {
+        retryCardFocus.current = event.detail === 0 && document.activeElement === event.currentTarget;
+        if (!retryCardFocus.current) return;
+        const intro = cardIntroRef.current;
+        intro?.focus({ preventScroll: true });
+        requestAnimationFrame(() => {
+            if (intro && document.activeElement === intro) intro.scrollIntoView({ block: 'center', behavior: 'instant' });
+        });
+    };
+    const retryAuthorBooks = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (authorBooksPartialRetry === 'checking') return;
+        preserveCardRetryFocus(event);
+        if (!authorBooksIncomplete) setCardStatus('loading');
+        onRetryAuthorBooks?.();
+    };
+
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const publicUrl = url || authorShareUrl(author.id);
-    useEffect(() => { if (isOpen) { setCopied(false); setCopyError(''); } }, [isOpen]);
+    const publicCardBooks = useMemo(() => authorBooks.filter(book =>
+        isPublicBook(book) && publicChapters(book).length > 0), [authorBooks]);
+    const posterText = useMemo(() => getPosterText(author, publicCardBooks, authorBooksIncomplete), [author, publicCardBooks, authorBooksIncomplete]);
+    useEffect(() => {
+        if (isOpen) { setCopied(false); setCopyError(''); setCopying(false); }
+        return () => { copyAttempt.current += 1; copyingRef.current = false; };
+    }, [isOpen, publicUrl]);
+    useEffect(() => {
+        if (isOpen) { setNativeShareError(false); setNativeSharePending(false); }
+        return () => { nativeShareAttempt.current += 1; nativeShareInFlight.current = false; };
+    }, [isOpen, publicUrl]);
 
     const shareTitle = `${author.name} on WordWeft`;
-    const shareText = `Discover ${author.name}'s stories on WordWeft!`;
-
-    const drawPoster = useCallback(async () => {
-        if (!canvasRef.current || activeTab !== 'card') return;
-        await drawAuthorPoster(canvasRef.current, author, authorBooks);
-    }, [author, authorBooks, activeTab]);
+    const shareText = publicCardBooks.length > 0
+        ? `Discover ${author.name}'s stories on WordWeft!`
+        : `View ${author.name}'s profile on WordWeft.`;
 
     useEffect(() => {
-        if (isOpen && activeTab === 'card') drawPoster();
-    }, [isOpen, drawPoster, activeTab]);
+        const canvas = canvasRef.current;
+        setCardStatus('loading');
+        setCardDownloadMessage(null);
+        if (!isOpen || activeTab !== 'card' || !canvas || authorBooksStatus !== 'ready') return;
+        let active = true;
+        const draftCanvas = document.createElement('canvas');
+        drawAuthorPoster(draftCanvas, author, posterText).then(() => {
+            if (!active) return;
+            canvas.width = draftCanvas.width;
+            canvas.height = draftCanvas.height;
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Card preview unavailable');
+            context.drawImage(draftCanvas, 0, 0);
+            setCardStatus('ready');
+        }).catch(() => { if (active) setCardStatus('error'); });
+        return () => { active = false; };
+    }, [isOpen, activeTab, author, posterText, cardAttempt, authorBooksStatus]);
 
     const dialogRef = useDialog(isOpen, onClose);
+    const backdropPress = useRef(false);
+    const tabId = useId();
+    const shareTabButtons = useRef<Record<'quick' | 'card', HTMLButtonElement | null>>({ quick: null, card: null });
+    const handleShareTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const verticalArrow = stackShareTabs && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+        if (!verticalArrow && !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 'quick' : event.key === 'End' ? 'card' : activeTab === 'card' ? 'quick' : 'card';
+        setActiveTab(next);
+        shareTabButtons.current[next]?.focus();
+    };
+
+    useLayoutEffect(() => {
+        const panel = sharePanelRef.current;
+        const button = cardDownloadButton.current;
+        const notice = cardDownloadNotice.current;
+        if (!isOpen || activeTab !== 'card' || !cardDownloadMessage || !panel || !button || !notice) return;
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const buttonTop = button.getBoundingClientRect().top;
+        const noticeEnd = notice.getBoundingClientRect().bottom;
+        const shift = buttonTop < top + 4 || noticeEnd - buttonTop > panel.clientHeight - 8
+            ? buttonTop - top - 4
+            : Math.max(0, noticeEnd - (top + panel.clientHeight) + 4);
+        if (shift) panel.scrollBy({ top: shift, behavior: 'instant' });
+    }, [activeTab, cardDownloadMessage, isOpen]);
 
     if (!isOpen) return null;
 
-    const handleCopyLink = async () => {
+    const handleCopyLink = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (copyingRef.current) return;
+        copyingRef.current = true;
+        setCopying(true);
+        const trigger = event.currentTarget;
+        const attempt = ++copyAttempt.current;
         setCopyError('');
-        try { await navigator.clipboard.writeText(publicUrl); setCopied(true); }
-        catch { setCopyError('Your browser could not copy the link. Select the link below to copy it manually.'); }
+        try {
+            await navigator.clipboard.writeText(publicUrl);
+            if (attempt === copyAttempt.current) setCopied(true);
+        } catch {
+            if (attempt !== copyAttempt.current) return;
+            setCopied(false);
+            const publicLinkField = publicLinkInput.current;
+            const focused = document.activeElement;
+            if (trigger.isConnected && publicLinkField instanceof HTMLInputElement && publicLinkField.value === publicUrl
+                && (focused === trigger || focused === publicLinkField || focused === document.body)) {
+                publicLinkField.focus({ preventScroll: true });
+                publicLinkField.select();
+                publicLinkField.scrollIntoView({ block: 'center', behavior: 'instant' });
+                if (publicLinkField.selectionStart === 0 && publicLinkField.selectionEnd === publicUrl.length) {
+                    setCopyError('selected');
+                    return;
+                }
+            }
+            setCopyError('manual');
+        }
+        finally {
+            if (attempt === copyAttempt.current) { copyingRef.current = false; setCopying(false); }
+        }
     };
 
     const shareLinks = {
@@ -394,114 +593,127 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
         telegram: `https://t.me/share/url?url=${encodeURIComponent(publicUrl)}&text=${encodeURIComponent(shareText)}`
     };
 
-    const openLink = (link: string) => {
-        window.open(link, '_blank', 'noopener,noreferrer');
-    };
-
     const handleNativeShare = async () => {
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
-            } catch (e) {
-                console.log('Native share cancelled or failed', e);
-            }
-        }
-    };
-
-    const handleDownloadCanvas = async () => {
-        if (!canvasRef.current) return;
-        setIsGenerating(true);
+        if (!navigator.share || nativeShareInFlight.current) return;
+        nativeShareInFlight.current = true;
+        setNativeSharePending(true);
+        const attempt = ++nativeShareAttempt.current;
+        setNativeShareError(false);
         try {
-            const dataUrl = canvasRef.current.toDataURL('image/png');
-
-            if (navigator.canShare) {
-                try {
-                    const blob = await (await fetch(dataUrl)).blob();
-                    const file = new File([blob], `wordweft-author-${author.name.replace(/\s+/g, '-').toLowerCase()}.png`, { type: 'image/png' });
-                    if (navigator.canShare({ files: [file] })) {
-                        await navigator.share({ files: [file], title: shareTitle, text: shareText });
-                        setIsGenerating(false);
-                        return;
-                    }
-                } catch (e) {
-                    console.log('Web share not supported or cancelled', e);
-                }
-            }
-
-            const link = document.createElement('a');
-            link.download = `wordweft-author-${author.name.replace(/\s+/g, '-').toLowerCase()}.png`;
-            link.href = dataUrl;
-            link.click();
-        } catch (error) {
-            console.error('Error generating image:', error);
+            await navigator.share({ title: shareTitle, text: shareText, url: publicUrl });
+        } catch (failure) {
+            if (attempt !== nativeShareAttempt.current || (failure instanceof Error && failure.name === 'AbortError')) return;
+            setNativeShareError(true);
         } finally {
-            setIsGenerating(false);
+            if (attempt === nativeShareAttempt.current) {
+                nativeShareInFlight.current = false;
+                setNativeSharePending(false);
+            }
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300" onClick={onClose} ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${author.name}'s portfolio`}>
-            <div className="ww-author-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all" onClick={(e) => e.stopPropagation()}>
+    const handleDownloadCanvas = () => {
+        if (!canvasRef.current || cardStatus !== 'ready') return;
+        try {
+            const link = document.createElement('a');
+            const namePart = Array.from(author.name.normalize('NFKC')
+                .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]+/gu, ' ').trim().toLocaleLowerCase().replace(/\s+/gu, '-'))
+                .slice(0, 64).join('').replace(/^[.\-]+|[.\-]+$/g, '');
+            link.download = `wordweft-author-${namePart || 'profile'}.png`;
+            const png = canvasRef.current.toDataURL('image/png');
+            if (!png.startsWith('data:image/png;base64,') || png.length <= 'data:image/png;base64,'.length) throw new Error('No card image was exported');
+            link.href = png;
+            link.click();
+            setCardDownloadMessage('requested');
+        } catch {
+            setCardDownloadMessage('error');
+        }
+    };
+
+    return createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300"
+            onPointerDown={event => { backdropPress.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget; }}
+            onPointerUp={event => {
+                if (event.target !== event.currentTarget || document.elementFromPoint(event.clientX, event.clientY) !== event.currentTarget) {
+                    backdropPress.current = false;
+                }
+            }}
+            onPointerCancel={() => { backdropPress.current = false; }}
+            onClick={event => {
+                const dismiss = backdropPress.current && event.target === event.currentTarget;
+                backdropPress.current = false;
+                if (dismiss) onClose();
+            }}>
+            <div className="ww-author-share-dialog bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xl border border-white/20 dark:border-white/10 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col transform transition-all" ref={dialogRef} id={dialogId} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Share ${author.name}'s portfolio`} onClick={(e) => e.stopPropagation()}>
                 {/* Header */}
-                <div className="flex justify-between items-center p-6 pb-4 border-b border-gray-200/50 dark:border-dark-border/50">
-                    <h3 className="font-sans font-bold text-xl flex items-center gap-2 text-text-rich dark:text-dark-text-rich">
-                        <ShareIcon className="w-5 h-5 text-accent" />
+                <div className="ww-author-share-heading flex items-center justify-between gap-2 border-b border-gray-200/50 p-6 pb-4 dark:border-dark-border/50 max-[480px]:px-[12px] max-[480px]:py-[12px]">
+                    <h3 className="flex min-w-0 items-center gap-2 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich max-[480px]:gap-[8px]">
+                        <ShareIcon className="w-5 h-5 shrink-0 text-accent max-[480px]:size-[20px]" />
                         Share Profile
                     </h3>
-                    <button onClick={onClose} aria-label="Close share dialog" className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500">
-                        <XMarkIcon className="w-6 h-6" />
+                    <button onClick={onClose} aria-label="Close share dialog" className="inline-flex size-11 shrink-0 max-[480px]:size-[44px] items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-dark-surface-alt transition-colors text-gray-500 dark:text-dark-text-body focus-visible:outline focus-visible:outline-2">
+                        <XMarkIcon className="w-6 h-6 max-[480px]:size-[24px]" />
                     </button>
                 </div>
 
                 {/* Tabs */}
-                <div className="flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50">
-                    <button onClick={() => setActiveTab('quick')} className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'quick' ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
+                <div className="ww-author-share-tabs flex px-6 pt-2 border-b border-gray-200/50 dark:border-dark-border/50 max-[480px]:gap-[8px] max-[480px]:px-[12px]" role="tablist" aria-label="Profile sharing" aria-orientation={stackShareTabs ? "vertical" : undefined} onKeyDown={handleShareTabKey}>
+                    <button ref={element => { shareTabButtons.current.quick = element; }} id={`${tabId}-quick`} type="button" role="tab" aria-selected={activeTab === 'quick'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'quick' ? 0 : -1} onClick={() => setActiveTab('quick')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'quick' ? 'border-accent text-accent dark:border-[var(--ww-brand)] dark:text-[var(--ww-brand)]' : 'border-transparent text-[var(--ww-copy)] hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                         Quick Share
                     </button>
-                    <button onClick={() => setActiveTab('card')} className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'card' ? 'border-accent text-accent' : 'border-transparent text-gray-400 hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
+                    <button ref={element => { shareTabButtons.current.card = element; }} id={`${tabId}-card`} type="button" role="tab" aria-selected={activeTab === 'card'} aria-controls={`${tabId}-panel`} tabIndex={activeTab === 'card' ? 0 : -1} onClick={() => setActiveTab('card')} className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'card' ? 'border-accent text-accent dark:border-[var(--ww-brand)] dark:text-[var(--ww-brand)]' : 'border-transparent text-[var(--ww-copy)] hover:text-text-rich dark:hover:text-dark-text-rich'}`}>
                         Portfolio Card
                     </button>
                 </div>
 
                 {/* Content */}
-                <div className="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar">
+                <div ref={sharePanelRef} id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${activeTab}`} className="p-6 overflow-y-auto max-h-[70vh] custom-scrollbar max-[480px]:px-[12px]">
                     {/* ========== QUICK SHARE TAB ========== */}
                     {activeTab === 'quick' && (
                         <div className="animate-fade-in flex flex-col gap-6">
-                            <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl">
-                                <img src={author.avatarUrl} className="w-16 h-16 object-cover rounded-full shadow-sm" alt="Avatar" />
+                            <div className="flex items-center gap-4 bg-gray-50 dark:bg-dark-surface-alt p-4 rounded-2xl max-[480px]:gap-[8px] max-[480px]:p-[12px]">
+                                {typeof author.avatarUrl === "string" && author.avatarUrl.trim() && <span className="w-16 h-16 shrink-0 overflow-hidden rounded-full shadow-sm max-[480px]:size-[48px]" aria-hidden="true"><ResilientImage src={author.avatarUrl} alt="" fallbackLabel={author.name} className="w-full h-full object-cover" /></span>}
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-sans font-bold text-text-rich dark:text-dark-text-rich truncate">{author.name}</h4>
-                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1">WordWeft Author</p>
+                                    <h4 dir="auto" className="font-sans font-bold leading-tight text-text-rich dark:text-dark-text-rich [overflow-wrap:anywhere]">{author.name}</h4>
+                                    <p className="text-sm text-text-body dark:text-dark-text-body mt-1">{publicCardBooks.length > 0 ? 'WordWeft Author' : 'WordWeft profile'}</p>
                                 </div>
                             </div>
 
                             {typeof navigator !== 'undefined' && navigator.share && (
-                                <button onClick={handleNativeShare} className="w-full py-3.5 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-md flex items-center justify-center gap-2">
-                                    <ShareIcon className="w-5 h-5" /> Share via...
+                                <button ref={deviceShareButton} type="button" onClick={handleNativeShare} aria-describedby={nativeShareError ? `${tabId}-native-share-error` : undefined} aria-disabled={nativeSharePending || undefined} aria-busy={nativeSharePending || undefined} className="w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-colors hover:bg-primary flex items-center justify-center gap-2 max-[180px]:flex-col max-[180px]:gap-1 max-[180px]:px-1 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                                    <ShareIcon className="w-5 h-5 shrink-0" aria-hidden="true" /> {nativeSharePending ? 'Opening share options…' : 'Share via…'}
                                 </button>
                             )}
 
-                            <div className="ww-share-channels grid grid-cols-5 gap-3">
-                                <button onClick={() => openLink(shareLinks.twitter)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></button>
-                                <button onClick={() => openLink(shareLinks.facebook)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-[#1877F2] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><FacebookIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Facebook</span></button>
-                                <button onClick={() => openLink(shareLinks.whatsapp)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-[#25D366] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><WhatsAppIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">WhatsApp</span></button>
-                                <button onClick={() => openLink(shareLinks.telegram)} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-[#229ED9] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TelegramIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Telegram</span></button>
-                                <button onClick={() => setActiveTab('card')} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-gradient-to-tr from-[#f09433] via-[#e6683c] to-[#bc1888] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><InstagramIcon className="w-6 h-6"/></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Instagram</span></button>
+                            {nativeShareError && <p ref={deviceShareError} id={`${tabId}-native-share-error`} role="alert" className="[overflow-wrap:anywhere] rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-text-body dark:text-dark-text-body">Sharing didn’t open. You can copy the profile link below instead.</p>}
+
+                            <div className="ww-share-channels grid grid-cols-5 gap-3 max-[480px]:gap-x-[8px] max-[480px]:[&>a>div]:size-[44px] max-[480px]:[&>button>div]:size-[44px] max-[480px]:[&>a>div>svg]:size-[22px] max-[480px]:[&>button>div>svg]:size-[22px]">
+                                <a href={shareLinks.twitter} target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-black text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TwitterIcon className="w-5 h-5" /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">X</span></a>
+                                <a href={shareLinks.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-[#1877F2] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><FacebookIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Facebook</span></a>
+                                <a href={shareLinks.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-[#25D366] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><WhatsAppIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">WhatsApp</span></a>
+                                <a href={shareLinks.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram (opens in a new tab)" className="flex min-w-0 flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&>span]:max-w-full [&>span]:[overflow-wrap:anywhere]"><div className="w-12 h-12 bg-[#229ED9] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><TelegramIconSvg /></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Telegram</span></a>
+                                <button type="button" onClick={event => {
+                                    setActiveTab('card');
+                                    if (event.detail === 0 && document.activeElement === event.currentTarget) shareTabButtons.current.card?.focus();
+                                }} className="flex flex-col items-center gap-2 group"><div className="w-12 h-12 bg-gradient-to-tr from-[#f09433] via-[#e6683c] to-[#bc1888] text-white rounded-full flex items-center justify-center group-hover:-translate-y-1 transition-transform shadow-md"><InstagramIcon className="w-6 h-6"/></div><span className="text-[10px] font-semibold text-gray-600 dark:text-gray-400 group-hover:text-text-rich dark:group-hover:text-dark-text-rich transition-colors">Instagram card</span></button>
                             </div>
 
                             <hr className="border-gray-200 dark:border-dark-border" />
 
                             <div className="flex flex-col gap-2">
-                                <label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Profile Link</label>
+                                <label htmlFor={`${tabId}-public-link`} className="cursor-text text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-[var(--ww-muted)]">Profile Link</label>
                                 <div className="flex gap-2">
-                                    <input aria-label="Author link" readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
-                                    <button onClick={handleCopyLink} aria-label={copied ? 'Author link copied' : 'Copy author link'} className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success' : 'bg-accent text-white hover:bg-primary'}`}>
+                                    <input ref={publicLinkInput} id={`${tabId}-public-link`} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} readOnly value={publicUrl} onFocus={event => event.currentTarget.select()} onSelect={event => {
+                                        const field = event.currentTarget;
+                                        const selected = field.selectionStart === 0 && field.selectionEnd === field.value.length;
+                                        setCopyError(previous => previous ? selected ? 'selected' : 'manual' : previous);
+                                    }} onBlur={() => setCopyError(previous => previous === 'selected' ? 'manual' : previous)} className="min-w-0 flex-1 bg-gray-50 dark:bg-dark-surface-alt border border-gray-200 dark:border-dark-border rounded-xl px-4 py-3 text-sm text-text-body dark:text-dark-text-body" />
+                                    <button ref={copyLinkButton} onClick={handleCopyLink} aria-describedby={copyError ? `${tabId}-copy-error` : undefined} aria-busy={copying || undefined} aria-disabled={copying || undefined} aria-label={copying ? 'Copying author link' : copied ? 'Author link copied' : 'Copy author link'} className={`px-4 py-2 rounded-xl font-semibold flex items-center justify-center gap-2 transition-colors ${copied ? 'bg-success/10 text-success dark:bg-green-300/10 dark:text-green-300' : 'bg-accent text-white hover:bg-primary'}`}>
                                         {copied ? <CheckCircleIcon className="w-5 h-5" /> : <DocumentDuplicateIcon className="w-5 h-5" />}
                                     </button>
                                 </div>
-                                <span className="sr-only" role="status">{copied ? 'Author link copied' : ''}</span>
-                                {copyError && <p role="alert" className="text-sm text-text-body dark:text-dark-text-body">{copyError}</p>}
+                                <span ref={copyLinkReceipt} className={copying ? "text-sm text-text-body dark:text-dark-text-body" : copied ? "text-sm font-semibold text-success dark:text-green-300" : "sr-only"} role="status">{copying ? 'Copying author link…' : copied ? 'Author link copied' : ''}</span>
+                                {copyError && <p ref={copyLinkError} id={`${tabId}-copy-error`} role="alert" className="text-sm max-[180px]:text-xs text-text-body dark:text-dark-text-body [overflow-wrap:anywhere]">{copyError === 'selected' ? 'Link selected. Use your keyboard or copy menu to copy it.' : 'Your browser could not copy the link. Select the link to copy it manually.'}</p>}
                             </div>
                         </div>
                     )}
@@ -509,30 +721,112 @@ export const AuthorShareModal: React.FC<AuthorShareModalProps> = ({
                     {/* ========== PORTFOLIO CARD TAB ========== */}
                     {activeTab === 'card' && (
                         <div className="animate-fade-in flex flex-col items-center">
-                            <p className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
-                                Download a beautiful portfolio card.
+                            <p ref={cardIntroRef} id={`${tabId}-portfolio-story-note`} tabIndex={-1} className="text-center text-sm text-text-body dark:text-dark-text-body mb-4">
+                                {authorBooksStatus === 'ready' && authorBooksIncomplete
+                                    ? 'Some stories couldn’t be loaded. The card uses only the public stories WordWeft could check.'
+                                    : authorBooksStatus === 'ready' && publicCardBooks.length === 0
+                                    ? 'Download a profile card. There are no stories readers can open without signing in to include yet.'
+                                    : 'Download a portfolio card featuring stories readers can find without signing in.'}
                             </p>
 
+                            {authorBooksStatus === 'ready' && authorBooksIncomplete && <p id={`${tabId}-portfolio-partial-status`} role="status" className="mb-2 text-center text-sm">
+                                {authorBooksPartialRetry === 'checking' ? 'Checking for missing stories…'
+                                    : authorBooksPartialRetry === 'failed' ? 'Couldn’t load the missing stories. The card still shows the stories WordWeft checked.'
+                                    : authorBooksPartialRetry === 'incomplete' ? 'Some stories are still unavailable. You can still use the card.' : ''}
+                            </p>}
+                            {authorBooksStatus === 'ready' && authorBooksIncomplete && onRetryAuthorBooks &&
+                                <button type="button" ref={bookListRetryButton}
+                                    aria-describedby={`${tabId}-portfolio-story-note ${tabId}-portfolio-partial-status`}
+                                    aria-disabled={authorBooksPartialRetry === 'checking' || undefined} aria-busy={authorBooksPartialRetry === 'checking' || undefined}
+                                    className="min-h-11 mb-3 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 aria-disabled:cursor-wait"
+                                    onClick={retryAuthorBooks}>{authorBooksPartialRetry === 'checking' ? 'Checking stories…' : 'Retry stories'}</button>}
+                            {authorBooksStatus === 'loading' && <p role="status" className="mb-3 text-sm">Waiting for published stories before building the card…</p>}
+                            {authorBooksStatus === 'error' && <div className="mb-3 w-full text-sm">
+                                <p role="alert" id={`${tabId}-portfolio-stories-error`}>Published stories couldn’t be loaded. You can still share the profile link.</p>
+                                <div className="flex flex-wrap gap-x-4">
+                                    {onRetryAuthorBooks && <button type="button" ref={bookListRetryButton} aria-describedby={`${tabId}-portfolio-stories-error`} className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={retryAuthorBooks}>Retry stories</button>}
+                                    <button type="button" className="min-h-11 rounded font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                        setActiveTab('quick');
+                                        if (event.detail === 0) shareTabButtons.current.quick?.focus();
+                                    }}>Go to Quick Share</button>
+                                </div>
+                            </div>}
+                            {authorBooksStatus === 'ready' && cardStatus === 'error' && <p role="alert" className="mb-3 text-sm">The card image couldn’t load. You can still read it as text. <button ref={cardRetryButton} type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                preserveCardRetryFocus(event);
+                                setCardAttempt(value => value + 1);
+                            }}>Try again</button></p>}
                             {/* Canvas Preview */}
-                            <div className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
+                            {authorBooksStatus === 'ready' && <><div hidden={cardStatus === 'error'} className="w-full relative rounded-2xl overflow-hidden shadow-lg border border-gray-200 dark:border-dark-border aspect-[4/5] bg-gray-900">
+                                {cardStatus === 'loading' && <div role="status" className="absolute inset-0 z-10 flex items-center justify-center px-6 text-center text-sm font-semibold text-white">Preparing your portfolio card…</div>}
                                 <canvas
                                     ref={canvasRef}
+                                    role={cardStatus === "ready" ? "img" : undefined}
+                                    aria-label={cardStatus === "ready" ? `Downloadable WordWeft portfolio card for ${author.name}` : undefined}
+                                    aria-hidden={cardStatus !== "ready" || undefined}
                                     className="w-full h-full object-contain"
                                     style={{ display: 'block' }}
                                 />
                             </div>
 
-                            <button
+                            {cardStatus !== 'error' && <button
+                                ref={cardDownloadButton}
                                 onClick={handleDownloadCanvas}
-                                disabled={isGenerating}
-                                className="mt-6 w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-accent to-primary hover:from-accent/90 hover:to-primary/90 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 flex items-center justify-center gap-2"
+                                aria-describedby={cardDownloadMessage ? `${tabId}-portfolio-download-result` : undefined}
+                                disabled={cardStatus !== 'ready'}
+                                className="mt-6 w-full min-h-11 rounded-xl bg-accent px-4 py-3 font-semibold max-[180px]:px-0 max-[180px]:text-[10px] [overflow-wrap:anywhere] text-white transition-colors hover:bg-primary disabled:opacity-50 flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                {isGenerating ? 'Generating...' : 'Download Card'}
-                            </button>
+                                {cardStatus === 'loading' ? 'Preparing card…' : cardDownloadMessage === 'error' ? 'Retry card download' : 'Download Card'}
+                            </button>}
+                            {cardDownloadMessage === 'requested' && <p ref={cardDownloadNotice} id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-text-body dark:text-dark-text-body" role="status">Download requested. Check your browser’s downloads.</p>}
+                            {cardDownloadMessage === 'error' && <p ref={cardDownloadNotice} id={`${tabId}-portfolio-download-result`} className="mt-3 text-sm text-danger dark:text-red-300" role="alert">The card could not be downloaded. You can try again.</p>}
+                            <details className="mt-3 w-full rounded-lg border border-border px-3 max-[480px]:px-[10px] max-[180px]:!px-[3px] text-sm text-text-body dark:border-dark-border dark:text-dark-text-body" onKeyDown={event => {
+                                if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open || event.nativeEvent.isComposing
+                                    || event.nativeEvent.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                event.currentTarget.open = false;
+                                const summary = event.currentTarget.querySelector('summary');
+                                if (!summary) return;
+                                summary.focus({ preventScroll: true });
+                                const frame = sharePanelRef.current?.getBoundingClientRect();
+                                const bounds = summary.getBoundingClientRect();
+                                if (frame && (bounds.top < frame.top || bounds.bottom > frame.bottom)) {
+                                    summary.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                                }
+                            }}>
+                                <summary tabIndex={0} className="min-h-11 cursor-pointer py-3 font-semibold [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2" onClick={event => {
+                                    const summary = event.currentTarget;
+                                    requestAnimationFrame(() => {
+                                        const details = summary.closest('details');
+                                        const introduction = details?.querySelector(':scope > div > p');
+                                        const panel = sharePanelRef.current;
+                                        if (!details?.open || !introduction || !panel || !summary.isConnected) return;
+                                        const frame = panel.getBoundingClientRect();
+                                        const intro = introduction.getBoundingClientRect();
+                                        const summaryTop = summary.getBoundingClientRect().top;
+                                        const start = frame.top + panel.clientTop;
+                                        const end = start + panel.clientHeight;
+                                        if (intro.bottom > end) {
+                                            const shift = Math.min(intro.bottom - end + 6, Math.max(0, summaryTop - start - 6));
+                                            if (shift > 0) panel.scrollBy({ top: shift, behavior: 'instant' });
+                                        }
+                                    });
+                                }}>Read card as text</summary>
+                                <div className="space-y-2 pb-3 [overflow-wrap:anywhere]">
+                                    <p className="font-semibold"><bdi>{author.name}</bdi></p>
+                                    {posterText.biography && <p dir="auto" className="whitespace-pre-line">{posterText.biography}</p>}
+                                    <dl>
+                                        {posterText.stats.map(({ label, value }) => <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1" key={label}>
+                                            <dt>{label}</dt><dd>{value}</dd>
+                                        </div>)}
+                                    </dl>
+                                </div>
+                            </details></>}
                         </div>
                     )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };

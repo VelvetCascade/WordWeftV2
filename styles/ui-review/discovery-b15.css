@@ -1,0 +1,16 @@
+/* Results filters do not apply until a search has actually run. */
+.ww-app .search-results-page .v2-search-start + .search-results-tabs {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    /* Clearing a genre should not require tapping the exact 16px X icon. */
+    .ww-app .v2-browse-results .ww-library-filter button[aria-label^="Remove "][aria-label$=" filter"] {
+        display: inline-grid;
+        place-items: center;
+        min-width: 44px;
+        min-height: 44px;
+        border-radius: 50%;
+        background: var(--ww-paper);
+    }
+}

@@ -1,0 +1,7 @@
+/* On phones this is a chapter preview, not the whole chapter directory.
+   Keep View all chapters and the story-guide tabs within easier reach. */
+@media (max-width: 600px) {
+  html .ww-story-page.ww-story-v2 .ww-story-contents-scroll {
+    max-height: min(42dvh, 320px);
+  }
+}

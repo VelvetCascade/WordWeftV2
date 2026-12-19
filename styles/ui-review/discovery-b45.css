@@ -1,0 +1,4 @@
+/* A filled background alone is easy to miss during keyboard navigation. */
+.ww-app .v2-home-search .hero-search-item-active {
+    box-shadow: inset 0 0 0 2px var(--ww-brand);
+}

@@ -10,6 +10,7 @@ test('notification copy shows an actor only once for older messages', () => {
 test('notification copy preserves newer messages and missing actors', () => {
     assert.deepEqual(notificationCopy({ message: 'followed you.', metadata: { actorName: 'Mira' } }), { actor: 'Mira', message: 'followed you.' });
     assert.deepEqual(notificationCopy({ message: ' Your story is live. ', metadata: {} }), { actor: '', message: 'Your story is live.' });
+    assert.deepEqual(notificationCopy({ message: 42, metadata: { actorName: { name: 'Older sender' } } }), { actor: '', message: 'Notification details unavailable' });
 });
 
 test('notification copy does not remove a different name with the same prefix', () => {

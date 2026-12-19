@@ -1,0 +1,4 @@
+/* Use the dark theme's readable success color for completed reading goals. */
+.dark .ww-app .wv-challenge-card .wv-challenge-meta {
+    color: var(--ww-teal);
+}

@@ -1,0 +1,5 @@
+/* Keep the passage and comment context in view for long titles or pen names. */
+.ww-writer-v2 .ww-studio-comment header > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

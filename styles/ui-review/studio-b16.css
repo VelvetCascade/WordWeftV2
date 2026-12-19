@@ -1,0 +1,7 @@
+/* Distinguish the enabled publish action from keeping this release private. */
+.ww-writer-v2 .ww-release-dialog .ww-session-actions > button:nth-last-child(2):not(:disabled) {
+  background: #344e83;
+  border-color: #344e83;
+  color: #fff;
+  font-weight: 600;
+}

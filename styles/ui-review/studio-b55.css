@@ -1,0 +1,70 @@
+/* Keep the assistant's actions in view at short heights, including when
+   the user increases text size. Extra instructions scroll with the names. */
+@media (max-height: 420px) {
+  .ww-writer-v2 .ww-editor-smart-paste > div:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: start;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 10px 12px;
+    text-align: start;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:first-child > div {
+    display: none;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:first-child > h2 {
+    grid-area: 1 / 1;
+    align-self: center;
+    font-size: 1rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste button[aria-label="Close smart paste assistant"] {
+    position: static;
+    grid-area: 1 / 2;
+    width: 44px;
+    height: 44px;
+    padding: 8px;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:nth-child(2) {
+    min-height: 0;
+    max-height: none;
+    padding: 8px 12px;
+    gap: 16px;
+    overscroll-behavior: contain;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:nth-child(3) {
+    display: grid;
+    grid-template-columns: minmax(44px, max-content) minmax(0, 1fr);
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:nth-child(3) > button:only-child {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:nth-child(3) > button {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    line-height: 1.15;
+    font-size: min(0.875rem, 22px);
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .ww-editor-smart-paste > div:nth-child(3) > button > svg {
+    display: none;
+  }
+}

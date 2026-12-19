@@ -1,0 +1,5 @@
+/* Focused notifications should keep a visible frame inside the activity list. */
+.ww-app .account-v2-notifications .ww-notification-list .ww-notification-row:focus-visible {
+    outline: 3px solid var(--account-teal);
+    outline-offset: -3px;
+}

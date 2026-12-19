@@ -20,15 +20,19 @@
 .ww-search-scope{font-size:12px;line-height:1.6;padding:12px 20px;color:var(--ww-muted);border-bottom:1px solid var(--ww-line)}
 .ww-overlay-submit,.ww-recovery-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:7px;font-size:13px;color:var(--ww-brand);border:1px solid var(--ww-line);background:var(--ww-paper)}
 .ww-overlay-submit:disabled{opacity:.5}
+/* Keep page navigation behind the modal, including at the bottom edge. */
+.search-overlay-backdrop{max-height:none!important}
 .search-overlay-close-btn{min-width:44px;min-height:44px;padding:10px!important;flex-shrink:0}
 .search-overlay-input{min-width:0}
 .search-overlay-input-wrapper{gap:8px}
 .ww-search-recovery{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
 .search-overlay-empty>.ww-recovery-action{margin-top:12px}
-.wv-taste-dialog{max-height:85dvh!important;overflow:hidden}
-.wv-taste-panel{display:flex;flex-direction:column;max-height:85dvh}
+.wv-taste-dialog{max-height:85dvh!important;overflow-y:auto;overscroll-behavior:contain}
+.wv-taste-panel{display:flex;flex-direction:column}
 .wv-taste-header,.wv-taste-footer,.wv-taste-panel>.ww-genre-search{flex-shrink:0}
 .wv-taste-genres{overflow-y:auto;min-height:0;max-height:36dvh;margin-top:12px!important}
+/* An outside focus outline is clipped by the scrollable result list. */
+.ww-app .wv-hooks .wv-taste-genres > button:focus-visible { outline-offset: -3px; }
 .wv-taste-selected{display:flex;flex-wrap:wrap;gap:6px;max-height:90px;overflow:auto}
 .wv-taste-selected button{display:inline-flex;gap:7px;align-items:center;min-height:36px;padding:6px 9px;border:1px solid var(--ww-line);border-radius:6px;font-size:12px;color:var(--ww-brand)}
 .wv-taste-footer{margin-top:16px!important;padding-top:16px!important;padding-bottom:env(safe-area-inset-bottom)}
@@ -39,6 +43,7 @@
  .ww-app .ww-library-container>p{margin-bottom:12px;font-size:13px}
  .ww-app .ww-library-quick-genres{flex-wrap:nowrap;overflow:auto;padding-bottom:4px;white-space:nowrap}
  .ww-app .ww-library-quick-genres>*{flex-shrink:0}
+ .ww-app .ww-library-quick-genres>button{white-space:normal;text-align:start}
  .ww-app .v2-browse-layout{margin-top:12px}
  .ww-app .ww-library-search{padding:6px 8px!important}
  .ww-app .ww-library-search input{font-size:13px;min-width:0}
@@ -50,7 +55,7 @@
  .search-overlay-container{width:100%;max-height:calc(100dvh - 24px);overflow-y:auto}
  .search-overlay-input-wrapper{padding:10px!important;position:sticky;top:0;background:var(--ww-paper);z-index:1}
  .search-overlay-icon{width:18px;flex-shrink:0}
- .search-overlay-input{font-size:16px!important}
+ .search-overlay-input{min-block-size:44px;font-size:16px!important}
  .ww-overlay-submit{padding-inline:10px}
  .ww-search-scope{padding:10px 14px}
 }
@@ -89,7 +94,8 @@ html .ww-app .ww-library-search{grid-template-columns:24px minmax(0,1fr) auto}
 html .ww-app .ww-library-search>button{grid-column:auto;width:auto;margin-bottom:0}
 html .ww-app .v2-browse-filters .ww-genre-search{width:100%;height:44px;padding:10px 12px}
 html .ww-app .search-overlay-section-label{color:var(--ww-muted)}
-html .ww-app .search-overlay-rating{color:var(--ww-brand)}
+html .ww-app :is(.search-overlay-rating,.hero-search-item-rating){color:var(--ww-brand)}
+html .ww-app :is(.hero-search-group-label,.hero-search-item-meta){color:var(--ww-muted)}
 @media(max-width:760px){
  html .ww-app .ww-library-container{padding-top:18px!important}
  html .ww-app .ww-library-container>h1{font-size:27px!important}
@@ -117,3 +123,326 @@ html .ww-app .ww-library-page .ww-book-cover-wrap{max-height:280px}
 html .ww-app .ww-library-page .v2-browse-layout{margin-top:14px}
 @media(max-width:600px){html .ww-app .wv-hooks .wv-hook-excerpt-wrap{margin:0}html .ww-app .wv-hooks .wv-hook-header{margin-bottom:10px}}
 @media(min-width:761px){html .ww-app .ww-library-page .ww-book-cover-wrap{width:100%;height:280px;aspect-ratio:auto}}
+
+@media (max-width:600px), (pointer:coarse) {
+  /* Touch tablets also need full tap targets and one sheet-level scroll area. */
+  .ww-app .wv-hooks .wv-taste-dialog { overflow-y: auto; overscroll-behavior: contain; }
+  .ww-app .wv-hooks .wv-taste-panel { max-height: none; }
+  .ww-app .wv-hooks .wv-taste-header { position: sticky; top: 0; z-index: 1; background: var(--ww-paper); }
+  .wv-taste-selected { max-height: none; overflow: visible; }
+  .wv-taste-selected button { min-height: 44px; min-width: 44px; }
+}
+
+.search-book-card:focus-visible { outline: 2px solid var(--ww-brand); outline-offset: 3px; }
+.search-book-card:focus-visible .search-book-card-cover-overlay { opacity: 1; }
+
+.search-overlay-container .search-overlay-item-meta { color: var(--ww-muted); }
+
+@media (max-width: 480px) {
+  .search-overlay-input-wrapper {
+    flex-wrap: wrap;
+  }
+  .search-overlay-input-wrapper > .search-overlay-input {
+    flex: 1 1 120px;
+    min-width: min(120px, 100%);
+  }
+}
+
+@media (max-width: 245px) and (max-height: 460px) {
+  .ww-app .search-overlay-input-wrapper {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding-inline: 7px !important;
+  }
+
+  .ww-app .search-overlay-input-wrapper > .search-overlay-icon {
+    display: none;
+  }
+
+  .ww-app .search-overlay-input-wrapper > .search-overlay-input {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ww-app .search-overlay-input-wrapper > button {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 2px;
+  }
+
+  .ww-app .search-overlay-input-wrapper > [aria-label="Clear quick search"] {
+    grid-column: 1;
+  }
+
+  .ww-app .search-overlay-input-wrapper > .search-overlay-close-btn {
+    grid-column: 2;
+  }
+
+  .ww-app .search-overlay-input-wrapper > .ww-overlay-submit {
+    grid-column: 3;
+  }
+}
+
+/* Keep quick-search recovery buttons inside the dialog at high magnification. */
+@media (max-width: 180px) {
+  .ww-app .search-overlay-empty {
+    padding-inline: 6px;
+  }
+
+  .ww-app .search-overlay-empty > .ww-recovery-action {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Give the filter's genre query its own row when Clear would cover it. */
+@media (max-width: 175px) {
+  #browse-mobile-filters div:has(> input[aria-label="Search genres"]) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  #browse-mobile-filters input[aria-label="Search genres"] {
+    padding-inline: 6px;
+  }
+
+  #browse-mobile-filters button[aria-label="Clear genre search"] {
+    align-self: flex-end;
+    max-inline-size: 100%;
+  }
+}
+
+/* Let narrow Browse sort labels wrap between words, not down the middle. */
+@media (max-width:185px) {
+  #browse-mobile-filters [data-browse-sort-option] {
+    inline-size: 100%;
+    flex-direction: column;
+    gap: 2px;
+    padding-inline: 4px;
+    border-radius: 12px;
+  }
+
+  #browse-mobile-filters [data-browse-sort-option][aria-pressed="false"] > [aria-hidden="true"] {
+    display: none;
+  }
+}
+
+/* Keep the genre count and the action in the same visible footer. */
+@media (max-width:190px) {
+  .wv-taste-dialog .wv-taste-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-taste-dialog .wv-taste-footer > .wv-button {
+    inline-size: 100%;
+    min-inline-size: 0;
+    justify-content: center;
+    padding-inline: 6px;
+    text-align: center;
+  }
+}
+
+@media (max-width:190px) {
+  html .ww-app .wv-hooks .wv-hook-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wv-hooks .wv-hook-identity {
+    grid-column: 1;
+    grid-row: 2;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .wv-hooks .wv-hook-identity h2 {
+    font-size: clamp(15px, 12.5vw, 23px);
+  }
+}
+
+/* Keep Search guidance within the viewport when text reflows at high zoom. */
+@media (max-width:160px) {
+  .v2-search-heading > p:last-child {
+    font-size: clamp(12px, 10vw, 15px);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width:115px) {
+  .v2-search-heading > p:last-child {
+    margin-inline: -8px;
+  }
+}
+
+/* Put the mobile Browse filter trigger on a full row at high zoom. */
+@media (max-width: 185px) {
+  .v2-browse-results .ww-library-filter > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+
+  .v2-browse-results .ww-library-filter button[aria-haspopup="dialog"] {
+    inline-size: 100%;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding-inline: 1px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+
+  .v2-browse-results .ww-library-filter button[aria-haspopup="dialog"] > svg {
+    flex: none;
+  }
+}
+
+/* Keep the search retry control readable and easy to tap. */
+@media (max-width: 700px) {
+  .search-results-page .search-results-empty > .search-results-load-more-btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+@media (max-width: 185px) {
+  .search-results-page .search-results-empty > .search-results-load-more-btn {
+    inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (forced-colors: active) {
+  .wv-taste-genres > button[aria-pressed="true"] > bdi {
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+}
+
+/* Keep the retry for not-yet-loaded search matches inside its empty-state card. */
+@media (max-width: 220px) {
+  .ww-app .search-results-page .search-results-empty:has(.ww-search-retry-matches) {
+    padding-inline: 4px;
+  }
+
+  .ww-app .search-results-page .ww-search-recovery:has(.ww-search-retry-matches) {
+    inline-size: 100%;
+  }
+
+  .ww-app .search-results-page .ww-search-retry-matches {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Long suggested search terms should wrap instead of widening the results page. */
+.ww-app .search-results-page .ww-search-recovery {
+  max-inline-size: 100%;
+}
+
+.ww-app .search-results-page .ww-search-recovery-query {
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ww-app .search-results-page .ww-search-recovery-query > span {
+  min-inline-size: 0;
+}
+
+/* Keep the query and Close control available while recovery actions scroll. */
+@media (min-width: 761px) and (max-height: 420px) {
+  .ww-app .search-overlay-container {
+    overflow-y: auto;
+  }
+  .ww-app .search-overlay-container > .search-overlay-input-wrapper {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--ww-paper);
+  }
+  .ww-app .search-overlay-container > .search-overlay-results {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* Leave a full keyboard-focus target below the pinned genre-picker header at high zoom. */
+@media (min-width: 246px) and (max-height: 200px) {
+  html .ww-app .wv-hooks .wv-taste-header { align-items: start; gap: 8px; }
+  html .ww-app .wv-hooks .wv-taste-header .wv-eyebrow { display: none; }
+  html .ww-app .wv-hooks .wv-taste-header h2 { margin: 0; font-size: 20px; line-height: 1.15; }
+  html .ww-app .wv-hooks .wv-taste-header p:not(.wv-eyebrow) { margin: 0; line-height: 1.25; }
+}
+
+@media (max-width: 600px) {
+  .ww-catalog-grid .ww-book-info h3 > a {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+  }
+  .ww-catalog-grid .ww-book-info h3 > a > bdi {
+    min-inline-size: 0;
+  }
+}
+
+/* Keep the latest result message beside its control when vertical space is limited. */
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 240px) {
+  .search-results-page .search-results-load-more:has(> #search-page-result-count) {
+    flex-direction: row;
+    align-items: center;
+    gap: .75rem;
+  }
+
+  .search-results-page .search-results-load-more > #search-page-result-count {
+    min-inline-size: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .search-results-page .search-results-load-more:has(> #search-page-result-count) > button {
+    flex: none;
+  }
+}
+
+/* A two-row pinned form can cover the selected suggestion in a short phone window. */
+@media (min-width: 280px) and (max-width: 480px) and (max-height: 240px) {
+  .ww-app .search-overlay-input-wrapper {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 6px !important;
+  }
+
+  .ww-app .search-overlay-input-wrapper > .search-overlay-icon { display: none; }
+
+  .ww-app .search-overlay-input-wrapper > .search-overlay-input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .ww-app .search-overlay-input-wrapper > button {
+    flex-shrink: 0;
+    min-inline-size: 44px;
+  }
+
+  .ww-app .search-overlay-container > .search-overlay-results {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+}

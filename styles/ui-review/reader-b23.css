@@ -1,0 +1,16 @@
+/* A truncated book title alone doesn't say where the back control goes.
+   Keep the existing destination label visible above it on small phones. */
+@media (max-width: 360px) {
+  html .reader-experience.reader-v2 .reader-back-button small {
+    display: block;
+    color: var(--reader-ink);
+    font-size: 10px;
+    line-height: 1.25;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  html .reader-experience.reader-v2 .reader-back-button > span {
+    gap: 3px;
+  }
+}

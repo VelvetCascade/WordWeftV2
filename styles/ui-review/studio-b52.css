@@ -1,0 +1,8 @@
+/* Selected chips have a light blue surface in dark mode and need dark ink. */
+.dark .ww-story-details-dialog button:is([aria-pressed="true"], [aria-label^="Remove "]) {
+  color: var(--studio-surface) !important;
+}
+
+.dark .ww-story-details-dialog button[aria-label^="Remove "] > span {
+  color: inherit;
+}

@@ -1,0 +1,5 @@
+/* The author writes a synopsis in a multiline field. Keep its paragraph
+   breaks in Story Details while letting lines wrap naturally. */
+.ww-story-page.ww-story-v2 .ww-story-summary > p {
+  white-space: pre-line;
+}

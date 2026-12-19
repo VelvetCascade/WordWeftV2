@@ -10,7 +10,8 @@
   font-family: Rubik, sans-serif;
 }
 .dark .rte-toolkit { --tool-paper: var(--studio-surface, #202a39); --tool-ink: var(--studio-ink, #edf0f5); --tool-muted: var(--studio-muted, #a8b2c2); --tool-line: var(--studio-line, #344155); --tool-soft: var(--studio-canvas, #171e2a); --tool-accent: #aabde8; }
-.rte-toolkit .rte-toolbar-main { display: flex; align-items: center; gap: 6px; padding: 5px 8px; min-width: 0; }
+/* Anchor manuscript navigation panels to their buttons, not below expanded formatting tools. */
+.rte-toolkit .rte-toolbar-main { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 8px; min-width: 0; }
 .rte-toolkit .rte-toolbar-scroll-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
 .rte-toolkit .rte-toolbar-scroll { padding: 2px 26px 2px 0 !important; min-height: 44px !important; gap: 5px !important; scrollbar-width: thin !important; }
 .rte-toolkit .rte-toolbar-scroll::-webkit-scrollbar { display: block !important; height: 3px; }
@@ -38,6 +39,20 @@
 .rte-toolkit .rte-atmosphere-context > small { margin-left: auto; font-size: 10px; }
 .rte-toolkit .rte-footnote-context .rte-toolbar-btn { width: auto !important; flex-basis: auto !important; padding-inline: 10px; white-space: nowrap; }
 .rte-toolkit .rte-tool-panel { position: absolute; top: 100%; right: 0; z-index: 35; width: min(570px, 100%); max-height: min(460px, 65dvh); overflow: auto; padding: 16px; border: 1px solid var(--tool-line); border-radius: 0 0 8px 8px; background: var(--tool-paper); color: var(--tool-ink); box-shadow: 0 12px 24px #17203119; font-size: 12px; }
+/* The bottom Writing tools dock covers overflowing Outline rows on short screens. */
+@media (max-width: 980px) and (max-height: 480px) {
+  .rte-toolkit .rte-tool-panel[aria-label="Chapter outline"] {
+    max-height: min(65dvh, max(60px, calc(100dvh - 180px)));
+  }
+}
+/* Find should leave a manuscript viewport where the highlighted passage can be seen. */
+.rte-toolkit .rte-toolbar-main:has(.rte-tool-panel[aria-label="Find and replace"]) { flex-wrap: wrap; }
+.rte-toolkit .rte-toolbar-main:has(.rte-tool-panel[aria-label="Find and replace"]) .rte-toolbar-scroll-wrap { flex-basis: 0; }
+.rte-toolkit .rte-tool-panel[aria-label="Find and replace"] {
+  position: relative; inset: auto; order: 1;
+  flex: 0 0 100%; grid-column: 1 / -1; width: 100%;
+  max-height: min(340px, 43dvh); box-shadow: none;
+}
 .rte-tool-panel > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .rte-tool-panel button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 9px; border: 1px solid var(--tool-line); border-radius: 5px; white-space: nowrap; }
 .rte-tool-panel button:disabled { opacity: .45; }
@@ -58,6 +73,9 @@
 .rte-content .rte-find-match { background: #e3bd5838; border-bottom: 1px solid #ba8c38; }
 .rte-content .rte-find-current { background: #e3bd5870; outline: 1px solid #ba8c38; }
 .rte-entry-dialog form { display: grid; gap: 9px; }
+@media (max-height: 220px) {
+  .rte-mood-dialog.rte-link-entry-dialog { padding-block: 8px; }
+}
 .rte-entry-dialog form > label { color: var(--mood-ink); font-size: 13px; }
 .rte-entry-dialog input, .rte-entry-dialog textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--mood-line); border-radius: 6px; background: var(--mood-surface); color: var(--mood-ink); font-size: 14px; resize: vertical; }
 .rte-entry-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
@@ -71,7 +89,7 @@
   .rte-toolkit .rte-navigation-buttons button { width: 38px; padding: 0; }
   .rte-navigation-buttons button > span { display: none; }
   .rte-toolkit .rte-toolbar-pinned { gap: 0; padding-left: 2px; }
-  .rte-toolkit .rte-toolbar-pinned .rte-toolbar-btn { min-width: 36px !important; width: 36px !important; flex-basis: 36px !important; }
+  .rte-toolkit .rte-toolbar-pinned .rte-toolbar-btn { min-width: 44px !important; width: 44px !important; flex-basis: 44px !important; }
   .rte-toolkit .rte-more-trigger { padding-inline: 5px; }
   .rte-toolkit .rte-more-tools { gap: 12px; padding: 10px; }
   .rte-toolkit .rte-tool-panel { padding: 12px; }
@@ -80,8 +98,122 @@
   .rte-find-row input { min-width: 90px; }
   .rte-find-options { margin-left: 0; }
 }
+/* On the narrowest phones, widening history controls must not hide formatting. */
+@media (max-width: 340px) {
+    .rte-toolkit .rte-toolbar-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .rte-toolkit .rte-toolbar-scroll-wrap { grid-column: 1 / -1; }
+}
+
 @media (prefers-reduced-motion: reduce) { .rte-toolkit *, .rte-mood-dialog *, .rte-bubble-menu * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 .rte-content .pull-quote-text:has(> br.ProseMirror-trailingBreak:only-child)::before,
 .rte-content .pull-quote-cite:has(> br.ProseMirror-trailingBreak:only-child)::before { color:var(--studio-muted); pointer-events:none; float:left; height:0; font-style:italic; }
 .rte-content .pull-quote-text:has(> br.ProseMirror-trailingBreak:only-child)::before { content:'Write a quote…'; }
 .rte-content .pull-quote-cite:has(> br.ProseMirror-trailingBreak:only-child)::before { content:'Attribution (optional)'; }
+
+@media (pointer: coarse), (max-width: 760px) {
+    .rte-tool-panel > header button {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        flex-shrink: 0;
+    }
+
+    .rte-tool-panel .rte-find-options label {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+        cursor: pointer;
+    }
+
+    .rte-tool-panel .rte-find-row:has(> input[id$="-query"]) > button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .rte-toolkit .rte-toolbar-scroll-wrap:has(.rte-scroll-cue) .rte-toolbar-scroll {
+        padding-right: 45px !important;
+    }
+    .rte-toolkit .rte-scroll-cue {
+        width: 44px;
+        min-height: 44px;
+        bottom: 0;
+    }
+}
+
+@media (forced-colors: active) {
+    :is(.rte-toolkit .rte-toolbar-btn, .rte-bubble-menu > button)[aria-pressed="true"] { position: relative; }
+    :is(.rte-toolkit .rte-toolbar-btn, .rte-bubble-menu > button)[aria-pressed="true"]::before {
+        content: "";
+        position: absolute;
+        inset: 1px;
+        border: 2px solid Highlight;
+        border-radius: inherit;
+        pointer-events: none;
+    }
+}
+
+/* The floating selection toolbar needs the same touch targets as the main toolbar. */
+@media (pointer: coarse) {
+    .rte-bubble-menu > button {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+    }
+}
+
+/* Quick-format controls sit on a dark toolbar, even on the light site. */
+.ww-writer-v2 .ww-editor-paper .rte-bubble-menu > .rte-toolbar-btn:not(.rte-toolbar-btn-active) {
+    color: #efebe9;
+}
+
+/* Keep the focused footnote field and its correction visible in a short window. */
+@media (max-height: 300px) {
+    .rte-entry-dialog textarea[aria-invalid="true"] { height: 64px; }
+}
+
+/* Keep both actions reachable in the link and footnote dialogs at high zoom. */
+@media (max-width: 240px) {
+    .rte-entry-dialog form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rte-entry-dialog .rte-entry-actions {
+        flex-direction: column;
+    }
+
+    .rte-entry-dialog .rte-entry-actions button {
+        min-inline-size: 44px;
+        max-inline-size: 100%;
+        padding-inline: 4px;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* Long shortcut instructions should be readable without sideways scrolling. */
+@media (max-width: 430px) {
+    #rte-shortcuts-panel > span {
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.5;
+    }
+}
+
+/* Let keyboard and touch users reach the final shortcut on short screens. */
+@media (max-height: 820px) {
+    .rte-toolkit #rte-shortcuts-panel {
+        max-block-size: 20dvh;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+    }
+}
+
+/* Keep both tool lists scrollable on a short phone when shortcuts are open. */
+@media (max-width: 760px) and (max-height: 440px) {
+    .rte-toolkit:has(#rte-shortcuts-panel) .rte-more-tools {
+        max-height: 21dvh;
+    }
+}
+
+.rte-toolkit #rte-shortcuts-panel:focus-visible {
+    outline: 2px solid var(--tool-accent, currentColor);
+    outline-offset: -2px;
+}

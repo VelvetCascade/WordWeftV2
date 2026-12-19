@@ -1,0 +1,7 @@
+/* Distinguish an applied post-format filter from the default unfiltered view. */
+.ww-app .community-page .community-feed-heading select:has(option:checked:not([value=""])) {
+    border-color: var(--ww-brand) !important;
+    background-color: var(--ww-brand-soft) !important;
+    color: var(--ww-brand-strong);
+    font-weight: 600;
+}

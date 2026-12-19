@@ -1,0 +1,10 @@
+/* Readers choosing another book by this author should still be able to
+   see whether it is finished on phones. Give status its own short row. */
+@media (max-width: 767px) {
+  .ww-story-page.ww-story-v2 .ww-more-from-author .ww-book-meta .ww-book-status {
+    display: block !important;
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    font-weight: 600;
+  }
+}

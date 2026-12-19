@@ -1,8 +1,10 @@
 import { MAX_FAVORITE_GENRES } from './onboarding.ts';
 
+export const hookGenreKey = (value: string) => value.trim().normalize('NFC').toLowerCase();
+
 export function toggleTasteGenre(current: string[], genre: string, max = MAX_FAVORITE_GENRES): string[] {
-    const existing = current.findIndex(value => value.localeCompare(genre, undefined, { sensitivity: 'accent' }) === 0);
-    if (existing >= 0) return current.filter((_, index) => index !== existing);
+    const key = hookGenreKey(genre);
+    if (current.some(value => hookGenreKey(value) === key)) return current.filter(value => hookGenreKey(value) !== key);
     if (current.length >= max) return current;
     return [...current, genre];
 }

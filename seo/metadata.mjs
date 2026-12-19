@@ -1,23 +1,83 @@
 import { SITE_ORIGIN, SITE_NAME, DEFAULT_IMAGE, staticPages, landingPages } from './content.mjs';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+export const contentWarningLabels = Object.freeze({
+    VIOLENCE: 'Violence', GORE: 'Graphic injury or gore', STRONG_LANGUAGE: 'Strong language',
+    SEXUAL_CONTENT: 'Sexual content', ABUSE: 'Abuse or coercion', SELF_HARM: 'Self-harm',
+    SUBSTANCE_USE: 'Substance use', GRIEF: 'Grief or bereavement', DISCRIMINATION: 'Discrimination or hate',
+    FLASHING_IMAGES: 'Flashing images', OTHER: 'Other sensitive material',
+});
 export const plainText = value => String(value ?? '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, ' ').trim();
-export const excerpt = (value, max = 160) => { const text = plainText(value); return text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`; };
+// Route values remain untouched for API filters and navigation. Only the display label is decoded.
+export const catalogDisplayLabel = value =>
+    typeof value === 'string' ? publicTitleText(plainText(value.replaceAll('<', '&lt;')) || value) : '';
+const excerptSegments = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+export const excerpt = (value, max = 160) => {
+    const text = plainText(value);
+    if (text.length <= max) return text;
+    const budget = Math.max(0, max - 1);
+    let end = 0;
+    for (const { segment, index } of excerptSegments.segment(text)) {
+        const next = index + segment.length;
+        if (next > budget) break;
+        end = next;
+    }
+    return `${text.slice(0, end).replace(/\s+\S*$/, '')}…`;
+};
 export const safeImage = value => { if (typeof value !== 'string' || !value.trim()) return DEFAULT_IMAGE; try { const url = new URL(value, SITE_ORIGIN); return ['https:', 'http:'].includes(url.protocol) ? url.href : DEFAULT_IMAGE; } catch { return DEFAULT_IMAGE; } };
 export const serializeJson = data => JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 export const segment = value => encodeURIComponent(String(value));
 export const bookPath = id => `/book/${segment(id)}`;
 export const chapterPath = (bookId, chapterId) => `${bookPath(bookId)}/chapter/${segment(chapterId)}`;
 export const authorPath = id => `/author/${segment(id)}`;
+export const publicAuthorProfileName = (author, fallback = 'Author unavailable') =>
+    (typeof author?.name === 'string' ? publicTitleText(plainText(author.name.replaceAll('<', '&lt;'))).trim() : '') || fallback;
+export const catalogTextValues = values =>
+  (Array.isArray(values) ? values : [values]).filter(value => typeof value === 'string' && value.trim()).map(value => value.trim());
+const validCatalogStory = book => typeof book?.id === 'string' && Boolean(book.id.trim());
+export const hasIncompleteCatalogStories = books => Array.isArray(books) && books.some(book => !validCatalogStory(book));
+export const catalogStoryRows = books => {
+  if (!Array.isArray(books)) return [];
+  const seen = new Set();
+  return books.flatMap(book => {
+    if (!validCatalogStory(book)) return [];
+    const id = book.id.trim();
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [id === book.id ? book : { ...book, id }];
+  });
+};
 export const isPublicBook = book => book?.publicationStatus === 'published' && !book.isMature && [undefined, null, 'ALL_AGES', 'TEEN_13'].includes(book.ageRating);
-export const publicChapters = book => (book?.chapters || []).filter(ch => ch.status === 'published');
+export const publicChapters = book => (book?.chapters || []).filter(ch => ch?.status === 'published');
+// Older imported titles and labels can store punctuation as decimal or hexadecimal character references.
+const publicTitleText = title => title.replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (reference, digits) => {
+    const hexadecimal = digits[0].toLowerCase() === 'x';
+    const point = Number.parseInt(hexadecimal ? digits.slice(1) : digits, hexadecimal ? 16 : 10);
+    return point >= 0x20 && point <= 0x10ffff && !(point >= 0x7f && point <= 0x9f) && !(point >= 0xd800 && point <= 0xdfff)
+        ? String.fromCodePoint(point) : reference;
+});
+export const publicChapterTitle = (chapter, index) =>
+  typeof chapter?.title === 'string' && chapter.title.trim() ? publicTitleText(chapter.title) : `Chapter ${index + 1}`;
+
+export const publicBookTitle = book =>
+    typeof book?.title === 'string' && book.title.trim() ? publicTitleText(book.title) : 'Untitled story';
+
+export const publicBookAuthor = book => {
+    const name = typeof book?.author?.name === 'string' ? book.author.name.trim() : '';
+    if (!name) return null;
+    const id = [book.author.id, book.authorId].find(value => typeof value === 'string' && value.trim());
+    return { name, id: id?.trim() || null };
+};
 
 export function parseRoute(input) {
   try {
     const url = new URL(input, SITE_ORIGIN);
     const path = url.pathname.replace(/\/+$/, '') || '/';
-    const parts = path.split('/').slice(1).map(decodeURIComponent);
-    if (parts.some(p => /[\\/\u0000-\u001f]/.test(p))) return { kind: 'missing', path };
+    const rawParts = path.split('/').slice(1);
+    const parts = rawParts.map(decodeURIComponent);
+    // A genre or tag is a data value, not a route segment after decoding.
+    const singleCollection = rawParts.length === 2 && ['tag', 'genre'].includes(rawParts[0]);
+    if (parts.some((p, index) => /[\\\u0000-\u001f]/.test(p) || (p.includes('/') && !(singleCollection && index === 1)))) return { kind: 'missing', path };
     const rawPage = url.searchParams.get('page') || '1';
     const page = /^[1-9]\d{0,5}$/.test(rawPage) && Number(rawPage) <= 100000 ? Number(rawPage) : 0;
     if (staticPages[path]) return { kind: 'static', path };
@@ -35,6 +95,23 @@ export function parseRoute(input) {
 const breadcrumbs = items => ({ '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE_ORIGIN + path })) });
 const website = { '@type': 'WebSite', '@id': `${SITE_ORIGIN}/#website`, name: SITE_NAME, alternateName: 'WordWeft Studio', url: SITE_ORIGIN + '/' };
 
+// Browser tabs and Back history should distinguish the account screens
+// without revealing names, searches, drafts, or notification contents.
+const privatePanelTitles = new Map([
+    ['admin', 'Administration'], ['auth', 'Sign In or Create an Account'],
+    ['challenges', 'Reading Challenges'], ['community', 'Community'],
+    ['edit-profile', 'Account Settings'], ['events', 'Genre Events'],
+    ['feedback', 'Feedback'], ['hooks', 'Hook Feed'], ['library', 'Library'],
+    ['notifications', 'Notifications'], ['profile', 'Your Profile'],
+    ['reset-password', 'Reset Password'], ['search', 'Search Stories & Authors'],
+    ['write', 'Writing Studio'],
+]);
+function privatePanelTitle(path) {
+    const section = path.split('/')[1];
+    const title = privatePanelTitles.get(section);
+    return title ? `${title} | WordWeft` : 'Your WordWeft';
+}
+
 export function metadataFor(route, data = null) {
   // These two routes intentionally display the same public feature showcase.
   if (route.kind === 'static' && route.path === '/features') return metadataFor({ kind: 'static', path: '/' });
@@ -50,22 +127,27 @@ export function metadataFor(route, data = null) {
     ];
   } else if ((route.kind === 'book' || route.kind === 'chapter') && data) {
     const book = data;
-    const author = book.author || { name: 'WordWeft writer' };
-    title = `${book.title} by ${author.name} | WordWeft`;
-    description = excerpt(book.summary || book.description || `Read ${book.title} by ${author.name} on WordWeft.`);
+    const storyTitle = publicBookTitle(book);
+    const author = publicBookAuthor(book);
+    const authorSuffix = author ? ` by ${author.name}` : '';
+    title = `${storyTitle}${authorSuffix} | WordWeft`;
+    description = excerpt(book.summary || book.description || `Read ${storyTitle}${authorSuffix} on WordWeft.`);
     image = safeImage(book.coverUrl); type = 'book'; index = isPublicBook(book) && publicChapters(book).length > 0;
-    const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: book.title, description, url: SITE_ORIGIN + bookPath(book.id), image, author: { '@type': 'Person', name: author.name, url: SITE_ORIGIN + authorPath(author.id || book.authorId) }, genre: book.genres || [], keywords: (book.tags || []).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
-    const crumbs = [['Home', '/'], ['Stories', '/category'], [book.title, bookPath(book.id)]];
+    const entity = { '@type': 'Book', '@id': SITE_ORIGIN + bookPath(book.id) + '#book', name: storyTitle, description, url: SITE_ORIGIN + bookPath(book.id), image, ...(author ? { author: { '@type': 'Person', name: author.name, ...(author.id ? { url: SITE_ORIGIN + authorPath(author.id) } : {}) } } : {}), genre: catalogTextValues(book.genres), keywords: catalogTextValues(book.tags).join(', '), ...(book.publishedDate ? { datePublished: book.publishedDate } : {}) };
+    const crumbs = [['Home', '/'], ['Stories', '/category'], [storyTitle, bookPath(book.id)]];
     if (route.kind === 'chapter') {
-      const chapter = publicChapters(book).find(ch => ch.id === route.chapterId);
-      if (!chapter) return metadataFor({ kind: 'missing', path });
-      title = `${chapter.title} — ${book.title} | WordWeft`;
+      const chapters = publicChapters(book);
+      const index = chapters.findIndex(ch => ch.id === route.chapterId);
+      if (index < 0) return metadataFor({ kind: 'missing', path });
+      const chapter = chapters[index];
+      const chapterTitle = publicChapterTitle(chapter, index);
+      title = `${chapterTitle} — ${storyTitle} | WordWeft`;
       // Use the synopsis for snippets so chapter spoilers aren't used as the description.
-      description = excerpt(`Read ${chapter.title} from ${book.title} by ${author.name}. ${plainText(book.summary)}`);
+      description = excerpt(`Read ${chapterTitle} from ${storyTitle}${authorSuffix}. ${plainText(book.summary)}`);
       type = 'article';
       graph = [{
         '@type': 'Chapter',
-        name: chapter.title,
+        name: chapterTitle,
         url: SITE_ORIGIN + path,
         isPartOf: entity,
         author: entity.author,
@@ -73,25 +155,26 @@ export function metadataFor(route, data = null) {
         hasPart: { '@type': 'WebPageElement', cssSelector: '.reader-sign-in-gate', isAccessibleForFree: false },
         ...(chapter.wordCount > 0 ? { wordCount: chapter.wordCount } : {}),
       }];
-      crumbs.push([chapter.title, path]);
+      crumbs.push([chapterTitle, path]);
     } else graph = [entity];
     graph.push(breadcrumbs(crumbs));
   } else if (route.kind === 'author' && data) {
     const author = data.author || data;
-    title = `${author.name} — Stories & Author Profile | WordWeft`;
-    description = excerpt(author.bio || `Read published stories by ${author.name} on WordWeft.`);
+    const authorName = publicAuthorProfileName(author);
+    title = `${authorName} — Stories & Author Profile | WordWeft`;
+    description = excerpt(author.bio || `Read published stories by ${authorName} on WordWeft.`);
     image = safeImage(author.avatarUrl); type = 'profile';
     index = (data.books || []).some(isPublicBook);
-    graph = [{ '@type': 'ProfilePage', url: SITE_ORIGIN + path, mainEntity: { '@type': 'Person', name: author.name, description, url: SITE_ORIGIN + authorPath(author.id), image } }, breadcrumbs([['Home', '/'], [author.name, authorPath(author.id)]])];
+    graph = [{ '@type': 'ProfilePage', url: SITE_ORIGIN + path, mainEntity: { '@type': 'Person', name: authorName, description, url: SITE_ORIGIN + authorPath(author.id), image } }, breadcrumbs([['Home', '/'], [authorName, authorPath(author.id)]])];
   } else if (route.kind === 'catalog') {
-    const label = route.value || 'Original';
+    const label = catalogDisplayLabel(route.value) || 'Original';
     title = route.value ? `${label} Stories & Novels to Read Online | WordWeft` : route.path === '/home' ? 'Discover Stories & Independent Writers | WordWeft' : 'Browse Stories & Novels by Genre | WordWeft';
     description = route.filter === 'tag' ? `Explore published stories tagged ${label} on WordWeft. Browse book descriptions, meet their authors, and open a chapter to start reading.` : `Read ${label.toLowerCase()} stories online on WordWeft. Discover novels and fiction from independent writers and explore their published chapters.`;
     index = !!data?.books?.length;
-    graph = [{ '@type': 'CollectionPage', name: title, url: SITE_ORIGIN + path, mainEntity: { '@type': 'ItemList', itemListElement: (data?.books || []).map((book, i) => ({ '@type': 'ListItem', position: (route.page - 1) * 24 + i + 1, url: SITE_ORIGIN + bookPath(book.id), name: book.title })) } }, breadcrumbs([['Home', '/'], [route.value || 'Stories', route.path]])];
+    graph = [{ '@type': 'CollectionPage', name: title, url: SITE_ORIGIN + path, mainEntity: { '@type': 'ItemList', itemListElement: (data?.books || []).map((book, i) => ({ '@type': 'ListItem', position: (route.page - 1) * 24 + i + 1, url: SITE_ORIGIN + bookPath(book.id), name: publicBookTitle(book) })) } }, breadcrumbs([['Home', '/'], [catalogDisplayLabel(route.value) || 'Stories', route.path]])];
   } else {
     index = false;
-    title = route.kind === 'missing' ? 'Page Not Found | WordWeft' : route.path.startsWith('/search') ? 'Search Stories & Authors | WordWeft' : route.path.startsWith('/write') ? 'Writing Studio | WordWeft' : 'Your WordWeft';
+    title = route.kind === 'missing' ? 'Page Not Found | WordWeft' : privatePanelTitle(route.path);
     description = route.kind === 'missing' ? 'This page is unavailable. Explore published stories and writing tools on WordWeft.' : 'Sign in or explore WordWeft’s reading and writing community.';
   }
   if (['catalog', 'author'].includes(route.kind) && route.page > 1) { title = title.replace(' | WordWeft', ` — Page ${route.page} | WordWeft`); }

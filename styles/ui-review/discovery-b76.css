@@ -1,0 +1,4 @@
+/* Let a focused portfolio title show its full outline without changing idle cards. */
+.ww-app .account-v2-author .ww-account-story-grid .ww-book-info h3:has(> a:focus-visible) {
+    overflow: visible;
+}

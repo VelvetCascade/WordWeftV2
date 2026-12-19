@@ -1,0 +1,9 @@
+/* Keep chapter suffixes visible when deciding which drafts to release. */
+.ww-studio-dialog[aria-labelledby="publish-story-title"] label > span > strong {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ww-studio-dialog[aria-labelledby="publish-story-title"] label > input {
+  flex-shrink: 0;
+}

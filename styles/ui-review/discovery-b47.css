@@ -1,0 +1,10 @@
+/* After revealing a warning, keep the way to hide the post easy to find and use. */
+.ww-app .community-post .community-warning-toggle {
+    min-height: 44px;
+    max-width: 100%;
+    padding-inline: 10px;
+    border: 1px solid var(--ww-line);
+    border-radius: 6px;
+    background-color: var(--ww-brand-soft);
+    text-align: start;
+}

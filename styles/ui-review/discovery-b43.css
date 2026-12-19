@@ -1,0 +1,4 @@
+/* Keep the end-of-results status readable on the dark catalog canvas. */
+.dark .ww-app .v2-browse-results > div[aria-live="polite"] > p {
+    color: var(--ww-muted);
+}

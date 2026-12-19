@@ -1,0 +1,9 @@
+/* A small viewport can still have a keyboard. Do not leave a focused
+   paragraph discussion action invisible merely because it was not tapped. */
+@media (max-width: 720px) {
+  html .reader-experience.reader-v2 .reader-comment-block > .reader-comment-button:focus-visible {
+    opacity: 1 !important;
+    pointer-events: auto;
+    outline-offset: -2px;
+  }
+}

@@ -1,0 +1,56 @@
+@media (pointer: coarse) {
+    /* Keep the icon-only dismissal wide enough for a finger. */
+    .ww-app .account-v2-dialog button[aria-label="Close connections"] {
+        min-inline-size: 44px;
+        display: grid;
+        place-items: center;
+    }
+}
+
+/* Keep names readable when enlarged text leaves less space beside Follow. */
+@media (max-width: 480px) {
+    .ww-app .account-v2-dialog [aria-labelledby="connections-modal-title"] > div:first-child {
+        gap: 12px;
+        flex-shrink: 0;
+        padding: 12px 16px;
+    }
+
+    .ww-app .account-v2-dialog button[aria-label="Close connections"] {
+        width: 44px;
+        height: 44px;
+    }
+
+    .ww-app .account-v2-dialog button[aria-label="Close connections"] > svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    .ww-app .account-v2-dialog [aria-labelledby="connections-modal-title"] > div:nth-child(2) {
+        min-height: 0;
+        padding: 8px;
+    }
+
+    .ww-app .account-v2-dialog .ww-connection-row {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px 8px;
+    }
+
+    .ww-app .account-v2-dialog .ww-connection-profile {
+        flex: 1 1 9rem;
+        gap: 8px;
+    }
+
+    .ww-app .account-v2-dialog .ww-connection-profile > :first-child {
+        width: 44px;
+        height: 44px;
+    }
+
+    .ww-app .account-v2-dialog .ww-connection-row > button {
+        min-height: 44px;
+        max-width: 100%;
+        padding: 8px 12px;
+        margin-inline-start: auto;
+        overflow-wrap: anywhere;
+    }
+}

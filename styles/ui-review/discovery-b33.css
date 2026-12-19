@@ -1,0 +1,4 @@
+/* Required-field markers must remain visible on the dark application form. */
+html.dark .ww-app .fw-page .fw-form :is(.fw-field, .fw-sample-group) b {
+    color: var(--ww-brand);
+}

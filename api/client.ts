@@ -357,17 +357,47 @@ export async function updateUserProfile(userId: string, updatedData: Partial<Use
         headers: getHeaders(),
         body: JSON.stringify(updatedData)
     });
-    return mapBackendUserToFrontend(await handleResponse(response));
+    const profile = await handleResponse(response);
+    const updated = mapBackendUserToFrontend(profile);
+    if (updated.id !== userId) {
+        throw new Error('WordWeft didn’t confirm this profile save. Your changes are still in the form.');
+    }
+    if (typeof updatedData.name === 'string' && updated.name?.trim() !== updatedData.name.trim()) {
+        throw new Error('WordWeft didn’t confirm the new display name. The name you entered is still here.');
+    }
+    if (typeof updatedData.publicReadingStats === 'boolean' && profile?.publicReadingStats !== updatedData.publicReadingStats) {
+        throw new Error(updatedData.publicReadingStats
+            ? 'WordWeft didn’t confirm the visibility change. Your reading statistics may still be private.'
+            : 'WordWeft didn’t confirm the visibility change. Your reading statistics may still be visible on your public profile.');
+    }
+    if (Array.isArray(updatedData.favoriteGenres)) {
+        const genreKeys = (value: unknown): string[] | null =>
+            Array.isArray(value) && value.every(genre => typeof genre === 'string' && genre.trim())
+                ? [...new Set(value.map(genre => genre.trim().normalize('NFC').toLowerCase()))].sort()
+                : null;
+        const confirmed = genreKeys(profile?.favoriteGenres);
+        const requested = genreKeys(updatedData.favoriteGenres);
+        if (!confirmed || !requested || confirmed.length !== requested.length
+            || confirmed.some((genre, index) => genre !== requested[index])) {
+            throw new Error('WordWeft didn’t confirm your favorite genres. Your choices are still here.');
+        }
+    }
+    return updated;
 }
 
-export async function changePassword(userId: string, oldPassword_unused: string, newPassword_unused: string): Promise<User> {
+export async function changePassword(userId: string, oldPassword_unused: string, newPassword_unused: string): Promise<User | null> {
     const response = await fetch(`${API_BASE_URL}/users/me/password`, {
         method: 'PUT',
         headers: getHeaders(),
         body: JSON.stringify({ oldPassword: oldPassword_unused, newPassword: newPassword_unused })
     });
-    await handleResponse(response, { format: 'text' });
-    return (await getMe())!;
+    const receipt = await handleResponse(response, { format: 'text', allowEmpty: true });
+    if (typeof receipt !== 'string' || receipt.trim() !== 'Password updated successfully.') {
+        throw new ApiError('WordWeft couldn’t confirm the password change. Check whether the new password works in a separate session before trying again.', response.status, 'invalid_response');
+    }
+    // The acknowledgement is authoritative. A later profile read is optional
+    // and cannot turn a completed password change into a failed one.
+    return await getMe().catch(() => null);
 }
 
 export async function markWritingDemoSeen(): Promise<User> {
@@ -442,12 +472,14 @@ export async function getDiscoveryHero(): Promise<DiscoveryHeroGroups> {
     return handleResponse(response);
 }
 
+export type ListedBook = Book & { chapterListAvailable: boolean; chapterListIncomplete: boolean };
+
 export async function getBooks(filters: {
     sort?: 'most_read' | 'most_viewed' | 'recent_update' | 'new';
     genre?: string;
     page?: number;
     size?: number;
-}): Promise<{ content: Book[]; hasMore: boolean; totalElements: number; page: number }> {
+}): Promise<{ content: ListedBook[]; hasMore: boolean; totalElements: number; page: number }> {
     const params = new URLSearchParams();
     if (filters.sort) params.append('sort', filters.sort);
     if (filters.genre) params.append('genre', filters.genre);
@@ -455,19 +487,39 @@ export async function getBooks(filters: {
     params.append('size', String(filters.size ?? 12));
     const response = await fetch(`${API_BASE_URL}/books?${params.toString()}`, { headers: getHeaders() });
     const data = await handleResponse(response);
-    if (data && data.content) data.content = data.content.map(mapBackendBookToFrontend);
+    if (data && data.content) data.content = data.content.map((row: Book | null) => {
+        if (!row) return row;
+        const chapterListAvailable = Array.isArray(row.chapters);
+        return {
+            ...mapBackendBookToFrontend(chapterListAvailable ? row : { ...row, chapters: [] }),
+            chapterListAvailable,
+            chapterListIncomplete: chapterListAvailable && row.chapters.some(chapter =>
+                typeof chapter?.id !== 'string' || !chapter.id.trim()),
+        };
+    });
     return data;
 }
 
-export async function getHomeGenres(): Promise<Record<string, Book[]>> {
+export async function getHomeGenres(): Promise<{ shelves: Record<string, Book[]>; emptyShelves: string[]; incomplete: boolean }> {
     const response = await fetch(`${API_BASE_URL}/books/home-genres`, { headers: getHeaders() });
     const data = await handleResponse(response);
-    if (data) {
-        Object.keys(data).forEach(key => {
-            data[key] = data[key].map(mapBackendBookToFrontend);
-        });
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Genre shelves could not be loaded.');
+    let incomplete = false;
+    const valid: Array<[string, Book[]]> = [];
+    const emptyShelves: string[] = [];
+    for (const [name, value] of Object.entries(data)) {
+        if (!name.trim() || !Array.isArray(value)) { incomplete = true; continue; }
+        if (value.length === 0) emptyShelves.push(name);
+        const books: Book[] = [];
+        for (const item of value) {
+            if (!item || typeof item.id !== 'string' || !item.id.trim()) { incomplete = true; continue; }
+            if (item.chapters != null && !Array.isArray(item.chapters)) { incomplete = true; continue; }
+            books.push(mapBackendBookToFrontend(item));
+        }
+        valid.push([name, books]);
     }
-    return data;
+    if (incomplete && !emptyShelves.length && !valid.some(([, books]) => books.length)) throw new Error('Genre shelves could not be loaded.');
+    return { shelves: Object.fromEntries(valid), emptyShelves, incomplete };
 }
 
 export async function getBooksByGenre(genre: string, filters: {
@@ -485,25 +537,46 @@ export async function getBooksByGenre(genre: string, filters: {
     return data;
 }
 
-export async function getBookById(id: string): Promise<Book | null> {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/books/${id}`, {
+export async function getBookById(id: string): Promise<(Book & { chapterRosterIncomplete: boolean }) | null> {
+    const response = await fetchWithTimeout(`${API_BASE_URL}/books/${encodeURIComponent(id)}`, {
         headers: getHeaders(),
         cache: 'no-store',
     });
     if (response.status === 404) return null;
-    return mapBackendBookToFrontend(await handleResponse(response));
+    const payload = await handleResponse(response);
+    if (payload == null) return null;
+    const roster = Array.isArray(payload.chapters) ? payload.chapters : null;
+    const chapterRosterIncomplete = !roster || roster.some((row: unknown) => !row || typeof row !== 'object'
+        || !('id' in row) || typeof row.id !== 'string' || !row.id.trim());
+    return {
+        // A malformed chapter list shouldn't hide the otherwise readable story page.
+        ...mapBackendBookToFrontend({ ...payload, chapters: roster ?? [] }),
+        // Preserve the missing display value without changing access or legacy age gating.
+        ageRatingUnavailable: payload.ageRating == null && !(payload.isMature ?? payload.mature),
+        chapterRosterIncomplete,
+    };
 }
 
-export async function getAuthorById(id: string): Promise<Author | null> {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/users/${id}/profile`, { headers: getHeaders() });
+export async function getAuthorById(id: string, fresh = false): Promise<Author | null> {
+    const response = await fetchWithTimeout(`${API_BASE_URL}/users/${id}/profile`, { headers: getHeaders(), ...(fresh ? { cache: 'no-store' } : {}) });
     if (response.status === 404) return null;
     const data = await handleResponse(response);
     if (!data) return null;
 
+    const knownConnectionCount = (value: unknown): number | undefined => {
+        const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+        return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+    };
+
     // Map backend fields to the Author type (backend sends `username`, not `name`)
-    let safeJoinDate = data.joinDate;
-    if (Array.isArray(safeJoinDate)) {
-        safeJoinDate = new Date(safeJoinDate[0], safeJoinDate[1] - 1, safeJoinDate[2]).toISOString();
+    let safeJoinDate = typeof data.joinDate === 'string' ? data.joinDate : undefined;
+    if (Array.isArray(data.joinDate)) {
+        const [year, month, day] = data.joinDate;
+        if ([year, month, day].every(Number.isInteger) && year >= 1 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            const storedDate = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const parsed = new Date(storedDate + 'T00:00:00Z');
+            if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === storedDate) safeJoinDate = storedDate;
+        }
     }
 
     return {
@@ -516,12 +589,19 @@ export async function getAuthorById(id: string): Promise<Author | null> {
         joinDate: safeJoinDate,
         stats: data.stats || undefined,
         publicReadingStats: data.publicReadingStats === true,
-        publicShelves: (data.publicShelves || []).map((shelf: any) => ({ ...shelf, books: (shelf.books || []).map(mapBackendBookToFrontend) })),
+        publicShelfListComplete: Array.isArray(data.publicShelves) && data.publicShelves.every(shelf => shelf && typeof shelf.id === 'string' && shelf.id.trim()),
+        publicShelves: Array.isArray(data.publicShelves) ? data.publicShelves.filter(shelf => shelf && typeof shelf.id === 'string').map(shelf => ({
+            ...shelf,
+            books: Array.isArray(shelf.books) ? shelf.books.map(book =>
+                mapBackendBookToFrontend(book && !Array.isArray(book.chapters) ? { ...book, chapters: [] } : book),
+            ) : [],
+            booksUnavailable: !Array.isArray(shelf.books),
+        })) : undefined,
         socials: data.socials || {},
         favoriteGenres: data.favoriteGenres || [],
-        followersCount: data.followersCount || 0,
-        followingCount: data.followingCount || 0,
-        isFollowing: data.isFollowing ?? false,
+        followersCount: knownConnectionCount(data.followersCount),
+        followingCount: knownConnectionCount(data.followingCount),
+        isFollowing: data.isFollowing === true || data.isFollowing === 'true',
         communityInterests: data.communityInterests || [],
         communityBadges: data.communityBadges || [],
     };
@@ -531,7 +611,7 @@ export async function getBooksByAuthor(authorId: string, excludeBookId?: string)
     const response = await fetch(`${API_BASE_URL}/books/author/${authorId}`, { headers: getHeaders() });
     let books: Book[] = (await handleResponse(response) || []).map(mapBackendBookToFrontend);
     if (excludeBookId) {
-        books = books.filter(b => b.id !== excludeBookId);
+        books = books.filter(b => b?.id !== excludeBookId);
     }
     return books;
 }
@@ -568,7 +648,7 @@ export async function submitFoundingWriterApplication(
     data: FoundingWriterApplicationSubmission,
     file: File,
     onProgress?: (percent: number) => void
-): Promise<{ success: true; message: string }> {
+): Promise<{ success: boolean | undefined; message?: string }> {
     return new Promise((resolve, reject) => {
         const body = new FormData();
         body.append('application', new Blob([JSON.stringify(data)], { type: 'application/json' }));
@@ -581,7 +661,10 @@ export async function submitFoundingWriterApplication(
         if (xhr.upload && onProgress) {
             xhr.upload.addEventListener('progress', (event) => {
                 if (event.lengthComputable && event.total > 0) {
-                    const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+                    // Rounding a nearly finished upload up to 100 would tell the
+                    // writer we are recording the application before its file arrives.
+                    const percent = event.loaded >= event.total ? 100
+                        : Math.min(99, Math.round((event.loaded / event.total) * 100));
                     onProgress(percent);
                 }
             });
@@ -594,7 +677,10 @@ export async function submitFoundingWriterApplication(
             } catch {}
 
             if (xhr.status >= 200 && xhr.status < 300) {
-                resolve(result || { success: true, message: 'Your application has been received.' });
+                resolve({
+                    success: typeof result?.success === "boolean" ? result.success : undefined,
+                    message: typeof result?.message === 'string' ? result.message : undefined,
+                });
             } else {
                 let errMsg = result?.message || result?.error;
                 if (!errMsg && result && typeof result === 'object') {
@@ -623,7 +709,7 @@ export async function submitFoundingWriterApplication(
 
 export async function getFoundingWriterApplications(status?: FoundingWriterApplicationStatus): Promise<FoundingWriterApplication[]> {
     const query = status ? `?status=${encodeURIComponent(status)}` : '';
-    const response = await fetch(`${API_BASE_URL}/admin/founding-writer-applications${query}`, { headers: getHeaders() });
+    const response = await fetch(`${API_BASE_URL}/admin/founding-writer-applications${query}`, { headers: getHeaders(), cache: 'no-store' });
     return await handleResponse(response);
 }
 
@@ -914,7 +1000,12 @@ export async function clearReadingProgress(userId: string, bookId: string): Prom
         if (headers.Authorization !== getHeaders().Authorization) throw new ApiError('Your account changed. Reopen the library in your current account.', 409, 'session_changed');
         const response = await fetch(`${API_BASE_URL}/reading/progress/${bookId}`, { method: 'DELETE', headers });
         if (headers.Authorization !== getHeaders().Authorization) throw new ApiError('Your account changed. Reopen the library in your current account.', 409, 'session_changed');
-        await handleResponse(response, { allowEmpty: true, allowNull: true });
+        const receipt = await handleResponse(response, { allowEmpty: true, allowNull: true });
+        // This endpoint acknowledges with an empty body (or a null receipt).
+        // An unrelated successful response must not erase the displayed reading place.
+        if (receipt !== null) {
+            throw new ApiError('The response did not confirm the reading progress reset.', response.status, 'invalid_response');
+        }
         state.version++;
         state.server = null;
         state.pending.clear();
@@ -1009,7 +1100,12 @@ export async function saveChapter(userId: string, bookId: string, chapterId: any
         headers: getHeaders(),
         body: JSON.stringify({ data, status, expectedRevision, preserveServerRevision, contentWarnings: data.contentWarnings || [], disclaimerNote: data.disclaimerNote || '' })
     });
-    return manuscriptWriteResponse(response);
+    const saved = await manuscriptWriteResponse(response);
+    const draft = saved.writtenBooks?.find(book => book.id === bookId)?.chapters.find(chapter => chapter.id === chapterId);
+    if (saved.id !== userId || !draft) {
+        throw new Error('WordWeft didn’t confirm this draft save. Your text is still in the editor.');
+    }
+    return saved;
 }
 
 export async function setBookStatus(userId: string, bookId: string, status: 'draft' | 'published', chapterIds?: string[]): Promise<User> {
@@ -1049,17 +1145,20 @@ export async function preflightManuscript(bookId: string, file: File): Promise<M
     });
 }
 
-export async function undoManuscriptImport(bookId: string, importId: string): Promise<User> {
+export async function undoManuscriptImport(bookId: string, importId: string, expectedCount: number): Promise<User> {
     const response = await fetch(`${API_BASE_URL}/books/${bookId}/import/undo`, {
         method: 'POST', headers: getHeaders(), body: JSON.stringify({ importId }),
     });
     const result = await handleResponse(response);
+    if (result?.removedChapters !== expectedCount) {
+        throw new Error('WordWeft didn’t confirm the imported chapters were removed. Check the chapter list before trying again.');
+    }
     return mapBackendUserToFrontend(result.user);
 }
 
-export async function duplicateChapter(bookId: string, chapterId: string): Promise<User> {
+export async function duplicateChapter(bookId: string, chapterId: string): Promise<{ user: User; chapterId: string | null }> {
     const result = await handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/duplicate`, { method: 'POST', headers: getHeaders() }));
-    return mapBackendUserToFrontend(result.user);
+    return { user: mapBackendUserToFrontend(result.user), chapterId: typeof result.chapterId === 'string' ? result.chapterId : null };
 }
 
 export async function reorderChapters(bookId: string, chapterIds: string[]): Promise<User> {
@@ -1099,7 +1198,13 @@ export async function scheduleChapter(bookId: string, chapterId: string, schedul
         headers: getHeaders(),
         body: JSON.stringify({ scheduledAt, expectedRevision })
     });
-    return manuscriptWriteResponse(response);
+    const saved = await manuscriptWriteResponse(response);
+    const chapter = saved.writtenBooks?.find(book => book.id === bookId)?.chapters.find(item => item.id === chapterId);
+    const confirmedTime = Date.parse(chapter?.scheduledAt ?? '');
+    if (chapter?.status !== 'scheduled' || !Number.isFinite(confirmedTime) || confirmedTime !== Date.parse(scheduledAt)) {
+        throw new Error('Check the chapter’s scheduled time before trying again.');
+    }
+    return saved;
 }
 
 export async function cancelChapterSchedule(bookId: string, chapterId: string, expectedRevision?: number): Promise<ManuscriptWriteResult> {
@@ -1107,7 +1212,12 @@ export async function cancelChapterSchedule(bookId: string, chapterId: string, e
         method: 'DELETE',
         headers: getHeaders()
     });
-    return manuscriptWriteResponse(response);
+    const saved = await manuscriptWriteResponse(response);
+    const chapter = saved.writtenBooks?.find(book => book.id === bookId)?.chapters.find(item => item.id === chapterId);
+    if (chapter?.status !== 'draft' || chapter.scheduledAt) {
+        throw new Error('WordWeft didn’t confirm the cancellation. The chapter may still be scheduled. Check its status before trying again.');
+    }
+    return saved;
 }
 
 export async function getChapterRevisions(bookId: string, chapterId: string): Promise<ChapterRevision[]> {
@@ -1122,7 +1232,11 @@ export async function getChapterRevision(bookId: string, chapterId: string, revi
 }
 
 export async function createChapterCheckpoint(bookId: string, chapterId: string, label: string, expectedRevision?: number): Promise<ChapterRevision> {
-    return handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/revisions`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ label, expectedRevision }) }));
+    const revision: ChapterRevision = await handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/revisions`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ label, expectedRevision }) }));
+    if (!revision || typeof revision.id !== 'string' || !revision.id.trim() || revision.bookId !== bookId || revision.chapterId !== chapterId || !Number.isFinite(revision.wordCount)) {
+        throw new Error('WordWeft didn’t confirm this checkpoint. Your checkpoint name is still here.');
+    }
+    return revision;
 }
 
 export async function restoreChapterRevision(bookId: string, chapterId: string, revisionId: string, expectedRevision?: number, mode: 'working-draft' | 'withdraw' = 'withdraw'): Promise<ManuscriptWriteResult> {
@@ -1132,7 +1246,14 @@ export async function restoreChapterRevision(bookId: string, chapterId: string, 
         method: 'POST',
         headers: getHeaders()
     });
-    return manuscriptWriteResponse(response);
+    const restored = await manuscriptWriteResponse(response);
+    const chapter = restored.writtenBooks?.find(book => book.id === bookId)?.chapters.find(item => item.id === chapterId);
+    if (!chapter || (mode === 'withdraw' && (chapter.status !== 'draft' || chapter.scheduledAt))
+        || restored.savedChapterRevision === undefined
+        || (expectedRevision !== undefined && restored.savedChapterRevision <= expectedRevision)) {
+        throw new Error('WordWeft didn’t confirm this restore. Check the current draft and release before trying again.');
+    }
+    return restored;
 }
 
 export async function getWriterAnalytics(bookId?: string): Promise<WriterAnalytics> {
@@ -1150,7 +1271,11 @@ export async function deleteBook(bookId: string): Promise<User> {
         method: 'DELETE',
         headers: getHeaders()
     });
-    return mapBackendUserToFrontend(await handleResponse(response));
+    const data = await handleResponse(response);
+    if (!Array.isArray(data?.writtenBooks) || data.writtenBooks.some((item: { id?: string } | null) => typeof item?.id !== 'string' || item.id === bookId)) {
+        throw new Error('WordWeft didn’t confirm the story was deleted. It may still be in Studio. Check before trying again.');
+    }
+    return mapBackendUserToFrontend(data);
 }
 
 export async function deleteChapter(bookId: string, chapterId: string): Promise<User> {
@@ -1158,11 +1283,16 @@ export async function deleteChapter(bookId: string, chapterId: string): Promise<
         method: 'DELETE',
         headers: getHeaders()
     });
-    return mapBackendUserToFrontend(await handleResponse(response));
+    const data = await handleResponse(response);
+    const book = Array.isArray(data?.writtenBooks) ? data.writtenBooks.find((item: { id?: string } | null) => item?.id === bookId) : null;
+    if (!Array.isArray(book?.chapters) || book.chapters.some((item: { id?: string } | null) => typeof item?.id !== 'string' || item.id === chapterId)) {
+        throw new Error('WordWeft didn’t confirm the chapter was deleted. It may still be in this story. Check before trying again.');
+    }
+    return mapBackendUserToFrontend(data);
 }
 
-export async function getBookReviews(bookId: string): Promise<Review[]> {
-    const response = await fetch(`${API_BASE_URL}/books/${bookId}/reviews`);
+export async function getBookReviews(bookId: string, fresh = false): Promise<Review[]> {
+    const response = await fetch(`${API_BASE_URL}/books/${encodeURIComponent(bookId)}/reviews`, fresh ? { cache: 'no-store' } : undefined);
     return await handleResponse(response, { requireArray: true });
 }
 
@@ -1194,8 +1324,8 @@ export async function deleteReview(userId: string, bookId: string): Promise<Revi
 
 // --- Comments API ---
 
-export async function getChapterComments(bookId: string, chapterId: string): Promise<Comment[]> {
-    const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/comments`);
+export async function getChapterComments(bookId: string, chapterId: string, fresh = false): Promise<Comment[]> {
+    const response = await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/comments`, fresh ? { cache: 'no-store' } : undefined);
     return await handleResponse(response, { requireArray: true });
 }
 
@@ -1409,11 +1539,19 @@ export async function reportImageUploadDiagnostic(event: ImageUploadDiagnostic):
 }
 
 function mapBackendUserToFrontend(backendData: any): User {
-    let safeJoinDate = backendData.joinDate;
-    if (Array.isArray(safeJoinDate)) {
-        safeJoinDate = new Date(safeJoinDate[0], safeJoinDate[1] - 1, safeJoinDate[2]).toISOString();
-    } else if (!safeJoinDate) {
-        safeJoinDate = new Date().toISOString();
+    const storedJoinDate = backendData.joinDate;
+    let safeJoinDate = typeof storedJoinDate === 'string' ? storedJoinDate.trim() : '';
+    if (Array.isArray(storedJoinDate)) {
+        const [year, month, day] = storedJoinDate;
+        if ([year, month, day].every(Number.isInteger) && year > 0 && year <= 9999 && month > 0 && month <= 12 && day > 0 && day <= 31) {
+            const calendarDay = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const parsed = new Date(`${calendarDay}T00:00:00.000Z`);
+            if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === calendarDay) safeJoinDate = calendarDay;
+        }
+    } else if (safeJoinDate) {
+        const calendarDay = safeJoinDate.match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/u)?.[0];
+        const parsed = calendarDay ? new Date(`${calendarDay}T00:00:00.000Z`) : new Date(safeJoinDate);
+        if (!Number.isFinite(parsed.getTime()) || (calendarDay && parsed.toISOString().slice(0, 10) !== calendarDay)) safeJoinDate = '';
     }
 
     return {
@@ -1426,21 +1564,15 @@ function mapBackendUserToFrontend(backendData: any): User {
         website: backendData.website,
         joinDate: safeJoinDate,
         isEmailVerified: backendData.isEmailVerified ?? true,
-        publicReadingStats: backendData.publicReadingStats === true,
-        stats: backendData.stats || {
-            booksRead: 0,
-            chaptersRead: 0,
-            totalWordsRead: 0,
-            readingTimeMinutes: 0,
-            readerLevel: 'Novice'
-        },
+        publicReadingStats: typeof backendData.publicReadingStats === 'boolean' ? backendData.publicReadingStats : undefined,
+        stats: backendData.stats && typeof backendData.stats === 'object' && !Array.isArray(backendData.stats) ? backendData.stats : undefined,
         socials: backendData.socials || {},
         favoriteGenres: backendData.favoriteGenres || [],
         communityInterests: backendData.communityInterests || [],
         communityBadges: backendData.communityBadges || [],
         following: backendData.following || [], // Should be list of IDs
-        followersCount: backendData.followersCount || 0,
-        followingCount: backendData.followingCount || 0,
+        followersCount: backendData.followersCount ?? undefined,
+        followingCount: backendData.followingCount ?? undefined,
         library: (backendData.library || []).map((shelf: any) => ({
             ...shelf,
             books: (shelf.books || []).map((book: any) => {
@@ -1452,7 +1584,18 @@ function mapBackendUserToFrontend(backendData: any): User {
                 };
             })
         })),
-        writtenBooks: (backendData.writtenBooks || []).map(mapBackendBookToFrontend),
+        writtenBooks: (backendData.writtenBooks || []).map((book: any) => {
+            if (!book) return book;
+            const hasRoster = Array.isArray(book.chapters);
+            const studioChapterRosterIncomplete = !hasRoster || book.chapters.some((chapter: any) =>
+                typeof chapter?.id !== 'string' || !chapter.id.trim());
+            return {
+                ...mapBackendBookToFrontend(hasRoster ? book : { ...book, chapters: [] }),
+                // Owners should not mistake a legacy fallback for a confirmed rating.
+                ageRatingUnavailable: book.ageRating == null && !(book.isMature ?? book.mature),
+                studioChapterRosterIncomplete,
+            };
+        }),
         hasSeenWritingDemo: backendData.hasSeenWritingDemo ?? false,
         notificationPreferences: backendData.notificationPreferences,
         dateOfBirth: backendData.dateOfBirth,
@@ -1461,19 +1604,27 @@ function mapBackendUserToFrontend(backendData: any): User {
     };
 }
 
+function normalizeBookWarnings(value: unknown): Book['contentWarnings'] {
+    const values: unknown[] = Array.isArray(value) ? value : [value];
+    return values.filter((warning): warning is string => typeof warning === 'string')
+        .map(warning => warning.trim())
+        .filter((warning): warning is Book['contentWarnings'][number] => Boolean(warning));
+}
+
 function mapBackendBookToFrontend(backendBook: any): Book {
     if (!backendBook) return backendBook;
     return {
         ...backendBook,
+        genres: Array.isArray(backendBook.genres) ? backendBook.genres.filter((genre: unknown) => typeof genre === 'string' && genre.trim()) : [],
         isAIGenerated: backendBook.isAIGenerated ?? backendBook.aIGenerated ?? backendBook.aigenerated ?? backendBook.aiGenerated ?? false,
         isMature: backendBook.isMature ?? backendBook.mature ?? false,
         ageRating: backendBook.ageRating ?? ((backendBook.isMature ?? backendBook.mature) ? 'MATURE_18' : 'ALL_AGES'),
-        readingStatus: backendBook.readingStatus || 'Ongoing',
-        contentWarnings: backendBook.contentWarnings || [],
-        chapters: (backendBook.chapters || []).map((chapter: any) => ({
+        readingStatus: typeof backendBook.readingStatus === 'string' && backendBook.readingStatus.trim() ? backendBook.readingStatus : undefined,
+        contentWarnings: normalizeBookWarnings(backendBook.contentWarnings),
+        chapters: (backendBook.chapters || []).filter((chapter: unknown) => chapter != null).map((chapter: any) => ({
             ...chapter,
             content: chapter.content || '',
-            contentWarnings: chapter.contentWarnings || [],
+            contentWarnings: normalizeBookWarnings(chapter.contentWarnings),
         })),
     };
 }
@@ -1508,7 +1659,7 @@ export const submitFeedback = async (feedbackData: Record<string, unknown>): Pro
     });
     if (!response.ok) {
         const err = await response.json().catch(() => ({ error: 'Failed to submit feedback' }));
-        throw new Error(err.error || 'Failed to submit feedback');
+        throw new ApiError(err.error || 'Failed to submit feedback', response.status);
     }
     return response.json();
 };
@@ -1552,12 +1703,27 @@ export const getNotifications = async (page = 0, size = 20, type?: string): Prom
     return handleResponse(response);
 };
 
-export const getUnreadNotificationCount = async (): Promise<number> => {
+export const readUnreadNotificationCount = (rawCount: unknown): number | null => {
+    const count = typeof rawCount === 'string' && /^\d+$/.test(rawCount.trim()) ? Number(rawCount) : rawCount;
+    return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
+};
+
+export const getUnreadNotificationCount = async (fresh = false): Promise<number> => {
     const response = await fetch(`${API_BASE_URL}/notifications/unread-count`, {
         headers: getHeaders(),
+        ...(fresh ? { cache: 'no-store' as const } : {}),
     });
     const data = await handleResponse(response);
-    return data?.count ?? 0;
+    const count = readUnreadNotificationCount(data?.count);
+    if (count === null) throw new Error('Unread notification count is unavailable.');
+    return count;
+};
+
+const confirmNotificationRead = async (response: Response): Promise<void> => {
+    const receipt = await handleResponse(response);
+    if (receipt?.success !== true) {
+        throw new ApiError('WordWeft couldn’t confirm that notifications were marked as read.', response.status, 'invalid_response');
+    }
 };
 
 export const markNotificationRead = async (id: string): Promise<void> => {
@@ -1565,7 +1731,7 @@ export const markNotificationRead = async (id: string): Promise<void> => {
         method: 'POST',
         headers: getHeaders(),
     });
-    await handleResponse(response);
+    await confirmNotificationRead(response);
 };
 
 export const markAllNotificationsRead = async (): Promise<void> => {
@@ -1573,7 +1739,7 @@ export const markAllNotificationsRead = async (): Promise<void> => {
         method: 'POST',
         headers: getHeaders(),
     });
-    await handleResponse(response);
+    await confirmNotificationRead(response);
 };
 
 export const updateNotificationPreferences = async (prefs: NotificationPreferences): Promise<NotificationPreferences> => {
@@ -1592,10 +1758,41 @@ export const getNotificationStreamUrl = (): string => {
 
 // --- Search API ---
 
+// Search cards omit unrated stories; normalize decimal strings without making up a rating.
+const normalizeSearchBookDisplay = <T extends { title: string; rating: number; genres: unknown }>(book: T) => {
+    const raw: unknown = book.rating;
+    const value = typeof raw === 'number' ? raw
+        : typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim()) ? Number(raw) : NaN;
+    const title = typeof book.title === 'string' && book.title.trim() ? book.title : 'Untitled story';
+    const genres = Array.isArray(book.genres)
+        ? book.genres.filter((genre): genre is string => typeof genre === 'string' && !!genre.trim())
+        : [];
+    return { ...book, title, genres, rating: Number.isFinite(value) && value >= 0 && value <= 5 ? value : 0 };
+};
+
+const normalizeSearchAuthorDisplay = <T extends { name: string }>(author: T) => ({
+    ...author,
+    name: typeof author.name === 'string' && author.name.trim() ? author.name : 'Unnamed author',
+});
+
 export const searchAutocomplete = async (query: string): Promise<SearchAutocompleteResponse> => {
     const response = await fetch(`${API_BASE_URL}/search/autocomplete?q=${encodeURIComponent(query)}`, { headers: getHeaders(), cache: 'no-store' });
-    return handleResponse(response);
+    const result: SearchAutocompleteResponse = await handleResponse(response);
+    const books = Array.isArray(result?.books)
+        ? normalizeSearchPageItems(result.books, normalizeSearchBookDisplay) : { items: [], incompleteItems: true };
+    const authors = Array.isArray(result?.authors)
+        ? normalizeSearchPageItems(result.authors, normalizeSearchAuthorDisplay) : { items: [], incompleteItems: true };
+    return {
+        books: books.items, authors: authors.items,
+        incompleteResults: books.incompleteItems || authors.incompleteItems || undefined,
+        booksIncomplete: books.incompleteItems || undefined, authorsIncomplete: authors.incompleteItems || undefined,
+    };
 };
+
+function normalizeSearchPageItems<T extends { id: string }>(items: T[], normalizer: (item: T) => T) {
+    const valid = items.filter(item => item && typeof item.id === 'string' && item.id.trim());
+    return { items: valid.map(normalizer), incompleteItems: valid.length !== items.length };
+}
 
 export const searchFull = async (
     query: string,
@@ -1610,7 +1807,13 @@ export const searchFull = async (
         size: String(size),
     });
     const response = await fetch(`${API_BASE_URL}/search?${params}`, { headers: getHeaders(), cache: 'no-store' });
-    return handleResponse(response);
+    const result: SearchFullResponse = await handleResponse(response);
+    if (!result) return result;
+    return {
+        ...result,
+        ...(Array.isArray(result?.books?.items) ? { books: { ...result.books, ...normalizeSearchPageItems(result.books.items, normalizeSearchBookDisplay) } } : {}),
+        ...(Array.isArray(result?.authors?.items) ? { authors: { ...result.authors, ...normalizeSearchPageItems(result.authors.items, normalizeSearchAuthorDisplay) } } : {}),
+    };
 };
 
 
@@ -1636,13 +1839,36 @@ export async function getChapterEditSession(bookId: string, chapterId: string): 
 }
 export async function getPublicationImpact(bookId: string, chapterId: string, includePublishedUpdates = false): Promise<PublicationImpact> {
     const result: PublicationImpact = await handleResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/publication-impact?includePublishedUpdates=${includePublishedUpdates}`, { headers: getHeaders(), cache: 'no-store' }));
+    if (!result || typeof result.reviewToken !== 'string' || !result.reviewToken.trim()
+        || typeof result.storyBecomesPublic !== 'boolean'
+        || typeof result.resultingAgeRating !== 'string' || !result.resultingAgeRating.trim()
+        || !Array.isArray(result.chapters) || result.chapters.length === 0
+        || result.chapters.some(chapter => !chapter || typeof chapter.id !== 'string' || !chapter.id.trim()
+            || !Number.isSafeInteger(chapter.number) || chapter.number < 1 || typeof chapter.title !== 'string'
+            || !['draft', 'scheduled', 'published'].includes(chapter.status) || typeof chapter.complete !== 'boolean'
+            || !Array.isArray(chapter.contentWarnings) || chapter.contentWarnings.some(warning => typeof warning !== 'string'))
+        || new Set(result.chapters.map(chapter => chapter.id)).size !== result.chapters.length) {
+        throw new Error('WordWeft couldn’t verify the release review. Your manuscript is still here. Refresh the review before publishing.');
+    }
     if (includePublishedUpdates && result.privateUpdatesRemaining === undefined) throw new Error('The publishing service needs an update before it can review a complete story release. Try again after the update.');
     return result;
 }
+export class UnconfirmedReleaseError extends Error {
+    constructor() {
+        super('WordWeft didn’t confirm the release. Check the story’s public status before reviewing and trying again.');
+    }
+}
+
 export async function publishReviewed(bookId: string, chapterId: string, reviewToken: string, includePublishedUpdates = false): Promise<ManuscriptWriteResult> {
-    return manuscriptWriteResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/publish-reviewed`, {
+    const saved = await manuscriptWriteResponse(await fetch(`${API_BASE_URL}/books/${bookId}/chapters/${chapterId}/publish-reviewed`, {
         method: 'POST', headers: getHeaders(), body: JSON.stringify({ reviewToken, includePublishedUpdates }),
     }));
+    const story = saved.writtenBooks?.find(book => book.id === bookId);
+    const chapter = story?.chapters.find(item => item.id === chapterId);
+    if (story?.publicationStatus !== 'published' || chapter?.status !== 'published' || chapter.hasUnpublishedChanges === true) {
+        throw new UnconfirmedReleaseError();
+    }
+    return saved;
 }
 
 // Private passage tools are account-scoped by the server, never part of public story data.
@@ -1679,5 +1905,5 @@ export async function saveStoryBibleEntry(entry: Omit<StoryBibleEntry, 'id'>, id
 }
 export async function deleteStoryBibleEntry(id: string): Promise<void> {
     const response = await fetch(`${API_BASE_URL}/story-bible/${encodeURIComponent(id)}`, { method: 'DELETE', headers: getHeaders() });
-    await handleResponse(response);
+    await handleResponse(response, { allowEmpty: response.status === 204 });
 }

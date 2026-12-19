@@ -1,0 +1,20 @@
+/* Keep the create-story form's field groups identifiable as writers scroll. */
+.ww-writer-v2 .ww-create-main .ww-create-section-heading {
+  display: block;
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--studio-line);
+}
+
+.ww-writer-v2 .ww-create-main .ww-create-section-heading > span {
+  display: none;
+}
+
+.ww-writer-v2 .ww-create-main .ww-create-section-heading h2 {
+  font: 600 17px/1.4 Rubik, sans-serif !important;
+}
+
+.ww-writer-v2 .ww-create-main .ww-create-section-heading p {
+  color: var(--studio-muted);
+  font-size: 13px;
+}

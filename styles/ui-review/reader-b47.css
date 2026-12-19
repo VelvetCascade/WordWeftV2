@@ -1,0 +1,5 @@
+/* The intermediate desktop layout shows a margin gauge instead of the
+   large sidebars. It should recede in Focus Mode as the other chrome does. */
+.reader-experience.reader-v2.reader-focus-mode > .reader-margin-progress {
+  display: none;
+}

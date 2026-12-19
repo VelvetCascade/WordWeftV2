@@ -13,6 +13,7 @@
 .fw-intro-note { margin:24px 0 28px; color:#6c716d; font-size:11px; line-height:1.8; }
 .fw-founder-art { width:100%; aspect-ratio:2.5; object-fit:cover; border-radius:5px; }
 .fw-mobile-apply { display:none !important; }
+@media(max-width:800px) { .fw-mobile-apply { display:inline-flex !important; margin:8px 0 16px; } }
 .fw-program-details { padding-top:22px; border-top:1px solid #e2ded6; }
 .fw-program-details > summary { cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:44px; font-size:16px; font-weight:600; list-style:none; }
 .fw-program-details > summary::-webkit-details-marker { display:none; }
@@ -25,14 +26,14 @@
 .fw-program-block li { padding-left:4px; margin-top:7px; }
 .fw-page a,.fw-admin-page a { color:#6b432f; text-underline-offset:3px; }
 .fw-program-block a,.fw-contact-section a { text-decoration:underline; font-weight:500; }
-.fw-table-wrap { overflow-x:auto; margin:16px 0; border:1px solid #dcd7ce; border-radius:7px; }
+.fw-table-wrap { container: founding-commission / inline-size; overflow-x:auto; margin:16px 0; border:1px solid #dcd7ce; border-radius:7px; }
 .fw-commission-table { border-collapse:collapse; width:100%; min-width:520px; font-size:12px; line-height:1.7; background:#fff; }
 .fw-commission-table th,.fw-commission-table td { padding:12px; text-align:left; vertical-align:top; border-right:1px solid #e2ded6; border-bottom:1px solid #e2ded6; }
 .fw-commission-table th { color:#191c1c; background:#f2f1eb; font-weight:500; }
 .fw-commission-table td:nth-child(2) { font-weight:600; }
 .fw-form-heading { margin-bottom:26px; }
 .fw-page .fw-form-heading h2 { font-size:25px; margin:0 0 10px; }
-.fw-form-heading p { font-size:12px; line-height:1.7; color:#6c716d; }
+.fw-form-heading p { font-size:12px; line-height:1.7; color:#555a55; }
 .fw-form { display:grid; gap:24px; }
 .fw-form fieldset { min-width:0; padding:0; margin:0; border:0; }
 .fw-form fieldset + fieldset { padding-top:24px; border-top:1px solid #dce3d7; }
@@ -40,13 +41,20 @@
 .fw-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px 16px; clear:both; }
 .fw-field { display:block; min-width:0; color:#191c1c; font-size:12px; font-weight:500; line-height:1.65; }
 .fw-field b,.fw-sample-group b { font-weight:400; color:#6b432f; }
-.fw-field small { color:#6c716d; font-size:10px; font-weight:400; }
+.fw-field small { color:#555a55; font-size:10px; font-weight:400; }
 .fw-field-wide { grid-column:1 / -1; }
 .fw-field input,.fw-field select,.fw-field textarea { display:block; width:100%; min-height:48px; margin-top:9px; padding:12px 14px; border:1px solid #d9d3c9; border-radius:8px; background:#fff; font:400 13px/1.5 'Rubik',sans-serif; color:#191c1c; }
 .fw-field textarea { min-height:110px; resize:vertical; }
-.fw-field em { display:block; margin-top:7px; color:#6c716d; font-size:11px; font-style:normal; text-align:right; }
+.fw-field em { display:block; margin-top:7px; color:#555a55; font-size:11px; font-style:normal; text-align:right; }
 .fw-field input[type=file] { padding:12px; font-size:12px; }
 .fw-field input[type=file]::file-selector-button { padding:7px 10px; margin-right:12px; border:1px solid #d9d3c9; border-radius:5px; background:#f5f2eb; color:#6b432f; font:500 11px 'Rubik',sans-serif; cursor:pointer; }
+/* The status under the chapter picker already shows the full filename. Give
+   the native button the space instead of squeezing in a clipped second copy. */
+.fw-field #fw-chapter-file { padding:4px; color:transparent !important; }
+.fw-field #fw-chapter-file::file-selector-button {
+  inline-size:100%; min-height:44px; margin:0; padding:8px;
+  font:600 .8rem/1.25 'Rubik',sans-serif; white-space:normal; overflow-wrap:anywhere;
+}
 .fw-sample-group { display:grid; gap:14px; padding:18px; border:1px solid #dce3d7; border-radius:8px; background:#f6f7f1; }
 .fw-sample-group strong { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:500; }
 .fw-sample-group p { font-size:11px; color:#6c716d; line-height:1.8; margin:6px 0 0; overflow-wrap:anywhere; }
@@ -60,7 +68,7 @@
 .fw-secondary-button:hover { background:#f5f1eb; border-color:#6b432f; }
 .fw-primary-button:disabled,.fw-secondary-button:disabled { opacity:.55; cursor:wait; }
 .fw-submit-row { display:grid; gap:18px; padding-top:18px; border-top:1px solid #dce3d7; }
-.fw-submit-row p { font-size:11px; line-height:1.75; color:#6c716d; }
+.fw-submit-row p { font-size:11px; line-height:1.75; color:#555a55; }
 .fw-submit-row .fw-primary-button { width:100%; }
 .fw-honeypot { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .fw-form-error { margin:0; border:1px solid #dfc8c4; padding:14px; border-radius:8px; background:#f9eeeb; color:#a5403b; font-size:13px; line-height:1.75; }
@@ -86,7 +94,7 @@
 .fw-admin-header p:last-child { color:#6c716d; font-size:14px; max-width:800px; line-height:1.8; }
 .fw-admin-filters { display:flex; flex-wrap:wrap; gap:10px; padding:28px 0; }
 .fw-admin-filters button { min-height:44px; padding:10px 16px; font-size:13px; border-radius:8px; border:1px solid #e2ded6; color:#5a645b; }
-.fw-admin-filters button.active { color:#28675e; border-color:#28675e; background:#edf2ec; }
+.fw-admin-filters button.active { color:#28675e; border-color:#28675e; background:#edf2ec; font-weight:700; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:4px; }
 .fw-admin-list { display:grid; gap:14px; }
 .fw-admin-card { border:1px solid #e2ded6; border-radius:10px; background:#fff; }
 .fw-admin-card > summary { display:flex; gap:20px; align-items:center; padding:25px; cursor:pointer; list-style:none; }
@@ -113,7 +121,7 @@
 .fw-admin-message svg { margin:0 auto 20px; color:#6b432f; }
 .fw-admin-message h2 { margin:0 0 12px; }
 .fw-admin-message p { color:#6c716d; font-size:14px; line-height:1.8; margin-bottom:20px; }
-:where(.fw-page,.fw-admin-page) :where(a,button,input,select,textarea,summary):focus-visible { outline:2px solid #28675e; outline-offset:4px; }
+.ww-app :is(.fw-page,.fw-admin-page) :is(a,button,input:not([type="checkbox"]):not([type="radio"]),select,textarea,summary):focus-visible { outline:2px solid var(--ww-teal,#28675e); outline-offset:4px; }
 @media(min-width:1500px) { .fw-main,.fw-shell { width:min(1440px,calc(100% - 160px)); } }
 @media(max-width:1000px) { .fw-main { gap:28px 36px; } .fw-application-section { padding:26px; } .fw-field-grid { grid-template-columns:minmax(0,1fr); } .fw-admin-header h1 { font-size:34px; } }
 @media(max-width:800px) { .fw-main { width:calc(100% - 40px); padding:30px 0 48px; grid-template-columns:minmax(0,1fr); grid-template-areas:'intro' 'details' 'form' 'contact'; gap:28px; } .fw-page .fw-page-header h1 { font-size:clamp(36px,8.5vw,52px); } .fw-page-intro { font-size:15px; } .fw-founder-art { aspect-ratio:1.8; } .fw-application-section { padding:24px; } .fw-page .fw-form-heading h2 { font-size:24px; } .fw-shell { width:calc(100% - 40px); } .fw-admin-page { padding-top:30px; } .fw-admin-header { flex-direction:column; gap:20px; } .fw-admin-card > summary { padding:20px; gap:12px; flex-wrap:wrap; } .fw-admin-card > summary > div { flex-basis:calc(100% - 35px); } .fw-admin-card h2 { font-size:22px; } .fw-admin-expand { position:relative; margin-left:auto; } .fw-admin-details,.fw-admin-review { grid-template-columns:minmax(0,1fr); } .fw-admin-body { padding:20px; } .fw-admin-detail-wide { grid-column:auto; } .fw-success-actions { flex-direction:column; } }
@@ -128,4 +136,215 @@
 .dark .fw-page a.fw-primary-button { color:white; }
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-commission-table th,.fw-admin-filters button,.fw-admin-status) { color:var(--ww-brand); background:var(--ww-paper-soft); border-color:var(--ww-line); }
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-admin-filters button.active,.fw-admin-status.accepted,.fw-success-icon) { color:var(--ww-teal); background:#243a32; border-color:var(--ww-teal); }
+.dark .fw-page .fw-upload-progress-header { color:var(--ww-teal); }
 .dark :where(.fw-page,.fw-admin-page) :is(.fw-form-error,.fw-admin-status.rejected) { color:#edaaa0; background:#382924; border-color:#835148; }
+
+@media (max-width: 260px) {
+  .fw-application-section .fw-form,
+  .fw-confirmations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fw-confirmations :is(#fw-policy-new-tab, nav[aria-describedby="fw-policy-new-tab"]) {
+    min-width: 0;
+    margin-inline: 0;
+  }
+
+  .fw-confirmations nav[aria-describedby="fw-policy-new-tab"] > a {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 220px) {
+  .fw-confirmations label {
+    flex-direction: column;
+    gap: 5px;
+    min-height: 44px;
+  }
+
+  .fw-confirmations label > span {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the chapter picker and its instructions inside the application at high zoom. */
+@media (max-width: 200px) {
+  .fw-application-section {
+    padding-inline: 8px;
+  }
+
+  .fw-application-section .fw-sample-group {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    padding-inline: 6px;
+  }
+
+  .fw-sample-group :is(.fw-field, #fw-chapter-file) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .fw-field #fw-chapter-file::file-selector-button {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width:160px) {
+  .fw-confirmations #fw-policy-new-tab {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-confirmations nav[aria-describedby="fw-policy-new-tab"] > a {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+  }
+
+  .fw-confirmations nav[aria-describedby="fw-policy-new-tab"] > a > svg {
+    display: none;
+  }
+}
+
+@media (max-width:160px) {
+  .fw-page .fw-page-header :is(.fw-eyebrow, h1, .fw-page-intro) {
+    overflow-wrap: anywhere;
+  }
+
+  .fw-page-header .fw-eyebrow {
+    font-size: 9px;
+    letter-spacing: .025em;
+  }
+
+  html .ww-app .wv-support.fw-page .fw-page-header h1 {
+    font-size: clamp(20px, 18vw, 28px) !important;
+  }
+
+  .fw-page-header .fw-page-intro {
+    font-size: 12px;
+  }
+}
+
+/* Give the application review heading a bounded column at high zoom. */
+@media (max-width: 180px) {
+  html .ww-app .fw-admin-page > .fw-shell {
+    width: calc(100% - 24px);
+  }
+
+  .fw-admin-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-admin-header > div {
+    min-inline-size: 0;
+  }
+
+  html .ww-app .fw-admin-page .fw-admin-header h1 {
+    font-size: clamp(14px, 12.5vw, 22px) !important;
+  }
+
+  .fw-admin-header > .fw-secondary-button {
+    min-inline-size: 44px;
+    padding-inline: 3px;
+    gap: 4px;
+  }
+
+  .fw-admin-header > .fw-secondary-button > svg {
+    flex: none;
+  }
+}
+
+/* Keep the full application-filter labels inside their controls. */
+@media (max-width: 180px) {
+  .fw-admin-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .fw-admin-filters button {
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the application-list error and retry inside their high-zoom panel. */
+@media (max-width: 180px) {
+  .fw-admin-page .fw-admin-message[role="alert"] {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-admin-page .fw-admin-message[role="alert"] > .fw-secondary-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+  }
+}
+
+/* Keep application progress and field labels inside the form at high zoom. */
+@media (max-width: 185px) {
+  .fw-page .fw-form .ww-form-progress {
+    margin-inline: -4px;
+    font-size: 0.71875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-page .fw-form .fw-field:has(> input[type="url"]) {
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the application empty state readable inside narrow admin views. */
+@media (max-width: 180px) {
+  .fw-admin-page .fw-admin-empty {
+    padding: 22px 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .fw-admin-page .fw-admin-empty h2 {
+    font-size: clamp(13px, 10.5vw, 18px);
+  }
+
+  .fw-admin-page .fw-admin-empty p {
+    margin-block-end: 0;
+    font-size: 13px;
+  }
+}
+
+/* Keep the access message and the public browse link usable at high zoom. */
+@media (max-width: 180px) {
+  .fw-admin-page .fw-admin-access-notice {
+    padding: 22px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  html .ww-app .fw-admin-page .fw-admin-access-notice h1 {
+    font-size: clamp(13px, 10.5vw, 19px) !important;
+    line-height: 1.2 !important;
+  }
+
+  .fw-admin-page .fw-admin-access-notice > a {
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding-inline: 4px;
+  }
+}
+
+/* Keep the application jump target visible between the mobile header and dock. */
+@media (max-width: 480px) and (max-height: 220px) {
+  .fw-page .fw-form-heading h2 {
+    font-size: clamp(1.125rem, 6vw, 1.375rem);
+    line-height: 1.15;
+  }
+}

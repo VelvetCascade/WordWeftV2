@@ -5,7 +5,8 @@
 .account-v2-settings .ww-settings-savebar.is-dirty{position:sticky;bottom:18px;padding:14px 18px;border:1px solid var(--ww-line);border-radius:10px;background:var(--ww-paper)!important;box-shadow:var(--ww-shadow-md)}
 .ww-create-form>.ww-pending-fields>.ww-draft-notice{grid-column:2;margin:0}
 .ww-form-review h3{font-size:20px;margin:0 0 16px}.ww-form-review p{font-size:13px;line-height:1.6;margin:16px 0}.ww-form-review dt{color:var(--ww-muted)}
-@media(max-width:700px){.account-v2-settings .ww-settings-savebar.is-dirty{bottom:calc(80px + env(safe-area-inset-bottom))}.ww-create-form>.ww-pending-fields>.ww-draft-notice{grid-column:1}}
+@media(max-width:700px){.account-v2-settings .ww-settings-savebar.is-dirty{bottom:calc(80px + env(safe-area-inset-bottom))}}
+@media(max-width:760px){.ww-writer-v2 .ww-create-form>.ww-pending-fields>.ww-draft-notice{grid-column:1}}
 
 .community-formats button[data-unavailable=true]{opacity:.6;border-style:dashed}.community-format-help{padding:12px;border:1px solid var(--ww-line);border-radius:8px;background:var(--ww-paper-soft);font-size:12px;line-height:1.6}.community-format-help p{margin:0 0 8px}.community-publish-audience{font-size:12px;line-height:1.6;color:var(--ww-muted);margin-top:18px}.community-format-help div{display:flex;flex-wrap:wrap;gap:8px}
 
@@ -13,3 +14,40 @@
 
 /* Preserve each existing form layout while freezing only its submitted fields. */
 .ww-pending-fields{display:contents}
+
+/* Keep the local draft notice and its action usable at high zoom. */
+@media (max-width: 240px) {
+  .ww-planning-form:has(.ww-draft-notice) {
+    padding-inline: 5px !important;
+  }
+
+  .ww-draft-notice {
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-draft-notice > span {
+    min-inline-size: 0;
+    gap: 4px;
+  }
+
+  .ww-draft-notice > button {
+    align-self: stretch;
+    justify-content: center;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    font-size: 11.5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-draft-notice > button > svg {
+    display: none;
+  }
+}
+
+.dark .ww-writer-v2 .ww-draft-notice button {
+  color: var(--studio-ink, var(--ww-ink));
+}

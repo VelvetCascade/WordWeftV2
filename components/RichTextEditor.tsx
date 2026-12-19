@@ -16,10 +16,12 @@ import { closeHistory } from '@tiptap/pm/history';
 
 import { Character } from '../types';
 import { MentionList } from './MentionList';
+import { normalizePlanningSearchText } from '../utils/planningSearch';
 import { Details, DetailsSummary, DetailsContent } from './extensions/DetailsExtension';
 import { Spoiler } from './extensions/SpoilerExtension';
 import { Footnote } from './extensions/FootnoteExtension';
 import { MoodBlock } from './extensions/MoodExtension';
+import { EditorParagraphDirection } from './extensions/EditorParagraphDirection';
 import { WriterTrailingNode } from './extensions/WriterTrailingNode';
 import { PullQuote, PullQuoteText, PullQuoteCite } from './extensions/PullQuoteExtension';
 import * as api from '../api/client';
@@ -27,6 +29,7 @@ import { ImageCropModal } from './ImageCropModal';
 import imageCompression from 'browser-image-compression';
 import { ResizableImage } from './extensions/ResizableImageExtension';
 import { useDialog } from '../hooks/useDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import '../styles/writing-controls.css';
 import '../styles/writer-editor-toolkit.css';
 import { EditorEntryButton, EditorNavigation, EditorBlockActions, EditorFootnoteActions, preserveEditorSelection } from './EditorToolkit';
@@ -53,7 +56,7 @@ const Heading2Icon = () => <Icon><path d="M4 12h8" /><path d="M4 18V6" /><path d
 const Heading3Icon = () => <Icon><path d="M4 12h8" /><path d="M4 18V6" /><path d="M12 18V6" /><path d="M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2" /><path d="M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2" /></Icon>;
 const ListBulletIcon = () => <Icon><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></Icon>;
 const ListOrderedIcon = () => <Icon><line x1="10" y1="6" x2="21" y2="6" /><line x1="10" y1="12" x2="21" y2="12" /><line x1="10" y1="18" x2="21" y2="18" /><path d="M4 6h1v4" /><path d="M4 10h2" /><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" /></Icon>;
-const QuoteIcon = () => <Icon><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V21z" /><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3z" /></Icon>;
+const BlockquoteIcon = () => <Icon><line x1="4" y1="4" x2="4" y2="20" /><line x1="9" y1="6" x2="20" y2="6" /><line x1="9" y1="12" x2="20" y2="12" /><line x1="9" y1="18" x2="16" y2="18" /></Icon>;
 const HorizontalRuleIcon = () => <Icon><line x1="2" y1="12" x2="22" y2="12" /></Icon>;
 const ImageIconSvg = () => <Icon><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></Icon>;
 const TableIconSvg = () => <Icon><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" /></Icon>;
@@ -70,7 +73,7 @@ const PullQuoteIcon = () => <Icon><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017
 
 // ─── Toolbar Button ────────────────────────────────────────────────
 interface ToolbarButtonProps {
-    onClick: () => void;
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
     isActive?: boolean;
     disabled?: boolean;
     title: string;
@@ -157,11 +160,20 @@ const MoodPicker: React.FC<{ editor: Editor; label?: string; contextual?: boolea
 };
 
 // ─── Menu Bar ──────────────────────────────────────────────────────
-const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; addImage: () => void; imageUploading: boolean }) => {
+const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; addImage: (onCancel?: () => void) => void; imageUploading: boolean }) => {
     const context = useWriterEditorState(editor);
     const [showShortcuts, setShowShortcuts] = useState(false);
     const [showMore, setShowMore] = useState(false);
+    const moreToolsTrigger = useRef<HTMLButtonElement>(null);
+    const shortcutsTrigger = useRef<HTMLButtonElement>(null);
+    const closeMoreTools = () => {
+        setShowMore(false);
+        setShowShortcuts(false);
+    };
+    const [tableDeleteTarget, setTableDeleteTarget] = useState<{ doc: import('@tiptap/pm/model').Node; selection: import('@tiptap/pm/state').Selection } | null>(null);
+    const [tableDeleteError, setTableDeleteError] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
+    const scrollCueRef = useRef<HTMLButtonElement>(null);
     const [overflow, setOverflow] = useState(false);
     const [scrollEnd, setScrollEnd] = useState(false);
     useEffect(() => {
@@ -175,9 +187,24 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
     if (!editor || !context) return null;
 
     const currentBlockStyle = context.blockStyle;
+    const confirmDeleteTable = () => {
+        if (!tableDeleteTarget || editor.isDestroyed || !editor.isEditable || editor.state.doc !== tableDeleteTarget.doc) {
+            setTableDeleteError('The manuscript changed. Cancel and select the table again.');
+            return;
+        }
+        const removed = editor.chain().focus().command(({ tr }) => {
+            tr.setSelection(tableDeleteTarget.selection);
+            closeHistory(tr);
+            return true;
+        }).deleteTable().run();
+        if (removed) setTableDeleteTarget(null);
+        else setTableDeleteError('The selected table could not be removed. Cancel and select it again.');
+    };
 
     const setBlockStyle = (style: string) => {
-        const chain = editor.chain().focus();
+        // Apply to the retained manuscript selection without moving focus out
+        // of the native select between consecutive keyboard choices.
+        const chain = editor.chain();
         if (style === 'heading-1') chain.setHeading({ level: 1 }).run();
         else if (style === 'heading-2') chain.setHeading({ level: 2 }).run();
         else if (style === 'heading-3') chain.setHeading({ level: 3 }).run();
@@ -186,8 +213,31 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
 
     return (
         <div className="rte-toolbar rte-toolkit" role="toolbar" aria-label="Chapter formatting" onKeyDown={event => {
-            if (event.defaultPrevented || (event.target as HTMLElement).closest('[role="dialog"]')) return;
-            if (event.key === 'Escape') { setShowMore(false); setShowShortcuts(false); editor.commands.focus(); }
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229
+                || (event.target as HTMLElement).closest('[role="dialog"]')) return;
+            if (event.key === 'Escape') {
+                if (event.repeat) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                }
+                const target = event.target as HTMLElement;
+                if (showShortcuts && (target === shortcutsTrigger.current || target.closest('#rte-shortcuts-panel'))) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setShowShortcuts(false);
+                    requestAnimationFrame(() => shortcutsTrigger.current?.focus());
+                } else if (showMore) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeMoreTools();
+                    requestAnimationFrame(() => moreToolsTrigger.current?.focus());
+                } else {
+                    editor.commands.focus();
+                }
+                return;
+            }
             if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target as HTMLElement).tagName !== 'BUTTON') return;
             const row = (event.target as HTMLElement).closest('.rte-toolbar-main, .rte-more-tools');
             if (!row) return;
@@ -198,7 +248,21 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
         }}>
             <div className="rte-toolbar-main">
             <div className="rte-toolbar-scroll-wrap">
-            <div ref={scrollRef} className="rte-toolbar-scroll" aria-label="Core formatting; scroll for more options">
+            <div ref={scrollRef} className="rte-toolbar-scroll" aria-label="Core formatting; scroll for more options" onFocusCapture={event => {
+                const control = event.target;
+                const tools = event.currentTarget;
+                if (!(control instanceof HTMLElement) || !control.matches(':focus-visible')) return;
+                requestAnimationFrame(() => {
+                    const cue = scrollCueRef.current;
+                    if (!cue || !cue.getClientRects().length || document.activeElement !== control || !tools.contains(control)) return;
+                    const viewport = tools.getBoundingClientRect();
+                    const bounds = control.getBoundingClientRect();
+                    const left = viewport.left + 4;
+                    const right = Math.min(viewport.right, cue.getBoundingClientRect().left) - 4;
+                    const shift = bounds.left < left ? bounds.left - left : Math.max(0, bounds.right - right);
+                    if (shift) tools.scrollBy({ left: shift, behavior: 'instant' });
+                });
+            }}>
                 <ToolbarGroup label="Text formatting" primary>
                     <label className="rte-block-style-label">
                         <span className="sr-only">Text style</span>
@@ -229,17 +293,45 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                 <MoodPicker editor={editor} />
                 <EditorEntryButton editor={editor} kind="link" shortcut><LinkIconSvg /></EditorEntryButton>
             </div>
-            {overflow && <button className="rte-scroll-cue" type="button" onPointerDown={preserveEditorSelection} aria-label={scrollEnd ? 'Scroll to first formatting tools' : 'Scroll to more formatting tools'} onClick={() => scrollRef.current?.scrollBy({ left: scrollEnd ? -scrollRef.current.scrollWidth : 180, behavior: 'auto' })}>{scrollEnd ? '‹' : '›'}</button>}
+            {overflow && <button ref={scrollCueRef} className="rte-scroll-cue" type="button" onPointerDown={preserveEditorSelection} aria-label={scrollEnd ? 'Scroll to first formatting tools' : 'Scroll to more formatting tools'} onClick={event => {
+                const tools = scrollRef.current;
+                if (!tools) return;
+                if (!scrollEnd) {
+                    if (event.detail === 0) {
+                        const frame = tools.getBoundingClientRect();
+                        const left = frame.left + 4;
+                        const right = Math.min(frame.right, event.currentTarget.getBoundingClientRect().left) - 4;
+                        const next = Array.from(tools.querySelectorAll<HTMLElement>('select:not(:disabled), button:not(:disabled)'))
+                            .find(control => {
+                                const bounds = control.getBoundingClientRect();
+                                return bounds.width > 0 && bounds.left + bounds.width / 2 > right;
+                            });
+                        if (next && right > left) {
+                            const bounds = next.getBoundingClientRect();
+                            const shift = bounds.width <= right - left
+                                ? bounds.right - right
+                                : (bounds.left + bounds.right - left - right) / 2;
+                            tools.scrollBy({ left: shift, behavior: 'instant' });
+                            next.focus({ preventScroll: true });
+                            return;
+                        }
+                    }
+                    tools.scrollBy({ left: 180, behavior: 'auto' });
+                    return;
+                }
+                tools.scrollTo({ left: 0, behavior: 'instant' });
+                if (event.detail === 0) tools.querySelector<HTMLElement>('select:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
+            }}>{scrollEnd ? '‹' : '›'}</button>}
             </div>
             <EditorNavigation editor={editor} />
             <div className="rte-toolbar-pinned" role="group" aria-label="History and more tools">
                 <ToolbarButton onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo (Ctrl/Cmd+Z)"><UndoIcon /></ToolbarButton>
                 <ToolbarButton onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo (Ctrl/Cmd+Shift+Z)"><RedoIcon /></ToolbarButton>
-                <button type="button" onPointerDown={preserveEditorSelection} className="rte-more-trigger" onClick={() => setShowMore(!showMore)} aria-expanded={showMore} aria-controls="rte-more-tools">More <span aria-hidden="true">{showMore ? '−' : '+'}</span></button>
+                <button type="button" onPointerDown={preserveEditorSelection} ref={moreToolsTrigger} className="rte-more-trigger" onClick={() => { if (showMore) closeMoreTools(); else setShowMore(true); }} aria-expanded={showMore} aria-controls="rte-more-tools">More <span aria-hidden="true">{showMore ? '−' : '+'}</span></button>
             </div>
             </div>
             {showMore && <div className="rte-more-tools" id="rte-more-tools" onClick={event => {
-                if ((event.target as HTMLElement).closest('button[data-editor-command]')) setShowMore(false);
+                if ((event.target as HTMLElement).closest('button[data-editor-command]')) closeMoreTools();
             }}>
                 <ToolbarGroup label="More text options">
                     <ToolbarButton onClick={() => editor.chain().focus().toggleCode().run()} disabled={!context.canCode} isActive={context.code} title="Inline code">
@@ -261,7 +353,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
 
                 <ToolbarGroup label="Story blocks">
                     <ToolbarButton onClick={() => editor.chain().focus().toggleBlockquote().run()} isActive={context.blockquote} title="Blockquote">
-                        <QuoteIcon />
+                        <BlockquoteIcon />
                     </ToolbarButton>
                     <ToolbarButton onClick={() => editor.chain().focus().toggleCodeBlock().run()} isActive={context.codeBlock} title="Code block">
                         <CodeBlockIcon />
@@ -283,7 +375,11 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
                             <UnlinkIcon />
                         </ToolbarButton>
                     )}
-                    <ToolbarButton onClick={addImage} disabled={imageUploading} title={imageUploading ? 'Image upload in progress' : 'Insert image'}>
+                    <ToolbarButton onClick={event => addImage(event.detail === 0 ? () => {
+                        const trigger = moreToolsTrigger.current;
+                        if (!trigger?.isConnected || document.activeElement !== document.body) return;
+                        trigger.focus();
+                    } : undefined)} disabled={imageUploading} title={imageUploading ? 'Image upload in progress' : 'Insert image'}>
                         <ImageIconSvg />
                     </ToolbarButton>
                     <ToolbarButton onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} title="Insert table">
@@ -294,6 +390,7 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
 
                     <button
                         type="button"
+                        ref={shortcutsTrigger}
                         className={`rte-toolbar-help ${showShortcuts ? 'active' : ''}`}
                         onClick={() => setShowShortcuts((visible) => !visible)}
                         aria-expanded={showShortcuts}
@@ -314,20 +411,29 @@ const MenuBar = ({ editor, addImage, imageUploading }: { editor: Editor | null; 
             <EditorBlockActions editor={editor} />
             <EditorFootnoteActions editor={editor} />
 
-            {context.table && (
+            {context.table && (<>
                 <div className="rte-table-toolbar" role="toolbar" aria-label="Table editing">
                     <strong>Table</strong>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).addRowAfter().run()}>Row below</button>
                     <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).addColumnAfter().run()}>Column right</button>
-                    <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).toggleHeaderRow().run()}>Header row</button>
-                    <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteRow().run()}>Delete row</button>
-                    <button type="button" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteColumn().run()}>Delete column</button>
-                    <button type="button" className="danger" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteTable().run()}>Delete table</button>
+                    <button type="button" aria-label="Header row" aria-pressed={context.tableHeaderRow} onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).toggleHeaderRow().run()}>Header row <span aria-hidden="true">{context.tableHeaderRow ? 'on' : 'off'}</span></button>
+                    <button type="button" disabled={!context.tableCanDeleteRows} className="disabled:cursor-not-allowed disabled:opacity-50" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteRow().run()}>Delete row</button>
+                    <button type="button" disabled={!context.tableCanDeleteColumns} className="disabled:cursor-not-allowed disabled:opacity-50" onPointerDown={preserveEditorSelection} onClick={() => (editor.chain().focus() as any).deleteColumn().run()}>Delete column</button>
+                    <button type="button" className="danger" onPointerDown={preserveEditorSelection} onClick={() => {
+                        setTableDeleteError('');
+                        setTableDeleteTarget({ doc: editor.state.doc, selection: editor.state.selection });
+                    }}>Delete table</button>
                 </div>
+                {(!context.tableCanDeleteRows || !context.tableCanDeleteColumns) && <p className="rte-table-limit rte-shortcuts-panel">Keep at least one row and column. To remove all cells, use Delete table.</p>}
+            </>)}
+
+            {tableDeleteTarget && createPortal(
+                <ConfirmDialog isOpen title="Delete this table?" message="This removes the whole selected table and all text in its cells. Other tables and the surrounding text stay unchanged." confirmLabel="Delete entire table" cancelLabel="Keep table" error={tableDeleteError} onConfirm={confirmDeleteTable} onCancel={() => setTableDeleteTarget(null)} />,
+                document.body
             )}
 
-            {showShortcuts && (
-                <div id="rte-shortcuts-panel" className="rte-shortcuts-panel" role="status">
+            {showMore && showShortcuts && (
+                <div id="rte-shortcuts-panel" className="rte-shortcuts-panel" role="region" aria-label="Formatting shortcuts" tabIndex={0}>
                     <span>Use Ctrl on Windows/Linux, ⌘ on Mac.</span>
                     <span><kbd>Ctrl/⌘</kbd> + <kbd>B</kbd> Bold</span>
                     <span><kbd>Ctrl/⌘</kbd> + <kbd>I</kbd> Italic</span>
@@ -382,6 +488,7 @@ interface RichTextEditorProps {
     characters: Character[];
     readOnly?: boolean;
     onLargePaste?: (text: string) => void;
+    onLargePasteReverted?: () => void;
     bookId?: string;
     manuscriptHeader?: React.ReactNode;
     manuscriptFooter?: React.ReactNode;
@@ -394,18 +501,24 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     characters,
     readOnly = false,
     onLargePaste,
+    onLargePasteReverted,
     bookId,
     manuscriptHeader,
     manuscriptFooter,
 }) => {
+    const baselineBeforePaste = useRef<{ doc: import('@tiptap/pm/model').Node; changed: boolean } | null>(null);
     const [bubbleMenuElement, setBubbleMenuElement] = useState<HTMLDivElement | null>(null);
     const [rteCropFile, setRteCropFile] = useState<File | null>(null);
     const [imageUploading, setImageUploading] = useState(false);
     const [imageUploadProgress, setImageUploadProgress] = useState(0);
     const [imageUploadError, setImageUploadError] = useState('');
+    const [imageNeedsReplacement, setImageNeedsReplacement] = useState(false);
+    const imageReplacement = useRef<HTMLButtonElement>(null);
+    const imageErrorId = useId();
     const [retryImageFile, setRetryImageFile] = useState<File | null>(null);
     const imageUploadingRef = useRef(false);
     const imageInsertRef = useRef<number | null>(null);
+    const pendingImageInsertRef = useRef<number | null>(null);
     const externalValueRef = useRef(value);
 
     // Use a ref so the mention suggestion always sees the *latest* characters,
@@ -417,16 +530,26 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
     const suggestion = {
         items: ({ query }: { query: string }) => {
-            return charactersRef.current
-                .filter((item) => item.name.toLowerCase().startsWith(query.toLowerCase()))
-                .slice(0, 5);
+            const exactQuery = query.normalize('NFC').toLocaleLowerCase();
+            const foldedQuery = normalizePlanningSearchText(query);
+            const exact: Character[] = [];
+            const folded: Character[] = [];
+            for (const character of charactersRef.current) {
+                const name = typeof character?.name === 'string' ? character.name.trim() : '';
+                if (!name) continue;
+                if (name.normalize('NFC').toLocaleLowerCase().startsWith(exactQuery)) exact.push(character);
+                else if (normalizePlanningSearchText(name).startsWith(foldedQuery)) folded.push(character);
+            }
+            return [...exact, ...folded].slice(0, 5);
         },
         render: () => {
             let component: any;
             let popup: any;
+            let dismissed = false;
 
             return {
                 onStart: (props: any) => {
+                    dismissed = false;
                     component = new ReactRenderer(MentionList, {
                         props,
                         editor: props.editor,
@@ -449,9 +572,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 },
                 onKeyDown(props: any) {
                     if (props.event.key === 'Escape') {
-                        popup[0].hide();
+                        dismissed = true;
+                        popup?.[0]?.hide();
                         return true;
                     }
+                    // An explicitly dismissed picker must never consume writing keys.
+                    if (dismissed) return false;
                     return component.ref?.onKeyDown(props);
                 },
                 onExit() {
@@ -471,6 +597,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 trailingNode: false,
             }),
             WriterTrailingNode,
+            EditorParagraphDirection,
             Underline,
             ResizableImage,
             Link.configure({
@@ -506,6 +633,15 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         content: value,
         editable: !readOnly,
         onUpdate: ({ editor: ed }) => {
+            const baseline = baselineBeforePaste.current;
+            if (baseline) {
+                if (!baseline.doc.eq(ed.state.doc)) baseline.changed = true;
+                else if (baseline.changed) {
+                    // Undo restored every part of the document the offer was based on.
+                    baselineBeforePaste.current = null;
+                    onLargePasteReverted?.();
+                }
+            }
             onChange(ed.getHTML());
         },
         editorProps: {
@@ -519,6 +655,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 if (onLargePaste) {
                     const pastedText = event.clipboardData?.getData('text/plain') || '';
                     if (pastedText.length >= 200) {
+                        baselineBeforePaste.current = { doc: view.state.doc, changed: false };
                         onLargePaste(pastedText);
                     }
                 }
@@ -573,41 +710,57 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         }
     }, [value, editor]);
 
-    const addImage = useCallback(() => {
+    const pickChapterImage = useCallback((insertionPoint: number | null, onCancel?: () => void) => {
         if (imageUploadingRef.current || !editor || editor.isDestroyed) return;
-        // Remember the chosen insertion point, not whichever cursor happens to
-        // be active when an asynchronous upload finishes. Never replace prose.
-        imageInsertRef.current = captureImageInsertion(editor.state);
+        pendingImageInsertRef.current = insertionPoint;
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/jpeg,image/png,image/webp';
-        input.oncancel = () => { imageInsertRef.current = null; };
+        input.oncancel = () => { pendingImageInsertRef.current = null; onCancel?.(); };
         input.onchange = async () => {
+            const position = pendingImageInsertRef.current;
+            pendingImageInsertRef.current = null;
             if (input.files?.length) {
                 const file = input.files[0];
                 setImageUploadError('');
-                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-                    setImageUploadError('Choose a JPG, PNG, or WEBP image.');
+                // A new file selection supersedes the previous upload, even if validation fails.
+                setRetryImageFile(null);
+                imageInsertRef.current = position;
+                const validationError = !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+                    ? 'Choose a JPG, PNG, or WEBP image.'
+                    : file.size > 5 * 1024 * 1024 ? 'This image is over 5 MB. Choose a smaller file and try again.' : '';
+                setImageNeedsReplacement(Boolean(validationError));
+                if (validationError) {
+                    setRteCropFile(null);
+                    setImageUploadError(validationError);
+                    requestAnimationFrame(() => {
+                        const replacement = imageReplacement.current;
+                        if (!replacement || (document.activeElement !== document.body && document.activeElement !== replacement)) return;
+                        replacement.focus({ preventScroll: true });
+                        replacement.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    });
                     return;
                 }
-                if (file.size > 5 * 1024 * 1024) {
-                    setImageUploadError('This image is over 5 MB. Choose a smaller file and try again.');
-                    return;
-                }
-                // Open crop modal for inline images (free-form)
                 setRteCropFile(file);
             }
         };
         input.click();
     }, [editor]);
+    const addImage = useCallback((onCancel?: () => void) => {
+        if (!editor || editor.isDestroyed) return;
+        // Preserve the insertion point even if the device picker moves focus.
+        pickChapterImage(captureImageInsertion(editor.state), onCancel);
+    }, [editor, pickChapterImage]);
 
     useEffect(() => {
         if (!editor) return;
         const mapInsertion = ({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) => {
-            if (transaction.docChanged && imageInsertRef.current !== null) imageInsertRef.current = mapImageInsertion(imageInsertRef.current, transaction);
+            if (!transaction.docChanged) return;
+            if (imageInsertRef.current !== null) imageInsertRef.current = mapImageInsertion(imageInsertRef.current, transaction);
+            if (pendingImageInsertRef.current !== null) pendingImageInsertRef.current = mapImageInsertion(pendingImageInsertRef.current, transaction);
         };
         editor.on('transaction', mapInsertion);
-        return () => { editor.off('transaction', mapInsertion); imageInsertRef.current = null; };
+        return () => { editor.off('transaction', mapInsertion); imageInsertRef.current = null; pendingImageInsertRef.current = null; };
     }, [editor]);
 
     const handleRteCropConfirm = useCallback(async (croppedFile: File) => {
@@ -644,7 +797,11 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     setImageUploadProgress(20 + Math.round(providerProgress * 0.8));
                 });
             }
-            if (editor && !editor.isDestroyed && res?.url && imageInsertRef.current !== null) {
+            if (typeof res?.url !== 'string' || !res.url.trim()) {
+                setImageUploadError('The upload returned no image address. No image was inserted. Your cropped image is still available to retry.');
+                return;
+            }
+            if (editor && !editor.isDestroyed && imageInsertRef.current !== null) {
                 const insertion = imageInsertRef.current;
                 const writingCursor = editor.state.selection.getBookmark();
                 imageInsertRef.current = null;
@@ -677,7 +834,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             )}
             {!readOnly && imageUploadError && (
                 <div className="rte-image-upload-error" role="alert">
-                    <span>{imageUploadError}</span>
+                    <span id={imageErrorId}>{imageUploadError}</span>
+                    {imageNeedsReplacement && <button type="button" ref={imageReplacement} aria-describedby={imageErrorId}
+                        className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        onClick={() => pickChapterImage(imageInsertRef.current)}>Choose another image</button>}
                     {retryImageFile && (
                         <button type="button" onClick={() => handleRteCropConfirm(retryImageFile)} disabled={imageUploading}>
                             Retry image upload
@@ -703,6 +863,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 file={rteCropFile}
                 contextLabel="Chapter Image"
                 onConfirm={handleRteCropConfirm}
+                onChooseAnother={() => pickChapterImage(imageInsertRef.current)}
                 onCancel={() => { imageInsertRef.current = null; setRteCropFile(null); }}
             />
         )}

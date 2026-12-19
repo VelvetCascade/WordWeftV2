@@ -1,0 +1,9 @@
+/* Long chapter options must not push the spoiler-preview selector out of its panel. */
+.ww-writer-v2 .ww-bible-preview > label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ww-writer-v2 .ww-bible-preview > label > select {
+  width: 100%;
+  min-width: 0;
+}

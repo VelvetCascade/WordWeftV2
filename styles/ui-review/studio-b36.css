@@ -1,0 +1,6 @@
+/* A short viewport needs the screen for fields, not a floating save panel. */
+@media (max-height: 420px) {
+  .account-v2-settings.ww-profile-settings .ww-settings-savebar.is-dirty {
+    position: static;
+  }
+}

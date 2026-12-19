@@ -1,0 +1,16 @@
+@media (min-width: 761px) {
+    /* Reserve a visible scrolling area for results in short desktop windows. */
+    .ww-app .search-overlay-container {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(88dvh - 12px);
+    }
+
+    .ww-app .search-overlay-container > :not(.search-overlay-results) {
+        flex: none;
+    }
+
+    .ww-app .search-overlay-container > .search-overlay-results {
+        min-height: 0;
+    }
+}

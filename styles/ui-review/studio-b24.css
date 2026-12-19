@@ -1,0 +1,8 @@
+/* Keep the writer's full display name within the Studio sidebar. */
+.ww-studio-identity > div {
+  min-width: 0;
+}
+
+.ww-studio-identity strong {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,4 @@
+/* Keep long discovery guidance readable without narrowing its grid or rules. */
+.ww-app .wv-discovery :is(.wv-discovery-criteria dd, .wv-discovery-sections p) {
+    max-inline-size: 66ch;
+}

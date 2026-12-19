@@ -31,8 +31,18 @@ export function useDialog(open: boolean, onClose: () => void, dismissible = true
     dialogStack.push(identity);
     document.body.style.overflow = 'hidden';
     const controls = () => Array.from(ref.current?.querySelectorAll<HTMLElement>(
-      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]'
-    ) || []).filter(element => element.getClientRects().length && !element.closest('[hidden],[inert]'));
+      'a[href],button,input,select,textarea,details > summary:first-of-type,[tabindex="0"]'
+    ) || []).filter(element => {
+      if (!element.getClientRects().length || element.closest('[hidden],[inert]')
+        || element.matches(':disabled') || (element.hasAttribute('tabindex') && element.tabIndex < 0)) return false;
+      // A native summary itself is tabbable even if its disclosure is closed.
+      // Other descendants of a closed disclosure are not part of the tab loop.
+      for (let closed = element.closest('details:not([open])'); closed;
+        closed = closed.parentElement?.closest('details:not([open])') ?? null) {
+        if (!closed.querySelector(':scope > summary')?.contains(element)) return false;
+      }
+      return true;
+    });
     const dialog = ref.current;
     const originalMaxHeight = dialog?.style.getPropertyValue('max-height') || '';
     const originalPriority = dialog?.style.getPropertyPriority('max-height') || '';
@@ -55,18 +65,38 @@ export function useDialog(open: boolean, onClose: () => void, dismissible = true
     window.addEventListener('resize', updateAvailableHeight);
     const frame = requestAnimationFrame(() => {
       const preferred = ref.current?.querySelector<HTMLElement>('[data-dialog-focus]');
+      const fallback = dialog?.querySelector<HTMLElement>('[data-dialog-focus-if-clipped]');
+      if (preferred && fallback && dialog) {
+        const control = preferred.getBoundingClientRect();
+        const pane = dialog.getBoundingClientRect();
+        if (control.top < pane.top || control.bottom > pane.bottom) {
+          fallback.focus({ preventScroll: true });
+          return;
+        }
+      }
       (preferred || controls()[0] || ref.current)?.focus({ preventScroll: true });
     });
     const keydown = (event: KeyboardEvent) => {
-      if (dialogStack[dialogStack.length - 1] !== identity) return;
-      if (event.key === 'Escape' && dismissibleRef.current) { event.preventDefault(); closeRef.current(); }
+      if (dialogStack[dialogStack.length - 1] !== identity || event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') {
+        if (!event.defaultPrevented && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && dismissibleRef.current) {
+          event.preventDefault();
+          closeRef.current();
+        }
+        return;
+      }
       if (event.key !== 'Tab') return;
       const items = controls();
       if (!items.length) { event.preventDefault(); ref.current?.focus(); return; }
       const first = items[0], last = items[items.length - 1];
-      if (event.shiftKey && (document.activeElement === first || !ref.current?.contains(document.activeElement))) {
+      const active = document.activeElement;
+      const atHeadingFallback = active?.matches('[data-dialog-focus-if-clipped]');
+      const withinDialog = ref.current?.contains(active);
+      // Programmatically focused headings can precede the first tabbable control.
+      const beforeFirst = withinDialog && active && (first.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_PRECEDING);
+      if (event.shiftKey && (active === first || beforeFirst || atHeadingFallback || !withinDialog)) {
         event.preventDefault(); last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !ref.current?.contains(document.activeElement))) {
+      } else if (!event.shiftKey && (active === last || !withinDialog)) {
         event.preventDefault(); first.focus();
       }
     };

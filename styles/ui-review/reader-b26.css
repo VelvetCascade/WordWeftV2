@@ -1,0 +1,35 @@
+/* Deliberate line breaks (for example in a poem or letter) should keep
+   their authored starting position instead of wrapping around a drop cap. */
+.reader-experience.reader-v2 :is(.reader-copy > p:first-child, .reader-copy > div:first-child > p:first-child):has(br)::first-letter {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+/* An oversized letter floating on the left breaks a right-to-left opening. */
+.reader-experience.reader-v2 :is(.reader-copy > p:first-child, .reader-copy > div:first-child > p:first-child):dir(rtl)::first-letter {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+/* Move the accent without changing the directions of mixed-language paragraphs. */
+.reader-experience.reader-v2 .reader-copy blockquote:dir(rtl),
+.reader-experience.reader-v2 .reader-copy blockquote[data-reader-auto-quote-accent]:has(> .reader-comment-block:first-child > p:dir(rtl)) {
+  border-left: 0;
+  border-right: 4px solid #8D6E63;
+  border-radius: 8px 0 0 8px;
+}
+
+/* Reserve the marker gutter on the reading start side, not the physical left. */
+.reader-experience.reader-v2 .reader-copy :is(ul, ol):dir(rtl) {
+  padding-inline-start: 1.5em;
+  padding-inline-end: 0;
+}
+
+/* Quiet Controls can reveal the header after a fragment jump scrolls up. */
+.reader-experience.reader-v2:not(.ww-reading-preview-canvas, .reader-focus-mode) .reader-copy :target {
+  scroll-margin-block-start: 104px;
+}

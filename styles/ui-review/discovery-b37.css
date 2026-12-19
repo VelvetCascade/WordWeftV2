@@ -1,0 +1,7 @@
+@media (max-width: 600px) {
+    /* The shelf's sort trigger moves to the left on narrow screens. */
+    .ww-app .v2-shelf .v2-section-heading .ww-sort-menu {
+        inset-inline: 0 auto;
+        transform-origin: top left;
+    }
+}

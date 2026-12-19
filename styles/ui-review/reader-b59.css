@@ -1,0 +1,7 @@
+/* A continued ordered list can have wide markers, especially at the
+   largest reading size. Give authored continuation numbering a gutter. */
+@media (max-width: 720px) {
+  .reader-experience.reader-v2 .reader-copy ol[start]:not([start="1"]) {
+    padding-inline-start: max(1.5em, 6ch);
+  }
+}

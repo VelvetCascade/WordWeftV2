@@ -22,9 +22,10 @@ test('appendSeenStory keeps a unique bounded recent history', () => {
 test('hook feed exposes compact controls and restores failed optimistic likes', () => {
     const page = readFileSync(new URL('../pages/HookFeedPage.tsx', import.meta.url), 'utf8');
     assert.match(page, /role="dialog"/);
-    assert.match(page, /likingChapterId/);
-    assert.match(page, /likesCount: previousCount/);
-    assert.match(page, /result\.items\.filter\(card => card\.liked\)/);
+    assert.match(page, /JSON\.stringify\(\[opening\.bookId, opening\.chapterId\]\)/);
+    assert.match(page, /likingOpeningKey === currentOpeningKey/);
+    assert.match(page, /hookOpeningKey\(card\) === currentOpeningKey\s*\? \{ \.\.\.card, likesCount: previousCount \}/);
+    assert.match(page, /available\.filter\(card => card\.liked === true\)\.map\(hookOpeningKey\)/);
     const styles = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
     assert.match(styles, /\.hook-feed-excerpt[\s\S]*-webkit-line-clamp:\s*4/);
     assert.doesNotMatch(page, /Opening lines, not algorithms/);

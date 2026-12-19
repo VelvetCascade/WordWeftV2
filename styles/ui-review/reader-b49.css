@@ -1,0 +1,76 @@
+/* Readers should not have to scroll back through the Story Bible to close
+   it on a phone. Keep the existing heading and Close button in view. */
+@media (max-width: 600px) {
+  .reader-experience.reader-v2 .ww-bible-panel > header {
+    position: sticky;
+    top: -20px;
+    z-index: 1;
+    margin-inline: -20px;
+    padding-inline: 20px;
+    background: var(--reader-panel-solid, var(--ww-paper));
+  }
+}
+
+/* The desktop sheet scrolls independently too; keep its dismiss action
+   reachable on short windows while preserving the existing phone style. */
+@media (min-width: 601px) {
+  .reader-experience.reader-v2 .ww-bible-panel > header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-inline: -26px;
+    padding-inline: 26px;
+    background: var(--reader-panel-solid, var(--ww-paper));
+  }
+}
+
+@media (max-width: 190px) {
+  .reader-experience.reader-v2 .ww-bible-panel > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-panel > header > h2 {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-panel > header > button {
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 190px) {
+  .reader-experience.reader-v2 .ww-bible-panel {
+    padding-inline: 8px;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-panel > header {
+    margin-inline: -8px;
+    padding-inline: 8px;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-reader .ww-studio-alert {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-reader .ww-studio-alert > .ww-bible-retry {
+    inline-size: 100%;
+    padding-inline: 2px;
+  }
+}
+
+@media (max-width: 190px) {
+  .reader-experience.reader-v2 .ww-bible-panel .ww-bible-entry {
+    padding-inline: 4px;
+  }
+
+  .reader-experience.reader-v2 .ww-bible-panel .ww-bible-entry summary > :is(.ww-bible-reveal-label, .ww-bible-hide-label) {
+    margin-inline-start: 0;
+  }
+}

@@ -19,17 +19,28 @@
 .account-v2-auth .ww-auth-close{top:22px!important;right:22px!important;min-width:44px;min-height:44px}
 .account-v2-auth .ww-auth-back{top:22px!important;left:22px!important;min-width:44px;min-height:44px}
 .account-v2-auth .ww-reset-back{position:absolute;top:22px;left:22px;min-width:44px;min-height:44px}
-.account-v2-auth .ww-auth-card form{display:grid;gap:21px}.account-v2-auth .ww-auth-card form>*{margin-top:0!important}
+.account-v2-auth .ww-auth-card form{display:grid;grid-template-columns:minmax(0,1fr);gap:21px}.account-v2-auth .ww-auth-card form>*{margin-top:0!important}
 .account-v2-auth label,.account-v2-settings label,.account-v2-dialog label{color:var(--account-ink)!important;font-size:13px;font-weight:600;margin-bottom:9px}
 .account-v2-auth input:not([type='checkbox']):not([type='hidden']),.account-v2-auth select,.account-v2-settings input:not([type='checkbox']),.account-v2-settings textarea,.account-v2-dialog input:not([type='checkbox']),.account-v2-dialog select,.account-v2-dialog textarea{min-height:50px;border:1px solid var(--account-line)!important;border-radius:5px!important;background:#fff!important;color:var(--account-ink)!important;box-shadow:none!important;font-size:15px;line-height:1.5}
 .account-v2-auth input:not([type='checkbox']):not([type='hidden']){background:transparent!important}
-.account-v2-auth input::placeholder,.account-v2-settings input::placeholder,.account-v2-dialog input::placeholder,.account-v2-dialog textarea::placeholder{color:#9e9c96;opacity:1}
+.account-v2-auth input::placeholder{color:var(--account-copy);opacity:1}
+.account-v2-settings input::placeholder{color:var(--account-copy);opacity:1}
+.account-v2-dialog input::placeholder,.account-v2-dialog textarea::placeholder{color:#9e9c96;opacity:1}
+.account-v2-dialog .ww-google-completion input::placeholder,.account-v2-dialog .ww-google-completion textarea::placeholder{color:var(--account-copy)}
+.account-v2-auth .ww-auth-card h1.ww-reset-confirmation:focus{outline:2px solid var(--account-teal);outline-offset:5px;border-radius:3px}
 .account-v2-auth input:focus,.account-v2-settings input:focus,.account-v2-settings textarea:focus{border-color:var(--account-teal)!important;outline:2px solid #28675e18;outline-offset:1px}
 .account-v2-auth input[type='checkbox'],.account-v2-settings input[type='checkbox']{color:var(--account-teal);accent-color:var(--account-teal)}
 .account-v2-auth .ww-auth-card button[type='submit']{min-height:52px;border-radius:10px!important;color:#fff!important;background:var(--account-umber)!important;transform:none!important;box-shadow:0 2px 4px #191c1c12!important;font-size:15px}
 .account-v2-auth .ww-auth-card button[type='submit']:hover{background:#523221!important}.account-v2-auth button:disabled{cursor:not-allowed;opacity:.55}
 .account-v2-auth .ww-auth-card button[aria-label*='password'],.account-v2-settings button[aria-label*='password']{right:6px;width:44px;height:44px;display:grid;place-items:center}
 .account-v2-auth .ww-auth-card button.text-accent{color:var(--account-umber)!important;min-height:32px}
+@media (pointer: coarse) {
+  .account-v2-auth .ww-auth-card button.ww-auth-forgot-trigger {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .account-v2-auth .ww-account-private-note{color:var(--account-copy)!important;text-align:center!important;font-size:12px!important;margin:32px 0 0!important}
 .ww-account-message{padding:12px 14px;text-align:left!important;border-radius:5px;font-size:13px!important}.ww-account-message.error{color:#a5403b;background:#f7eae7}.ww-account-message.success{color:var(--account-teal);background:var(--account-soft)}
 .account-v2-auth .ww-birthday{gap:8px}.account-v2-auth .ww-birthday button{min-height:48px;border-radius:5px!important;box-shadow:none!important}
@@ -64,7 +75,16 @@
 .account-v2-author .ww-author-eyebrow{font:600 10px/1.3 'Rubik',sans-serif!important;color:var(--account-umber);margin-bottom:8px;letter-spacing:.1em}
 .account-v2-profile h1,.account-v2-author h1{font:750 36px/1.15 'Rubik',sans-serif!important;letter-spacing:-.045em}
 .account-v2-profile .ww-profile-info p.text-lg,.account-v2-author .ww-author-info>p.text-lg{font:400 15px/1.9 'Rubik',sans-serif!important;color:var(--account-copy)!important;max-width:700px}
-.account-v2-profile .ww-profile-actions button,.account-v2-author .ww-author-action{min-height:44px!important;border-radius:8px!important;box-shadow:0 2px 4px #191c1c12!important;transform:none!important;font:600 13px/1.4 'Rubik',sans-serif!important}
+.account-v2-profile .ww-profile-actions :is(a,button),.account-v2-author .ww-author-action{min-height:44px!important;border-radius:8px!important;box-shadow:0 2px 4px #191c1c12!important;transform:none!important;font:600 13px/1.4 'Rubik',sans-serif!important}
+/* Keep the profile's standalone social icons readable on dark surfaces. */
+.dark .account-v2-profile .ww-profile-social {
+  color: var(--account-umber);
+  background: var(--account-soft);
+}
+.dark .account-v2-profile .ww-profile-social:hover {
+  color: var(--account-paper);
+  background: var(--account-umber);
+}
 .account-v2-profile .ww-profile-actions button:last-child,.account-v2-author .ww-author-action:not(.bg-gray-100){background:var(--account-umber)!important;color:#fff}
 .account-v2-author .ww-author-share-action{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:8px!important;font:500 13px/1.4 'Rubik',sans-serif;background:#fff}
 .account-v2-profile .ww-profile-stats,.account-v2-author .ww-author-stats{display:flex!important;flex-wrap:wrap;overflow:visible;gap:20px!important;margin:26px 0 0 148px!important;padding:0}
@@ -75,6 +95,7 @@
 .account-v2-profile .ww-profile-stat-card p.text-xs{display:none}.account-v2-author .ww-author-stats>div{flex-direction:row}
 .account-v2-author .ww-author-tabs{position:static!important;border-color:var(--account-line);background:transparent!important;box-shadow:none;backdrop-filter:none}
 .account-v2-author .ww-author-tabs button{font:500 14px/1.4 'Rubik',sans-serif!important;min-height:52px;padding:0 20px!important}.account-v2-author .ww-author-tabs button:first-child{padding-left:0!important}
+@media (max-width:640px) { .account-v2-author .ww-author-tabs button:focus-visible { outline-offset:-3px; } }
 .account-v2-author .ww-author-content{padding-top:30px!important}
 .account-v2-author .ww-account-story-grid,.account-v2-profile .ww-account-story-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:36px 26px}
 .account-v2-author .ww-account-story-grid .ww-book-cover-wrap,.account-v2-profile .ww-account-story-grid .ww-book-cover-wrap{aspect-ratio:1.55!important;height:auto!important;border-radius:8px!important}
@@ -82,9 +103,11 @@
 .account-v2-author .ww-account-story-grid .ww-book-info h3,.account-v2-profile .ww-account-story-grid .ww-book-info h3{font:500 23px/1.3 'WordWeft Serif',Georgia,serif!important}
 .account-v2-author .ww-account-story-grid .ww-book-meta,.account-v2-profile .ww-account-story-grid .ww-book-meta{font-size:12px}
 .account-v2-profile .ww-profile-section-head h2{font:650 26px/1.3 'Rubik',sans-serif}.account-v2-profile .ww-profile-empty{background:transparent;border-radius:8px;min-height:270px}
+.account-v2-profile .ww-profile-section-head p{color:var(--account-copy)}
+.account-v2-profile .ww-profile-section-head>div>span{color:var(--account-umber)}
 .account-v2-profile .ww-profile-section-head>button,.account-v2-profile .ww-profile-empty button{background:var(--account-umber);border-radius:8px;font-family:'Rubik',sans-serif;min-height:44px}
 .account-v2-profile .ww-profile-empty h3{color:var(--account-ink);font:650 22px/1.4 'Rubik',sans-serif}.account-v2-author .ww-author-content .rounded-2xl{border-radius:8px;box-shadow:none}
-.account-v2-notifications{background:var(--account-paper)!important;padding-top:44px}.account-v2-notifications main{max-width:940px!important;padding:0 28px 72px}
+.account-v2-notifications{background:var(--account-paper)!important;padding-top:44px}.account-v2-notifications .ww-notification-main{max-width:940px!important;padding:0 28px 72px}
 .ww-notifications-header{padding-bottom:24px}.ww-notifications-header h1{font:750 40px/1.15 'Rubik',sans-serif!important;letter-spacing:-.04em}
 .ww-notifications-header .ww-page-eyebrow{color:var(--account-teal);font-size:10px;font-weight:650;letter-spacing:.12em;margin-bottom:16px;text-transform:uppercase}
 .ww-notifications-header button{display:flex;align-items:center;gap:8px;min-height:44px;border-radius:7px;font-size:12px;box-shadow:0 2px 4px #191c1c0a}
@@ -117,9 +140,12 @@
 .account-v2-settings .ww-settings-nav{position:static;display:flex;gap:8px;overflow-x:auto;margin:0 0 28px;padding:6px;border-radius:8px;background:#fff!important;backdrop-filter:none}.account-v2-settings .ww-settings-nav button,.account-v2-settings .ww-settings-nav>a{flex:0 0 auto;width:auto;white-space:nowrap;padding:10px 12px;min-height:44px}.account-v2-settings .ww-settings-panel{padding:0!important}.account-v2-settings .ww-settings-savebar{gap:12px}.account-v2-settings .ww-settings-savebar>div:last-child{width:100%;justify-content:flex-start}.account-v2-settings .ww-settings-panel-head{gap:10px}
 .account-v2-profile .ww-profile-hero,.account-v2-author .ww-author-hero{padding-top:20px}.ww-account-profile-banner{height:145px;margin-inline:20px;border-radius:7px}.account-v2-profile .ww-profile-identity,.account-v2-author .ww-author-identity{flex-direction:column;align-items:flex-start!important;gap:8px!important}.account-v2-profile .ww-profile-hero-inner,.account-v2-author .ww-author-hero-inner{padding-inline:24px!important}.account-v2-profile .ww-profile-avatar,.account-v2-author .ww-author-avatar{margin-top:-32px}
 .account-v2-profile .ww-profile-avatar>:is(img,.resilient-image-fallback),.account-v2-profile .ww-profile-avatar>div:first-child,.account-v2-author .ww-author-avatar>:is(img,.resilient-image-fallback),.account-v2-author .ww-author-avatar>div:first-child{width:94px!important;height:94px!important}.account-v2-profile .ww-profile-hero-inner>.ww-page-eyebrow{margin:18px 0 10px}.account-v2-profile .ww-profile-info,.account-v2-author .ww-author-info{padding-top:12px;text-align:left!important}.account-v2-profile h1,.account-v2-author h1{font-size:31px!important;text-align:left!important}.account-v2-author .ww-author-title-row{justify-content:flex-start}
-.account-v2-profile .ww-profile-info .flex.flex-wrap,.account-v2-profile .ww-profile-actions,.account-v2-profile .ww-profile-genres{justify-content:flex-start}.account-v2-profile .ww-profile-actions{width:auto;flex-direction:row;flex-wrap:wrap}.account-v2-profile .ww-profile-actions button{width:auto}.account-v2-profile .ww-profile-stats,.account-v2-author .ww-author-stats{margin:20px 0 0!important;gap:10px 18px!important}.account-v2-profile .ww-profile-stat-card,.account-v2-author .ww-author-stats>div{min-height:36px!important}
+.account-v2-profile .ww-profile-info .flex.flex-wrap,.account-v2-profile .ww-profile-actions,.account-v2-profile .ww-profile-genres{justify-content:flex-start}.account-v2-profile .ww-profile-actions{width:auto;flex-direction:row;flex-wrap:wrap}.account-v2-profile .ww-profile-actions :is(a,button){width:auto}.account-v2-profile .ww-profile-stats,.account-v2-author .ww-author-stats{margin:20px 0 0!important;gap:10px 18px!important}.account-v2-profile .ww-profile-stat-card,.account-v2-author .ww-author-stats>div{min-height:36px!important}
+@media (max-width: 760px), (pointer: coarse) {
+  .account-v2-profile button.ww-profile-stat-card { min-height: 44px !important; }
+}
 .account-v2-author .ww-account-story-grid,.account-v2-profile .ww-account-story-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:26px 16px!important}.account-v2-author .ww-account-story-grid .ww-book-cover-wrap,.account-v2-profile .ww-account-story-grid .ww-book-cover-wrap{aspect-ratio:1.1!important}.account-v2-author .ww-account-story-grid .ww-book-info h3,.account-v2-profile .ww-account-story-grid .ww-book-info h3{font-size:19px!important}
-.account-v2-notifications{padding-top:30px}.account-v2-notifications main{padding-inline:20px}.ww-notifications-header h1{font-size:33px!important}.ww-notifications-header{align-items:flex-start!important}.ww-notification-row{padding:16px 14px!important;gap:12px}.ww-notification-tabs{gap:18px!important}
+.account-v2-notifications{padding-top:30px}.account-v2-notifications .ww-notification-main{padding-inline:20px}.ww-notifications-header h1{font-size:33px!important}.ww-notifications-header{align-items:flex-start!important}.ww-notification-row{padding:16px 14px!important;gap:12px}.ww-notification-tabs{gap:18px!important}
 .account-v2-dialog{align-items:flex-end!important;padding:0!important}.account-v2-dialog>div{border-radius:14px 14px 0 0!important;max-height:calc(100dvh - 32px);max-width:100%!important;padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(prefers-reduced-motion:reduce){.account-v2-auth *,.account-v2-welcome *{animation:none!important;transition:none!important}}
@@ -172,3 +198,679 @@
 .account-v2-settings .ww-settings-panel a{color:#246257!important}.dark .account-v2-settings .ww-settings-panel a{color:#9ccbbb!important}
 .dark .account-v2-settings .ww-settings-panel h3{color:var(--account-ink)!important}
 .dark .account-v2-author :is(.text-gray-400,.text-gray-500){color:var(--account-copy)!important}
+
+/* The list clips outward focus outlines at its bottom and sides. */
+.account-v2-notifications .ww-notification-list .ww-notification-load-more:focus-visible {
+    outline-offset: -4px;
+}
+
+.v2-route-surface :is(h1,h2)[data-profile-retry-focus="true"][tabindex="-1"]:focus{outline:2px solid var(--account-teal, #28675e);outline-offset:4px;border-radius:3px}
+
+/* The tour card follows the account theme, not the old dark-only demo. */
+.account-v2-welcome .wj-spoiler-text { color: var(--account-ink); }
+.account-v2-welcome .wj-spoiler-revealed { color: var(--account-ink) !important; }
+
+.account-v2-welcome :is(.wj-char-text, .wj-char-mention, .wj-char-mention:hover) { color: var(--account-ink); }
+.account-v2-welcome .wj-char-hint { color: var(--account-copy); }
+
+.account-v2-welcome .wj-content { min-height: 0; overflow-y: auto; align-items: safe center; scrollbar-width: thin; }
+.account-v2-welcome .wj-nav { flex-shrink: 0; }
+.account-v2-welcome .wj-nav-back { color: var(--account-ink); }
+
+/* Keep the tour controls inside the sheet when their text is enlarged. */
+@media (max-width: 760px) {
+  .account-v2-welcome .wj-nav { gap: 8px; padding-top: 12px; }
+  .account-v2-welcome .wj-nav-buttons { width: 100%; justify-content: center; flex-wrap: wrap; gap: 6px 10px; }
+  .account-v2-welcome .wj-nav-arrows { display: contents; }
+  .account-v2-welcome .wj-nav-arrows > button,
+  .account-v2-welcome .wj-nav-skip { max-width: 100%; min-width: 0; min-height: 44px; padding: 6px 10px; line-height: 1.2; }
+  .account-v2-welcome .wj-nav-skip { white-space: nowrap; }
+  .account-v2-welcome .wj-nav-arrows svg { flex-shrink: 0; }
+}
+
+
+.account-v2-welcome .wj-features-showcase > [role="status"] { color: var(--account-copy); }
+
+.account-v2-welcome .wj-theme-buttons { flex-wrap: wrap; }
+.account-v2-welcome .wj-theme-btn { min-height: 44px; }
+
+.account-v2-welcome .wj-world-sidebar-demo { background: var(--account-panel, var(--account-paper)); border-color: var(--account-line); }
+.account-v2-welcome :is(.wj-world-header-demo, .wj-world-item-demo) { color: var(--account-ink); }
+.account-v2-welcome .wj-world-tab-demo { color: var(--account-ink); }
+
+.account-v2-welcome .wj-mini-editor { background: var(--account-paper); color: var(--account-ink); }
+.account-v2-welcome .wj-mention-text { color: var(--account-ink); }
+.account-v2-welcome .wj-mention-item small { color: #ded2ca; }
+
+.account-v2-welcome .wj-mood-pill { color: var(--account-ink); background: var(--account-paper); border-color: var(--account-line); }
+.account-v2-welcome .wj-mood-pill:hover { border-color: var(--account-copy); }
+.account-v2-welcome .wj-mood-pill.wj-mood-pill-active { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+
+.account-v2-welcome .wj-welcome-content { min-width: 0; max-width: 100%; }
+.account-v2-welcome .wj-welcome-name { overflow-wrap: anywhere; }
+
+.account-v2-profile .ww-profile-action-link { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 16px; border-radius:8px; background:var(--account-umber); color:#fff; text-decoration:none; font:700 13px/1.4 Rubik,sans-serif; }
+.dark .account-v2-profile .ww-profile-action-link { background:var(--ww-brand-strong); color:var(--ww-on-brand); }
+
+
+#signup-password-requirements { container: signup-checklist / inline-size; }
+@container signup-checklist (max-width: 13rem) {
+  .signup-password-rule { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 8px; row-gap: 2px; }
+  .signup-password-rule .signup-password-rule-status { grid-column: 2; max-width: none; text-align: start; }
+}
+
+/* Keep notification text readable when large type leaves a narrow message column. */
+@media (max-width: 480px) {
+  .account-v2-notifications .ww-notification-row > :is(.ww-notification-symbol, .ww-notification-avatar) {
+    width: clamp(28px, 9vw, 40px);
+    height: clamp(28px, 9vw, 40px);
+  }
+  .account-v2-notifications .ww-notification-unread-dot {
+    display: none; /* The visible Unread label remains. */
+  }
+}
+
+@media (max-width: 600px) {
+  /* Keep the two portfolio destinations independently tappable below the cover. */
+  .account-v2-profile .ww-account-story-grid .ww-book-info > :is(h3, p) > a[href],
+  .account-v2-author .ww-account-story-grid .ww-book-info > h3 > a[href] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (forced-colors: active) {
+  .account-v2-settings .ww-settings-nav > button[aria-current="true"] strong {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
+
+.dark .account-v2-settings form p.text-danger {
+    color: #fca5a5;
+}
+
+.dark .account-v2-notifications #notification-older-load-error {
+    color: #fca5a5;
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+    .account-v2-auth a.ww-account-brand {
+        min-height: 44px;
+    }
+}
+
+@media (forced-colors: active) {
+  .account-v2-author .ww-author-tabs button[aria-selected="true"] > span[aria-hidden="true"] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
+
+/* Keep the single-word page title inside the header at high zoom. */
+@media (max-width: 280px) {
+  .account-v2-notifications .ww-notifications-header h1 {
+    font-size: clamp(24px, 12vw, 33px) !important;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep both Settings actions inside the save panel at very high zoom. */
+@media (max-width: 260px) {
+  .account-v2-settings .ww-settings-savebar > div:last-child {
+    min-inline-size: 0;
+    flex-wrap: wrap;
+  }
+
+  .account-v2-settings .ww-settings-savebar > div:last-child > button {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 260px) {
+  .account-v2-settings > .container > .flex > div:first-child {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .account-v2-settings h1 {
+    font-size: clamp(22px, 13vw, 30px) !important;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Preserve the logo and the whole home-link label at very narrow zoom widths. */
+@media (max-width: 220px) {
+  .account-v2-auth .ww-auth-form-shell > .ww-account-brand {
+    max-inline-size: calc(100% + 12px);
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    font-size: 20px !important;
+  }
+
+  .account-v2-auth .ww-account-brand > .ww-brand-logo {
+    flex: none;
+    inline-size: 22px;
+    block-size: 22px;
+  }
+
+  .account-v2-auth .ww-account-brand > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Make room for the full header action names at very narrow zoom widths. */
+@media (max-width: 200px) {
+  .account-v2-notifications .ww-notifications-header > div:last-child {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .account-v2-notifications .ww-notifications-header > div:last-child > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding-inline: 6px;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Leave room for both the privacy note and the age-gated choice. */
+@media (max-width: 220px) {
+  .account-v2-settings .ww-account-content-preferences {
+    min-inline-size: 0;
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings .ww-account-mature-choice > span {
+    min-inline-size: 0;
+  }
+}
+
+@media (max-width: 180px) {
+  .account-v2-settings .ww-account-mature-choice {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+/* Keep room to read or edit password text without losing the Show/Hide control. */
+@media (max-width: 220px) {
+  .account-v2-settings :is(#currentPassword, #newPassword, #confirmPassword) {
+    padding-inline: 8px;
+  }
+
+  .account-v2-settings :is(#currentPassword, #newPassword, #confirmPassword) + button {
+    position: static;
+    transform: none;
+    translate: none;
+    display: inline-flex;
+    align-items: center;
+    margin-block-start: 4px;
+  }
+}
+
+/* Give each profile tab a full label and target when a row no longer fits. */
+@media (max-width: 210px) {
+  .account-v2-author .ww-author-tabs [role="tablist"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .account-v2-author .ww-author-tabs [role="tablist"] > button {
+    min-inline-size: 0;
+    padding-inline: 8px !important;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the fallback Google sign-in label inside its own control, not outside it. */
+@media (max-width: 200px) {
+  .account-v2-auth .ww-auth-card .ww-google-fallback {
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-auth .ww-auth-card .ww-google-fallback img {
+    flex: none;
+  }
+}
+
+/* Keep both words of the Preferences heading legible in the narrow panel. */
+@media (max-width: 165px) {
+  .account-v2-notifications .ww-notification-preferences {
+    padding-inline: 3px;
+  }
+
+  .account-v2-notifications #notification-preferences-heading {
+    font-size: 11.75px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width:190px) {
+  .account-v2-profile .ww-profile-actions {
+    inline-size: 100%;
+    min-inline-size: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .account-v2-profile .ww-profile-actions :is(a, button) {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 4px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-profile .ww-profile-actions :is(a, button) > svg {
+    flex: none;
+  }
+}
+
+/* Keep the public reading-statistics explanation alongside its checkbox. */
+@media (max-width:160px) {
+  .account-v2-settings label:has(> input[aria-labelledby="settings-public-stats-label"]) {
+    flex-direction: column;
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings label:has(> input[aria-labelledby="settings-public-stats-label"]) > span {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
+
+@media (max-width:160px) {
+  .account-v2-settings form:has(#currentPassword) button[type="submit"] {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    font-size: 13px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width:160px) {
+  .account-v2-settings form:has(#settings-public-stats-label) button[type="submit"] {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    font-size: 13px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the missing or expired reset-link recovery action in its card. */
+@media (max-width: 170px) {
+  .account-v2-auth .ww-auth-card .v2-button[href="/auth?view=forgot"] {
+    display: flex;
+    inline-size: 100%;
+    min-inline-size: 0;
+    margin-inline: auto;
+    padding-inline: 2px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the sign-in recovery control inside the card at high zoom. */
+@media (max-width: 175px) {
+  .account-v2-auth .ww-auth-card form > fieldset:has(.ww-auth-forgot-trigger) {
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-v2-auth .ww-auth-forgot-trigger {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: center;
+    padding-inline: 0;
+    font-size: 10.5px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep both sign-up policy choices readable and operable at high zoom. */
+@media (max-width: 180px) {
+  .account-v2-auth .ww-auth-card form > fieldset:has(.ww-auth-consents) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-v2-auth .ww-auth-consents {
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-auth .ww-auth-consents > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .account-v2-auth .ww-auth-consents > div > label {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .account-v2-auth .ww-auth-consents > div > button {
+    justify-content: center;
+    padding-inline: 2px;
+    text-align: center;
+  }
+}
+
+/* Let the sign-up submit button grow when its label needs several lines. */
+@media (max-width: 180px) {
+  .account-v2-auth .ww-auth-card fieldset:has(.ww-auth-consents) > button[type="submit"] {
+    block-size: auto;
+    min-block-size: 52px;
+    padding: 4px 1px;
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Stack account statistic values and labels when they cannot share a line. */
+@media (max-width: 175px) {
+  .account-v2-profile .ww-profile-stats {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 5px !important;
+  }
+
+  .account-v2-profile .ww-profile-stat-card {
+    padding-inline: 2px !important;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-profile .ww-profile-stat-card > div:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+    gap: 1px;
+  }
+
+  .account-v2-profile .ww-profile-stat-card p.text-3xl {
+    font-size: 11.5px !important;
+  }
+}
+
+/* Don't let a tall link-validation save panel cover its own controls. */
+@media (max-width: 175px) {
+  .account-v2-settings .ww-settings-savebar.is-dirty:has(> div:first-child > button) {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings .ww-settings-savebar > div:first-child > button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 1px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep public author statistics and their labels together at high zoom. */
+@media (max-width: 175px) {
+  .account-v2-author .ww-author-stats {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 5px !important;
+  }
+
+  .account-v2-author .ww-author-stats > div {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    padding-inline: 2px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-author .ww-author-stats span.font-sans {
+    font-size: 11.5px !important;
+  }
+}
+
+/* Give public author details enough horizontal space at high zoom. */
+@media (max-width: 175px) {
+  .account-v2-author .ww-author-details-card {
+    padding-inline: 5px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-author .ww-author-details-card > h2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    font-size: 15px;
+  }
+
+  .account-v2-author .ww-author-details-card > div > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .account-v2-author .ww-author-details-card a {
+    min-inline-size: 44px !important;
+    max-inline-size: 100%;
+  }
+
+  .account-v2-author .ww-author-details-card a > small {
+    white-space: normal;
+  }
+}
+
+/* Keep favorite-genre links readable in the public About panel. */
+@media (max-width: 175px) {
+  html .ww-app .account-v2-author .ww-author-content .ww-author-favorite-genres {
+    padding-inline: 5px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-author .ww-author-favorite-genres > h2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    font-size: 15px;
+  }
+
+  .account-v2-author .ww-author-favorite-genres > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-inline: 0 !important;
+    margin-inline: 0 !important;
+  }
+
+  .account-v2-author .ww-author-favorite-genres a {
+    min-inline-size: 44px !important;
+    inline-size: 100%;
+    justify-content: center;
+    padding-inline: 1px !important;
+    font-size: 12px;
+  }
+}
+
+/* Keep the empty portfolio's recovery choices usable at high zoom. */
+@media (max-width: 175px) {
+  html .ww-app .account-v2-author .ww-author-content .ww-author-empty-portfolio {
+    padding: 26px 4px !important;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-author .ww-author-empty-portfolio > :is(a, button) {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    justify-content: center;
+    font-size: 12px;
+    padding-inline: 2px !important;
+  }
+}
+
+/* Keep the warning about edits in another settings section readable. */
+@media (max-width: 185px) {
+  .account-v2-settings .ww-settings-other-unsaved {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Let Settings headings and help text shrink to fit their panel. */
+@media (max-width: 185px) {
+  .account-v2-settings .ww-settings-panel-head {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings .ww-settings-panel-head > div {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .account-v2-settings .ww-settings-layout[data-section="preferences"] .ww-settings-panel-head h2 {
+    font-size: 0.9375rem;
+  }
+}
+
+/* Keep older-notification pagination within the list at high zoom. */
+@media (max-width: 185px) {
+  .account-v2-notifications .ww-notification-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-v2-notifications .ww-notification-list .ww-notification-load-more {
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    font-size: 0.6875rem;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep a saved-date recovery button above the dock in short preferences views. */
+@media (max-height: 300px) {
+  .account-v2-settings .ww-account-content-preferences > div:has(> #saved-birthday-error) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+/* Keep the link back to the reader easy to tap from Story preferences. */
+@media (max-width: 700px) {
+  .account-v2-settings .ww-settings-reading-note > a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+@media (max-width: 185px) {
+  .account-v2-settings .ww-settings-reading-note {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .account-v2-settings .ww-settings-reading-note > a {
+    inline-size: 100%;
+  }
+}
+
+/* Keep the portrait removal control on the profile preview at high zoom. */
+@media (max-width: 185px) {
+  .account-v2-settings .ww-settings-upload .relative.group {
+    max-inline-size: 100%;
+  }
+
+  .account-v2-settings .ww-settings-upload .relative.group > :is(img, [role="img"]) {
+    max-inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
+  }
+
+  .account-v2-settings .ww-settings-upload .relative.group > button {
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+/* Give mouse and trackpad users room to hit the profile photo's small removal icon. */
+@media (hover: hover) and (pointer: fine) {
+  .account-v2-settings .ww-settings-upload button[aria-label="Remove portrait"] {
+    display: grid;
+    min-block-size: 32px;
+    min-inline-size: 32px;
+    place-items: center;
+  }
+}
+
+/* The phone portrait rises into the eyebrow row. Give the label its own space. */
+@media (max-width: 767px) {
+  .account-v2-profile .ww-profile-hero-inner > .ww-page-eyebrow { margin-inline-start: 112px; }
+}
+@media (max-width: 240px) {
+  .account-v2-profile .ww-profile-hero-inner > .ww-page-eyebrow { margin-inline-start: 0; }
+  .account-v2-profile .ww-profile-avatar { margin-top: 0; }
+}
+
+.ww-notification-touch-clock { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .ww-notification-touch-clock { display: inline; }
+}
+
+/* The Back button moves to the trailing edge at 767px; use that same
+   breakpoint to keep its tooltip pointing inward. */
+@media (max-width: 767px) {
+  .account-v2-settings > .container > .flex > button > span[aria-hidden="true"] {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    bottom: auto;
+    top: 100%;
+    margin-bottom: 0;
+    margin-top: 4px;
+  }
+}

@@ -1,0 +1,27 @@
+/* Show the complete search prompt on phones instead of clipping it behind Submit. */
+@media (max-width: 420px) {
+    html .ww-app .ww-library-page .ww-library-search {
+        grid-template-columns: 18px minmax(0, 1fr);
+        column-gap: 4px;
+    }
+
+    html .ww-app .ww-library-page .ww-library-search > button {
+        grid-column: 1 / -1;
+        min-height: 44px;
+        margin-bottom: 3px;
+    }
+}
+
+/* Pasted titles, URLs and unspaced search strings stay inside the result notice. */
+.ww-app .search-results-page .search-results-empty > p {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    .ww-app .v2-discovery .v2-feature-meta > a {
+        min-height: 44px;
+        padding-inline: 10px;
+        border-radius: 7px;
+        background: var(--ww-brand-soft);
+    }
+}

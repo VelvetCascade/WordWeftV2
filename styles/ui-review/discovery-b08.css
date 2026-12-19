@@ -1,0 +1,15 @@
+/* Author website links are user-provided and can contain long URL segments. */
+.ww-app .account-v2-author :is(.ww-author-info, .ww-author-content) a.text-accent[target="_blank"] {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.ww-app .account-v2-author .ww-author-info a.text-accent[target="_blank"] > svg {
+    flex: none;
+}
+
+/* The share preview must not reserve an empty portrait when none was uploaded. */
+.ww-app .ww-author-share-dialog img[alt="Avatar"]:is(:not([src]), [src=""]) {
+    display: none;
+}

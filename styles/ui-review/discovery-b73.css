@@ -1,0 +1,10 @@
+@media (max-width: 767px) {
+    /* The feed's mobile Share action needs a label and visible copy confirmation. */
+    .ww-app .community-page .community-feed .community-post-actions {
+        flex-wrap: wrap;
+    }
+
+    .ww-app .community-page .community-feed .community-post-actions > button:is([aria-label="Share discussion"], [aria-label="Link copied"]) > span {
+        display: inline;
+    }
+}

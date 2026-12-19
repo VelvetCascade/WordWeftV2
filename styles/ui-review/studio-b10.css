@@ -1,0 +1,73 @@
+/* Keep the account or story identity next to its far-right action as tables scroll. */
+.ac-shell .ac-table:has(.ac-person, .ac-story) :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  box-shadow: 1px 0 0 var(--ac-line);
+}
+
+.ac-shell .ac-table:has(.ac-person, .ac-story) td:first-child {
+  background: var(--ac-paper);
+}
+
+/* On narrow screens, the last columns must stay clickable when they
+   overlap the pinned title at the end of the horizontal scroll. */
+@media (max-width: 480px) {
+  .ac-shell .ac-table:has(.ac-story) :is(th, td):nth-last-child(-n+2) {
+    position: relative;
+    z-index: 2;
+    padding-inline: 6px;
+    width: 1%;
+  }
+
+  .ac-shell .ac-table:has(.ac-story) td:nth-last-child(-n+2) {
+    background: var(--ac-paper);
+  }
+
+  .ac-shell .ac-story {
+    min-width: 0;
+    max-width: clamp(75px, calc(100vw - 245px), 200px);
+    gap: 6px;
+  }
+
+  .ac-shell .ac-story > div { min-width: 0; }
+  .ac-shell .ac-story .ac-story-cover { width: 28px; height: 36px; }
+
+  .ac-shell .ac-table:has(.ac-person) :is(th, td):first-child {
+    width: 1%;
+    padding-inline: 8px;
+  }
+
+  .ac-shell .ac-person {
+    min-width: 0;
+    width: clamp(74px, calc(100vw - 170px), 154px);
+    gap: 8px;
+  }
+
+  .ac-shell .ac-person > div { min-width: 0; }
+
+  .ac-shell .ac-table:has(.ac-person) :is(th, td):last-child {
+    position: relative;
+    z-index: 2;
+    width: 1%;
+    padding-inline: 6px;
+  }
+
+  .ac-shell .ac-table:has(.ac-person) td:last-child { background: var(--ac-paper); }
+}
+
+@media (max-width: 360px) {
+  .ac-shell .ac-story .ac-story-cover { display: none; }
+  .ac-shell .ac-person .ac-initial { display: none; }
+}
+
+/* The guide's section labels and active marker should be readable in dark mode. */
+.dark .ww-writer-v2 .ww-editor-world-guide > nav button {
+  color: var(--studio-muted);
+}
+
+.dark .ww-writer-v2 .ww-editor-world-guide > nav button[aria-pressed="true"] {
+  color: var(--studio-ink);
+  background: var(--studio-blue-soft);
+  border-bottom-color: var(--studio-ink);
+}

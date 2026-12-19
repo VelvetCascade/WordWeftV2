@@ -1,0 +1,590 @@
+/* Public HTML must also work before JavaScript starts. */
+/* Keep public navigation comfortable to tap above the phone breakpoint too. */
+@media (width > 700px) and (pointer: coarse) {
+  .seo-public-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .seo-landing .seo-pagination[aria-label="Chapters"] {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+
+  .seo-landing .seo-pagination[aria-label="Chapters"] > a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    padding: 0.625rem 0.25rem;
+  }
+}
+
+.seo-landing {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing .seo-pagination[aria-label="Pagination"] {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+
+  .seo-landing .seo-pagination[aria-label="Pagination"] > a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.seo-landing .seo-missing-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: 1rem;
+  border: 1px solid var(--ww-line);
+  border-radius: 12px;
+  background: var(--ww-paper);
+  color: var(--ww-muted);
+  text-align: center;
+  font-size: 0.875rem;
+}
+.seo-book-grid .seo-missing-cover { margin-bottom: 1rem; }
+.seo-book-header .seo-missing-cover { width: min(100%, 240px); flex: 0 0 auto; }
+
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-chapters a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.seo-content-notes {
+  margin-block: 1rem;
+  padding: 0.75rem 1rem;
+  border-inline-start: 3px solid var(--ww-brand-strong);
+  background: var(--ww-paper);
+}
+.seo-content-notes > div + div { margin-top: 0.375rem; }
+
+.seo-content-notes p:last-child { margin-bottom: 0; }
+
+/* Lightweight public pages have a separate footer from the app. */
+@media (max-width: 700px), (pointer: coarse) {
+  footer.seo-related {
+    gap: .25rem 1rem;
+  }
+
+  footer.seo-related a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing .seo-reader-story-link {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+  }
+}
+
+/* These pages have a sticky app header even before scripts run. */
+.ww-app > .seo-static-skip-link {
+  position: fixed;
+  z-index: 110;
+}
+
+.ww-app > main[data-server-rendered] {
+  scroll-margin-block-start: 5.75rem;
+}
+
+.ww-app .seo-static-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: .35rem;
+  text-align: center;
+}
+
+.ww-app .seo-static-start {
+  margin-inline-start: 6px;
+}
+
+@media (max-width: 360px) {
+  .ww-app .v2-nav-actions > .seo-static-start {
+    padding-inline: 14px;
+  }
+}
+
+.ww-app > .seo-static-nav {
+  column-gap: 6px;
+}
+
+
+/* At high zoom, keep all HTML-first header actions in separate hit areas. */
+@media (max-width: 240px) {
+  .ww-app > .seo-static-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    block-size: auto;
+    padding-block: 4px;
+    row-gap: 4px;
+  }
+
+  .ww-app > .seo-static-nav > .v2-brand {
+    justify-self: start;
+  }
+
+  .ww-app > .seo-static-nav > .v2-nav-actions {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+  }
+
+  .ww-app > .seo-static-nav .v2-nav-actions > .seo-static-start {
+    margin-inline-start: 0;
+    padding-inline: .25rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The HTML-first WordWeft home link should have the same mobile height as its neighbors. */
+@media (max-width: 700px), (pointer: coarse) {
+  .ww-app > .seo-static-nav > .v2-brand {
+    min-block-size: 44px;
+  }
+}
+
+
+.ww-app > .seo-static-menu {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .ww-app > .seo-static-menu {
+    display: block;
+    margin: .5rem 1rem;
+  }
+
+  .seo-static-menu > summary {
+    width: fit-content;
+    min-block-size: 44px;
+    padding: .65rem 1rem;
+    border: 1px solid var(--ww-line);
+    border-radius: .55rem;
+    background: var(--ww-paper);
+    color: var(--ww-ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .seo-static-menu > nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem 1rem;
+    padding: .25rem;
+  }
+
+  .seo-static-menu > nav a {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-inline: .5rem;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+  }
+}
+
+/* Show the active page in the HTML-first navigation even without hydration. */
+.ww-app .seo-static-nav .v2-nav-primary a[aria-current="page"],
+.ww-app .seo-static-menu > nav a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .22em;
+}
+
+.ww-app .seo-static-menu > nav a[aria-current="page"] {
+  border-radius: .5rem;
+  background: var(--ww-brand-soft);
+}
+
+/* Keep the alternate route easy to tap when a public page cannot load. */
+.seo-recovery-browse {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.seo-recovery-browse:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* At high zoom, keep account choices readable before scripts load. */
+@media (max-width: 175px) {
+  .seo-landing > .reader-sign-in-gate {
+    padding-inline: 3px;
+  }
+
+  .seo-landing > .reader-sign-in-gate > p:has(> a) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seo-landing > .reader-sign-in-gate > p > a {
+    padding-inline: 0;
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+}
+
+/* Keep the public story's first chapter action readable at high zoom. */
+@media (max-width: 175px) {
+  .seo-landing .seo-book-header :is(.seo-story-actions, div) > .seo-cta {
+    inline-size: 100%;
+    min-block-size: 44px;
+    justify-content: center;
+    padding: .5rem .125rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    text-align: center;
+  }
+}
+
+/* Give lightweight book cards room when two columns no longer fit. */
+@media (max-width: 185px) {
+  .seo-landing .seo-book-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .seo-landing .seo-book-grid .seo-missing-cover {
+    padding-inline: 2px;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Give lightweight catalogue genre links full touch targets. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing .seo-book-grid .seo-tags a {
+    display: inline-flex;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Let visitors tap the author byline before JavaScript loads. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing :is(.seo-book-grid article, .seo-book-header > div > p, .seo-hero > p) > a[href^="/author/"] {
+    display: inline-flex;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep story genres and tags easy to tap even before JavaScript starts. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing .seo-book-header .seo-tags > a,
+  .seo-landing > section.seo-tags > a {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Ten minimum-width table cells cannot all fit in a narrow preview. */
+@media (max-width: 420px) {
+  .seo-manuscript .seo-preview-table:has(> table > :is(thead, tbody, tfoot) > tr > :nth-child(10))::before {
+    content: "Scroll sideways to see all columns.";
+    display: block;
+    position: sticky;
+    inset-inline-start: 0;
+    margin-block-end: .4rem;
+    padding-inline: .45rem;
+    color: var(--ww-ink);
+    font-family: Rubik, sans-serif;
+    font-size: .75rem;
+  }
+}
+
+/* Adjacent superscript notes need distinct touch targets in public previews. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-manuscript sup > a[id^="preview-note-ref-"] {
+    padding-block: 4px;
+    padding-inline: 9px;
+  }
+}
+
+/* Keep the target of the no-script preview shortcut clear of the top navigation. */
+.seo-landing #reader-sign-in-heading { scroll-margin-block-start: 6rem; }
+.seo-landing .seo-preview-sign-in-shortcut { margin-block: 0; }
+
+.seo-pagination .seo-locate-chapter { display: contents; }
+.seo-chapters a[id^="published-chapter-"] { scroll-margin-block-start: 4rem; }
+.seo-chapters a[id^="published-chapter-"]:target {
+  outline: 2px solid var(--ww-brand-strong, currentColor);
+  outline-offset: 3px;
+  text-decoration: underline;
+}
+
+.seo-chapters .seo-chapter-access {
+  display: inline-block;
+  margin-inline-start: 0.35em;
+  max-inline-size: 100%;
+  padding: 0.15em 0.55em;
+  border: 1px solid var(--ww-line, currentColor);
+  border-radius: 0.4em;
+  background: var(--ww-paper);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+.seo-book-header .seo-story-preview-note {
+  margin-block: 0.75rem 0;
+  font-size: 0.875rem;
+}
+
+/* An incomplete chapter list has no reliable ordinal numbers. */
+.seo-landing ul.seo-chapters { list-style-type: disc; }
+
+/* When every item opens in RTL, keep outside markers on the same side as their text. */
+.seo-preview-list:not([dir]):has(> li > p:first-child:dir(rtl)):not(:has(> li > p:first-child:dir(ltr), > li > :first-child:not(p))) { direction:rtl; }
+.seo-preview-list:not([dir]):has(> li > p:first-child:dir(rtl)):not(:has(> li > p:first-child:dir(ltr), > li > :first-child:not(p))) > li { direction:inherit; }
+
+/* Mark the exact authored passage reached by an in-preview link. */
+.seo-manuscript [id^="preview-passage-"] {
+  scroll-margin-block-start: 1.5rem;
+}
+.seo-manuscript [id^="preview-passage-"]:target {
+  outline: 2px solid var(--ww-brand-strong);
+  outline-offset: .25rem;
+  border-radius: .2rem;
+  background: var(--ww-brand-soft);
+}
+
+/* Keep nested bullet levels visually distinct in chapter previews. */
+.seo-manuscript ul.seo-preview-list ul.seo-preview-list { list-style-type: circle; }
+.seo-manuscript ul.seo-preview-list ul.seo-preview-list ul.seo-preview-list { list-style-type: square; }
+
+/* Give linked bylines a visible touch affordance without changing plain author names. */
+.seo-landing :is(.seo-book-grid article, .seo-book-header > div > p, .seo-hero > p) > a[href^="/author/"] {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+/* An unavailable cover should not push the story below the fold on a phone. */
+@media (max-width: 700px) {
+  .seo-landing .seo-book-header > .seo-missing-cover {
+    width: fit-content;
+    max-width: 100%;
+    min-block-size: 44px;
+    aspect-ratio: auto;
+    padding: .4rem .75rem;
+  }
+}
+
+/* Leave room for the destination and its focus ring after a chapter-list jump. */
+.seo-landing #published-chapters {
+  scroll-margin-block-start: 1.5rem;
+}
+
+/* Keep the title on the first screen of short portrait phones with a cover. */
+@media (max-width: 380px) and (max-height: 640px) and (orientation: portrait) {
+  .seo-landing .seo-book-header > img {
+    width: min(100%, 148px);
+    height: auto;
+    aspect-ratio: 2 / 3;
+  }
+}
+
+/* Mark public genre and tag filters as links even on touchscreens. */
+.seo-landing .seo-tags > a {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+/* Keep the lightweight story card's cover and title in one visible focus box. */
+.seo-book-grid article > a:first-child {
+  display: block;
+}
+.seo-book-grid article > a:first-child:focus-visible {
+  outline: 2px solid var(--ww-brand-strong);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+/* When a narrow reading pane shrinks a real cover, keep its 2:3 framing. */
+.seo-landing .seo-book-header > img {
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+
+/* Keep the public navigation from taking four rows in narrow reading panes. */
+@media (max-width: 280px) {
+  .seo-public-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    column-gap: .5rem;
+  }
+  .seo-public-nav a:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* An HTML-first ad slot can only fill when scripting is available. */
+@media (scripting: none) {
+  [data-server-rendered] .ww-ad-unit {
+    display: none;
+  }
+}
+
+/* Cards without any genre links don't need a reserved chip row. */
+.seo-book-grid .seo-tags:empty {
+  display: none;
+}
+
+/* Leave room for authored nested list text in narrow reading panes. */
+@media (max-width: 320px) {
+  .seo-manuscript .seo-preview-list .seo-preview-list {
+    padding-inline-start: 1rem;
+  }
+}
+
+/* Keep policy list text within extremely narrow high-zoom layouts. */
+@media (max-width: 180px) {
+  main[data-server-rendered] .wv-legal-layout ul > li.flex > span:last-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Show preview table guidance for actual horizontal overflow, including wider cells. */
+@media (max-width: 420px) {
+  .seo-manuscript .seo-preview-table { container: ww-preview-table / scroll-state; }
+  @container ww-preview-table scroll-state(scrollable: inline) {
+    .seo-manuscript .seo-preview-table::before {
+      content: "Scroll sideways to see all columns.";
+      display: block;
+      position: sticky;
+      inset-inline-start: 0;
+      margin-block-end: .4rem;
+      padding-inline: .45rem;
+      color: var(--ww-ink);
+      font-family: Rubik, sans-serif;
+      font-size: .75rem;
+    }
+  }
+}
+
+/* A static local cue keeps authored atmosphere passages distinguishable. */
+@media (scripting: none) {
+  .seo-manuscript .seo-preview-mood {
+    border-inline-start: 2px solid var(--seo-preview-mood-accent);
+    padding-inline-start: .75rem;
+  }
+
+  .seo-preview-mood[data-mood="romantic"] { --seo-preview-mood-accent: #ae5675; }
+  .seo-preview-mood[data-mood="tense"] { --seo-preview-mood-accent: #b95f3f; }
+  .seo-preview-mood[data-mood="melancholy"] { --seo-preview-mood-accent: #657a85; }
+  .seo-preview-mood[data-mood="triumphant"] { --seo-preview-mood-accent: #9c731f; }
+  .seo-preview-mood[data-mood="eerie"] { --seo-preview-mood-accent: #8365a9; }
+  .seo-preview-mood[data-mood="serene"] { --seo-preview-mood-accent: #56815a; }
+}
+
+/* Keep the caption's text in view while a public preview table scrolls. */
+@media (scripting: none) {
+  .seo-preview-table caption > p {
+    position: sticky;
+    inset-inline-start: 0;
+    inline-size: fit-content;
+  }
+}
+
+/* Honor the author's case-sensitive marker type in public ordered lists. */
+ol.seo-preview-list.seo-preview-list-upper-alpha { list-style-type: upper-alpha; }
+ol.seo-preview-list.seo-preview-list-lower-alpha { list-style-type: lower-alpha; }
+ol.seo-preview-list.seo-preview-list-upper-roman { list-style-type: upper-roman; }
+ol.seo-preview-list.seo-preview-list-lower-roman { list-style-type: lower-roman; }
+
+/* Show an existing portrait alongside its author on HTML-first profiles. */
+.seo-author-identity {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.seo-author-identity > img {
+  flex: none;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border: 1px solid var(--ww-line);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.seo-author-identity > h1 {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Public recovery actions are distinct from the lightweight footer. */
+@media (max-width: 700px), (pointer: coarse) {
+  .seo-landing > div.seo-related {
+    gap: .25rem 1rem;
+  }
+
+  .seo-landing > div.seo-related > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep a long, unbroken featured title and its focus ring inside the native list. */
+.ww-app .v2-hero-showcase details li > a {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ww-app .v2-hero-showcase details li > a > span {
+  min-inline-size: 0;
+}

@@ -1,0 +1,4 @@
+/* Research links in read-only story guide cards must fit the sidebar. */
+.ww-writer-v2 .ww-editor-world-guide:not(.ww-guide-manage) article {
+  overflow-wrap: anywhere;
+}

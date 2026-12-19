@@ -1,0 +1,5 @@
+/* The gold progress line is under 3:1 contrast against Sepia paper.
+   Use the palette's accessible accent for this visual status indicator. */
+.reader-experience.reader-v2.reader-theme-sepia .reader-progress-track > span {
+  background: var(--reader-accent);
+}

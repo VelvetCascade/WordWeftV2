@@ -1,0 +1,49 @@
+/* Show the entire Writer Studio checklist on narrow screens without a sideways swipe. */
+@media (max-width: 560px) {
+  .ww-writer-v2 .writer-qs-rail {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 360px) {
+  .ww-writer-v2 .writer-qs-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 280px) {
+  .ww-writer-v2 .writer-qs-body,
+  .ww-writer-v2 .writer-qs-next {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-writer-v2 .writer-qs-next {
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-writer-v2 .writer-qs-next > .writer-qs-next-link {
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+
+  .ww-writer-v2 .writer-qs-next-link svg {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 220px) {
+  .ww-writer-v2 .writer-qs-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-writer-v2 .writer-qs-milestone strong {
+    overflow-wrap: anywhere;
+  }
+}

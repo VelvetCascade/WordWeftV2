@@ -1,5 +1,6 @@
+import { closeDisclosureAndRevealSummary, revealPolicyContentsLink, usePolicyContentsFocus } from '../utils/disclosureFocus';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Footer } from '../components/Footer';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import AdUnit from '../components/AdUnit';
@@ -8,23 +9,59 @@ import '../styles/support-v2.css';
 
 const policySections = [["1", "What Data We Collect"], ["2", "How We Use Your Data"], ["3", "Cookies & Advertising Partners"], ["4", "Content Visibility & Public Data"], ["5", "Data Sharing"], ["6", "User Content Responsibility"], ["7", "Data Retention"], ["8", "Account Deletion"], ["9", "Security Measures"], ["10", "Children's Privacy"], ["11", "International Users"], ["12", "Your Rights"], ["13", "Changes to Policy"], ["14", "Contact"]] as const;
 
+const focusPolicySection = (number: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const contents = event.currentTarget.closest<HTMLDetailsElement>('.wv-policy-mobile');
+    if (contents?.open) contents.open = false;
+    if (!contents && event.detail !== 0) return;
+    requestAnimationFrame(() => document.getElementById(`privacy-${number}-heading`)?.focus({ preventScroll: true }));
+};
+
+const revealFocusedAdChoice = (event: React.FocusEvent<HTMLAnchorElement>) => {
+    const link = event.currentTarget;
+    requestAnimationFrame(() => {
+        if (!link.isConnected || document.activeElement !== link || !link.matches(':focus-visible')) return;
+        const box = link.getBoundingClientRect();
+        const header = document.querySelector('.v2-nav-wrap')?.getBoundingClientRect();
+        const nav = document.querySelector('.v2-bottom-nav')?.getBoundingClientRect();
+        const top = header?.height ? Math.max(0, header.bottom) : 0;
+        const bottom = nav?.height ? Math.min(window.innerHeight, nav.top) : window.innerHeight;
+        if (bottom <= top || (box.top >= top + 4 && box.bottom <= bottom - 4)) return;
+        window.scrollBy({ top: (box.top + box.bottom - top - bottom) / 2, behavior: 'instant' });
+    });
+};
+
 const Section: React.FC<{ number: string; title: string; children: React.ReactNode }> = ({ number, title, children }) => (
     <section id={`privacy-${number}`} className="wv-policy-section">
-        <h2 className="font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
-            <span className="text-accent font-extrabold text-2xl">{number}.</span>
+        <h2 id={`privacy-${number}-heading`} tabIndex={-1} className="scroll-mt-28 focus-visible:outline focus-visible:outline-2 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich mb-4 flex items-baseline gap-3">
+            <span className="text-accent font-extrabold text-2xl">{Number(number).toLocaleString()}.</span>
             {title}
         </h2>
         <div className="text-text-body dark:text-dark-text-body leading-relaxed space-y-3 pl-1">
             {children}
         </div>
+        <a href="#privacy-contents" aria-label={`Back to contents from ${title}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline" onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+            const contents = document.getElementById('privacy-contents');
+            const mobileMenu = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
+            const isMobile = !!mobileMenu?.getClientRects().length;
+            if (mobileMenu && isMobile) mobileMenu.open = true;
+            requestAnimationFrame(() => {
+                const target = isMobile ? (event.detail === 0 ? mobileMenu?.querySelector<HTMLElement>(`a[href='#privacy-${number}']`) : null) ?? mobileMenu?.querySelector('summary')
+                    : contents?.querySelector<HTMLElement>(`.wv-policy-desktop a[href='#privacy-${number}']`) ?? contents?.querySelector<HTMLElement>('.wv-policy-desktop a');
+                target?.focus({ preventScroll: true });
+                if (isMobile && event.detail === 0) target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                else if (!isMobile && contents && target) revealPolicyContentsLink(contents, target);
+            });
+        }}>Back to contents</a>
     </section>
 );
 
-const BulletList: React.FC<{ items: string[] }> = ({ items }) => (
+const BulletList: React.FC<{ items: React.ReactNode[] }> = ({ items }) => (
     <ul className="space-y-1.5 pl-4">
         {items.map((item, i) => (
             <li key={i} className="flex items-start gap-2">
-                <span className="text-accent mt-1.5 text-xs">●</span>
+                <span aria-hidden="true" className="mt-1.5 shrink-0 text-xs text-[var(--support-umber)]">●</span>
                 <span>{item}</span>
             </li>
         ))}
@@ -38,7 +75,19 @@ const SubSection: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
     </div>
 );
 
-export const PrivacyPage: React.FC = () => {
+export const PrivacyPage: React.FC<{ staticOnly?: boolean }> = ({ staticOnly = false }) => {
+    usePolicyContentsFocus('privacy-contents');
+    const [sectionHash, setSectionHash] = useState('');
+    useEffect(() => {
+        const synchronizeSection = () => setSectionHash(window.location.hash.replace(/^(#privacy-\d+)-heading$/, '$1'));
+        synchronizeSection();
+        window.addEventListener('hashchange', synchronizeSection);
+        window.addEventListener('wordweft:navigate', synchronizeSection);
+        return () => {
+            window.removeEventListener('hashchange', synchronizeSection);
+            window.removeEventListener('wordweft:navigate', synchronizeSection);
+        };
+    }, []);
     const { trackEvent } = useAnalytics();
     useEffect(() => { trackEvent('content', 'policy_view', 'privacy'); }, []);
     return (
@@ -61,20 +110,26 @@ export const PrivacyPage: React.FC = () => {
                     <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-sm text-gray-500 dark:text-gray-400">
                         <div className="ww-policy-badge bg-gray-100 dark:bg-dark-surface-alt px-4 py-2 rounded-full">
                             <span>Last Updated: </span>
-                            <span className="font-semibold text-text-rich dark:text-dark-text-rich">February 15, 2026</span>
+                            <time dateTime="2026-02-15" className="font-semibold text-text-rich dark:text-dark-text-rich">February 15, 2026</time>
                         </div>
-                        <div className="ww-policy-badge bg-gray-100 dark:bg-dark-surface-alt px-4 py-2 rounded-full">
-                            Contact: <a href="mailto:wordweftstudio@gmail.com" className="text-accent font-semibold hover:underline">wordweftstudio@gmail.com</a>
-                        </div>
+                        <a href="mailto:wordweftstudio@gmail.com" className="ww-policy-badge inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-x-1 rounded-full bg-gray-100 px-4 py-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-dark-surface-alt">
+                            <span>Contact:</span> <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">wordweftstudio@gmail.com</span>
+                        </a>
                     </div>
                 </div>
             </div>
 
             {/* Content */}
-            <main className="wv-support-shell wv-legal-layout">
-                <aside className="wv-policy-nav">
-                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`}>{number}. {title}</a></li>)}</ol></nav>
-                    <details className="wv-policy-mobile"><summary>On this page</summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}`}>{number}. {title}</a></li>)}</ol></nav></details>
+            <div className="wv-support-shell wv-legal-layout">
+                <aside id="privacy-contents" tabIndex={-1} aria-label="Privacy policy contents" className="wv-policy-nav scroll-mt-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+                    <nav className="wv-policy-desktop" aria-label="On this page"><h2>On this page</h2><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}${staticOnly ? "-heading" : ""}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav>
+                    <details className="wv-policy-mobile" onKeyDown={event => {
+                        if (event.defaultPrevented || event.key !== 'Escape' || !event.currentTarget.open ||
+                            event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                        event.preventDefault();
+                        closeDisclosureAndRevealSummary(event.currentTarget);
+                    }}><summary>On this page <span className="font-normal">({(policySections.length).toLocaleString()} sections)</span></summary><nav aria-label="On this page"><ol>{policySections.map(([number, title]) => <li key={number}><a href={`#privacy-${number}${staticOnly ? "-heading" : ""}`} aria-current={sectionHash === `#privacy-${number}` ? 'location' : undefined} className={sectionHash === `#privacy-${number}` ? 'font-bold underline underline-offset-4' : undefined} onClick={event => focusPolicySection(number, event)}>{Number(number).toLocaleString()}. {title}</a></li>)}</ol></nav></details>
                 </aside>
                 <article className="wv-policy-prose">
 
@@ -202,7 +257,7 @@ export const PrivacyPage: React.FC = () => {
                         <BulletList items={[
                             "Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to WordWeft or other websites on the Internet.",
                             "Google's use of advertising cookies enables it and its partners to serve ads to users based on their visit to WordWeft and/or other sites across the Web.",
-                            "Users may opt out of personalized advertising by visiting Google's Ads Settings at https://www.google.com/settings/ads or via http://www.aboutads.info."
+                            <>To opt out of personalized advertising, visit <a href="https://adssettings.google.com/partnerads" target="_blank" rel="noopener noreferrer" aria-describedby="privacy-ad-choice-link-help" onFocus={revealFocusedAdChoice} className="font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)] max-[600px]:inline-flex max-[600px]:min-h-11 max-[600px]:min-w-11 max-[600px]:max-w-full max-[600px]:items-center [overflow-wrap:anywhere]">Google’s partner ad settings</a> or use <a href="https://optout.aboutads.info/" target="_blank" rel="noopener noreferrer" aria-describedby="privacy-ad-choice-link-help" onFocus={revealFocusedAdChoice} className="font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)] max-[600px]:inline-flex max-[600px]:min-h-11 max-[600px]:min-w-11 max-[600px]:max-w-full max-[600px]:items-center [overflow-wrap:anywhere]">WebChoices</a> for participating companies. <span id="privacy-ad-choice-link-help">Both links open in a new tab.</span></>
                         ]} />
                     </SubSection>
 
@@ -259,7 +314,7 @@ export const PrivacyPage: React.FC = () => {
 
                 <Section number="7" title="Data Retention">
                     <div className="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-border mt-2">
-                        <table className="w-full text-sm">
+                        <table className="w-full text-sm max-[300px]:table-fixed max-[300px]:[overflow-wrap:anywhere] max-[300px]:[&_th]:px-2 max-[300px]:[&_td]:px-2">
                             <thead>
                                 <tr className="bg-gray-50 dark:bg-dark-surface-alt">
                                     <th className="text-left px-4 py-3 font-semibold text-text-rich dark:text-dark-text-rich">Data Type</th>
@@ -292,6 +347,7 @@ export const PrivacyPage: React.FC = () => {
                     <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
                         Some data may be retained for fraud prevention and legal compliance.
                     </p>
+                    <p className="mt-1"><a href="#privacy-14-heading" className="inline-flex min-h-11 items-center text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2">Contact us about account deletion</a></p>
                 </Section>
 
                 <Section number="9" title="Security Measures">
@@ -361,7 +417,7 @@ export const PrivacyPage: React.FC = () => {
                 <AdUnit format="horizontal" />
 
                 </article>
-            </main>
+            </div>
 
             <Footer />
         </div>

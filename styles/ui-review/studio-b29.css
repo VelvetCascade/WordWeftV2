@@ -1,0 +1,5 @@
+/* Keep Add scene next to its chapter in the timeline, even for long titles. */
+.ww-story-timeline .ww-timeline-chapter > header > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

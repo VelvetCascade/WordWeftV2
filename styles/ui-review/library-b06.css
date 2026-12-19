@@ -1,0 +1,57 @@
+/* Expose all reading states rather than hiding new chapters off to the right. */
+@media (max-width: 550px) {
+  .ww-app .ww-library-v2 .ww-library-status-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 8px;
+    overflow: visible;
+  }
+
+  .ww-app .ww-library-v2 .ww-library-status-tabs > button {
+    justify-content: flex-start;
+    min-width: 0;
+    text-align: left;
+  }
+}
+
+/* Keep the return action prominent and pair the secondary controls below it. */
+@media (max-width: 720px) {
+  .ww-app .ww-library-v2 .ww-library-resume-actions {
+    margin-inline-start: -79px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ww-app .ww-library-v2 .ww-library-resume-actions > :is(button:first-child, a) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 300px) {
+  .ww-app .ww-library-v2 .ww-library-status-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Let the title and saved chapter use the full card width at high zoom. */
+@media (max-width: 280px) {
+  .ww-app .ww-library-v2 .ww-library-resume-v2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  html .ww-app .ww-library-v2 .ww-library-resume-v2 .ww-library-resume-copy :is(.ww-saved-reading-progress, .ww-library-resume-actions) {
+    margin-inline: 0;
+  }
+}
+
+/* Keep the story count under its label when the two controls cannot fit in one row. */
+@media (max-width: 190px) {
+  .ww-app .ww-library-v2 .ww-library-status-tabs > button {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 3px;
+    overflow-wrap: anywhere;
+  }
+}

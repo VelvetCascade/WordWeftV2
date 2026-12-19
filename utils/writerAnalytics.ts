@@ -23,9 +23,10 @@ export function normalizeDailyTrend(
     return result;
 }
 
+const completionPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 export function formatRate(value: number): string {
     const safe = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
-    return `${Math.round(safe)}%`;
+    return completionPercent.format(Math.round(safe) / 100);
 }
 
 function finiteNonNegative(value: number | undefined): number {

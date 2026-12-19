@@ -1,0 +1,21 @@
+/* Keep release badges legible against a dark reading surface. */
+html.dark .ww-app .ww-library-v2 .ww-library-update-badge {
+  background: var(--reading-panel);
+  color: var(--reading-teal);
+  border: 1px solid var(--reading-line);
+}
+
+/* A search miss should show the recovery action, not an empty-library illustration. */
+.ww-app .ww-library-v2 .ww-library-empty-v2.is-search-empty {
+  display: block;
+  padding: 0;
+  text-align: start;
+}
+
+.ww-app .ww-library-v2 .ww-library-empty-v2.is-search-empty > img {
+  display: none;
+}
+
+.ww-app .ww-library-v2 .ww-library-empty-v2.is-search-empty p {
+  margin-inline: 0;
+}

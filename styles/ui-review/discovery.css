@@ -1,0 +1,138 @@
+@media (max-width: 480px) {
+    /* Keep the two catalog directions together on narrow screens. */
+    .ww-app .wv-public-catalog .wv-catalog-pagination {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .ww-app .wv-public-catalog .wv-catalog-pagination > span {
+        grid-area: 1 / 1 / 2 / -1;
+        text-align: center;
+    }
+
+    .ww-app .wv-public-catalog .wv-catalog-pagination > a {
+        min-width: 0;
+        padding-inline: 8px;
+        gap: 6px;
+    }
+
+    .ww-app .wv-public-catalog .wv-catalog-pagination > a:only-of-type {
+        grid-column: 1 / -1;
+        justify-self: center;
+    }
+
+    /* Keep the count-bearing search filters inside the mobile content width. */
+    .ww-app .search-results-page .search-results-tabs {
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .ww-app .search-results-page .search-results-tab {
+        flex: 1 0 auto;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px;
+        white-space: nowrap;
+    }
+
+    .ww-app .search-results-page .search-results-tab-active::after {
+        left: 8px;
+        right: 8px;
+    }
+}
+
+@media (max-width: 180px) {
+    .ww-app .search-results-page .search-results-tab {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        min-width: 0;
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .ww-app .search-results-page .search-results-tab-count {
+        min-width: 0;
+        max-width: 100%;
+    }
+}
+
+@media (forced-colors: active) {
+    .ww-app .search-results-page .search-results-tab-active::after {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+}
+
+@media (max-width: 600px) {
+    .ww-app .search-overlay-item-title {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        overflow: visible;
+        text-overflow: clip;
+    }
+}
+
+/* On very narrow screens, give suggestion text the space used by optional artwork. */
+@media (max-width: 245px) {
+    .ww-app .search-overlay-item {
+        min-height: 44px;
+        gap: 6px;
+        padding-inline: 8px;
+    }
+
+    .ww-app .search-overlay-item :is(.search-overlay-book-cover, .search-overlay-avatar, .search-overlay-arrow) {
+        display: none;
+    }
+
+    .ww-app .search-overlay-item-subtitle {
+        flex-wrap: wrap;
+        gap: 2px 6px;
+    }
+}
+
+/* Keep both collection directions usable when two pagination buttons no longer fit. */
+@media (max-width:170px) {
+  html .ww-app .wv-public-catalog .wv-catalog-pagination {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination > form {
+    grid-column: 1 / -1;
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination > a {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    min-inline-size: 44px;
+    flex-direction: column;
+    padding-inline: 4px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The page number and its submit action each need a full row at high zoom. */
+@media (max-width:170px) {
+  html .ww-app .wv-public-catalog .wv-catalog-pagination > form {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination > form > [data-catalog-jump-feedback] {
+    grid-column: 1 / -1;
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination :is(input[name="page"], [data-catalog-jump-submit]) {
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding-inline: 4px;
+  }
+
+  html .ww-app .wv-public-catalog .wv-catalog-pagination [data-catalog-jump-submit] {
+    min-inline-size: 44px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}

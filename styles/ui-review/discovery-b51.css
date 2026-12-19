@@ -1,0 +1,5 @@
+/* Keep focus inside selected-genre chips, away from the scroll area's clip edge. */
+.ww-app .wv-hooks .wv-taste-selected button:focus-visible {
+    outline: 2px solid var(--ww-brand);
+    outline-offset: -2px;
+}

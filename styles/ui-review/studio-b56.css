@@ -1,0 +1,23 @@
+/* Keep an immediate safe exit from the draft-recovery choices. */
+.ww-writer-v2 .ww-session-dialog[aria-labelledby="manuscript-exit-title"] > header {
+  --draft-exit-header-inset: 24px;
+  position: sticky;
+  top: calc(-1 * var(--draft-exit-header-inset));
+  z-index: 2;
+  padding-block: 4px;
+  margin-inline: calc(-1 * var(--draft-exit-header-inset));
+  padding-inline: var(--draft-exit-header-inset);
+  background: var(--ww-paper, #fff);
+}
+
+.ww-writer-v2 .ww-session-dialog[aria-labelledby="manuscript-exit-title"] > header button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .ww-writer-v2 .ww-session-dialog[aria-labelledby="manuscript-exit-title"] > header {
+    --draft-exit-header-inset: 20px;
+  }
+}

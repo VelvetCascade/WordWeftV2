@@ -1,0 +1,147 @@
+/* A short landscape cover editor needs the live preview beside the crop. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 420px) {
+  .ww-writer-v2 .ww-create-book-page .crop-modal-body {
+    flex-direction: row;
+  }
+
+  .ww-writer-v2 .ww-create-book-page .crop-canvas-area {
+    min-height: 0;
+  }
+
+  .ww-writer-v2 .ww-create-book-page .crop-preview-panel {
+    width: 148px;
+    flex: 0 0 148px;
+    flex-direction: column;
+    justify-content: safe center;
+    padding-block: 6px;
+    gap: 4px;
+    border-top: 0;
+    overflow: auto;
+  }
+
+  .ww-writer-v2 .ww-create-book-page .crop-preview-section {
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+  }
+
+  .ww-writer-v2 .ww-create-book-page .crop-preview-frame {
+    width: 72px !important;
+    height: 108px !important;
+  }
+
+  .ww-writer-v2 .ww-create-book-page .crop-tips {
+    display: none;
+  }
+}
+
+/* Reserve meaningful room for the crop frame even on short zoomed screens. */
+@media (max-height: 420px) and (max-width: 700px) {
+  .crop-modal-header { padding: 6px 10px; gap: 8px; }
+  .crop-modal-title { min-width: 0; font-size: .78rem; line-height: 1.15; overflow-wrap: anywhere; }
+  .crop-modal-title > svg { display: none; }
+  .crop-modal-close-btn, .crop-modal-confirm-btn { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+  .crop-modal-confirm-btn { justify-content: center; padding: 6px 8px; }
+  .crop-modal-body { flex-direction: row; }
+  .crop-canvas-area { min-height: 0; min-width: 0; }
+  .crop-modal-footer { padding: 4px 8px; gap: 4px; }
+  .crop-toolbar-divider { display: none; }
+  .crop-preview-panel { width: 110px; flex: 0 0 110px; overflow: auto; flex-direction: column; }
+  .crop-preview-section { flex-direction: column; }
+}
+
+@media (max-height: 420px) and (max-width: 500px) {
+  .crop-modal-body > .crop-preview-panel { display: none; }
+}
+
+@media (forced-colors: active) {
+  .crop-modal-container .crop-toolbar-btn[aria-pressed="true"] { position: relative; }
+  .crop-modal-container .crop-toolbar-btn[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border: 2px solid Highlight;
+    border-radius: 7px;
+    pointer-events: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .crop-modal-container .crop-zoom-slider {
+    forced-color-adjust: none;
+    color: ButtonText;
+    background: Canvas;
+    border-color: ButtonText;
+  }
+
+  .crop-modal-container .crop-zoom-slider::-webkit-slider-runnable-track {
+    height: 2px;
+    background: ButtonText;
+  }
+
+  .crop-modal-container .crop-zoom-slider::-webkit-slider-thumb {
+    margin-block-start: -6.5px;
+    background: ButtonText;
+    box-shadow: none;
+  }
+
+  .crop-modal-container .crop-zoom-slider::-moz-range-track {
+    height: 2px;
+    background: ButtonText;
+  }
+
+  .crop-modal-container .crop-zoom-slider::-moz-range-thumb {
+    background: ButtonText;
+    box-shadow: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .crop-modal-container .crop-toolbar-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    justify-content: center;
+  }
+}
+
+/* The preview sidebar is absent here: retain keyboard help at the crop. */
+.crop-compact-keys { display: none; }
+@media (min-height: 320px) and (max-height: 420px) and (max-width: 500px) {
+  .crop-modal-container:has([data-crop-position]:focus-visible) .crop-compact-keys {
+    display: block;
+    pointer-events: none;
+    flex: 0 0 auto;
+    margin: 0 auto 2px;
+    border-radius: 4px;
+    background: #111;
+    color: #fff;
+    padding: 2px 6px;
+    font: 600 12px/1.2 system-ui, sans-serif;
+    text-align: center;
+  }
+}
+
+/* A second toolbar row can consume the entire crop canvas in short windows. */
+@media (max-width: 500px) and (max-height: 250px) {
+  .crop-modal-container .crop-modal-footer {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+
+  .crop-modal-container .crop-modal-footer > * {
+    flex-shrink: 0;
+  }
+}
+
+/* Keep the explanation and replacement picker reachable in short crop dialogs. */
+.crop-modal-body .crop-canvas-recovery {
+  min-block-size: 0;
+  align-items: safe center;
+  overflow-y: auto;
+}
+.crop-canvas-recovery > .crop-loading {
+  padding-block: 8px;
+}

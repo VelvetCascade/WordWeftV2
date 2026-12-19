@@ -1,0 +1,8 @@
+/* Explain the signed-in address before someone tries to type into it. */
+.ww-app .wv-contact-email-note {
+  display: block;
+  margin-top: 6px;
+  color: var(--support-copy);
+  font-size: 12px;
+  font-weight: 400;
+}

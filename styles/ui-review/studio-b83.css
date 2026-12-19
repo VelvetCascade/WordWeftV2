@@ -1,0 +1,27 @@
+/* Explain the release markers in a readable legend, including on touchscreens. */
+.ww-writer-v2 .ww-trend-legend .ww-trend-release-key {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ww-writer-v2 .ww-trend-release-key > b {
+  flex: 0 0 8px;
+  height: 8px;
+  border: 2px solid var(--ww-paper);
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px #f59e0b;
+}
+
+@media (min-width: 761px) {
+  .ww-writer-v2 .ww-trend-legend:has(.ww-trend-release-key) {
+    grid-template-columns: 9px auto 9px auto auto;
+  }
+
+  .ww-writer-v2 .ww-trend-legend .ww-trend-release-key {
+    grid-column: auto;
+    margin-inline-start: 6px;
+  }
+}

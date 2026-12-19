@@ -1,0 +1,74 @@
+/* Name the password visibility action in the field, not just in an icon. */
+.ww-app .account-v2-auth .ww-auth-card button.ww-reset-password-toggle {
+  position: absolute;
+  inset-inline-end: 3px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  inline-size: max(56px, 2.75rem);
+  block-size: 44px;
+  color: var(--ww-brand);
+  background: var(--ww-paper-soft);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: .8125rem;
+}
+
+.ww-app .account-v2-auth .ww-auth-card button.ww-reset-password-toggle:hover {
+  background: var(--ww-paper);
+}
+
+.ww-app .account-v2-auth :is(#newPassword, #confirmPassword) {
+  padding-inline-end: max(64px, calc(2.75rem + 8px));
+}
+
+/* Keep the checklist heading subordinate to the form title. */
+.ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements > h2 {
+  font: 650 1rem/1.3 'Rubik', sans-serif !important;
+  letter-spacing: normal;
+  margin: 0 0 .5rem !important;
+}
+
+/* Give authentication fields their full writing width before the visibility control. */
+@media (max-width: 220px) {
+  html .ww-app .account-v2-auth .ww-auth-card :is(#password, #confirmPassword, #newPassword) {
+    padding-inline: 8px !important;
+  }
+
+  html .ww-app .account-v2-auth .ww-auth-card :is(#password, #confirmPassword, #newPassword) + button[aria-controls] {
+    position: static;
+    transform: none;
+    translate: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    margin-block-start: 4px;
+  }
+}
+
+/* Keep password requirements and their live checks readable at high zoom. */
+@media (max-width:160px) {
+  .ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements > h2 {
+    font: 650 .75rem/1.4 'Rubik', sans-serif !important;
+  }
+
+  .ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+@media (max-width:130px) {
+  .ww-app .account-v2-auth .ww-auth-card #ww-reset-requirements {
+    margin-inline: -10px;
+  }
+}

@@ -1,0 +1,6 @@
+@media (pointer: coarse) {
+    /* The two public connection counts also open lists. */
+    .ww-app .account-v2-author .ww-author-info > .mt-6 > button.group {
+        min-height: 44px;
+    }
+}

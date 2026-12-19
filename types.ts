@@ -14,6 +14,7 @@ export interface Author {
   joinDate?: string;
   stats?: UserStats;
   publicReadingStats?: boolean;
+  publicShelfListComplete?: boolean;
   publicShelves?: PublicShelf[];
   socials?: UserSocials;
   favoriteGenres?: string[];
@@ -141,12 +142,14 @@ export interface Book {
   tags: string[];
   summary: string;
   chapters: Chapter[];
-  readingStatus: StoryStatus;
+  studioChapterRosterIncomplete?: boolean;
+  readingStatus?: StoryStatus;
   publicationStatus: 'draft' | 'published';
   publishedDate?: string;
   nextScheduledReleaseAt?: string;
   isMature: boolean;
   ageRating: AgeRating;
+  ageRatingUnavailable?: boolean;
   contentWarnings: ContentWarning[];
   customDisclaimer?: string;
   isAIGenerated: boolean;
@@ -168,6 +171,7 @@ export interface UserSocials {
 }
 
 export interface PublicShelf {
+  booksUnavailable?: boolean;
   id: string; name: string; visibility: 'PUBLIC'; books: Book[];
 }
 
@@ -536,12 +540,16 @@ export interface SearchAuthorResult {
 }
 
 export interface SearchAutocompleteResponse {
+  incompleteResults?: boolean;
+  booksIncomplete?: boolean;
+  authorsIncomplete?: boolean;
   books: SearchBookResult[];
   authors: SearchAuthorResult[];
 }
 
 export interface SearchPaginatedResult<T> {
   items: T[];
+  incompleteItems?: boolean;
   total: number;
   page: number;
   totalPages: number;

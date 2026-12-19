@@ -1,0 +1,16 @@
+/* Keep social icons centered on the field, not its validation message. */
+.ww-profile-settings .ww-settings-profile-form .relative:has(> input.pl-10[type="url"][aria-label]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ww-profile-settings .ww-settings-profile-form .relative:has(> input.pl-10[type="url"][aria-label]) > :is(div, input) {
+  grid-area: 1 / 1;
+}
+
+.ww-profile-settings .ww-settings-profile-form .relative:has(> input.pl-10[type="url"][aria-label]) > div {
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  width: max-content;
+}

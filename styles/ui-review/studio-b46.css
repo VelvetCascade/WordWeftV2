@@ -1,0 +1,4 @@
+/* Keep the selected chapter and its consequences visible before unpublishing. */
+.ww-writer-v2 .ww-studio-dialog[role="alertdialog"] > p {
+  overflow-wrap: anywhere;
+}

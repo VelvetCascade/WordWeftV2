@@ -1,0 +1,9 @@
+/* Leave space for the star and rating when a pen name has no natural line break. */
+.ww-app .search-overlay-item-subtitle > span:not(.search-overlay-rating) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ww-app .search-overlay-item-subtitle > .search-overlay-rating {
+    flex: none;
+}

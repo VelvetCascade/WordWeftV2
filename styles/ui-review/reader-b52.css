@@ -1,0 +1,5 @@
+/* A reader must be able to see when a private passage failed to load or
+   save. Use the Night error color already used for chapter discussions. */
+.reader-experience.reader-v2.reader-theme-dark .reader-tools-panel [role="alert"] {
+  color: #efaba5;
+}

@@ -1,0 +1,11 @@
+/* Let the Safety contents fit on phones without hiding half the section links. */
+@media (min-width: 380px) and (max-width: 540px) {
+  .wv-safety .wv-policy-mobile ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+
+  .wv-safety .wv-policy-mobile a {
+    overflow-wrap: anywhere;
+  }
+}

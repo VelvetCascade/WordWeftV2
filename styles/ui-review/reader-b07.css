@@ -1,0 +1,11 @@
+/* Tables follow the selected reading paper, not the site editor's white cells. */
+.reader-experience.reader-v2 .reader-copy table :is(th, td) {
+  border-color: var(--reader-line);
+  color: var(--reader-copy);
+  background: var(--reader-panel-solid);
+}
+
+.reader-experience.reader-v2 .reader-copy table th {
+  color: var(--reader-ink);
+  background: var(--reader-accent-soft);
+}

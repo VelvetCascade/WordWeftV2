@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { readOptionalTip, writeOptionalTip } from '../utils/optionalStorage';
 import '../styles/optional-tips.css';
 
@@ -21,6 +21,7 @@ export const FeatureSparkle: React.FC<FeatureSparkleProps> = ({
 }) => {
     const [visible, setVisible] = useState(false);
     const [showTooltip, setShowTooltip] = useState(false);
+    const tipTrigger = useRef<HTMLElement | null>(null);
 
     useEffect(() => {
         setVisible(false);
@@ -56,8 +57,25 @@ export const FeatureSparkle: React.FC<FeatureSparkleProps> = ({
             className="sparkle-wrapper"
             onClick={handleChildClick}
             onMouseEnter={() => setShowTooltip(true)}
-            onMouseLeave={() => setShowTooltip(false)}
-            onFocus={() => setShowTooltip(true)}
+            onMouseLeave={event => {
+                if (!event.currentTarget.contains(document.activeElement)) setShowTooltip(false);
+            }}
+            onKeyDown={event => {
+                if (!visible || !showTooltip || event.key !== 'Escape' || event.defaultPrevented ||
+                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.target instanceof HTMLElement && event.target.closest('.sparkle-indicator') &&
+                    tipTrigger.current?.isConnected) {
+                    tipTrigger.current.focus({ preventScroll: true });
+                }
+                handleDismiss();
+            }}
+            onFocus={event => {
+                if (event.target instanceof HTMLElement && !event.target.closest('.sparkle-indicator')) tipTrigger.current = event.target;
+                setShowTooltip(true);
+            }}
             onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) setShowTooltip(false);
             }}
@@ -81,6 +99,9 @@ export const FeatureSparkle: React.FC<FeatureSparkleProps> = ({
                             aria-label="Dismiss tip"
                             onClick={(e) => {
                                 e.stopPropagation();
+                                if (e.detail === 0 && document.activeElement === e.currentTarget && tipTrigger.current?.isConnected) {
+                                    tipTrigger.current.focus({ preventScroll: true });
+                                }
                                 handleDismiss();
                             }}
                         >

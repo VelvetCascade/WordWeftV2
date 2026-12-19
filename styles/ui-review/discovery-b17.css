@@ -1,0 +1,12 @@
+@media (max-width: 380px) {
+    /* Native select arrows need their own room at the right edge. */
+    .ww-app .account-v2-auth .ww-birthday select {
+        padding-inline: 8px;
+    }
+}
+
+/* A disabled resend button still displays useful countdown information. */
+.ww-app .account-v2-auth form:has(#otp) button[type="button"]:disabled {
+    opacity: 1;
+    color: var(--account-copy);
+}

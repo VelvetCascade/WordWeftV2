@@ -10,12 +10,12 @@
 .v2-notifications-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--ww-line); }
 .v2-notification-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 18px 20px; text-align: left; border-bottom: 1px solid var(--ww-line); background: transparent; transition: background .15s; }
 .v2-notification-item.is-unread { background: color-mix(in srgb, var(--ww-brand-soft) 60%, var(--ww-paper)); }
-.v2-notification-item:hover { background: var(--ww-paper-soft); }
+button.v2-notification-item:hover { background: var(--ww-paper-soft); }
 .v2-notification-icon, .v2-notification-avatar { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--ww-brand-soft); color: var(--ww-brand); }
 .v2-notification-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .v2-notification-copy > span { display: block; font-size: 13px; line-height: 1.6; }
 .v2-notification-copy strong { font-weight: 600; }
-.v2-notification-copy time { display: block; margin-top: 6px; color: var(--ww-muted); font-size: 12px; }
+.v2-notification-copy :is(time, .v2-notification-date-unavailable) { display: block; margin-top: 6px; color: var(--ww-muted); font-size: 12px; }
 .v2-notification-unread { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--ww-brand); margin-top: 8px; }
 .v2-notifications-empty { display: grid; justify-items: center; gap: 12px; padding: 36px 26px; text-align: center; color: var(--ww-muted); }
 .v2-notifications-empty > svg { color: var(--ww-brand); }
@@ -26,9 +26,176 @@
 .v2-notifications-footer:hover, .v2-notifications-load:hover { background: var(--ww-paper-soft); }
 .v2-notifications-panel button:disabled { opacity: .5; cursor: wait; }
 .v2-notifications-error { display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 12px 20px; background: color-mix(in srgb, #a5403b 8%, var(--ww-paper)); color: #a5403b; font-size: 13px; }
+.dark .v2-notifications-error { color: #f3b7b1; }
 .v2-notifications-error button { flex-shrink: 0; min-height: 44px; text-decoration: underline; }
 @media (max-width: 760px) {
   .v2-notifications-panel { top: auto; bottom: 0; right: 0; width: 100%; max-height: 85dvh; border-radius: 16px 16px 0 0; animation: v2-notification-fade .15s ease-out; }
   .v2-notifications-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
+@media (max-width: 760px) and (max-height: 320px) {
+  .v2-notifications-panel { max-height: calc(100dvh - 8px); }
+  .v2-notifications-footer { min-height: 44px; padding: 6px 12px max(6px, env(safe-area-inset-bottom)); }
+  .v2-notifications-heading { padding-block: 6px 2px; }
+  .v2-notifications-heading small { display: none; }
+  .v2-notifications-heading h2 { margin-block-start: 0; }
+  .v2-notifications-tools { padding-block-end: 0; }
+}
+@media (max-width: 245px) {
+  .v2-notifications-heading { gap: 6px; padding-inline: 10px; }
+  .v2-notifications-heading > div { min-width: 0; }
+  .v2-notifications-heading > div > h2 { font-size: 20px; overflow-wrap: anywhere; }
+  .v2-notifications-heading > button { flex: 0 0 44px; }
+  .v2-notifications-tools { gap: 8px; padding-inline: 10px; }
+}
+@media (max-width: 420px) {
+  .v2-notifications-partial { display: grid; justify-content: stretch; justify-items: start; gap: 2px; }
+  .v2-notifications-partial button { max-width: 100%; text-align: start; overflow-wrap: anywhere; }
+}
+@media (max-width: 300px) {
+  .v2-notifications-error { display: grid; justify-content: stretch; justify-items: start; gap: 2px; overflow-wrap: anywhere; }
+  .v2-notifications-error button { max-width: 100%; text-align: start; }
+}
 @keyframes v2-notification-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 761px) and (max-height: 360px) {
+  .v2-notifications-panel { top: 12px; max-height: calc(100dvh - 24px); }
+  .v2-notifications-heading { padding-block: 10px 8px; }
+}
+
+@media (forced-colors: active) {
+  .account-v2-notifications .ww-notification-tabs > button[aria-selected="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
+
+@media (forced-colors: active) {
+  .ww-notification-preferences .ww-notification-switch-track {
+    outline: 2px solid ButtonText;
+    outline-offset: -2px;
+  }
+
+  .account-v2-notifications .ww-notification-preferences .ww-notification-switch-track > span {
+    forced-color-adjust: none;
+    background: ButtonText !important;
+  }
+}
+
+/* The preview's status and action need separate rows at high magnification. */
+@media (max-width: 205px) {
+  .v2-notifications-tools {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-notifications-tools > button {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .v2-notifications-tools > button > svg {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 155px) {
+  .v2-notifications-tools > button {
+    flex-direction: column;
+    gap: 3px;
+  }
+}
+
+/* At high zoom the avatar and unread dot can sit above the message, rather
+   than leaving the message only a few pixels of width. */
+@media (max-width: 195px) {
+  .v2-notification-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .v2-notification-item > .v2-notification-copy {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .v2-notification-item > .v2-notification-unread {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* The preview title gets a full row rather than wrapping beside Close. */
+@media (max-width: 175px) {
+  .v2-notifications-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 5px;
+  }
+
+  .v2-notifications-heading > div {
+    display: contents;
+  }
+
+  .v2-notifications-heading small {
+    grid-area: 1 / 1;
+    align-self: center;
+    letter-spacing: .02em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-notifications-heading > div > h2 {
+    grid-area: 2 / 1 / 2 / -1;
+    margin: 0;
+    font-size: clamp(1rem, 14vw, 1.15rem);
+    overflow-wrap: anywhere;
+  }
+
+  .v2-notifications-heading > button {
+    grid-area: 1 / 2;
+  }
+}
+
+/* Keep retries usable when a notification error wraps at high zoom. */
+@media (max-width: 175px) {
+  .ww-notification-main [role="alert"]:has(> #notification-request-error) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 5px;
+  }
+
+  .ww-notification-main button[aria-describedby="notification-request-error"] {
+    display: flex;
+    justify-content: center;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* A fixed header, action bar and footer leave too little room for one
+   notification on short landscape screens. Let the whole sheet scroll. */
+@media (max-height: 280px) {
+  .v2-notifications-panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block-start: 64px;
+  }
+  .v2-notifications-panel > * { flex-shrink: 0; }
+  .v2-notifications-panel > .v2-notifications-heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ww-paper);
+  }
+  .v2-notifications-panel > .v2-notifications-list { overflow: visible; }
+}

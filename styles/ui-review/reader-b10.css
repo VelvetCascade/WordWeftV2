@@ -1,0 +1,35 @@
+/* The first sign-in action on a locked chapter should be visible on small
+   phones without compressing the touch targets or the published preview. */
+@media (max-width: 420px) and (max-height: 680px) {
+  html .reader-experience.reader-v2 .reader-manuscript:not(:has(.reader-copy)) .reader-sign-in-gate {
+    margin-top: 16px;
+    padding-block: 18px;
+  }
+
+  html .reader-experience.reader-v2 .reader-manuscript:not(:has(.reader-copy)) .reader-sign-in-gate-icon {
+    width: 36px;
+    height: 36px;
+    margin-bottom: 10px;
+  }
+
+  html .reader-experience.reader-v2 .reader-manuscript:not(:has(.reader-copy)) .reader-sign-in-gate > p:not(.reader-sign-in-gate-kicker) {
+    margin-top: 10px;
+    line-height: 1.5;
+  }
+
+  html .reader-experience.reader-v2 .reader-manuscript:not(:has(.reader-copy)) .reader-sign-in-gate-actions {
+    margin-top: 16px;
+  }
+}
+
+/* Keep the release time together instead of wrapping it beside the label. */
+@media (max-width: 400px) {
+  html .ww-story-page.ww-story-v2 .ww-next-release {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+  }
+
+  html .ww-story-page.ww-story-v2 .ww-next-release > span {
+    grid-row: auto;
+  }
+}

@@ -1,0 +1,29 @@
+@media (max-width: 600px) {
+    /* Leave the genre label unobstructed while keeping the age warning readable. */
+    .ww-app .v2-browse-results .ww-book-cover-wrap:has(> .ww-book-genre) > .ww-book-age {
+        top: 44px;
+    }
+
+    /* Make the adjacent view toggles large enough to operate without mis-taps. */
+    .ww-app .v2-browse-results .ww-library-filter button:is([aria-label="Grid view"], [aria-label="List view"]) {
+        display: inline-grid;
+        place-items: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+@media (forced-colors: active) {
+    /* Forced colors flatten the selected background and remove the shadow. */
+    .ww-app .v2-browse-results .ww-library-filter button:is([aria-label="Grid view"], [aria-label="List view"])[aria-pressed="true"] {
+        border: 2px solid Highlight;
+    }
+}
+
+@media (min-width: 601px) and (pointer: coarse) {
+    .ww-app .v2-browse-results .ww-book-cover-wrap > .ww-book-genre {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+        align-content: center;
+    }
+}

@@ -1,0 +1,9 @@
+/* Keep suggested circle names from pushing Join outside the discovery rail. */
+.ww-app .community-page .community-suggested-circle > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ww-app .community-page .community-suggested-circle > .community-button {
+    flex: none;
+}

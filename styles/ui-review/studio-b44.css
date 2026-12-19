@@ -1,0 +1,8 @@
+/* Keep the age-rating prerequisite and its settings link readable in dark mode. */
+.dark .ww-writer-v2 .ww-create-field > #ageRating ~ p {
+  color: var(--studio-warning) !important; /* Overrides the light-only inline warning color. */
+}
+
+.dark .ww-writer-v2 .ww-create-field > #ageRating ~ p a {
+  color: inherit;
+}

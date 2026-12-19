@@ -28,3 +28,9 @@ test('story-wide notes exclude chapter records returned by book collection; chap
     assert.deepEqual(filterPlanningNotes(notes,'fox','draft').map(n=>n.id),['draft']);
     assert.deepEqual(filterPlanningNotes(notes,'ship','draft'),[]);
 });
+
+test('canonical duplicate aliases keep the first original spelling without removing distinct aliases', () => {
+    const decomposed = 'A\u0301ine';
+    assert.deepEqual(parseCharacterAliases(`${decomposed}, Áine, Aine`), [decomposed, 'Aine']);
+    assert.deepEqual(parseCharacterAliases(`Áine, ${decomposed}`), ['Áine']);
+});

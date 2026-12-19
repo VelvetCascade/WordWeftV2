@@ -1,0 +1,18 @@
+/* A short landscape viewport needs a scrollable sheet, not a collapsed choices area. */
+@media (max-height: 460px) {
+    .ww-app .wv-hooks .wv-taste-dialog {
+        overflow: auto;
+    }
+
+    .ww-app .wv-hooks .wv-taste-panel {
+        max-height: none;
+    }
+
+    .ww-app .wv-hooks .wv-taste-genres {
+        min-height: 48px;
+    }
+}
+
+html.dark .ww-app .wv-hooks .wv-hook-like:not(.is-liked) {
+    color: var(--support-copy);
+}

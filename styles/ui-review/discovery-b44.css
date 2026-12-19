@@ -1,0 +1,7 @@
+@media (pointer: coarse) {
+    /* Give the inline clear action a reliable touch target. */
+    .ww-app .v2-home-search .hero-search-clear {
+        width: 44px;
+        height: 44px;
+    }
+}

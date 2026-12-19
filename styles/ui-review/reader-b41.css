@@ -1,0 +1,15 @@
+/* Opening a passage and removing it do opposite things. Separate the
+   destructive action from the full-width passage preview. */
+.reader-experience.reader-v2 .reader-saved-passage > button[aria-label^="Remove saved passage"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-start: auto;
+  min-width: 44px;
+  border: 1px solid var(--reader-line);
+  color: #a13c35;
+}
+
+.reader-experience.reader-v2.reader-theme-dark .reader-saved-passage > button[aria-label^="Remove saved passage"] {
+  color: #efaba5;
+}

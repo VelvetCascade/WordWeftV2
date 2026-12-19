@@ -1,0 +1,4 @@
+/* The action that clears a draft genre must stay readable in the dark sheet. */
+.dark .ww-app .ww-catalog-filter-sheet > div:nth-child(2) > button.text-accent {
+    color: var(--ww-brand);
+}

@@ -1,0 +1,10 @@
+/* Keep the chapter's recovery action in the first view of a short editor. */
+@media (orientation: landscape) and (max-height: 420px) {
+  .ww-writer-v2 .ww-editor-load-error {
+    padding-block: 20px;
+  }
+}
+
+.ww-writer-v2 .ww-editor-load-error > button {
+  min-height: 44px;
+}

@@ -1,0 +1,8 @@
+/* Keep the return action accessible when an expanded private note is scrolled. */
+.ww-note-editor-expanded .ww-note-editor-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-block: 4px;
+  background: var(--ww-paper, #fffdf9);
+}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { LampReadingMode } from '../utils/lampReading';
+import { LAMP_FINE_POINTER_QUERY, LAMP_REDUCED_MOTION_QUERY, type LampReadingMode } from '../utils/lampReading';
 import '../styles/lamp-reading.css';
 
 /** Lighting changes the paper behind the prose, never masks or dims the text.
@@ -11,8 +11,8 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
         if (mode === 'off') return;
         const light = lightRef.current;
         if (!light) return;
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+        const reduced = window.matchMedia(LAMP_REDUCED_MOTION_QUERY);
+        const fine = window.matchMedia(LAMP_FINE_POINTER_QUERY);
         let frame = 0;
         let pointer: { x: number; y: number } | null = null;
         const place = () => {
@@ -34,16 +34,25 @@ export function ReaderLamp({ mode, contentRef }: { mode: LampReadingMode; conten
         const scroll = () => { pointer = null; schedule(); };
         // Widths are read only once per animation frame; no React scroll renders.
         place();
-        if (mode === 'pointer') window.addEventListener('pointermove', move, { passive: true });
+        if (mode === 'pointer') {
+            window.addEventListener('pointermove', move, { passive: true });
+            // Focus can move within the current screen without a scroll event.
+            window.addEventListener('keydown', scroll, { capture: true, passive: true });
+        }
         window.addEventListener('scroll', scroll, { passive: true });
         window.addEventListener('resize', schedule);
+        window.addEventListener('blur', scroll);
+        document.addEventListener('pointerleave', scroll);
         document.addEventListener('selectionchange', scroll);
         reduced.addEventListener('change', scroll);
         return () => {
             cancelAnimationFrame(frame);
             window.removeEventListener('pointermove', move);
+            window.removeEventListener('keydown', scroll, true);
             window.removeEventListener('scroll', scroll);
             window.removeEventListener('resize', schedule);
+            window.removeEventListener('blur', scroll);
+            document.removeEventListener('pointerleave', scroll);
             document.removeEventListener('selectionchange', scroll);
             reduced.removeEventListener('change', scroll);
         };

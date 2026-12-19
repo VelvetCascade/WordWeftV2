@@ -1,0 +1,8 @@
+/* Preserve the warning treatment while making the restart label legible. */
+.ww-app .ww-library-v2 [role="alertdialog"] .bg-amber-600 {
+  background-color: #92400e;
+  color: #fff;
+}
+.ww-app .ww-library-v2 [role="alertdialog"] .bg-amber-600:hover {
+  background-color: #78350f;
+}

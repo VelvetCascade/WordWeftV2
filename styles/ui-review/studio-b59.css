@@ -1,0 +1,9 @@
+/* Keep manuscript navigation readable for long chapter names. */
+.ww-writer-v2 .ww-editor-chapter-rail > nav {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ww-writer-v2 :is(.ww-editor-chapter-rail, .ww-editor-mobile-sheet) nav button > span:last-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

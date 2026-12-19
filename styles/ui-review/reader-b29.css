@@ -1,0 +1,20 @@
+/* On a phone, the two revealed actions belong below the selected passage.
+   Stacking them in a fixed gutter can put a short passage's bookmark beside
+   the following paragraph instead. */
+@media (max-width: 720px) and (hover: none) {
+  html .reader-experience.reader-v2 .reader-comment-block.is-comment-revealed > :is(.reader-comment-button, .reader-passage-bookmark) {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    margin-block-start: 6px;
+    vertical-align: middle;
+    background: var(--reader-accent-soft) !important;
+  }
+
+  html .reader-experience.reader-v2 .reader-comment-block.is-comment-revealed > .reader-passage-bookmark {
+    margin-inline-end: 6px;
+  }
+}

@@ -1,0 +1,13 @@
+@media (pointer: coarse) {
+    /* Keep the author portfolio's page links comfortably tappable. */
+    .ww-app .account-v2-author .seo-pagination {
+        align-items: center;
+        gap: 12px;
+    }
+
+    .ww-app .account-v2-author .seo-pagination > a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}

@@ -2,9 +2,18 @@ import type { BookProgress } from '../types';
 
 type ReadableChapter = { id: string; status: string };
 export const CHAPTER_COMPLETION_PERCENT = 90;
+export const knownChapterProgress = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+
+export function hasUnfinishedReadingPlace(chapter?: BookProgress['chapters'][string]) {
+    const percent = knownChapterProgress(chapter?.progress);
+    const offset = chapter?.scrollPosition;
+    return percent !== null && percent < CHAPTER_COMPLETION_PERCENT &&
+        (percent > 0 || (typeof offset === 'number' && Number.isFinite(offset) && offset > 0));
+}
 
 export function completedChapterCount(chapters: ReadableChapter[], progress?: BookProgress | null) {
-    return chapters.filter(chapter => chapter.status === 'published' && (progress?.chapters?.[chapter.id]?.progress ?? 0) >= CHAPTER_COMPLETION_PERCENT).length;
+    return chapters.filter(chapter => chapter.status === 'published' && (knownChapterProgress(progress?.chapters?.[chapter.id]?.progress) ?? 0) >= CHAPTER_COMPLETION_PERCENT).length;
 }
 
 export function isReadingFinished(chapters: ReadableChapter[], progress?: BookProgress | null) {
@@ -20,7 +29,7 @@ export function resumeChapterIndex(chapters: ReadableChapter[], progress?: BookP
     const saved = readable.find(chapter => chapter.id === progress.lastReadChapterId)
         ?? readable.find(chapter => chapter.index === progress.lastReadChapterIndex)
         ?? readable[0];
-    const unfinished = (chapter: ReadableChapter) => (progress.chapters?.[chapter.id]?.progress ?? 0) < CHAPTER_COMPLETION_PERCENT;
+    const unfinished = (chapter: ReadableChapter) => (knownChapterProgress(progress.chapters?.[chapter.id]?.progress) ?? 0) < CHAPTER_COMPLETION_PERCENT;
     if (unfinished(saved)) return saved.index;
     return (readable.find(chapter => chapter.index > saved.index && unfinished(chapter))
         ?? readable.find(unfinished)

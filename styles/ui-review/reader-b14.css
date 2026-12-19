@@ -1,0 +1,75 @@
+/* Sharing books and chapters has four destinations. Keep them in two equal
+   rows wherever the mobile layout would otherwise leave an isolated link. */
+@media (max-width: 600px) {
+  html .ww-share-dialog .ww-share-channels {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* The chapter isn't actionable, but its title and release status still matter.
+   Keep the text readable and remove the arrow that implies navigation. */
+.reader-experience.reader-v2 .reader-toc-list .reader-toc-item:disabled {
+  opacity: 1;
+  color: var(--reader-muted);
+}
+
+.reader-experience.reader-v2 .reader-toc-list .reader-toc-item:disabled > svg {
+  visibility: hidden;
+}
+
+/* On short screens, show share choices before the preview fills the panel. */
+@media (max-height: 360px) {
+  html .ww-share-dialog {
+    max-height: calc(100dvh - 20px);
+  }
+
+  html .ww-share-dialog > .ww-share-heading {
+    padding-block: 4px !important;
+  }
+
+  html .ww-share-dialog .ww-share-content {
+    max-height: none !important;
+    padding-block: 8px !important;
+  }
+
+  html .ww-share-dialog .ww-share-quick {
+    gap: 8px;
+  }
+
+  html .ww-share-dialog .ww-share-summary {
+    padding-block: 6px;
+  }
+
+  html .ww-share-dialog .ww-share-summary-cover {
+    display: none;
+  }
+
+  html .ww-share-dialog .ww-share-channels {
+    row-gap: 8px !important;
+  }
+}
+
+/* Keep the share title and its Close control on screen when they cannot share a row. */
+@media (max-width:175px) {
+  html .ww-share-dialog > .ww-share-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding-inline: 8px !important;
+  }
+
+  html .ww-share-dialog > .ww-share-heading > h3 {
+    display: block;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  html .ww-share-dialog > .ww-share-heading > h3 > svg {
+    display: none;
+  }
+
+  html .ww-share-dialog > .ww-share-heading > button {
+    order: -1;
+    align-self: flex-end;
+  }
+}

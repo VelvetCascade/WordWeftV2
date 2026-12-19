@@ -28,32 +28,57 @@ export const TERMS_SECTIONS = [
     ['contact', 'Contact'],
 ] as const;
 
+const TermsReturnTarget = React.createContext<string | null>(null);
+const TermsInDialog = React.createContext(false);
+
 const Section: React.FC<{
     id: string;
     number: number;
     title: string;
     children: React.ReactNode;
-}> = ({ id, number, title, children }) => (
-    <section id={`terms-${id}`} className="scroll-mt-28 border-t border-gray-200 pt-7 first:border-t-0 first:pt-0 dark:border-dark-border">
-        <h2 className="mb-3 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich">
-            {number}. {title}
+}> = ({ id, number, title, children }) => {
+    const contentsId = React.useContext(TermsReturnTarget);
+    return (
+    <section id={`terms-${id}`} tabIndex={contentsId && id === "ownership" ? -1 : undefined} aria-labelledby={contentsId && id === "ownership" ? "terms-ownership-heading" : undefined} className="scroll-mt-28 border-t border-gray-200 pt-7 first:border-t-0 first:pt-0 dark:border-dark-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+        <h2 id={contentsId ? `terms-${id}-heading` : undefined} tabIndex={contentsId ? -1 : undefined} className={`mb-3 font-sans text-xl font-bold text-text-rich dark:text-dark-text-rich ${contentsId ? 'focus:outline focus:outline-2 focus:outline-offset-4' : ''}`}>
+            {number.toLocaleString()}. {title}
         </h2>
         <div className="space-y-3 text-[0.95rem] leading-7 text-text-body dark:text-dark-text-body">
             {children}
         </div>
+        {contentsId && <a href={`#${contentsId}`} aria-label={`Back to contents from ${title}`} className="wv-terms-return" onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+            const contents = document.getElementById(contentsId);
+            const menu = contents?.querySelector<HTMLDetailsElement>('.wv-policy-mobile');
+            const mobile = !!menu?.getClientRects().length;
+            if (menu && mobile) menu.open = true;
+            const keyboard = event.detail === 0;
+            requestAnimationFrame(() => {
+                const target = mobile ? (keyboard ? menu?.querySelector<HTMLAnchorElement>(`a[href="#terms-${CSS.escape(id)}"]`) : null) ?? menu?.querySelector('summary')
+                    : contents?.querySelector<HTMLAnchorElement>(`.wv-policy-desktop a[href="#terms-${CSS.escape(id)}"]`);
+                target?.focus({ preventScroll: true });
+                if (!mobile || keyboard) target?.scrollIntoView({ block: mobile ? 'center' : 'nearest', inline: 'nearest', behavior: 'instant' });
+            });
+        }}>Back to contents</a>}
     </section>
-);
+    );
+};
 const List: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <ul className="list-disc space-y-2 pl-6 marker:text-accent">{children}</ul>
 );
 
-const PolicyLink: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => (
-    <a className="font-semibold text-accent underline decoration-accent/35 underline-offset-4 hover:decoration-accent" href={href}>
-        {children}
-    </a>
-);
+const PolicyLink: React.FC<{ href: string; children: React.ReactNode }> = ({ href, children }) => {
+    const openInNewTab = React.useContext(TermsInDialog) && href.startsWith('/');
+    return (
+        <a className="font-semibold text-accent underline decoration-accent/35 underline-offset-4 hover:decoration-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-[var(--ww-brand)] dark:decoration-current" href={href} target={openInNewTab ? '_blank' : undefined} rel={openInNewTab ? 'noopener noreferrer' : undefined}>
+            {children}{openInNewTab && ' (opens in a new tab)'}
+        </a>
+    );
+};
 
-export const LegalTermsContent: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
+export const LegalTermsContent: React.FC<{ compact?: boolean; contentsId?: string }> = ({ compact = false, contentsId }) => (
+    <TermsInDialog.Provider value={compact}>
+    <TermsReturnTarget.Provider value={contentsId ?? null}>
     <div className={compact ? 'space-y-8' : 'space-y-9'}>
         <Section id="agreement" number={1} title="Agreement and related policies">
             <p>WordWeft Studio operates the WordWeft website, applications and related services (together, the “Service”). “WordWeft,” “we,” “us” and “our” refer to WordWeft Studio. These Terms apply to readers, writers and everyone else who accesses or uses the Service.</p>
@@ -188,6 +213,9 @@ export const LegalTermsContent: React.FC<{ compact?: boolean }> = ({ compact = f
 
         <Section id="contact" number={23} title="Contact">
             <p>For support, safety reports, moderation appeals, intellectual-property notices and legal questions, email <PolicyLink href="mailto:wordweftstudio@gmail.com">wordweftstudio@gmail.com</PolicyLink>. Include enough information for us to identify the account, content or decision involved.</p>
+            {contentsId && <a href="/contact#help-note" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4 focus-visible:outline focus-visible:outline-2 dark:text-[var(--ww-brand)]">Use the online form for general support</a>}
         </Section>
     </div>
+    </TermsReturnTarget.Provider>
+    </TermsInDialog.Provider>
 );

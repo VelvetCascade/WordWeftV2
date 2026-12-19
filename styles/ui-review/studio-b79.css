@@ -1,0 +1,15 @@
+/* Touch writers should see the remove-cover action without needing hover. */
+@media (hover: none), (pointer: coarse) {
+  .ww-writer-v2 .ww-story-details-dialog img[alt="Preview"] + button {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    opacity: 1;
+  }
+
+  .ww-writer-v2 .ww-story-details-dialog img[alt="Preview"] + button svg {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+}

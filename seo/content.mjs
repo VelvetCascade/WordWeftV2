@@ -1,6 +1,7 @@
 // Shared by the visible pages, HTML renderer and sitemap. Claims describe shipped features.
 export const SITE_ORIGIN = 'https://www.wordweftstudio.com';
 export const SITE_NAME = 'WordWeft';
+export const featuredBookAnchor = (group, id) => `home-featured-${group}-${encodeURIComponent(id)}`;
 export const DEFAULT_IMAGE = `${SITE_ORIGIN}/og-banner.jpg`;
 
 export const landingPages = {
@@ -15,9 +16,9 @@ export const landingPages = {
       ['Make room for a longer read', 'Adjust the reader’s font, text size, line spacing, width, and reading theme. Focus mode gives the text more space, and the chapter list helps you move through a story.'],
       ['Keep a place for the stories you love', 'With an account, save stories to your library, organize reading shelves, and keep reading progress. Follow writers and join conversations when you want to go beyond the page.'],
     ],
-    steps: ['Open the library and choose a genre or search for a story.', 'Read the synopsis and check the rating and content notes.', 'Open a published chapter and adjust the reader to suit you.'],
+    steps: ['Choose a genre to find a story.', 'Read the synopsis and check the rating and content notes.', 'Open a published chapter and adjust the reader to suit you.'],
     faqs: [
-      ['Do I need an account to read?', 'You can browse publicly available stories and read their published chapters without signing in. Saving your library, following writers, and participating require an account. Some age-rated stories require an eligible account and mature-content preferences.'],
+      ['Do I need an account to read?', 'You can browse public stories and sample the opening chapter without signing in. If a chapter asks you to sign in, use a free account to finish the chapter or continue the story. An account also lets you save stories and follow writers. Some age-rated stories require an eligible account and mature-content preferences.'],
       ['Can I read on a phone?', 'The reader adapts to smaller screens and includes adjustable type and reading themes. WordWeft runs in your browser.'],
     ],
   },

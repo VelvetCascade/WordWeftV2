@@ -3,7 +3,8 @@
 .ww-manage-chapter-filters label:first-child { flex: 1; min-width: 200px; }
 .ww-manage-chapter-filters input, .ww-manage-chapter-filters select { color: inherit; background: var(--studio-paper, var(--ww-paper, transparent)); border: 1px solid var(--studio-line, var(--ww-line, #938a7338)); border-radius: .5rem; min-height: 44px; padding: .65rem .8rem; }
 .ww-manage-chapter-filters input { width: 100%; }
-.ww-analytics-feedback { min-height: 3rem; margin: 1rem 0; }
+.ww-analytics-feedback { grid-column: 1 / -1; margin: 1rem 0; }
+.ww-analytics-feedback:empty { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); }
 .ww-analytics-feedback button { text-decoration: underline; margin-left: 1rem; }
 .ww-analytics-refresh { border: 1px solid var(--studio-line, var(--ww-line, #938a7350)); border-radius: .5rem; padding: .65rem .9rem; min-height: 44px; }
 .ww-studio-recent-thought { padding: 1rem 0; border-top: 1px solid var(--studio-line, var(--ww-line, #938a7330)); }
@@ -16,8 +17,72 @@
 .ww-import-preview-chapters { margin: 1rem 0; max-height: 32vh; overflow-y: auto; }
 .ww-import-preview-chapters li { display: flex; gap: 1rem; justify-content: space-between; padding: .65rem 0; border-bottom: 1px solid var(--studio-line, var(--ww-line, #938a7330)); }
 .ww-import-preview-chapters small { white-space: nowrap; }
+.ww-writer-v2 .ww-import-preview .ww-import-preview-chapters > li { padding-inline: 6px; }
+.ww-writer-v2 .ww-import-preview .ww-import-preview-chapters > li:focus-visible {
+  /* Keep the whole ring visible when chapter jumps align a row to a scroll edge. */
+  outline-width: 2px;
+  outline-offset: -2px;
+  border-radius: 3px;
+}
 .ww-import-preview-warnings { padding: .75rem 1.5rem; background: #c2941720; border-radius: .5rem; list-style: disc; }
 .ww-manage-import-notice small { display: block; margin-top: .4rem; }
 @media (prefers-reduced-motion: reduce) { .writer-qs-milestone { transition: none; } .writer-qs-milestone:not(:disabled):hover { transform: none; } }
 
 @media (max-width: 640px) { .ww-manage-chapter-filters input, .ww-manage-chapter-filters select { font-size: 16px; } }
+
+/* Show the exact manuscript filename, including on small viewports. */
+.ww-import-progress-overlay .ww-import-progress-card { max-height: calc(100dvh - 40px); overflow: auto; }
+.ww-import-progress-card .ww-import-progress-eyebrow {
+  overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
+}
+.ww-import-progress-eyebrow bdi { text-transform: none; }
+
+/* Leave room for the query and selected status on very narrow chapter lists. */
+@media (max-width: 260px) {
+  .ww-manage-chapter-filters > div > svg:first-child { display: none; }
+
+  .ww-manage-chapter-filters > label {
+    width: 100%;
+    min-inline-size: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .ww-manage-chapter-filters > label > select {
+    width: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 200px) {
+  .ww-manage-chapter-filters > div { flex-wrap: wrap; }
+  .ww-manage-chapter-filters > div > input {
+    flex: 1 0 100%;
+    padding-inline: 6px;
+  }
+  .ww-manage-chapter-filters > div > button { margin-inline-start: auto; }
+  .ww-manage-chapter-filters > label > select { font-size: 14px; padding-inline: 4px; }
+}
+
+/* A locked milestone still explains which prerequisite the writer needs. */
+.ww-writer-v2 button.writer-qs-milestone:not(.is-complete):disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.ww-writer-v2 button.writer-qs-milestone:not(.is-complete):disabled > span {
+  opacity: .65;
+}
+
+@media (max-width:145px) {
+  .ww-writer-v2 .ww-manage-chapter-filters {
+    margin-inline: -6px;
+  }
+
+  .ww-writer-v2 .ww-manage-chapter-filters > div > input[type="search"] {
+    padding-inline: 4px !important;
+  }
+}

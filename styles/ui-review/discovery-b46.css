@@ -1,0 +1,6 @@
+/* Make the currently applied sort visible inside the Browse menu. */
+.ww-app .v2-browse-results .ww-library-filter [aria-haspopup="menu"] + [role="menu"] [aria-checked="true"] {
+    background-color: var(--ww-brand-soft);
+    color: var(--ww-brand);
+    font-weight: 700;
+}

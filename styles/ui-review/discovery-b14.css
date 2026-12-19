@@ -1,0 +1,13 @@
+/* Completion status is meaningful reading information, not decorative copy. */
+.ww-app .search-results-page .search-status-completed {
+    color: #176349;
+}
+
+html.dark .ww-app .search-results-page .search-status-completed {
+    color: #a8e8ce;
+}
+
+/* Keep the follower count legible without changing the genre-chip treatment. */
+.ww-app .search-results-page .search-author-card-stats {
+    color: var(--ww-muted);
+}

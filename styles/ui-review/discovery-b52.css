@@ -1,0 +1,9 @@
+/* A missing portfolio page needs a recognizable path back to page one. */
+.ww-app .account-v2-author .ww-author-content > .border-dashed p > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--account-umber);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}

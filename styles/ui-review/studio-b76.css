@@ -1,0 +1,4 @@
+/* A failed inbox load is not evidence that there are no reader comments. */
+.ww-writer-v2 .ww-studio-comments:has(> .ww-studio-alert[role="alert"]) > .ww-studio-empty {
+  display: none;
+}

@@ -44,15 +44,115 @@
 .ww-note-editor-heading button { min-height:44px; padding:8px 12px; border:1px solid var(--ww-line-strong,#c6bbb0); border-radius:10px; font-size:.8rem; }
 .ww-planning-field .ww-note-content { min-height:220px; }
 .ww-note-card-content,.ww-story-tool article { overflow-wrap:anywhere; }
+.ww-note-card-content { unicode-bidi: plaintext; }
 .ww-note-editor-expanded { position:fixed; inset:32px; max-width:980px; margin:auto; z-index:70; overflow:auto; overscroll-behavior:contain; padding:18px; background:var(--ww-paper,#fffdf9); color:inherit; border:1px solid var(--ww-line-strong,#c6bbb0); border-radius:20px; box-shadow:0 0 0 100vmax #17120dcc,0 24px 70px #17120d55; }
 .dark .ww-note-editor-expanded { background:var(--ww-paper,#211d1b); }
 .ww-note-editor-expanded .ww-planning-form { border:0; margin:0; padding:12px; }
 .ww-note-editor-expanded .ww-note-content { min-height:45vh; }
 .ww-note-editor-expanded .ww-planning-actions { position:sticky; bottom:0; background:var(--ww-paper,#fffdf9); }
 .dark .ww-note-editor-expanded .ww-planning-actions { background:var(--ww-paper,#211d1b); }
+@media (max-height: 360px) {
+  .ww-note-editor-expanded { inset-block: 6px; padding-block: 6px; }
+  .ww-note-editor-expanded[role="dialog"] .ww-note-editor-heading { position: static; margin-bottom: 6px; }
+  .ww-note-editor-expanded[role="dialog"] .ww-note-content { min-height: max(60px, 28dvh); }
+}
 .ww-editor-world-guide.ww-guide-manage { max-width:720px; }
 .ww-guide-manage .ww-story-tool-heading { margin-bottom:16px; padding-bottom:16px; }
 @media(max-width:760px) { .ww-note-editor-expanded { inset:8px; padding:8px; border-radius:14px; }.ww-note-editor-expanded .ww-note-content { min-height:38vh; }.ww-planning-controls label { flex-basis:100%; }.ww-planning-scope button { flex:1; }.ww-planning-field :is(input,textarea,select),.ww-planning-controls :is(input,select) { font-size:16px; } }
 @media(prefers-reduced-motion:reduce) { .ww-story-tool *, .ww-note-editor-expanded * { scroll-behavior:auto; transition:none!important; animation:none!important; } }
 
 .ww-writer-v2 .ww-editor-world-guide.ww-guide-manage { width:min(720px,100vw); }
+
+@media (forced-colors: active) {
+  .ww-inbox-controls button[data-writer-inbox-filter][aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
+
+@media (forced-colors: active) {
+  .ww-planning-scope button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+}
+
+@media (max-width:190px) {
+  .ww-inbox-controls > nav {
+    inline-size: 100%;
+    min-inline-size: 0;
+    flex-direction: column;
+  }
+
+  .ww-inbox-controls > nav > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    font-size: clamp(11px, 10vw, 13px);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Fit the inbox empty message and its next action at high zoom. */
+@media (max-width:190px) {
+  .ww-studio-comments > .ww-studio-empty {
+    grid-template-columns: minmax(0, 1fr);
+    max-inline-size: 100%;
+    padding-inline: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  .ww-studio-comments > .ww-studio-empty > h2 {
+    font-size: 13px;
+  }
+
+  .ww-studio-comments > .ww-studio-empty > .ww-studio-text-link {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+  }
+}
+
+/* At high zoom, keep planning actions inside their card and easy to tap. */
+@media (max-width: 220px) {
+  :is(.ww-scene-list-cards, .ww-planning-action-grid) > article {
+    padding-inline: 5px;
+  }
+
+  :is(.ww-scene-list-cards, .ww-planning-action-grid) .ww-planning-card-actions {
+    justify-content: flex-start;
+  }
+
+  :is(.ww-scene-list-cards, .ww-planning-action-grid) .ww-planning-card-actions > button {
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 220px) {
+  .ww-writer-v2 .ww-planning-action-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ww-planning-action-grid > article {
+    min-inline-size: 0;
+  }
+
+  .ww-planning-action-grid .ww-planning-card-avatar {
+    max-inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
+  }
+}

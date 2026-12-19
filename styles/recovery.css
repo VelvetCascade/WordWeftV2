@@ -12,3 +12,18 @@
 .ww-section-retry button { flex-shrink: 0; }
 @media (max-width: 600px) { .v2-load-state.ww-error-recovery { margin: 24px 12px; } .ww-error-recovery .v2-hero-actions > * { flex: 1 1 150px; } .ww-section-retry { flex-direction: column; align-items: stretch; } }
 @media (prefers-reduced-motion: reduce) { .ww-error-recovery button:active { transform: none; } }
+
+/* Give long shelf-recovery button labels the width of their message. */
+@media (max-width: 185px) {
+  .v2-discovery-section .ww-section-retry {
+    padding-inline: 4px;
+  }
+
+  .v2-discovery-section .ww-section-retry > button.v2-button {
+    inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline: 2px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}

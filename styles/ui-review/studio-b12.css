@@ -1,0 +1,21 @@
+/* Keep the reader preview reachable during compact release reviews. */
+@media (max-width: 760px) {
+  .ww-writer-v2 .ww-editor-publish-review-grid > aside {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .ww-writer-v2 .ww-editor-publish-review-grid > aside > :not(button) {
+    display: none;
+  }
+
+  .ww-writer-v2 .ww-editor-publish-review-grid > aside > button {
+    color: var(--studio-ink);
+  }
+}
+
+/* Keep operational dates and account secondary text readable on dark tables. */
+.dark .ac-shell .ac-table :is(td, .ac-person small, .ac-story small, .ac-muted) {
+  color: var(--ac-copy);
+}

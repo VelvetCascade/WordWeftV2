@@ -1,0 +1,9 @@
+/* Preserve the way back to the list when a comparison checkpoint has a long name. */
+.ww-writer-v2 .ww-version-comparison > header > h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ww-writer-v2 .ww-version-comparison > header > button {
+  flex-shrink: 0;
+}

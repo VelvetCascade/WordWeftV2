@@ -1,0 +1,9 @@
+/* Make the artwork-source disclosure discoverable without changing its native behavior. */
+.ww-app .v2-artwork-credits > summary {
+    min-height: 44px;
+    padding-block: 11px;
+    padding-inline-end: 12px;
+    color: var(--ww-brand);
+    font-size: 13px;
+    font-weight: 600;
+}

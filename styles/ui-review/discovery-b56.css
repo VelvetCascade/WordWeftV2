@@ -1,0 +1,9 @@
+@media (pointer: coarse) {
+    /* Keep recovery available when a touch search loses its connection. */
+    .ww-app .search-overlay-error > button {
+        min-height: 44px;
+        padding-inline: 10px;
+        border: 1px solid currentColor;
+        border-radius: 6px;
+    }
+}

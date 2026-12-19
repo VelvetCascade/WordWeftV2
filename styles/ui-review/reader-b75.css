@@ -1,0 +1,46 @@
+/* Authored disclosures follow the chapter paper, regardless of the site theme. */
+.reader-experience.reader-v2 .reader-copy details {
+  background: var(--reader-panel-solid);
+  border-color: var(--reader-line);
+}
+
+.reader-experience.reader-v2 .reader-copy details > summary {
+  background: var(--reader-accent-soft);
+  color: var(--reader-ink);
+}
+
+.reader-experience.reader-v2 .reader-copy details > summary:hover {
+  background: color-mix(in srgb, var(--reader-accent) 14%, var(--reader-panel-solid));
+}
+
+.reader-experience.reader-v2 .reader-copy details > summary::before {
+  border-left-color: var(--reader-accent);
+}
+
+.reader-experience.reader-v2 .reader-copy details > :not(summary) {
+  border-top-color: var(--reader-line);
+}
+
+/* Inline code follows the reading surface, not the site chrome.
+   Leave fenced code blocks to their separate reader styling. */
+.reader-experience.reader-v2 .reader-copy code:not(pre code) {
+  background: var(--reader-accent-soft);
+  color: var(--reader-ink);
+  border-color: var(--reader-line);
+  opacity: 1;
+}
+
+/* Keep formatted words in the authored sentence instead of separate flex items. */
+.reader-experience.reader-v2 .reader-copy details > summary {
+  display: block;
+}
+
+.reader-experience.reader-v2 .reader-copy details > summary::before {
+  margin-inline-end: 8px;
+  vertical-align: .12em;
+}
+
+/* An authored scene break needs to remain visible on the reader’s chosen paper. */
+.reader-experience.reader-v2 .reader-copy hr {
+  border-top-color: var(--reader-muted);
+}

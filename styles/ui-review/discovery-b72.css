@@ -1,0 +1,10 @@
+@media (pointer: coarse) {
+    /* Give the Home author spotlight's profile link a clear touch affordance. */
+    .ww-app .v2-author-spotlight a {
+        min-height: 44px;
+        padding-inline: 10px;
+        border: 1px solid var(--ww-line);
+        border-radius: 6px;
+        background: var(--ww-paper);
+    }
+}

@@ -1,0 +1,11 @@
+@media (768px <= width <= 960px) {
+    /* Public profile actions should not squeeze the pen name on tablets. */
+    .ww-app .account-v2-author .ww-author-title-row {
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .ww-app .account-v2-author .ww-author-title-row > h1 {
+        flex: 0 0 100%;
+    }
+}

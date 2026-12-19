@@ -1,0 +1,17 @@
+/* Anchor edge-aligned image tools inside the mobile manuscript. */
+@media (max-width: 560px) {
+  .ww-writer-v2 .rte-resizable-image[data-alignment="left"] > .rte-image-controls,
+  .ww-writer-v2 .rte-resizable-image[data-alignment="right"] > .rte-image-controls {
+    transform: none;
+    max-width: calc(100vw - 60px);
+  }
+
+  .ww-writer-v2 .rte-resizable-image[data-alignment="left"] > .rte-image-controls {
+    left: 0;
+  }
+
+  .ww-writer-v2 .rte-resizable-image[data-alignment="right"] > .rte-image-controls {
+    left: auto;
+    right: 0;
+  }
+}

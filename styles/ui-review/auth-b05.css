@@ -1,0 +1,29 @@
+/* Native birthday controls must not combine light text with a white surface. */
+html.dark .account-v2-auth .ww-birthday select {
+  background: var(--account-paper) !important;
+  border-color: var(--account-copy) !important;
+  color-scheme: dark;
+}
+
+/* Give signup policies more reading room in short landscape viewports. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .account-v2-auth [aria-labelledby="account-legal-title"] {
+    max-height: calc(100dvh - 32px);
+  }
+
+  .account-v2-auth [aria-labelledby="account-legal-title"] > :first-child,
+  .account-v2-auth [aria-labelledby="account-legal-title"] > :last-child {
+    flex-shrink: 0;
+    padding: 6px 16px;
+  }
+
+  .account-v2-auth [aria-labelledby="account-legal-title"] > :nth-child(2) {
+    min-height: 0;
+    padding: 12px 16px;
+  }
+
+  .account-v2-auth [aria-labelledby="account-legal-title"] button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

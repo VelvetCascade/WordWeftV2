@@ -1,0 +1,21 @@
+/* Give the replacement phrase room to be read before applying it. */
+@media (max-width: 420px) {
+  .rte-toolkit .rte-find-row:has(> input[id$="-replacement"]) {
+    display: grid;
+    grid-template-columns: 49px minmax(0, 1fr) max-content max-content;
+  }
+
+  .rte-toolkit .rte-find-row > input[id$="-replacement"] {
+    grid-column: 2 / -1;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .rte-toolkit .rte-find-row:has(> input[id$="-replacement"]) button {
+    min-height: 44px;
+  }
+
+  .rte-toolkit .rte-find-row:has(> input[id$="-replacement"]) button:first-of-type {
+    grid-column: 3;
+  }
+}

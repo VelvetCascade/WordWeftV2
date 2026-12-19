@@ -1,0 +1,4 @@
+/* The pending banner should not leave a blank panel on Search guidance screens. */
+.ww-app .search-results-page > .container:has(> :is(.v2-search-start, .search-results-empty)) > .ww-ad-unit[data-load-state="pending"] {
+    display: none;
+}

@@ -41,6 +41,7 @@ export interface CreatePostInput {
 export interface PostDraft {
   circleId: string; type: PostType; title?: string; body: string; attachment?: AttachmentChoice | null;
   chapterId?: string; contentWarnings?: string[]; pollOptions?: string[];
+  unconfirmedPublishCircleId?: string;
 }
 export interface FeedQuery { mode?: FeedMode; circle?: string; authorId?: string; type?: PostType; cursor?: string; limit?: number }
 export type PostModerationAction = 'PIN' | 'UNPIN' | 'LOCK' | 'UNLOCK' | 'REMOVE' | 'RESTORE';

@@ -1,0 +1,15 @@
+/* Keep the full-width resume progress inset lined up with the mobile
+   cover. The old -95px offset predates the smaller cover and gutter. */
+@media (max-width: 720px) {
+  .ww-library-v2 .ww-library-resume-v2 {
+    --resume-cover-width: 65px;
+    --resume-column-gap: 14px;
+    grid-template-columns: var(--resume-cover-width) minmax(0, 1fr);
+    column-gap: var(--resume-column-gap);
+  }
+
+  .ww-library-v2 .ww-library-resume-v2 .ww-library-resume-copy .ww-saved-reading-progress {
+    margin-left: 0;
+    margin-inline-start: calc(-1 * (var(--resume-cover-width) + var(--resume-column-gap)));
+  }
+}

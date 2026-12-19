@@ -1,0 +1,4 @@
+/* Completing a requirement should not make its label and checkmark harder to see. */
+.dark .ww-app .account-v2-auth #ww-reset-requirements .text-success {
+    color: var(--account-teal);
+}

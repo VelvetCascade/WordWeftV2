@@ -20,20 +20,22 @@ declare global {
 }
 
 const PUBLISHER_ID = 'ca-pub-2048279980945962';
-let adsenseScriptLoaded = false;
+let adsenseScriptElement: HTMLScriptElement | null = null;
+let adsenseScriptFailed = false;
 
-const loadAdsenseScript = (): void => {
-  if (adsenseScriptLoaded) return;
-  if (document.querySelector(`script[src*="adsbygoogle"]`)) {
-    adsenseScriptLoaded = true;
-    return;
+const loadAdsenseScript = (): HTMLScriptElement => {
+  if (adsenseScriptElement) return adsenseScriptElement;
+  const existing = document.querySelector<HTMLScriptElement>('script[src*="adsbygoogle"]');
+  const script = existing || document.createElement('script');
+  adsenseScriptElement = script;
+  script.addEventListener('error', () => { adsenseScriptFailed = true; }, { once: true });
+  if (!existing) {
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${PUBLISHER_ID}`;
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    document.head.appendChild(script);
   }
-  const script = document.createElement('script');
-  script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${PUBLISHER_ID}`;
-  script.async = true;
-  script.crossOrigin = 'anonymous';
-  document.head.appendChild(script);
-  adsenseScriptLoaded = true;
+  return script;
 };
 
 interface AdUnitProps {
@@ -46,16 +48,46 @@ interface AdUnitProps {
 const AdUnit: React.FC<AdUnitProps> = ({ format = 'horizontal', className = '' }) => {
   const adRef = useRef<HTMLModElement>(null);
   const pushed = useRef(false);
-  const [loadState, setLoadState] = useState<'pending' | 'filled' | 'empty'>('pending');
+  const [loadState, setLoadState] = useState<'pending' | 'filled' | 'empty-reserved' | 'empty'>('pending');
 
   useEffect(() => {
-    loadAdsenseScript();
-
+    const script = loadAdsenseScript();
     const ad = adRef.current;
+    const slot = ad?.closest<HTMLElement>('.ww-ad-unit');
+    let offscreenObserver: IntersectionObserver | null = null;
+    const stopWatching = () => {
+      offscreenObserver?.disconnect();
+      offscreenObserver = null;
+    };
+    const collapseFailedSlot = () => {
+      if (ad?.getAttribute('data-ad-status') === 'filled') return;
+      const bounds = slot?.getBoundingClientRect();
+      const isVisible = bounds && bounds.height > 0 && bounds.bottom > 0 && bounds.top < window.innerHeight;
+      if (isVisible && slot && typeof IntersectionObserver === 'function') {
+        // Keep the reader's current position steady until the failed slot is out of view.
+        setLoadState('empty-reserved');
+        if (!offscreenObserver) {
+          offscreenObserver = new IntersectionObserver(entries => {
+            if (entries.some(entry => !entry.isIntersecting)) collapseFailedSlot();
+          });
+          offscreenObserver.observe(slot);
+        }
+        return;
+      }
+      stopWatching();
+      setLoadState('empty');
+    };
+    script.addEventListener('error', collapseFailedSlot);
+    if (adsenseScriptFailed) collapseFailedSlot();
+
     const updateLoadState = () => {
       const status = ad?.getAttribute('data-ad-status');
-      if (status === 'filled') setLoadState('filled');
-      if (status === 'unfilled') setLoadState('empty');
+      if (status === 'filled') {
+        stopWatching();
+        setLoadState('filled');
+      } else if (status === 'unfilled') {
+        collapseFailedSlot();
+      }
     };
     const observer = ad ? new MutationObserver(updateLoadState) : null;
     if (ad && observer) observer.observe(ad, { attributes: true, attributeFilter: ['data-ad-status'] });
@@ -72,16 +104,15 @@ const AdUnit: React.FC<AdUnitProps> = ({ format = 'horizontal', className = '' }
       }
     }, 300);
 
-    // Ad blockers and failed networks often never set data-ad-status. Collapse
-    // that unresolved slot so it cannot leave a large blank hole in the page.
-    const emptyFallback = window.setTimeout(() => {
-      if (ad?.getAttribute('data-ad-status') !== 'filled') setLoadState('empty');
-    }, 7000);
+    // Ad blockers and failed networks may never set a slot status.
+    const emptyFallback = window.setTimeout(collapseFailedSlot, 7000);
 
     return () => {
       clearTimeout(timer);
       window.clearTimeout(emptyFallback);
       observer?.disconnect();
+      stopWatching();
+      script.removeEventListener('error', collapseFailedSlot);
     };
   }, []);
 
@@ -107,7 +138,7 @@ const AdUnit: React.FC<AdUnitProps> = ({ format = 'horizontal', className = '' }
     <div
       className={`ww-ad-unit ${className}`}
       data-load-state={loadState}
-      aria-hidden={loadState === 'empty'}
+      aria-hidden={loadState === 'empty' || loadState === 'empty-reserved'}
       style={{
         margin: '32px auto',
         maxWidth: '1100px',
@@ -117,8 +148,8 @@ const AdUnit: React.FC<AdUnitProps> = ({ format = 'horizontal', className = '' }
     >
       <div
         style={{
-          background: 'rgba(141, 110, 99, 0.03)',
-          border: '1px solid rgba(141, 110, 99, 0.06)',
+          background: loadState === 'empty-reserved' ? 'transparent' : 'rgba(141, 110, 99, 0.03)',
+          border: loadState === 'empty-reserved' ? '1px solid transparent' : '1px solid rgba(141, 110, 99, 0.06)',
           borderRadius: '12px',
           padding: '12px',
           position: 'relative',

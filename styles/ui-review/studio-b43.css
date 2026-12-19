@@ -1,0 +1,10 @@
+/* Long release names must not widen the daily reading data off the screen. */
+@media (max-width: 480px) {
+  .ww-writer-v2 .ww-trend-data :is(th, td) {
+    padding-inline: 6px;
+  }
+
+  .ww-writer-v2 .ww-trend-data td:last-child {
+    overflow-wrap: anywhere;
+  }
+}

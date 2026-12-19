@@ -1,0 +1,8 @@
+/* A phone reader should be able to dismiss a note without aiming at a tiny ×. */
+@media (pointer: coarse) {
+  html .reader-experience.reader-v2 .footnote-popup-close {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--reader-line);
+  }
+}

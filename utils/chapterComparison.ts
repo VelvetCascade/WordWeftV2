@@ -1,9 +1,20 @@
+import { contentWarningLabels } from '../seo/metadata.mjs';
 import { htmlToDOM, type DOMNode } from 'html-react-parser';
+import { decodeDisplayEntities } from './storyDisplayTitle.ts';
 
 export interface ChapterSnapshot {
     title: string; content: string; contentWarnings?: readonly string[]; disclaimerNote?: string | null;
 }
-export interface ManuscriptLine { text: string; signature: string; annotations: string[] }
+export const isReadableChapterSnapshot = (value: unknown): value is ChapterSnapshot => {
+    if (!value || typeof value !== 'object') return false;
+    const snapshot = value as Partial<ChapterSnapshot>;
+    return typeof snapshot.title === 'string' && typeof snapshot.content === 'string'
+        && (snapshot.contentWarnings == null || (Array.isArray(snapshot.contentWarnings) && snapshot.contentWarnings.every(warning => typeof warning === 'string')))
+        && (snapshot.disclaimerNote == null || typeof snapshot.disclaimerNote === 'string');
+};
+
+type ManuscriptDirection = 'ltr' | 'rtl' | 'auto';
+export interface ManuscriptLine { text: string; signature: string; annotations: string[]; direction?: ManuscriptDirection }
 export interface DiffRow { kind: 'equal' | 'delete' | 'add'; line: ManuscriptLine; before?: number; after?: number }
 export interface WordChange { text: string; changed: boolean }
 
@@ -13,10 +24,25 @@ const aliases: Record<string, string> = { b: 'strong', i: 'em', strike: 's' };
 const attributes = new Set(['href', 'src', 'alt', 'width', 'height', 'style', 'colspan', 'rowspan', 'start',
     'data-mood', 'data-footnote', 'data-spoiler', 'data-type', 'data-id', 'data-label', 'data-pullquote']);
 
+const manuscriptDirection = (value: string | undefined): ManuscriptDirection | undefined => {
+    const direction = value?.toLowerCase();
+    return direction === 'ltr' || direction === 'rtl' || direction === 'auto' ? direction : undefined;
+};
+const directionLabel = (value: string | undefined): string | undefined => {
+    switch (manuscriptDirection(value)) {
+        case 'ltr': return 'Left-to-right text';
+        case 'rtl': return 'Right-to-left text';
+        case 'auto': return 'Automatic text direction';
+    }
+};
+
 function signature(node: DOMNode): string {
     if (node.type === 'text') return node.data.replace(/\u00a0/g, ' ');
     if (!('name' in node) || !('children' in node) || ignored.has(node.name)) return '';
-    const attrs = Object.entries(node.attribs).filter(([key]) => attributes.has(key)).sort(([a], [b]) => a.localeCompare(b));
+    const attrs = Object.entries(node.attribs).filter(([key]) => attributes.has(key));
+    const direction = directionLabel(node.attribs.dir);
+    if (direction) attrs.push(['dir', direction]);
+    attrs.sort(([a], [b]) => a.localeCompare(b));
     if ('data-footnote' in node.attribs) return JSON.stringify(['footnote', node.attribs['data-footnote']]);
     if ((node.attribs.class || '').split(/\s+/).includes('spoiler-text') && !('data-spoiler' in node.attribs)) attrs.push(['data-spoiler', 'true']);
     // Editor-generated classes and paragraph IDs are not manuscript changes.
@@ -30,11 +56,24 @@ function textOf(node: DOMNode): string {
     if ('data-footnote' in node.attribs) return `[Footnote: ${node.attribs['data-footnote']}]`;
     return node.children.map(textOf).join('');
 }
+const comparisonGraphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+function graphemes(value: string): string[] {
+    return comparisonGraphemes ? Array.from(comparisonGraphemes.segment(value), part => part.segment) : Array.from(value);
+}
+
 function descriptions(node: DOMNode, labels = new Set<string>()): string[] {
     if (!('name' in node) || !('children' in node)) return [...labels];
     const name = aliases[node.name] || node.name;
-    const mark = ({ strong: 'Bold', em: 'Italic', u: 'Underline', s: 'Strikethrough', a: `Link: ${node.attribs.href || 'No destination'}`, code: 'Code' } as Record<string, string>)[name];
-    if (mark) labels.add(mark);
+    const direction = directionLabel(node.attribs.dir);
+    if (direction) labels.add(direction);
+    const emphasis = ({ strong: 'Bold', em: 'Italic', u: 'Underline', s: 'Strikethrough' } as Record<string, string>)[name];
+    if (emphasis) {
+        const words = graphemes(textOf(node).replace(/\s+/gu, ' ').trim());
+        const snippet = words.slice(0, 55).join('').trimEnd();
+        labels.add(snippet ? `${emphasis}: “${snippet}${words.length > 55 ? '…' : ''}”` : emphasis);
+    }
+    if (name === 'a') labels.add(`Link: ${node.attribs.href || 'No destination'}`);
+    if (name === 'code') labels.add('Code');
     if (/^h[1-6]$/.test(name)) labels.add(`Heading ${name.slice(1)}`);
     if (name === 'pre') labels.add('Code block');
     if (name === 'img') labels.add('Image');
@@ -49,28 +88,43 @@ function descriptions(node: DOMNode, labels = new Set<string>()): string[] {
 /** Paragraphs act as stable lines, independent of viewport wrapping. Never render manuscript HTML in a diff. */
 export function manuscriptLines(html: string): ManuscriptLine[] {
     const lines: ManuscriptLine[] = [];
-    const visit = (nodes: DOMNode[], context: string[] = []) => {
+    const visit = (nodes: DOMNode[], context: string[] = [], inheritedDirection?: ManuscriptDirection) => {
         for (const node of nodes) {
             if (node.type === 'text') {
-                if (node.data.trim()) lines.push({ text: node.data, signature: JSON.stringify([context, node.data]), annotations: context });
+                if (node.data.trim()) lines.push({ text: node.data, signature: JSON.stringify([context, node.data]), annotations: context, direction: inheritedDirection });
                 continue;
             }
             if (!('name' in node) || !('children' in node) || ignored.has(node.name)) continue;
             const next = [...context];
+            const direction = manuscriptDirection(node.attribs.dir) ?? inheritedDirection;
+            const label = directionLabel(node.attribs.dir);
+            if (label) next.push(label);
             if (node.attribs['data-mood']) next.push(`Atmosphere: ${node.attribs['data-mood']}`);
             if (node.name === 'blockquote') next.push('data-pullquote' in node.attribs ? 'Pull quote' : 'Quotation');
             if (node.name === 'details') next.push('Expandable section');
             if (node.name === 'ul') next.push('Bullet list');
-            if (node.name === 'ol') next.push(`Numbered list${node.attribs.start ? ` · starts at ${node.attribs.start}` : ''}`);
+            if (node.name === 'ol') {
+                const orderedMarkers: Record<string, string> = { A: 'Uppercase letters', a: 'Lowercase letters', I: 'Uppercase Roman numerals', i: 'Lowercase Roman numerals' };
+                const markerType = node.attribs.type;
+                const markerLabel = Object.hasOwn(orderedMarkers, markerType) ? ` · ${orderedMarkers[markerType]}` : '';
+                next.push(`Numbered list${markerLabel}${Object.hasOwn(node.attribs, 'reversed') ? ' · descending' : ''}${node.attribs.start ? ` · starts at ${node.attribs.start}` : ''}`);
+            }
             if (node.name === 'table') next.push('Table');
             if (node.name === 'th') next.push('Table heading');
+            // The editor stores resized columns on each cell, even when the overall table width is unchanged.
+            if (node.name === 'td' || node.name === 'th') {
+                const widths = node.attribs.colwidth?.split(',').map(width => /^\d+$/u.test(width.trim()) ? Number(width) : NaN);
+                if (widths?.every(Number.isSafeInteger) && widths.some(width => width > 0)) {
+                    next.push(`Column ${widths.length === 1 ? 'width' : 'widths'}: ${widths.map(width => width > 0 ? `${width.toLocaleString()} px` : 'automatic').join(', ')}`);
+                }
+            }
             if (node.attribs.colspan || node.attribs.rowspan) next.push(`Cell: ${node.attribs.colspan || 1} columns × ${node.attribs.rowspan || 1} rows`);
             if (!textBlocks.has(node.name) && node.attribs.style) next.push(`Style: ${node.attribs.style}`);
             const nestedBlocks = node.children.some(child => 'name' in child && (textBlocks.has(child.name) || ['ul', 'ol'].includes(child.name)));
             if ((textBlocks.has(node.name) && !nestedBlocks) || node.name === 'hr' || node.name === 'img') {
                 lines.push({ text: node.name === 'hr' ? '* * *' : textOf(node),
-                    signature: JSON.stringify([next, signature(node)]), annotations: [...new Set([...next, ...descriptions(node)])] });
-            } else visit(node.children as DOMNode[], next);
+                    signature: JSON.stringify([next, signature(node)]), annotations: [...new Set([...next, ...descriptions(node)])], direction });
+            } else visit(node.children as DOMNode[], next, direction);
         }
     };
     visit(htmlToDOM(html || ''));
@@ -120,7 +174,17 @@ export function chapterDiff(before: string, after: string): { rows: DiffRow[]; a
 }
 
 export function changedWords(before: string, after: string): { before: WordChange[]; after: WordChange[] } {
-    const tokens = (text: string) => text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) || [];
+    const tokens = (text: string) => {
+        const result: string[] = [];
+        let previousKind: 'space' | 'word' | 'symbol' | undefined;
+        for (const unit of graphemes(text)) {
+            const kind = /^\s+$/u.test(unit) ? 'space' : /^[\p{L}\p{N}\p{M}_]+$/u.test(unit) ? 'word' : 'symbol';
+            if (kind !== 'symbol' && kind === previousKind) result[result.length - 1] += unit;
+            else result.push(unit);
+            previousKind = kind;
+        }
+        return result;
+    };
     const result = compare(tokens(before), tokens(after), value => value);
     return { before: result.operations.filter(op => op.kind !== 'add').map(op => ({ text: op.value, changed: op.kind === 'delete' })),
         after: result.operations.filter(op => op.kind !== 'delete').map(op => ({ text: op.value, changed: op.kind === 'add' })) };
@@ -139,10 +203,14 @@ export function diffGroups(rows: DiffRow[], context = 2): DiffGroup[] {
 }
 
 export function chapterMetadataChanges(before: ChapterSnapshot, after: ChapterSnapshot) {
-    const warnings = (values?: readonly string[]) => [...new Set(values || [])].sort().map(value => value.replaceAll('_', ' ').toLowerCase()).join(', ') || 'None';
+    const warnings = (values?: readonly string[]) => [...new Set((values || []).map(value => value.trim()).filter(Boolean))].sort().map(value => Object.hasOwn(contentWarningLabels, value)
+        ? contentWarningLabels[value as keyof typeof contentWarningLabels]
+        : value.replaceAll('_', ' ').toLowerCase()).join(', ') || 'None';
+    // Compare what readers see, not two historical storage forms of the same title.
+    const displayedTitle = (title: string) => decodeDisplayEntities(title).trim() || 'Untitled chapter';
     return [
-        { label: 'Title', before: before.title || 'Untitled chapter', after: after.title || 'Untitled chapter' },
+        { label: 'Title', before: displayedTitle(before.title), after: displayedTitle(after.title) },
         { label: 'Content warnings', before: warnings(before.contentWarnings), after: warnings(after.contentWarnings) },
-        { label: 'Author note', before: before.disclaimerNote || 'None', after: after.disclaimerNote || 'None' },
+        { label: 'Author note', before: before.disclaimerNote?.trim() ? before.disclaimerNote : 'None', after: after.disclaimerNote?.trim() ? after.disclaimerNote : 'None' },
     ].filter(change => change.before !== change.after);
 }

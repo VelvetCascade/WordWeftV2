@@ -1,0 +1,4 @@
+/* A light reading sample keeps readable dark text even when the site is dark. */
+html.dark .ww-app .wv-features .wv-reader-demo:is([data-theme="paper"], [data-theme="sepia"]) > .wv-demo-topline {
+  color: #5e584e;
+}

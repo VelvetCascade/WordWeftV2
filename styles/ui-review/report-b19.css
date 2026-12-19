@@ -1,0 +1,110 @@
+.report-modal-dismiss {
+  display: contents;
+}
+
+/* Keep Close in its own row instead of covering the fields as they scroll. */
+@media (max-height: 640px) and (max-width: 760px) {
+  .ww-app .report-modal:not(.report-modal-discard) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .ww-app .report-modal .report-modal-dismiss {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    padding: 6px 12px 3px;
+  }
+
+  .ww-app .report-modal .report-modal-dismiss > .report-modal-close {
+    position: static;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+
+  .ww-app .report-modal:not(.report-modal-discard) > :is(form, .report-success) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 8px;
+    padding: 0 clamp(16px, 4vw, 28px) 16px;
+  }
+}
+
+/* Give the reason explanations enough size to distinguish similar options. */
+.ww-app .report-modal .report-reasons strong {
+  font-size: 0.8125rem;
+}
+
+.ww-app .report-modal .report-reasons small {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* Keep the discard question in view with its safe action at large text sizes. */
+@media (max-height: 420px) {
+  .ww-app .report-modal.report-modal-discard { padding: 14px 16px; }
+  .ww-app .report-modal-discard .report-eyebrow { margin: 0 0 6px; }
+  .ww-app .report-modal-discard h2 { font-size: 1.2rem; line-height: 1.1; margin-bottom: 8px; }
+  .ww-app .report-modal-discard h2 + p { font-size: .9rem; line-height: 1.25; }
+  .ww-app .report-modal-discard .report-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .ww-app .report-modal-discard .report-actions button { width: auto; flex: 1 1 130px; }
+}
+
+/* Put the receipt message ahead of decoration on short screens. */
+@media (max-height: 420px) {
+  .ww-app .report-modal .report-success { padding: 0; }
+  .ww-app .report-modal .report-success > svg { display: none; }
+  .ww-app .report-modal .report-success .report-eyebrow { margin-top: 0; }
+  .ww-app .report-modal .report-success h2 { margin-top: 8px; font-size: 1.25rem; line-height: 1.1; }
+  .ww-app .report-modal:has(.report-success) .report-modal-dismiss > .report-modal-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 245px) and (max-height: 420px) {
+  .ww-app .report-modal-discard .report-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ww-app .report-modal-discard .report-actions button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Match each reason control to its heading rather than stretching the radio
+   through the explanation. The label is the full keyboard focus target. */
+.ww-app .report-modal .report-reasons input[type="radio"] {
+  align-self: start;
+  flex: 0 0 16px;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 2px;
+}
+
+@supports selector(label:has(input:focus-visible)) {
+  .ww-app .report-modal .report-reasons label:has(input:focus-visible) {
+    outline: 2px solid var(--ww-brand-strong);
+    outline-offset: 1px;
+  }
+
+  .ww-app .report-modal .report-reasons input[type="radio"]:focus-visible {
+    outline: none !important;
+  }
+}

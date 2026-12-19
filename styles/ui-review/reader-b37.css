@@ -1,0 +1,5 @@
+/* The discussion composer accepts line breaks. Show those same breaks
+   in posted comments instead of running distinct paragraphs together. */
+.reader-experience.reader-v2 .reader-thread-comment p.break-words {
+  white-space: pre-wrap;
+}

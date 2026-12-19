@@ -1,0 +1,22 @@
+/* Keep visualization dates readable when the administration dashboard is dark. */
+.dark .ac-shell .ac-chart-day > span {
+  color: var(--ac-copy);
+}
+
+/* Let long character names and aliases stay inside the link confirmation. */
+.ww-editor-scanner .ww-character-scan-occurrences {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ww-editor-scanner .ww-character-scan-occurrences :is(strong, span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .ww-editor-scanner .ww-character-scan-occurrences li {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 12px;
+  }
+}
